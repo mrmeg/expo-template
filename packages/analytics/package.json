@@ -1,6 +1,6 @@
 {
   "name": "@mrmeg/expo-analytics",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "description": "Self-hosted, first-party analytics for Expo and web apps: event capture, installable Postgres tables, product, acquisition, web and revenue metrics, and a built-in dashboard.",
   "keywords": [

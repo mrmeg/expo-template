@@ -186,6 +186,8 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
   let acquisitionEpoch = 0;
 
   let loadPromise: Promise<void> | undefined;
+  /** False until the stored queue has been read: until then the queue may hold more than memory shows. */
+  let loadSettled = !options.storage;
   let inFlight: Promise<void> | undefined;
   let intervalTimer: ReturnType<typeof setInterval> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -245,6 +247,8 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
       }
     } catch (error) {
       report(error);
+    } finally {
+      loadSettled = true;
     }
   }
 
@@ -414,11 +418,21 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
     unref(retryTimer);
   }
 
+  /** Whether a send could follow: something is queued, or the stored queue is not read yet. */
+  function mayHaveEvents(): boolean {
+    return queue.length > 0 || !loadSettled;
+  }
+
   async function drain(): Promise<void> {
-    // Read synchronously so `reset()` sends with the headers of the user signing out.
-    let headerSource = readHeaders();
+    // The first batch reads headers synchronously, so `reset()` sends with the
+    // headers of the user signing out. Headers are read once per batch and only
+    // when a send follows: the timer of an idle tracker must not call the
+    // host's token getter every interval.
+    let pending = mayHaveEvents() ? { source: readHeaders() } : undefined;
     await ensureLoaded();
     while (enabled && queue.length > 0) {
+      const headerSource = (pending ?? { source: readHeaders() }).source;
+      pending = undefined;
       ensureAnonymousId();
       const events = queue.slice(0, LIMITS.batchMaxEvents);
       const outcome = await send(events, headerSource, false);
@@ -426,13 +440,13 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
         scheduleRetry();
         return;
       }
-      headerSource = readHeaders();
     }
   }
 
   async function sendKeepalive(): Promise<void> {
     // No timers between the unload event and the request: only resolved-promise
     // continuations, which run before the page is torn down.
+    if (!mayHaveEvents()) return;
     const headerSource = readHeaders();
     if (storage) await ensureLoaded();
     if (!enabled) return;

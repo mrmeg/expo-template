@@ -101,6 +101,39 @@ describe("track", () => {
     expect(fake.sent[0]!.request.headers.Authorization).toBe("Bearer t");
   });
 
+  it("never calls the host's headers while there is nothing to send", async () => {
+    const headers = jest.fn(async () => ({ Authorization: "Bearer t" }));
+    const { tracker, fake } = setup({ headers, flushIntervalMs: 1000 });
+    await jest.advanceTimersByTimeAsync(10_000);
+    await tracker.flush();
+    await tracker.flush({ keepalive: true });
+    expect(headers).not.toHaveBeenCalled();
+    expect(fake.sent).toHaveLength(0);
+
+    tracker.track("opened");
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(headers).toHaveBeenCalledTimes(1);
+    expect(fake.sent[0]!.request.headers.Authorization).toBe("Bearer t");
+
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(headers).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads headers for a stored queue it has not loaded yet", async () => {
+    const storage = fakeStorage();
+    const first = setup({ storage, flushAt: 100 });
+    first.fake.respond(new Error("offline"));
+    first.tracker.track("opened");
+    await settle();
+    await first.tracker.shutdown();
+
+    const headers = jest.fn(async () => ({ Authorization: "Bearer t" }));
+    const second = setup({ storage, headers });
+    await second.tracker.flush();
+    expect(headers).toHaveBeenCalledTimes(1);
+    expect(second.fake.sent[0]!.request.headers.Authorization).toBe("Bearer t");
+  });
+
   it("strips query strings and fragments from paths and cuts them to the limit", async () => {
     const { tracker, fake } = setup();
     tracker.page("/pricing?token=secret#plans");
