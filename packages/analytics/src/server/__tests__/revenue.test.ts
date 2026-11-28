@@ -75,6 +75,29 @@ describe("recordRevenueEvents", () => {
     expect(written()[1]).toMatchObject({ event_type: "trial_started", environment: "sandbox" });
   });
 
+  it("takes occurredAt, periodStart and periodEnd as ms, Date or ISO string", async () => {
+    const { ctx, written } = fakeContext();
+    await recordRevenueEvents(ctx, [
+      {
+        ...row,
+        occurredAt: "2026-06-01T00:00:00Z",
+        periodStart: new Date("2026-06-01T00:00:00.000Z"),
+        periodEnd: "2026-07-01T00:00:00.000+00:00",
+      },
+      { ...row, providerEventId: "evt_ms", periodStart: Date.UTC(2026, 5, 1), periodEnd: Date.UTC(2026, 6, 1) },
+    ]);
+    expect(written()[0]).toMatchObject({
+      occurred_at: "2026-06-01T00:00:00.000Z",
+      period_start: "2026-06-01T00:00:00.000Z",
+      period_end: "2026-07-01T00:00:00.000Z",
+    });
+    expect(written()[1]).toMatchObject({
+      occurred_at: "2026-06-01T00:00:00.000Z",
+      period_start: "2026-06-01T00:00:00.000Z",
+      period_end: "2026-07-01T00:00:00.000Z",
+    });
+  });
+
   it("defaults the environment to production", async () => {
     const { ctx, written } = fakeContext();
     await recordRevenueEvents(ctx, [{ ...row, environment: null }, { ...row, providerEventId: "evt_3", environment: "  " }]);
@@ -89,6 +112,10 @@ describe("recordRevenueEvents", () => {
     ["an infinite amount", { amountCents: Infinity }, /amountCents must be a finite integer/],
     ["a NaN amount", { amountCents: NaN }, /amountCents must be a finite integer/],
     ["an amount outside integer range", { amountCents: 2 ** 31 }, /amountCents must be a finite integer/],
+    ["an unparseable occurredAt string", { occurredAt: "yesterday" }, /occurredAt is not a valid time/],
+    ["an empty periodEnd string", { periodEnd: "" }, /periodEnd is not a valid time/],
+    ["an invalid Date periodStart", { periodStart: new Date(Number.NaN) }, /periodStart is not a valid time/],
+    ["a boolean occurredAt", { occurredAt: true as unknown as number }, /occurredAt is not a valid time/],
   ] as const)("throws before writing anything on %s", async (_label, change, message) => {
     const { ctx, calls } = fakeContext();
     const bad = { ...row, providerEventId: "evt_bad", ...change } as RevenueEventInput;

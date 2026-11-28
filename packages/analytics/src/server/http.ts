@@ -123,7 +123,15 @@ export function requestHost(request: Request): string | null {
   return hostOf(forwarded || request.headers.get("host") || new URL(request.url).host);
 }
 
+/**
+ * Cloudflare's `cf-connecting-ip` first (behind Cloudflare the first
+ * `x-forwarded-for` hop is whatever the client sent), then the first
+ * `x-forwarded-for` hop, then `x-real-ip`. Each is only as trustworthy as the
+ * proxy in front, which must set or overwrite it.
+ */
 export function defaultClientIp(request: Request): string | null {
+  const cloudflare = request.headers.get("cf-connecting-ip")?.trim();
+  if (cloudflare) return cloudflare;
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (forwarded) return forwarded;
   return request.headers.get("x-real-ip")?.trim() || null;

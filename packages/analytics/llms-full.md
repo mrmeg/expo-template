@@ -29,8 +29,11 @@ cookieless).
 
 Web adds `persist?` (false; true keeps an anonymous id and 30-minute idle
 sessions in localStorage), `autoPageviews?` (true), `linkClickParam?`
-(`"link_click"`), `respectDoNotTrack?` (false). Without a browser it returns an
-inert tracker. Native adds `platform?` (from `Platform.OS`) and
+(`"link_click"`), `respectDoNotTrack?` (false), `sanitizePath?: (path) =>
+string | null | undefined` (applied to every location-derived path: pageviews,
+the landing path, the path of later events; null, undefined, `""` or a throw
+skips that page and unsets the path; `page()` and `screen()` paths are used as
+given). Without a browser it returns an inert tracker. Native adds `platform?` (from `Platform.OS`) and
 `sessionIdleMs?` (30 minutes); it always sends an anonymous id and session ids.
 
 `Tracker`: `track(name, props?)`, `screen(name, props?)` (`$screen`, sets the
@@ -38,7 +41,11 @@ path), `page(path, props?)` (`$pageview`), `startSession()`, `endSession()`,
 `setAcquisition(partial)` (first touch: set fields are kept),
 `clearAcquisition()`, `flush({ keepalive? })`, `setEnabled(enabled)`, `reset()`
 (ends the session, clears acquisition, flushes; keeps the anonymous id),
-`shutdown()`. Web and native trackers add `destroy()`. No method throws.
+`shutdown()`. Web and native trackers add `destroy()` (final). No method
+throws. `enabled: false` attaches nothing (History, listeners, `AppState`,
+timers, storage, network) until `setEnabled(true)`; `setEnabled(false)`
+detaches. The web tracker reads the landing URL once at creation, so landing
+acquisition captured while disabled is sent after opt-in.
 
 Delivery: batches of at most 100; 2xx removes them, 4xx other than 408 and 429
 drops them, anything else retries with backoff from 1 s doubling to 5 min.
@@ -52,8 +59,9 @@ utm_source, utm_medium, utm_campaign, utm_content, utm_term, referrer,
 landing_path, click_id, click_id_kind (fbclid | gclid | ttclid | msclkid |
 link), link_click_id, self_reported_source }`, all optional. No user id field.
 
-`LIMITS`: name 64, path 512, ids 64, props 4096 bytes and 50 keys (larger
-props become `{ _truncated: true }`), 100 events and 1 MiB per batch, client
+`LIMITS`: name 64, path 512, ids 64, props 4096 bytes serialized (nested values
+included) and 50 top-level keys (larger props become `{ _truncated: true }`;
+nested values are stored; no report reads props), 100 events and 1 MiB per batch, client
 time accepted from 30 days back to 5 minutes ahead (else server time), session
 idle 30 minutes. `EVENT_NAME_PATTERN` `^\$?[a-z][a-z0-9_]*$`; unknown `$` names
 are rejected. Response: `{ received, inserted, rejected, duplicates }`.
@@ -61,10 +69,11 @@ are rejected. Response: `{ received, inserted, rejected, duplicates }`.
 ## Server
 
 `createAnalyticsServer(config)` → `AnalyticsServer`. Config: `sql`
-(`SqlClient`), `appId` (`[A-Za-z0-9._:-]{1,64}`), `schema?`, `prefix?`
+(`SqlClient`, or `() => SqlClient` called on first database use and kept; a
+throw fails that use like a query error and is retried on the next), `appId` (`[A-Za-z0-9._:-]{1,64}`), `schema?`, `prefix?`
 (`analytics_`), `basePath?` (`/analytics`), `resolveUserId?`, `isAdmin?`
 (default closed), `allowedOrigins?` (none, or `"*"`), `clientIp?`
-(x-forwarded-for, then x-real-ip), `country?` (cf-ipcountry), `links?`,
+(cf-connecting-ip, then the first x-forwarded-for hop, then x-real-ip), `country?` (cf-ipcountry), `links?`,
 `metrics?`, `now?`, `onError?`.
 
 `MetricsConfig`: `timezone` (UTC), `activation { event, withinDays (7) }`,
@@ -73,8 +82,11 @@ are rejected. Response: `{ received, inserted, rejected, duplicates }`.
 
 Methods: `handle(request)` → `Response | null` (null outside `basePath`; never
 throws), `install()`, `uninstall({ cascade? })`, `status()`, `track(event |
-events)`, `identify(userId, { createdAt?, traits?, excluded?, acquisition?,
-platform?, appVersion? })`, `recordRevenueEvents(rows)` → new row count,
+events)` (a non-UUID `id` becomes a UUIDv8 from SHA-256 of app id, name and id;
+refused events are counted in `rejected` and reported to `onError` as
+`"track"`), `identify(userId, { createdAt?, traits?, excluded?, acquisition?,
+platform?, appVersion? })`, `recordRevenueEvents(rows)` → new row count (times as ms, `Date` or ISO
+string),
 `recordLinkClick(input)`, `prune({ olderThanDays })` → `{ events, sessions }`,
 `metrics.{overview, product, retention, funnels, acquisition, web, revenue,
 events}`. `toNodeHandler(server)` is Express/Connect middleware.

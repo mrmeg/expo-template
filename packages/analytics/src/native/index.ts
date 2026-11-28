@@ -31,7 +31,7 @@ export interface NativeTrackerOptions extends Omit<TrackerOptions, "platform" | 
 }
 
 export type NativeTracker<Events extends EventMap = EventMap> = Tracker<Events> & {
-  /** Removes the AppState subscription. */
+  /** Removes the AppState subscription, for good. */
   destroy(): void;
 };
 
@@ -46,10 +46,20 @@ export function createNativeTracker<Events extends EventMap = EventMap>(
     identify: true,
   });
 
+  const report = (error: unknown) => {
+    try {
+      options.onError?.(error);
+    } catch {
+      // A throwing onError must not break the caller either.
+    }
+  };
+
   // iOS reports "unknown" briefly at launch in some versions; only an explicit
   // background state means the app is not in front of the user.
-  let foreground = isForeground(AppState.currentState);
+  let foreground = false;
   let backgroundAt: number | undefined;
+  let subscription: { remove(): void } | undefined;
+  let destroyed = false;
 
   const ensureSession = () => {
     if (foreground && !internals.session()) core.startSession();
@@ -75,25 +85,57 @@ export function createNativeTracker<Events extends EventMap = EventMap>(
     ensureSession();
   };
 
-  const subscription = AppState.addEventListener("change", onChange);
-  ensureSession();
+  /** Subscribes to AppState and opens a session. Only while enabled: a disabled tracker attaches nothing. */
+  const attach = () => {
+    if (subscription || destroyed) return;
+    foreground = isForeground(AppState.currentState);
+    backgroundAt = undefined;
+    subscription = AppState.addEventListener("change", onChange);
+    ensureSession();
+  };
 
-  let destroyed = false;
+  const detach = () => {
+    const current = subscription;
+    subscription = undefined;
+    current?.remove();
+  };
+
+  const sync = () => {
+    try {
+      if (internals.isEnabled() && !destroyed) attach();
+      else detach();
+    } catch (error) {
+      report(error);
+    }
+  };
+
+  sync();
+
   return {
     ...core,
     setEnabled: (enabled) => {
       core.setEnabled(enabled);
-      if (enabled) ensureSession();
+      sync();
     },
     reset: () => {
       // Signing out does not leave the app; the next user's events get a fresh
       // session, opened after the flush so it is not sent with the old user's headers.
-      return core.reset().then(ensureSession);
+      return core.reset().then(() => {
+        try {
+          ensureSession();
+        } catch (error) {
+          report(error);
+        }
+      });
     },
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
-      subscription.remove();
+      try {
+        detach();
+      } catch (error) {
+        report(error);
+      }
     },
   };
 }

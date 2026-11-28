@@ -9,7 +9,12 @@ import type { Names } from "./schema";
 import type { SqlClient } from "./sql";
 
 export interface AnalyticsServerConfig {
-  sql: SqlClient;
+  /**
+   * The database: a `SqlClient`, or a function returning one, called on the
+   * first database use and kept (a throw rejects that use and the next one
+   * calls it again), so the pool can be created lazily.
+   */
+  sql: SqlClient | (() => SqlClient);
   /** Stamped on every row; lets several apps share one set of tables. */
   appId: string;
   schema?: string;
@@ -22,7 +27,7 @@ export interface AnalyticsServerConfig {
   isAdmin?: (request: Request) => boolean | Promise<boolean>;
   /** Origins allowed to POST events cross-origin. Default: none (same-origin only). */
   allowedOrigins?: readonly string[] | "*";
-  /** Default: first hop of x-forwarded-for, then x-real-ip. */
+  /** Default: cf-connecting-ip, then the first hop of x-forwarded-for, then x-real-ip. */
   clientIp?: (request: Request) => string | null;
   /** Default: the cf-ipcountry header. */
   country?: (request: Request) => string | null;

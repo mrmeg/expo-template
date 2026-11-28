@@ -71,6 +71,42 @@ describeDb("server API", (ctx) => {
     expect(row).toMatchObject({ app_id: "app_b", platform: "server", user_id: "u1", properties: { plan: "pro" } });
   });
 
+  it("turns a provider event id into a stable UUID, so a redelivered webhook writes nothing", async () => {
+    const event = { id: "evt_1NirD82eZvKYlo2CIvbtLWuY", name: "invoice_paid", userId: "u1", ts: "2026-07-01T11:00:00Z" };
+    await expect(server.track(event)).resolves.toMatchObject({ inserted: 1, rejected: 0 });
+    await expect(server.track(event)).resolves.toMatchObject({ inserted: 0, duplicates: 1 });
+    // The same provider id on another event name is another event.
+    await expect(server.track({ ...event, name: "invoice_sent" })).resolves.toMatchObject({ inserted: 1 });
+    const rows = await ctx.raw.unsafe(
+      "select id::text as id, occurred_at from analytics_events where name = 'invoice_paid' and app_id = 'app_b'",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(new Date(rows[0].occurred_at).toISOString()).toBe("2026-07-01T11:00:00.000Z");
+  });
+
+  it("records revenue rows with ISO string times", async () => {
+    await expect(
+      server.recordRevenueEvents([
+        {
+          userId: "u_iso",
+          provider: "stripe",
+          eventType: "purchased",
+          providerEventId: "evt_iso",
+          providerSubscriptionId: "sub_iso",
+          periodStart: "2026-06-01T00:00:00Z",
+          periodEnd: "2026-07-01T00:00:00Z",
+          amountCents: 500,
+          currency: "usd",
+          occurredAt: "2026-06-01T00:00:05Z",
+        },
+      ]),
+    ).resolves.toBe(1);
+    const [row] = await ctx.raw.unsafe("select period_start, period_end, occurred_at from analytics_revenue_events where provider_event_id = 'evt_iso'");
+    expect(new Date(row.period_end).toISOString()).toBe("2026-07-01T00:00:00.000Z");
+    expect(new Date(row.occurred_at).toISOString()).toBe("2026-06-01T00:00:05.000Z");
+  });
+
   it("identifies users, backfilling an earlier sign-up date only", async () => {
     await server.identify("u2", { platform: "android", appVersion: "2.0.0", traits: { plan: "free" } });
     let [user] = await ctx.raw.unsafe("select * from analytics_users where user_id = 'u2'");

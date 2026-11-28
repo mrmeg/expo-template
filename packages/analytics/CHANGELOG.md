@@ -15,18 +15,27 @@ in the host's own Postgres.
   localStorage id and idle sessions, automatic pageviews from the History API,
   landing-URL acquisition, unload flush by beacon) and `createNativeTracker`
   (`/native`: injected AsyncStorage-compatible storage, `AppState` sessions).
-  Typed event maps, batching, retries with backoff, `setEnabled` consent,
-  `reset` on sign-out.
+  Typed event maps, batching, retries with backoff, `setEnabled` consent (a
+  tracker created with `enabled: false` attaches no History wrapper, listener,
+  `AppState` subscription, timer, storage access or request until enabled),
+  `reset` on sign-out. The web tracker's `sanitizePath` rewrites or skips every
+  path read from the location (pageviews, landing path, the path of later
+  events), for routes that carry tokens.
 - `createAnalyticsServer` (`/server`): `POST <basePath>/e` ingest with
   server-side user resolution (`resolveUserId`), cookieless visitor ids from a
-  daily-rotated salt, sessions maintained at ingest, bot filtering, and an
-  origin check; `track`, `identify` (with `createdAt` backfill and `excluded`),
-  `recordRevenueEvents`, tracked links (`/go/:channel`), and `prune`.
+  daily-rotated salt (client IP from `cf-connecting-ip`, then
+  `x-forwarded-for`, then `x-real-ip`), sessions maintained at ingest, bot
+  filtering, and an origin check; `track` (any stable provider `id`, mapped to a
+  deterministic UUID; refused events reported to `onError`), `identify` (with
+  `createdAt` backfill and `excluded`), `recordRevenueEvents` (times as ms,
+  `Date` or ISO string), tracked links (`/go/:channel`), and `prune`. `sql` may
+  be a function, called on first database use.
 - Mounting: `handle(request)` for Fetch runtimes (Expo Router API routes,
   Next.js, Bun) and `toNodeHandler` for Express and `node:http`.
 - Seven tables installed by `install()` or `expo-analytics install`, in the
   connection's schema with a prefix (default) or a dedicated schema; `status()`,
-  and `uninstall()` that drops exactly those tables. No foreign keys to host
+  and `uninstall()` that drops exactly those tables. The CLI names its target
+  (host, port, database, placement, prefix; never credentials) before acting. No foreign keys to host
   tables. `fromPostgresJs` and `fromPg` adapters; the package ships no driver.
 - Reports: overview, product (active users, new users, activation), retention
   (three modes, daily cohorts, weekly grid), funnels, acquisition by channel,

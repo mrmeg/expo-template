@@ -123,6 +123,121 @@ describe("auto pageviews", () => {
     await tracker.flush();
     expect(fake.names()).toEqual(["clicked"]);
   });
+
+  it("leaves History alone without auto pageviews and stamps manual pages on later events", async () => {
+    const { tracker, fake, environment } = setup(
+      { autoPageviews: false },
+      fakeEnvironment(`${ORIGIN}/gate/secret?x=1`),
+    );
+    expect(environment.history.pushState).toBe(environment.originals.pushState);
+    expect(environment.history.replaceState).toBe(environment.originals.replaceState);
+    tracker.page("/gate/:token");
+    tracker.track("clicked");
+    await tracker.flush();
+    expect(fake.sent[0]!.batch.events.map((event) => [event.name, event.path])).toEqual([
+      ["$pageview", "/gate/:token"],
+      ["clicked", "/gate/:token"],
+    ]);
+    // The landing path is still read from the location, so without sanitizePath it is verbatim.
+    expect(fake.sent[0]!.batch.acquisition).toEqual({ landing_path: "/gate/secret" });
+  });
+});
+
+describe("sanitizePath", () => {
+  const collapse = (path: string) => path.replace(/^\/(gate|transfer)\/[^/]+/, "/$1/:token");
+
+  it("rewrites pageviews, the landing path and the path of later events", async () => {
+    const seen: string[] = [];
+    const { tracker, fake, environment } = setup(
+      {
+        sanitizePath: (path) => {
+          seen.push(path);
+          return collapse(path);
+        },
+      },
+      fakeEnvironment(`${ORIGIN}/gate/abc123?utm_source=news#top`),
+    );
+    tracker.track("opened");
+    environment.history.pushState(null, "", "/transfer/t1");
+    environment.history.pushState(null, "", "/transfer/t2");
+    tracker.track("sent");
+    await tracker.flush();
+    const batch = fake.sent[0]!.batch;
+    expect(batch.events.map((event) => [event.name, event.path])).toEqual([
+      ["$pageview", "/gate/:token"],
+      ["opened", "/gate/:token"],
+      // Two navigations to one pattern are still two pageviews.
+      ["$pageview", "/transfer/:token"],
+      ["$pageview", "/transfer/:token"],
+      ["sent", "/transfer/:token"],
+    ]);
+    expect(batch.acquisition).toEqual({ utm_source: "news", landing_path: "/gate/:token" });
+    // The sanitizer sees the path without query string or fragment.
+    expect(seen).toContain("/gate/abc123");
+    expect(JSON.stringify(fake.sent)).not.toMatch(/abc123|t1|t2/);
+  });
+
+  it("skips the pageview and leaves later events without a path when it returns nothing", async () => {
+    const { tracker, fake, environment } = setup(
+      { sanitizePath: (path) => (path.startsWith("/gate/") ? null : path) },
+      fakeEnvironment(`${ORIGIN}/home`),
+    );
+    environment.history.pushState(null, "", "/gate/abc123");
+    tracker.track("on_gate");
+    environment.history.pushState(null, "", "/after");
+    await tracker.flush();
+    const events = fake.sent[0]!.batch.events.map((event) => [event.name, event.path]);
+    expect(events).toEqual([
+      ["$pageview", "/home"],
+      ["on_gate", undefined],
+      ["$pageview", "/after"],
+    ]);
+  });
+
+  it("treats empty strings and undefined as skip, and drops the landing path", async () => {
+    for (const result of ["", undefined]) {
+      const { tracker, fake } = setup(
+        { sanitizePath: () => result },
+        fakeEnvironment(`${ORIGIN}/gate/abc123?utm_source=x`),
+      );
+      tracker.track("clicked");
+      await tracker.flush();
+      expect(fake.sent[0]!.batch.events.map((event) => [event.name, event.path])).toEqual([["clicked", undefined]]);
+      expect(fake.sent[0]!.batch.acquisition).toEqual({ utm_source: "x" });
+      tracker.destroy();
+    }
+  });
+
+  it("reports a throw to onError and skips, without breaking creation or navigation", async () => {
+    const onError = jest.fn();
+    const boom = new Error("bad sanitizer");
+    const { tracker, fake, environment } = setup(
+      {
+        onError,
+        sanitizePath: (path) => {
+          if (path.startsWith("/gate/")) throw boom;
+          return path;
+        },
+      },
+      fakeEnvironment(`${ORIGIN}/gate/abc123`),
+    );
+    expect(() => environment.history.pushState(null, "", "/gate/def456")).not.toThrow();
+    environment.history.pushState(null, "", "/ok");
+    await tracker.flush();
+    expect(fake.sent[0]!.batch.events.map((event) => [event.name, event.path])).toEqual([["$pageview", "/ok"]]);
+    expect(fake.sent[0]!.batch.acquisition).toBeUndefined();
+    expect(onError).toHaveBeenCalledWith(boom);
+    // The landing path, the first pageview and the second navigation.
+    expect(onError).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not apply to paths passed to page()", async () => {
+    const sanitizePath = jest.fn(() => "/x");
+    const { tracker, fake } = setup({ autoPageviews: false, sanitizePath });
+    tracker.page("/manual/123");
+    await tracker.flush();
+    expect(fake.sent[0]!.batch.events[0]!.path).toBe("/manual/123");
+  });
 });
 
 describe("landing URL", () => {
@@ -235,6 +350,64 @@ describe("unload delivery", () => {
     await settle();
     expect(environment.sendBeacon).not.toHaveBeenCalled();
     expect(fake.sent).toHaveLength(0);
+  });
+});
+
+describe("enabled: false", () => {
+  it("attaches nothing until enabled, then detaches again when disabled", async () => {
+    const environment = fakeEnvironment(`${ORIGIN}/landing?utm_source=news`);
+    const { tracker, fake } = setup({ enabled: false, persist: true }, environment);
+    const getter = jest.fn(environment.env.localStorage!);
+    environment.env.localStorage = getter;
+    tracker.track("ignored");
+    tracker.page("/ignored");
+    tracker.startSession();
+    tracker.endSession();
+    tracker.setEnabled(false);
+    await tracker.reset();
+    environment.history.pushState(null, "", "/elsewhere");
+    environment.hide();
+    environment.emit("pagehide");
+    jest.advanceTimersByTime(10 * 60 * 1000);
+    await settle();
+    expect(environment.history.pushState).toBe(environment.originals.pushState);
+    expect(environment.history.replaceState).toBe(environment.originals.replaceState);
+    expect(environment.listenerCount()).toBe(0);
+    expect(getter).not.toHaveBeenCalled();
+    expect(environment.localStorage.getItem).not.toHaveBeenCalled();
+    expect(environment.localStorage.setItem).not.toHaveBeenCalled();
+    expect(environment.localStorage.removeItem).not.toHaveBeenCalled();
+    expect(environment.sendBeacon).not.toHaveBeenCalled();
+    expect(fake.sent).toHaveLength(0);
+  });
+
+  it("on opt-in attaches, counts the current page and still sends the landing acquisition", async () => {
+    const environment = fakeEnvironment(`${ORIGIN}/landing?utm_source=news`);
+    const { tracker, fake } = setup({ enabled: false }, environment);
+    environment.history.replaceState(null, "", "/pricing");
+    tracker.setEnabled(true);
+    expect(environment.history.pushState).not.toBe(environment.originals.pushState);
+    expect(environment.listenerCount()).toBe(3);
+    environment.history.pushState(null, "", "/signup");
+    await tracker.flush();
+    const batch = fake.sent[0]!.batch;
+    expect(batch.events.map((event) => [event.name, event.path])).toEqual([
+      ["$pageview", "/pricing"],
+      ["$pageview", "/signup"],
+    ]);
+    expect(batch.acquisition).toEqual({ utm_source: "news", landing_path: "/landing" });
+
+    tracker.setEnabled(false);
+    expect(environment.history.pushState).toBe(environment.originals.pushState);
+    expect(environment.listenerCount()).toBe(0);
+  });
+
+  it("does not reattach after destroy", () => {
+    const { tracker, environment } = setup({ enabled: false });
+    tracker.destroy();
+    tracker.setEnabled(true);
+    expect(environment.history.pushState).toBe(environment.originals.pushState);
+    expect(environment.listenerCount()).toBe(0);
   });
 });
 

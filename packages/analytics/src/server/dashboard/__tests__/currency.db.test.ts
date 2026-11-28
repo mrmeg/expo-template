@@ -9,6 +9,7 @@ import { describeDb } from "../../../__tests__/dbHarness";
 import { APP, insertRevenue, type RevenueSeed } from "../../queries/__tests__/seed";
 import { resolveNames } from "../../schema";
 import { createAnalyticsServer } from "../../server";
+import type { SqlClient } from "../../sql";
 import { openDashboard, textOf } from "./runDashboard";
 
 const NOW = new Date("2026-11-27T12:00:00.000Z");
@@ -27,7 +28,7 @@ function annual(sub: string, currency: string, amount: number): RevenueSeed {
   };
 }
 
-async function dashboardFor(ctx: { sql: Parameters<typeof createAnalyticsServer>[0]["sql"] }, rows: RevenueSeed[]) {
+async function dashboardFor(ctx: { sql: SqlClient }, rows: RevenueSeed[]) {
   const server = createAnalyticsServer({
     sql: ctx.sql,
     appId: APP,

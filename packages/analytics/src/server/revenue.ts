@@ -40,8 +40,10 @@ export interface RevenueEventInput {
   productId?: string | null;
   store?: string | null;
   periodType?: string | null;
-  periodStart?: number | Date | null;
-  periodEnd?: number | Date | null;
+  /** Epoch ms, `Date`, or an ISO 8601 string. */
+  periodStart?: number | Date | string | null;
+  /** Epoch ms, `Date`, or an ISO 8601 string. */
+  periodEnd?: number | Date | string | null;
   /** Positive when paid, negative on refunds, 0 on trial starts, null on state-only rows. */
   amountCents?: number | null;
   currency?: string | null;
@@ -49,7 +51,8 @@ export interface RevenueEventInput {
   cancelReason?: string | null;
   /** `production` or `sandbox` (case-insensitive); default `production`; anything else throws. */
   environment?: string | null;
-  occurredAt: number | Date;
+  /** Epoch ms, `Date`, or an ISO 8601 string. */
+  occurredAt: number | Date | string;
   payload?: Record<string, unknown> | null;
 }
 
@@ -66,8 +69,11 @@ function optionalText(value: unknown): string | null {
 }
 
 /** `row` names the row in errors, e.g. `row 3 (providerEventId "evt_1")`. */
-function timestamp(value: number | Date | null | undefined, field: string, row: string): string | null {
+function timestamp(value: number | Date | string | null | undefined, field: string, row: string): string | null {
   if (value === null || value === undefined) return null;
+  if (typeof value !== "number" && typeof value !== "string" && !(value instanceof Date)) {
+    throw new Error(`expo-analytics: revenue ${row}: ${field} is not a valid time`);
+  }
   const date = toDate(value);
   if (Number.isNaN(date.getTime())) throw new Error(`expo-analytics: revenue ${row}: ${field} is not a valid time`);
   return date.toISOString();

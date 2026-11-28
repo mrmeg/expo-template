@@ -24,7 +24,7 @@ import { createAnalyticsServer, fromPostgresJs } from "@mrmeg/expo-analytics/ser
 import postgres from "postgres";
 
 export const analytics = createAnalyticsServer({
-  sql: fromPostgresJs(postgres(process.env.DATABASE_URL!)),   // or fromPg(new Pool(...))
+  sql: fromPostgresJs(postgres(process.env.DATABASE_URL!)),   // or fromPg(new Pool(...)); or () => ... to create it on first use
   appId: "my-app",
   resolveUserId: async (request) => (await verifySession(request))?.userId ?? null,
   isAdmin: async (request) => (await verifySession(request))?.role === "admin",
@@ -45,13 +45,20 @@ export const analytics = createAnalyticsServer({
      `POST`, `OPTIONS`, plus `app/analytics/index+api.ts` exporting `GET` for
      the dashboard at `/analytics`; each calls
      `(await analytics.handle(request)) ?? new Response("Not found", { status: 404 })`.
+     Metro bundles API routes as CommonJS: no top-level `await` in the module
+     they import, so run `npx expo-analytics install` in the deploy step or call
+     `analytics.install().catch(...)` without awaiting it.
    - Next.js: `app/analytics/[[...path]]/route.ts` with `runtime = "nodejs"`.
 
 4. Client tracker, once per platform (a `.native.ts` file beside the web one):
 
 ```ts
 // web: cookieless unless persist: true; pageviews automatic
-export const tracker = createWebTracker<AppEvents>({ endpoint: "https://app.example.com/analytics/e" });
+export const tracker = createWebTracker<AppEvents>({
+  endpoint: "https://app.example.com/analytics/e",
+  // Path segments are stored as is: collapse token routes to their pattern.
+  sanitizePath: (path) => path.replace(/^\/(gate|transfer)\/[^/]+/, "/$1/:token"),
+});
 
 // native: storage keeps the anonymous id and queue; AppState drives sessions
 export const tracker = createNativeTracker<AppEvents>({
@@ -74,11 +81,19 @@ effect. Web pageviews come from the History API already.
   for the request. Supply `isAdmin`; there is no other switch.
 - Event names are lowercase snake case, `^[a-z][a-z0-9_]*$`, at most 64
   characters. `$` names are reserved (`$pageview`, `$screen`, `$session_start`,
-  `$session_end`). Props: flat JSON, at most 50 keys and 4 KB.
+  `$session_end`). Props: a JSON object stored as sent (nested values kept),
+  at most 50 top-level keys and 4 KB serialized; no report reads them, they
+  show in the raw event list.
+- Paths: query strings and fragments are never stored, path segments are. On
+  web set `sanitizePath` for routes with tokens in them (it covers pageviews,
+  the landing path and the path of later events; `null` skips the page); on
+  native pass `screen()` the route pattern.
 - Event maps and their props are `type` aliases, never `interface`s (an interface
   does not satisfy the `Record<string, ...>` constraint). `undefined` props mean
   the event takes none.
-- Server-side events: `analytics.track({ name, userId, props, id })`. Users:
+- Server-side events: `analytics.track({ name, userId, props, id })`. `id` may
+  be any stable provider id (a non-UUID becomes a deterministic UUID), so a
+  redelivered webhook is a duplicate; refused events go to `onError`. Users:
   `analytics.identify(userId, { createdAt, traits, excluded })`; pass
   `createdAt` for existing users so cohorts use the real sign-up date, and
   `excluded: true` for staff and test accounts. `track` never creates a user row.
@@ -87,15 +102,21 @@ effect. Web pageviews come from the History API already.
   `providerSubscriptionId` and a `periodEnd`; `@mrmeg/expo-purchases`
   `buildLedgerRows` rows have no period, so spread in
   `periodStart: event.purchasedAtMs, periodEnd: event.expirationAtMs`. Stripe
-  timestamps are seconds: multiply by 1000. Only `environment: "production"` rows
-  count.
+  timestamps are seconds: multiply by 1000 (times take ms, `Date` or ISO
+  string). Only `environment: "production"` rows count.
 - Writing your own SQL against the tables: bind arrays and objects as one JSON
   string cast `$1::text::jsonb`, never `$1::jsonb` (postgres.js double-encodes
   it). Every row has `app_id`; filter on it.
 - Sign-out: `await tracker.reset()` before dropping the auth token. Consent:
-  `tracker.setEnabled(false)` drops the queue and sends nothing.
-- Behind no proxy (no `x-forwarded-for` / `x-real-ip`), pass `clientIp`, or
-  every cookieless visitor with one user agent hashes to one id.
+  `enabled: false` attaches nothing (no History wrapping, listeners, AppState,
+  timers, storage or requests) until `setEnabled(true)`;
+  `tracker.setEnabled(false)` drops the queue and detaches again.
+- On web unload, an async `headers()` that waits on I/O may not settle before
+  the page goes; return a cached token synchronously when you have one.
+- The default `clientIp` reads `cf-connecting-ip`, then the first
+  `x-forwarded-for` hop, then `x-real-ip`; each is only as trustworthy as the
+  proxy that sets it. Behind no such proxy, pass `clientIp`, or every
+  cookieless visitor with one user agent hashes to one id.
 
 ## Reports
 
