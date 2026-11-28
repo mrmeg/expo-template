@@ -170,3 +170,52 @@ it("destroy removes the AppState subscription", () => {
   tracker.destroy();
   expect(appState.remove).toHaveBeenCalledTimes(1);
 });
+
+describe("enabled: false", () => {
+  it("subscribes to nothing, starts no timers and touches neither storage nor the network", async () => {
+    const storage = fakeStorage({ "expo-analytics:queue": "[]" });
+    const setIntervalSpy = jest.spyOn(globalThis, "setInterval");
+    const setTimeoutSpy = jest.spyOn(globalThis, "setTimeout");
+    const { tracker, fake } = setup({ enabled: false, storage });
+    tracker.track("ignored");
+    tracker.screen("home");
+    tracker.setAcquisition({ utm_source: "news" });
+    tracker.setEnabled(false);
+    await tracker.flush();
+    await settle();
+    expect(AppState.addEventListener).not.toHaveBeenCalled();
+    expect(setIntervalSpy).not.toHaveBeenCalled();
+    expect(setTimeoutSpy).not.toHaveBeenCalled();
+    expect(storage.getItem).not.toHaveBeenCalled();
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(storage.removeItem).not.toHaveBeenCalled();
+    expect(fake.sent).toHaveLength(0);
+    setIntervalSpy.mockRestore();
+    setTimeoutSpy.mockRestore();
+  });
+
+  it("subscribes on setEnabled(true), unsubscribes on setEnabled(false), and subscribes again", async () => {
+    const { tracker, fake } = setup({ enabled: false });
+    tracker.setAcquisition({ utm_source: "news" });
+    tracker.setEnabled(true);
+    expect(AppState.addEventListener).toHaveBeenCalledTimes(1);
+    tracker.track("opted_in");
+    await tracker.flush();
+    expect(fake.names()).toEqual(["$session_start", "opted_in"]);
+    expect(fake.sent[0]!.batch.acquisition).toEqual({ utm_source: "news" });
+
+    tracker.setEnabled(false);
+    expect(appState.remove).toHaveBeenCalledTimes(1);
+    tracker.setEnabled(true);
+    expect(AppState.addEventListener).toHaveBeenCalledTimes(2);
+    tracker.destroy();
+    expect(appState.remove).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not subscribe again after destroy", () => {
+    const { tracker } = setup({ enabled: false });
+    tracker.destroy();
+    tracker.setEnabled(true);
+    expect(AppState.addEventListener).not.toHaveBeenCalled();
+  });
+});

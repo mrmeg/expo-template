@@ -62,10 +62,20 @@ export interface WebTrackerOptions extends Omit<TrackerOptions, "platform" | "id
   linkClickParam?: string;
   /** Stay inert when the browser sends Do Not Track. Default false. */
   respectDoNotTrack?: boolean;
+  /**
+   * Rewrites every path the tracker reads from the page location (automatic
+   * pageviews, the landing path, and so the path stamped on later events)
+   * before anything is kept or sent, e.g. `/gate/abc123` to `/gate/:token`.
+   * It receives the path without query string or fragment. Null, undefined or
+   * an empty string skips that pageview and leaves the path of later events
+   * unset; a throw is reported to `onError` and treated the same way. Paths
+   * passed to `page()` and `screen()` are used as given.
+   */
+  sanitizePath?: (path: string) => string | null | undefined;
 }
 
 export type WebTracker<Events extends EventMap = EventMap> = Tracker<Events> & {
-  /** Restores the wrapped History methods and removes the listeners. */
+  /** Restores the wrapped History methods and removes the listeners, for good. */
   destroy(): void;
 };
 
@@ -86,9 +96,49 @@ export function createWebTracker<Events extends EventMap = EventMap>(
   const persist = options.persist === true;
   const now = options.now ?? Date.now;
   const sessionKey = `${options.storageKey ?? DEFAULT_STORAGE_KEY}:session`;
-  const local = persist ? safe(() => env.localStorage?.() ?? undefined, undefined) : undefined;
+  // Read once, at creation, so landing acquisition captured while disabled can
+  // still go out after a later opt-in. Nothing else touches the page until the
+  // tracker is enabled.
   const landingHref = safe(() => env.href(), "");
   const referrer = safe(() => env.referrer(), "");
+
+  const report = (error: unknown) => {
+    try {
+      options.onError?.(error);
+    } catch {
+      // A throwing onError must not break the caller either.
+    }
+  };
+
+  /** A location path as it may be kept: cleaned, then through `sanitizePath`. Undefined means skip. */
+  const keptPath = (rawPath: string): string | undefined => {
+    const path = cleanPath(rawPath) ?? "/";
+    const sanitize = options.sanitizePath;
+    if (!sanitize) return path;
+    try {
+      const result = sanitize(path);
+      if (result === null || result === undefined) return undefined;
+      if (typeof result !== "string") {
+        report(new Error("expo-analytics: sanitizePath must return a string, null or undefined; skipped the path"));
+        return undefined;
+      }
+      return cleanPath(result);
+    } catch (error) {
+      report(error);
+      return undefined;
+    }
+  };
+
+  // Looked up on first use, not at creation: a disabled tracker reads no storage.
+  let localResolved = false;
+  let localValue: LocalStorageLike | undefined;
+  const getLocal = () => {
+    if (!localResolved) {
+      localResolved = true;
+      localValue = safe(() => env.localStorage?.() ?? undefined, undefined);
+    }
+    return localValue;
+  };
 
   const baseTransport = options.transport ?? fetchTransport;
   // A beacon cannot carry custom headers, so a configured `headers` needs the fetch path.
@@ -109,7 +159,7 @@ export function createWebTracker<Events extends EventMap = EventMap>(
       ...options,
       platform: "web",
       identify: persist,
-      storage: local ? localStorageAdapter(local) : undefined,
+      storage: persist ? localStorageAdapter(getLocal) : undefined,
       transport,
     },
     {
@@ -125,13 +175,87 @@ export function createWebTracker<Events extends EventMap = EventMap>(
     },
   );
 
-  const landing = landingAcquisition(landingHref, referrer, options.linkClickParam ?? LINK_CLICK_PARAM);
+  const landing = landingAcquisition(
+    landingHref,
+    referrer,
+    options.linkClickParam ?? LINK_CLICK_PARAM,
+    keptPath,
+  );
   if (landing) core.setAcquisition(landing);
 
   // Without usable localStorage the sessions still work, for this page only.
-  const sessions = persist
-    ? webSessions(local ?? memoryStorage(), sessionKey, internals, core, now)
-    : undefined;
+  const sessions = persist ? webSessions(fallbackStorage(getLocal), sessionKey, internals, core, now) : undefined;
+
+  let attached = false;
+  let destroyed = false;
+  const cleanups: (() => void)[] = [];
+  const listen = (type: "popstate" | "pagehide" | "visibilitychange", listener: () => void) => {
+    try {
+      cleanups.push(env.listen(type, listener));
+    } catch {
+      // A missing target only loses that signal.
+    }
+  };
+
+  const autoPageviews = options.autoPageviews !== false;
+  /** The cleaned location path last seen, before `sanitizePath`, so `/gate/a` then `/gate/b` are two views. */
+  let lastPath: string | undefined;
+  const pageview = () => {
+    const raw = pathOf(safe(() => env.href(), ""));
+    if (raw === lastPath) return;
+    lastPath = raw;
+    const path = keptPath(raw);
+    if (path === undefined) {
+      internals.setPath(undefined);
+      return;
+    }
+    tracker.page(path);
+  };
+
+  /** Hooks into the page: pageviews, History, and the unload flush. Only while enabled. */
+  const attach = () => {
+    if (attached || destroyed) return;
+    attached = true;
+    if (autoPageviews) {
+      // The page the visitor is on when tracking starts counts as viewed.
+      lastPath = undefined;
+      pageview();
+      const history = env.history;
+      if (history) {
+        const originalPush = history.pushState;
+        const originalReplace = history.replaceState;
+        const wrap = (original: HistoryMethod): HistoryMethod =>
+          function wrapped(this: unknown, data, unused, url) {
+            original.call(this, data, unused, url);
+            // The URL has changed by now; a tracker failure must not break navigation.
+            safe(pageview, undefined);
+          };
+        const wrappedPush = wrap(originalPush);
+        const wrappedReplace = wrap(originalReplace);
+        history.pushState = wrappedPush;
+        history.replaceState = wrappedReplace;
+        cleanups.push(() => {
+          // Someone may have wrapped after us; restoring then would discard their wrapper.
+          if (history.pushState === wrappedPush) history.pushState = originalPush;
+          if (history.replaceState === wrappedReplace) history.replaceState = originalReplace;
+        });
+      }
+      listen("popstate", pageview);
+    }
+    const flushForUnload = () => {
+      void tracker.flush({ keepalive: true });
+    };
+    listen("visibilitychange", () => {
+      if (safe(() => env.visibilityState(), "visible") === "hidden") flushForUnload();
+    });
+    listen("pagehide", flushForUnload);
+  };
+
+  const detach = () => {
+    if (!attached) return;
+    attached = false;
+    for (const cleanup of cleanups.splice(0)) safe(cleanup, undefined);
+  };
 
   const tracker: Tracker<Events> = {
     ...core,
@@ -153,76 +277,43 @@ export function createWebTracker<Events extends EventMap = EventMap>(
     },
     endSession: () => {
       core.endSession();
-      sessions?.forget();
+      if (internals.isEnabled()) sessions?.forget();
     },
     setEnabled: (enabled) => {
+      const was = internals.isEnabled();
       core.setEnabled(enabled);
-      if (!enabled) sessions?.forget();
+      const on = internals.isEnabled();
+      // Opting out forgets the stored session; a tracker that was never on touches nothing.
+      if (was && !on) sessions?.forget();
+      try {
+        if (on) attach();
+        else detach();
+      } catch (error) {
+        report(error);
+      }
     },
     reset: () => {
+      const wasEnabled = internals.isEnabled();
       const done = core.reset();
-      sessions?.forget();
+      if (wasEnabled) sessions?.forget();
       return done;
     },
   };
 
-  const cleanups: (() => void)[] = [];
-  const listen = (type: "popstate" | "pagehide" | "visibilitychange", listener: () => void) => {
+  if (internals.isEnabled()) {
     try {
-      cleanups.push(env.listen(type, listener));
-    } catch {
-      // A missing target only loses that signal.
+      attach();
+    } catch (error) {
+      report(error);
     }
-  };
-
-  if (options.autoPageviews !== false) {
-    let lastPath: string | undefined;
-    const pageview = () => {
-      const path = pathOf(safe(() => env.href(), ""));
-      if (path === lastPath) return;
-      lastPath = path;
-      tracker.page(path);
-    };
-    pageview();
-
-    const history = env.history;
-    if (history) {
-      const originalPush = history.pushState;
-      const originalReplace = history.replaceState;
-      const wrap = (original: HistoryMethod): HistoryMethod =>
-        function wrapped(this: unknown, data, unused, url) {
-          original.call(this, data, unused, url);
-          // The URL has changed by now; a tracker failure must not break navigation.
-          safe(pageview, undefined);
-        };
-      const wrappedPush = wrap(originalPush);
-      const wrappedReplace = wrap(originalReplace);
-      history.pushState = wrappedPush;
-      history.replaceState = wrappedReplace;
-      cleanups.push(() => {
-        // Someone may have wrapped after us; restoring then would discard their wrapper.
-        if (history.pushState === wrappedPush) history.pushState = originalPush;
-        if (history.replaceState === wrappedReplace) history.replaceState = originalReplace;
-      });
-    }
-    listen("popstate", pageview);
   }
 
-  const flushForUnload = () => {
-    void tracker.flush({ keepalive: true });
-  };
-  listen("visibilitychange", () => {
-    if (safe(() => env.visibilityState(), "visible") === "hidden") flushForUnload();
-  });
-  listen("pagehide", flushForUnload);
-
-  let destroyed = false;
   return {
     ...tracker,
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
-      for (const cleanup of cleanups.splice(0)) safe(cleanup, undefined);
+      detach();
     },
   };
 }
@@ -287,7 +378,7 @@ function createInertTracker<Events extends EventMap>(): WebTracker<Events> {
  * its last activity and replaced.
  */
 function webSessions<Events extends EventMap>(
-  local: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+  local: LocalStorageLike,
   key: string,
   internals: TrackerInternals,
   core: Tracker<Events>,
@@ -340,7 +431,7 @@ function webSessions<Events extends EventMap>(
   };
 }
 
-function memoryStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
+function memoryStorage(): LocalStorageLike {
   const values = new Map<string, string>();
   return {
     getItem: (key) => values.get(key) ?? null,
@@ -349,11 +440,25 @@ function memoryStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
   };
 }
 
-function localStorageAdapter(local: Pick<Storage, "getItem" | "setItem" | "removeItem">): KeyValueStorage {
+type LocalStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/** The core's store over localStorage, resolved on first use; without one it keeps nothing. */
+function localStorageAdapter(getLocal: () => LocalStorageLike | undefined): KeyValueStorage {
   return {
-    getItem: async (key) => local.getItem(key),
-    setItem: async (key, value) => local.setItem(key, value),
-    removeItem: async (key) => local.removeItem(key),
+    getItem: async (key) => getLocal()?.getItem(key) ?? null,
+    setItem: async (key, value) => getLocal()?.setItem(key, value),
+    removeItem: async (key) => getLocal()?.removeItem(key),
+  };
+}
+
+/** localStorage when usable, else an in-memory map for this page; resolved on first use. */
+function fallbackStorage(getLocal: () => LocalStorageLike | undefined): LocalStorageLike {
+  let memory: LocalStorageLike | undefined;
+  const target = () => getLocal() ?? (memory ??= memoryStorage());
+  return {
+    getItem: (key) => target().getItem(key),
+    setItem: (key, value) => target().setItem(key, value),
+    removeItem: (key) => target().removeItem(key),
   };
 }
 
@@ -362,6 +467,7 @@ function landingAcquisition(
   href: string,
   referrer: string,
   linkClickParam: string,
+  keptPath: (path: string) => string | undefined,
 ): WireAcquisition | undefined {
   const { host, path, query } = splitUrl(href);
   const params = parseQuery(query);
@@ -382,7 +488,7 @@ function landingAcquisition(
   if (linkClickId) acquisition.link_click_id = linkClickId;
   // A same-site referrer is internal navigation, not where the visitor came from.
   if (referrer && splitUrl(referrer).host !== host) acquisition.referrer = referrer;
-  const landingPath = cleanPath(path);
+  const landingPath = keptPath(path);
   if (landingPath) acquisition.landing_path = landingPath;
   return Object.keys(acquisition).length > 0 ? acquisition : undefined;
 }

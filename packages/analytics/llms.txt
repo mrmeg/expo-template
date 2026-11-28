@@ -15,6 +15,8 @@ Rules:
   the only entry that imports `react-native` (an optional peer).
 - The package ships no driver: wrap the host's client with `fromPostgresJs` or
   `fromPg`. `install()` is idempotent; call it on boot.
+- Path segments are stored as is (query strings never): set the web tracker's
+  `sanitizePath` for routes with tokens in them.
 - Never send a user id from the client. The server attributes events with
   `resolveUserId(request)`; the tracker's `headers` carry the auth token.
 - The dashboard and `/api/*` answer 404 until `isAdmin` is supplied.

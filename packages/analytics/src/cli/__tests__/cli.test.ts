@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { SqlClient } from "../../server/sql";
-import { runCli, type CliIo, type Connection } from "../index";
+import { describeTarget, runCli, type CliIo, type Connection } from "../index";
 
 function capture(over: Partial<CliIo> = {}) {
   const out: string[] = [];
@@ -85,10 +85,49 @@ describe("runCli", () => {
     await expect(runCli(["uninstall", "--schema", "stats"], { DATABASE_URL: "postgres://u:secret@db/x" }, io)).resolves.toBe(1);
     expect(out.join("\n")).toContain("analytics_events");
     expect(out.join("\n")).toContain("schema stats");
+    expect(out[0]).toBe("Target: host db, port 5432, database x, placement schema stats, prefix analytics_");
     expect(out.join("\n")).not.toContain("secret");
+    expect(out.join("\n")).not.toMatch(/\bu\b|u:/);
     expect(err.join("\n")).toMatch(/--yes/);
     expect(connection.statements.some((text) => text.startsWith("drop"))).toBe(false);
     expect(connection.closed).toBe(true);
+  });
+
+  it("names the target before install acts and in status, without the user or password", async () => {
+    for (const command of ["install", "status", "uninstall"]) {
+      const connection = fakeConnection();
+      const order: string[] = [];
+      const { io, out } = capture({
+        connect: async () => {
+          order.push("connect");
+          return connection;
+        },
+        stdout: (line) => {
+          order.push("stdout");
+          out.push(line);
+        },
+      });
+      await runCli([command, "--prefix", "app_"], { DATABASE_URL: "postgres://admin:hunter2@db.internal:6543/prod?sslmode=require" }, io);
+      expect(out[0]).toBe("Target: host db.internal, port 6543, database prod, placement search_path, prefix app_");
+      expect(order[0]).toBe("stdout");
+      expect(out.join("\n")).not.toMatch(/admin|hunter2/);
+    }
+  });
+
+  it("describes URLs with query parameters, IPv6 hosts, no database, or no parse", () => {
+    const placement = {};
+    expect(describeTarget("postgres:///analytics?host=/var/run/postgresql&port=5433", placement)).toBe(
+      "Target: host /var/run/postgresql, port 5433, database analytics, placement search_path, prefix analytics_",
+    );
+    expect(describeTarget("postgresql://me@[::1]:5432", { schema: "stats" })).toBe(
+      "Target: host [::1], port 5432, database (driver default), placement schema stats, prefix analytics_",
+    );
+    expect(describeTarget("postgres://me:pw@localhost/my%20db", placement)).toBe(
+      "Target: host localhost, port 5432, database my db, placement search_path, prefix analytics_",
+    );
+    expect(describeTarget("not a url with pw", placement)).toBe(
+      "Target: unparseable database URL, placement search_path, prefix analytics_",
+    );
   });
 
   it("passes the placement and cascade through", async () => {

@@ -2,9 +2,9 @@
  * @jest-environment node
  */
 import { LIMITS } from "../../shared/wire";
-import { dispatch, type AnalyticsContext, type Route } from "../http";
+import { defaultClientIp, dispatch, type AnalyticsContext, type Route } from "../http";
 import { resolveNames } from "../schema";
-import { createAnalyticsServer } from "../server";
+import { createAnalyticsServer, trackEventId } from "../server";
 import type { AnalyticsServerConfig } from "../config";
 import type { SqlClient } from "../sql";
 
@@ -158,6 +158,122 @@ describe("createAnalyticsServer.handle", () => {
 
   it("rejects an invalid appId", () => {
     expect(() => createAnalyticsServer({ sql: noDb, appId: "" })).toThrow(/invalid appId/);
+  });
+});
+
+describe("lazy sql", () => {
+  const event = () =>
+    JSON.stringify({ events: [{ id: "5e0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d", name: "x", ts: new Date().toISOString() }] });
+  const human = { "user-agent": "Mozilla/5.0 (Macintosh)" };
+
+  it("calls the function on first database use only, then keeps the client", async () => {
+    const queries: string[] = [];
+    const client: SqlClient = {
+      async query<T>(text: string): Promise<T[]> {
+        queries.push(text);
+        return [];
+      },
+      async transaction<T>(fn: (tx: SqlClient) => Promise<T>): Promise<T> {
+        return fn(client);
+      },
+    };
+    const factory = jest.fn(() => client);
+    const s = createAnalyticsServer({ sql: factory, appId: "test", onError: () => {}, isAdmin: () => true });
+    expect(factory).not.toHaveBeenCalled();
+    // Routes that never reach the database leave it uncalled.
+    await s.handle(new Request("https://api.example.com/analytics/e", { method: "OPTIONS" }));
+    await s.handle(new Request("https://api.example.com/analytics/assets/dashboard.css"));
+    await s.handle(post("/analytics/e", event()));
+    expect(factory).not.toHaveBeenCalled();
+
+    await s.track({ name: "first" });
+    await s.track({ name: "second" });
+    await s.status();
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(queries.length).toBeGreaterThan(2);
+  });
+
+  it("surfaces a throw like a failed query and tries again on the next use", async () => {
+    const onError = jest.fn();
+    const factory = jest.fn((): SqlClient => {
+      throw new Error("DATABASE_URL is not set");
+    });
+    const s = createAnalyticsServer({ sql: factory, appId: "test", onError });
+    const response = await s.handle(post("/analytics/e", event(), human));
+    expect(response?.status).toBe(500);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "DATABASE_URL is not set" }), "POST /analytics/e");
+    await expect(s.track({ name: "x" })).rejects.toThrow("DATABASE_URL is not set");
+    await expect(s.identify("u1")).rejects.toThrow("DATABASE_URL is not set");
+    await expect(
+      s.recordRevenueEvents([{ userId: null, provider: "p", eventType: "purchased", providerEventId: "e", occurredAt: 0 }]),
+    ).rejects.toThrow("DATABASE_URL is not set");
+    await expect(s.install()).rejects.toThrow("DATABASE_URL is not set");
+    expect(factory).toHaveBeenCalledTimes(5);
+  });
+
+  it("refuses a function that returns no SqlClient, and a bare driver client", async () => {
+    const s = createAnalyticsServer({ sql: (() => ({})) as unknown as () => SqlClient, appId: "test", onError: () => {} });
+    await expect(s.status()).rejects.toThrow(/wrap the driver with fromPostgresJs/);
+    const bare = Object.assign(() => {}, { unsafe: () => {} }) as unknown as () => SqlClient;
+    expect(() => createAnalyticsServer({ sql: bare, appId: "test" })).toThrow(/wrap it with fromPostgresJs/);
+  });
+});
+
+describe("defaultClientIp", () => {
+  const ip = (headers: Record<string, string>) => defaultClientIp(new Request("https://x.test/", { headers }));
+
+  it("prefers cf-connecting-ip, then the first x-forwarded-for hop, then x-real-ip", () => {
+    expect(ip({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "198.51.100.1, 10.0.0.1", "x-real-ip": "10.0.0.2" })).toBe(
+      "203.0.113.9",
+    );
+    expect(ip({ "x-forwarded-for": " 198.51.100.1 , 10.0.0.1", "x-real-ip": "10.0.0.2" })).toBe("198.51.100.1");
+    expect(ip({ "x-real-ip": " 10.0.0.2 " })).toBe("10.0.0.2");
+    expect(ip({ "cf-connecting-ip": " ", "x-real-ip": "10.0.0.2" })).toBe("10.0.0.2");
+    expect(ip({})).toBeNull();
+  });
+});
+
+describe("track ids", () => {
+  const UUID_V8 = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+  it("keeps a UUID and maps any other id to a stable version 8 UUID per app and event", () => {
+    expect(trackEventId("app", "renewed", "5E0B1C2D-3E4F-4A5B-8C6D-7E8F9A0B1C2D")).toBe("5e0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d");
+    const id = trackEventId("app", "renewed", "evt_1MqB2c");
+    expect(id).toMatch(UUID_V8);
+    expect(trackEventId("app", "renewed", "evt_1MqB2c")).toBe(id);
+    expect(trackEventId("other", "renewed", "evt_1MqB2c")).not.toBe(id);
+    expect(trackEventId("app", "refunded", "evt_1MqB2c")).not.toBe(id);
+    expect(trackEventId("app", "renewed", "")).toBeNull();
+    expect(trackEventId("app", "renewed", 42)).toBeNull();
+  });
+
+  it("reports every refused event to onError with the reason", async () => {
+    const onError = jest.fn();
+    const client: SqlClient = {
+      async query<T>(_text: string, params: readonly unknown[] = []): Promise<T[]> {
+        return (JSON.parse(String(params[2])) as { id: string }[]).map((row) => ({ id: row.id })) as T[];
+      },
+      async transaction<T>(fn: (tx: SqlClient) => Promise<T>): Promise<T> {
+        return fn(client);
+      },
+    };
+    const s = createAnalyticsServer({ sql: client, appId: "test", onError });
+    const result = await s.track([
+      { name: "invoice_paid", id: "in_1Nv0" },
+      { name: "Bad Name" },
+      { name: "x", id: "" },
+      { name: "x", userId: "" },
+      { name: "x", anonymousId: "has spaces" },
+      { name: "x", props: [] as unknown as Record<string, unknown> },
+    ]);
+    expect(result).toEqual({ received: 6, inserted: 1, rejected: 5, duplicates: 0 });
+    expect(onError.mock.calls.map(([error, where]) => [(error as Error).message, where])).toEqual([
+      ['expo-analytics: track refused event "Bad Name": invalid name', "track"],
+      ['expo-analytics: track refused event "x": invalid id (a non-empty string)', "track"],
+      ['expo-analytics: track refused event "x": invalid userId', "track"],
+      ['expo-analytics: track refused event "x": invalid anonymousId', "track"],
+      ['expo-analytics: track refused event "x": invalid props', "track"],
+    ]);
   });
 });
 

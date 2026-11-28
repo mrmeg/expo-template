@@ -60,6 +60,24 @@ package). `react-native` is an optional peer, needed only by
 
 Never import `./server` into an app bundle.
 
+`dist` is ESM. A jest-expo project whose tests import the package must add it to
+the `transformIgnorePatterns` allow-list, or Jest fails on the first `import`.
+If you already override that option, add `|@mrmeg/expo-analytics` inside your
+pattern's `(?!(...))` group. If you use the preset's default, copy it with the
+package appended (this is jest-expo 58's first pattern):
+
+```js
+// jest.config.js
+transformIgnorePatterns: [
+  "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@mrmeg/expo-analytics))",
+  "/node_modules/react-native-reanimated/plugin/",
+  "/node_modules/@react-native/babel-preset/",
+],
+```
+
+Jest matches the real path, so with bun's isolated installs (`node_modules/.bun/...`)
+the group also needs the store prefix, as `.pnpm` is there for pnpm.
+
 ### Where the tables go
 
 Two placements, chosen by the `schema` and `prefix` options (the same options on
@@ -126,6 +144,12 @@ npx expo-analytics uninstall --yes           # drops them
 | `--cascade` | `uninstall`: also drop objects that depend on the tables |
 | `--yes`, `-y` | `uninstall`: actually drop |
 
+Before `install` or `uninstall` acts, and at the top of `status`, the CLI prints
+one line naming the target, so a fallback to `$DATABASE_URL` cannot surprise
+you: `Target: host db.internal, port 5432, database app, placement search_path,
+prefix analytics_` (`placement schema analytics` for a dedicated schema). It
+never prints the user or the password.
+
 The CLI loads `postgres`, then `pg`, from the project in the working directory,
 so run it from a project that has one installed. Exit codes: 0 ok, 1 failed or
 refused, 2 usage error.
@@ -191,18 +215,25 @@ export const analytics = createAnalyticsServer({
 `verifySession` stands for your own auth. `handle(request)` returns the response
 for any path under `basePath`, or `null` for every other path, and never throws.
 
+To create the pool on first use instead of at import, pass a function:
+`sql: () => fromPostgresJs(postgres(process.env.DATABASE_URL!))`. It is called on
+the first database use and its client kept. A throw from it surfaces like a
+failed query: `handle` reports it to `onError` and answers 500, and `track`,
+`identify`, `recordRevenueEvents` and `install` reject; the next use calls it
+again.
+
 ### Configuration
 
 | Option | Default | Meaning |
 |---|---|---|
-| `sql` | required | A `SqlClient`: `fromPostgresJs(client)` or `fromPg(pool)` |
+| `sql` | required | A `SqlClient` (`fromPostgresJs(client)` or `fromPg(pool)`), or a function returning one, called on first database use |
 | `appId` | required | 1 to 64 of letters, digits, `.`, `_`, `:`, `-`. Stamped on every row |
 | `schema`, `prefix` | unset, `analytics_` | Table placement (above) |
 | `basePath` | `/analytics` | Where every route is mounted |
 | `resolveUserId` | none (every event anonymous) | `(request) => string \| null`. Its throw is reported and the events kept, unattributed |
 | `isAdmin` | none (closed) | `(request) => boolean`. Gates the dashboard and the query API |
 | `allowedOrigins` | none (same origin only) | Origins allowed to POST events cross-origin, or `"*"` |
-| `clientIp` | first `x-forwarded-for` hop, then `x-real-ip` | The visitor's IP, for the cookieless hash only |
+| `clientIp` | `cf-connecting-ip`, then the first `x-forwarded-for` hop, then `x-real-ip` | The visitor's IP, for the cookieless hash only |
 | `country` | the `cf-ipcountry` header | ISO 3166 alpha-2 country, stored on the session |
 | `links` | none (`/go/*` answers 404) | Tracked links (below) |
 | `metrics` | see below | How reports cut the figures |
@@ -234,9 +265,12 @@ each request can write rows, so put them behind the same rate limit as the rest
 of your public API. Body size, batch size and property size are capped by the
 package itself.
 
-Behind a proxy that does not set `x-forwarded-for` or `x-real-ip`, or with no
-proxy at all, pass `clientIp`: without an IP, every cookieless visitor with the
-same user agent hashes to the same id.
+The default `clientIp` reads `cf-connecting-ip` first because behind Cloudflare
+the first `x-forwarded-for` hop is whatever the client sent. These headers are
+only as trustworthy as the proxy in front: a client can send any of them, so
+each is right only when your proxy sets or overwrites it. Behind a proxy that
+sets none of them, or with no proxy at all, pass `clientIp`: without an IP,
+every cookieless visitor with the same user agent hashes to the same id.
 
 ### Express 5
 
@@ -257,10 +291,18 @@ reading its body. It reuses a body a parser already consumed, caps the body at
 
 A catch-all route under the base path handles everything below it. `[...path]`
 needs at least one segment, so the dashboard at `/analytics` itself needs an
-index route too. Both call one handler:
+index route too. Both call one handler.
+
+Metro bundles API routes as CommonJS, so a module they import cannot use
+top-level `await`: the `await analytics.install()` line above fails the export
+(`Unexpected token`). Run `npx expo-analytics install` in your deploy step, or
+start the install without awaiting it; ingest that arrives before it finishes
+fails with 500 and the trackers retry.
 
 ```ts
-// server/analytics.ts, next to createAnalyticsServer
+// server/analytics.ts, next to createAnalyticsServer, instead of `await analytics.install()`
+analytics.install().catch((error) => console.error("analytics install failed", error));
+
 export async function handleAnalytics(request: Request): Promise<Response> {
   return (await analytics.handle(request)) ?? new Response("Not found", { status: 404 });
 }
@@ -284,7 +326,12 @@ export const GET = handleAnalytics;
 ```
 
 A screen route at `/analytics` would collide with this; use `basePath` to mount
-elsewhere and move the route files to match.
+elsewhere and move the route files to match. Nothing else is needed: Metro
+bundles the package and your driver into the server bundle and leaves the
+`node:` built-ins to the runtime, with no Metro configuration. A server in front
+of Expo that answers `OPTIONS` itself keeps the preflight from reaching the
+route; same-origin posts and beacons need none, and a cross-origin web client
+needs that server to forward `OPTIONS <basePath>/e`.
 
 ### Next.js route handler
 
@@ -338,12 +385,26 @@ and a new one the next.
 
 Automatic pageviews (`autoPageviews`, default true): a `$pageview` on creation,
 on each `history.pushState` / `replaceState` that changes the path, and on
-`popstate`. Paths are sent without query string or fragment. The landing URL's
+`popstate`. Paths are sent without query string or fragment, but every path
+segment as it is (see [Paths that carry secrets](#paths-that-carry-secrets)).
+The landing URL's
 `utm_*`, `fbclid` / `gclid` / `ttclid` / `msclkid` and `link_click` parameters,
 and an off-site `document.referrer`, become first-touch acquisition. When the
 page is hidden or unloads, the queue goes out as one request of at most 60,000 bytes through
 `navigator.sendBeacon` (or `fetch` with `keepalive` when `headers` is set, since
 a beacon cannot carry headers).
+
+With `headers` set, the unload flush calls `headers()` at once but can only send
+once it settles. A `headers()` that returns synchronously, or resolves without
+waiting on I/O or a timer, settles in time. One that waits (a token refresh, a
+network call, secure storage) may not settle before the page is torn down, and
+then no request goes out: cookieless, that last batch is lost; with `persist`,
+it stays in the stored queue and goes out on the next page load, with the
+headers of that load. Return a cached token synchronously when one is at hand:
+
+```ts
+headers: () => (cachedToken ? { Authorization: `Bearer ${cachedToken}` } : getTokenHeaders()),
+```
 
 Every batch carries `sent_at`, the client's time when the request was sent. The
 server shifts all of a batch's events by one clock offset, so a wrong device
@@ -358,11 +419,44 @@ window, in their original order.
 | `autoPageviews` | `true` | `$pageview` on load and History navigation |
 | `respectDoNotTrack` | `false` | An inert tracker when the browser sends Do Not Track |
 | `linkClickParam` | `"link_click"` | Landing parameter carrying the tracked-link click id |
+| `sanitizePath` | none | `(path) => string \| null \| undefined`, applied to every path read from the location |
 | `headers` | none | `() => headers` per request, e.g. an auth token |
+
+#### Paths that carry secrets
+
+The tracker keeps the path of every page it records: in each `$pageview`, as
+the landing path in first-touch acquisition, and as the `path` of the events
+that follow. A route such as `/gate/<token>` or `/transfer/<token>` would store
+the token. `sanitizePath` rewrites each path read from the location before
+anything is kept or sent; collapse token routes to their pattern:
+
+```ts
+export const tracker = createWebTracker<AppEvents>({
+  endpoint: "https://app.example.com/analytics/e",
+  sanitizePath: (path) => path.replace(/^\/(gate|transfer)\/[^/]+/, "/$1/:token"),
+});
+```
+
+It receives the path already stripped of query string and fragment. Returning
+`null`, `undefined` or `""` skips that pageview (and the landing path) and leaves
+the path of later events unset until the next recorded page; a throw is reported
+to `onError` and treated the same way. Two navigations that collapse to one
+pattern (`/gate/a`, then `/gate/b`) are still two pageviews. Paths you pass to
+`page()` or `screen()` are used as given.
+
+#### Manual pageviews
+
+`autoPageviews: false` leaves the History API alone and records nothing on its
+own; call `tracker.page(path)` from your router, with the path you want stored.
+It emits `$pageview` and makes `path` the `path` of the events that follow. The
+landing URL is still read for acquisition (through `sanitizePath`, when set),
+and the unload flush still runs. No custom `WebEnvironment` is needed for this;
+the second argument of `createWebTracker` exists for tests and unusual hosts.
 
 Outside a browser (server rendering, tests) `createWebTracker` returns an inert
 tracker with the same interface; importing the module touches no globals.
-`tracker.destroy()` restores the History methods and removes the listeners.
+`tracker.destroy()` restores the History methods and removes the listeners for
+good; a later `setEnabled(true)` does not attach them again.
 
 ### React Native
 
@@ -393,7 +487,7 @@ Sessions follow `AppState`: one opens when the app is in the foreground
 background gap longer than `sessionIdleMs` (default 30 minutes) ends the session
 at the moment the app left (`$session_end` with `props.duration_ms`). iOS
 `inactive` (Control Center, the app switcher) is not a departure.
-`tracker.destroy()` removes the `AppState` subscription.
+`tracker.destroy()` removes the `AppState` subscription for good.
 
 Shared options (all three trackers):
 
@@ -402,7 +496,7 @@ Shared options (all three trackers):
 | `flushIntervalMs` | `30000` | Timed flush |
 | `flushAt` | `20` | Queue length that triggers a flush |
 | `maxQueue` | `1000` | Oldest events are dropped beyond this |
-| `enabled` | `true` | Consent: false queues, stores and sends nothing |
+| `enabled` | `true` | Consent: false attaches nothing and queues, stores and sends nothing |
 | `transport` | global `fetch` | `(request) => Promise<{ status }>` |
 | `onError` | none | Every error the tracker swallows |
 
@@ -438,9 +532,16 @@ them optionally.
 Event names are lowercase snake case (`^[a-z][a-z0-9_]*$`, at most 64
 characters). A name the tracker refuses is dropped and reported to `onError`; the
 server refuses it too. The `$` prefix is reserved: `$pageview`, `$screen`,
-`$session_start` and `$session_end` are the package's own. Props are a flat JSON
-object of at most 50 keys and 4 KB; larger props are replaced with
-`{ _truncated: true }` and the event is kept.
+`$session_start` and `$session_end` are the package's own.
+
+Props are a JSON object, stored as sent: nested objects and arrays are kept
+(the tracker passes them through `JSON.stringify`, so `undefined` and functions
+drop out and a `Date` becomes its ISO string). The cap is at most 50 top-level
+keys and 4 KB for the whole serialized object, nested values included; larger
+props are replaced with `{ _truncated: true }` and the event is kept. No report
+reads props: they appear as stored JSON in the raw event list (`/api/events`,
+its CSV `properties` column, the dashboard's events table), and anything else
+is your own SQL on `properties`.
 
 ### Screens in Expo Router
 
@@ -472,8 +573,13 @@ tracker.setEnabled(false);   // stops; drops the queue (and the stored queue)
 tracker.setEnabled(true);    // resumes
 ```
 
-Start with `enabled: false` when consent comes first. While disabled, landing
-acquisition is kept in memory only, so a later opt-in still sends it.
+Start with `enabled: false` when consent comes first. A disabled tracker
+attaches nothing: no History wrapping, no listeners, no `AppState` subscription,
+no timers, no storage reads or writes, no requests. `setEnabled(true)` attaches
+them (on web, the page the visitor is on then counts as a pageview);
+`setEnabled(false)` detaches them again. The web tracker reads the landing URL
+and referrer once, at creation, and keeps the landing acquisition in memory
+only, so a later opt-in still sends it.
 
 ```ts
 await tracker.reset();       // then drop the auth token
@@ -504,7 +610,7 @@ await analytics.track({
   name: "subscription_renewed",
   userId: "user_123",
   props: { plan: "pro" },
-  id: invoiceEventId,        // optional; makes retries idempotent
+  id: stripeEvent.id,        // optional; any stable id ("evt_1Nir..."); makes retries idempotent
   ts: invoice.paidAt,        // optional; number (ms), Date or ISO string; default now
 });
 ```
@@ -514,6 +620,16 @@ await analytics.track({
 platform `server` and validated like client events; it resolves to
 `{ received, inserted, rejected, duplicates }`. `track` does not create or
 update a users row.
+
+`id` may be any non-empty string. A UUID is stored as is. Anything else, such as
+a webhook or invoice event id, becomes a deterministic UUID: SHA-256 of the app
+id, the event name and the given id, its first 16 bytes laid out as an RFC 9562
+version 8 UUID. The same provider id for the same event therefore maps to one
+row, so a redelivered webhook counts under `duplicates`. Without `id`, each call
+gets a random UUID. Every event `track` refuses (a bad name, id, `userId`,
+`anonymousId`, `sessionId`, `path` or props) is counted in `rejected` and
+reported to `onError`, with the reason in the message and `where` set to
+`"track"`.
 
 ### `identify`
 
@@ -550,19 +666,19 @@ eventType)`, so a redelivered webhook writes nothing. Every row is validated
 before any is written; a bad row throws, naming the row and the value. `provider`,
 `eventType`, `environment`, `store` and `periodType` are trimmed and lowercased.
 `eventType` must be one of `REVENUE_EVENT_TYPES`, `environment` must be
-`production` or `sandbox` (default `production`), and `amountCents` must be an
-integer.
+`production` or `sandbox` (default `production`), `amountCents` must be an
+integer, and a time that does not parse throws.
 
 | Field | Meaning |
 |---|---|
 | `userId` | Your user id, or null |
 | `provider`, `providerEventId`, `eventType` | Required. `eventType` is the normalized type, one of the list below |
 | `providerEventType`, `providerSubscriptionId`, `productId`, `store`, `periodType`, `renewalNumber`, `cancelReason` | Optional context |
-| `periodStart`, `periodEnd` | The paid period (ms or `Date`). Drive MRR |
+| `periodStart`, `periodEnd` | The paid period (ms, `Date` or ISO string). Drive MRR |
 | `amountCents` | Integer: positive when paid, negative on a refund, 0 on a trial start, null on a state-only row |
 | `currency` | Stored lowercased |
 | `environment` | Default `production`; only `production` rows count in any report |
-| `occurredAt` | Required (ms or `Date`) |
+| `occurredAt` | Required (ms, `Date` or ISO string) |
 | `payload` | The raw provider event, for your own queries |
 
 Normalized event types: `trial_started`, `trial_converted`, `purchased`,
@@ -749,11 +865,20 @@ These follow from the definitions above and are left as they are.
 
 ## Privacy
 
-Stored, per event: name, time, path (query string and fragment removed), props
-as sent, platform, app version, the host's user id if `resolveUserId` returned
-one, and an anonymous id and session id. Per session: entry and exit path,
-counts, referrer host, UTM tags, coarse device class, browser name, OS name and
-country. Per user: what `identify` and first-touch acquisition gave it.
+Stored, per event: name, time, path, props as sent, platform, app version, the
+host's user id if `resolveUserId` returned one, and an anonymous id and session
+id. Per session: entry and exit path, counts, referrer host, UTM tags, coarse
+device class, browser name, OS name and country. Per user: what `identify` and
+first-touch acquisition gave it, including the landing path.
+
+Paths never carry a query string or fragment: the trackers cut them off every
+path and the server cuts them again. From the landing URL's query the web
+tracker keeps only the acquisition parameters named under [Web](#web) (`utm_*`,
+`fbclid` / `gclid` / `ttclid` / `msclkid`, `link_click`); they are stored on the
+user row, and the UTM tags on the session too. Path segments are stored as they are, so a
+route that puts a token in the path (`/gate/<token>`) stores the token unless
+the web tracker's [`sanitizePath`](#paths-that-carry-secrets) rewrites it; on
+native, pass `screen()` the route pattern rather than the resolved path.
 
 Never stored:
 
@@ -762,6 +887,9 @@ Never stored:
   and requests from crawlers, headless browsers and HTTP libraries are answered
   with success and nothing kept.
 - Full referrer URLs. Only the host is kept, and a same-site referrer not at all.
+  The web tracker does send `document.referrer` in full with each batch (cut to
+  the referrer limit); the server reduces it to the host before storing, so
+  `sanitizePath` has nothing to rewrite there.
 
 Cookieless visitor ids: `sha256(daily salt, app id, IP, user agent)`, cut to 32
 hex characters. The salt is random and created per UTC day in

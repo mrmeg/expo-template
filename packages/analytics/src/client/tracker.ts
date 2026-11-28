@@ -116,6 +116,8 @@ export interface TrackerInternals {
   resumeSession(id: string, startedAt: number): void;
   /** Ends the open session with its duration measured to `endedAt`. */
   endSessionAt(endedAt: number): void;
+  /** Sets or clears the path stamped on the events that follow, without emitting anything. */
+  setPath(path: string | undefined): void;
   isEnabled(): boolean;
 }
 
@@ -620,6 +622,9 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
       } catch (error) {
         report(error);
       }
+    },
+    setPath: (path) => {
+      currentPath = cleanPath(path);
     },
     isEnabled: () => active(),
   };

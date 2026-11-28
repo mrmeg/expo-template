@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { join, sep } from "node:path";
 
 import { install, status, uninstall } from "../server/install";
-import type { PlacementOptions } from "../server/schema";
+import { DEFAULT_PREFIX, type PlacementOptions } from "../server/schema";
 import { fromPg, fromPostgresJs, type SqlClient } from "../server/sql";
 
 export interface CliIo {
@@ -122,14 +122,31 @@ export async function connectFromProject(url: string, cwd: string): Promise<Conn
   return null;
 }
 
-function redact(url: string): string {
+/**
+ * One line naming where the command acts: host, port, database, placement and
+ * prefix. Never the user or the password. `?host=`, `?port=` and `?dbname=`
+ * query parameters (libpq style) fill in what the URL's authority leaves out.
+ */
+export function describeTarget(url: string, placement: PlacementOptions): string {
+  const where = placement.schema ? `schema ${placement.schema}` : "search_path";
+  const tail = `placement ${where}, prefix ${placement.prefix ?? DEFAULT_PREFIX}`;
+  let parsed: URL;
   try {
-    const parsed = new URL(url);
-    if (parsed.password) parsed.password = "***";
-    return parsed.toString();
+    parsed = new URL(url);
   } catch {
-    return "<invalid url>";
+    return `Target: unparseable database URL, ${tail}`;
   }
+  const params = parsed.searchParams;
+  const host = parsed.hostname || params.get("host") || "localhost";
+  const port = parsed.port || params.get("port") || "5432";
+  let database: string;
+  try {
+    database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+  } catch {
+    database = parsed.pathname.replace(/^\//, "");
+  }
+  if (!database) database = params.get("dbname") || "(driver default)";
+  return `Target: host ${host}, port ${port}, database ${database}, ${tail}`;
 }
 
 /** Runs the CLI and returns the exit code: 0 ok, 1 failed or refused, 2 usage. */
@@ -158,6 +175,8 @@ export async function runCli(
     return 2;
   }
   const placement: PlacementOptions = { schema: args.schema, prefix: args.prefix };
+  // Before anything acts, so a fallback to $DATABASE_URL never surprises anyone.
+  io.stdout(describeTarget(url, placement));
 
   let connection: Connection | null;
   try {
@@ -173,14 +192,13 @@ export async function runCli(
     return 1;
   }
 
-  const where = `${redact(url)}${args.schema ? ` schema ${args.schema}` : ""}`;
   try {
     if (args.command === "install") {
       const result = await install(connection.sql, placement);
       io.stdout(
         result.applied.length > 0
-          ? `Installed migrations ${result.applied.join(", ")} (now at version ${result.version}) on ${where}.`
-          : `Already up to date at version ${result.version} on ${where}.`,
+          ? `Installed migrations ${result.applied.join(", ")} (now at version ${result.version}).`
+          : `Already up to date at version ${result.version}.`,
       );
       if (result.createdSchema) io.stdout(`Created schema ${args.schema}.`);
       return 0;
@@ -188,7 +206,6 @@ export async function runCli(
 
     if (args.command === "status") {
       const state = await status(connection.sql, placement);
-      io.stdout(`Database: ${where}`);
       io.stdout(`Installed: ${state.installed ? "yes" : "no"}`);
       io.stdout(`Version: ${state.version} (latest ${state.latest})`);
       io.stdout(`Pending: ${state.pending.length > 0 ? state.pending.join(", ") : "none"}`);
@@ -199,10 +216,10 @@ export async function runCli(
     if (!args.yes) {
       const state = await status(connection.sql, placement);
       if (state.tables.length === 0) {
-        io.stdout(`Nothing to drop on ${where}.`);
+        io.stdout("Nothing to drop.");
         return 0;
       }
-      io.stdout(`Would drop from ${where}${args.cascade ? " (cascade)" : ""}:`);
+      io.stdout(`Would drop${args.cascade ? " (cascade)" : ""}:`);
       for (const table of [...state.tables].reverse()) io.stdout(`  ${table}`);
       if (args.schema) io.stdout(`  schema ${args.schema}, if install created it and it is then empty`);
       io.stderr("Refusing without --yes. Rerun with --yes to drop them; their data cannot be recovered.");
@@ -210,7 +227,7 @@ export async function runCli(
     }
 
     const result = await uninstall(connection.sql, placement, { cascade: args.cascade });
-    io.stdout(result.dropped.length > 0 ? `Dropped ${result.dropped.join(", ")}.` : `Nothing to drop on ${where}.`);
+    io.stdout(result.dropped.length > 0 ? `Dropped ${result.dropped.join(", ")}.` : "Nothing to drop.");
     if (result.droppedSchema) io.stdout(`Dropped schema ${args.schema}.`);
     if (result.skipped.length > 0) {
       io.stdout(`Left ${result.skipped.join(", ")} alone: not created by expo-analytics.`);

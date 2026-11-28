@@ -24,6 +24,45 @@ export interface SqlClient {
   transaction<T>(fn: (tx: SqlClient) => Promise<T>): Promise<T>;
 }
 
+/**
+ * A `SqlClient` that calls `factory` on its first query or transaction and
+ * keeps what it returns, so a host can create its pool on first use. A throw
+ * from `factory` (or a result that is not a `SqlClient`) rejects that call like
+ * a failed query, and the next call tries `factory` again.
+ */
+export function lazySqlClient(factory: () => SqlClient): SqlClient {
+  let client: SqlClient | undefined;
+  const resolve = (): SqlClient => {
+    if (client) return client;
+    const made = factory();
+    if (!made || typeof made.query !== "function" || typeof made.transaction !== "function") {
+      throw new Error(
+        "expo-analytics: the sql function must return a SqlClient; wrap the driver with fromPostgresJs(...) or fromPg(...)",
+      );
+    }
+    client = made;
+    return client;
+  };
+  return {
+    async query<T>(text: string, params?: readonly SqlParam[]): Promise<T[]> {
+      return resolve().query<T>(text, params);
+    },
+    async transaction<T>(fn: (tx: SqlClient) => Promise<T>): Promise<T> {
+      return resolve().transaction(fn);
+    },
+  };
+}
+
+/** `config.sql` as a client: a function is resolved lazily (see `lazySqlClient`). */
+export function toSqlClient(sql: SqlClient | (() => SqlClient)): SqlClient {
+  if (typeof sql !== "function") return sql;
+  // A bare postgres.js client is callable too; calling it as a factory would fail obscurely later.
+  if ("unsafe" in sql || "query" in sql) {
+    throw new Error("expo-analytics: sql is a driver client; wrap it with fromPostgresJs(...) or fromPg(...)");
+  }
+  return lazySqlClient(sql);
+}
+
 /** The parts of a postgres.js (`postgres`) client this package uses. */
 export interface PostgresJsLike {
   unsafe(text: string, params?: any[]): PromiseLike<any>;

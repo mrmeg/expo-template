@@ -7,7 +7,7 @@
  * with `access: "admin"`, and dispatch keeps them closed (404) unless
  * `config.isAdmin` opens them.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { type IngestResponse, type WireAcquisition } from "../shared/wire";
 import { sanitizeAcquisition } from "./acquisition";
@@ -33,10 +33,11 @@ import { install, status, uninstall, type InstallResult, type InstallStatus, typ
 import { detectLinkPlatform, linkDestination, recordLinkClick, resolveLinkRedirect, type LinkClickInput } from "./links";
 import { recordRevenueEvents, type RevenueEventInput } from "./revenue";
 import { resolveNames } from "./schema";
+import { toSqlClient } from "./sql";
 import { upsertUser, validPlatform, validUserId } from "./users";
 import { API_ROUTES, createMetrics, validateMetricsConfig, type AnalyticsMetrics } from "./queryApi";
 import { parseUserAgent, pruneSalts } from "./visitor";
-import { cleanText, hostOf, isPlainObject, toDate } from "./util";
+import { asUuid, cleanText, hostOf, isPlainObject, toDate } from "./util";
 
 async function postEvents(ctx: AnalyticsContext, { request }: { request: Request }): Promise<Response> {
   const origin = checkOrigin(request, ctx.config.allowedOrigins);
@@ -127,7 +128,11 @@ export const ROUTES: readonly Route[] = [
 /** A trusted, server-side event. */
 export interface TrackEvent {
   name: string;
-  /** Event id for idempotent retries; generated when absent. */
+  /**
+   * Makes retries idempotent; generated when absent. A UUID is used as is; any
+   * other string (a webhook or invoice event id) is turned into a deterministic
+   * UUID from the app id, the event name and this id (`trackEventId`).
+   */
   id?: string;
   userId?: string | null;
   anonymousId?: string | null;
@@ -186,6 +191,24 @@ function defaultOnError(error: unknown, where: string): void {
   console.error(`[expo-analytics] ${where}:`, error);
 }
 
+/**
+ * The stored id for a server event's `id`: a UUID as is (lowercased),
+ * otherwise SHA-256 of `JSON.stringify([appId, name, id])` laid out as an
+ * RFC 9562 version 8 UUID (the first 16 bytes, with the version and variant
+ * bits set), so the same provider id for the same app and event always maps to
+ * the same row. Null for an empty or non-string id.
+ */
+export function trackEventId(appId: string, name: string, id: unknown): string | null {
+  if (typeof id !== "string" || id.trim().length === 0) return null;
+  const uuid = asUuid(id);
+  if (uuid) return uuid;
+  const bytes = createHash("sha256").update(JSON.stringify([appId, name, id]), "utf8").digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x80;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function timeInput(value: number | Date | string | undefined): string | undefined {
   if (value === undefined) return undefined;
   const date = toDate(value);
@@ -201,10 +224,11 @@ export function createAnalyticsServer(config: AnalyticsServerConfig): AnalyticsS
   const names = resolveNames(placement);
   const basePath = normalizeBasePath(config.basePath);
 
+  const sql = toSqlClient(config.sql);
   const ctx: AnalyticsContext = {
     config,
     names,
-    sql: config.sql,
+    sql,
     appId: config.appId,
     now: () => config.now?.() ?? new Date(),
     reportError(error, where) {
@@ -223,12 +247,34 @@ export function createAnalyticsServer(config: AnalyticsServerConfig): AnalyticsS
     const seen = new Set<string>();
     let rejected = 0;
     let duplicates = 0;
+    const refuse = (event: TrackEvent, reason: string) => {
+      rejected++;
+      const name = typeof event?.name === "string" ? event.name : String(event?.name);
+      ctx.reportError(new Error(`expo-analytics: track refused event "${name}": ${reason}`), "track");
+    };
     for (const event of list) {
+      if (typeof event !== "object" || event === null) {
+        refuse(event, "not an object");
+        continue;
+      }
+      const id = event.id == null ? randomUUID() : trackEventId(ctx.appId, String(event.name), event.id);
+      if (!id) {
+        refuse(event, "invalid id (a non-empty string)");
+        continue;
+      }
       const userId = event.userId == null ? null : validUserId(event.userId);
+      if (event.userId != null && !userId) {
+        refuse(event, "invalid userId");
+        continue;
+      }
       const anonymousId = event.anonymousId == null ? null : validClientId(event.anonymousId);
+      if (event.anonymousId != null && !anonymousId) {
+        refuse(event, "invalid anonymousId");
+        continue;
+      }
       const check = validateEvent(
         {
-          id: event.id ?? randomUUID(),
+          id,
           name: event.name,
           ts: timeInput(event.ts) ?? now.toISOString(),
           session_id: event.sessionId ?? undefined,
@@ -237,8 +283,8 @@ export function createAnalyticsServer(config: AnalyticsServerConfig): AnalyticsS
         },
         now,
       );
-      if (!check.ok || (event.userId != null && !userId) || (event.anonymousId != null && !anonymousId)) {
-        rejected++;
+      if (!check.ok) {
+        refuse(event, check.reason);
         continue;
       }
       if (seen.has(check.event.id)) {
@@ -319,9 +365,9 @@ export function createAnalyticsServer(config: AnalyticsServerConfig): AnalyticsS
         return json({ error: "internal error" }, 500);
       }
     },
-    install: () => install(config.sql, placement),
-    uninstall: (options) => uninstall(config.sql, placement, options),
-    status: () => status(config.sql, placement),
+    install: () => install(sql, placement),
+    uninstall: (options) => uninstall(sql, placement, options),
+    status: () => status(sql, placement),
     track,
     identify,
     recordRevenueEvents: (rows) => recordRevenueEvents(ctx, rows),
