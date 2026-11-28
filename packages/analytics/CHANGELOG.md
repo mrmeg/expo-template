@@ -3,7 +3,18 @@
 All notable changes to `@mrmeg/expo-analytics` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] (unreleased)
+## [0.1.1]
+
+### Fixed
+
+- An idle tracker no longer calls the host's `headers()` every flush interval.
+  It read them before checking for queued events, so an app whose `headers`
+  returns an auth token had its token getter (and any refresh behind it) run
+  every 30 seconds with nothing to send. Headers are now read once per batch,
+  only when a send follows; the first batch still reads them synchronously, so
+  `reset()` sends with the headers of the user signing out.
+
+## [0.1.0]
 
 First release: self-hosted, first-party analytics for Expo and web apps, stored
 in the host's own Postgres.
