@@ -625,7 +625,8 @@ update a users row.
 a webhook or invoice event id, becomes a deterministic UUID: SHA-256 of the app
 id, the event name and the given id, its first 16 bytes laid out as an RFC 9562
 version 8 UUID. The same provider id for the same event therefore maps to one
-row, so a redelivered webhook counts under `duplicates`. Without `id`, each call
+row, so a redelivered webhook counts under `duplicates`. `trackEventId(appId,
+name, id)` from `./server` returns that stored id. Without `id`, each call
 gets a random UUID. Every event `track` refuses (a bad name, id, `userId`,
 `anonymousId`, `sessionId`, `path` or props) is counted in `rejected` and
 reported to `onError`, with the reason in the message and `where` set to

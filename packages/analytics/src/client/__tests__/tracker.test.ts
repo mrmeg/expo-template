@@ -378,6 +378,28 @@ describe("persistence", () => {
 });
 
 describe("enabled", () => {
+  it("a disable during the first storage read drops the stored queue for good", async () => {
+    const storage = fakeStorage({ "ns:queue": JSON.stringify([{ id: "old", name: "old", ts: "x" }]) });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    storage.getItem.mockImplementation(async (key: string) => {
+      await gate;
+      return storage.data.get(key) ?? null;
+    });
+    const { tracker, fake } = setup({ storage, storageKey: "ns" });
+    tracker.track("before");
+    // Off then on while the read is still under way: the previous owner's queue must not come back.
+    tracker.setEnabled(false);
+    tracker.setEnabled(true);
+    tracker.track("after");
+    const flushed = tracker.flush();
+    release();
+    await flushed;
+    expect(fake.names()).toEqual(["after"]);
+    await settle();
+    expect(storage.data.has("ns:queue")).toBe(false);
+  });
+
   it("queues, stores and sends nothing while disabled", async () => {
     const storage = fakeStorage();
     const { tracker, fake } = setup({ storage, enabled: false, flushAt: 1 });

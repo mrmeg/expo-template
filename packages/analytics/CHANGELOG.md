@@ -13,6 +13,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   every 30 seconds with nothing to send. Headers are now read once per batch,
   only when a send follows; the first batch still reads them synchronously, so
   `reset()` sends with the headers of the user signing out.
+- `setEnabled(false)` during the tracker's first storage read no longer lets
+  that read bring the stored queue back once the tracker is enabled again. A
+  host that drops the queue when a user signs out (off, then on) could
+  otherwise send the previous user's stored events under the next one.
+
+### Added
+
+- `trackEventId(appId, name, id)` is exported from `./server`: the id server
+  `track` stores for a non-UUID `id`, for hosts that need to find their own
+  events.
 
 ## [0.1.0]
 
