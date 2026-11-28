@@ -1,0 +1,7 @@
+{
+  "//": "The entries that run in Hermes and browsers, checked with no Node or Bun types in scope: Buffer, process, require or node: imports fail here.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src/index.ts", "src/client/**/*.ts", "src/react-query/**/*.ts"],
+  "exclude": ["dist", "node_modules", "test"]
+}

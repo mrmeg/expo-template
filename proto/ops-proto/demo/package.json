@@ -1,0 +1,20 @@
+{
+  "name": "ops-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun --conditions=@mrmeg/source test",
+    "start": "bun server/main.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^4.1.1",
+    "zod": "^4",
+    "@mrmeg/ops": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "~6.0"
+  }
+}

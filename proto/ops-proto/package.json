@@ -1,0 +1,15 @@
+{
+  "name": "ops-proto",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "demo"
+  ],
+  "scripts": {
+    "check": "scripts/check.sh",
+    "test": "bun --conditions=@mrmeg/source test --timeout 30000",
+    "db:up": "scripts/pg.sh up",
+    "db:down": "scripts/pg.sh down"
+  }
+}
