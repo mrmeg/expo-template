@@ -184,6 +184,8 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
   let currentPath: string | undefined;
   let acquisition: WireAcquisition | undefined;
   let acquisitionEpoch = 0;
+  /** Bumped when the queue is dropped (a disable), so a storage read already under way cannot bring it back. */
+  let queueEpoch = 0;
 
   let loadPromise: Promise<void> | undefined;
   /** False until the stored queue has been read: until then the queue may hold more than memory shows. */
@@ -218,6 +220,7 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
   async function load(): Promise<void> {
     if (!storage) return;
     const epoch = acquisitionEpoch;
+    const queueEpochAtStart = queueEpoch;
     try {
       const [storedId, storedAcquisition, storedQueue] = await Promise.all([
         identify ? storage.getItem(keys.anonymousId) : Promise.resolve(null),
@@ -237,7 +240,7 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
           acquisition = merged;
         }
       }
-      if (storedQueue && enabled) {
+      if (storedQueue && enabled && queueEpochAtStart === queueEpoch) {
         const restored = parseQueue(parseJson(storedQueue));
         if (restored.length > 0) {
           const present = new Set(queue.map((event) => event.id));
@@ -599,6 +602,7 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
       failures = 0;
       session = undefined;
       keepaliveIds.clear();
+      queueEpoch += 1;
       if (queue.length > 0 || storage) {
         queue = [];
         markQueueDirty();

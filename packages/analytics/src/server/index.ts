@@ -3,7 +3,7 @@
  * host-side API (`track`, `identify`, revenue, tracked links, pruning), the
  * admin query API and dashboard, and `server.metrics` for a host's own screens.
  */
-export { createAnalyticsServer, ROUTES, toNodeHandler } from "./server";
+export { createAnalyticsServer, ROUTES, toNodeHandler, trackEventId } from "./server";
 export type {
   AnalyticsServer,
   IdentifyOptions,
