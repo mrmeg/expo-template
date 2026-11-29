@@ -10,8 +10,11 @@
 
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { useThemeStore } from "@mrmeg/expo-ui/state";
+
+// Inspect all four sections together using the unwindowed web viewport.
+jest.mock("../MediaLabViewport", () => jest.requireActual("../MediaLabViewport.tsx"));
 
 // These rows need the drawn control so a second tap can retarget its pill.
 jest.mock("@expo/ui/community/segmented-control", () => ({
@@ -116,6 +119,25 @@ afterEach(() => {
   for (const id of Object.keys(renderers) as (keyof typeof renderers)[]) delete renderers[id];
   Object.assign(renderers, SHIPPED_RENDERERS);
   useThemeStore.setState({ userTheme: "system", systemTheme: "light", colorOverrides: {} });
+});
+
+it("keeps native media previews unmounted while the playground is the only visible cell", async () => {
+  const { MediaLabViewport } = jest.requireActual<typeof import("../MediaLabViewport.native")>("../MediaLabViewport.native");
+  const Preview = jest.fn(() => <Text>Image previews</Text>);
+  const view = (choice: string) => (
+    <MediaLabViewport
+      controls={<Text>{choice}</Text>}
+      sections={[<Preview key="image" />]}
+      contentStyle={{}}
+      stageStyle={{}}
+    />
+  );
+
+  const mounted = await render(view("Ratio"));
+  await mounted.rerender(view("Fill"));
+
+  expect(screen.getByText("Fill")).toBeTruthy();
+  expect(Preview).not.toHaveBeenCalled();
 });
 
 describe("AvailabilityTag", () => {

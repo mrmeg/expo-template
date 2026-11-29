@@ -69,6 +69,9 @@ describe("SegmentedControl (web)", () => {
     expect(sizer.props["aria-hidden"]).toBe(true);
     expect(StyleSheet.flatten(sizer.props.style)).toMatchObject({ height: 0, overflow: "hidden" });
     expect(sizer.children).toHaveLength(3);
+    for (const column of sizer.children) {
+      expect(StyleSheet.flatten((column as any).props.style).paddingHorizontal).toBeGreaterThan(8);
+    }
     expect(screen.getAllByText("Fortnight", { includeHiddenElements: true })).toHaveLength(4);
     expect(screen.getAllByText("Fortnight")).toHaveLength(1);
   });
