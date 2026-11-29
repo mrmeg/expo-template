@@ -182,6 +182,8 @@ function SegmentedControl({
 const TRACK_HEIGHTS = { md: 32, lg: spacing.touchTarget };
 /** Gap between the track edge and the selected pill. */
 const PILL_INSET = 2;
+/** Extra slack per sizer column so subpixel rounding on Android never clips the widest label. */
+const SIZER_COLUMN_PADDING = spacing.sm + PILL_INSET;
 /** Pill radius in the `"surface"` treatment, one step inside the 10 pt track. */
 const SURFACE_PILL_RADIUS = 7;
 const SEGMENT_LABEL_SIZE = { fontSize: 14, lineHeight: 18 };
@@ -267,7 +269,7 @@ function DrawnSegmentedControl({
         }}
       >
         {values.map((_, column) => (
-          <View key={column} style={{ paddingHorizontal: spacing.sm }}>
+          <View key={column} style={{ paddingHorizontal: SIZER_COLUMN_PADDING }}>
             {values.map((label, index) => (
               <StyledText key={index} selectable={false} numberOfLines={1} fontWeight="medium" style={SEGMENT_LABEL_SIZE}>
                 {label}
