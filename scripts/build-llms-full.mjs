@@ -63,6 +63,12 @@ const sources = [
       "import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API",
   },
   {
+    path: "packages/ops/LLM_USAGE.md",
+    title: "@mrmeg/ops Usage",
+    summary:
+      "import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs",
+  },
+  {
     path: "packages/lint/README.md",
     title: "@mrmeg/eslint-plugin-expo-ui",
     summary:

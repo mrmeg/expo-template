@@ -93,6 +93,7 @@
     "@mrmeg/expo-media": "workspace:*",
     "@mrmeg/expo-metro": "workspace:*",
     "@mrmeg/expo-ui": "workspace:*",
+    "@mrmeg/ops": "workspace:*",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@sentry/react": "10.78.0",
     "@sentry/react-native": "^8.36.0",

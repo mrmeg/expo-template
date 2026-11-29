@@ -1,0 +1,26 @@
+# @mrmeg/ops
+
+Docs: README.md (install, defining and implementing an operation, the runtime
+options, tables and install(), adapters, roles and tenants, the HTTP routes,
+the client, React Query, undo and confirmation, effects and actions, assistant
+tools, tracing, testing), LLM_USAGE.md (setup and rules), llms-full.md
+(expanded reference).
+
+Entrypoints — `@mrmeg/ops` (definitions, refusals, wire types; safe in every
+runtime), `/server` (runtime, tables, adapters), `/http`, `/client`,
+`/react-query`, `/mcp` (tool descriptors and `callTool`), `/testing`.
+
+Rules:
+
+- A definitions file imports only `@mrmeg/ops` and zod; handlers live in server
+  code and bind with `implement(definition, async (input, ctx) => …)`.
+- A handler never calls another operation; share plain functions taking `ctx`.
+  Only an action runs operations, with `ctx.run`.
+- Refuse with `throw ctx.refuse(code)`, each code declared in `errors` with a
+  sentence. Anything else is `internal`.
+- Dates are ISO strings; `output` is an exact `z.object`, never loose.
+- Use `ctx.db` (the call's transaction) and `ctx.now()`; side effects go
+  through `ctx.effects.enqueue`, delivered after commit, at least once.
+- The package ships no driver: `fromDrizzle(db, { sql })` or `fromBunSql(sql)`.
+  `install()` is idempotent; call it on boot.
+- Roles and tenants need `authorize` on the runtime.
