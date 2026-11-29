@@ -287,7 +287,8 @@ returns `{ mounted, shown, onTransitionEnd }`: render while `mounted`, style on
 `shown`, and pass `onTransitionEnd` to the `MotionView` whose transition ends
 the exit. It unmounts on that event, or `exitMs + 100` ms after `present` turns
 false when none arrives (the only path on Reanimated before 4.6, SDK 56 and
-57); `exitMs <= 0`, or a close before the subtree was shown, unmounts at once.
+57); `exitMs <= 0`, or a close before the enter transition has started
+(within a frame of `shown` turning true), unmounts at once.
 A subtree present on the first render starts shown, so server markup is in its
 final state; one that mounts later starts hidden and is shown two frames later.
 

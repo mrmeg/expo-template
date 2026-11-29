@@ -10,7 +10,8 @@
  * and installs a jsdom window and document itself before loading react-dom.
  *
  * A closed item stays mounted until the clip's own `transitionend`; one that
- * bubbles up from inside the content does not count.
+ * bubbles up from inside the content does not count. The content is in normal
+ * flow in every stage: only native positions it absolutely.
  */
 import React from "react";
 import { JSDOM } from "jsdom";
@@ -64,22 +65,22 @@ type Root = ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
 let root: Root;
 
-function Example({ open }: { open: boolean }) {
+function Example({ open, forceMount }: { open: boolean; forceMount?: boolean }) {
   return (
     <Collapsible open={open} onOpenChange={() => {}}>
       <CollapsibleTrigger>
         <Text>Toggle</Text>
       </CollapsibleTrigger>
-      <CollapsibleContent>
+      <CollapsibleContent forceMount={forceMount}>
         <Text testID="details">Hidden details</Text>
       </CollapsibleContent>
     </Collapsible>
   );
 }
 
-async function renderOpen(open: boolean) {
+async function renderOpen(open: boolean, forceMount?: boolean) {
   await act(async () => {
-    root.render(<Example open={open} />);
+    root.render(<Example open={open} forceMount={forceMount} />);
   });
 }
 
@@ -93,6 +94,11 @@ const details = () => container.querySelector("[data-testid=\"details\"]");
 
 /** The clip: the `MotionView` wrapping the content view that wraps the text. */
 const clip = () => details()?.parentElement?.parentElement ?? null;
+
+/** The content view is in normal flow, never absolutely positioned. */
+function expectInFlow() {
+  expect((details()!.parentElement as HTMLElement).style.position).not.toBe("absolute");
+}
 
 function dispatchTransitionEnd(node: Element) {
   const event = new dom.window.Event("transitionend", { bubbles: true });
@@ -166,5 +172,42 @@ describe("Collapsible (web)", () => {
     // Duration 200 ms plus the 400 ms settle fallback.
     await advance(600);
     expect(details()).toBeNull();
+  });
+
+  it("keeps the content in normal flow in every stage", async () => {
+    await renderOpen(true);
+    expectInFlow(); // open, at rest
+
+    await renderOpen(false);
+    expect((clip() as HTMLElement).style.height).toBe(""); // waiting, unmeasured here
+    expectInFlow();
+    await advance(100);
+    expect((clip() as HTMLElement).style.height).toBe("0px"); // closing
+    expectInFlow();
+    await act(async () => {
+      dispatchTransitionEnd(clip()!);
+    });
+    expect(details()).toBeNull();
+
+    await renderOpen(true);
+    expect((clip() as HTMLElement).style.height).toBe("0px"); // measuring
+    expectInFlow();
+    // No layout event in jsdom: the measuring fallback moves it to opening.
+    await advance(100);
+    expect((clip() as HTMLElement).style.transitionDuration).toBe("200ms"); // opening
+    expectInFlow();
+    await act(async () => {
+      dispatchTransitionEnd(clip()!);
+    });
+    expect((clip() as HTMLElement).style.transitionDuration).toBe("0ms"); // open
+    expectInFlow();
+  });
+
+  it("keeps force-mounted closed content in flow inside the 0-tall clip", async () => {
+    await renderOpen(false, true);
+
+    expect(details()).not.toBeNull();
+    expect((clip() as HTMLElement).style.height).toBe("0px");
+    expectInFlow();
   });
 });

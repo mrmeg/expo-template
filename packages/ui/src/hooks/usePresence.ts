@@ -32,6 +32,12 @@ interface PresenceState {
   present: boolean;
   mounted: boolean;
   shown: boolean;
+  /**
+   * The platform has started the enter transition: one frame after the
+   * commit that set `shown`. Until then a close has nothing running to
+   * reverse, so no transition (and no end event) would follow it.
+   */
+  entered: boolean;
 }
 
 /**
@@ -51,25 +57,33 @@ interface PresenceState {
  * the platform has laid out the start state before the target replaces it.
  *
  * `exitMs <= 0` (reduce motion) unmounts in the same render `present` turns
- * false, and so does a close before the subtree was shown (within its two
- * enter frames).
+ * false, and so does a close before the enter transition has started: before
+ * `shown`, or in the frame `shown` was committed, when flipping it back
+ * changes nothing the platform has drawn, so no exit runs and no end event
+ * comes.
  */
 export function usePresence(present: boolean, exitMs: number): Presence {
   const [state, setState] = useState<PresenceState>(() => ({
     present,
     mounted: present,
     shown: present,
+    entered: present,
   }));
 
   // `present` changed: adjust while rendering, so the first commit after the
   // change already carries the start state (hidden) or the exit target. A
-  // close before the enter frames have shown it has nothing to animate out
-  // (no transition runs, so no end event comes), so it unmounts at once.
+  // close before the enter transition has started has nothing to animate out,
+  // so it unmounts at once.
   if (state.present !== present) {
     setState(
       present
-        ? { present, mounted: true, shown: false }
-        : { present, mounted: exitMs > 0 && state.mounted && state.shown, shown: false },
+        ? { present, mounted: true, shown: false, entered: false }
+        : {
+          present,
+          mounted: exitMs > 0 && state.mounted && state.entered,
+          shown: false,
+          entered: false,
+        },
     );
   }
 
@@ -89,6 +103,20 @@ export function usePresence(present: boolean, exitMs: number): Presence {
       cancelAnimationFrame(second);
     };
   }, [needsShow]);
+
+  // Entered: one frame after the commit that set `shown`. That frame's style
+  // pass starts the transition, before any later event can close it. The
+  // updater ignores a frame that lands after a close.
+  const needsEnter = present && state.shown && !state.entered;
+  useEffect(() => {
+    if (!needsEnter) return;
+    const frame = requestAnimationFrame(() => {
+      setState((current) =>
+        current.present && current.shown ? { ...current, entered: true } : current,
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [needsEnter]);
 
   // Exit fallback, for an exit whose end event never arrives. Reopening ends
   // `awaitingExit`, which clears the timer; the updater ignores a late fire.

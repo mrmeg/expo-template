@@ -22,4 +22,8 @@ a step of a few px while the content is measured. Under reduce motion it opens
 and closes at once. A `style` on `CollapsibleContent` applies to the content
 view inside the clip.
 
+On native the content is measured out of flow, so it does not contribute to
+the collapsible's width: give `Collapsible` its width from its parent
+(stretch) rather than letting it shrink-wrap.
+
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).

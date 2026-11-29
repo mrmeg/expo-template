@@ -16,8 +16,7 @@ const MEASURE_FALLBACK_MS = 100;
  * - `closed`: nothing rendered (or, kept mounted, clipped to height 0).
  * - `measuring`: mounted at height 0 until the content reports its layout.
  * - `opening`: height is the measured value; the transition runs.
- * - `open`: at rest. No height (web) and the content in flow, transition
- *   duration 0.
+ * - `open`: at rest. No height, transition duration 0.
  * - `waiting`: two frames at the measured height with nothing else changed
  *   but the duration, so a close starts in step with the open it is swapping
  *   with.
@@ -69,20 +68,26 @@ function nextStage(from: Stage, open: boolean, ms: number, keptOnScreen: boolean
  * Reanimated shared values instead (staging a transition from JS raced the UI
  * thread on phones). What three rounds on devices settled:
  *
- * - While the clip moves, the content is absolutely positioned inside it and
- *   measured there. In flow, Yoga caps a child's measured height at its
- *   parent's (CSS does not), so the content of a 0-tall clip measured as its
- *   padding only.
+ * - The content stays in normal flow in every stage and is measured there.
+ *   A react-native-web `View` is a `flex-shrink: 0` flex item, so inside a
+ *   0-tall `overflow: hidden` clip it keeps its natural height (which
+ *   `offsetHeight` reports) and its width still sizes a shrink-wrapped
+ *   parent. Absolutely positioned, it dropped out of that width: in a
+ *   shrink-wrapped accordion its text wrapped to a second line while it
+ *   moved, then the clip dropped a line's height when it came to rest.
+ *   Only native positions the content absolutely (`useCollapse.native.ts`):
+ *   in flow, Yoga caps a child's measured height at its parent's, so the
+ *   content of a 0-tall clip measured as its padding only.
  * - `transitionProperty` is declared for the clip's whole life. Reanimated
  *   ignores a transition whose property is first declared in the same update
  *   as the value change (a browser honours it), and on Android adding it
  *   together with a first numeric height flashed the closed layout. Between
  *   rest and motion only the duration changes alongside the height, which
  *   both engines honour in the same update as the value.
- * - At rest the clip has no height and the content is in flow, so content
- *   that reflows (a web font arriving, a window resize) resizes the clip in
- *   the same frame. Entering rest runs no transition (duration 0), and
- *   leaving it neither: `auto` is no start value to transition from.
+ * - At rest the clip has no height, so content that reflows (a web font
+ *   arriving, a window resize) resizes the clip in the same frame. Entering
+ *   rest runs no transition (duration 0), and leaving it neither: `auto` is
+ *   no start value to transition from.
  * - Stages advance on platform events (the content's layout, the clip's
  *   transition end), with timers only as fallbacks. A timer started at render
  *   time races the UI thread: exits were cut short on Android and web.
@@ -146,12 +151,12 @@ export function useCollapse(open: boolean, ms: number, options: CollapseOptions 
     );
   }, []);
 
-  // At rest open, the clip has no height and the content is in flow, so the
-  // browser sizes it: the measurement is `offsetHeight`, whole pixels, and
-  // pinning it clipped or padded fractional content by up to half a pixel,
-  // and changed the clip of server-rendered content after hydration. Only
-  // motion uses the measured number: `waiting` holds it (an `auto` start
-  // does not transition) so `closing` has a height to leave.
+  // At rest open, the clip has no height, so the browser sizes it: the
+  // measurement is `offsetHeight`, whole pixels, and pinning it clipped or
+  // padded fractional content by up to half a pixel, and changed the clip of
+  // server-rendered content after hydration. Only motion uses the measured
+  // number: `waiting` holds it (an `auto` start does not transition) so
+  // `closing` has a height to leave.
   const height =
     stage === "closed" || stage === "measuring" || stage === "closing"
       ? 0
@@ -160,7 +165,6 @@ export function useCollapse(open: boolean, ms: number, options: CollapseOptions 
         : stage === "waiting"
           ? (measured ?? undefined)
           : undefined;
-  const inFlow = stage === "open" || (stage === "waiting" && measured == null);
 
   return {
     mounted: keepMounted || stage !== "closed",
@@ -173,7 +177,8 @@ export function useCollapse(open: boolean, ms: number, options: CollapseOptions 
       // different curves make the rows below bulge mid-swap.
       transitionTimingFunction: "ease-in-out",
     },
-    contentStyle: inFlow ? null : { position: "absolute", top: 0, left: 0, right: 0 },
+    // In flow in every stage on web; see the header.
+    contentStyle: null,
     onContentLayout,
     onClipTransitionEnd,
   };

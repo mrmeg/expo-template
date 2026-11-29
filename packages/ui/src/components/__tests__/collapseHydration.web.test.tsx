@@ -11,6 +11,10 @@
  * pass without measuring anything. The suite installs one that reports every
  * observed node once, and an `offsetHeight` (what react-native-web measures,
  * rounded to whole pixels in a browser) of 33.
+ *
+ * In every stage the content stays in normal flow: absolutely positioned, it
+ * stopped contributing to a shrink-wrapped parent's width, so its text wrapped
+ * while it moved and the clip jumped by a line when it came to rest.
  */
 import React from "react";
 import { JSDOM } from "jsdom";
@@ -156,7 +160,18 @@ function expectAtRest(scope: ParentNode) {
   expect(clip.style.height).toBe("");
   expect(clip.style.transitionProperty).toBe("height");
   expect(clip.style.transitionDuration).toBe("0ms");
+  expectInFlow(scope);
+}
+
+/** The content is in normal flow: never absolutely positioned on web. */
+function expectInFlow(scope: ParentNode) {
   expect(contentOf(scope)!.style.position).not.toBe("absolute");
+}
+
+function dispatchTransitionEnd(node: Element) {
+  const event = new dom.window.Event("transitionend", { bubbles: true });
+  (event as Event & { propertyName?: string }).propertyName = "height";
+  node.dispatchEvent(event);
 }
 
 /** Server-render `element`, check the markup, then hydrate it in `container`. */
@@ -251,7 +266,7 @@ describe("collapsible content open on the first render (web, server-rendered)", 
     expectNoHydrationErrors();
   });
 
-  it("closes from the measured height after hydration", async () => {
+  it("closes and reopens between 0 and the measured height with the content in flow throughout", async () => {
     await serverRenderAndHydrate(<ControlledCollapsible open />);
     await runLayoutPass();
 
@@ -259,9 +274,9 @@ describe("collapsible content open on the first render (web, server-rendered)", 
     await act(async () => {
       root!.render(<ControlledCollapsible open={false} />);
     });
-    const clip = clipOf(container)!;
+    let clip = clipOf(container)!;
     expect(clip.style.height).toBe(`${MEASURED_HEIGHT}px`);
-    expect(contentOf(container)!.style.position).toBe("absolute");
+    expectInFlow(container);
 
     // Two frames later, `closing`: height 0 over the duration.
     await act(async () => {
@@ -269,6 +284,32 @@ describe("collapsible content open on the first render (web, server-rendered)", 
     });
     expect(clip.style.height).toBe("0px");
     expect(clip.style.transitionDuration).toBe("200ms");
+    expectInFlow(container);
+
+    await act(async () => {
+      dispatchTransitionEnd(clip);
+    });
+    expect(details(container)).toBeNull();
+
+    // Reopen: `measuring` at height 0, measured in flow inside the 0-tall clip.
+    await act(async () => {
+      root!.render(<ControlledCollapsible open />);
+    });
+    clip = clipOf(container)!;
+    expect(clip.style.height).toBe("0px");
+    expectInFlow(container);
+
+    // The layout event moves it to `opening`, toward the measured height.
+    await runLayoutPass();
+    expect(clip.style.height).toBe(`${MEASURED_HEIGHT}px`);
+    expect(clip.style.transitionDuration).toBe("200ms");
+    expectInFlow(container);
+
+    // The clip's own transition end brings it to rest: no height, still in flow.
+    await act(async () => {
+      dispatchTransitionEnd(clip);
+    });
+    expectAtRest(container);
     expectNoHydrationErrors();
   });
 });

@@ -138,6 +138,69 @@ describe("usePresence", () => {
     expect(result.current.shown).toBe(true);
   });
 
+  /** Mount it, then advance in small steps until `shown` has just been committed. */
+  async function openUntilShown() {
+    const view = await renderPresence(false);
+    await view.rerender({ present: true, exitMs: EXIT_MS });
+    for (let step = 0; step < 25 && !view.result.current.shown; step++) {
+      await act(async () => {
+        jest.advanceTimersByTime(4);
+      });
+    }
+    expect(view.result.current.shown).toBe(true);
+    return view;
+  }
+
+  it("unmounts at once when closed in the frame `shown` was committed", async () => {
+    const { result, rerender } = await openUntilShown();
+
+    // The platform has not started the enter transition, so flipping back
+    // runs none, and no end event would ever arrive.
+    await rerender({ present: false, exitMs: EXIT_MS });
+    expect(result.current.mounted).toBe(false);
+    expect(result.current.shown).toBe(false);
+
+    // The pending enter frame neither re-shows nor remounts it.
+    await act(async () => {
+      jest.advanceTimersByTime(EXIT_MS + 200);
+    });
+    expect(result.current.mounted).toBe(false);
+    expect(result.current.shown).toBe(false);
+  });
+
+  it("animates out when closed two frames after it was shown", async () => {
+    const { result, rerender } = await openUntilShown();
+    await act(async () => {
+      jest.advanceTimersByTime(40);
+    });
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+    expect(result.current.mounted).toBe(true);
+    expect(result.current.shown).toBe(false);
+
+    await act(async () => {
+      result.current.onTransitionEnd();
+    });
+    expect(result.current.mounted).toBe(false);
+  });
+
+  it("falls back on the timer when closed two frames after it was shown and no end event arrives", async () => {
+    const { result, rerender } = await openUntilShown();
+    await act(async () => {
+      jest.advanceTimersByTime(40);
+    });
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+    await act(async () => {
+      jest.advanceTimersByTime(EXIT_MS + 99);
+    });
+    expect(result.current.mounted).toBe(true);
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(result.current.mounted).toBe(false);
+  });
+
   it("reopening during an exit cancels the unmount", async () => {
     const { result, rerender } = await renderPresence(true);
 
@@ -157,6 +220,27 @@ describe("usePresence", () => {
 
     expect(result.current.mounted).toBe(true);
     expect(result.current.shown).toBe(true);
+  });
+
+  it("animates out again after a reopen during an exit has entered", async () => {
+    const { result, rerender } = await renderPresence(true);
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+    await rerender({ present: true, exitMs: EXIT_MS });
+    // The enter frames, then the frame that starts the transition.
+    await act(async () => {
+      jest.advanceTimersByTime(50);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(40);
+    });
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+    expect(result.current.mounted).toBe(true);
+    await act(async () => {
+      result.current.onTransitionEnd();
+    });
+    expect(result.current.mounted).toBe(false);
   });
 
   it("keeps onTransitionEnd stable across renders", async () => {
