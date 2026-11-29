@@ -28,6 +28,13 @@ export interface LayerOptions extends Partial<LayerFolders> {
    * the root. Default `{ "@/": "" }` (the template's `@/*` path).
    */
   aliases?: Record<string, string>;
+  /**
+   * File names of web loader modules, which run only on the server and so
+   * may import `server/` from `client/` or `app/` (`ops/no-server-in-client`
+   * lets them). A pattern is a whole file name (`loader.ts`) or `*` and a
+   * suffix (`*.loader.ts`). Default `["loader.ts", "*.loader.ts"]`.
+   */
+  loaderFiles?: string[];
 }
 
 export const DEFAULT_FOLDERS: LayerFolders = {
@@ -40,6 +47,8 @@ export const DEFAULT_FOLDERS: LayerFolders = {
 };
 
 export const DEFAULT_ALIASES: Record<string, string> = { "@/": "" };
+
+export const DEFAULT_LOADER_FILES: readonly string[] = ["loader.ts", "*.loader.ts"];
 
 /** The JSON Schema every layer rule's options object follows. */
 export const LAYER_OPTIONS_SCHEMA = [
@@ -54,6 +63,7 @@ export const LAYER_OPTIONS_SCHEMA = [
       appApi: { type: "string" },
       server: { type: "string" },
       aliases: { type: "object", additionalProperties: { type: "string" } },
+      loaderFiles: { type: "array", items: { type: "string" } },
     },
     additionalProperties: false,
   },
@@ -96,6 +106,7 @@ export interface ResolvedLayers {
   folders: LayerFolders;
   root: string;
   aliases: [prefix: string, target: string][];
+  loaderFiles: readonly string[];
 }
 
 export function resolveLayers(options: LayerOptions | undefined, cwd: string): ResolvedLayers {
@@ -109,7 +120,14 @@ export function resolveLayers(options: LayerOptions | undefined, cwd: string): R
   const aliases = Object.entries(options?.aliases ?? DEFAULT_ALIASES)
     // Longest prefix first, so `@/core/` would win over `@/`.
     .sort(([a], [b]) => b.length - a.length);
-  return { folders, root, aliases };
+  return { folders, root, aliases, loaderFiles: options?.loaderFiles ?? DEFAULT_LOADER_FILES };
+}
+
+/** True when the file (a path relative to the root) is a web loader module by its name. */
+export function isLoaderFile(layers: ResolvedLayers, path: string | null): boolean {
+  if (path === null) return false;
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return layers.loaderFiles.some((pattern) => (pattern.startsWith("*") ? name.endsWith(pattern.slice(1)) && name.length > pattern.length - 1 : name === pattern));
 }
 
 /** The file's path relative to the root, or null when it is outside it. */

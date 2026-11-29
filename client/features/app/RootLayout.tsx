@@ -37,6 +37,7 @@ import {
   resolveSsrViewportWidthForRender,
 } from "@/client/features/app/ssrViewportMetrics";
 import { StartupGate } from "@/client/features/app/StartupGate";
+import { UpdateRequiredGate } from "@/client/features/app/UpdateRequiredGate";
 import { registerApiTokenGetter } from "@/client/features/auth/provider/apiTokenGetter";
 import { useHasSeenOnboarding } from "@/client/features/onboarding/onboardingStore";
 
@@ -200,6 +201,9 @@ function RootLayoutContent() {
                       <OnboardingGate />
                     )}
                   </ErrorBoundary>
+                  {/* Covers everything above once the server refuses this
+                      app version (`update_required`); renders nothing before. */}
+                  <UpdateRequiredGate />
                 </KeyboardDismissBoundary>
               </UIProvider>
             </KeyboardProvider>

@@ -42,10 +42,12 @@ module.exports = {
     "<rootDir>/dist/",
     "<rootDir>/workers/",
     "<rootDir>/evals/",
+    "<rootDir>/.pg/",
   ],
 
-  // Keep the eval fixtures out of the haste map as well.
-  modulePathIgnorePatterns: ["<rootDir>/evals/"],
+  // Keep the eval fixtures, and the scratch Postgres data directory
+  // (`bun run db:local`, `.pg/`), out of the haste map as well.
+  modulePathIgnorePatterns: ["<rootDir>/evals/", "<rootDir>/.pg/"],
 
   // Coverage configuration
   //

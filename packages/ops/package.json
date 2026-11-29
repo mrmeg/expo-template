@@ -1,6 +1,6 @@
 {
   "name": "@mrmeg/ops",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "Declare each server function once as an operation definition, bind one handler to it, and reach it from screens, web loaders, widgets, Siri, assistants and jobs: a transactional runtime with a journal and outbox, feature flags, a minimum-version gate and rate limits, plus HTTP, client, React Query, assistant-tool and ESLint adapters and a check that released definitions only change by addition.",
   "keywords": [

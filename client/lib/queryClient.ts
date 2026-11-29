@@ -1,11 +1,30 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryClient, type QueryKey } from "@tanstack/react-query";
+
+/**
+ * The query keys a mutation lists in `meta.invalidates`: what `opMutation`
+ * (`@mrmeg/ops/react-query`) puts there from a write's `invalidates`, one
+ * `[name]` key per read it makes stale. Anything else there is ignored.
+ */
+function invalidatedKeys(meta: Record<string, unknown> | undefined): QueryKey[] {
+  const keys = meta?.invalidates;
+  return Array.isArray(keys) ? keys.filter((key): key is QueryKey => Array.isArray(key)) : [];
+}
 
 // Called once per root mount, never at module scope: the server renders every
 // request with the same module instance, so a shared client would serve one
 // request's cached data to the next. One client per mount is one per request on
 // the server and one per app launch everywhere else.
 export function createQueryClient(): QueryClient {
-  const client = new QueryClient({
+  const client: QueryClient = new QueryClient({
+    // Once, for every mutation: a successful write refetches the reads its
+    // definition says it makes stale (`invalidates`).
+    mutationCache: new MutationCache({
+      onSuccess: async (_data, _variables, _onMutateResult, mutation) => {
+        await Promise.all(
+          invalidatedKeys(mutation.meta).map((queryKey) => client.invalidateQueries({ queryKey })),
+        );
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 1000 * 60 * 5, // 5 minutes

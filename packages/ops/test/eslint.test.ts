@@ -148,8 +148,34 @@ describe("ops/no-server-in-client", () => {
       inFile("server/ops/runtime.ts", 'import { db } from "../db/client";'),
       inFile("core/tasks/operations.ts", 'import { db } from "../../server/db";'),
       inFile("shared/media.ts", 'import { bucket } from "../server/media";'),
+      // A web loader module runs on the server only: named loader.ts or *.loader.ts by default.
+      inFile("client/features/tasks/loader.ts", 'export const load = async () => (await import("@/server/ops/loader")).loadOperation;'),
+      inFile("client/features/server-alpha/catalog.loader.ts", 'import { getCatalog } from "@/server/api/template/examples";'),
+      inFile("app/(main)/(demos)/loader.ts", 'import { runtime } from "../../../server/ops/runtime";'),
+      // loaderFiles renames them.
+      {
+        code: 'import { runtime } from "@/server/ops/runtime";',
+        filename: at("client/features/tasks/tasksData.ts"),
+        options: [{ root: ROOT, loaderFiles: ["tasksData.ts"] }],
+      },
+      { code: 'import { runtime } from "@/server/ops/runtime";', filename: at("client/data.server-load.ts"), options: [{ root: ROOT, loaderFiles: ["*.server-load.ts"] }] },
     ],
     invalid: [
+      // Only a matching file name is a loader: these import server code from the app bundle.
+      ...[
+        "client/features/tasks/loaders.ts",
+        "client/features/tasks/useLoader.ts",
+        "client/features/tasks/loader.tsx",
+        "client/features/tasks/.loader.ts",
+        "app/(main)/(demos)/tasks.tsx",
+      ].map((path) => ({ ...inFile(path, 'const s = await import("@/server/ops/loader");'), errors: [{ messageId: "serverValue" }] })),
+      {
+        // Naming other loader files replaces the defaults.
+        code: 'import { runtime } from "@/server/ops/runtime";',
+        filename: at("client/features/tasks/loader.ts"),
+        options: [{ root: ROOT, loaderFiles: ["*.data.ts"] }],
+        errors: [{ messageId: "serverValue" }],
+      },
       {
         ...inFile(screen, 'import { db } from "@/server/db/client";'),
         errors: [
@@ -325,6 +351,17 @@ describe("opsLint()", () => {
       "ops/refuse-with-ctx",
     ]);
     expect(lint(configs, "app/api/ops/[...op]+api.ts", 'import { handler } from "@/server/ops";')).toEqual([]);
+  });
+
+  test("exempts web loader modules from ops/no-server-in-client, by file name, and only that rule", () => {
+    const load = 'export const load = async () => (await import("@/server/ops/loader")).loadOperation;';
+    expect(lint(opsLint({ root: ROOT }), "client/features/tasks/loader.ts", load)).toEqual([]);
+    expect(lint(opsLint({ root: ROOT }), "client/features/server-alpha/catalog.loader.ts", load)).toEqual([]);
+    expect(lint(opsLint({ root: ROOT }), "client/features/tasks/loaders.ts", load)).toEqual(["ops/no-server-in-client"]);
+    expect(lint(opsLint({ root: ROOT, loaderFiles: ["data.ts"] }), "client/features/tasks/loader.ts", load)).toEqual(["ops/no-server-in-client"]);
+    expect(lint(opsLint({ root: ROOT, loaderFiles: ["data.ts"] }), "client/features/tasks/data.ts", load)).toEqual([]);
+    // A loader under client/logic/ is still framework-free; its other rules hold.
+    expect(lint(opsLint({ root: ROOT }), "client/logic/tasks/loader.ts", 'import { useState } from "react";')).toEqual(["ops/client-logic-imports"]);
   });
 
   test("leaves tests out by default, and takes files, ignores and folder names", () => {

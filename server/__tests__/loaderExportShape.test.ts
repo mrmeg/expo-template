@@ -26,7 +26,7 @@ const REPO_ROOT = path.resolve(__dirname, "../..");
 const APP_ROOT = path.join(REPO_ROOT, "app");
 
 /** Route files that must keep a detectable `loader` declaration. */
-const LOADER_ROUTES = ["app/(main)/(demos)/server-alpha/index.tsx"];
+const LOADER_ROUTES = ["app/(main)/(demos)/server-alpha/index.tsx", "app/(main)/(demos)/tasks.tsx"];
 
 /**
  * Matches an export whose specifier list mentions `loader`, which is exactly

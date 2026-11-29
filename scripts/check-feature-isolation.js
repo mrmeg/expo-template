@@ -49,6 +49,11 @@ const ALLOWED_DEPENDENCIES = {
   navigation: { allowed: [], reason: "Self-contained." },
   keyboard: { allowed: [], reason: "Self-contained." },
   "server-alpha": { allowed: [], reason: "Self-contained server/demo route pattern." },
+  tasks: {
+    allowed: ["auth"],
+    reason:
+      "Identity-only — the Tasks demo reads whether an auth provider is configured and whether the viewer is signed in (`getAuthProvider`, `useAuthStore`) to pick its signed-out state. It renders no auth UI.",
+  },
 };
 
 const FEATURES_ROOT = path.join(__dirname, "..", "client", "features");

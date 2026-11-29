@@ -48,9 +48,19 @@ describe("cors", () => {
 
     expect(headers).toEqual({
       "Access-Control-Allow-Origin": "http://localhost:8081",
+      "Access-Control-Expose-Headers": "Idempotent-Replayed, Retry-After",
       Vary: "Origin",
     });
     expect(headers["Access-Control-Allow-Credentials"]).toBeUndefined();
+  });
+
+  it("exposes the replay and retry headers to an allowed origin only", () => {
+    process.env.ALLOWED_ORIGINS = "http://localhost:8081";
+    expect(getCorsHeaders(makeRequest("http://localhost:8081"))["Access-Control-Expose-Headers"]).toBe(
+      "Idempotent-Replayed, Retry-After",
+    );
+    expect(getCorsHeaders(makeRequest("http://evil.example.com"))["Access-Control-Expose-Headers"]).toBeUndefined();
+    expect(getCorsHeaders(makeRequest(null))["Access-Control-Expose-Headers"]).toBeUndefined();
   });
 
   it("does not grant Access-Control-Allow-Origin for a disallowed origin", () => {
@@ -94,7 +104,9 @@ describe("cors", () => {
 
     expect(headers["Access-Control-Allow-Origin"]).toBe("http://localhost:8081");
     expect(headers["Access-Control-Allow-Methods"]).toBe("GET, POST, DELETE, OPTIONS");
-    expect(headers["Access-Control-Allow-Headers"]).toBe("Content-Type, Authorization, sentry-trace, baggage");
+    expect(headers["Access-Control-Allow-Headers"]).toBe(
+      "Content-Type, Authorization, sentry-trace, baggage, Idempotency-Key, X-App-Version, X-App-Platform",
+    );
     expect(headers["Access-Control-Max-Age"]).toBe("86400");
     expect(headers.Vary).toBe("Origin");
   });

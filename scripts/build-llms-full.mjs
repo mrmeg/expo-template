@@ -126,7 +126,7 @@ const serverFiles = [
   "shared/ssrViewport.ts",
   "shared/ssrOnboarding.ts",
   "__tests__/ssrHydration.guardrail.test.ts",
-  "client/features/server-alpha/loaders.ts",
+  "client/features/server-alpha/loader.ts",
   "client/features/server-alpha/ServerAlphaDemoScreen.tsx",
   "client/features/server-alpha/ServerAlphaExampleScreen.tsx",
   "app/api/template/status+api.ts",

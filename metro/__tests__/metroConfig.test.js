@@ -146,3 +146,28 @@ describe("metro.config.js resolver wiring", () => {
     expect(result).toEqual({ type: "sourceFile", filePath: "zustand" });
   });
 });
+
+describe("metro.config.js server-only stub", () => {
+  const loaderPath = path.join(APP, "server/ops/loader.ts");
+  const resolveTo = (filePath, environment) => {
+    const upstream = jest.fn(() => ({ type: "sourceFile", filePath }));
+    const context = {
+      originModulePath: path.join(APP, "client/features/tasks/loader.ts"),
+      dev: true,
+      customResolverOptions: environment ? { environment } : {},
+      resolveRequest: upstream,
+    };
+    return resolveRequest(context, "@/server/ops/loader", "web");
+  };
+
+  it("resolves server/ops/loader.ts to the empty module in client bundles, development included", () => {
+    expect(resolveTo(loaderPath)).toEqual({ type: "empty" });
+  });
+
+  it("keeps it in the node loader bundle and any other module everywhere", () => {
+    expect(resolveTo(loaderPath, "node")).toEqual({ type: "sourceFile", filePath: loaderPath });
+    const runtime = path.join(APP, "server/ops/runtime.ts");
+    expect(resolveTo(runtime)).toEqual({ type: "sourceFile", filePath: runtime });
+  });
+});
+

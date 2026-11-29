@@ -17,7 +17,9 @@
  *    has had its turn.
  * 4. `GET`/`HEAD` for the FFmpeg worker URL is served from memory.
  * 5. Everything else goes to the Expo Server handler — SSR HTML, loaders,
- *    API routes, the 404 page — and its response is stream-compressed when
+ *    API routes, the 404 page — with the client address it resolved in
+ *    `X-Template-Client-Address` (any copy the client sent is deleted first;
+ *    `./clientAddress.ts`), and its response is stream-compressed when
  *    worthwhile (`./compression.ts`).
  *
  * Every response then gets security headers and an `X-Request-ID`, `/api`
@@ -37,6 +39,7 @@ import {
   type CompressResponseOptions,
   type StaticCompressorOptions,
 } from "./compression";
+import { trustClientAddressHeader, withClientAddress } from "./clientAddress";
 import { appendVary, withMutableHeaders } from "./headers";
 import {
   createApiRateLimiter,
@@ -141,6 +144,11 @@ export function createHandler(options: CreateHandlerOptions): FetchHandler {
     trustedHops = 0;
   }
 
+  // Every request reaching Expo Server from here carries the address this
+  // handler resolved and no client-supplied copy, so routes in this process
+  // may read it (server/http/clientAddress.ts).
+  trustClientAddressHeader();
+
   const rateLimiter = createApiRateLimiter(
     options.rateLimits ?? (defaultRateLimitRules as RateLimitRules),
     { now },
@@ -222,7 +230,7 @@ export function createHandler(options: CreateHandlerOptions): FetchHandler {
       }
     }
 
-    const response = await options.expoHandler(loaderNormalizedRequest(request, url));
+    const response = await options.expoHandler(withClientAddress(loaderNormalizedRequest(request, url), clientAddress));
     return compressResponse(request, response, options.responseCompression);
   }
 

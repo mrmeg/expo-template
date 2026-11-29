@@ -48,8 +48,10 @@ the package ships no database driver.
 - **Layers:** `core/` (definitions, pure rules), `client/logic/` (no React,
   React Native, Expo, TanStack Query or `@mrmeg/expo-ui`), `server/`
   (handlers; never imports `client/` or non-API `app/`), `client/` and `app/`
-  (views; only `import type` from `server/`). Fix a lint report as its message
-  says; never disable the rule.
+  (views; only `import type` from `server/`). The one exception is a web loader
+  module, named `loader.ts` or `*.loader.ts` (`loaderFiles`): it runs only on
+  the server and may load `server/` to run an operation in-process. Fix a lint
+  report as its message says; never disable the rule.
 - **Handlers never call another operation.** `runtime.call` inside a handler
   throws. Share logic through plain functions that take `ctx` (`loadEvent(ctx,
   id)`). Only an `action: true` operation runs operations, with `ctx.run`.

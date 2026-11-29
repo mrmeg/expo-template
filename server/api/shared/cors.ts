@@ -21,7 +21,12 @@
  *   (`server/api/shared/__tests__/cors.test.ts` fails until you do).
  * - Request headers: `Content-Type` and `Authorization`, which
  *   `client/lib/api/authenticatedFetch.ts` sends, plus `sentry-trace` and
- *   `baggage`, which Sentry's browser tracing attaches to localhost requests.
+ *   `baggage`, which Sentry's browser tracing attaches to localhost requests,
+ *   and `Idempotency-Key`, `X-App-Version` and `X-App-Platform`, which the
+ *   operations client (`client/lib/ops/client.ts`) sends to `/api/ops`.
+ * - Exposed response headers: `Idempotent-Replayed` (a write answered from the
+ *   journal, `/api/ops`) and `Retry-After` (a rate limit or `busy`), so a
+ *   cross-origin web client can read them; browsers hide them otherwise.
  * - Preflight cache: 24 hours (browsers cap it lower).
  * - `Vary: Origin` on every API response, with or without an `Origin`
  *   header, because the grant depends on it.
@@ -44,7 +49,11 @@ export const CORS_ALLOWED_HEADERS = [
   "Authorization",
   "sentry-trace",
   "baggage",
+  "Idempotency-Key",
+  "X-App-Version",
+  "X-App-Platform",
 ] as const;
+export const CORS_EXPOSED_HEADERS = ["Idempotent-Replayed", "Retry-After"] as const;
 export const CORS_MAX_AGE_SECONDS = 86400;
 
 let parsedOrigins: { raw: string | undefined; origins: string[] } | null = null;
@@ -85,8 +94,8 @@ export function isCorsPath(pathname: string): boolean {
 }
 
 /**
- * CORS headers for an API response. An allowed `Origin` is echoed back; a
- * missing or disallowed one gets `Vary: Origin` alone.
+ * CORS headers for an API response. An allowed `Origin` is echoed back with
+ * the exposed headers; a missing or disallowed one gets `Vary: Origin` alone.
  */
 export function getCorsHeaders(request: RequestLike, env?: Env): Record<string, string> {
   const origin = request.headers.get("Origin");
@@ -96,6 +105,7 @@ export function getCorsHeaders(request: RequestLike, env?: Env): Record<string, 
 
   return {
     "Access-Control-Allow-Origin": origin,
+    "Access-Control-Expose-Headers": CORS_EXPOSED_HEADERS.join(", "),
     Vary: "Origin",
   };
 }
