@@ -4,6 +4,7 @@
 export {
   APP_CALLER,
   DEFAULT_RETENTION,
+  SETTING_CACHE_MS,
   consoleLogger,
   defineEffect,
   inverse,
@@ -16,6 +17,7 @@ export {
   type Effect,
   type EffectMeta,
   type Effects,
+  type Flags,
   type Guard,
   type Handler,
   type HandlerRefusal,
@@ -30,10 +32,16 @@ export {
   type PruneResult,
   type RetentionOptions,
   type Runtime,
+  type RuntimeFlags,
+  type RuntimeInternals,
   type RuntimeOptions,
+  type RuntimeSettings,
   type StartOptions,
   type SweepResult,
 } from "./runtime";
+export { FLAG_MODES, type Flag, type FlagMode, type FlagSetting } from "./flags";
+export { memoryRateLimiter, type MemoryRateLimiterOptions, type RateLimiter, type RateLimitVerdict } from "./rate-limit";
+export { MINIMUM_APP_VERSION, UPDATE_URL } from "./settings";
 export type { OpsAdapter, OpsTx, SqlParam, TxMode } from "./adapter";
 export { fromBunSql, fromDrizzle, type BunSqlClient, type BunSqlTransaction, type DrizzleSqlTag, type DrizzleTx } from "./adapters";
 export { MAX_ATTEMPTS, backoffDelay, isRetryableConflict, pgErrorCode, runWithRetry, type RetryOptions } from "./retry";

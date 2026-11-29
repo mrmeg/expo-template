@@ -1,8 +1,8 @@
 {
   "name": "@mrmeg/ops",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
-  "description": "Declare each server function once as an operation definition, bind one handler to it, and reach it from screens, web loaders, widgets, Siri, assistants and jobs: a transactional runtime with a journal and outbox, plus HTTP, client, React Query and assistant-tool adapters.",
+  "description": "Declare each server function once as an operation definition, bind one handler to it, and reach it from screens, web loaders, widgets, Siri, assistants and jobs: a transactional runtime with a journal and outbox, feature flags, a minimum-version gate and rate limits, plus HTTP, client, React Query, assistant-tool and ESLint adapters and a check that released definitions only change by addition.",
   "keywords": [
     "operations",
     "rpc",
@@ -10,7 +10,9 @@
     "postgres",
     "idempotency",
     "outbox",
-    "mcp"
+    "mcp",
+    "feature-flags",
+    "eslint"
   ],
   "author": "Matt Megenhardt",
   "license": "MIT",
@@ -30,6 +32,9 @@
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "ops-snapshot": "./dist/snapshot/bin.js"
+  },
   "files": [
     "dist",
     "package.json",
@@ -74,17 +79,28 @@
       "@mrmeg/source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
+    },
+    "./eslint": {
+      "@mrmeg/source": "./src/eslint/index.ts",
+      "types": "./dist/eslint/index.d.ts",
+      "default": "./dist/eslint/index.js"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.portable.json",
     "test": "jest --config ../../jest.config.js packages/ops/test --runInBand --watchman=false",
     "test:db": "REQUIRE_TEST_DB=1 jest --config ../../jest.config.js --runInBand --watchman=false --testPathPatterns 'packages/ops/test/.*\\.db\\.test\\.ts$'",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/fix-package-esm.mjs ops",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/fix-package-esm.mjs ops && chmod +x dist/snapshot/bin.js",
     "publish:dry-run": "bun pm pack --dry-run"
   },
   "peerDependencies": {
+    "eslint": ">=9",
     "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "eslint": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "drizzle-orm": "^0.45.4",

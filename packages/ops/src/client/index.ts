@@ -51,6 +51,13 @@ export interface OpsClientOptions {
   retryDelayMs?: (attempt: number) => number;
   /** Default: `crypto.randomUUID` when present, else `crypto.getRandomValues`, else `Math.random`. */
   generateKey?: () => string;
+  /**
+   * Called once, the first time any call is refused `update_required` (this
+   * app version is below the minimum for its platform): show the update
+   * screen. The call itself is still refused. `app.config` is never refused
+   * this way, so read `updateUrl` from it.
+   */
+  onUpdateRequired?: () => void;
 }
 
 export interface ClientCallOptions {
@@ -102,6 +109,20 @@ export function createOpsClient(options: OpsClientOptions): OpsClient {
   const retryDelay = options.retryDelayMs ?? ((attempt: number) => Math.floor(Math.random() * 250 * 2 ** (attempt - 1)));
   const makeKey = options.generateKey ?? newIdempotencyKey;
   const doFetch: FetchLike = options.fetch ?? ((url, init) => fetch(url, init));
+  // One client per app process, so once per client is once per process.
+  let updateRequiredSent = false;
+
+  function noticeUpdateRequired(answer: Answer): void {
+    if (updateRequiredSent || answer.status !== 426 || !options.onUpdateRequired) return;
+    const code = (answer.body as { error?: { code?: unknown } } | null)?.error?.code;
+    if (code !== "update_required") return;
+    updateRequiredSent = true;
+    try {
+      options.onUpdateRequired();
+    } catch {
+      // The app's callback failing must not change what the call answers.
+    }
+  }
 
   async function request(
     method: "GET" | "POST",
@@ -141,7 +162,9 @@ export function createOpsClient(options: OpsClientOptions): OpsClient {
       } catch {
         parsed = null;
       }
-      return { status: response.status, body: parsed, replayed: response.headers.get(HEADERS.replayed) === "true" };
+      const answer: Answer = { status: response.status, body: parsed, replayed: response.headers.get(HEADERS.replayed) === "true" };
+      noticeUpdateRequired(answer);
+      return answer;
     }
   }
 

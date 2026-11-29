@@ -3,11 +3,14 @@
  *
  * The package's dependency rules, enforced on the source:
  * - zod is the only third-party import; no React, React Native, Expo,
- *   TanStack, Drizzle or database driver anywhere under src.
+ *   TanStack, Drizzle or database driver anywhere under src. The one
+ *   exception is `./eslint`, which imports ESLint's types (an optional peer).
  * - The entries that run in Hermes and browsers (root, client, react-query)
- *   import no Node built-in at all.
- * - `./server` may import `node:async_hooks` and no other built-in; `./http`
- *   uses web-standard APIs only (it is mounted under Node, Bun and Expo Router).
+ *   import no Node built-in at all, and are listed by name: a new folder is
+ *   not portable until it is added here.
+ * - `./server` may import `node:async_hooks` and no other built-in; the
+ *   `ops-snapshot` bin may use the file system; `./http` and `./eslint` use no
+ *   built-in (`./http` is mounted under Node, Bun and Expo Router).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -35,7 +38,11 @@ export function specifiers(source: string): string[] {
 
 const FORBIDDEN = [/^react($|\/)/, /^react-native($|\/)/, /^expo($|-|\/)/, /^@expo\//, /^@tanstack\//, /^drizzle-orm($|\/)/, /^postgres($|\/)/, /^pg($|\/)/];
 const NODE_BUILTIN = /^node:|^(fs|path|crypto|async_hooks|buffer|stream|util|events|http|https|net|os|url|child_process)($|\/)/;
-const PORTABLE = (path: string) => !path.startsWith("server/") && !path.startsWith("http/") && !path.startsWith("mcp/") && !path.startsWith("testing/");
+/** The modules the root, `./client` and `./react-query` entries are made of. */
+const PORTABLE_FILES = new Set(["index.ts", "operation.ts", "errors.ts", "wire.ts", "app-config.ts"]);
+const PORTABLE = (path: string) => PORTABLE_FILES.has(path) || path.startsWith("client/") || path.startsWith("react-query/");
+/** The only third-party import outside zod: ESLint (its types), inside `./eslint`. */
+const ALLOWED_THIRD_PARTY = (path: string, spec: string) => spec === "zod" || (spec === "eslint" && path.startsWith("eslint/"));
 
 describe("import guard", () => {
   const sources = files(SRC).map((path) => ({ path: relative(SRC, path), specs: specifiers(readFileSync(path, "utf8")) }));
@@ -55,11 +62,32 @@ describe("import guard", () => {
     expect(offenders).toEqual([]);
   });
 
-  test("zod is the only third-party import", () => {
+  test("zod is the only third-party import (and ESLint's types, in ./eslint only)", () => {
     const thirdParty = sources.flatMap(({ path, specs }) =>
-      specs.filter((spec) => !spec.startsWith(".") && !NODE_BUILTIN.test(spec) && spec !== "zod").map((spec) => `${path}: ${spec}`),
+      specs.filter((spec) => !spec.startsWith(".") && !NODE_BUILTIN.test(spec) && !ALLOWED_THIRD_PARTY(path, spec)).map((spec) => `${path}: ${spec}`),
     );
     expect(thirdParty).toEqual([]);
+  });
+
+  test("./eslint imports ESLint for types only, so loading it needs no ESLint", () => {
+    const eslintSources = sources.filter(({ path }) => path.startsWith("eslint/"));
+    expect(eslintSources.length).toBeGreaterThan(0);
+    const valueImports = eslintSources.flatMap(({ path }) =>
+      [...readFileSync(join(SRC, path), "utf8").matchAll(/^import\s+(?!type\s)[^;]*from\s+["']eslint["']/gm)].map(() => path),
+    );
+    expect(valueImports).toEqual([]);
+  });
+
+  test("the portable entries are the files they were", () => {
+    expect(sources.filter(({ path }) => PORTABLE(path)).map(({ path }) => path).sort()).toEqual([
+      "app-config.ts",
+      "client/index.ts",
+      "errors.ts",
+      "index.ts",
+      "operation.ts",
+      "react-query/index.ts",
+      "wire.ts",
+    ]);
   });
 
   test("root, client and react-query import no Node built-in", () => {
@@ -69,15 +97,22 @@ describe("import guard", () => {
     expect(offenders).toEqual([]);
   });
 
-  test("only ./server imports a Node built-in, and only node:async_hooks", () => {
+  test("only ./server (node:async_hooks) and the ops-snapshot bin (the file system) import Node built-ins", () => {
     const builtins = sources.flatMap(({ path, specs }) => specs.filter((spec) => NODE_BUILTIN.test(spec)).map((spec) => `${path}: ${spec}`));
-    expect(builtins).toEqual(["server/runtime.ts: node:async_hooks"]);
+    expect(builtins.sort()).toEqual([
+      "server/runtime.ts: node:async_hooks",
+      "snapshot/bin.ts: node:fs/promises",
+      "snapshot/bin.ts: node:path",
+      "snapshot/bin.ts: node:url",
+    ]);
   });
 
   test("the portable entries reach no server module", () => {
     const offenders = sources
       .filter(({ path }) => PORTABLE(path))
-      .flatMap(({ path, specs }) => specs.filter((spec) => /(^|\/)(server|http|mcp|testing)\//.test(spec)).map((spec) => `${path}: ${spec}`));
+      .flatMap(({ path, specs }) =>
+        specs.filter((spec) => /(^|\/)(server|http|mcp|testing|eslint|snapshot)\//.test(spec)).map((spec) => `${path}: ${spec}`),
+      );
     expect(offenders).toEqual([]);
   });
 });

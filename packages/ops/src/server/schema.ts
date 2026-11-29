@@ -15,7 +15,7 @@ const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const PREFIX_MAX_LENGTH = 20;
 
 /** Logical table keys, in creation order. Uninstall drops them in reverse. */
-export const TABLE_KEYS = ["migrations", "journal", "outbox"] as const;
+export const TABLE_KEYS = ["migrations", "journal", "outbox", "flags", "settings"] as const;
 export type TableKey = (typeof TABLE_KEYS)[number];
 
 export interface Names {
@@ -104,6 +104,25 @@ export const MIGRATIONS: readonly Migration[] = [
       // For pruning: delivered rows by delivery time, everything else by age.
       `create index ${ix("outbox_delivered")} on ${t.outbox} (delivered_at) where status = 'delivered'`,
       `create index ${ix("journal_created")} on ${t.journal} (created_at)`,
+    ],
+  },
+  {
+    version: 3,
+    name: "flags_settings",
+    up: ({ t }) => [
+      // Feature flags, read by handlers through ctx.flags and listed by app.config.
+      `create table ${t.flags} (
+        name text primary key,
+        mode text not null check (mode in ('on', 'off', 'percent', 'users')),
+        percent integer not null default 0 check (percent between 0 and 100),
+        user_ids jsonb not null default '[]'::jsonb check (jsonb_typeof(user_ids) = 'array'),
+        updated_at timestamptz not null
+      )`,
+      // App-wide settings: minimum_app_version and update_url per platform, and the app's own keys.
+      `create table ${t.settings} (
+        key text primary key,
+        value jsonb not null
+      )`,
     ],
   },
 ];

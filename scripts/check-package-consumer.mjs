@@ -41,10 +41,13 @@ const { MANIFEST_SCHEMA_VERSION } = createRequire(import.meta.url)("../packages/
 /**
  * A `run` step, with `expectStdout` when what the command printed is the check —
  * `--doctor` exits 0 whether it read a manifest or a source tree, so the line it
- * printed is the only proof of which.
+ * printed is the only proof of which. `expectStatus` (default 0) is the exit
+ * status the step must end with, and `expectStderr` what it must print there:
+ * a check that is meant to fail is proven by failing the right way.
  */
 function runStep(step, cwd) {
-  if (!step.expectStdout) {
+  const expectStatus = step.expectStatus ?? 0;
+  if (!step.expectStdout && !step.expectStderr && expectStatus === 0) {
     run(step.command, step.args, { cwd });
     return;
   }
@@ -53,13 +56,13 @@ function runStep(step, cwd) {
   process.stdout.write(result.stdout ?? "");
   process.stderr.write(result.stderr ?? "");
 
-  if (result.status !== 0) {
-    throw new Error(`${step.command} ${step.args.join(" ")} failed with status ${result.status}`);
+  if (result.status !== expectStatus) {
+    throw new Error(`${step.command} ${step.args.join(" ")} ended with status ${result.status}, expected ${expectStatus}`);
   }
-  if (!(result.stdout ?? "").includes(step.expectStdout)) {
-    throw new Error(
-      `${step.command} ${step.args.join(" ")} never printed ${JSON.stringify(step.expectStdout)}`
-    );
+  for (const [stream, expected] of [["stdout", step.expectStdout], ["stderr", step.expectStderr]]) {
+    if (expected && !(result[stream] ?? "").includes(expected)) {
+      throw new Error(`${step.command} ${step.args.join(" ")} never printed ${JSON.stringify(expected)} to ${stream}`);
+    }
   }
 }
 
@@ -769,12 +772,12 @@ const OPS_CONSUMER_TS = [
   " */",
   "import * as z from \"zod\";",
   "",
-  "import { defineOperation, OpError, type OutputOf } from \"@mrmeg/ops\";",
+  "import { appConfig, defineOperation, OpError, type AppConfig, type OutputOf } from \"@mrmeg/ops\";",
   "import { createOpsClient } from \"@mrmeg/ops/client\";",
   "import { createHttpHandler } from \"@mrmeg/ops/http\";",
   "import { createAssistantTools, listAssistantTools } from \"@mrmeg/ops/mcp\";",
   "import { invalidationKeys, opMutation, opQuery } from \"@mrmeg/ops/react-query\";",
-  "import { fromBunSql, fromDrizzle, opsFor, type OpsAdapter, type PruneResult } from \"@mrmeg/ops/server\";",
+  "import { fromBunSql, fromDrizzle, memoryRateLimiter, opsFor, type Flag, type OpsAdapter, type PruneResult } from \"@mrmeg/ops/server\";",
   "import { asCaller } from \"@mrmeg/ops/testing\";",
   "",
   "const getThing = defineOperation({",
@@ -795,6 +798,7 @@ const OPS_CONSUMER_TS = [
   "  access: { role: \"editor\" },",
   "  invalidates: [getThing],",
   "  offline: \"queue\",",
+  "  rateLimit: { per: \"user\", limit: 10, windowSeconds: 60 },",
   "  input: z.object({ id: z.string(), title: z.string() }),",
   "  output: z.object({ id: z.string() }),",
   "});",
@@ -804,6 +808,8 @@ const OPS_CONSUMER_TS = [
   "implement(getThing, async (input, ctx) => {",
   "  const tag: \"db\" = ctx.db.tag;",
   "  void tag;",
+  "  const on: boolean = await ctx.flags.isOn(\"newThings\");",
+  "  void on;",
   "  if (input.id === \"x\") throw ctx.refuse(\"gone\");",
   "  // @ts-expect-error undeclared refusal code (only fails if the types are real)",
   "  throw ctx.refuse(\"nope\");",
@@ -824,12 +830,19 @@ const OPS_CONSUMER_TS = [
   "  instrument: (_span, run) => run(),",
   "  retention: { journalMs: 90 * 24 * 60 * 60 * 1000 },",
   "  outbox: { leaseMs: 30_000 },",
+  "  rateLimiter: memoryRateLimiter({ maxKeys: 1_000 }),",
   "});",
   "runtime.start({ sweepEveryMs: 5_000 });",
+  "const flag: Promise<Flag> = runtime.flags.set(\"newThings\", { mode: \"percent\", percent: 10 });",
+  "void flag;",
+  "void runtime.settings.set(\"minimum_app_version\", { ios: \"1.4.0\" });",
   "const pruned: Promise<PruneResult> = runtime.prune();",
   "void pruned;",
   "void runtime.stop();",
-  "const handler: (request: Request) => Promise<Response> = createHttpHandler(runtime, { resolveIdentity: async () => null });",
+  "const handler: (request: Request) => Promise<Response> = createHttpHandler(runtime, {",
+  "  resolveIdentity: async () => null,",
+  "  clientIp: (request) => request.headers.get(\"x-forwarded-for\"),",
+  "});",
   "void handler;",
   "void asCaller(runtime, null);",
   "void createAssistantTools(runtime);",
@@ -848,10 +861,15 @@ const OPS_CONSUMER_TS = [
   "const viaBun: OpsAdapter<FakeBunTx> = fromBunSql(bunLike);",
   "void viaBun;",
   "",
-  "const client = createOpsClient({ baseUrl: \"http://x\" });",
+  "const client = createOpsClient({ baseUrl: \"http://x\", onUpdateRequired: () => {} });",
   "async function use() {",
   "  const out: OutputOf<typeof getThing> = await client.call(getThing, { id: \"1\" });",
   "  void out;",
+  "  const config: AppConfig = await client.call(appConfig, {});",
+  "  const minimum: string | null = config.minimumVersion;",
+  "  void minimum;",
+  "  const refused = await client.safeCall(getThing, { id: \"1\" });",
+  "  if (refused.status === \"refused\" && refused.error.code === \"update_required\") return;",
   "  // @ts-expect-error input type is real",
   "  await client.call(getThing, { id: 2 });",
   "  const q = opQuery(client, getThing, { id: \"1\" });",
@@ -884,8 +902,11 @@ const OPS_RUNTIME_MJS = [
   "import * as reactQuery from \"@mrmeg/ops/react-query\";",
   "import * as server from \"@mrmeg/ops/server\";",
   "import * as testing from \"@mrmeg/ops/testing\";",
+  "// ESLint is an optional peer this fixture does not install: the entry still loads.",
+  "import * as eslint from \"@mrmeg/ops/eslint\";",
   "",
   "assert.match(String(import.meta.resolve(\"@mrmeg/ops/http\")), /node_modules\\/@mrmeg\\/ops\\/dist\\/http\\/index\\.js$/);",
+  "assert.deepEqual(eslint.opsLint().map((config) => Object.keys(config.rules).length), [7]);",
   "",
   "const ping = root.defineOperation({",
   "  name: \"probe.ping\",",
@@ -927,6 +948,9 @@ const OPS_RUNTIME_MJS = [
   "assert.deepEqual(reactQuery.opQuery(api, ping, {}).queryKey, [\"probe.ping\", {}]);",
   "assert.deepEqual(reactQuery.invalidationKeys(ping), []);",
   "assert.deepEqual(mcp.listAssistantTools([ping]), []);",
+  "assert.equal(runtime.get(\"app.config\"), root.appConfig);",
+  "assert.deepEqual(await api.call(root.appConfig, {}), { flags: {}, minimumVersion: null, updateUrl: null });",
+  "assert.deepEqual(root.BUILTIN_REFUSALS.update_required.status, 426);",
   "assert.equal(typeof server.fromDrizzle, \"function\");",
   "assert.equal(typeof server.fromBunSql, \"function\");",
   "assert.equal(typeof testing.asCaller, \"function\");",
@@ -948,7 +972,7 @@ const OPS_BUN_DATABASE_MJS = [
   "import { SQL } from \"bun\";",
   "import * as z from \"zod\";",
   "",
-  "import { defineOperation } from \"@mrmeg/ops\";",
+  "import { appConfig, defineOperation } from \"@mrmeg/ops\";",
   "import { fromBunSql, install, opsFor, status, uninstall } from \"@mrmeg/ops/server\";",
   "import { asCaller, readJournal } from \"@mrmeg/ops/testing\";",
   "",
@@ -970,7 +994,7 @@ const OPS_BUN_DATABASE_MJS = [
   "const adapter = fromBunSql(sql);",
   "try {",
   "  await sql.unsafe('create table \"' + notes + '\" (id serial primary key, title text not null, created_at timestamptz not null)');",
-  "  assert.deepEqual((await install(adapter, { prefix })).applied, [1, 2]);",
+  "  assert.deepEqual((await install(adapter, { prefix })).applied, [1, 2, 3]);",
   "",
   "  const addNote = defineOperation({",
   "    name: \"notes.add\",",
@@ -1015,13 +1039,178 @@ const OPS_BUN_DATABASE_MJS = [
   "  assert.equal(journal.status, \"done\");",
   "  assert.equal(journal.createdAt, Date.parse(added.data.createdAt));",
   "  assert.deepEqual(journal.input, { title: \"From Bun\" });",
-  "  console.log(\"bun database: a write (replayed once) and a read through fromBunSql on bun \" + Bun.version);",
+  "",
+  "  // Flags and settings, and app.config reading them, through Bun's driver.",
+  "  assert.deepEqual((await runtime.flags.set(\"beta\", { mode: \"users\", userIds: [\"smoke\"] })).userIds, [\"smoke\"]);",
+  "  assert.equal((await runtime.flags.set(\"beta\", { mode: \"off\" })).userIds[0], \"smoke\");",
+  "  await runtime.flags.set(\"beta\", { mode: \"users\" });",
+  "  await runtime.settings.set(\"minimum_app_version\", { ios: \"1.4.0\" });",
+  "  assert.deepEqual(await runtime.settings.get(\"minimum_app_version\"), { ios: \"1.4.0\" });",
+  "  const config = await asCaller(runtime, { subject: \"smoke\" }, { surface: \"app\", platform: \"ios\" }).data(appConfig, {});",
+  "  assert.deepEqual(config, { flags: { beta: true }, minimumVersion: \"1.4.0\", updateUrl: null });",
+  "  console.log(\"bun database: a write (replayed once), a read, flags, settings and app.config through fromBunSql on bun \" + Bun.version);",
   "} finally {",
   "  await uninstall(adapter, { prefix });",
   "  await sql.unsafe('drop table if exists \"' + notes + '\"');",
   "  assert.equal((await status(adapter, { prefix })).tables.length, 0);",
   "  await sql.close();",
   "}",
+  "",
+].join("\n");
+
+/**
+ * Registry modules for the `ops-snapshot` bin, in TypeScript (the bin runs
+ * with Bun, which imports them as they are): the released registry, one
+ * changed only by addition, and one with a breaking change.
+ */
+function opsRegistryTs({ getNoteInput, getNoteOutput, getNoteErrors, extra = "" }) {
+  return [
+    "import * as z from \"zod\";",
+    "",
+    "import { defineOperation } from \"@mrmeg/ops\";",
+    "",
+    "export const getNote = defineOperation({",
+    "  name: \"notes.get\",",
+    "  title: \"Get a note\",",
+    "  kind: \"read\",",
+    "  openWorld: false,",
+    "  access: \"user\",",
+    `  input: ${getNoteInput},`,
+    `  output: ${getNoteOutput},`,
+    `  errors: ${getNoteErrors},`,
+    "});",
+    "export const addNote = defineOperation({",
+    "  name: \"notes.add\",",
+    "  title: \"Add a note\",",
+    "  kind: \"create\",",
+    "  openWorld: false,",
+    "  access: \"user\",",
+    "  input: z.object({ title: z.string() }),",
+    "  output: z.object({ id: z.string(), title: z.string() }),",
+    "});",
+    "// Internal: never snapshotted.",
+    "const recordNote = defineOperation({",
+    "  name: \"notes.record\",",
+    "  title: \"Record a note\",",
+    "  kind: \"create\",",
+    "  internal: true,",
+    "  openWorld: false,",
+    "  access: \"user\",",
+    "  input: z.object({ id: z.string() }),",
+    "  output: z.object({ id: z.string() }),",
+    "});",
+    extra,
+    "export const operations = [getNote, addNote, recordNote];",
+    "",
+  ].join("\n");
+}
+
+const OPS_REGISTRY_RELEASED = {
+  getNoteInput: "z.object({ id: z.string() })",
+  getNoteOutput: "z.object({ id: z.string(), title: z.string() })",
+  getNoteErrors: "{ note_not_found: \"That note is gone. Refresh the list.\" }",
+};
+
+const OPS_REGISTRY_FILES = {
+  "registry.ts": opsRegistryTs(OPS_REGISTRY_RELEASED),
+  // A new optional input field, a new output field, a new error code and a new operation: allowed.
+  "registry-extended.ts": opsRegistryTs({
+    getNoteInput: "z.object({ id: z.string(), expand: z.boolean().optional() })",
+    getNoteOutput: "z.object({ id: z.string(), title: z.string(), pinned: z.boolean() })",
+    getNoteErrors: "{ note_not_found: \"That note is gone. Refresh the list.\", note_locked: \"Someone is editing it.\" }",
+    extra: "export const listNotes = defineOperation({ name: \"notes.list\", title: \"List notes\", kind: \"read\", openWorld: false, access: \"user\", input: z.object({}), output: z.object({ ids: z.array(z.string()) }) });",
+  }),
+  // The released output loses a field: a breaking change.
+  "registry-broken.ts": opsRegistryTs({ ...OPS_REGISTRY_RELEASED, getNoteOutput: "z.object({ id: z.string() })" }),
+};
+
+/** A flat config with the package's layer rules, as an app writes it. */
+const OPS_ESLINT_CONFIG_MJS = [
+  "import tsParser from \"@typescript-eslint/parser\";",
+  "import { opsLint } from \"@mrmeg/ops/eslint\";",
+  "",
+  "export default [",
+  "  { files: [\"**/*.ts\"], languageOptions: { parser: tsParser, ecmaVersion: \"latest\", sourceType: \"module\" } },",
+  "  ...opsLint(),",
+  "];",
+  "",
+].join("\n");
+
+/** One file per layer, each with what its rule should (or should not) report. */
+const OPS_ESLINT_LAYER_FILES = {
+  "core/notes/operations.ts": [
+    "import * as z from \"zod\";",
+    "import { defineOperation } from \"@mrmeg/ops\";",
+    "import { db } from \"../../server/db\";",
+    "",
+    "export const getNote = defineOperation({",
+    "  name: \"notes.get\",",
+    "  title: \"Get a note\",",
+    "  kind: \"read\",",
+    "  openWorld: false,",
+    "  access: \"user\",",
+    "  input: z.object({ id: z.string() }),",
+    "  output: z.object({ id: z.string() }).passthrough(),",
+    "});",
+    "void db;",
+    "",
+  ].join("\n"),
+  "client/logic/notes/draft.ts": "import { useState } from \"react\";\nimport { createOpsClient } from \"@mrmeg/ops/client\";\nvoid useState;\nvoid createOpsClient;\n",
+  "client/features/notes/screen.ts": "import type { Row } from \"@/server/db\";\nimport { db } from \"@/server/db\";\nexport type { Row };\nvoid db;\n",
+  "app/api/notes+api.ts": "import { db } from \"@/server/db\";\nvoid db;\n",
+  "server/db.ts": "export const db = {};\nexport type Row = { id: string };\n",
+  "server/notes/handlers.ts": [
+    "import { OpError } from \"@mrmeg/ops\";",
+    "import { formatNote } from \"../../client/features/notes/format\";",
+    "declare const implement: (definition: unknown, handler: () => Promise<unknown>) => unknown;",
+    "declare const getNote: unknown;",
+    "export const handler = implement(getNote, async () => {",
+    "  throw new OpError(\"note_not_found\");",
+    "});",
+    "void formatNote;",
+    "",
+  ].join("\n"),
+  "client/features/notes/__tests__/screen.test.ts": "import { db } from \"@/server/db\";\nvoid db;\n",
+};
+
+/** Lints the fixture through ESLint's own API and checks every rule fired where it should, and nowhere else. */
+const OPS_ESLINT_RUN_MJS = [
+  "import assert from \"node:assert/strict\";",
+  "import { relative } from \"node:path\";",
+  "",
+  "import { ESLint } from \"eslint\";",
+  "",
+  "const eslint = new ESLint({ cwd: process.cwd() });",
+  "const results = await eslint.lintFiles([\"core\", \"client\", \"app\", \"server\"]);",
+  "const found = results",
+  "  .flatMap((result) => result.messages.map((message) => `${relative(process.cwd(), result.filePath)}: ${message.ruleId ?? message.message}`))",
+  "  .sort();",
+  "assert.deepEqual(found, [",
+  "  \"client/features/notes/screen.ts: ops/no-server-in-client\",",
+  "  \"client/logic/notes/draft.ts: ops/client-logic-imports\",",
+  "  \"core/notes/operations.ts: ops/core-imports\",",
+  "  \"core/notes/operations.ts: ops/no-loose-output\",",
+  "  \"server/notes/handlers.ts: ops/no-client-in-server\",",
+  "  \"server/notes/handlers.ts: ops/refuse-with-ctx\",",
+  "]);",
+  "const messages = results.flatMap((result) => result.messages.map((message) => message.message));",
+  "assert.ok(messages.every((message) => message.length > 60), \"every message names the fix\");",
+  "console.log(\"ops eslint consumer: every layer rule reports from the tarball under ESLint \" + ESLint.version);",
+  "",
+].join("\n");
+
+/** `opsLint` typed for a consumer on NodeNext with no Node types. */
+const OPS_ESLINT_TYPES_TS = [
+  "import type { Linter } from \"eslint\";",
+  "",
+  "import { opsLint, plugin, type OpsLintOptions } from \"@mrmeg/ops/eslint\";",
+  "",
+  "const options: OpsLintOptions = { core: \"domain\", aliases: { \"~/\": \"\" }, ignores: [] };",
+  "const configs: Linter.Config[] = opsLint(options);",
+  "void configs;",
+  "void plugin.rules;",
+  "// @ts-expect-error not an option (only fails if the types are real)",
+  "opsLint({ layers: true });",
   "",
 ].join("\n");
 
@@ -1619,15 +1808,18 @@ const PACKAGES = {
       { entrypoint: "@mrmeg/ops/react-query", key: "./react-query" },
       { entrypoint: "@mrmeg/ops/mcp", key: "./mcp" },
       { entrypoint: "@mrmeg/ops/testing", key: "./testing" },
+      { entrypoint: "@mrmeg/ops/eslint", key: "./eslint" },
     ],
-    requiredDocs: ["README.md", "CHANGELOG.md", "LICENSE", "LLM_USAGE.md", "llms.txt", "llms-full.md"],
+    requiredDocs: ["dist/snapshot/bin.js", "README.md", "CHANGELOG.md", "LICENSE", "LLM_USAGE.md", "llms.txt", "llms-full.md"],
     fixtures: [
       {
-        // zod, the one peer, is the only runtime dependency installed: no
-        // driver, no React, no Node or Bun types.
+        // zod, the one required peer, is the only runtime dependency
+        // installed: no driver, no React, no ESLint, no Node or Bun types.
         prefix: "mrmeg-ops-consumer-",
         install: ["install"],
         files: ({ tarball, rootPackage, peerDependencies }) => {
+          // The optional ESLint peer gets its own fixture below.
+          const { eslint: _eslint, ...requiredPeers } = peerDependencies;
           const compilerOptions = {
             target: "ES2022",
             lib: ["ES2023", "DOM"],
@@ -1643,12 +1835,13 @@ const PACKAGES = {
               type: "module",
               dependencies: {
                 "@mrmeg/ops": tarball,
-                ...peerDependencies,
+                ...requiredPeers,
               },
               devDependencies: {
                 typescript: rootPackage.devDependencies.typescript,
               },
             }),
+            ...OPS_REGISTRY_FILES,
             "tsconfig.bundler.json": json({
               compilerOptions: { ...compilerOptions, module: "ESNext", moduleResolution: "Bundler" },
               include: ["consumer.ts"],
@@ -1680,6 +1873,75 @@ const PACKAGES = {
           },
           // Runs against OPS_TEST_DATABASE_URL when it is set; prints that it skipped otherwise.
           { kind: "run", command: "bun", args: ["bun-database.mjs"], expectStdout: "bun database: " },
+          // The bin, through the `.bin` link (its shebang runs Bun, which imports the TypeScript registries).
+          {
+            kind: "run",
+            command: "node_modules/.bin/ops-snapshot",
+            args: ["write", "--registry", "registry.ts", "--out", "snapshot/operations.snapshot.json"],
+            expectStdout: "ops-snapshot: wrote 2 operation definitions to snapshot/operations.snapshot.json",
+          },
+          {
+            kind: "run",
+            command: "node_modules/.bin/ops-snapshot",
+            args: ["check", "--registry", "registry.ts", "--snapshot", "snapshot/operations.snapshot.json"],
+            expectStdout: "no released operation definition in snapshot/operations.snapshot.json changed except by addition",
+          },
+          {
+            kind: "run",
+            command: "node_modules/.bin/ops-snapshot",
+            args: ["check", "--registry", "registry-extended.ts", "--snapshot", "snapshot/operations.snapshot.json"],
+            expectStdout: "New operations, not in the snapshot yet: notes.list.",
+          },
+          {
+            kind: "run",
+            command: "node_modules/.bin/ops-snapshot",
+            args: ["check", "--registry", "registry-broken.ts", "--snapshot", "snapshot/operations.snapshot.json"],
+            expectStatus: 1,
+            expectStderr: "The fix is a new operation name",
+          },
+        ],
+      },
+      {
+        // The optional peer: `./eslint` with ESLint and a TypeScript parser installed.
+        prefix: "mrmeg-ops-eslint-consumer-",
+        install: ["install"],
+        files: ({ tarball, rootPackage, manifest, peerDependencies }) => ({
+          "package.json": json({
+            name: "mrmeg-ops-eslint-consumer-smoke",
+            private: true,
+            type: "module",
+            dependencies: {
+              "@mrmeg/ops": tarball,
+              ...peerDependencies,
+              eslint: dependencyVersion("eslint", rootPackage, manifest),
+              "@typescript-eslint/parser": dependencyVersion("@typescript-eslint/parser", rootPackage, manifest),
+            },
+            devDependencies: {
+              typescript: rootPackage.devDependencies.typescript,
+            },
+          }),
+          "tsconfig.json": json({
+            compilerOptions: {
+              target: "ES2022",
+              lib: ["ES2023"],
+              types: [],
+              module: "NodeNext",
+              moduleResolution: "NodeNext",
+              strict: true,
+              // ESLint's own declarations are its business; this checks the package's.
+              skipLibCheck: true,
+              noEmit: true,
+            },
+            include: ["types.ts"],
+          }),
+          "eslint.config.mjs": OPS_ESLINT_CONFIG_MJS,
+          "lint.mjs": OPS_ESLINT_RUN_MJS,
+          "types.ts": OPS_ESLINT_TYPES_TS,
+          ...OPS_ESLINT_LAYER_FILES,
+        }),
+        steps: [
+          { kind: "run", command: "bun", args: ["x", "tsc", "-p", "tsconfig.json"] },
+          { kind: "run", command: "node", args: ["lint.mjs"], expectStdout: "ops eslint consumer: every layer rule reports from the tarball" },
         ],
       },
     ],

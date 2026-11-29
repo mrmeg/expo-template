@@ -90,7 +90,9 @@ export async function openTestDb(options: { max?: number; installOps?: boolean }
     /** A second pool on the same schema: another server instance. */
     instance: (max = 4) => open(max),
     async reset() {
-      await main.client.unsafe(`truncate event_payments, events${options.installOps === false ? "" : ", ops_journal, ops_outbox"} cascade`);
+      await main.client.unsafe(
+        `truncate event_payments, events${options.installOps === false ? "" : ", ops_journal, ops_outbox, ops_flags, ops_settings"} cascade`,
+      );
     },
     async close() {
       await main.client.unsafe(`drop schema "${schema}" cascade`);

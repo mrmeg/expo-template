@@ -14,6 +14,8 @@ export const BUILTIN_REFUSALS = {
   not_found: { status: 404, message: "That no longer exists. Refresh and try again." },
   conflict: { status: 409, message: "This changed since you last saw it. Refresh and try again." },
   rate_limited: { status: 429, message: "Too many requests. Wait a minute, then try again." },
+  /** The app's version is below the minimum set for its platform (`app.config` says which, and where to update). */
+  update_required: { status: 426, message: "This version of the app is no longer supported. Update to continue." },
   busy: { status: 503, message: "The service is busy right now. Try again in a moment." },
   internal: {
     status: 500,
