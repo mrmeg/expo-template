@@ -67,6 +67,7 @@ const BASE: Record<string, Manifest> = {
   lint: { name: "@fixture/lint", version: "0.2.0", files: ["index.js"] },
   metro: { name: "@fixture/metro", version: "0.1.0", files: ["index.js"] },
   analytics: { name: "@fixture/analytics", version: "0.1.0", files: ["dist"] },
+  ops: { name: "@fixture/ops", version: "0.1.0", files: ["dist"] },
 };
 
 interface Published {
@@ -178,6 +179,7 @@ describe("packages:drift-check", () => {
     expect(result.output).toContain("skip @fixture/lint@0.2.0 is not on npm yet (unreleased version)");
     expect(result.output).toContain("skip @fixture/metro is not on npm yet");
     expect(result.output).toContain("skip @fixture/analytics is not on npm yet");
+    expect(result.output).toContain("skip @fixture/ops is not on npm yet");
   });
 
   it("fails when a published version's peers changed without a bump, naming the keys", async () => {

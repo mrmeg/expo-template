@@ -99,6 +99,7 @@ describe("the gate list", () => {
       "pkg lint typecheck",
       "pkg metro typecheck",
       "pkg analytics typecheck",
+      "pkg ops typecheck",
       "lint",
       "check:features",
       "gen --check",

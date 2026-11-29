@@ -47,11 +47,17 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   analytics (web and native trackers, ingest server, installable Postgres
   tables, product/retention/acquisition/web/revenue reports, admin dashboard).
   Not used by the template app itself.
+- `@mrmeg/ops` from `packages/ops`: operation definitions (each server function
+  declared once with zod input and output and who may call it), one handler
+  each, and the transactional runtime that serves them to every caller (app,
+  web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
+  an outbox. Not used by the template app yet.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
 `packages/media`; reusable purchases and entitlement code in `packages/purchases`;
-reusable analytics tracking, tables and metrics in `packages/analytics`.
+reusable analytics tracking, tables and metrics in `packages/analytics`;
+reusable operation definitions and their runtime in `packages/ops`.
 
 ## LLM Use Rules
 
