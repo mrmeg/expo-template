@@ -63,6 +63,12 @@ const sources = [
       "import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API",
   },
   {
+    path: "packages/ops/LLM_USAGE.md",
+    title: "@mrmeg/ops Usage",
+    summary:
+      "import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs",
+  },
+  {
     path: "packages/lint/README.md",
     title: "@mrmeg/eslint-plugin-expo-ui",
     summary:
@@ -120,7 +126,7 @@ const serverFiles = [
   "shared/ssrViewport.ts",
   "shared/ssrOnboarding.ts",
   "__tests__/ssrHydration.guardrail.test.ts",
-  "client/features/server-alpha/loaders.ts",
+  "client/features/server-alpha/loader.ts",
   "client/features/server-alpha/ServerAlphaDemoScreen.tsx",
   "client/features/server-alpha/ServerAlphaExampleScreen.tsx",
   "app/api/template/status+api.ts",

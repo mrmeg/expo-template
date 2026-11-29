@@ -32,3 +32,13 @@ dead-space taps hide the keyboard on release, a `Dialog` backdrop tap closes the
 dialog and the keyboard with it, controls and fields fire on the first tap); do
 not wrap dialog content in `DismissKeyboard` for that. Android and web render dialog content inline into
 the portal host.
+
+Both dialogs animate in and out on iOS, Android and web: the backdrop fades and
+the card scales from 0.96, entering over `durations.normal` with
+`easings.enter` and leaving over `durations.fast` with `easings.exit`. Every
+close animates, Android back and accessibility escape included. The dialog
+stays mounted until the backdrop's own fade has ended (or 100 ms past the exit
+duration when no end event arrives, as on Reanimated before 4.6), and a
+backdrop tap while it closes cannot reopen it; on iOS the `Modal` stays
+presented, and blocks touches to the screen, until then. Under reduce motion it
+opens and closes at once.

@@ -28,10 +28,11 @@ Sections, in order:
 6. @mrmeg/expo-media Usage — import paths, required app setup, media contracts, client hooks, server handlers, processing presets
 7. @mrmeg/expo-purchases Usage — import paths, RevenueCat client and provider setup, entitlement resolution, gating, pure webhook and ledger helpers, identifier contract
 8. @mrmeg/expo-analytics Usage — import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API
-9. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
-10. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out
-11. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
-12. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
+9. @mrmeg/ops Usage — import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs
+10. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
+11. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out
+12. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
+13. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
 
 ---
 
@@ -87,11 +88,17 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   analytics (web and native trackers, ingest server, installable Postgres
   tables, product/retention/acquisition/web/revenue reports, admin dashboard).
   Not used by the template app itself.
+- `@mrmeg/ops` from `packages/ops`: operation definitions (each server function
+  declared once with zod input and output and who may call it), one handler
+  each, and the transactional runtime that serves them to every caller (app,
+  web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
+  an outbox. Not used by the template app yet.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
 `packages/media`; reusable purchases and entitlement code in `packages/purchases`;
-reusable analytics tracking, tables and metrics in `packages/analytics`.
+reusable analytics tracking, tables and metrics in `packages/analytics`;
+reusable operation definitions and their runtime in `packages/ops`.
 
 ## LLM Use Rules
 
@@ -622,7 +629,7 @@ Self-contained: use this in any Expo app to reach the [mrmeg/expo-template](http
 | react / react-dom | 19.3.0 |
 | react-native | 0.88.0-rc.4 |
 | react-native-web | ^0.21.4 |
-| @mrmeg/expo-ui | ^0.39.0 |
+| @mrmeg/expo-ui | ^0.40.0 |
 | @mrmeg/expo-media (if using media) | ^0.7.0 |
 | zustand | ^5.0.15 |
 | @tanstack/react-query | ^5.104.2 |
@@ -748,7 +755,7 @@ Conventions:
 
 ## Phase 4 — @mrmeg/expo-ui
 
-Upgrade to `@mrmeg/expo-ui@^0.39.0`; 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the media components: `expo-image`, `expo-video`, `expo-audio` ≥ 56 < 59.
+Upgrade to `@mrmeg/expo-ui@^0.40.0`; 0.40.0 makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: a `jest.mock("react-native-reanimated", …)` stub in the Jest setup, because Reanimated 4.7 throws on import under Jest (copy it from the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in `packages/ui/CHANGELOG.md`, `[0.40.0]`, "Upgrading"); 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the media components: `expo-image`, `expo-video`, `expo-audio` ≥ 56 < 59.
 
 **Required root setup:**
 
@@ -1219,8 +1226,7 @@ server or exported HTML):
 
 i18n is optional. Do not add app-level i18n setup just to use this package;
 plain children and `text` props work without `i18next` or `react-i18next`. `tx`
-props render their fallback text when provided, otherwise the key. Package-owned
-defaults such as notification titles stay human-readable without app i18n.
+props render their fallback text when provided, otherwise the key.
 
 ```tsx
 import { configureExpoUiI18n } from "@mrmeg/expo-ui/lib";
@@ -1236,7 +1242,8 @@ configureExpoUiI18n((key, options) => i18n.t(key, options));
 - Use `Button.preset`, not `variant`.
 - Button visible heights: `sm` 28, `md` 32, `lg` 40. `TextInput`/`Select`: 32/36/40. `Toggle` sizes are `sm`/`default`/`lg` (32/36/40). `Tabs`: `sm`/`md` (32/36). `SegmentedControl` `md` ≈32 (iOS, web) / 40 (Android) / `lg` 44.
 - Web SSR paints the visitor's scheme: wrap the root layout in `<InitialSchemeProvider scheme>` (`@mrmeg/expo-ui/state`) with the `"light"`/`"dark"` value read from a cookie on both server and client (template: `shared/ssrColorScheme.ts`, written by `+html.tsx` and `client/features/app/colorSchemeCookie.ts`); `useTheme()` uses it until `hasLoadedTheme`. Never read `localStorage` for the first render.
-- Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes). `AnimatedView` folds a `pointerEvents` prop into style for you.
+- Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes).
+- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest needs the README "Motion" stub.
 - Haptics are one setting: `<UIProvider haptics="off" | "selection" | "all">` (default `"selection"`: Switch/Checkbox/Toggle/ToggleGroup/SegmentedControl/ThemeSelector tap on change; `"all"` adds a light tap on press for Button, pressable Card and Item). Do not call `expo-haptics` per control; force one Button with `haptic`. Pressed/disabled looks come from `interaction.pressedOpacity` / `interaction.disabledOpacity` in `@mrmeg/expo-ui/constants`.
 - Keep app monitoring, auth, API, and domain behavior outside this package.
 
@@ -1356,10 +1363,7 @@ spacing and radius, appearance overrides on package components, and raw
 primitives as ESLint diagnostics. It reads this package's
 `design-system.json` manifest out of `node_modules`, so the messages quote the
 tokens, presets and sizes of the installed release. The plugin's first npm release is
-still pending, and only `@mrmeg/expo-ui` releases built after the manifest was
-added ship one: the installed release has it when
-`node_modules/@mrmeg/expo-ui/dist/design-system.json` exists. Config block and
-settings:
+still pending. Config block and settings:
 https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/lint/README.md
 
 ## Screen Layout
@@ -1524,6 +1528,20 @@ land in the npm tarball.
 
 Use the compound parts instead of custom expanders.
 
+`AccordionContent` animates its height open and closed over `durations.normal`
+with `ease-in-out` (a CSS transition on web, Reanimated shared values on the UI
+thread on native), and an item closing as another opens keeps the total height
+level. Closed content unmounts once the close has run; pass `forceMount` to keep
+it mounted while closed, clipped to height 0 and `aria-hidden`. An item open on
+the first render does not animate, and server markup has it at full height. The
+first open of an item can join the curve with a step of a few px while its
+content is measured. Under reduce motion it opens and closes at once. A `style`
+on `AccordionContent` applies to the content view inside the clip.
+
+On native the content is measured out of flow, so it does not contribute to
+the accordion's width: give `Accordion` its width from its parent (stretch)
+rather than letting it shrink-wrap.
+
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
 ---
@@ -1551,6 +1569,16 @@ Avoid `window.alert` and duplicated native/web branching.
 - Instead of: Hand-rolled one-off Animated wrappers
 
 Keep simple reveal effects in this wrapper.
+
+`AnimatedView` runs an entrance with core `Animated` through
+`useStaggeredEntrance` (from `hooks`): `type` is `fade` (default),
+`fadeSlideUp`, `fadeSlideDown` or `scale`, over `enterDuration` (200 ms) after
+`delay`. A view that was server-rendered or present during hydration starts and
+stays at its final state, so server markup never ships hidden and nothing
+animates while the page hydrates; views that mount after hydration, and every
+native view, animate in. Nothing animates under reduce motion. A
+`pointerEvents` prop is folded into `style`, since react-native-web deprecates
+the prop.
 
 ---
 
@@ -1786,6 +1814,24 @@ Not a layout box: never around a section, form, or row group; never nested. Part
 
 Use for advanced settings or helper sections.
 
+`Collapsible` owns its open state: controlled with `open` and `onOpenChange`, or
+uncontrolled from `defaultOpen`. `CollapsibleContent` must be inside the
+package's `Collapsible` and throws otherwise.
+
+`CollapsibleContent` animates its height open and closed over
+`durations.normal` with `ease-in-out` (a CSS transition on web, Reanimated
+shared values on the UI thread on native). Closed content unmounts once the
+close has run; pass `forceMount` to keep it mounted while closed, clipped to
+height 0 and `aria-hidden`. Content open on the first render does not animate,
+and server markup has it at full height. The first open can join the curve with
+a step of a few px while the content is measured. Under reduce motion it opens
+and closes at once. A `style` on `CollapsibleContent` applies to the content
+view inside the clip.
+
+On native the content is measured out of flow, so it does not contribute to
+the collapsible's width: give `Collapsible` its width from its parent
+(stretch) rather than letting it shrink-wrap.
+
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
 ---
@@ -1824,6 +1870,16 @@ dead-space taps hide the keyboard on release, a `Dialog` backdrop tap closes the
 dialog and the keyboard with it, controls and fields fire on the first tap); do
 not wrap dialog content in `DismissKeyboard` for that. Android and web render dialog content inline into
 the portal host.
+
+Both dialogs animate in and out on iOS, Android and web: the backdrop fades and
+the card scales from 0.96, entering over `durations.normal` with
+`easings.enter` and leaving over `durations.fast` with `easings.exit`. Every
+close animates, Android back and accessibility escape included. The dialog
+stays mounted until the backdrop's own fade has ended (or 100 ms past the exit
+duration when no end event arrives, as on Reanimated before 4.6), and a
+backdrop tap while it closes cannot reopen it; on iOS the `Modal` stays
+presented, and blocks touches to the screen, until then. Under reduce motion it
+opens and closes at once.
 
 ---
 
@@ -1884,6 +1940,21 @@ import { Drawer, Icon } from "@mrmeg/expo-ui/components";
 - Instead of: Homemade popover menus
 
 Requires root `UIProvider` portal host.
+
+`DropdownMenuContent` fades in and out and the card scales from 0.98: enter
+over `durations.normal` with `easings.enter`, exit over `durations.fast` with
+`easings.exit`, and at once under reduce motion. The menu stays mounted until
+its fade has ended and takes no touches while it closes. On native the kit
+closes item and overlay presses through `onOpenChange`, so the exit animates
+(an item with `closeOnPress={false}` still keeps the menu open); Android back,
+accessibility escape and a trigger ref's `close()` go through the primitive,
+which clears the trigger position, and close at once. A caller's `asChild` on
+`DropdownMenuContent` makes its own child the card, which then does not scale;
+the fade still runs.
+
+`DropdownMenuSubContent` renders inline on native and fades and scales the same
+way. On web it renders through the primitive's own portal and appears and
+leaves without a transition.
 
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
@@ -2552,6 +2623,16 @@ for content with its own `FlatList`; it then stays on `side`). `insets` default
 to the safe area, and a `style` merges over the themed surface rather than
 replacing it. A `PopoverTrigger` ref (`PopoverTriggerRef`) has `open()` / `close()`.
 
+It fades in and out and the card scales from 0.98, on iOS, Android and web:
+enter over `durations.normal` with `easings.enter`, exit over `durations.fast`
+with `easings.exit`, and at once under reduce motion. The content stays mounted
+until its fade has ended and takes no touches while it closes, so the screen
+underneath does. On native the kit closes a tap away through `onOpenChange`, so
+that close and a trigger press animate; Android back, accessibility escape and
+the trigger ref's `close()` go through the primitive, which clears the trigger
+position, and close at once. A caller's `asChild` on `PopoverContent` makes its
+own child the card, which then does not scale; the fade still runs.
+
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
 ---
@@ -2631,6 +2712,17 @@ Prefer over stacked ad hoc heading text. The eyebrow follows the `eyebrow` treat
 - Instead of: Custom dropdowns
 
 `SelectContent` requires root `UIProvider` portal host; `label` drives default item text.
+
+`SelectContent` fades in and the card scales from 0.98 (`durations.normal`,
+`easings.enter`). On native it also fades out (`durations.fast`,
+`easings.exit`), staying mounted until the fade has ended and taking no touches
+while it closes; on web it closes at once, because Radix Select cannot keep
+closed content mounted. Under reduce motion both are immediate. On native the
+kit closes item and overlay presses through `onOpenChange`, so the exit
+animates; Android back, accessibility escape and a trigger ref's `close()` go
+through the primitive, which clears the trigger position, and close at once. A
+caller's `asChild` on `SelectContent` makes its own child the card, which then
+does not scale.
 
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
@@ -2861,6 +2953,13 @@ Use for segmented controls, formatting, and filter chips.
 - Instead of: Persistent helper text or custom hover cards
 
 Requires root `UIProvider` portal host.
+
+`TooltipContent` fades only: in over `durations.fast` with `easings.enter`, out
+over `durations.instant` with `easings.exit`, and at once under reduce motion.
+It stays mounted until the fade has ended and takes no touches while it closes.
+On native a trigger press closes it with the fade; a tap away, Android back,
+accessibility escape and a trigger ref's `close()` close it at once, because
+the primitive clears the trigger position its native portal needs.
 
 ---
 
@@ -3473,6 +3572,122 @@ report's `notes`.
 
 ---
 
+<!-- Source: packages/ops/LLM_USAGE.md -->
+<!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ops/LLM_USAGE.md -->
+
+# LLM Usage: @mrmeg/ops
+
+## Imports
+
+| Subpath | Contents |
+|---|---|
+| `@mrmeg/ops` | `defineOperation`, `appConfig`, `OpError`, `isOpError`, refusal codes and statuses, `isAwaitingConfirmation`, types (`InputOf`, `OutputOf`, `CodesOf`) |
+| `/server` | `opsFor` (`implement`, `createRuntime`), `defineEffect`, `inverse`, `install`, `uninstall`, `status`, `fromDrizzle`, `fromBunSql`, `DrizzleTx`, `memoryRateLimiter` |
+| `/http` | `createHttpHandler(runtime, { resolveIdentity, resolveCaller?, clientIp?, basePath? })` |
+| `/client` | `createOpsClient({ baseUrl, getToken, onUpdateRequired?, … })`, `newIdempotencyKey` |
+| `/react-query` | `opQuery`, `opMutation`, `invalidationKeys` |
+| `/mcp` | `createAssistantTools(runtime)` (`tools`, `callTool`), `listAssistantTools`, `describeTool` |
+| `/testing` | `asCaller`, `refusalOf`, `readJournal`, `readOutbox`, `memoryLogger` |
+| `/eslint` | `opsLint(options?)`: the layer rules as flat-config objects |
+| `ops-snapshot` (bin) | `write --registry <module> --out <file>`, `check --registry <module> --snapshot <file>` |
+
+The root, `/client` and `/react-query` run in Hermes and browsers. `/server`,
+`/http`, `/mcp` and `/testing` are server code: never import them into an app
+bundle. zod 4 is the only required peer (ESLint 9+ is optional, for `/eslint`);
+the package ships no database driver.
+
+## Setup
+
+1. Definitions in `core/` (`core/events/operations.ts`): `defineOperation({ name,
+   title, kind, openWorld, access, input, output, errors?, rateLimit? })`.
+2. Server, once: `export const { implement, createRuntime } = opsFor<Tx, AppIdentity>()`,
+   where `Tx = DrizzleTx<typeof db>` and `AppIdentity` has a `subject` string.
+3. Handlers: `implement(definition, async (input, ctx) => output)` in server files.
+4. Runtime: `createRuntime({ adapter: fromDrizzle(db, { sql }), operations, effects?,
+   versions?, authorize? })`; `await install(adapter)` on boot;
+   `runtime.start()` for the outbox and pruning timers.
+5. Mount: `createHttpHandler(runtime, { resolveIdentity, clientIp })` as `GET`
+   and `POST` of `app/api/ops/[...path]+api.ts`.
+6. App: `createOpsClient({ baseUrl, getToken, appVersion, platform, onUpdateRequired })`;
+   `client.call(appConfig, {})` at start; `useQuery(opQuery(client, def, input))`,
+   `useMutation(opMutation(client, def))`.
+7. Lint: `...opsLint()` at the end of `eslint.config.mjs`. Release:
+   `ops-snapshot write`, commit the file; CI: `ops-snapshot check`.
+
+## Rules
+
+- **Definitions carry no server imports.** A definitions file imports only
+  `@mrmeg/ops`, zod and files inside `core/` (by relative path): no database,
+  no `/server`, no app server modules. The app bundle imports it. Internal
+  definitions (`internal: true`, run only by an action's `ctx.run`) live in
+  `core/` too, never next to their handler.
+  `ops/core-imports` and `ops/definition-no-server-imports` hold it.
+- **Layers:** `core/` (definitions, pure rules), `client/logic/` (no React,
+  React Native, Expo, TanStack Query or `@mrmeg/expo-ui`), `server/`
+  (handlers; never imports `client/` or non-API `app/`), `client/` and `app/`
+  (views; only `import type` from `server/`). The one exception is a web loader
+  module, named `loader.ts` or `*.loader.ts` (`loaderFiles`): it runs only on
+  the server and may load `server/` to run an operation in-process. Fix a lint
+  report as its message says; never disable the rule.
+- **Handlers never call another operation.** `runtime.call` inside a handler
+  throws. Share logic through plain functions that take `ctx` (`loadEvent(ctx,
+  id)`). Only an `action: true` operation runs operations, with `ctx.run`.
+- **Refuse with `throw ctx.refuse("code")`,** never `throw new OpError(…)` in a
+  handler file (`ops/refuse-with-ctx`). Declare each code in `errors` with
+  one sentence saying what to do next (`snake_case` codes). Built-ins a handler
+  may use: `forbidden`, `invalid_input`, `rate_limited`. Any other thrown error,
+  or an undeclared code, reaches the caller as `internal` with only a reference.
+- **Dates are ISO strings** in input and output: `z.iso.datetime()`, and
+  `row.startsAt.toISOString()` in the handler. Never `z.date()`: the value crosses
+  JSON on every surface.
+- **Never a loose object as output.** `output` is the field allowlist: list every
+  field in a `z.object`; never `z.any()`, `z.unknown()`, `z.looseObject()`,
+  `.loose()`, `.passthrough()` or `.catchall()` (`ops/no-loose-output`).
+  Returning a whole row is fine: unlisted columns are stripped.
+- **Use `ctx.db`, never the app's global `db`,** inside a handler: it is the
+  call's transaction. Read the time from `ctx.now()`.
+- **Side effects go through the outbox:** `ctx.effects.enqueue(effect, input)`,
+  never an email or HTTP call inside the handler (the transaction may retry).
+  An effect may run more than once: dedupe on `meta.id`. An outside call whose
+  answer the operation needs (a charge) belongs in an action.
+- **Identity comes from the transport.** `resolveIdentity(request)` verifies the
+  token; derive the surface from the credential, never from a header the caller
+  sets. Never send a user id in the input to stand for the caller: use
+  `ctx.identity.subject`.
+- **Creates need an idempotency key.** The client sends one per call and reuses
+  it on its retries; pass `{ idempotencyKey }` to reuse it across a form's resubmits.
+- **Access:** `"public"`, `"user"` or `{ role }`; `tenant: { kind, input, role? }`
+  names the input field carrying the tenant id. Roles and tenants need
+  `authorize` on the runtime, which runs in the call's transaction.
+- **Surfaces opt in:** `assistant` needs a `description` and is forbidden with the
+  `money` tag; `confirm: "outside-app"` makes other surfaces wait for approval in
+  the app. `internal: true` hides an operation from HTTP and tools.
+- **`invalidates` lists the reads a write makes stale.** Wire a `MutationCache`
+  `onSuccess` that invalidates `mutation.meta.invalidates` once (README).
+- **Undo:** an `undoable` handler returns `{ result, inverse: inverse(op, input,
+  { resource, id, version }) }`, and the runtime needs `versions[resource]`.
+- **Own SQL against the package's tables** casts JSON as `$1::text::jsonb` and
+  dates as `$1::timestamptz` ISO strings.
+- **Rate limits live on the definition:** `rateLimit: { per: "user" | "ip",
+  limit, windowSeconds }`, not in path-based middleware (one `/api/ops` route
+  cannot tell operations apart). Give `createHttpHandler` a `clientIp` that
+  reads the header your proxy sets. Over the limit is `rate_limited` (429 with
+  `Retry-After`). A retry with the same idempotency key and input is not
+  counted again, so it reaches its replay; a new key is a new call.
+- **Flags:** `await ctx.flags.isOn("name")` in a handler; change them with
+  `runtime.flags.set(name, { mode: "on" | "off" | "percent" | "users", percent?,
+  userIds? })` from a script or an admin operation. Signed out, `percent` and
+  `users` flags are off.
+- **Version gate:** `runtime.settings.set("minimum_app_version", { ios, android })`
+  and `"update_url"`. Below the minimum, every route but `app.config` is
+  `update_required` (426); the client's `onUpdateRequired` fires once. Send
+  `appVersion` and `platform` from the client, or nothing is gated.
+- **A released definition only changes by addition:** a new optional input
+  field, output field, error code or surface. Anything else is a new operation
+  name (`events.updateV2`); `ops-snapshot check` fails otherwise.
+
+---
+
 <!-- Source: packages/lint/README.md -->
 <!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/lint/README.md -->
 
@@ -3699,7 +3914,7 @@ Four surfaces run those rules, and they do not cover the same ground:
 
 | Surface | Paths | Rules shown | Cache |
 |---|---|---|---|
-| `bun run lint` (`expo lint`) | `app/` — Expo's default inputs are `src`, `app`, `components`, and only `app/` exists here. Explicit paths work: `bun run lint client shared`. | every rule the config enables | `.expo/cache/eslint/`; `bun run lint --no-cache` skips it |
+| `bun run lint` (`expo lint`) | `app/`, `core/`, `client/logic/` and `server/`, the paths the template's script passes (Expo's default inputs are `src`, `app`, `components`). More paths widen it: `bun run lint client shared`. | every rule the config enables | `.expo/cache/eslint/`; `bun run lint --no-cache` skips it |
 | `bun lint:ui` | `app client shared` by default, or the paths you name | `expo-ui/*` only, unless `--all` | none, ever |
 | Editor | the open file | every rule the config enables | the ESLint server's, until it restarts |
 | `bun run verify` | `lint` (so `app/`) plus the jest suites, including `packages/lint/__tests__` | as `bun run lint` | as `bun run lint` |
@@ -3805,7 +4020,8 @@ dependency bins. Bun does not link it for this workspace package, which is why
 the root script names the file directly; `node <path>/bin/cli.js` always works.
 
 It exists because `bun run lint` answers a narrower question. `expo lint` lints
-`app/` only, so a raw color in `client/` or `shared/` never surfaces; it caches
+`app/`, `core/`, `client/logic/` and `server/` here, so a raw color elsewhere in
+`client/`, or in `shared/`, never surfaces; it caches
 results in `.expo/cache/eslint/` under a key that covers neither this plugin's
 rule bodies nor `packages/ui/src`, so an edited message or a renamed token
 replays the old text; and `client/` carries pre-existing react-hooks errors that
@@ -4103,7 +4319,7 @@ label.
 | A consumer reports "Design-system facts were not found" although `@mrmeg/expo-ui` is installed | The installed release predates the manifest (0.24.0 or earlier), so its `exports` has no `./design-system.json` to resolve | Upgrade `@mrmeg/expo-ui` to a release that ships it; `--doctor` names the version it read the manifest from |
 | `bun run lint` shows the old message text after you edited a rule or renamed a token | The `expo lint` result cache is keyed on the file and the config, not on plugin rule bodies or `packages/ui/src` | `bun run lint --no-cache`, or `bun lint:ui --clear-cache` once. `bun lint:ui` never reads that cache |
 | `--changed` prints `no changed .ts/.tsx files` though you just edited files | The files you touched are outside the config's `files` globs — tests, `packages/**`, non-TypeScript files | Expected. Lint them by path if you want the config's other rules, or widen the globs if the design system really should govern them |
-| A raw color in `client/` passes `bun run lint` | `expo lint` lints `app/` only | `bun lint:ui`, which covers `app`, `client`, and `shared` |
+| A raw color in `client/` passes `bun run lint` | `expo lint` lints `app/`, `core/`, `client/logic/` and `server/`, not the rest of `client/` | `bun lint:ui`, which covers `app`, `client`, and `shared` |
 | The editor shows nothing after pulling a branch that adds the plugin | The ESLint server loaded before `bun install` created the symlink, and cached the failure | `bun install`, then restart the ESLint server |
 
 ## Extending
@@ -4409,11 +4625,15 @@ Reference for replicating this template's server stack — server-rendered web o
 | CORS policy | `server/api/shared/cors.ts` |
 | Server handler tests | `server/http/__tests__/`, `server/__tests__/middleware.test.ts` |
 | Request middleware | `app/+middleware.ts` |
-| Data loaders, demo screens, pattern data | `client/features/server-alpha/loaders.ts`, `ServerAlphaDemoScreen.tsx`, `ServerAlphaExampleScreen.tsx`, `server/api/template/examples.ts` |
+| Data loaders, demo screens, pattern data | `client/features/server-alpha/loader.ts`, `ServerAlphaDemoScreen.tsx`, `ServerAlphaExampleScreen.tsx`, `server/api/template/examples.ts` |
 | Loader export-shape guardrail | `server/__tests__/loaderExportShape.test.ts` |
 | Loader-backed route / param'd route (API-fetched) | `app/(main)/(demos)/server-alpha/index.tsx`, `[example].tsx` |
 | API routes | `app/api/**/+api.ts` |
 | Shared API helpers (CORS, errors, auth) | `server/api/shared/` |
+| Database (Postgres, off without `DATABASE_URL`) | `server/db/client.ts`, `server/db/schema.ts`, `server/db/migrate.ts`, `drizzle/`, `drizzle.config.ts`, `scripts/db.ts`, `scripts/db-local.sh` |
+| Operations: definitions, handlers, runtime, route | `core/` (`core/tasks/operations.ts`), `server/tasks/`, `server/ops/` (`ops.ts`, `identity.ts`, `registry.ts`, `runtime.ts`, `http.ts`, `loader.ts`), `app/api/ops/[...op]+api.ts` |
+| Operations on the client | `client/lib/ops/` (`client.ts`, `mutations.ts`, `updateRequired.ts`), `client/logic/tasks/`, `client/features/tasks/`, `client/features/app/UpdateRequiredGate.tsx` |
+| Database suites | `test/db.ts` (harness), `server/**/__tests__/*.db.test.ts` |
 
 Route `/server-alpha` demos four patterns: `loader-overview` (a static route's loader supplies its page data), `dynamic-loader` (a param'd route fetches its API route instead of declaring a loader), `api-route` (parsing and mutations), `middleware` (request-scoped headers only).
 
@@ -4504,7 +4724,7 @@ Two route-level rules follow. `expo-server` answers every unmatched `GET` with `
 1. Answers `OPTIONS` itself — a CORS preflight for `/api` paths, a bare 204 elsewhere.
 2. Runs `/api` requests through the rate limiters.
 3. Serves `GET`/`HEAD` for files in `dist/client`, then the FFmpeg worker (`server/ffmpegWorker.js`, one-hour cache: its URL carries no hash). Any other `GET`/`HEAD` miss under `/_expo/static/` or `/assets/` — a stale chunk URL after a deploy — gets a bare, uncompressed `404 Not Found` with `Cache-Control: no-store` (so a CDN cannot cache a miss during a rollover), not the app's 404 page.
-4. Hands everything else to Expo Server — SSR HTML, loaders, API routes, the 404 page — and stream-compresses the response when worthwhile. Loader requests lose a `.web`/`.native` suffix first so platform-specific loader files resolve.
+4. Hands everything else to Expo Server — SSR HTML, loaders, API routes, the 404 page — and stream-compresses the response when worthwhile. Loader requests lose a `.web`/`.native` suffix first so platform-specific loader files resolve. Every request it hands over carries the client address it resolved (the one the rate limiters key on) in `X-Template-Client-Address`, after it deletes any copy the client sent (`server/http/clientAddress.ts`).
 5. Adds security headers to every response (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Request-ID`, and HSTS when `NODE_ENV=production`), the CORS policy to `/api` responses, and writes one access-log line.
 
 | Env | Default | Effect |
@@ -4524,14 +4744,15 @@ One policy, in `server/api/shared/cors.ts`, behind every CORS header the app sen
 | Origins | Exact match against `ALLOWED_ORIGINS` (entries normalized to `scheme://host[:port]`); unset or blank falls back to the local dev origins. No wildcard |
 | Credentials | Never — routes authenticate with `Authorization: Bearer`, not cookies, so `Access-Control-Allow-Credentials` is not sent |
 | Methods | `GET, POST, DELETE, OPTIONS`, the methods `app/api` routes export. `server/api/shared/__tests__/cors.test.ts` fails when a route exports one the list lacks |
-| Request headers | `Content-Type, Authorization` (what `client/lib/api/authenticatedFetch.ts` sends), plus `sentry-trace, baggage` (Sentry browser tracing) |
+| Request headers | `Content-Type, Authorization` (what `client/lib/api/authenticatedFetch.ts` sends), plus `sentry-trace, baggage` (Sentry browser tracing) and `Idempotency-Key, X-App-Version, X-App-Platform` (the operations client, `client/lib/ops/client.ts`) |
+| Exposed headers | `Access-Control-Expose-Headers: Idempotent-Replayed, Retry-After` on every API response to an allowed origin, so a cross-origin web client can read a replayed write (`/api/ops`) and a rate limit's wait |
 | Preflight | 204 with `Access-Control-Max-Age: 86400`; methods and headers are advertised to allowed origins only |
 | `Vary` | `Origin` on every API response, with or without an `Origin` header; merged with a route's own entries |
 | Cross-origin writes | Expo Server (58.1+, `checkOrigin`, on by default) answers 403 before the middleware, with no CORS headers, to a `POST`/`PUT`/`DELETE` from another origin that has no `Content-Type` or a form one (`multipart/form-data`, `application/x-www-form-urlencoded`, `text/plain`), allowlisted or not. Send `Content-Type: application/json` from an allowlisted web origin, even with no body. Same-origin pages, native apps, and webhooks (no `Origin`) are unaffected |
 
 ### Rate Limits
 
-- Buckets come from `server/rateLimits.js`: general 500/15 min (all `/api`), media signer 60/min (`/api/media/getUploadUrl`), strict 10/min (both billing session routes; the Stripe webhook is excluded, since it bursts retries faster and its signature check gates abuse). The limiters stack. `server/__tests__/rateLimits.test.js` fails when a listed path names no route under `app/api`, since dead entries read like protection.
+- Buckets come from `server/rateLimits.js`: general 500/15 min (all `/api`), media signer 60/min (`/api/media/getUploadUrl`), strict 10/min (both billing session routes; the Stripe webhook is excluded, since it bursts retries faster and its signature check gates abuse). The limiters stack. `/api/ops/*` is in the general bucket only: one route serves every operation, so a path cannot tell them apart, and a per-operation limit is the definition's `rateLimit` (see [Operations](#operations)), counted per user or per client address; `server/__tests__/rateLimits.test.js` fails when a scoped path names `/api/ops`. The address for `per: "ip"` is the one this server resolved and set in `X-Template-Client-Address`; the `/api/ops` route trusts that header only in a process `createHandler` built (it marks the process), so under `expo start` or `expo serve`, where nothing strips a client's copy, there is no address and `per: "ip"` counts nothing. `server/__tests__/rateLimits.test.js` fails when a listed path names no route under `app/api`, since dead entries read like protection.
 - Buckets are keyed by client address: the direct peer by default, because any client can send `X-Forwarded-For`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies in front that append to `X-Forwarded-For` — `1` for a single load balancer (`true` means 1); the client is the entry that many places from the right, and entries further left are ignored. Leave it unset without a proxy, or every client could pick its own bucket; set it behind one, or every user shares the proxy's bucket. An invalid value logs a warning at startup and trusts none.
 - Memory is bounded: each limiter keeps at most `MAX_BUCKETS_PER_LIMITER` buckets (50,000, about 150 bytes each), sweeps expired ones as new ones are created, and evicts the oldest at the cap, restarting that client's count.
 - A limited request gets 429 `{ "error": … }` with `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (seconds until the window resets), and `Retry-After`.
@@ -4618,6 +4839,46 @@ File-name → URL mapping:
 
 All three can coexist in one folder (`index` for the collection, `[id]`/`[action]` for items, static files for exceptions). Each file is still its own bundle — an `index+api.ts` beside action files adds one rather than consolidating, so the size win comes only from routes sharing a file.
 
+## Database
+
+Postgres, off without env like auth, billing and media. `server/db/client.ts` builds the postgres.js pool and the Drizzle instance from `DATABASE_URL` on first use and keeps them on `globalThis` (each route and loader is its own bundle, and one process should hold one pool); with the variable unset or blank `getDatabase()` returns null and nothing connects, so importing it never throws. `DATABASE_POOL_MAX` caps the pool (default 10).
+
+**One schema, one login role.** On a shared Postgres (the apps-db) each app gets one schema and one login role whose `search_path` is that schema, and nothing else. Everything here follows the connection's `search_path`: the tables in `server/db/schema.ts` are unqualified, `bun run db:migrate` keeps its journal (`__drizzle_migrations`, drizzle-kit's format) in `current_schema()` instead of drizzle-kit's separate `drizzle` schema, which would need CREATE on the whole database, and `@mrmeg/ops`' `install()` creates its `ops_*` tables there too. Give the role CREATE and USAGE on its schema, and no more.
+
+| Command | Does |
+|---|---|
+| `bun run db:local` | A scratch cluster (`initdb` + `pg_ctl` from Homebrew, no Docker) in the ignored `.pg/`, on `127.0.0.1:54481` with no Unix socket; prints `DATABASE_URL` (database `template`) and `TEMPLATE_TEST_DATABASE_URL` (`template_test`). `down`, `status`, `destroy`, `url`, `test-url` |
+| `bunx drizzle-kit generate --name <change>` | A migration under `drizzle/` from `server/db/schema.ts` (`drizzle.config.ts`); needs no database |
+| `bun run db:migrate` | Apply pending migrations in one transaction under an advisory lock (`server/db/migrate.ts`) |
+| `bun run db:install` | Create or upgrade the `@mrmeg/ops` tables (`install()`); idempotent, safe on every deploy |
+
+Nothing migrates or installs on boot: run both on deploy, before the new server takes traffic. The database suites (`*.db.test.ts`, harness `test/db.ts`) run against `TEMPLATE_TEST_DATABASE_URL`, each in a throwaway schema it migrates and installs; they skip without it, fail without it under `REQUIRE_TEST_DB=1` (CI), and refuse a non-loopback host or a database name without `test`.
+
+## Operations
+
+Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops/README.md`](../packages/ops/README.md)): declared once as an operation definition in `core/`, implemented once in `server/`, and reached by every caller through the same checks — the app through `/api/ops`, a web loader in-process, an assistant through the tool list. The Tasks demo (`/tasks`) is the worked example.
+
+| Layer | Holds | Here |
+|---|---|---|
+| `core/` | Definitions and pure rules; imports only zod, the `@mrmeg/ops` root and `core/` by relative path, so an Exact app can depend on it by path (`@template/core`) | `core/tasks/operations.ts`, `core/index.ts` (the registry the snapshot reads) |
+| `server/` | Handlers (`implement`), the runtime, the database | `server/tasks/`, `server/ops/`, `server/db/` |
+| `client/logic/` | Framework-free client code | `client/logic/tasks/board.ts`: draft validation from `tasks.create`'s input schema, the optimistic patch for complete and reopen, which state the screen shows |
+| `client/`, `app/` | Views and bindings; `server/` for types only | `client/features/tasks/`, `client/lib/ops/`, `app/(main)/(demos)/tasks.tsx` |
+
+`opsLint()` holds the layers: `bun run lint:layers` (a verify gate) runs them alone over all of `app/`, `client/`, `core/` and `server/` (`eslint.layers.config.mjs`, inline disables ignored), and `bun run lint` runs them with the app's other rules over `app/`, `core/`, `client/logic/` and `server/` (`eslint.config.mjs`). A web loader module (`loader.ts`, `*.loader.ts`) is the one `client/` or `app/` file that may import `server/`. In this monorepo `@mrmeg/ops` has no `dist`, so both configs load `packages/ops/src/eslint` as TypeScript when `@mrmeg/ops/eslint` does not resolve (`scripts/lib/loadOpsLint.mjs`).
+
+**The server.** `server/ops/ops.ts` binds the package once (`opsFor<Tx, AppIdentity>()`: Drizzle's transaction as `ctx.db`, the verified caller as `ctx.identity`). `identity.ts` resolves the caller from the `Authorization: Bearer` token through the verifier `authBootstrap.ts` registers (Cognito or Clerk), before any transaction; no provider or no valid token is an anonymous caller, refused `unauthenticated` by any signed-in operation. Never a cookie: a cookie-authenticated write would be forgeable cross-site. `registry.ts` lists every implementation, effect and undo guard. `runtime.ts` keeps one runtime per process on `globalThis` (`fromDrizzle`; `authorize` checks a definition's role against the token's groups and refuses tenants until the app has them; `instrument` opens a Sentry span when a Sentry client runs in the process, which the template's server does not start; `start()` runs the outbox sweep and pruning on unref'd timers) and is null without a database.
+
+**The route.** `app/api/ops/[...op]+api.ts` exports `GET`, `POST` and `OPTIONS` and hands each request to `server/ops/http.ts`: `createHttpHandler` over the runtime, with `clientIp` reading the address the production server set (`clientAddressOf`, none under Expo's dev server; see [Rate Limits](#rate-limits)), the CORS policy applied, and 503 `{ error: { code: "not_configured", message } }` before identity when there is no database. Reads are `GET /api/ops/<name>?input=<json>`, writes `POST` with an `Idempotency-Key` (a repeat answers the stored result with `Idempotent-Replayed: true`), and `_undo`, `_approve`, `_decline`, `_pending` reach the journal.
+
+**Web loaders.** `app/(main)/(demos)/tasks.tsx` declares `loader = tasksLoader` (`client/features/tasks/loader.ts`), which loads `server/ops/loader.ts` inside its body and runs `tasks.board` in-process for each page request (`loadOperation`), so the first HTML carries the board when the request identifies a signed-in user. The screen seeds the query key `["tasks.board", {}]` with the answer (`initialData`), so hydration needs no request. A browser's page request carries no bearer token, so with the template's bearer-only identity the loader answers `unauthenticated` for a browser, the server HTML shows a loading state when sign-in is configured (or "sign-in is not configured" when it is not), and the client reads the board with its token after hydration. The loader module is named `loader.ts`: `ops/no-server-in-client` lets a `loader.ts` or `*.loader.ts` file (`loaderFiles`) import `server/`, and no other `client/` or `app/` file, which `bun run lint:layers` checks over all of `client/`.
+
+**The client.** `client/lib/ops/client.ts` is the one `createOpsClient`: request URLs resolve like every `/api/*` request (`client/lib/api/apiOrigin.ts`), the token comes from `client/lib/api/authToken.ts`, `X-App-Version` and `X-App-Platform` drive the minimum-version gate, and answers are checked against their definition in development. `createQueryClient` (`client/lib/queryClient.ts`) has a `MutationCache` that invalidates each successful mutation's `meta.invalidates`, which `opMutation` fills from the write's `invalidates`. `opJournaledMutation` (`client/lib/ops/mutations.ts`) keeps the journal id for `opsClient.undo(journalId)`. The first `update_required` refusal sets `client/lib/ops/updateRequired.ts`, and `UpdateRequiredGate` covers the app with an update screen linking to `updateUrl` from `app.config`; the gate imports the client only then, so the eager bundle stays free of it.
+
+**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
+
+**Adding one.** `bun run generate operation <domain.verb> [--kind read|create|update|delete]` writes the definition (`core/<domain>/operations.ts`, appended for an existing domain), a handler (`server/<domain>/<verb>.ts`), a database test, and its registry line; `bun run generate screen <Name> --read <domain.verb>` scaffolds a screen over a read. A released definition only changes by addition: `bun run ops:snapshot:check` (a verify gate) compares `core/index.ts` against `core/operations.snapshot.json`; run `bun run ops:snapshot` on release and commit it.
+
 ## Data Loaders
 
 A loader declares a web route's initial data as server code instead of a client `useEffect`.
@@ -4630,7 +4891,7 @@ Declare the screen's default export on a loader route too. The plugin drops a de
 
 **Param'd routes.** Loader requests are matched against the route manifest by the route's regex with params parsed out, so a param'd loader is addressable under server rendering. The demo still keeps the API-route split, the one data path working on every rendering mode including native and a static web export: `[example].tsx` exports no `loader`, and `client/features/server-alpha/ServerAlphaExampleScreen.tsx` reads `useLocalSearchParams()` and fetches `/api/template/examples`.
 
-Define loaders in a feature folder, typed with `LoaderFunction<T>`. Dynamically import server modules inside the loader body so server-only code stays out of the client bundle (`client/features/server-alpha/loaders.ts`):
+Define loaders in a feature folder, typed with `LoaderFunction<T>`. Dynamically import server modules inside the loader body so server-only code stays out of the client bundle (`client/features/server-alpha/loader.ts`). Name the file `loader.ts` (or `*.loader.ts`): it is the one `client/` file the layer lint lets import `server/` (see [Operations](#operations)):
 
 ```ts
 import { setResponseHeaders } from "expo-server";
@@ -4650,7 +4911,7 @@ export const serverAlphaLoader: LoaderFunction<TemplateServerCatalog> = async (r
 With both exports declared, the export strips `loader` and its module graph from the client bundle and strips the screen from the loader bundle (`app/(main)/(demos)/server-alpha/index.tsx` in full):
 
 ```ts
-import { serverAlphaLoader } from "@/client/features/server-alpha/loaders";
+import { serverAlphaLoader } from "@/client/features/server-alpha/loader";
 import ServerAlphaDemoScreen from "@/client/features/server-alpha/ServerAlphaDemoScreen";
 
 export const loader = serverAlphaLoader;
@@ -4738,6 +4999,7 @@ Don't apply the second without the first: on a shared client those timers are th
 5. Add `app/+middleware.ts` with an explicit matcher, limited to headers and observability.
 6. Add loaders per feature folder, consume with `useLoaderData<typeof loaderFn>()`, and pair each with an API route for client refetch. Declare the `loader` and `default` exports in the route file, never as specifier re-exports.
 7. Create the React Query client per root mount with the server `gcTime` override; copy `client/lib/queryClient.ts` (see [Memory soak check](#memory-soak-check)).
+8. For a database: `server/db/client.ts` off without `DATABASE_URL`, one schema and one login role, migrations applied in that schema (see [Database](#database)). For server functions: operations, one `/api/ops` route, the four layers under lint (see [Operations](#operations)).
 
 ## Validation
 
@@ -4801,6 +5063,7 @@ Working in-app examples for every component and screen template; the best refere
 - app/(main)/(demos)/screen-welcome.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-welcome.tsx
 - app/(main)/(demos)/server-alpha/[example].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/%5Bexample%5D.tsx
 - app/(main)/(demos)/server-alpha/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/index.tsx
+- app/(main)/(demos)/tasks.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/tasks.tsx
 - app/(main)/(demos)/templates/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/templates/index.tsx
 
 ## Screen Templates (`client/templates/`)
@@ -4986,7 +5249,7 @@ Key files for replicating server output, API routes, loaders, and middleware. Re
 - shared/ssrViewport.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/shared/ssrViewport.ts
 - shared/ssrOnboarding.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/shared/ssrOnboarding.ts
 - __tests__/ssrHydration.guardrail.test.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/__tests__/ssrHydration.guardrail.test.ts
-- client/features/server-alpha/loaders.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/loaders.ts
+- client/features/server-alpha/loader.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/loader.ts
 - client/features/server-alpha/ServerAlphaDemoScreen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/ServerAlphaDemoScreen.tsx
 - client/features/server-alpha/ServerAlphaExampleScreen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/ServerAlphaExampleScreen.tsx
 - app/api/template/status+api.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/api/template/status%2Bapi.ts

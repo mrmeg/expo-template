@@ -17,6 +17,7 @@ import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { Pressable as SlotPressable } from "@rn-primitives/slot";
 import { useTheme } from "../hooks/useTheme";
 import { useDimensions } from "../hooks/useDimensions";
+import { useReducedMotion } from "../hooks/useReduceMotion";
 import { shouldUseNativeDriver } from "../lib/animations";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { spacing } from "../constants/spacing";
@@ -434,6 +435,9 @@ function DrawerOverlayContent({
   const { open, onOpenChange, side, width, closeOnBackdropPress } = drawerContext;
   const { theme, getShadowStyle } = useTheme();
   const insets = useSafeAreaInsets();
+  // Under reduce motion every open, close and swipe-release move takes 0 ms.
+  const reduceMotion = useReducedMotion();
+  const motionMs = reduceMotion ? 0 : durations.normal;
 
   // Animation values, allocated once. Both start closed: a drawer that mounts
   // open slides in from there (see the open-change effect below).
@@ -489,12 +493,12 @@ function DrawerOverlayContent({
       const animation = Animated.parallel([
         Animated.timing(translateX, {
           toValue: 0,
-          duration: durations.normal,
+          duration: motionMs,
           useNativeDriver: shouldUseNativeDriver,
         }),
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: durations.normal,
+          duration: motionMs,
           useNativeDriver: shouldUseNativeDriver,
         }),
       ]);
@@ -510,12 +514,12 @@ function DrawerOverlayContent({
       const animation = Animated.parallel([
         Animated.timing(translateX, {
           toValue: closedPosition,
-          duration: durations.normal,
+          duration: motionMs,
           useNativeDriver: shouldUseNativeDriver,
         }),
         Animated.timing(backdropOpacity, {
           toValue: 0,
-          duration: durations.normal,
+          duration: motionMs,
           useNativeDriver: shouldUseNativeDriver,
         }),
       ]);
@@ -534,6 +538,51 @@ function DrawerOverlayContent({
   useLayoutEffect(() => {
     animateOpenChange(open);
   }, [open]);
+
+  // A swipe release, handed from the pan responder (built once, below) to the
+  // commit's layout phase, so the settle animation reads this render's reduce
+  // motion setting instead of the first render's. On native that first read
+  // is `false` until the OS answers. Each release is a fresh object, so it
+  // re-runs the effect even when the decision repeats.
+  const [swipeRelease, setSwipeRelease] = useState<{ close: boolean } | null>(null);
+
+  const settleSwipe = useEffectEvent((close: boolean) => {
+    // Under reduce motion the panel settles with a 0 ms timing in place of
+    // the spring, and the backdrop with it.
+    const panelTarget = close ? closedPosition : 0;
+    const panel = reduceMotion
+      ? Animated.timing(translateX, {
+        toValue: panelTarget,
+        duration: 0,
+        useNativeDriver: shouldUseNativeDriver,
+      })
+      : Animated.spring(translateX, {
+        toValue: panelTarget,
+        tension: 65,
+        friction: 11,
+        useNativeDriver: shouldUseNativeDriver,
+      });
+    const backdrop = Animated.timing(backdropOpacity, {
+      toValue: close ? 0 : 1,
+      duration: reduceMotion ? 0 : close ? durations.normal : durations.fast,
+      useNativeDriver: shouldUseNativeDriver,
+    });
+    const animation = Animated.parallel([panel, backdrop]);
+
+    if (close) {
+      animation.start(() => {
+        onOpenChange(false);
+        setIsVisible(false);
+      });
+    } else {
+      // Snap back to open
+      animation.start();
+    }
+  });
+
+  useLayoutEffect(() => {
+    if (swipeRelease) settleSwipe(swipeRelease.close);
+  }, [swipeRelease]);
 
   // Create pan responder for swipe gestures (native only). Built once, from
   // the first render's props, like the ref it replaces.
@@ -588,41 +637,8 @@ function DrawerOverlayContent({
           const shouldClose =
             translation > width * swipeThreshold || velocity > velocityThreshold / 1000;
 
-          if (shouldClose) {
-            // Animate to closed
-            const targetX = side === "left" ? -width : width;
-            Animated.parallel([
-              Animated.spring(translateX, {
-                toValue: targetX,
-                tension: 65,
-                friction: 11,
-                useNativeDriver: shouldUseNativeDriver,
-              }),
-              Animated.timing(backdropOpacity, {
-                toValue: 0,
-                duration: durations.normal,
-                useNativeDriver: shouldUseNativeDriver,
-              }),
-            ]).start(() => {
-              onOpenChange(false);
-              setIsVisible(false);
-            });
-          } else {
-            // Snap back to open
-            Animated.parallel([
-              Animated.spring(translateX, {
-                toValue: 0,
-                tension: 65,
-                friction: 11,
-                useNativeDriver: shouldUseNativeDriver,
-              }),
-              Animated.timing(backdropOpacity, {
-                toValue: 1,
-                duration: durations.fast,
-                useNativeDriver: shouldUseNativeDriver,
-              }),
-            ]).start();
-          }
+          // Animate to closed or snap back open: see `settleSwipe` above.
+          setSwipeRelease({ close: shouldClose });
         },
       })
       : null
@@ -778,6 +794,9 @@ function DrawerRailContent({
   const textColor = theme.colors.foreground;
   const targetWidth = effectiveExpanded ? expandedWidth : collapsedWidth;
 
+  // Under reduce motion the width jumps on both platforms.
+  const reduceMotion = useReducedMotion();
+
   // Native animates width via Animated.Value (layout prop → useNativeDriver: false).
   // Web sets the width directly and lets the inline CSS `transition` animate it.
   const widthAnim = useAnimatedValue(targetWidth);
@@ -795,7 +814,7 @@ function DrawerRailContent({
     if (previousAnimatedExpanded !== null) {
       Animated.timing(widthAnim, {
         toValue: targetWidth,
-        duration: durations.normal,
+        duration: reduceMotion ? 0 : durations.normal,
         useNativeDriver: false,
       }).start();
     }
@@ -821,7 +840,9 @@ function DrawerRailContent({
     paddingTop: insets.top,
     paddingBottom: insets.bottom,
     ...(Platform.OS === "web" && {
-      transition: "width 0.18s ease, box-shadow 0.18s ease",
+      transition: reduceMotion
+        ? "box-shadow 0.18s ease"
+        : "width 0.18s ease, box-shadow 0.18s ease",
     }),
   };
 

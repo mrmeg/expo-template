@@ -8,6 +8,7 @@ import { hapticSelection } from "../lib/haptics";
 import { useTheme } from "../hooks/useTheme";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useScalePress } from "../hooks/useScalePress";
+import { useReducedMotion } from "../hooks/useReduceMotion";
 import * as ToggleGroupPrimitive from "@rn-primitives/toggle-group";
 import * as React from "react";
 import { Animated, Platform, StyleSheet } from "react-native";
@@ -210,6 +211,7 @@ function ToggleGroupItem({
     scaleTo: interaction.pressedScale,
     haptic: false,
   });
+  const reduceMotion = useReducedMotion();
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible();
 
@@ -294,7 +296,7 @@ function ToggleGroupItem({
             // Web-specific styles
             ...(Platform.OS === "web" && {
               cursor: props.disabled ? "not-allowed" : ("pointer" as any),
-              transition: "all 150ms",
+              ...(!reduceMotion && { transition: "all 150ms" }),
               userSelect: "none" as any,
               // Ensure proper z-index on focus
               ...(isSelected && {

@@ -18,6 +18,7 @@ export const WORKSPACE_PACKAGES = {
   lint: { dir: "packages/lint" },
   metro: { dir: "packages/metro" },
   analytics: { dir: "packages/analytics" },
+  ops: { dir: "packages/ops" },
 };
 
 /** Short names in table order: the order gates and plans run in. */

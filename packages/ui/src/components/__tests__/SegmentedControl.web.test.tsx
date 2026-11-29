@@ -69,6 +69,9 @@ describe("SegmentedControl (web)", () => {
     expect(sizer.props["aria-hidden"]).toBe(true);
     expect(StyleSheet.flatten(sizer.props.style)).toMatchObject({ height: 0, overflow: "hidden" });
     expect(sizer.children).toHaveLength(3);
+    for (const column of sizer.children) {
+      expect(StyleSheet.flatten((column as any).props.style).paddingHorizontal).toBeGreaterThan(8);
+    }
     expect(screen.getAllByText("Fortnight", { includeHiddenElements: true })).toHaveLength(4);
     expect(screen.getAllByText("Fortnight")).toHaveLength(1);
   });
@@ -140,6 +143,19 @@ describe("SegmentedControl (web)", () => {
     await fireEvent.press(screen.getByText("A"));
     expect(colorOf("A")).toBe(colors.text);
     expect(colorOf("B")).toBe(colors.mutedForeground);
+  });
+
+  it("retargets the same sliding pill on every press without waiting for a transition end", async () => {
+    const onValueChange = jest.fn();
+    await render(<SegmentedControl values={["Ratio", "Auto", "Fill", "Style"]} onValueChange={onValueChange} />);
+    await layoutTrack(404);
+    const pill = screen.getByTestId("segmented-control-pill");
+    for (const [label, offset] of [["Style", 300], ["Auto", 100], ["Fill", 200]] as const) {
+      await fireEvent.press(screen.getByRole("button", { name: label }));
+      expect(screen.getByTestId("segmented-control-pill")).toBe(pill);
+      expect(StyleSheet.flatten(pill.props.style).transform).toEqual([{ translateX: offset }]);
+      expect(onValueChange).toHaveBeenLastCalledWith(label);
+    }
   });
 
   describe("value that is not in values", () => {

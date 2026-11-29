@@ -15,7 +15,7 @@ import {
 } from "@mrmeg/expo-ui/components/StyledText";
 import { Seo } from "@/client/components/Seo";
 import type { Theme } from "@mrmeg/expo-ui/constants";
-import { serverAlphaLoader } from "@/client/features/server-alpha/loaders";
+import type { serverAlphaLoader } from "@/client/features/server-alpha/loader";
 import type { TemplateServerCatalog } from "@/server/api/template/examples";
 import type { TemplateServerStatus } from "@/server/api/template/status";
 

@@ -1,5 +1,5 @@
 /** Web: `@rn-primitives/select`, loaded through the one overlay chunk. See `lazyPart.tsx`. */
-import { lazyPart, lazyRoot } from "./lazyPart";
+import { lazyHook, lazyPart, lazyRoot } from "./lazyPart";
 import type * as Primitive from "@rn-primitives/select";
 
 export type * from "@rn-primitives/select";
@@ -16,3 +16,4 @@ export const Portal: typeof Primitive.Portal = lazyPart("select", "Portal");
 export const Separator: typeof Primitive.Separator = lazyPart("select", "Separator");
 export const Trigger: typeof Primitive.Trigger = lazyPart("select", "Trigger");
 export const Value: typeof Primitive.Value = lazyPart("select", "Value");
+export const useRootContext: typeof Primitive.useRootContext = lazyHook("select", "useRootContext");

@@ -1,12 +1,23 @@
 import * as React from "react";
-import { Animated, Platform, StyleSheet, Text, type TextStyle, View } from "react-native";
+import {
+  Animated,
+  type GestureResponderEvent,
+  Platform,
+  StyleSheet,
+  Text,
+  type TextStyle,
+  View,
+} from "react-native";
 import { Icon } from "./Icon";
-import { AnimatedView } from "./AnimatedView";
 import { TextClassContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
+import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
+import { usePresence } from "../hooks/usePresence";
+import { useReducedMotion } from "../hooks/useReduceMotion";
+import { MotionView, type MotionStyle } from "../lib/MotionView";
 import * as DropdownMenuPrimitive from "./overlayPrimitives/dropdownMenu";
 import type { IconName } from "./Icon";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
@@ -22,6 +33,51 @@ const DropdownMenuRadioGroup: typeof DropdownMenuPrimitive.RadioGroup =
 
 // Platform-specific overlay
 const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
+
+/**
+ * Presence and transition timing for the menu and sub-menu: enter over
+ * `normal` with the enter easing, exit over `fast` with the exit easing.
+ * Callers declare `transitionProperty` for the view's whole life (Reanimated
+ * ignores one first declared with the value change); reduce motion drops the
+ * duration, so every change is immediate.
+ */
+function useMenuPresence(open: boolean) {
+  const reduceMotion = useReducedMotion();
+  const presence = usePresence(open, reduceMotion ? 0 : durations.fast);
+  const transition: MotionStyle = reduceMotion
+    ? {}
+    : {
+      transitionDuration: presence.shown ? `${durations.normal}ms` : `${durations.fast}ms`,
+      transitionTimingFunction: presence.shown ? easings.enter : easings.exit,
+    };
+  return { ...presence, transition };
+}
+
+type ItemPress = DropdownMenuPrimitive.ItemProps["onPress"];
+
+/**
+ * Native: items and the overlay close the menu through `onOpenChange` alone.
+ * The primitive's own `closeOnPress` clears the trigger position and content
+ * layout first, and its Portal renders nothing without a trigger position, so
+ * the menu vanished instead of animating out. The position stays until the
+ * next open measures the trigger again; the Content's unmount clears the
+ * layout. Web closes through Radix, unchanged.
+ */
+function useNativeClose(closeOnPress: boolean | undefined, onPress: ItemPress) {
+  const { onOpenChange } = DropdownMenuPrimitive.useRootContext();
+  if (Platform.OS === "web") {
+    return { closeOnPress, onPress };
+  }
+  return {
+    closeOnPress: false,
+    onPress: (event: GestureResponderEvent) => {
+      if (closeOnPress !== false) onOpenChange(false);
+      onPress?.(event);
+    },
+  };
+}
+
+const claimTouch = () => true;
 
 /**
  * DropdownMenuTrigger Component
@@ -110,6 +166,12 @@ function DropdownMenuSubTrigger({
 /**
  * DropdownMenuSubContent Component
  * Content container for sub-menus
+ *
+ * Native renders the sub-menu inline in the menu, so its wrapper fades and
+ * scales from 0.98 around the sub-menu's own center, and stays mounted until
+ * its transition ends. Web renders it through the primitive's own portal,
+ * outside this wrapper and without `forceMount`, so there it appears and
+ * leaves without a transition.
  */
 type DropdownMenuSubContentProps = DropdownMenuPrimitive.SubContentProps;
 
@@ -118,11 +180,25 @@ function DropdownMenuSubContent({
   ...props
 }: DropdownMenuSubContentProps) {
   const { theme, getShadowStyle } = useTheme();
+  const { open } = DropdownMenuPrimitive.useSubContext();
+  const { mounted, shown, onTransitionEnd, transition } = useMenuPresence(open);
+
+  if (!mounted) {
+    return null;
+  }
+
   const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
+  const motion: MotionStyle = {
+    opacity: shown ? 1 : 0,
+    transform: [{ scale: shown ? 1 : 0.98 }],
+    transitionProperty: ["opacity", "transform"],
+    ...transition,
+  };
 
   return (
-    <AnimatedView type="fade">
+    <MotionView style={[motion, !open && styles.inert]} onTransitionEnd={onTransitionEnd}>
       <DropdownMenuPrimitive.SubContent
+        forceMount
         {...props}
         style={{
           backgroundColor: theme.colors.popover,
@@ -141,7 +217,7 @@ function DropdownMenuSubContent({
             : {}),
         }}
       />
-    </AnimatedView>
+    </MotionView>
   );
 }
 
@@ -153,6 +229,10 @@ function DropdownMenuSubContent({
  * - side: Which side of the trigger to position on ("top" | "bottom" | "left" | "right")
  * - align: Alignment relative to the trigger ("start" | "center" | "end")
  * - sideOffset: Distance from the trigger in pixels (default: 4)
+ *
+ * Fades in and out, and the card scales from 0.98: the portal, overlay and
+ * content are force-mounted and rendered while `usePresence` keeps them, and
+ * the fading layer's own transition-end unmounts them.
  */
 type DropdownMenuContentProps = DropdownMenuPrimitive.ContentProps & {
   portalHost?: string;
@@ -164,32 +244,79 @@ function DropdownMenuContent({
   sideOffset = 4,
   portalHost,
   style: styleOverride,
+  children,
+  onPointerDownOutside,
   ...props
 }: DropdownMenuContentProps) {
   const { theme, getShadowStyle } = useTheme();
-  const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
   const insets = useSafeAreaInsets();
+  const { open, onOpenChange } = DropdownMenuPrimitive.useRootContext();
+  const { mounted, shown, onTransitionEnd, transition } = useMenuPresence(open);
+
+  if (!mounted) {
+    return null;
+  }
+
+  const isWeb = Platform.OS === "web";
+  // Web: the trigger's pointerdown toggles the menu open, and the same
+  // pointerdown reaches the still-mounted content's dismissable layer as an
+  // outside press, which closed it again, so the trigger could not reopen a
+  // menu that was fading out. Until the menu is shown again (exiting, or in
+  // its enter frames) an outside press does not dismiss it. Focus outside
+  // never dismisses: the modal menu already prevents it.
+  const outsidePress = isWeb
+    ? {
+      onPointerDownOutside: (event: Parameters<NonNullable<typeof onPointerDownOutside>>[0]) => {
+        onPointerDownOutside?.(event);
+        if (!shown) event.preventDefault();
+      },
+    }
+    : { onPointerDownOutside };
+  const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
+  const layerMotion: MotionStyle = { opacity: shown ? 1 : 0, transitionProperty: "opacity", ...transition };
+  const cardMotion: MotionStyle = {
+    transform: [{ scale: shown ? 1 : 0.98 }],
+    transitionProperty: "transform",
+    ...transition,
+  };
+  // The primitive Content renders through `asChild` onto a `MotionView`, so the
+  // card itself scales around its own center while the primitive positions
+  // and measures it; only `transform` transitions there, so the primitive's
+  // hidden-until-measured opacity stays immediate. That view stands in for
+  // the primitive's native Pressable, so it claims the touches that land on
+  // the card's own padding, or they would reach the Overlay and close the
+  // menu. A caller's own `asChild` child is the card instead, unscaled.
+  const scalesCard = !props.asChild;
+  const body = typeof children === "function" ? null : children;
 
   return (
-    <DropdownMenuPrimitive.Portal hostName={portalHost}>
+    <DropdownMenuPrimitive.Portal forceMount hostName={portalHost}>
       <FullWindowOverlay>
         <DropdownMenuPrimitive.Overlay
-          style={Platform.select({
-            native: StyleSheet.absoluteFill,
-            default: undefined,
-          })}
+          forceMount
+          // Native: see `useNativeClose`. While closing the overlay takes no
+          // touches, so the screen underneath (behind `FullWindowOverlay` on
+          // iOS) takes them instead.
+          {...(isWeb ? null : { closeOnPress: false, onPress: () => onOpenChange(false) })}
+          style={isWeb ? undefined : [StyleSheet.absoluteFill, !open && styles.inert]}
         >
           {/* Fills the overlay so Android hit-tests the absolute Content; see Popover.tsx. */}
-          <AnimatedView type="fade" style={[StyleSheet.absoluteFill, styles.passThrough]}>
+          <MotionView
+            style={[StyleSheet.absoluteFill, open ? styles.passThrough : styles.inert, layerMotion]}
+            onTransitionEnd={onTransitionEnd}
+          >
             <TextClassContext.Provider value="">
               <TextSelectabilityContext.Provider value={false}>
                 <DropdownMenuPrimitive.Content
+                  forceMount
                   side={side}
                   align={align}
                   sideOffset={sideOffset}
                   insets={insets}
                   avoidCollisions={true}
                   {...props}
+                  {...outsidePress}
+                  {...(scalesCard ? { asChild: true } : null)}
                   style={{
                     backgroundColor: theme.colors.popover,
                     borderWidth: 1,
@@ -199,7 +326,7 @@ function DropdownMenuContent({
                     minWidth: 128,
                     overflow: "hidden",
                     ...shadowStyle,
-                    ...(Platform.OS === "web" && {
+                    ...(isWeb && {
                       zIndex: 50,
                       cursor: "default" as any,
                       userSelect: "none" as any,
@@ -208,10 +335,21 @@ function DropdownMenuContent({
                       ? StyleSheet.flatten(styleOverride)
                       : {}),
                   }}
-                />
+                >
+                  {scalesCard ? (
+                    <MotionView
+                      style={cardMotion}
+                      {...(isWeb ? null : { onStartShouldSetResponder: claimTouch })}
+                    >
+                      {body}
+                    </MotionView>
+                  ) : (
+                    children
+                  )}
+                </DropdownMenuPrimitive.Content>
               </TextSelectabilityContext.Provider>
             </TextClassContext.Provider>
-          </AnimatedView>
+          </MotionView>
         </DropdownMenuPrimitive.Overlay>
       </FullWindowOverlay>
     </DropdownMenuPrimitive.Portal>
@@ -231,9 +369,12 @@ function DropdownMenuItem({
   inset = false,
   variant = "default",
   style: styleOverride,
+  closeOnPress,
+  onPress,
   ...props
 }: DropdownMenuItemProps) {
   const { theme } = useTheme();
+  const close = useNativeClose(closeOnPress, onPress);
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!props.disabled,
     scaleTo: 0.97,
@@ -246,6 +387,7 @@ function DropdownMenuItem({
         <Animated.View style={scaleStyle}>
           <DropdownMenuPrimitive.Item
             {...props}
+            {...close}
             onPressIn={pressHandlers.onPressIn}
             onPressOut={pressHandlers.onPressOut}
             style={{
@@ -277,9 +419,12 @@ type DropdownMenuCheckboxItemProps = DropdownMenuPrimitive.CheckboxItemProps;
 function DropdownMenuCheckboxItem({
   children,
   style: styleOverride,
+  closeOnPress,
+  onPress,
   ...props
 }: DropdownMenuCheckboxItemProps) {
   const { theme } = useTheme();
+  const close = useNativeClose(closeOnPress, onPress);
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!props.disabled,
     scaleTo: 0.97,
@@ -292,6 +437,7 @@ function DropdownMenuCheckboxItem({
         <Animated.View style={scaleStyle}>
           <DropdownMenuPrimitive.CheckboxItem
             {...props}
+            {...close}
             onPressIn={pressHandlers.onPressIn}
             onPressOut={pressHandlers.onPressOut}
             style={{
@@ -343,9 +489,12 @@ type DropdownMenuRadioItemProps = DropdownMenuPrimitive.RadioItemProps;
 function DropdownMenuRadioItem({
   children,
   style: styleOverride,
+  closeOnPress,
+  onPress,
   ...props
 }: DropdownMenuRadioItemProps) {
   const { theme } = useTheme();
+  const close = useNativeClose(closeOnPress, onPress);
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!props.disabled,
     scaleTo: 0.97,
@@ -358,6 +507,7 @@ function DropdownMenuRadioItem({
         <Animated.View style={scaleStyle}>
           <DropdownMenuPrimitive.RadioItem
             {...props}
+            {...close}
             onPressIn={pressHandlers.onPressIn}
             onPressOut={pressHandlers.onPressOut}
             style={{
@@ -501,6 +651,8 @@ const styles = /*#__PURE__*/ StyleSheet.create({
   // Overlay layer: covers the screen without swallowing touches (style, not the
   // deprecated `pointerEvents` prop).
   passThrough: { pointerEvents: "box-none" },
+  // A menu animating out takes no touches, so the screen underneath does.
+  inert: { pointerEvents: "none" },
   item: {
     position: "relative",
     flexDirection: "row",

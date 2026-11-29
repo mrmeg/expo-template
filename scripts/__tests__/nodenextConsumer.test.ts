@@ -8,8 +8,8 @@
  * symbol behind it silently becomes `any` — `createMediaHandlers` typed as `any`
  * compiles, and so does every wrong call to it.
  *
- * This builds `@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-purchases` and
- * `@mrmeg/expo-analytics` the way their `build` scripts do (`tsc -p
+ * This builds `@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-purchases`,
+ * `@mrmeg/expo-analytics` and `@mrmeg/ops` the way their `build` scripts do (`tsc -p
  * tsconfig.build.json`, then
  * `scripts/fix-package-esm.mjs`), installs each under a throwaway project's
  * `node_modules` with its real `package.json`, and type-checks an ESM entry that
@@ -48,6 +48,7 @@ const PACKAGES = [
   { key: "media", dir: "packages/media" },
   { key: "purchases", dir: "packages/purchases" },
   { key: "analytics", dir: "packages/analytics" },
+  { key: "ops", dir: "packages/ops" },
 ] as const;
 
 /** The repo-only condition that points at `src`; a consumer never sets it. */
@@ -308,6 +309,7 @@ describe("NodeNext consumer of the built packages", () => {
       "@mrmeg/expo-media",
       "@mrmeg/expo-purchases",
       "@mrmeg/expo-ui",
+      "@mrmeg/ops",
     ]);
     // The `components/*` pattern expands to the individual modules consumers
     // deep-import, not just the barrel.
@@ -321,6 +323,8 @@ describe("NodeNext consumer of the built packages", () => {
         "@mrmeg/expo-purchases/server",
         "@mrmeg/expo-analytics/native",
         "@mrmeg/expo-analytics/server",
+        "@mrmeg/ops/server",
+        "@mrmeg/ops/react-query",
       ]),
     );
   });

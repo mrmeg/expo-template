@@ -1,7 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
-  Animated,
-  Easing,
   Platform,
   Pressable,
   View,
@@ -15,10 +13,10 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useTreatment } from "../hooks/useTreatment";
 import { hapticSelection } from "../lib/haptics";
-import { useAnimatedValue } from "../lib/useAnimatedValue";
+import { MotionView } from "../lib/MotionView";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
-import { shouldUseNativeDriver } from "../lib/animations";
+import { durations, easings } from "../constants/motion";
 import { StyledText } from "./StyledText";
 
 /**
@@ -184,6 +182,8 @@ function SegmentedControl({
 const TRACK_HEIGHTS = { md: 32, lg: spacing.touchTarget };
 /** Gap between the track edge and the selected pill. */
 const PILL_INSET = 2;
+/** Extra slack per sizer column so subpixel rounding on Android never clips the widest label. */
+const SIZER_COLUMN_PADDING = spacing.sm + PILL_INSET;
 /** Pill radius in the `"surface"` treatment, one step inside the 10 pt track. */
 const SURFACE_PILL_RADIUS = 7;
 const SEGMENT_LABEL_SIZE = { fontSize: 14, lineHeight: 18 };
@@ -218,36 +218,10 @@ function DrawnSegmentedControl({
   const reduceMotion = useReducedMotion();
   const selection = useTreatment("segmentedSelection");
   const [trackWidth, setTrackWidth] = useState(0);
-  const position = useAnimatedValue(selectedIndex);
-  const previousIndex = useRef(selectedIndex);
-
-  useEffect(() => {
-    const from = previousIndex.current;
-    previousIndex.current = selectedIndex;
-    // Nothing is selected, so the pill is not drawn and there is nothing to slide.
-    if (selectedIndex < 0) return;
-    // The pill was hidden: place it on the new segment instead of sliding in from 0.
-    if (from < 0) {
-      position.setValue(selectedIndex);
-      return;
-    }
-    const slide = Animated.timing(position, {
-      toValue: selectedIndex,
-      duration: reduceMotion ? 0 : 200,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: shouldUseNativeDriver,
-    });
-    slide.start();
-    // Stop on unmount (and before the next selection starts its own slide) so
-    // no animation frame outlives the control.
-    return () => slide.stop();
-  }, [position, reduceMotion, selectedIndex]);
-
   const onLayout = (event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width);
 
   const count = Math.max(1, values.length);
   const segmentWidth = Math.max(0, trackWidth - PILL_INSET * 2) / count;
-  const travel = Math.max(1, count - 1);
   // "surface" raises a `background` pill carrying `text`; an explicit
   // `tintColor` or the "accent" treatment fills it instead.
   const raised = selection === "surface" && tintColor === undefined;
@@ -295,7 +269,7 @@ function DrawnSegmentedControl({
         }}
       >
         {values.map((_, column) => (
-          <View key={column} style={{ paddingHorizontal: spacing.sm }}>
+          <View key={column} style={{ paddingHorizontal: SIZER_COLUMN_PADDING }}>
             {values.map((label, index) => (
               <StyledText key={index} selectable={false} numberOfLines={1} fontWeight="medium" style={SEGMENT_LABEL_SIZE}>
                 {label}
@@ -305,7 +279,7 @@ function DrawnSegmentedControl({
         ))}
       </View>
       {segmentWidth > 0 && selectedIndex >= 0 && (
-        <Animated.View
+        <MotionView
           testID="segmented-control-pill"
           style={{
             pointerEvents: "none",
@@ -317,14 +291,10 @@ function DrawnSegmentedControl({
             borderRadius: pillRadius,
             backgroundColor: pillColor,
             ...(raised && { boxShadow: theme.dark ? PILL_SHADOW.dark : PILL_SHADOW.light }),
-            transform: [
-              {
-                translateX: position.interpolate({
-                  inputRange: [0, travel],
-                  outputRange: [0, segmentWidth * travel],
-                }),
-              },
-            ],
+            transform: [{ translateX: selectedIndex * segmentWidth }],
+            transitionProperty: "transform",
+            transitionDuration: reduceMotion ? "0ms" : `${durations.normal}ms`,
+            transitionTimingFunction: easings.move,
           }}
         />
       )}

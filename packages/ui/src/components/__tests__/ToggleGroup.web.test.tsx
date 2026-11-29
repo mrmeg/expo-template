@@ -44,6 +44,11 @@ jest.mock("../../hooks/useScalePress", () => ({
   useScalePress: () => ({ animatedStyle: {}, pressHandlers: { onPressIn: jest.fn(), onPressOut: jest.fn() } }),
 }));
 
+let mockReduceMotion = false;
+jest.mock("../../hooks/useReduceMotion", () => ({
+  useReducedMotion: () => mockReduceMotion,
+}));
+
 import { ToggleGroup, ToggleGroupItem } from "../ToggleGroup";
 
 describe("ToggleGroup on web", () => {
@@ -111,6 +116,39 @@ describe("ToggleGroup on web", () => {
       await fireEvent.press(hits[1]);
 
       expect(onValueChange).toHaveBeenCalledWith("right");
+    });
+  });
+
+  describe("transition (web)", () => {
+    afterEach(() => {
+      mockReduceMotion = false;
+    });
+
+    const renderGroup = () =>
+      render(
+        <ToggleGroup type="single" value="left" onValueChange={() => {}}>
+          <ToggleGroupItem value="left"><Text>Left</Text></ToggleGroupItem>
+          <ToggleGroupItem value="right"><Text>Right</Text></ToggleGroupItem>
+        </ToggleGroup>,
+      );
+
+    it("items transition their state change", async () => {
+      await renderGroup();
+
+      expect(mockItemProps).toHaveLength(2);
+      for (const props of mockItemProps) {
+        expect((props.style as Record<string, unknown>).transition).toBe("all 150ms");
+      }
+    });
+
+    it("items drop the transition under reduced motion", async () => {
+      mockReduceMotion = true;
+      await renderGroup();
+
+      expect(mockItemProps).toHaveLength(2);
+      for (const props of mockItemProps) {
+        expect((props.style as Record<string, unknown>).transition).toBeUndefined();
+      }
     });
   });
 });

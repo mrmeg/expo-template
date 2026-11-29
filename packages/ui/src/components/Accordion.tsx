@@ -7,6 +7,9 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
+import { MotionView } from "../lib/MotionView";
+import { useCollapse } from "../hooks/useCollapse";
+import { durations } from "../constants/motion";
 import { spacing } from "../constants/spacing";
 import { shouldUseNativeDriver } from "../lib/animations";
 import * as AccordionPrimitive from "@rn-primitives/accordion";
@@ -312,30 +315,53 @@ function AccordionTrigger({
 
 /**
  * Accordion Content Component
- * Expandable content area with animations
+ * Expandable content area. Its height animates open and closed: a CSS
+ * transition on web, Reanimated shared values on the UI thread on native
+ * (`useCollapse` and `useCollapse.native`). `useCollapse` owns the stages, so
+ * the primitive is always force-mounted; closed content unmounts once the
+ * close has run, as before. A caller's `forceMount` keeps it mounted while
+ * closed instead, clipped to height 0 and hidden from assistive tech.
  */
 function AccordionContent({
   children,
+  forceMount,
   style: styleOverride,
   ...props
 }: AccordionPrimitive.ContentProps & React.RefAttributes<AccordionPrimitive.ContentRef>) {
+  const { isExpanded } = AccordionPrimitive.useItemContext();
+  const reduceMotion = useReducedMotion();
+  const collapse = useCollapse(isExpanded, reduceMotion ? 0 : durations.normal, {
+    keepMounted: !!forceMount,
+  });
+
+  if (!collapse.mounted) {
+    return null;
+  }
+
   return (
     <TextClassContext.Provider value="">
-      <AccordionPrimitive.Content {...props}>
-        <View
-          style={[
-            {
-              paddingBottom: spacing.sm,
-              overflow: "hidden",
-            },
-            // Spread array styles from primitives to prevent nested arrays on web
-            ...(styleOverride && typeof styleOverride !== "function"
-              ? (Array.isArray(styleOverride) ? styleOverride : [styleOverride])
-              : []
-            ),
-          ]}>
-          {children}
-        </View>
+      <AccordionPrimitive.Content {...props} forceMount>
+        <MotionView
+          aria-hidden={!isExpanded}
+          style={collapse.clipStyle}
+          onTransitionEnd={collapse.onClipTransitionEnd}
+        >
+          <View
+            onLayout={collapse.onContentLayout}
+            style={[
+              collapse.contentStyle,
+              {
+                paddingBottom: spacing.sm,
+              },
+              // Spread array styles from primitives to prevent nested arrays on web
+              ...(styleOverride && typeof styleOverride !== "function"
+                ? (Array.isArray(styleOverride) ? styleOverride : [styleOverride])
+                : []
+              ),
+            ]}>
+            {children}
+          </View>
+        </MotionView>
       </AccordionPrimitive.Content>
     </TextClassContext.Provider>
   );

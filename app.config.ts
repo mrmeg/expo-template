@@ -134,6 +134,11 @@ export default function appConfig(_: ConfigContext): ExpoConfig {
     experiments: {
       typedRoutes: true,
       reactCompiler: true,
+      // Web production exports only: shared dependencies are grouped by the
+      // async routes that need them (`__shared-*` chunks) instead of hoisted
+      // into one eager `__common` chunk. See docs/bundle-analysis.md, Granular
+      // chunking.
+      chunking: { mode: "granular" },
     },
     extra: {
       buildNodeHeapMb,

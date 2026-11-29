@@ -221,7 +221,7 @@ Four surfaces run those rules, and they do not cover the same ground:
 
 | Surface | Paths | Rules shown | Cache |
 |---|---|---|---|
-| `bun run lint` (`expo lint`) | `app/` — Expo's default inputs are `src`, `app`, `components`, and only `app/` exists here. Explicit paths work: `bun run lint client shared`. | every rule the config enables | `.expo/cache/eslint/`; `bun run lint --no-cache` skips it |
+| `bun run lint` (`expo lint`) | `app/`, `core/`, `client/logic/` and `server/`, the paths the template's script passes (Expo's default inputs are `src`, `app`, `components`). More paths widen it: `bun run lint client shared`. | every rule the config enables | `.expo/cache/eslint/`; `bun run lint --no-cache` skips it |
 | `bun lint:ui` | `app client shared` by default, or the paths you name | `expo-ui/*` only, unless `--all` | none, ever |
 | Editor | the open file | every rule the config enables | the ESLint server's, until it restarts |
 | `bun run verify` | `lint` (so `app/`) plus the jest suites, including `packages/lint/__tests__` | as `bun run lint` | as `bun run lint` |
@@ -327,7 +327,8 @@ dependency bins. Bun does not link it for this workspace package, which is why
 the root script names the file directly; `node <path>/bin/cli.js` always works.
 
 It exists because `bun run lint` answers a narrower question. `expo lint` lints
-`app/` only, so a raw color in `client/` or `shared/` never surfaces; it caches
+`app/`, `core/`, `client/logic/` and `server/` here, so a raw color elsewhere in
+`client/`, or in `shared/`, never surfaces; it caches
 results in `.expo/cache/eslint/` under a key that covers neither this plugin's
 rule bodies nor `packages/ui/src`, so an edited message or a renamed token
 replays the old text; and `client/` carries pre-existing react-hooks errors that
@@ -625,7 +626,7 @@ label.
 | A consumer reports "Design-system facts were not found" although `@mrmeg/expo-ui` is installed | The installed release predates the manifest (0.24.0 or earlier), so its `exports` has no `./design-system.json` to resolve | Upgrade `@mrmeg/expo-ui` to a release that ships it; `--doctor` names the version it read the manifest from |
 | `bun run lint` shows the old message text after you edited a rule or renamed a token | The `expo lint` result cache is keyed on the file and the config, not on plugin rule bodies or `packages/ui/src` | `bun run lint --no-cache`, or `bun lint:ui --clear-cache` once. `bun lint:ui` never reads that cache |
 | `--changed` prints `no changed .ts/.tsx files` though you just edited files | The files you touched are outside the config's `files` globs — tests, `packages/**`, non-TypeScript files | Expected. Lint them by path if you want the config's other rules, or widen the globs if the design system really should govern them |
-| A raw color in `client/` passes `bun run lint` | `expo lint` lints `app/` only | `bun lint:ui`, which covers `app`, `client`, and `shared` |
+| A raw color in `client/` passes `bun run lint` | `expo lint` lints `app/`, `core/`, `client/logic/` and `server/`, not the rest of `client/` | `bun lint:ui`, which covers `app`, `client`, and `shared` |
 | The editor shows nothing after pulling a branch that adds the plugin | The ESLint server loaded before `bun install` created the symlink, and cached the failure | `bun install`, then restart the ESLint server |
 
 ## Extending

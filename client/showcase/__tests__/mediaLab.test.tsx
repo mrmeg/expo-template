@@ -10,31 +10,16 @@
 
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { useThemeStore } from "@mrmeg/expo-ui/state";
 
-// jest-expo reports Platform.OS === "ios", so SegmentedControl routes to the
-// native @expo/ui community module. Stand it in with pressable segments.
-jest.mock("@expo/ui/community/segmented-control", () => {
-  const { Pressable, Text, View } = require("react-native");
-  return {
-    SegmentedControl: ({
-      values,
-      onValueChange,
-    }: {
-      values: string[];
-      onValueChange: (value: string) => void;
-    }) => (
-      <View>
-        {values.map((value) => (
-          <Pressable key={value} accessibilityRole="button" onPress={() => onValueChange(value)}>
-            <Text>{value}</Text>
-          </Pressable>
-        ))}
-      </View>
-    ),
-  };
-});
+// Inspect all four sections together using the unwindowed web viewport.
+jest.mock("../MediaLabViewport", () => jest.requireActual("../MediaLabViewport.tsx"));
+
+// These rows need the drawn control so a second tap can retarget its pill.
+jest.mock("@expo/ui/community/segmented-control", () => ({
+  SegmentedControl: () => { throw new Error("The playground must use the interruptible drawn control"); },
+}));
 
 // `AudioPlayer` (in the Audio section and the previews) imports `expo-audio`, which has no native module under Jest: opt in to the fake.
 jest.mock("expo-audio", () => require("@/test/mocks/expoAudio"));
@@ -134,6 +119,25 @@ afterEach(() => {
   for (const id of Object.keys(renderers) as (keyof typeof renderers)[]) delete renderers[id];
   Object.assign(renderers, SHIPPED_RENDERERS);
   useThemeStore.setState({ userTheme: "system", systemTheme: "light", colorOverrides: {} });
+});
+
+it("keeps native media previews unmounted while the playground is the only visible cell", async () => {
+  const { MediaLabViewport } = jest.requireActual<typeof import("../MediaLabViewport.native")>("../MediaLabViewport.native");
+  const Preview = jest.fn(() => <Text>Image previews</Text>);
+  const view = (choice: string) => (
+    <MediaLabViewport
+      controls={<Text>{choice}</Text>}
+      sections={[<Preview key="image" />]}
+      contentStyle={{}}
+      stageStyle={{}}
+    />
+  );
+
+  const mounted = await render(view("Ratio"));
+  await mounted.rerender(view("Fill"));
+
+  expect(screen.getByText("Fill")).toBeTruthy();
+  expect(Preview).not.toHaveBeenCalled();
 });
 
 describe("AvailabilityTag", () => {

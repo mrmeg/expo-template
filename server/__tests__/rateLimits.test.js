@@ -79,6 +79,14 @@ describe("server/rateLimits", () => {
     expect(STRICT_LIMIT_PATHS).not.toContain("/api/billing/webhook");
   });
 
+  it("leaves /api/ops/* to the general bucket: per-operation limits live on the definitions", () => {
+    // One route serves every operation (app/api/ops/[...op]+api.ts), so a path
+    // cannot tell them apart; a definition's `rateLimit` does that instead.
+    for (const urlPath of [...STRICT_LIMIT_PATHS, ...MEDIA_SIGNER_LIMIT_PATHS]) {
+      expect({ urlPath, ops: urlPath === "/api/ops" || urlPath.startsWith("/api/ops/") }).toEqual({ urlPath, ops: false });
+    }
+  });
+
   it("names only routes that exist", () => {
     // A path with no route is dead config that reads like protection.
     for (const urlPath of [...STRICT_LIMIT_PATHS, ...MEDIA_SIGNER_LIMIT_PATHS]) {
