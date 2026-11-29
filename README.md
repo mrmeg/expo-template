@@ -535,7 +535,7 @@ GitHub Actions CI to EAS Workflows are not configured here.
 
 ## Tech Stack
 
-- Expo SDK 58 (beta), React 19.2, React Native 0.88 (RC), React Native Web 0.21 (exact pins in `package.json`)
+- Expo SDK 58 (beta), React 19.3, React Native 0.88 (RC), React Native Web 0.21 (exact pins in `package.json`)
 - TypeScript 6 (strict), path alias `@/*` -> repo root
 - Expo Router 58 (typed routes, server-rendered web build)
 - Zustand 5, TanStack React Query 5
@@ -543,7 +543,7 @@ GitHub Actions CI to EAS Workflows are not configured here.
 - Stripe 22 (server, hosted-external Checkout + Billing Portal)
 - AWS S3 client + presigner (R2-compatible)
 - react-hook-form 7 + Zod 4 + `@hookform/resolvers`
-- React Native `Animated` for package UI motion
+- Package UI motion: Reanimated 4 on native (`.native` files only), plain CSS transitions on web, React Native `Animated` in older components
 - Lucide glyph data (`client/icons.json`, pinned `lucide-static` snapshot) drawn by `Icon` as inline SVG on web and with `react-native-svg` on native; native tab icons are PNGs rasterized from the same glyphs
 - Jest 29 + jest-expo + RNTL 14
 - ESLint 10 flat config

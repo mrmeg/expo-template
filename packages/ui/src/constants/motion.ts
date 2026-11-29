@@ -1,7 +1,7 @@
 /**
  * Motion Duration Tokens
  *
- * Standard durations (ms) for `Animated.timing` transitions. Convention:
+ * Standard durations (ms) for `Animated.timing` and `MotionView` transitions. Convention:
  * ease-out on enter (element appearing/growing), ease-in on exit
  * (element disappearing/shrinking). Pick the token closest to the intended
  * feel rather than hand-picking a duration inline.

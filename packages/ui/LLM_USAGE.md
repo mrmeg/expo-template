@@ -105,8 +105,7 @@ server or exported HTML):
 
 i18n is optional. Do not add app-level i18n setup just to use this package;
 plain children and `text` props work without `i18next` or `react-i18next`. `tx`
-props render their fallback text when provided, otherwise the key. Package-owned
-defaults such as notification titles stay human-readable without app i18n.
+props render their fallback text when provided, otherwise the key.
 
 ```tsx
 import { configureExpoUiI18n } from "@mrmeg/expo-ui/lib";
@@ -122,7 +121,8 @@ configureExpoUiI18n((key, options) => i18n.t(key, options));
 - Use `Button.preset`, not `variant`.
 - Button visible heights: `sm` 28, `md` 32, `lg` 40. `TextInput`/`Select`: 32/36/40. `Toggle` sizes are `sm`/`default`/`lg` (32/36/40). `Tabs`: `sm`/`md` (32/36). `SegmentedControl` `md` ≈32 (iOS, web) / 40 (Android) / `lg` 44.
 - Web SSR paints the visitor's scheme: wrap the root layout in `<InitialSchemeProvider scheme>` (`@mrmeg/expo-ui/state`) with the `"light"`/`"dark"` value read from a cookie on both server and client (template: `shared/ssrColorScheme.ts`, written by `+html.tsx` and `client/features/app/colorSchemeCookie.ts`); `useTheme()` uses it until `hasLoadedTheme`. Never read `localStorage` for the first render.
-- Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes). `AnimatedView` folds a `pointerEvents` prop into style for you.
+- Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes).
+- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest needs the README "Motion" stub.
 - Haptics are one setting: `<UIProvider haptics="off" | "selection" | "all">` (default `"selection"`: Switch/Checkbox/Toggle/ToggleGroup/SegmentedControl/ThemeSelector tap on change; `"all"` adds a light tap on press for Button, pressable Card and Item). Do not call `expo-haptics` per control; force one Button with `haptic`. Pressed/disabled looks come from `interaction.pressedOpacity` / `interaction.disabledOpacity` in `@mrmeg/expo-ui/constants`.
 - Keep app monitoring, auth, API, and domain behavior outside this package.
 
@@ -242,10 +242,7 @@ spacing and radius, appearance overrides on package components, and raw
 primitives as ESLint diagnostics. It reads this package's
 `design-system.json` manifest out of `node_modules`, so the messages quote the
 tokens, presets and sizes of the installed release. The plugin's first npm release is
-still pending, and only `@mrmeg/expo-ui` releases built after the manifest was
-added ship one: the installed release has it when
-`node_modules/@mrmeg/expo-ui/dist/design-system.json` exists. Config block and
-settings:
+still pending. Config block and settings:
 https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/lint/README.md
 
 ## Screen Layout

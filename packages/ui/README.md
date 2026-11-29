@@ -60,10 +60,16 @@ Tested hosts: Expo SDK 56–58 (58 in beta), React 19.2, React Native 0.85–0.8
 Web 0.21. Install these peers at the versions your Expo SDK recommends: `expo`,
 `@expo/ui`, `expo-font`, `expo-haptics`, `react`, `react-native`,
 `react-native-web`, `react-native-gesture-handler`,
-`react-native-keyboard-controller`, `react-native-safe-area-context`,
-`react-native-screens`, `@react-native-async-storage/async-storage`, `zustand`.
-`Icon` draws SVG, so also install `react-native-svg` (a native module, pinned
-by your SDK): `npx expo install react-native-svg`. The icons themselves are
+`react-native-keyboard-controller`, `react-native-reanimated` (`>=4.3.0 <5.0.0`),
+`react-native-safe-area-context`, `react-native-screens`,
+`@react-native-async-storage/async-storage`, `zustand`. Reanimated is native
+code with a `react-native-worklets` partner, installed together at the
+versions your SDK pins (4.3.1 on SDK 56, 4.5.1 on SDK 57, 4.7.1 on SDK 58):
+`npx expo install react-native-reanimated react-native-worklets`.
+`react-native-keyboard-controller` already requires it, so most native apps
+have it; see [Motion](#motion) for the app-side setup. `Icon` draws SVG, so
+also install `react-native-svg` (a native module, pinned by your SDK):
+`npx expo install react-native-svg`. The icons themselves are
 [Lucide](https://lucide.dev/icons) glyph data the package ships and renders;
 no icon library is a peer (see [Icons](#icons)).
 
@@ -81,7 +87,11 @@ native code: rebuild your dev client after installing it.
 ship inside the package (see [Bundled fonts](#bundled-fonts)). No font package
 is a dependency: `@expo-google-fonts/inter` and `@expo-google-fonts/geist` are
 for an app that opts into those presets (see [Keep the old look](#keep-the-old-look)
-and [Sans preset: Geist](#sans-preset-geist)). Animations use React Native `Animated`. `BottomSheet`, `Slider`, and
+and [Sans preset: Geist](#sans-preset-geist)). Overlay and collapse transitions
+run on Reanimated 4 on native (CSS transitions and shared values, imported only
+in `.native` files) and on plain CSS through react-native-web on web, with no
+animation library in the web bundle; the older components still use React
+Native's core `Animated` (see [Motion](#motion)). `BottomSheet`, `Slider`, and
 `SegmentedControl` render native `@expo/ui` controls (`SegmentedControl` is
 native except `size="lg"`, which the kit draws). i18n is optional.
 
@@ -236,6 +246,161 @@ If a form supplies its own ScrollView inside `DismissKeyboard scrollable={false}
 or an app-level `useKeyboardDismissResponder` boundary, use `always` there too.
 Avoid nested keyboard-avoiding wrappers; the package reuses `UIProvider`'s owner.
 Call `dismissKeyboard()` explicitly from submit handlers.
+
+## Motion
+
+State-driven transitions use one set of `transition*` styles on every
+platform. On native, Reanimated 4 runs them on the UI thread (CSS transitions
+for opacity and transform, shared values for height); on web, react-native-web
+compiles them to plain CSS, so no animation library reaches the web bundle. The
+package imports `react-native-reanimated` only from files whose name contains
+`.native.` (`lib/MotionView.native`, `hooks/useCollapse.native`); app code that
+wants the same split keeps its Reanimated imports in `.native` files too. Press
+feedback, `AnimatedView`, `useStaggeredEntrance` and the other older components
+still animate with core `Animated`.
+
+`Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip`
+animate out as well as in (on web `Select` and `DropdownMenuSubContent` leave
+at once), and `Accordion` and `Collapsible` content animates
+its height, all of it instant under the OS reduce-motion setting; the component
+docs (`docs/components/`) give each one's behaviour.
+
+**Tokens** (`@mrmeg/expo-ui/constants`). `durations` is `instant` 75, `fast`
+150, `normal` 200, `slow` 300, `slower` 500 (ms). `easings` is `enter:
+"ease-out"`, `exit: "ease-in"`, `move: "ease-in-out"`. An element entering eases
+out; one leaving eases in and runs one duration step shorter than its enter
+(`normal` in, `fast` out).
+
+**`MotionView`** (`@mrmeg/expo-ui/lib`, with `MotionStyle`, `MotionViewProps`
+and `NativeAnimatedStyle`) is a `View` whose `transition*` styles animate on
+both engines. `MotionStyle` keeps to what both accept: `transitionProperty` of
+`opacity` or `transform`, plus `height` on web, declared for the view's whole
+life (Reanimated ignores a transition whose property is first declared in the
+same update as the value change); `transitionDuration` / `transitionDelay` as
+`"200ms"` strings; `transitionTimingFunction` as a CSS keyword (Reanimated does
+not parse `cubic-bezier(...)`). `onTransitionEnd` fires for the view's own
+transitions only, not a descendant's; on native it needs Reanimated 4.6 or
+later and never fires before that.
+
+**`usePresence(present: boolean, exitMs: number)`** (`@mrmeg/expo-ui/hooks`)
+returns `{ mounted, shown, onTransitionEnd }`: render while `mounted`, style on
+`shown`, and pass `onTransitionEnd` to the `MotionView` whose transition ends
+the exit. It unmounts on that event, or `exitMs + 100` ms after `present` turns
+false when none arrives (the only path on Reanimated before 4.6, SDK 56 and
+57); `exitMs <= 0` unmounts at once. A subtree present on the first render
+starts shown, so server markup is in its final state; one that mounts later
+starts hidden and is shown two frames later.
+
+```tsx
+import { MotionView, type MotionStyle } from "@mrmeg/expo-ui/lib";
+import { durations, easings } from "@mrmeg/expo-ui/constants";
+import { usePresence, useReducedMotion } from "@mrmeg/expo-ui/hooks";
+
+function Banner({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const reduceMotion = useReducedMotion();
+  const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  if (!mounted) return null;
+
+  const style: MotionStyle = {
+    opacity: shown ? 1 : 0,
+    transitionProperty: "opacity",
+    ...(reduceMotion
+      ? null
+      : {
+        transitionDuration: shown ? `${durations.normal}ms` : `${durations.fast}ms`,
+        transitionTimingFunction: shown ? easings.enter : easings.exit,
+      }),
+  };
+  return <MotionView style={style} onTransitionEnd={onTransitionEnd}>{children}</MotionView>;
+}
+```
+
+**`useCollapse(open: boolean, ms: number, options?: { keepMounted?: boolean })`**
+(`@mrmeg/expo-ui/hooks`, or `@mrmeg/expo-ui/hooks/useCollapse`, whose
+`react-native` export condition picks the native file) returns `{ mounted,
+clipStyle, contentStyle, onContentLayout, onClipTransitionEnd }` for an outer
+clipping `MotionView` and an inner content `View`. Web stages a CSS `height`
+transition; native computes the height from Reanimated shared values on the UI
+thread (there `onClipTransitionEnd` does nothing). Both use the `ease-in-out`
+curve. `mounted` turns false once a close has run, unless `keepMounted`; `ms`
+of 0 opens and closes at once.
+
+```tsx
+const collapse = useCollapse(open, reduceMotion ? 0 : durations.normal);
+if (!collapse.mounted) return null;
+
+<MotionView style={collapse.clipStyle} onTransitionEnd={collapse.onClipTransitionEnd}>
+  <View style={collapse.contentStyle} onLayout={collapse.onContentLayout}>
+    {children}
+  </View>
+</MotionView>
+```
+
+### Motion setup
+
+- **Babel.** `hooks/useCollapse.native` is the package's one file with
+  worklets. babel-preset-expo adds the worklets plugin when
+  `react-native-worklets` is installed and runs it on `node_modules`; an app
+  with its own Babel config must keep that plugin, or the hook throws when an
+  accordion opens.
+- **Static feature flags (recommended).** Add these to the app's
+  `package.json`:
+
+  ```json
+  "reanimated": {
+    "staticFeatureFlags": {
+      "DISABLE_COMMIT_PAUSING_MECHANISM": true,
+      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true,
+      "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
+  }
+  ```
+
+  Reanimated pauses its updates while React commits a render, so without them a
+  re-render that lands mid-animation (a tap's own `onPressOut`) freezes a
+  transition for a frame and then jumps. They are compile-time flags read at
+  `pod install` and Gradle time, so rebuild the native projects after adding
+  them; nothing changes on web. They were tested together on Reanimated 4.7.1
+  (SDK 58) only: on SDK 56 or 57, first check the names exist in
+  `node_modules/react-native-reanimated/src/featureFlags/staticFlags.json`.
+- **Jest.** Suites that import the package reach Reanimated through the native
+  files, and Reanimated 4.7 throws on import under Jest (its native initializer
+  calls `setCSSEventHandler`), its own `react-native-reanimated/mock` included.
+  Stub the module in the Jest setup file. The stub is TypeScript; drop the type
+  parameters in a JavaScript setup file. A plain `View` stands in for
+  `Animated.View`, so CSS transitions never run and `onTransitionEnd` never
+  fires (`usePresence` unmounts on its timer), and shared values settle at once.
+
+  ```ts
+  jest.mock("react-native-reanimated", () => {
+    const { useRef } = require("react") as typeof import("react");
+    return {
+      __esModule: true,
+      default: { View: require("react-native").View },
+      Easing: { bezier: () => (t: number) => t },
+      runOnJS: <T,>(fn: T) => fn,
+      useAnimatedStyle: <T,>(style: () => T) => style(),
+      useSharedValue: <T,>(initial: T) => {
+        const ref = useRef<{ value: T; get: () => T; set: (next: T) => void } | null>(null);
+        if (!ref.current) {
+          const shared = {
+            value: initial,
+            get: () => shared.value,
+            set: (next: T) => {
+              shared.value = next;
+            },
+          };
+          ref.current = shared;
+        }
+        return ref.current;
+      },
+      withTiming: <T,>(target: T, _config?: unknown, done?: (finished: boolean) => void) => {
+        done?.(true);
+        return target;
+      },
+    };
+  });
+  ```
 
 ## Theme System
 
@@ -1175,6 +1340,8 @@ are named exports only.
 | `useFocusVisible(options?)` | `{ focused, onFocus, onBlur }` for a `Pressable`; on web `focused` follows `:focus-visible` (keyboard only), so layer `getFocusRingStyle()` while it is true — the gate every kit control uses |
 | `useScalePress(options?)` | Animated style plus `onPressIn`/`onPressOut` for a `Pressable` (`scaleTo`, `haptic`, `disabled`) |
 | `useStaggeredEntrance(options?)` | Entrance animated style for list rows (`delay`; `STAGGER_DELAY` is 30) |
+| `usePresence(present, exitMs)` | Keeps a subtree mounted through its exit transition: `{ mounted, shown, onTransitionEnd }` (see Motion) |
+| `useCollapse(open, ms, options?)` | Height animation for collapsible content: clip and content styles plus layout and transition-end handlers (see Motion) |
 | `useKeySelection(visibleKeys)` | `{ selected, count, isSelected, toggle, toggleAll, clear, remove, allSelected, someSelected }`: multi-select over string keys that prunes keys no longer visible; `toggle`, `toggleAll`, `clear` and `remove` are stable |
 
 `SsrViewportContext` (from `state`) supplies the first-render viewport width on

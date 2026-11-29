@@ -39,10 +39,10 @@ unless the user asks for a plan.
 | Layer | Tech | Notes |
 |-------|------|-------|
 | Package manager | Bun | `bun.lock`; CI installs with `bun install --frozen-lockfile` |
-| App runtime | Expo SDK 58 (beta), React 19.2, React Native 0.88 (RC) | Expo Router entry, native and web targets |
+| App runtime | Expo SDK 58 (beta), React 19.3, React Native 0.88 (RC) | Expo Router entry, native and web targets |
 | Router | Expo Router 58 | Typed routes, API routes, server output, server rendering, middleware (stable) and data loaders |
 | Language | TypeScript 6 strict | Path alias `@/*` points at repo root |
-| UI | `@mrmeg/expo-ui` workspace package | RN primitives, design tokens, theme state, reusable components; default Refined look (Allo, neutral greys), `applyLook(classicLook)` for the old one |
+| UI | `@mrmeg/expo-ui` workspace package | RN primitives, design tokens, theme state, reusable components; default Refined look (Allo, neutral greys), `applyLook(classicLook)` for the old one; motion runs on Reanimated 4 in `.native` files only and plain CSS on web (no animation library in the web bundle) |
 | Media | `@mrmeg/expo-media` workspace package | Client hooks, processing helpers, S3/R2 server handlers |
 | Purchases | `@mrmeg/expo-purchases` workspace package | RevenueCat client, entitlement store, paywall gating, pure webhook/ledger helpers; optional peers `react-native-purchases` / `react-native-purchases-ui`, not used by the template app |
 | Analytics | `@mrmeg/expo-analytics` workspace package | Self-hosted first-party analytics: web/native trackers, ingest and reports on the host's own Postgres (`fromPostgresJs` / `fromPg`, no bundled driver), admin-only dashboard; optional peer `react-native`; database suites run when `ANALYTICS_TEST_DATABASE_URL` is set (CI sets it); not used by the template app; on npm |

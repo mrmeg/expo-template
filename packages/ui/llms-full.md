@@ -109,8 +109,7 @@ server or exported HTML):
 
 i18n is optional. Do not add app-level i18n setup just to use this package;
 plain children and `text` props work without `i18next` or `react-i18next`. `tx`
-props render their fallback text when provided, otherwise the key. Package-owned
-defaults such as notification titles stay human-readable without app i18n.
+props render their fallback text when provided, otherwise the key.
 
 ```tsx
 import { configureExpoUiI18n } from "@mrmeg/expo-ui/lib";
@@ -126,7 +125,8 @@ configureExpoUiI18n((key, options) => i18n.t(key, options));
 - Use `Button.preset`, not `variant`.
 - Button visible heights: `sm` 28, `md` 32, `lg` 40. `TextInput`/`Select`: 32/36/40. `Toggle` sizes are `sm`/`default`/`lg` (32/36/40). `Tabs`: `sm`/`md` (32/36). `SegmentedControl` `md` ≈32 (iOS, web) / 40 (Android) / `lg` 44.
 - Web SSR paints the visitor's scheme: wrap the root layout in `<InitialSchemeProvider scheme>` (`@mrmeg/expo-ui/state`) with the `"light"`/`"dark"` value read from a cookie on both server and client (template: `shared/ssrColorScheme.ts`, written by `+html.tsx` and `client/features/app/colorSchemeCookie.ts`); `useTheme()` uses it until `hasLoadedTheme`. Never read `localStorage` for the first render.
-- Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes). `AnimatedView` folds a `pointerEvents` prop into style for you.
+- Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes).
+- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest needs the README "Motion" stub.
 - Haptics are one setting: `<UIProvider haptics="off" | "selection" | "all">` (default `"selection"`: Switch/Checkbox/Toggle/ToggleGroup/SegmentedControl/ThemeSelector tap on change; `"all"` adds a light tap on press for Button, pressable Card and Item). Do not call `expo-haptics` per control; force one Button with `haptic`. Pressed/disabled looks come from `interaction.pressedOpacity` / `interaction.disabledOpacity` in `@mrmeg/expo-ui/constants`.
 - Keep app monitoring, auth, API, and domain behavior outside this package.
 
@@ -246,10 +246,7 @@ spacing and radius, appearance overrides on package components, and raw
 primitives as ESLint diagnostics. It reads this package's
 `design-system.json` manifest out of `node_modules`, so the messages quote the
 tokens, presets and sizes of the installed release. The plugin's first npm release is
-still pending, and only `@mrmeg/expo-ui` releases built after the manifest was
-added ship one: the installed release has it when
-`node_modules/@mrmeg/expo-ui/dist/design-system.json` exists. Config block and
-settings:
+still pending. Config block and settings:
 https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/lint/README.md
 
 ## Screen Layout
@@ -413,6 +410,16 @@ land in the npm tarball.
 
 Use the compound parts instead of custom expanders.
 
+`AccordionContent` animates its height open and closed over `durations.normal`
+with `ease-in-out` (a CSS transition on web, Reanimated shared values on the UI
+thread on native), and an item closing as another opens keeps the total height
+level. Closed content unmounts once the close has run; pass `forceMount` to keep
+it mounted while closed, clipped to height 0 and `aria-hidden`. An item open on
+the first render does not animate, and server markup has it at full height. The
+first open of an item can join the curve with a step of a few px while its
+content is measured. Under reduce motion it opens and closes at once. A `style`
+on `AccordionContent` applies to the content view inside the clip.
+
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
 ---
@@ -438,6 +445,16 @@ Avoid `window.alert` and duplicated native/web branching.
 - Instead of: Hand-rolled one-off Animated wrappers
 
 Keep simple reveal effects in this wrapper.
+
+`AnimatedView` runs an entrance with core `Animated` through
+`useStaggeredEntrance` (from `hooks`): `type` is `fade` (default),
+`fadeSlideUp`, `fadeSlideDown` or `scale`, over `enterDuration` (200 ms) after
+`delay`. A view that was server-rendered or present during hydration starts and
+stays at its final state, so server markup never ships hidden and nothing
+animates while the page hydrates; views that mount after hydration, and every
+native view, animate in. Nothing animates under reduce motion. A
+`pointerEvents` prop is folded into `style`, since react-native-web deprecates
+the prop.
 
 ---
 
@@ -664,6 +681,20 @@ Not a layout box: never around a section, form, or row group; never nested. Part
 
 Use for advanced settings or helper sections.
 
+`Collapsible` owns its open state: controlled with `open` and `onOpenChange`, or
+uncontrolled from `defaultOpen`. `CollapsibleContent` must be inside the
+package's `Collapsible` and throws otherwise.
+
+`CollapsibleContent` animates its height open and closed over
+`durations.normal` with `ease-in-out` (a CSS transition on web, Reanimated
+shared values on the UI thread on native). Closed content unmounts once the
+close has run; pass `forceMount` to keep it mounted while closed, clipped to
+height 0 and `aria-hidden`. Content open on the first render does not animate,
+and server markup has it at full height. The first open can join the curve with
+a step of a few px while the content is measured. Under reduce motion it opens
+and closes at once. A `style` on `CollapsibleContent` applies to the content
+view inside the clip.
+
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
 ---
@@ -701,6 +732,16 @@ dead-space taps hide the keyboard on release, a `Dialog` backdrop tap closes the
 dialog and the keyboard with it, controls and fields fire on the first tap); do
 not wrap dialog content in `DismissKeyboard` for that. Android and web render dialog content inline into
 the portal host.
+
+Both dialogs animate in and out on iOS, Android and web: the backdrop fades and
+the card scales from 0.96, entering over `durations.normal` with
+`easings.enter` and leaving over `durations.fast` with `easings.exit`. Every
+close animates, Android back and accessibility escape included. The dialog
+stays mounted until the backdrop's own fade has ended (or 100 ms past the exit
+duration when no end event arrives, as on Reanimated before 4.6), and a
+backdrop tap while it closes cannot reopen it; on iOS the `Modal` stays
+presented, and blocks touches to the screen, until then. Under reduce motion it
+opens and closes at once.
 
 ---
 
@@ -758,6 +799,21 @@ import { Drawer, Icon } from "@mrmeg/expo-ui/components";
 - Instead of: Homemade popover menus
 
 Requires root `UIProvider` portal host.
+
+`DropdownMenuContent` fades in and out and the card scales from 0.98: enter
+over `durations.normal` with `easings.enter`, exit over `durations.fast` with
+`easings.exit`, and at once under reduce motion. The menu stays mounted until
+its fade has ended and takes no touches while it closes. On native the kit
+closes item and overlay presses through `onOpenChange`, so the exit animates
+(an item with `closeOnPress={false}` still keeps the menu open); Android back,
+accessibility escape and a trigger ref's `close()` go through the primitive,
+which clears the trigger position, and close at once. A caller's `asChild` on
+`DropdownMenuContent` makes its own child the card, which then does not scale;
+the fade still runs.
+
+`DropdownMenuSubContent` renders inline on native and fades and scales the same
+way. On web it renders through the primitive's own portal and appears and
+leaves without a transition.
 
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
@@ -1410,6 +1466,16 @@ for content with its own `FlatList`; it then stays on `side`). `insets` default
 to the safe area, and a `style` merges over the themed surface rather than
 replacing it. A `PopoverTrigger` ref (`PopoverTriggerRef`) has `open()` / `close()`.
 
+It fades in and out and the card scales from 0.98, on iOS, Android and web:
+enter over `durations.normal` with `easings.enter`, exit over `durations.fast`
+with `easings.exit`, and at once under reduce motion. The content stays mounted
+until its fade has ended and takes no touches while it closes, so the screen
+underneath does. On native the kit closes a tap away through `onOpenChange`, so
+that close and a trigger press animate; Android back, accessibility escape and
+the trigger ref's `close()` go through the primitive, which clears the trigger
+position, and close at once. A caller's `asChild` on `PopoverContent` makes its
+own child the card, which then does not scale; the fade still runs.
+
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
 ---
@@ -1483,6 +1549,17 @@ Prefer over stacked ad hoc heading text. The eyebrow follows the `eyebrow` treat
 - Instead of: Custom dropdowns
 
 `SelectContent` requires root `UIProvider` portal host; `label` drives default item text.
+
+`SelectContent` fades in and the card scales from 0.98 (`durations.normal`,
+`easings.enter`). On native it also fades out (`durations.fast`,
+`easings.exit`), staying mounted until the fade has ended and taking no touches
+while it closes; on web it closes at once, because Radix Select cannot keep
+closed content mounted. Under reduce motion both are immediate. On native the
+kit closes item and overlay presses through `onOpenChange`, so the exit
+animates; Android back, accessibility escape and a trigger ref's `close()` go
+through the primitive, which clears the trigger position, and close at once. A
+caller's `asChild` on `SelectContent` makes its own child the card, which then
+does not scale.
 
 On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
 
@@ -1700,6 +1777,13 @@ Use for segmented controls, formatting, and filter chips.
 - Instead of: Persistent helper text or custom hover cards
 
 Requires root `UIProvider` portal host.
+
+`TooltipContent` fades only: in over `durations.fast` with `easings.enter`, out
+over `durations.instant` with `easings.exit`, and at once under reduce motion.
+It stays mounted until the fade has ended and takes no touches while it closes.
+On native a trigger press closes it with the fade; a tap away, Android back,
+accessibility escape and a trigger ref's `close()` close it at once, because
+the primitive clears the trigger position its native portal needs.
 
 ---
 
