@@ -3,6 +3,118 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.40.0]
+
+### Breaking
+
+- **`react-native-reanimated` is a required peer** (`>=4.3.0 <5.0.0`, like
+  `react-native-keyboard-controller`, which already requires it, so native
+  apps have it installed). The package imports it only from `.native` files:
+  native transitions run on Reanimated 4 (CSS transitions for opacity and
+  transform, shared values for height, both on the UI thread), and web runs on
+  plain CSS through react-native-web, with no animation library in the web
+  bundle. `react-native-worklets` is not a peer; Reanimated 4 brings it.
+- **Jest suites that import the package need a Reanimated stub.** The
+  barrels now reach Reanimated on native, and Reanimated 4.7 throws on import
+  under Jest, its own `react-native-reanimated/mock` included. Stub the module
+  in the test setup (see the README's Motion section).
+
+### Added
+
+- **`MotionView`** (`@mrmeg/expo-ui/lib`), with `MotionStyle`,
+  `MotionViewProps` and `NativeAnimatedStyle`: a `View` whose `transition*`
+  styles (`transitionProperty` of `opacity`, `transform`, or `height` on web;
+  `"200ms"` durations; CSS keyword timing functions) animate on every
+  platform. `onTransitionEnd` fires for the view's own transitions only, not a
+  descendant's.
+- **`usePresence(present, exitMs)`** (`@mrmeg/expo-ui/hooks`) returns
+  `{ mounted, shown, onTransitionEnd }`: style on `shown`, render while
+  `mounted`. It unmounts on the view's own transition end, or `exitMs + 100`
+  ms after `present` turns false when no end event arrives; `exitMs <= 0`
+  unmounts at once. A subtree present on the first render starts shown, so
+  server markup is in its final state.
+- **`useCollapse(open, ms, { keepMounted })`** (`@mrmeg/expo-ui/hooks`, and
+  `@mrmeg/expo-ui/hooks/useCollapse`, whose `react-native` export condition
+  picks the native file) returns `{ mounted, clipStyle, contentStyle,
+  onContentLayout, onClipTransitionEnd }` for an outer clipping `MotionView`
+  and an inner content `View`. Web stages a CSS `height` transition; native
+  computes the height from Reanimated shared values on the UI thread.
+- **`easings`** (`@mrmeg/expo-ui/constants`): `enter: "ease-out"`,
+  `exit: "ease-in"`, `move: "ease-in-out"`. An exit runs one `durations` step
+  shorter than its enter.
+
+### Changed
+
+- **Overlays animate out instead of vanishing.** `Dialog` and `AlertDialog`
+  fade the backdrop and scale the card from 0.96; `Popover`, `DropdownMenu`
+  (content and sub-content) and `Select` fade and scale from 0.98; `Tooltip`
+  fades. Enter is `durations.normal` with `easings.enter` (`Tooltip`:
+  `durations.fast`); exit is `durations.fast` with `easings.exit` (`Tooltip`:
+  `durations.instant`). Content stays mounted until its own transition has
+  ended and takes no touches while it closes. `Select` keeps an instant exit
+  on web, where its primitive cannot keep content mounted; it animates out on
+  native.
+- **`Accordion` and `Collapsible` content animates its height** open and
+  closed (`durations.normal`, `ease-in-out`), and an item swap keeps the total
+  height level. Closed content still unmounts once the close has run; an item
+  open on the first render does not animate, and server markup has it at full
+  height. The first open of an item can join the curve with a step of a few
+  px while its content is measured.
+- **`forceMount` on `CollapsibleContent` and `AccordionContent`** keeps the
+  content mounted while closed, clipped to height 0 and hidden from assistive
+  tech. Before, force-mounted content stayed visible.
+- **`Collapsible` owns its open state** (controlled with `open`, or
+  uncontrolled from `defaultOpen`, as before) and reports changes through
+  `onOpenChange`; `CollapsibleContent` must be inside the package's
+  `Collapsible`.
+
+### Fixed
+
+- **Reduced motion.** `Drawer` opens, closes and settles a swipe without
+  motion, and its rail width does not transition; `Toggle` and `ToggleGroup`
+  drop their web `transition`; `Video`'s fullscreen modal does not fade.
+  Overlays and collapsible content skip their transitions too.
+- **Entrance animations no longer hide server-rendered content**
+  ([#224](https://github.com/mrmeg/expo-template/issues/224)).
+  `useStaggeredEntrance` starts and stays at its final state when the tree
+  was not yet hydrated (the server render and the hydration pass), so server
+  markup no longer ships `opacity: 0`. Views that mount after hydration, and
+  all native views, animate as before.
+
+### Upgrading
+
+Run `bun add @mrmeg/expo-ui@^0.40.0`, and on native make sure
+`react-native-reanimated` is installed at the version your Expo SDK pins
+(`npx expo install react-native-reanimated react-native-worklets`: 4.3.1 on
+SDK 56, 4.5.1 on SDK 57, 4.7.1 on SDK 58).
+
+- **Babel.** `hooks/useCollapse.native` is the package's one file with
+  worklets. babel-preset-expo adds the worklets plugin when
+  `react-native-worklets` is installed and runs it on `node_modules`; an app
+  with its own Babel config must keep that plugin, or the hook throws when an
+  accordion opens.
+- **Static feature flags (recommended).** Add to the app's `package.json`,
+  then rebuild the native projects (`pod install`, Gradle); nothing changes on
+  web:
+
+  ```json
+  "reanimated": {
+    "staticFeatureFlags": {
+      "DISABLE_COMMIT_PAUSING_MECHANISM": true,
+      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true,
+      "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
+  }
+  ```
+
+  Without them a re-render that lands mid-animation (a tap's own `onPressOut`)
+  can freeze a transition for a frame and then jump. They were tested
+  together on Reanimated 4.7.1 only: on SDK 56 or 57, check the names exist in
+  `node_modules/react-native-reanimated/src/featureFlags/staticFlags.json`
+  first.
+- **Reanimated before 4.6** (SDK 56 and 57) has no `onCSSTransitionEnd`, so an
+  overlay unmounts on the fallback, 100 ms after its exit duration.
+
 ## [0.39.0]
 
 ### Changed

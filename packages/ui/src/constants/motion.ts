@@ -22,3 +22,21 @@ export const durations = {
   slow: 300,
   slower: 500,
 } as const;
+
+/**
+ * Motion Easing Tokens
+ *
+ * CSS timing-function keywords, valid in a `transitionTimingFunction` style on
+ * web and in Reanimated's CSS transitions on native (which does not parse
+ * `cubic-bezier(...)` strings).
+ *
+ * - enter: an element appearing or growing eases out
+ * - exit: an element leaving eases in, and runs one duration step shorter
+ *   than its enter (`normal` in, `fast` out)
+ * - move: an element changing size or position in place
+ */
+export const easings = {
+  enter: "ease-out",
+  exit: "ease-in",
+  move: "ease-in-out",
+} as const;

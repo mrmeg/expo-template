@@ -58,14 +58,20 @@ jest.mock("react-native-screens", () => ({
 
 // Each primitive is mocked down to the members these Content components use:
 // Root, Trigger, Portal (inline), Overlay (tagged so the test can find it),
-// Content (forwards style and testID), and the root context PopoverContent
-// reads for placement (nothing measured). The real Overlay/Content only mount
-// while open; the mocks always mount, so no `open` state is needed.
+// Content (forwards style and testID), and the root context the Content
+// components read for `open` and PopoverContent reads for placement (nothing
+// measured). The real Overlay/Content only mount while open; the mocks always
+// mount, and the root context reports open. The tooltip primitive has no root
+// context, so `Tooltip` mirrors its `onOpenChange`: the mock Root reports open
+// on mount.
 function mockPrimitive() {
   const React = require("react");
   const { View, Pressable } = require("react-native");
   return {
-    Root: ({ children, ...props }: any) => <View {...props}>{children}</View>,
+    Root: ({ children, onOpenChange, ...props }: any) => {
+      React.useEffect(() => onOpenChange?.(true), [onOpenChange]);
+      return <View {...props}>{children}</View>;
+    },
     Trigger: ({ children, ...props }: any) => <Pressable {...props}>{children}</Pressable>,
     Portal: ({ children }: any) => <>{children}</>,
     Overlay: ({ children, style }: any) => (

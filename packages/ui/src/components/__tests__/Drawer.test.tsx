@@ -7,34 +7,57 @@
  */
 
 import React from "react";
-import { Animated, Platform, StyleSheet, Text } from "react-native";
+import { Animated, PanResponder, Platform, StyleSheet, Text } from "react-native";
+import type { GestureResponderEvent, PanResponderCallbacks, PanResponderGestureState } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { Drawer } from "../Drawer";
+
+let mockReduceMotion = false;
+jest.mock("../../hooks/useReduceMotion", () => ({
+  useReducedMotion: () => mockReduceMotion,
+}));
 
 // The Drawer drives open/close (overlay) and width (rail) through Animated,
 // whose timers would otherwise resolve after a test ends — firing setState on a
 // torn-down tree and corrupting the next test's render. Stub timing/spring/
 // parallel to settle synchronously (jumping each value straight to its target)
 // so nothing animates across the test boundary. Animated.Value is left intact.
+// Each timing/spring call is recorded so the reduced-motion tests can read its
+// kind, target and duration. A plain array, not `jest.fn`: the jest config's
+// `restoreMocks` would wipe a mock implementation installed in `beforeAll`.
 const realAnimated = {
   timing: Animated.timing,
   spring: Animated.spring,
   parallel: Animated.parallel,
 };
 
+type AnimationCall = { kind: "timing" | "spring"; toValue: unknown; duration: unknown };
+const animationCalls: AnimationCall[] = [];
+
+beforeEach(() => {
+  animationCalls.length = 0;
+  mockReduceMotion = false;
+});
+
 beforeAll(() => {
-  const settleSync = (value: Animated.Value, config: { toValue?: unknown }) => ({
-    start: (cb?: (result: { finished: boolean }) => void) => {
-      if (typeof config?.toValue === "number") {
-        value.setValue(config.toValue);
-      }
-      cb?.({ finished: true });
-    },
-    stop: () => {},
-    reset: () => {},
-  });
-  (Animated as unknown as { timing: unknown }).timing = settleSync;
-  (Animated as unknown as { spring: unknown }).spring = settleSync;
+  const settleSync = (kind: AnimationCall["kind"]) => (
+    value: Animated.Value,
+    config: { toValue?: unknown; duration?: unknown },
+  ) => {
+    animationCalls.push({ kind, toValue: config?.toValue, duration: config?.duration });
+    return {
+      start: (cb?: (result: { finished: boolean }) => void) => {
+        if (typeof config?.toValue === "number") {
+          value.setValue(config.toValue);
+        }
+        cb?.({ finished: true });
+      },
+      stop: () => {},
+      reset: () => {},
+    };
+  };
+  (Animated as unknown as { timing: unknown }).timing = settleSync("timing");
+  (Animated as unknown as { spring: unknown }).spring = settleSync("spring");
   (Animated as unknown as { parallel: unknown }).parallel = (
     animations: Array<{ start?: () => void }>
   ) => ({
@@ -443,6 +466,157 @@ describe("Drawer rail variant", () => {
       await act(async () => { panel().props.onMouseLeave(); });
       await act(async () => { panel().props.onMouseEnter(); });
       expect(widthOf()).toBe(220);
+    } finally {
+      Platform.OS = originalOS;
+    }
+  });
+});
+
+describe("Drawer reduced motion", () => {
+  const overlay = (open: boolean, onOpenChange: (open: boolean) => void = jest.fn()) => (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <Drawer.Content>
+        <Drawer.Body>
+          <Text>Menu body</Text>
+        </Drawer.Body>
+      </Drawer.Content>
+    </Drawer>
+  );
+
+  const rail = (expanded: boolean) => (
+    <Drawer variant="rail" collapsedWidth={72} expandedWidth={220} expanded={expanded}>
+      <Drawer.Content testID="rail-panel">
+        <Drawer.Body>
+          <Text>Home</Text>
+        </Drawer.Body>
+      </Drawer.Content>
+    </Drawer>
+  );
+
+  // The overlay's pan responder is built on its first render; spy on the
+  // factory before rendering to reach its release handler.
+  function captureResponder() {
+    const create = jest.spyOn(PanResponder, "create");
+    return () => create.mock.calls.at(-1)?.[0] as PanResponderCallbacks;
+  }
+
+  const gesture = (dx: number, vx = 0) =>
+    ({ dx, dy: 0, vx, vy: 0, moveX: 0, moveY: 0, x0: 0, y0: 0, numberActiveTouches: 0, stateID: 0 }) as PanResponderGestureState;
+
+  const release = (callbacks: PanResponderCallbacks, state: PanResponderGestureState) =>
+    act(async () => {
+      callbacks.onPanResponderRelease?.({} as GestureResponderEvent, state);
+    });
+
+  it("slides the overlay open and closed over the normal duration by default", async () => {
+    const { rerender } = await render(overlay(false));
+
+    await rerender(overlay(true));
+    expect(animationCalls).toEqual([
+      { kind: "timing", toValue: 0, duration: 200 },
+      { kind: "timing", toValue: 1, duration: 200 },
+    ]);
+
+    animationCalls.length = 0;
+    await rerender(overlay(false));
+    expect(animationCalls).toEqual([
+      { kind: "timing", toValue: -300, duration: 200 },
+      { kind: "timing", toValue: 0, duration: 200 },
+    ]);
+  });
+
+  it("opens and closes the overlay in 0 ms under reduce motion", async () => {
+    mockReduceMotion = true;
+    const { rerender } = await render(overlay(false));
+
+    await rerender(overlay(true));
+    expect(animationCalls).toEqual([
+      { kind: "timing", toValue: 0, duration: 0 },
+      { kind: "timing", toValue: 1, duration: 0 },
+    ]);
+
+    animationCalls.length = 0;
+    await rerender(overlay(false));
+    expect(animationCalls).toEqual([
+      { kind: "timing", toValue: -300, duration: 0 },
+      { kind: "timing", toValue: 0, duration: 0 },
+    ]);
+  });
+
+  it("springs a released swipe closed by default", async () => {
+    const responder = captureResponder();
+    const onOpenChange = jest.fn();
+    await render(overlay(true, onOpenChange));
+    animationCalls.length = 0;
+
+    await release(responder(), gesture(-200));
+
+    expect(animationCalls).toEqual([
+      { kind: "spring", toValue: -300, duration: undefined },
+      { kind: "timing", toValue: 0, duration: 200 },
+    ]);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("settles a released swipe closed in 0 ms, with no spring, under reduce motion", async () => {
+    mockReduceMotion = true;
+    const responder = captureResponder();
+    const onOpenChange = jest.fn();
+    await render(overlay(true, onOpenChange));
+    animationCalls.length = 0;
+
+    await release(responder(), gesture(-200));
+
+    expect(animationCalls).toEqual([
+      { kind: "timing", toValue: -300, duration: 0 },
+      { kind: "timing", toValue: 0, duration: 0 },
+    ]);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("snaps a short swipe back open in 0 ms under reduce motion", async () => {
+    mockReduceMotion = true;
+    const responder = captureResponder();
+    const onOpenChange = jest.fn();
+    await render(overlay(true, onOpenChange));
+    animationCalls.length = 0;
+
+    await release(responder(), gesture(-20));
+
+    expect(animationCalls).toEqual([
+      { kind: "timing", toValue: 0, duration: 0 },
+      { kind: "timing", toValue: 1, duration: 0 },
+    ]);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("animates the native rail width over the normal duration by default, and in 0 ms under reduce motion", async () => {
+    const first = await render(rail(false));
+    await first.rerender(rail(true));
+    expect(animationCalls).toEqual([{ kind: "timing", toValue: 220, duration: 200 }]);
+    await first.unmount();
+
+    animationCalls.length = 0;
+    mockReduceMotion = true;
+    const { rerender } = await render(rail(false));
+    await rerender(rail(true));
+    expect(animationCalls).toEqual([{ kind: "timing", toValue: 220, duration: 0 }]);
+  });
+
+  it("drops the web rail's width transition under reduce motion", async () => {
+    const originalOS = Platform.OS;
+    Platform.OS = "web";
+    try {
+      const transition = () =>
+        (StyleSheet.flatten(screen.getByTestId("rail-panel").props.style) as { transition?: string }).transition;
+
+      const first = await render(rail(false));
+      expect(transition()).toBe("width 0.18s ease, box-shadow 0.18s ease");
+      await first.unmount();
+
+      mockReduceMotion = true;
+      await render(rail(false));
+      expect(transition()).toBe("box-shadow 0.18s ease");
     } finally {
       Platform.OS = originalOS;
     }

@@ -376,3 +376,40 @@ beforeEach(() => {
 
 // Global test timeout
 jest.setTimeout(10000);
+
+// The kit's `.native` motion files (`lib/MotionView.native`,
+// `hooks/useCollapse.native`) import Reanimated. Reanimated 4.7.1 cannot be
+// imported under Jest at all: its native initializer calls
+// `setCSSEventHandler`, which the Jest module throws on, and its own
+// `react-native-reanimated/mock` goes through the same initializer. A plain
+// `View` stands in for `Animated.View` (so CSS transitions never run and
+// `onCSSTransitionEnd` never fires), and shared values settle at once:
+// `withTiming` returns its target and reports the animation finished.
+jest.mock("react-native-reanimated", () => {
+  const { useRef } = require("react") as typeof import("react");
+  return {
+    __esModule: true,
+    default: { View: require("react-native").View },
+    Easing: { bezier: () => (t: number) => t },
+    runOnJS: <T,>(fn: T) => fn,
+    useAnimatedStyle: <T,>(style: () => T) => style(),
+    useSharedValue: <T,>(initial: T) => {
+      const ref = useRef<{ value: T; get: () => T; set: (next: T) => void } | null>(null);
+      if (!ref.current) {
+        const shared = {
+          value: initial,
+          get: () => shared.value,
+          set: (next: T) => {
+            shared.value = next;
+          },
+        };
+        ref.current = shared;
+      }
+      return ref.current;
+    },
+    withTiming: <T,>(target: T, _config?: unknown, done?: (finished: boolean) => void) => {
+      done?.(true);
+      return target;
+    },
+  };
+});

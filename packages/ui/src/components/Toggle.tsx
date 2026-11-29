@@ -8,6 +8,7 @@ import { getWebHitInsets, WebHitTarget } from "../lib/webHitTarget";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
 import { useScalePress } from "../hooks/useScalePress";
+import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useItemControlLabel } from "./Item";
 import * as TogglePrimitive from "@rn-primitives/toggle";
 import { Platform, StyleSheet, ViewStyle, ActivityIndicator, StyleProp, Animated } from "react-native";
@@ -180,6 +181,7 @@ function Toggle({
     scaleTo: interaction.controlPressedScale,
     haptic: false,
   });
+  const reduceMotion = useReducedMotion();
 
   // A toggle is a selection control: its state change is the haptic moment,
   // not the press, so it follows the `"selection"` setting like Switch does.
@@ -259,7 +261,7 @@ function Toggle({
             // Web-specific styles
             ...(Platform.OS === "web" && {
               cursor: isDisabled ? "not-allowed" : ("pointer" as any),
-              transition: "all 150ms",
+              ...(!reduceMotion && { transition: "all 150ms" }),
               userSelect: "none" as any,
             }),
             ...(focused && !isDisabled ? focusRingStyle : null),

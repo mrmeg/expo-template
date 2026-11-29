@@ -1,19 +1,32 @@
 import * as React from "react";
 import { Platform, StyleSheet, View, ViewProps } from "react-native";
-import { AnimatedView } from "./AnimatedView";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { spacing } from "../constants/spacing";
+import { durations, easings } from "../constants/motion";
+import { usePresence } from "../hooks/usePresence";
+import { useReducedMotion } from "../hooks/useReduceMotion";
+import { MotionView, type MotionStyle } from "../lib/MotionView";
 import * as TooltipPrimitive from "./overlayPrimitives/tooltip";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { palette } from "../constants/colors";
 
 // The overlay layer covers the screen but must not swallow touches around the
 // content; a style, not the deprecated `pointerEvents` prop (web warns and
-// lazily loads its warning module mid-render).
+// lazily loads its warning module mid-render). While the tooltip animates out,
+// nothing in it takes touches (`inert`), so the screen underneath does.
 const styles = /*#__PURE__*/ StyleSheet.create({
   passThrough: { pointerEvents: "box-none" },
+  inert: { pointerEvents: "none" },
 });
+
+/**
+ * Whether the tooltip is open, mirrored by `Tooltip` from the primitive's
+ * `onOpenChange`. `@rn-primitives/tooltip` exports no root context hook and its
+ * `Root` takes no `open` prop, so this is how `TooltipContent` knows when to
+ * animate out.
+ */
+const TooltipOpenContext = React.createContext(false);
 
 /**
  * Tooltip Trigger Component
@@ -67,6 +80,13 @@ function TooltipContent({
   ...props
 }: TooltipContentProps) {
   const { theme, getShadowStyle, getContrastingColor } = useTheme();
+  const open = React.useContext(TooltipOpenContext);
+  const reduceMotion = useReducedMotion();
+  const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.instant);
+
+  if (!mounted) {
+    return null;
+  }
 
   // Determine colors based on variant
   const getVariantColors = () => {
@@ -108,20 +128,43 @@ function TooltipContent({
     },
   ]) ?? undefined;
 
+  // Opacity only: in over `fast` with the enter easing, out over `instant`
+  // with the exit easing. `transitionProperty` is declared for the layer's
+  // whole life (Reanimated ignores one first declared with the value change),
+  // and reduce motion drops the duration.
+  const layerMotion: MotionStyle = {
+    opacity: shown ? 1 : 0,
+    transitionProperty: "opacity",
+    ...(reduceMotion
+      ? null
+      : {
+        transitionDuration: shown ? `${durations.fast}ms` : `${durations.instant}ms`,
+        transitionTimingFunction: shown ? easings.enter : easings.exit,
+      }),
+  };
+
   return (
-    <TooltipPrimitive.Portal hostName={portalHost}>
+    <TooltipPrimitive.Portal forceMount hostName={portalHost}>
       <FullWindowOverlay>
-        <TooltipPrimitive.Overlay style={Platform.select({ native: StyleSheet.absoluteFill })}>
+        <TooltipPrimitive.Overlay
+          forceMount
+          // While closing it takes no touches, so the screen underneath (behind
+          // `FullWindowOverlay` on iOS) takes them instead. Its own tap-away
+          // close still clears the primitive's trigger position, which the
+          // native Portal needs, so that close is immediate on native; the
+          // primitive exposes nothing to close through without it.
+          style={Platform.select({ native: [StyleSheet.absoluteFill, !open && styles.inert] })}
+        >
           {/* Fills the overlay so Android hit-tests the absolute Content; see Popover.tsx. */}
-          <AnimatedView
-            type="fade"
-            enterDuration={150}
-            style={[StyleSheet.absoluteFill, styles.passThrough]}
+          <MotionView
+            style={[StyleSheet.absoluteFill, open ? styles.passThrough : styles.inert, layerMotion]}
+            onTransitionEnd={onTransitionEnd}
           >
             <TextColorContext.Provider value={colors.text}>
               <TextClassContext.Provider value="">
                 <TextSelectabilityContext.Provider value={false}>
                   <TooltipPrimitive.Content
+                    forceMount
                     side={side}
                     align={align}
                     sideOffset={sideOffset}
@@ -131,7 +174,7 @@ function TooltipContent({
                 </TextSelectabilityContext.Provider>
               </TextClassContext.Provider>
             </TextColorContext.Provider>
-          </AnimatedView>
+          </MotionView>
         </TooltipPrimitive.Overlay>
       </FullWindowOverlay>
     </TooltipPrimitive.Portal>
@@ -216,14 +259,23 @@ interface TooltipProps extends TooltipPrimitive.RootProps {
 function Tooltip({
   delayDuration = 700,
   skipDelayDuration = 300,
+  onOpenChange,
   ...props
 }: TooltipProps) {
+  const [open, setOpen] = React.useState(false);
+
   return (
-    <TooltipPrimitive.Root
-      delayDuration={delayDuration}
-      skipDelayDuration={skipDelayDuration}
-      {...props}
-    />
+    <TooltipOpenContext.Provider value={open}>
+      <TooltipPrimitive.Root
+        delayDuration={delayDuration}
+        skipDelayDuration={skipDelayDuration}
+        {...props}
+        onOpenChange={(next) => {
+          setOpen(next);
+          onOpenChange?.(next);
+        }}
+      />
+    </TooltipOpenContext.Provider>
   );
 }
 

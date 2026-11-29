@@ -1,0 +1,144 @@
+/**
+ * usePresence: keeps a subtree mounted until its exit transition reports it
+ * has ended, with a timer at `exitMs + 100` ms as the fallback. Fake timers
+ * drive both the two enter frames and the fallback.
+ */
+import { act, renderHook } from "@testing-library/react-native";
+import { usePresence } from "../usePresence";
+
+const EXIT_MS = 150;
+
+async function renderPresence(present: boolean, exitMs = EXIT_MS) {
+  return renderHook(
+    ({ present: isPresent, exitMs: ms }: { present: boolean; exitMs: number }) => usePresence(isPresent, ms),
+    { initialProps: { present, exitMs } },
+  );
+}
+
+/** Two animation frames, so a mount's start state has been on screen. */
+async function advanceFrames() {
+  await act(async () => {
+    jest.advanceTimersByTime(50);
+  });
+}
+
+describe("usePresence", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("starts mounted and shown when present on the first render", async () => {
+    const { result } = await renderPresence(true);
+
+    expect(result.current.mounted).toBe(true);
+    expect(result.current.shown).toBe(true);
+  });
+
+  it("starts unmounted when absent on the first render", async () => {
+    const { result } = await renderPresence(false);
+
+    expect(result.current.mounted).toBe(false);
+    expect(result.current.shown).toBe(false);
+  });
+
+  it("mounts hidden, then shows after the enter frames", async () => {
+    const { result, rerender } = await renderPresence(false);
+
+    await rerender({ present: true, exitMs: EXIT_MS });
+    expect(result.current.mounted).toBe(true);
+    expect(result.current.shown).toBe(false);
+
+    await advanceFrames();
+    expect(result.current.mounted).toBe(true);
+    expect(result.current.shown).toBe(true);
+  });
+
+  it("stays mounted after `present` turns false until onTransitionEnd", async () => {
+    const { result, rerender } = await renderPresence(true);
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+    expect(result.current.mounted).toBe(true);
+    expect(result.current.shown).toBe(false);
+
+    await act(async () => {
+      jest.advanceTimersByTime(EXIT_MS);
+    });
+    expect(result.current.mounted).toBe(true);
+
+    await act(async () => {
+      result.current.onTransitionEnd();
+    });
+    expect(result.current.mounted).toBe(false);
+  });
+
+  it("ignores a transition end while present (the enter finishing)", async () => {
+    const { result, rerender } = await renderPresence(false);
+
+    await rerender({ present: true, exitMs: EXIT_MS });
+    await advanceFrames();
+    await act(async () => {
+      result.current.onTransitionEnd();
+    });
+
+    expect(result.current.mounted).toBe(true);
+    expect(result.current.shown).toBe(true);
+  });
+
+  it("falls back on a timer at exitMs + 100 ms when no end event arrives", async () => {
+    const { result, rerender } = await renderPresence(true);
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+    await act(async () => {
+      jest.advanceTimersByTime(EXIT_MS + 99);
+    });
+    expect(result.current.mounted).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(result.current.mounted).toBe(false);
+  });
+
+  it("unmounts at once when exitMs is 0", async () => {
+    const { result, rerender } = await renderPresence(true, 0);
+
+    await rerender({ present: false, exitMs: 0 });
+
+    expect(result.current.mounted).toBe(false);
+    expect(result.current.shown).toBe(false);
+  });
+
+  it("reopening during an exit cancels the unmount", async () => {
+    const { result, rerender } = await renderPresence(true);
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+    await act(async () => {
+      jest.advanceTimersByTime(EXIT_MS / 2);
+    });
+    await rerender({ present: true, exitMs: EXIT_MS });
+
+    // The fallback would have fired by now, and a late end event is ignored.
+    await act(async () => {
+      jest.advanceTimersByTime(EXIT_MS + 200);
+    });
+    await act(async () => {
+      result.current.onTransitionEnd();
+    });
+
+    expect(result.current.mounted).toBe(true);
+    expect(result.current.shown).toBe(true);
+  });
+
+  it("keeps onTransitionEnd stable across renders", async () => {
+    const { result, rerender } = await renderPresence(true);
+    const first = result.current.onTransitionEnd;
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+
+    expect(result.current.onTransitionEnd).toBe(first);
+  });
+});

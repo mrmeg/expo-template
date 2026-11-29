@@ -21,6 +21,11 @@ jest.mock("../../hooks/useScalePress", () => ({
   useScalePress: () => ({ animatedStyle: {}, pressHandlers: { onPressIn: jest.fn(), onPressOut: jest.fn() } }),
 }));
 
+let mockReduceMotion = false;
+jest.mock("../../hooks/useReduceMotion", () => ({
+  useReducedMotion: () => mockReduceMotion,
+}));
+
 import { Toggle, ToggleIcon } from "../Toggle";
 
 const HIT = "hit-target";
@@ -86,5 +91,32 @@ describe("Toggle pointer target (web)", () => {
     const buttons = screen.getAllByRole("switch");
     expect(buttons).toHaveLength(1);
     expect(flat(buttons[0]).height).toBe(32);
+  });
+});
+
+describe("Toggle transition (web)", () => {
+  afterEach(() => {
+    mockReduceMotion = false;
+  });
+
+  it("transitions its state change", async () => {
+    await render(
+      <Toggle pressed={false} onPressedChange={() => {}} accessibilityLabel="Bold">
+        <ToggleIcon name="check" />
+      </Toggle>
+    );
+
+    expect(flat(screen.getByRole("switch")).transition).toBe("all 150ms");
+  });
+
+  it("drops the transition under reduced motion", async () => {
+    mockReduceMotion = true;
+    await render(
+      <Toggle pressed={false} onPressedChange={() => {}} accessibilityLabel="Bold">
+        <ToggleIcon name="check" />
+      </Toggle>
+    );
+
+    expect(flat(screen.getByRole("switch")).transition).toBeUndefined();
   });
 });

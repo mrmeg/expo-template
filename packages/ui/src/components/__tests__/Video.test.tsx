@@ -964,6 +964,18 @@ describe("fullscreen (native)", () => {
     expect(flat(screen.getByTestId("video-fullscreen", hidden)).backgroundColor).toBe("#000000");
   });
 
+  it("fades in and out, and does not animate under reduced motion", async () => {
+    const { unmount } = await mount({ controls: "custom" });
+    await fireEvent.press(screen.getByTestId("video-fullscreen-toggle", hidden));
+    expect(screen.getByTestId("rn-modal", hidden).props.animationType).toBe("fade");
+    await unmount();
+
+    mockReducedMotion = true;
+    await mount({ controls: "custom" });
+    await fireEvent.press(screen.getByTestId("video-fullscreen-toggle", hidden));
+    expect(screen.getByTestId("rn-modal", hidden).props.animationType).toBe("none");
+  });
+
   it("closes on the minimize button, and puts the video back", async () => {
     await mount({ controls: "custom" });
     await fireEvent.press(screen.getByTestId("video-fullscreen-toggle", hidden));
