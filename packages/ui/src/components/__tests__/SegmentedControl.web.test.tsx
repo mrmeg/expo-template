@@ -142,6 +142,19 @@ describe("SegmentedControl (web)", () => {
     expect(colorOf("B")).toBe(colors.mutedForeground);
   });
 
+  it("retargets the same sliding pill on every press without waiting for a transition end", async () => {
+    const onValueChange = jest.fn();
+    await render(<SegmentedControl values={["Ratio", "Auto", "Fill", "Style"]} onValueChange={onValueChange} />);
+    await layoutTrack(404);
+    const pill = screen.getByTestId("segmented-control-pill");
+    for (const [label, offset] of [["Style", 300], ["Auto", 100], ["Fill", 200]] as const) {
+      await fireEvent.press(screen.getByRole("button", { name: label }));
+      expect(screen.getByTestId("segmented-control-pill")).toBe(pill);
+      expect(StyleSheet.flatten(pill.props.style).transform).toEqual([{ translateX: offset }]);
+      expect(onValueChange).toHaveBeenLastCalledWith(label);
+    }
+  });
+
   describe("value that is not in values", () => {
     it("shows the pill for a matched value once the track is measured (control)", async () => {
       await render(<SegmentedControl values={["Light", "Dark"]} value="Dark" onValueChange={() => {}} />);

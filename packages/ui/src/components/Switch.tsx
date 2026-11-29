@@ -6,14 +6,14 @@ import { useTreatment } from "../hooks/useTreatment";
 import { hapticSelection } from "../lib/haptics";
 import { interaction } from "../constants/interaction";
 import { stateSurfaceProps } from "../lib/stateSurface";
-import { useAnimatedValue } from "../lib/useAnimatedValue";
+import { MotionView } from "../lib/MotionView";
 import * as SwitchPrimitives from "@rn-primitives/switch";
 import React, { useCallback, useEffect, useRef } from "react";
 import { ActivityIndicator, Platform, StyleProp, StyleSheet, View, ViewStyle, Animated } from "react-native";
 import { StyledText } from "./StyledText";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
-import { shouldUseNativeDriver } from "../lib/animations";
+import { durations, easings } from "../constants/motion";
 import { useItemControlLabel } from "./Item";
 
 const DEFAULT_HIT_SLOP = 8;
@@ -97,34 +97,11 @@ function Switch({
     hasMounted.current = true;
   }, []);
 
-  // Single animated value drives everything: 0 = off, 1 = on
-  const progress = useAnimatedValue(props.checked ? 1 : 0);
-
-  useEffect(() => {
-    const target = props.checked ? 1 : 0;
-    Animated.timing(progress, {
-      toValue: target,
-      duration: reduceMotion ? 0 : 120,
-      useNativeDriver: shouldUseNativeDriver,
-    }).start();
-  }, [props.checked, reduceMotion, progress]);
-
   // Thumb slides from left to right with equal inset on every side.
   const thumbInset = Math.max(2, (size.height - thumbSize) / 2);
   const thumbTravel = Math.max(0, size.width - thumbSize - thumbInset * 2);
   const labelGap = spacing.xs;
   const labelHorizontalInset = spacing.xs;
-
-  const thumbAnimatedStyle = {
-    transform: [
-      {
-        translateX: progress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, thumbTravel],
-        }),
-      },
-    ],
-  };
 
   const isIOS = variant === "ios";
   // `switchTrack`: "primary" fills the on-track with `primary` on every
@@ -229,22 +206,23 @@ function Switch({
 
       {/* Thumb */}
       <SwitchPrimitives.Thumb>
-        <Animated.View
-          style={[
-            {
-              width: thumbSize,
-              height: thumbSize,
-              marginLeft: thumbInset,
-              borderRadius: thumbSize / 2,
-              backgroundColor: thumbBackgroundColor,
-              borderWidth: 1,
-              borderColor: thumbBorderColor,
-              justifyContent: "center",
-              alignItems: "center",
-              ...getShadowStyle("subtle"),
-            },
-            thumbAnimatedStyle,
-          ]}
+        <MotionView
+          style={{
+            width: thumbSize,
+            height: thumbSize,
+            marginLeft: thumbInset,
+            borderRadius: thumbSize / 2,
+            backgroundColor: thumbBackgroundColor,
+            borderWidth: 1,
+            borderColor: thumbBorderColor,
+            justifyContent: "center",
+            alignItems: "center",
+            ...getShadowStyle("subtle"),
+            transform: [{ translateX: props.checked ? thumbTravel : 0 }],
+            transitionProperty: "transform",
+            transitionDuration: reduceMotion ? "0ms" : `${durations.fast}ms`,
+            transitionTimingFunction: easings.move,
+          }}
         >
           {loading && (
             <ActivityIndicator
@@ -252,7 +230,7 @@ function Switch({
               color={thumbIndicatorColor}
             />
           )}
-        </Animated.View>
+        </MotionView>
       </SwitchPrimitives.Thumb>
 
       {/* Label OFF */}

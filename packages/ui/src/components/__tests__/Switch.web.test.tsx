@@ -1,14 +1,14 @@
-/**
- * Switch animations on web. `./forceWebPlatform` must be the first import so
- * `lib/animations` evaluates `shouldUseNativeDriver` for web: RN's Animated has
- * no native driver there and logs a warning per animation when asked for one.
- */
 import "./forceWebPlatform";
 import "@/test/mockTheme";
 
 import React from "react";
-import { Animated } from "react-native";
-import { render } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import type { TestInstance } from "test-renderer";
+import { durations } from "../../constants/motion";
+import { render, screen } from "@testing-library/react-native";
+
+let mockReduceMotion = false;
+jest.mock("../../hooks/useReduceMotion", () => ({ useReducedMotion: () => mockReduceMotion }));
 
 jest.mock("../../lib/haptics", () => ({
   hapticLight: jest.fn(),
@@ -26,21 +26,26 @@ jest.mock("@rn-primitives/switch", () => {
         { accessibilityRole: "switch", onPress: () => !disabled && onCheckedChange?.(!checked), disabled, style, ...props },
         children,
       ),
-    Thumb: ({ style, ...props }: any) => ReactActual.createElement(View, { style, ...props }),
+    Thumb: ({ style, ...props }: any) => ReactActual.createElement(View, { style, ...props, testID: "thumb" }),
   };
 });
 
 import { Switch } from "../Switch";
 
 describe("Switch on web", () => {
-  it("animates with the JS driver (no useNativeDriver warning)", async () => {
-    const timing = jest.spyOn(Animated, "timing");
-    await render(<Switch checked onCheckedChange={() => {}} accessibilityLabel="Notifications" />);
-
-    expect(timing).toHaveBeenCalled();
-    for (const call of timing.mock.calls) {
-      expect((call[1] as { useNativeDriver?: boolean }).useNativeDriver).toBe(false);
-    }
-    timing.mockRestore();
+  it.each([false, true])("retargets the thumb when reduced motion is %s", async (reduced) => {
+    mockReduceMotion = reduced;
+    const props = { accessibilityLabel: "Notifications", onCheckedChange: jest.fn() };
+    const { rerender } = await render(<Switch {...props} checked={false} />);
+    const thumbStyle = () => StyleSheet.flatten((screen.getByTestId("thumb").children[0] as TestInstance).props.style);
+    expect(thumbStyle()).toMatchObject({
+      transitionProperty: "transform",
+      transitionDuration: reduced ? "0ms" : `${durations.fast}ms`,
+      transform: [{ translateX: 0 }],
+    });
+    await rerender(<Switch {...props} checked />);
+    expect(thumbStyle().transform).toEqual([{ translateX: 20 }]);
+    await rerender(<Switch {...props} checked={false} />);
+    expect(thumbStyle().transform).toEqual([{ translateX: 0 }]);
   });
 });
