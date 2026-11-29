@@ -590,6 +590,7 @@ function ChoiceRow<T extends string | number>({ title, choices, value, onChange,
       <ItemContent>
         <ItemTitle>{title}</ItemTitle>
         <SegmentedControl
+          size="lg"
           values={choices.map((choice) => choice.label)}
           value={current.label}
           onValueChange={(label) => {
