@@ -33,9 +33,10 @@ interface PresenceState {
   mounted: boolean;
   shown: boolean;
   /**
-   * The platform has started the enter transition: one frame after the
-   * commit that set `shown`. Until then a close has nothing running to
-   * reverse, so no transition (and no end event) would follow it.
+   * The enter transition has moved off its start value: two frames after
+   * the commit that set `shown`. Until then a close has nothing to reverse
+   * (on the frame a transition starts, its value is still the start value),
+   * so no transition (and no end event) would follow it.
    */
   entered: boolean;
 }
@@ -58,9 +59,9 @@ interface PresenceState {
  *
  * `exitMs <= 0` (reduce motion) unmounts in the same render `present` turns
  * false, and so does a close before the enter transition has started: before
- * `shown`, or in the frame `shown` was committed, when flipping it back
- * changes nothing the platform has drawn, so no exit runs and no end event
- * comes.
+ * `shown`, or within two frames of `shown` being committed, when flipping it
+ * back changes nothing the platform has drawn, so no exit runs and no end
+ * event comes.
  */
 export function usePresence(present: boolean, exitMs: number): Presence {
   const [state, setState] = useState<PresenceState>(() => ({
@@ -104,18 +105,27 @@ export function usePresence(present: boolean, exitMs: number): Presence {
     };
   }, [needsShow]);
 
-  // Entered: one frame after the commit that set `shown`. That frame's style
-  // pass starts the transition, before any later event can close it. The
-  // updater ignores a frame that lands after a close.
+  // Entered: two frames after the commit that set `shown`. The first frame's
+  // style pass starts the transition, but at its start value, and reversing
+  // it there is a zero-length transition with no end event (measured in
+  // Chromium: closes 20-28 ms after opening lingered until the fallback). By
+  // the second frame it has moved. The updater ignores a frame that lands
+  // after a close.
   const needsEnter = present && state.shown && !state.entered;
   useEffect(() => {
     if (!needsEnter) return;
-    const frame = requestAnimationFrame(() => {
-      setState((current) =>
-        current.present && current.shown ? { ...current, entered: true } : current,
-      );
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        setState((current) =>
+          current.present && current.shown ? { ...current, entered: true } : current,
+        );
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
   }, [needsEnter]);
 
   // Exit fallback, for an exit whose end event never arrives. Reopening ends

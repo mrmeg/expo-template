@@ -168,7 +168,26 @@ describe("usePresence", () => {
     expect(result.current.shown).toBe(false);
   });
 
-  it("animates out when closed two frames after it was shown", async () => {
+  it("unmounts at once when closed one frame after `shown` was committed", async () => {
+    const { result, rerender } = await openUntilShown();
+    // One frame: the enter transition has started, still at its start value.
+    // (The test setup's frames are timers: the first is due now, and one
+    // requested inside it 1 ms later.)
+    await act(async () => {
+      jest.advanceTimersByTime(0);
+    });
+
+    await rerender({ present: false, exitMs: EXIT_MS });
+    expect(result.current.mounted).toBe(false);
+
+    await act(async () => {
+      jest.advanceTimersByTime(EXIT_MS + 200);
+    });
+    expect(result.current.mounted).toBe(false);
+    expect(result.current.shown).toBe(false);
+  });
+
+  it("animates out when closed after the two frames following `shown`", async () => {
     const { result, rerender } = await openUntilShown();
     await act(async () => {
       jest.advanceTimersByTime(40);
@@ -184,7 +203,7 @@ describe("usePresence", () => {
     expect(result.current.mounted).toBe(false);
   });
 
-  it("falls back on the timer when closed two frames after it was shown and no end event arrives", async () => {
+  it("falls back on the timer when closed after the two frames following `shown` and no end event arrives", async () => {
     const { result, rerender } = await openUntilShown();
     await act(async () => {
       jest.advanceTimersByTime(40);

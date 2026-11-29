@@ -49,6 +49,30 @@ export interface Collapse {
   onClipTransitionEnd: () => void;
 }
 
+/**
+ * Everything the stages depend on, in one state: the request a stage was
+ * computed for can never be out of step with it (see `useCollapse`).
+ */
+interface CollapseState {
+  /** The `open` and `ms` the stage was last adjusted for. */
+  open: boolean;
+  ms: number;
+  stage: Stage;
+  /** The content's last layout height. */
+  measured: number | null;
+}
+
+/**
+ * A move a late event (a frame, a timer, a layout or transition end) asks
+ * for: taken only if the stage is still `from` and the request still wants
+ * the direction it leads, so nothing late can move a stage the request no
+ * longer wants.
+ */
+function settle(current: CollapseState, from: Stage, to: Stage): CollapseState {
+  const opens = from === "measuring" || from === "opening";
+  return current.stage === from && current.open === opens ? { ...current, stage: to } : current;
+}
+
 /** The stage a change of `open` or `ms` moves to, from the current one. */
 function nextStage(from: Stage, open: boolean, ms: number, keptOnScreen: boolean): Stage {
   if (ms <= 0) return open ? "open" : "closed";
@@ -97,27 +121,49 @@ function nextStage(from: Stage, open: boolean, ms: number, keptOnScreen: boolean
  *
  * A change of `open` or `ms` moves the stage while rendering, so the first
  * commit after it already carries the new stage. Late events go through
- * updaters that read the current stage, never one a closure captured.
+ * `settle`, an updater that reads the current stage and request, never ones
+ * a closure captured.
+ *
+ * The request and the stage are one state, not two. React applies an update
+ * made while rendering only to the rendered state, not the base it replays
+ * from, when that hook also holds a skipped lower-priority update; a later
+ * render of that priority then recomputes the hook from the base and the
+ * render-phase update is gone. Held in two hooks, a click's adjust (sync
+ * priority) lost the stage but kept the request while a layout event's
+ * updater (default priority, from react-native-web's measuring timer) was
+ * pending: the closing item went back to `open` with `open` false, and since
+ * the request already matched, nothing moved it again. In one state the
+ * request is lost with the stage, so the next render adjusts again.
  */
 export function useCollapse(open: boolean, ms: number, options: CollapseOptions = {}): Collapse {
   const keepMounted = options.keepMounted ?? false;
-  const [stage, setStage] = useState<Stage>(open ? "open" : "closed");
-  const [request, setRequest] = useState({ open, ms });
-  const [measured, setMeasured] = useState<number | null>(null);
+  const [state, setState] = useState<CollapseState>(() => ({
+    open,
+    ms,
+    stage: open ? "open" : "closed",
+    measured: null,
+  }));
 
   // What the caller asked for. Kept-mounted content that was measured while
   // closed has had its 0-tall clip on screen all along, so it skips measuring.
-  if (request.open !== open || request.ms !== ms) {
-    setRequest({ open, ms });
-    setStage(nextStage(stage, open, ms, keepMounted && measured != null));
+  if (state.open !== open || state.ms !== ms) {
+    setState({
+      ...state,
+      open,
+      ms,
+      stage: nextStage(state.stage, open, ms, keepMounted && state.measured != null),
+    });
   }
+  const { stage, measured } = state;
 
   // What each stage waits for when no event moves it on.
   useEffect(() => {
     if (stage === "waiting") {
       let second = 0;
       const first = requestAnimationFrame(() => {
-        second = requestAnimationFrame(() => setStage("closing"));
+        second = requestAnimationFrame(() => {
+          setState((current) => settle(current, "waiting", "closing"));
+        });
       });
       return () => {
         cancelAnimationFrame(first);
@@ -133,21 +179,27 @@ export function useCollapse(open: boolean, ms: number, options: CollapseOptions 
             ? ([ms + SETTLE_FALLBACK_MS, "closed"] as const)
             : null;
     if (!fallback) return;
-    const timer = setTimeout(() => setStage(fallback[1]), fallback[0]);
+    const [delay, to] = fallback;
+    const timer = setTimeout(() => setState((current) => settle(current, stage, to)), delay);
     return () => clearTimeout(timer);
   }, [stage, ms]);
 
   const onContentLayout = useCallback((event: LayoutChangeEvent) => {
-    setMeasured(event.nativeEvent.layout.height);
+    const height = event.nativeEvent.layout.height;
     // The layout event proves the platform has the 0-tall clip on screen,
     // which counting frames cannot: under load two renders reached native
     // as one update and the open snapped.
-    setStage((current) => (current === "measuring" ? "opening" : current));
+    setState((current) => {
+      const next = settle(current, "measuring", "opening");
+      return next.measured === height ? next : { ...next, measured: height };
+    });
   }, []);
 
   const onClipTransitionEnd = useCallback(() => {
-    setStage((current) =>
-      current === "opening" ? "open" : current === "closing" ? "closed" : current,
+    setState((current) =>
+      current.stage === "opening"
+        ? settle(current, "opening", "open")
+        : settle(current, "closing", "closed"),
     );
   }, []);
 
