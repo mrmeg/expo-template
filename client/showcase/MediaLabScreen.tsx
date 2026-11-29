@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -153,7 +153,7 @@ type PlaygroundAction = {
 }[keyof PlaygroundState];
 
 function playgroundReducer(state: PlaygroundState, action: PlaygroundAction): PlaygroundState {
-  return { ...state, [action.key]: action.value };
+  return state[action.key] === action.value ? state : { ...state, [action.key]: action.value };
 }
 
 // ---------------------------------------------------------------------------
@@ -802,11 +802,7 @@ function LabSection({ def, entries, allEntries, filtered, filter, onFilter, play
         </ItemGroup>
       ) : null}
 
-      <ItemGroup testID={`list-${def.id}`}>
-        {shown.map((entry) => (
-          <FixtureRow key={entry.fixture.id} fixture={entry.fixture} availability={entry.availability} />
-        ))}
-      </ItemGroup>
+      <FixtureList section={def.id} entries={shown} />
       {shown.length === 0 ? (
         <View style={styles.gutter}>
           <StyledText semantic="caption" style={styles.dim}>No fixtures match these filters.</StyledText>
@@ -815,6 +811,18 @@ function LabSection({ def, entries, allEntries, filtered, filter, onFilter, play
     </View>
   );
 }
+
+// ItemGroup builds row separators. Its inventory only changes with the filter
+// or probe results, independently of the media previews above it.
+const FixtureList = memo(function FixtureList({ section, entries }: { section: SectionId; entries: LabEntry[] }) {
+  return (
+    <ItemGroup testID={`list-${section}`}>
+      {entries.map((entry) => (
+        <FixtureRow key={entry.fixture.id} fixture={entry.fixture} availability={entry.availability} />
+      ))}
+    </ItemGroup>
+  );
+});
 
 // ---------------------------------------------------------------------------
 // Source kinds
@@ -908,6 +916,51 @@ export default function MediaLabScreen() {
     [],
   );
 
+  const [picked, setPicked] = useState<Picked>({});
+  const [pickError, setPickError] = useState<string | null>(null);
+  const pickedRef = useRef(false);
+  const pickFromLibrary = useCallback(async () => {
+    if (pickedRef.current) return;
+    pickedRef.current = true;
+    setPickError(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 1 });
+      const asset = result.canceled ? undefined : result.assets?.[0];
+      if (asset) setPicked((previous) => ({ ...previous, [asset.type === "video" ? "video" : "image"]: asset.uri }));
+    } catch (error) {
+      setPickError(error instanceof Error ? error.message : "Could not open the library");
+    } finally {
+      pickedRef.current = false;
+    }
+  }, []);
+
+  const preview = useDeferredValue(playground);
+  const sourceKinds = useMemo(() => buildSourceKinds(picked.image ?? picked.video ?? null), [picked]);
+
+  return (
+    <Screen edges={["bottom"]} scroll padded={false} contentContainerStyle={styles.content}>
+      <View style={styles.chrome}>
+        <View style={[styles.gutter, styles.header]}>
+          <SectionHeader
+            eyebrow="Media Lab"
+            title="Every media case on one screen"
+            description="A test corpus for Image, Video, AudioPlayer and MediaViewer: aspect ratios, formats, codecs, rotation, long durations, broken files and list-scale sets. Generated fixtures need `bun run media:fixtures`."
+          />
+        </View>
+        <Playground state={playground} set={setPlayground} />
+        <SourceKinds sourceKinds={sourceKinds} onPick={pickFromLibrary} pickError={pickError} />
+      </View>
+
+      <MediaStage playground={preview} picked={picked} />
+    </Screen>
+  );
+}
+
+// Let a new tap commit before its preview. The memo boundary also keeps fixture
+// probes and section filters from ever rendering the playground controls.
+const MediaStage = memo(function MediaStage({ playground, picked }: { playground: PlaygroundState; picked: Picked }) {
+  const { theme } = useTheme();
+  const styles = themedStyles(theme);
   const probed = useProbedAvailability();
   const allEntries = useMemo<LabEntry[]>(
     () =>
@@ -944,24 +997,6 @@ export default function MediaLabScreen() {
     [sectionEntries, filters],
   );
 
-  const [picked, setPicked] = useState<Picked>({});
-  const [pickError, setPickError] = useState<string | null>(null);
-  const pickedRef = useRef(false);
-  const pickFromLibrary = useCallback(async () => {
-    if (pickedRef.current) return;
-    pickedRef.current = true;
-    setPickError(null);
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 1 });
-      const asset = result.canceled ? undefined : result.assets?.[0];
-      if (asset) setPicked((previous) => ({ ...previous, [asset.type === "video" ? "video" : "image"]: asset.uri }));
-    } catch (error) {
-      setPickError(error instanceof Error ? error.message : "Could not open the library");
-    } finally {
-      pickedRef.current = false;
-    }
-  }, []);
-
   const pickedFor = (id: SectionId): string | null =>
     id === "image" ? (picked.image ?? null) : id === "video" ? (picked.video ?? null) : id === "viewer" ? (picked.image ?? picked.video ?? null) : null;
 
@@ -971,38 +1006,24 @@ export default function MediaLabScreen() {
       : [styles.stage, { maxWidth: playground.width, alignSelf: "center" as const }];
 
   return (
-    <Screen edges={["bottom"]} scroll padded={false} contentContainerStyle={styles.content}>
-      <View style={styles.chrome}>
-        <View style={[styles.gutter, styles.header]}>
-          <SectionHeader
-            eyebrow="Media Lab"
-            title="Every media case on one screen"
-            description="A test corpus for Image, Video, AudioPlayer and MediaViewer: aspect ratios, formats, codecs, rotation, long durations, broken files and list-scale sets. Generated fixtures need `bun run media:fixtures`."
-          />
-        </View>
-        <Playground state={playground} set={setPlayground} />
-        <SourceKinds sourceKinds={buildSourceKinds(pickedFor("image") ?? pickedFor("video"))} onPick={pickFromLibrary} pickError={pickError} />
-      </View>
-
-      <View style={stage} testID="media-lab-stage">
-        {SECTIONS.map((def) => (
-          <LabSection
-            key={def.id}
-            def={def}
-            entries={sectionEntries[def.id]}
-            allEntries={allEntries}
-            filtered={filtered}
-            filter={filters[def.id]}
-            onFilter={(next) => setFilters((previous) => ({ ...previous, [def.id]: next }))}
-            playground={playground}
-            sourceKinds={buildSourceKinds(pickedFor(def.id))}
-            pickedUri={pickedFor(def.id)}
-          />
-        ))}
-      </View>
-    </Screen>
+    <View style={stage} testID="media-lab-stage">
+      {SECTIONS.map((def) => (
+        <LabSection
+          key={def.id}
+          def={def}
+          entries={sectionEntries[def.id]}
+          allEntries={allEntries}
+          filtered={filtered}
+          filter={filters[def.id]}
+          onFilter={(next) => setFilters((previous) => ({ ...previous, [def.id]: next }))}
+          playground={playground}
+          sourceKinds={buildSourceKinds(pickedFor(def.id))}
+          pickedUri={pickedFor(def.id)}
+        />
+      ))}
+    </View>
   );
-}
+});
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({

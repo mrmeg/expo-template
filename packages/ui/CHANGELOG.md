@@ -71,6 +71,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The drawn `SegmentedControl` (web and native `size="lg"`) retargets its
+  sliding pill from its current position when another segment is pressed.
+  The `Switch` thumb also follows its latest value with a transform transition.
+  Both honor reduced motion.
+
 - **Reduced motion.** `Drawer` opens, closes and settles a swipe without
   motion, and its rail width does not transition; `Toggle` and `ToggleGroup`
   drop their web `transition`; `Video`'s fullscreen modal does not fade.
