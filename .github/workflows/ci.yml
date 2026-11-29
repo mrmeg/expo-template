@@ -21,10 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    # Postgres for the `@mrmeg/expo-analytics` database suites (`*.db.test.ts`),
-    # which skip without ANALYTICS_TEST_DATABASE_URL. Each suite works in its own
-    # throwaway schema; the harness refuses a non-loopback host or a database
-    # name without "test".
+    # Postgres for the `@mrmeg/expo-analytics` and `@mrmeg/ops` database suites
+    # (`*.db.test.ts`), which skip without ANALYTICS_TEST_DATABASE_URL and
+    # OPS_TEST_DATABASE_URL. Both use the one service database; each suite works
+    # in its own throwaway schema, and both harnesses refuse a non-loopback host
+    # or a database name without "test".
     services:
       postgres:
         image: postgres:17
@@ -55,10 +56,12 @@ jobs:
         run: bun install --frozen-lockfile
 
       # REQUIRE_TEST_DB=1 turns a missing database into a failure instead of a
-      # skip. Only the analytics harness reads it, so it is safe for the whole run.
+      # skip. Only the analytics and ops harnesses read it, so it is safe for the
+      # whole run.
       - name: Verify
         env:
           ANALYTICS_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/analytics_test
+          OPS_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/analytics_test
           REQUIRE_TEST_DB: "1"
         run: bun run verify
 
