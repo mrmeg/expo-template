@@ -1,8 +1,11 @@
-import { AnimatedView } from "./AnimatedView";
 import { TextClassContext, TextColorContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { spacing } from "../constants/spacing";
+import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
+import { usePresence } from "../hooks/usePresence";
+import { useReducedMotion } from "../hooks/useReduceMotion";
+import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { resolvePopoverPlacement } from "../lib/popoverPlacement";
 import * as PopoverPrimitive from "./overlayPrimitives/popover";
 import * as React from "react";
@@ -22,9 +25,11 @@ import { palette } from "../constants/colors";
 
 // The overlay layer covers the screen but must not swallow touches around the
 // content; a style, not the deprecated `pointerEvents` prop (web warns and
-// lazily loads its warning module mid-render).
+// lazily loads its warning module mid-render). While the popover animates out,
+// nothing in it takes touches (`inert`), so the screen underneath does.
 const styles = /*#__PURE__*/ StyleSheet.create({
   passThrough: { pointerEvents: "box-none" },
+  inert: { pointerEvents: "none" },
 });
 
 /**
@@ -94,6 +99,10 @@ const claimNoTouch = () => false;
  * native the popover opens on the other side when the content does not fit
  * and there is more room there, caps its height to the room, and scrolls.
  * A `style` merges over the themed surface; `insets` default to the safe area.
+ *
+ * Fades in and out (and the card scales from 0.98): the portal, overlay and
+ * content are force-mounted and rendered while `usePresence` keeps them, and
+ * the fading layer's own transition-end unmounts them.
  */
 function PopoverContent({
   portalHost,
@@ -102,6 +111,13 @@ function PopoverContent({
 }: PopoverContentProps) {
   const { theme, getContrastingColor } = useTheme();
   const safeAreaInsets = useSafeAreaInsets();
+  const { open, onOpenChange } = PopoverPrimitive.useRootContext();
+  const reduceMotion = useReducedMotion();
+  const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+
+  if (!mounted) {
+    return null;
+  }
 
   // Calculate text color for popover content based on background
   const textColor = getContrastingColor(
@@ -109,6 +125,22 @@ function PopoverContent({
     palette.white,
     palette.black
   );
+
+  // Enter over `normal`, exit over `fast`; `transitionProperty` is declared for
+  // the views' whole life (Reanimated ignores one first declared with the
+  // value change), and reduce motion drops the duration.
+  const transition: MotionStyle = reduceMotion
+    ? {}
+    : {
+      transitionDuration: shown ? `${durations.normal}ms` : `${durations.fast}ms`,
+      transitionTimingFunction: shown ? easings.enter : easings.exit,
+    };
+  const layerMotion: MotionStyle = { opacity: shown ? 1 : 0, transitionProperty: "opacity", ...transition };
+  const cardMotion: MotionStyle = {
+    transform: [{ scale: shown ? 1 : 0.98 }],
+    transitionProperty: "transform",
+    ...transition,
+  };
 
   const card = (
     /*
@@ -118,30 +150,31 @@ function PopoverContent({
       children inside their parent's bounds, so native controls (a `Switch`)
       inside the popover ignored taps and the content was missing from the
       accessibility tree. Fill the overlay; `box-none` keeps tap-away working.
-      Not collapsable: the fade is native-driven, and without this the wrapper
-      sometimes stayed at opacity 0 on iOS once the card relaid out (a flip or
-      a new cap), leaving an invisible popover.
+      Not collapsable: without this the wrapper sometimes stayed at opacity 0
+      on iOS once the card relaid out (a flip or a new cap), leaving an
+      invisible popover. While closing it is `none`: on iOS it sits in
+      `FullWindowOverlay` above the app, and a fading card must not take the
+      tap meant for the screen underneath.
     */
-    <AnimatedView
-      type="fade"
-      enterDuration={200}
-      style={[StyleSheet.absoluteFill, styles.passThrough]}
+    <MotionView
+      style={[StyleSheet.absoluteFill, open ? styles.passThrough : styles.inert, layerMotion]}
       collapsable={false}
+      onTransitionEnd={onTransitionEnd}
     >
       <TextColorContext.Provider value={textColor}>
         <TextClassContext.Provider value="">
-          <PopoverCard insets={insets ?? safeAreaInsets} {...props} />
+          <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} />
         </TextClassContext.Provider>
       </TextColorContext.Provider>
-    </AnimatedView>
+    </MotionView>
   );
 
   return (
-    <PopoverPrimitive.Portal hostName={portalHost}>
+    <PopoverPrimitive.Portal forceMount hostName={portalHost}>
       <FullWindowOverlay>
         {Platform.OS === "web" ? (
           // Radix dismisses outside presses on web; the Overlay is inert there.
-          <PopoverPrimitive.Overlay>{card}</PopoverPrimitive.Overlay>
+          <PopoverPrimitive.Overlay forceMount>{card}</PopoverPrimitive.Overlay>
         ) : (
           /*
             Native: the Overlay sits behind the card instead of around it. Around
@@ -150,9 +183,22 @@ function PopoverContent({
             ScrollView while an ancestor is the JS responder
             (RCTScrollViewComponentView _shouldDisableScrollInteraction), so
             nothing inside the popover could scroll.
+
+            It closes through `onOpenChange` alone. Its own `closeOnPress`
+            clears the trigger position and content layout first, and the
+            primitive Portal renders nothing without a trigger position, so the
+            popover vanished instead of animating out. The position stays until
+            the next open measures the trigger again; the Content's unmount
+            clears the layout. While closing it takes no touches, or a tap
+            would reach it instead of the screen.
           */
           <>
-            <PopoverPrimitive.Overlay style={StyleSheet.absoluteFill} />
+            <PopoverPrimitive.Overlay
+              forceMount
+              closeOnPress={false}
+              onPress={() => onOpenChange(false)}
+              style={[StyleSheet.absoluteFill, !open && styles.inert]}
+            />
             {card}
           </>
         )}
@@ -161,11 +207,21 @@ function PopoverContent({
   );
 }
 
-type PopoverCardProps = Omit<PopoverContentProps, "portalHost">;
+type PopoverCardProps = Omit<PopoverContentProps, "portalHost"> & {
+  /** The card's scale transition; applied unless the caller passes `asChild`. */
+  motionStyle: MotionStyle;
+};
 
 /**
  * The positioned card. Rendered inside the portal, so it mounts on open and
  * its measurements start fresh every time.
+ *
+ * The primitive Content renders through `asChild` onto a `MotionView`, so the
+ * card itself is the view that scales (around its own center) while the
+ * primitive still positions and measures it. Only `transform` transitions on
+ * it: the primitive's hidden-until-measured opacity and the first-frame hide
+ * below stay immediate. A caller's own `asChild` child is the card instead,
+ * and does not scale.
  */
 function PopoverCard({
   side,
@@ -177,6 +233,7 @@ function PopoverCard({
   style,
   children,
   testID,
+  motionStyle,
   ...props
 }: PopoverCardProps) {
   const { theme, getShadowStyle } = useTheme();
@@ -231,8 +288,24 @@ function PopoverCard({
     style,
   ]) ?? undefined;
 
+  const body = wrapsInScroll ? (
+    <ScrollView
+      testID={testID ? `${testID}-scroll` : undefined}
+      alwaysBounceVertical={false}
+      keyboardShouldPersistTaps="handled"
+      onLayout={(event) => setScrollFrameHeight(event.nativeEvent.layout.height)}
+      onContentSizeChange={(_width, height) => setScrollContentHeight(height)}
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    children
+  );
+  const scalesCard = !props.asChild;
+
   return (
     <PopoverPrimitive.Content
+      forceMount
       side={placementSide}
       align={align}
       sideOffset={sideOffset}
@@ -243,21 +316,10 @@ function PopoverCard({
       // claim presses; claiming them is what stopped inner ScrollViews on iOS.
       {...(isWeb ? null : { onStartShouldSetResponder: claimNoTouch })}
       {...props}
+      {...(scalesCard ? { asChild: true } : null)}
       style={contentStyle}
     >
-      {wrapsInScroll ? (
-        <ScrollView
-          testID={testID ? `${testID}-scroll` : undefined}
-          alwaysBounceVertical={false}
-          keyboardShouldPersistTaps="handled"
-          onLayout={(event) => setScrollFrameHeight(event.nativeEvent.layout.height)}
-          onContentSizeChange={(_width, height) => setScrollContentHeight(height)}
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        children
-      )}
+      {scalesCard ? <MotionView style={motionStyle}>{body}</MotionView> : body}
     </PopoverPrimitive.Content>
   );
 }

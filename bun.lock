@@ -223,7 +223,7 @@
     },
     "packages/ui": {
       "name": "@mrmeg/expo-ui",
-      "version": "0.39.0",
+      "version": "0.40.0",
       "bin": {
         "expo-ui-agents": "./bin/expo-ui-agents.mjs",
         "expo-ui-icons": "./bin/expo-ui-icons.mjs",
@@ -249,7 +249,9 @@
         "@rn-primitives/tooltip": "~1.5.2",
       },
       "devDependencies": {
+        "@types/jsdom": "^21.1.7",
         "@types/react": "~19.3.0",
+        "jsdom": "^26.1.0",
         "typescript": "~6.0.3",
       },
       "peerDependencies": {
@@ -265,6 +267,7 @@
         "react-native": ">=0.85.0 <0.89.0 || >=0.88.0-0 <0.89.0",
         "react-native-gesture-handler": ">=2.30.0 <4.0.0",
         "react-native-keyboard-controller": ">=1.21.0 <2.0.0",
+        "react-native-reanimated": ">=4.3.0 <5.0.0",
         "react-native-safe-area-context": ">=5.6.0 <6.0.0",
         "react-native-screens": ">=4.23.0 <5.0.0",
         "react-native-svg": ">=15.0.0 <16.0.0",

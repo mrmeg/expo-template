@@ -718,7 +718,7 @@ function VideoStage({
       {custom && Platform.OS !== "web" ? (
         <Modal
           visible={nativeFullscreen}
-          animationType="fade"
+          animationType={reducedMotion ? "none" : "fade"}
           presentationStyle="fullScreen"
           statusBarTranslucent
           supportedOrientations={["portrait", "landscape"]}

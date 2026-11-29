@@ -780,8 +780,13 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
         <Button preset="outline" size="sm" text="Filters" />
       </PopoverTrigger>
       <PopoverContent>
+        {/* Real content, not skeleton lines: percentage-wide lines have no
+            intrinsic width, and the card shrink-wraps to nothing on native. */}
         <PopoverBody>
-          <SkeletonText lines={2} />
+          <Row>
+            <SansSerifText>Only unread</SansSerifText>
+            <SwitchPreview label="Only unread" initial={false} />
+          </Row>
         </PopoverBody>
       </PopoverContent>
     </Popover>

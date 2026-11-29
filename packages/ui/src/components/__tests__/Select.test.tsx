@@ -1,12 +1,14 @@
 /**
  * Select component tests
  *
- * Tests trigger rendering and placeholder display.
+ * Tests trigger rendering and placeholder display, and that the content
+ * animates out: it stays mounted after the select closes until its fading
+ * layer reports the transition's end.
  */
 
 import React from "react";
 import { StyleSheet } from "react-native";
-import { render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../Select";
 
 // Mock useTheme hook
@@ -42,11 +44,20 @@ jest.mock("@rn-primitives/select", () => {
   const SelectContext = React.createContext({ value: undefined as any });
 
   return {
-    Root: ({ children, value, onValueChange, ...props }: any) => (
-      <SelectContext.Provider value={{ value, onValueChange }}>
-        <View {...props}>{children}</View>
-      </SelectContext.Provider>
-    ),
+    // Opens on mount, standing in for a pressed trigger; `onOpenChange` is the
+    // root's own state, as in the real primitive.
+    Root: ({ children, value, onValueChange, onOpenChange, ...props }: any) => {
+      const [open, setOpen] = React.useState(true);
+      const changeOpen = (next: boolean) => {
+        setOpen(next);
+        onOpenChange?.(next);
+      };
+      return (
+        <SelectContext.Provider value={{ value, onValueChange, open, onOpenChange: changeOpen }}>
+          <View {...props}>{children}</View>
+        </SelectContext.Provider>
+      );
+    },
     Trigger: ({ children, style, ...props }: any) => (
       <Pressable accessibilityRole="button" style={style} {...props}>{children}</Pressable>
     ),
@@ -164,5 +175,45 @@ describe("Select", () => {
 
     expect(screen.getByText("Option A")).toBeTruthy();
     expect(screen.queryByText("Option AOption A")).toBeNull();
+  });
+});
+
+describe("SelectContent exit", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("closes through onOpenChange on an item press and stays mounted until the fade ends", async () => {
+    const onOpenChange = jest.fn();
+    await render(
+      <Select onOpenChange={onOpenChange}>
+        <SelectTrigger>
+          <SelectValue placeholder="Choose" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem testID="item-a" value="a" label="Option A" />
+        </SelectContent>
+      </Select>
+    );
+
+    // Native: the primitive's own close would clear the trigger position its
+    // Portal needs, so the kit turns it off and closes through the root.
+    const item = screen.getByTestId("item-a");
+    expect(item.props.closeOnPress).toBe(false);
+    await fireEvent.press(item);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    // Closed, but the list is still on screen while it animates out.
+    expect(screen.getByText("Option A")).toBeTruthy();
+
+    const fading = screen.root!.queryAll((node) => typeof node.props.onCSSTransitionEnd === "function");
+    expect(fading).toHaveLength(1);
+    await act(() => fading[0].props.onCSSTransitionEnd());
+
+    expect(screen.queryByText("Option A")).toBeNull();
   });
 });

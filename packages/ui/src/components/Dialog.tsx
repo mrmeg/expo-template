@@ -2,7 +2,10 @@ import * as React from "react";
 import { GestureResponderEvent, Modal, Platform, StyleSheet, View, ViewProps, type ViewStyle } from "react-native";
 import * as DialogPrimitive from "./overlayPrimitives/dialog";
 import * as AlertDialogPrimitive from "./overlayPrimitives/alertDialog";
-import { AnimatedView } from "./AnimatedView";
+import { MotionView, type MotionStyle } from "../lib/MotionView";
+import { usePresence } from "../hooks/usePresence";
+import { useReducedMotion } from "../hooks/useReduceMotion";
+import { durations, easings } from "../constants/motion";
 import { KeyboardAvoidingView } from "./KeyboardAvoidingView";
 import { useWindowInsets } from "../hooks/useWindowInsets";
 import { SUPPORTED_ORIENTATIONS } from "../lib/modalOrientations";
@@ -21,7 +24,13 @@ import { palette } from "../constants/colors";
 interface DialogPresentationProps {
   /** The primitive's portal for this dialog kind; Android and web render through it. */
   Portal: typeof DialogPrimitive.Portal | typeof AlertDialogPrimitive.Portal;
-  open: boolean;
+  /**
+   * Keep the dialog mounted: `usePresence`'s `mounted`, true from the moment
+   * the root opens until the exit transition has ended. The primitive portal
+   * is force-mounted, so it does not drop its children the moment the root
+   * closes.
+   */
+  mounted: boolean;
   /** Custom `@rn-primitives/portal` host name; honored on Android and web only. */
   portalHost?: string;
   /** Close request from the platform (hardware back / TV menu); wired to the root's `onOpenChange`. */
@@ -60,19 +69,23 @@ interface DialogPresentationProps {
  * the item's `onPress`.
  *
  * Android and web render into the portal host, as before.
+ *
+ * Both stay up through the exit transition: the iOS `Modal` is dismissed only
+ * once `mounted` turns false, so it blocks touches for the exit's length
+ * (`usePresence` bounds that at `exitMs + 100` ms when no end event arrives).
  */
 function DialogPresentation({
   Portal,
-  open,
+  mounted,
   portalHost,
   onRequestClose,
   children,
 }: DialogPresentationProps) {
-  if (Platform.OS !== "ios") {
-    return <Portal hostName={portalHost}>{children}</Portal>;
-  }
-  if (!open) {
+  if (!mounted) {
     return null;
+  }
+  if (Platform.OS !== "ios") {
+    return <Portal forceMount hostName={portalHost}>{children}</Portal>;
   }
   return (
     <Modal
@@ -179,6 +192,38 @@ function useDialogKeyboardDismissBoundary(claimsTouch = false) {
   }, [boundary, claimsTouch]);
 }
 
+/**
+ * Presence and transitions shared by `DialogContent` and `AlertDialogContent`,
+ * the same on iOS, Android and web: the backdrop fades and the card scales from
+ * 0.96, entering over `normal` with the enter easing and leaving over `fast`
+ * with the exit easing. The backdrop's opacity transition is the one whose end
+ * unmounts the dialog. `transitionProperty` stays declared for the views' whole
+ * life (Reanimated ignores a transition first declared with the value change);
+ * under reduce motion the duration is dropped, so every change is immediate.
+ */
+function useDialogMotion(open: boolean, overlayColor: string) {
+  const reduceMotion = useReducedMotion();
+  const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  const transition: MotionStyle = reduceMotion
+    ? {}
+    : {
+      transitionDuration: shown ? `${durations.normal}ms` : `${durations.fast}ms`,
+      transitionTimingFunction: shown ? easings.enter : easings.exit,
+    };
+  const backdropStyle: MotionStyle = {
+    backgroundColor: overlayColor,
+    opacity: shown ? 1 : 0,
+    transitionProperty: "opacity",
+    ...transition,
+  };
+  const cardStyle: MotionStyle = {
+    transform: [{ scale: shown ? 1 : 0.96 }],
+    transitionProperty: "transform",
+    ...transition,
+  };
+  return { mounted, onTransitionEnd, backdropStyle, cardStyle };
+}
+
 // ============================================================================
 // Dialog
 // ============================================================================
@@ -219,15 +264,20 @@ function DialogContent({
     palette.white,
     palette.black,
   );
+  const { mounted, onTransitionEnd, backdropStyle, cardStyle } = useDialogMotion(
+    open,
+    theme.colors.overlay,
+  );
 
   return (
     <DialogPresentation
       Portal={DialogPrimitive.Portal}
-      open={open}
+      mounted={mounted}
       portalHost={portalHost}
       onRequestClose={() => onOpenChange(false)}
     >
       <DialogPrimitive.Overlay
+        forceMount
         // On web the primitive wraps the overlay in a react-native-web
         // Pressable whose click handler stops propagation unconditionally.
         // With that Pressable between the overlay and the Radix content,
@@ -237,19 +287,27 @@ function DialogContent({
         // Pressable; Radix dismissal then works. Native keeps the Pressable,
         // which is what implements closeOnPress there.
         asChild={Platform.OS === "web"}
+        // The native overlay's own `closeOnPress` toggles (`onOpenChange(!open)`),
+        // and it stays mounted while the dialog fades out: a second quick tap
+        // reopened the dialog when it landed before the `pointerEvents` style
+        // below reached the UI thread. A press here can only ever close.
+        {...(Platform.OS === "web"
+          ? null
+          : { closeOnPress: false, onPress: () => onOpenChange(false) })}
         style={StyleSheet.flatten([
           StyleSheet.absoluteFill,
-          { backgroundColor: theme.colors.overlay },
           Platform.OS === "web" && { zIndex: 50 },
+          !open && { pointerEvents: "none" as const },
         ])}
       >
-        <AnimatedView type="fade" enterDuration={200} style={StyleSheet.absoluteFill}>
+        <MotionView style={[StyleSheet.absoluteFill, backdropStyle]} onTransitionEnd={onTransitionEnd}>
           <DialogKeyboardAvoidance>
             <View style={[overlayStyles.centeredContainer, safeAreaPadding]} testID="dialog-safe-area">
-              <AnimatedView type="scale" enterDuration={250} style={overlayStyles.sizer}>
+              <MotionView style={[overlayStyles.sizer, cardStyle]}>
                 <TextColorContext.Provider value={textColor}>
                   <TextClassContext.Provider value="">
                     <DialogPrimitive.Content
+                      forceMount
                       style={StyleSheet.flatten([
                         {
                           backgroundColor: theme.colors.popover,
@@ -270,10 +328,10 @@ function DialogContent({
                     </DialogPrimitive.Content>
                   </TextClassContext.Provider>
                 </TextColorContext.Provider>
-              </AnimatedView>
+              </MotionView>
             </View>
           </DialogKeyboardAvoidance>
-        </AnimatedView>
+        </MotionView>
       </DialogPrimitive.Overlay>
     </DialogPresentation>
   );
@@ -415,28 +473,37 @@ function AlertDialogContent({
     palette.white,
     palette.black,
   );
+  const { mounted, onTransitionEnd, backdropStyle, cardStyle } = useDialogMotion(
+    open,
+    theme.colors.overlay,
+  );
 
   return (
     <DialogPresentation
       Portal={AlertDialogPrimitive.Portal}
-      open={open}
+      mounted={mounted}
       portalHost={portalHost}
       onRequestClose={() => onOpenChange(false)}
     >
       <AlertDialogPrimitive.Overlay
+        forceMount
+        // The alert overlay takes no presses, but on Android it covers the
+        // window from the portal host: while closing it must let the screen
+        // underneath take touches.
         style={StyleSheet.flatten([
           StyleSheet.absoluteFill,
-          { backgroundColor: theme.colors.overlay },
           Platform.OS === "web" && { zIndex: 52 },
+          !open && { pointerEvents: "none" as const },
         ])}
       >
-        <AnimatedView type="fade" enterDuration={200} style={StyleSheet.absoluteFill}>
+        <MotionView style={[StyleSheet.absoluteFill, backdropStyle]} onTransitionEnd={onTransitionEnd}>
           <DialogKeyboardAvoidance>
             <View style={[overlayStyles.centeredContainer, safeAreaPadding]} {...dismissBoundaryProps}>
-              <AnimatedView type="scale" enterDuration={250} style={overlayStyles.sizer}>
+              <MotionView style={[overlayStyles.sizer, cardStyle]}>
                 <TextColorContext.Provider value={textColor}>
                   <TextClassContext.Provider value="">
                     <AlertDialogPrimitive.Content
+                      forceMount
                       style={StyleSheet.flatten([
                         {
                           backgroundColor: theme.colors.popover,
@@ -456,10 +523,10 @@ function AlertDialogContent({
                     </AlertDialogPrimitive.Content>
                   </TextClassContext.Provider>
                 </TextColorContext.Provider>
-              </AnimatedView>
+              </MotionView>
             </View>
           </DialogKeyboardAvoidance>
-        </AnimatedView>
+        </MotionView>
       </AlertDialogPrimitive.Overlay>
     </DialogPresentation>
   );

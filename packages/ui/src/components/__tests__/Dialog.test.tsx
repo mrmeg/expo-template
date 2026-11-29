@@ -19,15 +19,16 @@
  *
  * Jest has no native tree, so these tests lock the React structure: which
  * presenter each platform renders, that a field inside `DialogContent` is
- * reachable and reports focus, and that the platform close request reaches the
- * root's `onOpenChange`.
+ * reachable and reports focus, that the platform close request reaches the
+ * root's `onOpenChange`, and that a closed dialog stays mounted (the iOS
+ * `Modal` included) until its backdrop's fade reports the transition's end.
  */
 
 import React from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { PortalHost } from "@rn-primitives/portal";
 import {
@@ -316,6 +317,62 @@ describe.each([
     expect(screen.queryByTestId("rn-modal")).toBeNull();
     expect(screen.getByText("Delete project?")).toBeTruthy();
     expect(screen.getByText(`avoided:${avoided}`)).toBeTruthy();
+  });
+});
+
+describe("exit", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  function tree(kind: "dialog" | "alert", open: boolean) {
+    return (
+      <View>
+        {kind === "dialog" ? (
+          <Dialog open={open} onOpenChange={jest.fn()}>
+            <DialogContent>
+              <DialogTitle>Leaving</DialogTitle>
+            </DialogContent>
+          </Dialog>
+        ) : (
+          <AlertDialog open={open} onOpenChange={jest.fn()}>
+            <AlertDialogContent>
+              <AlertDialogTitle>Leaving</AlertDialogTitle>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+        <PortalHost />
+      </View>
+    );
+  }
+
+  it.each([
+    ["ios", "dialog"],
+    ["ios", "alert"],
+    ["android", "dialog"],
+    ["android", "alert"],
+  ] as const)("%s %s stays mounted after closing until the backdrop's fade ends", async (os, kind) => {
+    Platform.OS = os;
+    const { rerender } = await render(tree(kind, true));
+
+    await rerender(tree(kind, false));
+
+    // Closed, but still on screen while it animates out (on iOS the Modal stays
+    // presented), and the overlay takes no touches meanwhile.
+    expect(screen.getByText("Leaving")).toBeTruthy();
+    expect(screen.queryAllByTestId("rn-modal")).toHaveLength(os === "ios" ? 1 : 0);
+    const fading = screen.root!.queryAll((node) => typeof node.props.onCSSTransitionEnd === "function");
+    expect(fading).toHaveLength(1);
+    expect(fading[0].parent).toHaveStyle({ pointerEvents: "none" });
+
+    await act(() => fading[0].props.onCSSTransitionEnd());
+
+    expect(screen.queryByText("Leaving")).toBeNull();
+    expect(screen.queryByTestId("rn-modal")).toBeNull();
   });
 });
 

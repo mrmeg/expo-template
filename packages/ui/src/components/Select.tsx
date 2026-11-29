@@ -1,14 +1,24 @@
 import * as React from "react";
-import { Animated, Platform, StyleSheet, type TextStyle, View } from "react-native";
+import {
+  Animated,
+  type GestureResponderEvent,
+  Platform,
+  StyleSheet,
+  type TextStyle,
+  View,
+} from "react-native";
 import { Icon } from "./Icon";
-import { AnimatedView } from "./AnimatedView";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { shapeRadius, useShape } from "../hooks/useShape";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
+import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
+import { usePresence } from "../hooks/usePresence";
+import { useReducedMotion } from "../hooks/useReduceMotion";
+import { MotionView, type MotionStyle } from "../lib/MotionView";
 import * as SelectPrimitive from "./overlayPrimitives/select";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -163,6 +173,14 @@ function SelectValue({
  * SelectContent Component
  * Dropdown overlay following the DropdownMenu.Content pattern
  * Uses portal + FullWindowOverlay on iOS, React.Fragment on other platforms
+ *
+ * Fades in, and the card scales from 0.98. On native it also fades out: the
+ * portal, overlay and content are force-mounted and rendered while
+ * `usePresence` keeps them, and the fading layer's own transition-end
+ * unmounts them. Web leaves at once: Radix Select has no `forceMount` (the
+ * primitive's web parts drop it) and moves closed content into a detached
+ * fragment, where the selected item's text still portals into the trigger's
+ * value. Web therefore keeps the portal rendered while closed, as before.
  */
 type SelectContentProps = SelectPrimitive.ContentProps & {
   portalHost?: string;
@@ -174,33 +192,70 @@ function SelectContent({
   sideOffset = 4,
   portalHost,
   style: styleOverride,
+  children,
   ...props
 }: SelectContentProps) {
   const { theme, getShadowStyle } = useTheme();
-  const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
   const insets = useSafeAreaInsets();
+  const { open, onOpenChange } = SelectPrimitive.useRootContext();
+  const reduceMotion = useReducedMotion();
+  const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  const isWeb = Platform.OS === "web";
+
+  if (!mounted && !isWeb) {
+    return null;
+  }
+
+  const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
+  // Enter over `normal`, exit over `fast`; `transitionProperty` is declared for
+  // the views' whole life (Reanimated ignores one first declared with the
+  // value change), and reduce motion drops the duration.
+  const transition: MotionStyle = reduceMotion
+    ? {}
+    : {
+      transitionDuration: shown ? `${durations.normal}ms` : `${durations.fast}ms`,
+      transitionTimingFunction: shown ? easings.enter : easings.exit,
+    };
+  const layerMotion: MotionStyle = { opacity: shown ? 1 : 0, transitionProperty: "opacity", ...transition };
+  const cardMotion: MotionStyle = {
+    transform: [{ scale: shown ? 1 : 0.98 }],
+    transitionProperty: "transform",
+    ...transition,
+  };
+  // As in DropdownMenu.tsx: the primitive Content renders through `asChild`
+  // onto a `MotionView`, so the card itself scales; the primitive's native
+  // Content already claims touches, and that carries over. A caller's own
+  // `asChild` child is the card instead, unscaled.
+  const scalesCard = !props.asChild;
 
   return (
-    <SelectPrimitive.Portal hostName={portalHost}>
+    <SelectPrimitive.Portal forceMount hostName={portalHost}>
       <FullWindowOverlay>
         <SelectPrimitive.Overlay
-          style={Platform.select({
-            native: StyleSheet.absoluteFill,
-            default: undefined,
-          })}
+          forceMount
+          // Native: see `useNativeClose`. While closing the overlay takes no
+          // touches, so the screen underneath (behind `FullWindowOverlay` on
+          // iOS) takes them instead.
+          {...(isWeb ? null : { closeOnPress: false, onPress: () => onOpenChange(false) })}
+          style={isWeb ? undefined : [StyleSheet.absoluteFill, !open && styles.inert]}
         >
           {/* Fills the overlay so Android hit-tests the absolute Content; see Popover.tsx. */}
-          <AnimatedView type="fade" style={[StyleSheet.absoluteFill, styles.passThrough]}>
+          <MotionView
+            style={[StyleSheet.absoluteFill, open ? styles.passThrough : styles.inert, layerMotion]}
+            onTransitionEnd={onTransitionEnd}
+          >
             <TextColorContext.Provider value={theme.colors.popoverForeground}>
               <TextClassContext.Provider value="">
                 <TextSelectabilityContext.Provider value={false}>
                   <SelectPrimitive.Content
+                    forceMount
                     side={side}
                     align={align}
                     sideOffset={sideOffset}
                     insets={insets}
                     avoidCollisions={true}
                     {...props}
+                    {...(scalesCard ? { asChild: true } : null)}
                     style={{
                       backgroundColor: theme.colors.popover,
                       borderWidth: 1,
@@ -210,7 +265,7 @@ function SelectContent({
                       minWidth: 128,
                       overflow: "hidden",
                       ...shadowStyle,
-                      ...(Platform.OS === "web" && {
+                      ...(isWeb && {
                         zIndex: 50,
                         cursor: "default" as any,
                         userSelect: "none" as any,
@@ -219,15 +274,39 @@ function SelectContent({
                         ? StyleSheet.flatten(styleOverride)
                         : {}),
                     }}
-                  />
+                  >
+                    {scalesCard ? <MotionView style={cardMotion}>{children}</MotionView> : children}
+                  </SelectPrimitive.Content>
                 </TextSelectabilityContext.Provider>
               </TextClassContext.Provider>
             </TextColorContext.Provider>
-          </AnimatedView>
+          </MotionView>
         </SelectPrimitive.Overlay>
       </FullWindowOverlay>
     </SelectPrimitive.Portal>
   );
+}
+
+/**
+ * Native: an item closes the select through `onOpenChange` alone. The
+ * primitive's own `closeOnPress` clears the trigger position and content
+ * layout first, and its Portal renders nothing without a trigger position, so
+ * the list vanished instead of animating out. The position stays until the
+ * next open measures the trigger again; the Content's unmount clears the
+ * layout. Web closes through Radix, unchanged.
+ */
+function useNativeClose(closeOnPress: boolean | undefined, onPress: SelectPrimitive.ItemProps["onPress"]) {
+  const { onOpenChange } = SelectPrimitive.useRootContext();
+  if (Platform.OS === "web") {
+    return { closeOnPress, onPress };
+  }
+  return {
+    closeOnPress: false,
+    onPress: (event: GestureResponderEvent) => {
+      if (closeOnPress !== false) onOpenChange(false);
+      onPress?.(event);
+    },
+  };
 }
 
 /**
@@ -240,9 +319,12 @@ type SelectItemProps = SelectPrimitive.ItemProps;
 function SelectItem({
   children,
   style: styleOverride,
+  closeOnPress,
+  onPress,
   ...props
 }: SelectItemProps) {
   const { theme } = useTheme();
+  const close = useNativeClose(closeOnPress, onPress);
   // Render custom element/array children when provided; otherwise fall back to
   // the default ItemText driven by the required `label` prop. Discriminating on
   // "is this a renderable node?" keeps the API explicit without switching on the
@@ -264,6 +346,7 @@ function SelectItem({
       <Animated.View style={scaleStyle}>
       <SelectPrimitive.Item
         {...props}
+        {...close}
         {...itemPressHandlers}
         style={{
           ...styles.item,
@@ -400,6 +483,8 @@ const styles = /*#__PURE__*/ StyleSheet.create({
   // Overlay layer: covers the screen without swallowing touches (style, not the
   // deprecated `pointerEvents` prop).
   passThrough: { pointerEvents: "box-none" },
+  // A list animating out takes no touches, so the screen underneath does.
+  inert: { pointerEvents: "none" },
   trigger: {
     flexDirection: "row",
     justifyContent: "space-between",

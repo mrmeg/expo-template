@@ -20,4 +20,5 @@ export const Sub: typeof Primitive.Sub = lazyPart("dropdownMenu", "Sub");
 export const SubContent: typeof Primitive.SubContent = lazyPart("dropdownMenu", "SubContent");
 export const SubTrigger: typeof Primitive.SubTrigger = lazyPart("dropdownMenu", "SubTrigger");
 export const Trigger: typeof Primitive.Trigger = lazyPart("dropdownMenu", "Trigger");
+export const useRootContext: typeof Primitive.useRootContext = lazyHook("dropdownMenu", "useRootContext");
 export const useSubContext: typeof Primitive.useSubContext = lazyHook("dropdownMenu", "useSubContext");

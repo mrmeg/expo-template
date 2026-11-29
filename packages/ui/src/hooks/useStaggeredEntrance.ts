@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Animated, Easing } from "react-native";
+import { useHydrated } from "./useHydrated";
 import { useReducedMotion } from "./useReduceMotion";
 import { durations } from "../constants/motion";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
@@ -42,6 +43,11 @@ interface StaggeredEntranceOptions {
  * Returns an animated style to apply to an Animated.View.
  * Respects reduced motion preferences.
  *
+ * A view first rendered on the server or in the hydration pass starts and
+ * stays at its final state, so server markup is never shipped hidden and
+ * nothing animates while the page hydrates. Views that mount after
+ * hydration, and every native view, animate in.
+ *
  * @example
  * ```tsx
  * // Single entrance
@@ -65,9 +71,17 @@ export function useStaggeredEntrance(options: StaggeredEntranceOptions = {}) {
   } = options;
 
   const reduceMotion = useReducedMotion();
-  const opacity = useAnimatedValue(reduceMotion ? 1 : 0);
+  // Whether the tree was live when this view first rendered, read once: false
+  // on the server and through the hydration pass, true for a view mounted
+  // after hydration and always true on native, which never hydrates. A view
+  // that was in the server markup keeps `false` after hydration finishes.
+  const hydrated = useHydrated();
+  const [mountedLive] = useState(hydrated);
+  const settled = reduceMotion || !mountedLive;
+
+  const opacity = useAnimatedValue(settled ? 1 : 0);
   const translateY = useAnimatedValue(
-    reduceMotion
+    settled
       ? 0
       : type === "fadeSlideUp"
         ? slideDistance
@@ -76,11 +90,11 @@ export function useStaggeredEntrance(options: StaggeredEntranceOptions = {}) {
           : 0
   );
   const scale = useAnimatedValue(
-    reduceMotion ? 1 : type === "scale" ? initialScale : 1
+    settled ? 1 : type === "scale" ? initialScale : 1
   );
 
   useEffect(() => {
-    if (reduceMotion) {
+    if (settled) {
       opacity.setValue(1);
       translateY.setValue(0);
       scale.setValue(1);
@@ -136,7 +150,7 @@ export function useStaggeredEntrance(options: StaggeredEntranceOptions = {}) {
 
     animation.start();
     return () => animation.stop();
-  }, [delay, duration, initialScale, opacity, reduceMotion, scale, slideDistance, translateY, type]);
+  }, [delay, duration, initialScale, opacity, scale, settled, slideDistance, translateY, type]);
 
   const animatedStyle = useMemo(() => {
     if (type === "fade") {

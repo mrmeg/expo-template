@@ -1,15 +1,15 @@
 /**
- * PopoverContent surface, placement and scroll body.
+ * PopoverContent surface, placement, scroll body and exit.
  *
  * The primitive is mocked inline (as in overlayContentBounds.test.tsx), with a
- * Content that forwards every prop and a root context whose measured trigger
- * frame and content layout each test sets, standing in for what the real
- * primitive reports once the trigger is pressed.
+ * Content and Overlay that forward every prop and a root context whose open
+ * state, measured trigger frame and content layout each test sets, standing in
+ * for what the real primitive reports once the trigger is pressed.
  */
 
 import React from "react";
 import { Dimensions, Platform, StyleSheet, Text } from "react-native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import {
   Popover,
   PopoverContent,
@@ -37,9 +37,10 @@ jest.mock("react-native-safe-area-context", () => ({
 
 let mockRootContext: {
   open: boolean;
+  onOpenChange: (open: boolean) => void;
   triggerPosition: { pageX: number; pageY: number; width: number; height: number } | null;
   contentLayout: { x: number; y: number; width: number; height: number } | null;
-} = { open: true, triggerPosition: null, contentLayout: null };
+} = { open: true, onOpenChange: () => {}, triggerPosition: null, contentLayout: null };
 
 jest.mock("@rn-primitives/popover", () => {
   const ReactLib = require("react");
@@ -52,8 +53,8 @@ jest.mock("@rn-primitives/popover", () => {
     Root: ({ children, ...props }: any) => <View {...props}>{children}</View>,
     Trigger,
     Portal: ({ children }: any) => <>{children}</>,
-    Overlay: ({ children, style }: any) => (
-      <View testID="overlay" style={style}>
+    Overlay: ({ children, ...props }: any) => (
+      <View testID="overlay" {...props}>
         {children}
       </View>
     ),
@@ -76,7 +77,7 @@ function renderContent(props: Partial<React.ComponentProps<typeof PopoverContent
 }
 
 beforeEach(() => {
-  mockRootContext = { open: true, triggerPosition: null, contentLayout: null };
+  mockRootContext = { open: true, onOpenChange: jest.fn(), triggerPosition: null, contentLayout: null };
 });
 
 describe("PopoverContent surface", () => {
@@ -118,7 +119,7 @@ describe("PopoverContent on native", () => {
     const screenHeight = Dimensions.get("screen").height;
     const trigger = { pageX: 0, pageY: screenHeight - 200, width: 100, height: 40 };
     mockRootContext = {
-      open: true,
+      ...mockRootContext,
       triggerPosition: trigger,
       contentLayout: { x: 0, y: 0, width: 300, height: 150 },
     };
@@ -146,7 +147,7 @@ describe("PopoverContent on native", () => {
   it("with scrollable={false} renders no ScrollView and caps without holding the frame", async () => {
     const screenHeight = Dimensions.get("screen").height;
     const trigger = { pageX: 0, pageY: 100, width: 100, height: 40 };
-    mockRootContext = { open: true, triggerPosition: trigger, contentLayout: null };
+    mockRootContext = { ...mockRootContext, triggerPosition: trigger, contentLayout: null };
 
     await renderContent({ scrollable: false });
 
@@ -154,6 +155,47 @@ describe("PopoverContent on native", () => {
     const style = flat(screen.getByTestId("content").props.style);
     expect(style.maxHeight).toBe(screenHeight - SAFE_AREA.bottom - (100 + 40 + 4));
     expect(style).not.toHaveProperty("opacity");
+  });
+});
+
+describe("PopoverContent exit", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("closes from the overlay through onOpenChange and stays mounted until the fade ends", async () => {
+    const { rerender } = await renderContent();
+
+    // Native: the primitive's own close would clear the trigger position its
+    // Portal needs, so the kit turns it off and closes through the root.
+    const overlay = screen.getByTestId("overlay");
+    expect(overlay.props.closeOnPress).toBe(false);
+    overlay.props.onPress();
+    expect(mockRootContext.onOpenChange).toHaveBeenCalledWith(false);
+
+    mockRootContext = { ...mockRootContext, open: false };
+    await rerender(
+      <Popover>
+        <PopoverContent testID="content">
+          <Text>Row</Text>
+        </PopoverContent>
+      </Popover>,
+    );
+
+    // Closed, but still on screen while it animates out, and taking no touches.
+    expect(screen.getByText("Row")).toBeTruthy();
+    expect(screen.getByTestId("overlay")).toHaveStyle({ pointerEvents: "none" });
+
+    const fading = screen.root!.queryAll((node) => typeof node.props.onCSSTransitionEnd === "function");
+    expect(fading).toHaveLength(1);
+    await act(() => fading[0].props.onCSSTransitionEnd());
+
+    expect(screen.queryByText("Row")).toBeNull();
+    expect(screen.queryByTestId("overlay")).toBeNull();
   });
 });
 

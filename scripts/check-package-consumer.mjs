@@ -1234,6 +1234,9 @@ const PACKAGES = {
       { entrypoint: "@mrmeg/expo-ui/constants/colors", key: "./constants/*", wildcardReplacement: "colors" },
       { entrypoint: "@mrmeg/expo-ui/hooks", key: "./hooks", wildcardReplacement: "" },
       { entrypoint: "@mrmeg/expo-ui/hooks/useTheme", key: "./hooks/*", wildcardReplacement: "useTheme" },
+      // Platform-split: its `react-native` target is the Reanimated file, which
+      // an exact `./hooks/*` target would never reach on native.
+      { entrypoint: "@mrmeg/expo-ui/hooks/useCollapse", key: "./hooks/useCollapse", wildcardReplacement: "" },
       { entrypoint: "@mrmeg/expo-ui/state", key: "./state", wildcardReplacement: "" },
       { entrypoint: "@mrmeg/expo-ui/state/globalUIStore", key: "./state/*", wildcardReplacement: "globalUIStore" },
       { entrypoint: "@mrmeg/expo-ui/lib", key: "./lib", wildcardReplacement: "" },

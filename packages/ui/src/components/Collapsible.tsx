@@ -5,7 +5,27 @@ import { spacing } from "../constants/spacing";
 import { useTheme } from "../hooks/useTheme";
 import { useScalePress } from "../hooks/useScalePress";
 import { useFocusVisible } from "../hooks/useFocusVisible";
+import { useReducedMotion } from "../hooks/useReduceMotion";
+import { useCollapse } from "../hooks/useCollapse";
+import { durations } from "../constants/motion";
+import { MotionView } from "../lib/MotionView";
 import * as CollapsiblePrimitive from "@rn-primitives/collapsible";
+
+/**
+ * The root's open state, for `CollapsibleContent`. `@rn-primitives/collapsible`
+ * keeps its own context private, so the kit's root owns the state (controlled
+ * through `open`, or uncontrolled from `defaultOpen`), hands the primitive a
+ * controlled `open`, and shares it here.
+ */
+const CollapsibleOpenContext = React.createContext<boolean | null>(null);
+
+function useCollapsibleOpen(): boolean {
+  const open = React.useContext(CollapsibleOpenContext);
+  if (open === null) {
+    throw new Error("CollapsibleContent must be rendered inside the kit's Collapsible");
+  }
+  return open;
+}
 
 /**
  * Collapsible Component (Root)
@@ -27,11 +47,35 @@ import * as CollapsiblePrimitive from "@rn-primitives/collapsible";
  */
 type CollapsibleProps = CollapsiblePrimitive.RootProps;
 
-function Collapsible({ children, ...props }: CollapsibleProps) {
+function Collapsible({
+  children,
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
+  ...props
+}: CollapsibleProps) {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : uncontrolledOpen;
+  const handleOpenChange = React.useCallback(
+    (next: boolean) => {
+      if (!controlled) setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    },
+    [controlled, onOpenChange],
+  );
+
   return (
-    <CollapsiblePrimitive.Root {...props} asChild={Platform.OS !== "web"}>
-      <View>{children}</View>
-    </CollapsiblePrimitive.Root>
+    <CollapsibleOpenContext.Provider value={open}>
+      <CollapsiblePrimitive.Root
+        {...props}
+        open={open}
+        onOpenChange={handleOpenChange}
+        asChild={Platform.OS !== "web"}
+      >
+        <View>{children}</View>
+      </CollapsiblePrimitive.Root>
+    </CollapsibleOpenContext.Provider>
   );
 }
 
@@ -102,8 +146,10 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
 
 /**
  * CollapsibleContent Component
- * The content that expands and collapses
- * Includes exit animation on native platforms
+ * The content that expands and collapses. Its height animates open and
+ * closed: a CSS transition on web, Reanimated shared values on the UI thread
+ * on native (`useCollapse` and `useCollapse.native`). Closed content unmounts
+ * once the close has run, unless `forceMount` keeps it.
  *
  * Usage:
  * ```tsx
@@ -114,10 +160,11 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
  * </CollapsibleContent>
  * ```
  */
-type CollapsibleContentProps = CollapsiblePrimitive.ContentProps & {
+type CollapsibleContentProps = Omit<CollapsiblePrimitive.ContentProps, "forceMount"> & {
   /**
-   * Whether to force remove the content from the tree when closed
-   * Default: false (content remains in tree but hidden)
+   * Keep the content mounted while closed: clipped to height 0 and hidden
+   * from assistive tech, instead of unmounted once the close has run.
+   * Default: false.
    */
   forceMount?: boolean;
 };
@@ -128,22 +175,37 @@ function CollapsibleContent({
   children,
   ...props
 }: CollapsibleContentProps) {
+  const open = useCollapsibleOpen();
+  const reduceMotion = useReducedMotion();
+  const collapse = useCollapse(open, reduceMotion ? 0 : durations.normal, {
+    keepMounted: !!forceMount,
+  });
+
+  if (!collapse.mounted) {
+    return null;
+  }
+
   return (
     <TextClassContext.Provider value="">
-      <CollapsiblePrimitive.Content
-        {...props}
-        forceMount={forceMount}
-      >
-        <View
-          style={{
-            overflow: "hidden",
-            ...(styleOverride && typeof styleOverride !== "function"
-              ? StyleSheet.flatten(styleOverride)
-              : {}),
-          }}
+      {/* Always force-mounted: `useCollapse` decides when the content goes. */}
+      <CollapsiblePrimitive.Content {...props} forceMount>
+        <MotionView
+          aria-hidden={!open}
+          style={collapse.clipStyle}
+          onTransitionEnd={collapse.onClipTransitionEnd}
         >
-          {children}
-        </View>
+          <View
+            onLayout={collapse.onContentLayout}
+            style={[
+              collapse.contentStyle,
+              styleOverride && typeof styleOverride !== "function"
+                ? StyleSheet.flatten(styleOverride)
+                : null,
+            ]}
+          >
+            {children}
+          </View>
+        </MotionView>
       </CollapsiblePrimitive.Content>
     </TextClassContext.Provider>
   );
