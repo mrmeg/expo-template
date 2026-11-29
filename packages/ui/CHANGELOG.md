@@ -30,8 +30,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`usePresence(present, exitMs)`** (`@mrmeg/expo-ui/hooks`) returns
   `{ mounted, shown, onTransitionEnd }`: style on `shown`, render while
   `mounted`. It unmounts on the view's own transition end, or `exitMs + 100`
-  ms after `present` turns false when no end event arrives; `exitMs <= 0`
-  unmounts at once. A subtree present on the first render starts shown, so
+  ms after `present` turns false when no end event arrives; `exitMs <= 0`, or
+  a close before the subtree was shown, unmounts at once. A subtree present on
+  the first render starts shown, so
   server markup is in its final state.
 - **`useCollapse(open, ms, { keepMounted })`** (`@mrmeg/expo-ui/hooks`, and
   `@mrmeg/expo-ui/hooks/useCollapse`, whose `react-native` export condition

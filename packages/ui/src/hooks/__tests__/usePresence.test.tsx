@@ -112,6 +112,32 @@ describe("usePresence", () => {
     expect(result.current.shown).toBe(false);
   });
 
+  it("unmounts at once when closed before it was ever shown, and reopens cleanly", async () => {
+    const { result, rerender } = await renderPresence(false);
+
+    // Closed inside the two enter frames: nothing was shown, so there is no
+    // transition to wait for and no transition-end will ever arrive.
+    await rerender({ present: true, exitMs: EXIT_MS });
+    expect(result.current.shown).toBe(false);
+    await rerender({ present: false, exitMs: EXIT_MS });
+    expect(result.current.mounted).toBe(false);
+    expect(result.current.shown).toBe(false);
+
+    // No late enter frame shows it, and the fallback has nothing to do.
+    await act(async () => {
+      jest.advanceTimersByTime(EXIT_MS + 200);
+    });
+    expect(result.current.mounted).toBe(false);
+    expect(result.current.shown).toBe(false);
+
+    // The next open mounts hidden and shows after its frames.
+    await rerender({ present: true, exitMs: EXIT_MS });
+    expect(result.current.mounted).toBe(true);
+    expect(result.current.shown).toBe(false);
+    await advanceFrames();
+    expect(result.current.shown).toBe(true);
+  });
+
   it("reopening during an exit cancels the unmount", async () => {
     const { result, rerender } = await renderPresence(true);
 

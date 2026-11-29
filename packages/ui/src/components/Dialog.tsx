@@ -287,8 +287,13 @@ function DialogContent({
         // Pressable; Radix dismissal then works. Native keeps the Pressable,
         // which is what implements closeOnPress there.
         asChild={Platform.OS === "web"}
-        // While closing, the force-mounted native overlay would read a press
-        // as "toggle" and reopen the dialog (`onOpenChange(!open)`).
+        // The native overlay's own `closeOnPress` toggles (`onOpenChange(!open)`),
+        // and it stays mounted while the dialog fades out: a second quick tap
+        // reopened the dialog when it landed before the `pointerEvents` style
+        // below reached the UI thread. A press here can only ever close.
+        {...(Platform.OS === "web"
+          ? null
+          : { closeOnPress: false, onPress: () => onOpenChange(false) })}
         style={StyleSheet.flatten([
           StyleSheet.absoluteFill,
           Platform.OS === "web" && { zIndex: 50 },

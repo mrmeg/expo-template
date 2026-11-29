@@ -8,13 +8,14 @@
  * the trigger (or its `asChild` child) must still win.
  *
  * Also that the menu and a sub-menu animate out: each stays mounted after it
- * closes until its fading view reports the transition's end.
+ * closes until its fading view reports the transition's end, and that on web
+ * the exiting menu ignores outside presses, so its trigger can reopen it.
  */
 
 import React from "react";
-import { Text } from "react-native";
+import { Platform, Text } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { useSubContext } from "@rn-primitives/dropdown-menu";
+import { useRootContext, useSubContext } from "@rn-primitives/dropdown-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -162,6 +163,71 @@ describe("DropdownMenu exit", () => {
 
     expect(screen.queryByText("Rename")).toBeNull();
     expect(screen.queryByTestId("content")).toBeNull();
+  });
+
+  describe("web outside presses", () => {
+    const realOS = Platform.OS;
+
+    beforeEach(() => {
+      // The kit picks iOS's FullWindowOverlay at module load (Jest runs as
+      // iOS); rendered with `Platform.OS` switched to web, it warns.
+      jest.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      Platform.OS = realOS;
+      jest.restoreAllMocks();
+    });
+
+    function outsidePress() {
+      return { preventDefault: jest.fn() };
+    }
+
+    it("does not dismiss a menu that is exiting, so its trigger can reopen it", async () => {
+      Platform.OS = "web";
+      const callerHandler = jest.fn();
+      let setOpen: (open: boolean) => void = () => {};
+      function RootCloser() {
+        setOpen = useRootContext().onOpenChange;
+        return null;
+      }
+
+      await render(
+        <DropdownMenu>
+          <RootCloser />
+          <DropdownMenuContent testID="content" onPointerDownOutside={callerHandler}>
+            <Text>Rename</Text>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      );
+
+      // Open and shown: an outside press dismisses as usual.
+      const whileOpen = outsidePress();
+      screen.getByTestId("content").props.onPointerDownOutside(whileOpen);
+      expect(callerHandler).toHaveBeenCalledWith(whileOpen);
+      expect(whileOpen.preventDefault).not.toHaveBeenCalled();
+
+      // Closed and still fading out: the press that reaches the trigger (which
+      // toggles the menu open) is also "outside" the content, and must not
+      // dismiss it again.
+      await act(() => setOpen(false));
+      const whileExiting = outsidePress();
+      screen.getByTestId("content").props.onPointerDownOutside(whileExiting);
+      expect(callerHandler).toHaveBeenCalledWith(whileExiting);
+      expect(whileExiting.preventDefault).toHaveBeenCalled();
+    });
+
+    it("leaves native content without an outside-press handler", async () => {
+      await render(
+        <DropdownMenu>
+          <DropdownMenuContent testID="content">
+            <Text>Rename</Text>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      );
+
+      expect(screen.getByTestId("content").props.onPointerDownOutside).toBeUndefined();
+    });
   });
 
   it("keeps a closed sub-menu mounted until its own fade ends", async () => {

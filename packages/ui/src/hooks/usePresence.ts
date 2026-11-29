@@ -51,7 +51,8 @@ interface PresenceState {
  * the platform has laid out the start state before the target replaces it.
  *
  * `exitMs <= 0` (reduce motion) unmounts in the same render `present` turns
- * false.
+ * false, and so does a close before the subtree was shown (within its two
+ * enter frames).
  */
 export function usePresence(present: boolean, exitMs: number): Presence {
   const [state, setState] = useState<PresenceState>(() => ({
@@ -61,12 +62,14 @@ export function usePresence(present: boolean, exitMs: number): Presence {
   }));
 
   // `present` changed: adjust while rendering, so the first commit after the
-  // change already carries the start state (hidden) or the exit target.
+  // change already carries the start state (hidden) or the exit target. A
+  // close before the enter frames have shown it has nothing to animate out
+  // (no transition runs, so no end event comes), so it unmounts at once.
   if (state.present !== present) {
     setState(
       present
         ? { present, mounted: true, shown: false }
-        : { present, mounted: exitMs > 0 && state.mounted, shown: false },
+        : { present, mounted: exitMs > 0 && state.mounted && state.shown, shown: false },
     );
   }
 

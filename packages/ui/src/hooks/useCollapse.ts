@@ -16,9 +16,11 @@ const MEASURE_FALLBACK_MS = 100;
  * - `closed`: nothing rendered (or, kept mounted, clipped to height 0).
  * - `measuring`: mounted at height 0 until the content reports its layout.
  * - `opening`: height is the measured value; the transition runs.
- * - `open`: at rest. Same height, transition duration 0.
- * - `waiting`: two frames with nothing changed but the duration, so a close
- *   starts in step with the open it is swapping with.
+ * - `open`: at rest. No height (web) and the content in flow, transition
+ *   duration 0.
+ * - `waiting`: two frames at the measured height with nothing else changed
+ *   but the duration, so a close starts in step with the open it is swapping
+ *   with.
  * - `closing`: height 0; the transition runs.
  */
 type Stage = "closed" | "measuring" | "opening" | "open" | "waiting" | "closing";
@@ -67,24 +69,26 @@ function nextStage(from: Stage, open: boolean, ms: number, keptOnScreen: boolean
  * Reanimated shared values instead (staging a transition from JS raced the UI
  * thread on phones). What three rounds on devices settled:
  *
- * - The content is absolutely positioned inside the clip and measured there.
- *   In flow, Yoga caps a child's measured height at its parent's (CSS does
- *   not), so the content of a 0-tall clip measured as its padding only.
+ * - While the clip moves, the content is absolutely positioned inside it and
+ *   measured there. In flow, Yoga caps a child's measured height at its
+ *   parent's (CSS does not), so the content of a 0-tall clip measured as its
+ *   padding only.
  * - `transitionProperty` is declared for the clip's whole life. Reanimated
  *   ignores a transition whose property is first declared in the same update
  *   as the value change (a browser honours it), and on Android adding it
- *   together with a first numeric height flashed the closed layout. Only the
- *   duration changes between rest and motion, which both engines honour in
- *   the same update as the value.
- * - At rest the duration is 0, so content that reflows (a web font arriving, a
- *   window resize) resizes the clip at once instead of being clipped while a
- *   200 ms transition catches up.
+ *   together with a first numeric height flashed the closed layout. Between
+ *   rest and motion only the duration changes alongside the height, which
+ *   both engines honour in the same update as the value.
+ * - At rest the clip has no height and the content is in flow, so content
+ *   that reflows (a web font arriving, a window resize) resizes the clip in
+ *   the same frame. Entering rest runs no transition (duration 0), and
+ *   leaving it neither: `auto` is no start value to transition from.
  * - Stages advance on platform events (the content's layout, the clip's
  *   transition end), with timers only as fallbacks. A timer started at render
  *   time races the UI thread: exits were cut short on Android and web.
- * - An item that is open on the first render is in normal flow until its
- *   first measurement, so server markup is whole and nothing animates at
- *   mount.
+ * - An item that is open on the first render is at rest, so server markup is
+ *   whole, and neither hydration nor its first measurement changes the clip
+ *   or animates anything.
  *
  * A change of `open` or `ms` moves the stage while rendering, so the first
  * commit after it already carries the new stage. Late events go through
@@ -142,14 +146,21 @@ export function useCollapse(open: boolean, ms: number, options: CollapseOptions 
     );
   }, []);
 
+  // At rest open, the clip has no height and the content is in flow, so the
+  // browser sizes it: the measurement is `offsetHeight`, whole pixels, and
+  // pinning it clipped or padded fractional content by up to half a pixel,
+  // and changed the clip of server-rendered content after hydration. Only
+  // motion uses the measured number: `waiting` holds it (an `auto` start
+  // does not transition) so `closing` has a height to leave.
   const height =
     stage === "closed" || stage === "measuring" || stage === "closing"
       ? 0
       : stage === "opening"
         ? (measured ?? 0)
-        : (measured ?? undefined);
-  // In flow only while open and not yet measured (first render of an open item).
-  const inFlow = measured == null && (stage === "open" || stage === "waiting");
+        : stage === "waiting"
+          ? (measured ?? undefined)
+          : undefined;
+  const inFlow = stage === "open" || (stage === "waiting" && measured == null);
 
   return {
     mounted: keepMounted || stage !== "closed",

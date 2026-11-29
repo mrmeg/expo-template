@@ -245,6 +245,7 @@ function DropdownMenuContent({
   portalHost,
   style: styleOverride,
   children,
+  onPointerDownOutside,
   ...props
 }: DropdownMenuContentProps) {
   const { theme, getShadowStyle } = useTheme();
@@ -257,6 +258,20 @@ function DropdownMenuContent({
   }
 
   const isWeb = Platform.OS === "web";
+  // Web: the trigger's pointerdown toggles the menu open, and the same
+  // pointerdown reaches the still-mounted content's dismissable layer as an
+  // outside press, which closed it again, so the trigger could not reopen a
+  // menu that was fading out. Until the menu is shown again (exiting, or in
+  // its enter frames) an outside press does not dismiss it. Focus outside
+  // never dismisses: the modal menu already prevents it.
+  const outsidePress = isWeb
+    ? {
+      onPointerDownOutside: (event: Parameters<NonNullable<typeof onPointerDownOutside>>[0]) => {
+        onPointerDownOutside?.(event);
+        if (!shown) event.preventDefault();
+      },
+    }
+    : { onPointerDownOutside };
   const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
   const layerMotion: MotionStyle = { opacity: shown ? 1 : 0, transitionProperty: "opacity", ...transition };
   const cardMotion: MotionStyle = {
@@ -300,6 +315,7 @@ function DropdownMenuContent({
                   insets={insets}
                   avoidCollisions={true}
                   {...props}
+                  {...outsidePress}
                   {...(scalesCard ? { asChild: true } : null)}
                   style={{
                     backgroundColor: theme.colors.popover,

@@ -68,6 +68,10 @@ it("mounts on open, stays mounted after close until the fade ends, and still rep
   await act(() => mockSetOpen(true));
   expect(screen.getByText("Copied")).toBeTruthy();
   expect(onOpenChange).toHaveBeenLastCalledWith(true);
+  // The two enter frames, so it has been shown and has a fade to run out.
+  await act(async () => {
+    jest.advanceTimersByTime(50);
+  });
 
   await act(() => mockSetOpen(false));
   expect(onOpenChange).toHaveBeenLastCalledWith(false);
