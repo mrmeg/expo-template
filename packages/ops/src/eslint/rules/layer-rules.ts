@@ -5,7 +5,8 @@
  *   and relative paths inside `core/`.
  * - `ops/client-logic-imports`: `client/logic/` imports no framework.
  * - `ops/no-server-in-client`: `client/` and non-API `app/` files make no
- *   value import from `server/` (a type-only import is fine).
+ *   value import from `server/` (a type-only import is fine), except a web
+ *   loader module, named by `loaderFiles`, which runs only on the server.
  * - `ops/no-client-in-server`: `server/` imports nothing from `client/` or
  *   from `app/` outside `app/api/`.
  * - `ops/definition-no-server-imports`: a file that calls `defineOperation`
@@ -22,6 +23,7 @@ import {
   inFolder,
   isAppServerFile,
   isAppViewFile,
+  isLoaderFile,
   isPackage,
   projectPath,
   resolveLayers,
@@ -130,7 +132,7 @@ export const clientLogicImports: Rule.RuleModule = {
 export const noServerInClient: Rule.RuleModule = {
   meta: {
     type: "problem",
-    docs: { description: "client/ and app/ (outside app/api/) make no value import from server/" },
+    docs: { description: "client/ and app/ (outside app/api/) make no value import from server/, except web loader modules" },
     schema: LAYER_OPTIONS_SCHEMA,
     messages: {
       serverValue:
@@ -141,7 +143,8 @@ export const noServerInClient: Rule.RuleModule = {
     const { layers, path } = fileContext(context);
     if (path === null) return {};
     const layer = inFolder(path, layers.folders.client) ? layers.folders.client : isAppViewFile(layers, path) ? layers.folders.app : null;
-    if (layer === null) return {};
+    // A web loader runs on the server only: it may load server code to run an operation in-process.
+    if (layer === null || isLoaderFile(layers, path)) return {};
     return importListeners(({ node, source, typeOnly }) => {
       if (typeOnly) return;
       const target = importTarget(layers, path, source);

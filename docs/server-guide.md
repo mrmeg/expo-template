@@ -18,11 +18,15 @@ Reference for replicating this template's server stack — server-rendered web o
 | CORS policy | `server/api/shared/cors.ts` |
 | Server handler tests | `server/http/__tests__/`, `server/__tests__/middleware.test.ts` |
 | Request middleware | `app/+middleware.ts` |
-| Data loaders, demo screens, pattern data | `client/features/server-alpha/loaders.ts`, `ServerAlphaDemoScreen.tsx`, `ServerAlphaExampleScreen.tsx`, `server/api/template/examples.ts` |
+| Data loaders, demo screens, pattern data | `client/features/server-alpha/loader.ts`, `ServerAlphaDemoScreen.tsx`, `ServerAlphaExampleScreen.tsx`, `server/api/template/examples.ts` |
 | Loader export-shape guardrail | `server/__tests__/loaderExportShape.test.ts` |
 | Loader-backed route / param'd route (API-fetched) | `app/(main)/(demos)/server-alpha/index.tsx`, `[example].tsx` |
 | API routes | `app/api/**/+api.ts` |
 | Shared API helpers (CORS, errors, auth) | `server/api/shared/` |
+| Database (Postgres, off without `DATABASE_URL`) | `server/db/client.ts`, `server/db/schema.ts`, `server/db/migrate.ts`, `drizzle/`, `drizzle.config.ts`, `scripts/db.ts`, `scripts/db-local.sh` |
+| Operations: definitions, handlers, runtime, route | `core/` (`core/tasks/operations.ts`), `server/tasks/`, `server/ops/` (`ops.ts`, `identity.ts`, `registry.ts`, `runtime.ts`, `http.ts`, `loader.ts`), `app/api/ops/[...op]+api.ts` |
+| Operations on the client | `client/lib/ops/` (`client.ts`, `mutations.ts`, `updateRequired.ts`), `client/logic/tasks/`, `client/features/tasks/`, `client/features/app/UpdateRequiredGate.tsx` |
+| Database suites | `test/db.ts` (harness), `server/**/__tests__/*.db.test.ts` |
 
 Route `/server-alpha` demos four patterns: `loader-overview` (a static route's loader supplies its page data), `dynamic-loader` (a param'd route fetches its API route instead of declaring a loader), `api-route` (parsing and mutations), `middleware` (request-scoped headers only).
 
@@ -113,7 +117,7 @@ Two route-level rules follow. `expo-server` answers every unmatched `GET` with `
 1. Answers `OPTIONS` itself — a CORS preflight for `/api` paths, a bare 204 elsewhere.
 2. Runs `/api` requests through the rate limiters.
 3. Serves `GET`/`HEAD` for files in `dist/client`, then the FFmpeg worker (`server/ffmpegWorker.js`, one-hour cache: its URL carries no hash). Any other `GET`/`HEAD` miss under `/_expo/static/` or `/assets/` — a stale chunk URL after a deploy — gets a bare, uncompressed `404 Not Found` with `Cache-Control: no-store` (so a CDN cannot cache a miss during a rollover), not the app's 404 page.
-4. Hands everything else to Expo Server — SSR HTML, loaders, API routes, the 404 page — and stream-compresses the response when worthwhile. Loader requests lose a `.web`/`.native` suffix first so platform-specific loader files resolve.
+4. Hands everything else to Expo Server — SSR HTML, loaders, API routes, the 404 page — and stream-compresses the response when worthwhile. Loader requests lose a `.web`/`.native` suffix first so platform-specific loader files resolve. Every request it hands over carries the client address it resolved (the one the rate limiters key on) in `X-Template-Client-Address`, after it deletes any copy the client sent (`server/http/clientAddress.ts`).
 5. Adds security headers to every response (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Request-ID`, and HSTS when `NODE_ENV=production`), the CORS policy to `/api` responses, and writes one access-log line.
 
 | Env | Default | Effect |
@@ -133,14 +137,15 @@ One policy, in `server/api/shared/cors.ts`, behind every CORS header the app sen
 | Origins | Exact match against `ALLOWED_ORIGINS` (entries normalized to `scheme://host[:port]`); unset or blank falls back to the local dev origins. No wildcard |
 | Credentials | Never — routes authenticate with `Authorization: Bearer`, not cookies, so `Access-Control-Allow-Credentials` is not sent |
 | Methods | `GET, POST, DELETE, OPTIONS`, the methods `app/api` routes export. `server/api/shared/__tests__/cors.test.ts` fails when a route exports one the list lacks |
-| Request headers | `Content-Type, Authorization` (what `client/lib/api/authenticatedFetch.ts` sends), plus `sentry-trace, baggage` (Sentry browser tracing) |
+| Request headers | `Content-Type, Authorization` (what `client/lib/api/authenticatedFetch.ts` sends), plus `sentry-trace, baggage` (Sentry browser tracing) and `Idempotency-Key, X-App-Version, X-App-Platform` (the operations client, `client/lib/ops/client.ts`) |
+| Exposed headers | `Access-Control-Expose-Headers: Idempotent-Replayed, Retry-After` on every API response to an allowed origin, so a cross-origin web client can read a replayed write (`/api/ops`) and a rate limit's wait |
 | Preflight | 204 with `Access-Control-Max-Age: 86400`; methods and headers are advertised to allowed origins only |
 | `Vary` | `Origin` on every API response, with or without an `Origin` header; merged with a route's own entries |
 | Cross-origin writes | Expo Server (58.1+, `checkOrigin`, on by default) answers 403 before the middleware, with no CORS headers, to a `POST`/`PUT`/`DELETE` from another origin that has no `Content-Type` or a form one (`multipart/form-data`, `application/x-www-form-urlencoded`, `text/plain`), allowlisted or not. Send `Content-Type: application/json` from an allowlisted web origin, even with no body. Same-origin pages, native apps, and webhooks (no `Origin`) are unaffected |
 
 ### Rate Limits
 
-- Buckets come from `server/rateLimits.js`: general 500/15 min (all `/api`), media signer 60/min (`/api/media/getUploadUrl`), strict 10/min (both billing session routes; the Stripe webhook is excluded, since it bursts retries faster and its signature check gates abuse). The limiters stack. `server/__tests__/rateLimits.test.js` fails when a listed path names no route under `app/api`, since dead entries read like protection.
+- Buckets come from `server/rateLimits.js`: general 500/15 min (all `/api`), media signer 60/min (`/api/media/getUploadUrl`), strict 10/min (both billing session routes; the Stripe webhook is excluded, since it bursts retries faster and its signature check gates abuse). The limiters stack. `/api/ops/*` is in the general bucket only: one route serves every operation, so a path cannot tell them apart, and a per-operation limit is the definition's `rateLimit` (see [Operations](#operations)), counted per user or per client address; `server/__tests__/rateLimits.test.js` fails when a scoped path names `/api/ops`. The address for `per: "ip"` is the one this server resolved and set in `X-Template-Client-Address`; the `/api/ops` route trusts that header only in a process `createHandler` built (it marks the process), so under `expo start` or `expo serve`, where nothing strips a client's copy, there is no address and `per: "ip"` counts nothing. `server/__tests__/rateLimits.test.js` fails when a listed path names no route under `app/api`, since dead entries read like protection.
 - Buckets are keyed by client address: the direct peer by default, because any client can send `X-Forwarded-For`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies in front that append to `X-Forwarded-For` — `1` for a single load balancer (`true` means 1); the client is the entry that many places from the right, and entries further left are ignored. Leave it unset without a proxy, or every client could pick its own bucket; set it behind one, or every user shares the proxy's bucket. An invalid value logs a warning at startup and trusts none.
 - Memory is bounded: each limiter keeps at most `MAX_BUCKETS_PER_LIMITER` buckets (50,000, about 150 bytes each), sweeps expired ones as new ones are created, and evicts the oldest at the cap, restarting that client's count.
 - A limited request gets 429 `{ "error": … }` with `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (seconds until the window resets), and `Retry-After`.
@@ -227,6 +232,46 @@ File-name → URL mapping:
 
 All three can coexist in one folder (`index` for the collection, `[id]`/`[action]` for items, static files for exceptions). Each file is still its own bundle — an `index+api.ts` beside action files adds one rather than consolidating, so the size win comes only from routes sharing a file.
 
+## Database
+
+Postgres, off without env like auth, billing and media. `server/db/client.ts` builds the postgres.js pool and the Drizzle instance from `DATABASE_URL` on first use and keeps them on `globalThis` (each route and loader is its own bundle, and one process should hold one pool); with the variable unset or blank `getDatabase()` returns null and nothing connects, so importing it never throws. `DATABASE_POOL_MAX` caps the pool (default 10).
+
+**One schema, one login role.** On a shared Postgres (the apps-db) each app gets one schema and one login role whose `search_path` is that schema, and nothing else. Everything here follows the connection's `search_path`: the tables in `server/db/schema.ts` are unqualified, `bun run db:migrate` keeps its journal (`__drizzle_migrations`, drizzle-kit's format) in `current_schema()` instead of drizzle-kit's separate `drizzle` schema, which would need CREATE on the whole database, and `@mrmeg/ops`' `install()` creates its `ops_*` tables there too. Give the role CREATE and USAGE on its schema, and no more.
+
+| Command | Does |
+|---|---|
+| `bun run db:local` | A scratch cluster (`initdb` + `pg_ctl` from Homebrew, no Docker) in the ignored `.pg/`, on `127.0.0.1:54481` with no Unix socket; prints `DATABASE_URL` (database `template`) and `TEMPLATE_TEST_DATABASE_URL` (`template_test`). `down`, `status`, `destroy`, `url`, `test-url` |
+| `bunx drizzle-kit generate --name <change>` | A migration under `drizzle/` from `server/db/schema.ts` (`drizzle.config.ts`); needs no database |
+| `bun run db:migrate` | Apply pending migrations in one transaction under an advisory lock (`server/db/migrate.ts`) |
+| `bun run db:install` | Create or upgrade the `@mrmeg/ops` tables (`install()`); idempotent, safe on every deploy |
+
+Nothing migrates or installs on boot: run both on deploy, before the new server takes traffic. The database suites (`*.db.test.ts`, harness `test/db.ts`) run against `TEMPLATE_TEST_DATABASE_URL`, each in a throwaway schema it migrates and installs; they skip without it, fail without it under `REQUIRE_TEST_DB=1` (CI), and refuse a non-loopback host or a database name without `test`.
+
+## Operations
+
+Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops/README.md`](../packages/ops/README.md)): declared once as an operation definition in `core/`, implemented once in `server/`, and reached by every caller through the same checks — the app through `/api/ops`, a web loader in-process, an assistant through the tool list. The Tasks demo (`/tasks`) is the worked example.
+
+| Layer | Holds | Here |
+|---|---|---|
+| `core/` | Definitions and pure rules; imports only zod, the `@mrmeg/ops` root and `core/` by relative path, so an Exact app can depend on it by path (`@template/core`) | `core/tasks/operations.ts`, `core/index.ts` (the registry the snapshot reads) |
+| `server/` | Handlers (`implement`), the runtime, the database | `server/tasks/`, `server/ops/`, `server/db/` |
+| `client/logic/` | Framework-free client code | `client/logic/tasks/board.ts`: draft validation from `tasks.create`'s input schema, the optimistic patch for complete and reopen, which state the screen shows |
+| `client/`, `app/` | Views and bindings; `server/` for types only | `client/features/tasks/`, `client/lib/ops/`, `app/(main)/(demos)/tasks.tsx` |
+
+`opsLint()` holds the layers: `bun run lint:layers` (a verify gate) runs them alone over all of `app/`, `client/`, `core/` and `server/` (`eslint.layers.config.mjs`, inline disables ignored), and `bun run lint` runs them with the app's other rules over `app/`, `core/`, `client/logic/` and `server/` (`eslint.config.mjs`). A web loader module (`loader.ts`, `*.loader.ts`) is the one `client/` or `app/` file that may import `server/`. In this monorepo `@mrmeg/ops` has no `dist`, so both configs load `packages/ops/src/eslint` as TypeScript when `@mrmeg/ops/eslint` does not resolve (`scripts/lib/loadOpsLint.mjs`).
+
+**The server.** `server/ops/ops.ts` binds the package once (`opsFor<Tx, AppIdentity>()`: Drizzle's transaction as `ctx.db`, the verified caller as `ctx.identity`). `identity.ts` resolves the caller from the `Authorization: Bearer` token through the verifier `authBootstrap.ts` registers (Cognito or Clerk), before any transaction; no provider or no valid token is an anonymous caller, refused `unauthenticated` by any signed-in operation. Never a cookie: a cookie-authenticated write would be forgeable cross-site. `registry.ts` lists every implementation, effect and undo guard. `runtime.ts` keeps one runtime per process on `globalThis` (`fromDrizzle`; `authorize` checks a definition's role against the token's groups and refuses tenants until the app has them; `instrument` opens a Sentry span when a Sentry client runs in the process, which the template's server does not start; `start()` runs the outbox sweep and pruning on unref'd timers) and is null without a database.
+
+**The route.** `app/api/ops/[...op]+api.ts` exports `GET`, `POST` and `OPTIONS` and hands each request to `server/ops/http.ts`: `createHttpHandler` over the runtime, with `clientIp` reading the address the production server set (`clientAddressOf`, none under Expo's dev server; see [Rate Limits](#rate-limits)), the CORS policy applied, and 503 `{ error: { code: "not_configured", message } }` before identity when there is no database. Reads are `GET /api/ops/<name>?input=<json>`, writes `POST` with an `Idempotency-Key` (a repeat answers the stored result with `Idempotent-Replayed: true`), and `_undo`, `_approve`, `_decline`, `_pending` reach the journal.
+
+**Web loaders.** `app/(main)/(demos)/tasks.tsx` declares `loader = tasksLoader` (`client/features/tasks/loader.ts`), which loads `server/ops/loader.ts` inside its body and runs `tasks.board` in-process for each page request (`loadOperation`), so the first HTML carries the board when the request identifies a signed-in user. The screen seeds the query key `["tasks.board", {}]` with the answer (`initialData`), so hydration needs no request. A browser's page request carries no bearer token, so with the template's bearer-only identity the loader answers `unauthenticated` for a browser, the server HTML shows a loading state when sign-in is configured (or "sign-in is not configured" when it is not), and the client reads the board with its token after hydration. The loader module is named `loader.ts`: `ops/no-server-in-client` lets a `loader.ts` or `*.loader.ts` file (`loaderFiles`) import `server/`, and no other `client/` or `app/` file, which `bun run lint:layers` checks over all of `client/`.
+
+**The client.** `client/lib/ops/client.ts` is the one `createOpsClient`: request URLs resolve like every `/api/*` request (`client/lib/api/apiOrigin.ts`), the token comes from `client/lib/api/authToken.ts`, `X-App-Version` and `X-App-Platform` drive the minimum-version gate, and answers are checked against their definition in development. `createQueryClient` (`client/lib/queryClient.ts`) has a `MutationCache` that invalidates each successful mutation's `meta.invalidates`, which `opMutation` fills from the write's `invalidates`. `opJournaledMutation` (`client/lib/ops/mutations.ts`) keeps the journal id for `opsClient.undo(journalId)`. The first `update_required` refusal sets `client/lib/ops/updateRequired.ts`, and `UpdateRequiredGate` covers the app with an update screen linking to `updateUrl` from `app.config`; the gate imports the client only then, so the eager bundle stays free of it.
+
+**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
+
+**Adding one.** `bun run generate operation <domain.verb> [--kind read|create|update|delete]` writes the definition (`core/<domain>/operations.ts`, appended for an existing domain), a handler (`server/<domain>/<verb>.ts`), a database test, and its registry line; `bun run generate screen <Name> --read <domain.verb>` scaffolds a screen over a read. A released definition only changes by addition: `bun run ops:snapshot:check` (a verify gate) compares `core/index.ts` against `core/operations.snapshot.json`; run `bun run ops:snapshot` on release and commit it.
+
 ## Data Loaders
 
 A loader declares a web route's initial data as server code instead of a client `useEffect`.
@@ -239,7 +284,7 @@ Declare the screen's default export on a loader route too. The plugin drops a de
 
 **Param'd routes.** Loader requests are matched against the route manifest by the route's regex with params parsed out, so a param'd loader is addressable under server rendering. The demo still keeps the API-route split, the one data path working on every rendering mode including native and a static web export: `[example].tsx` exports no `loader`, and `client/features/server-alpha/ServerAlphaExampleScreen.tsx` reads `useLocalSearchParams()` and fetches `/api/template/examples`.
 
-Define loaders in a feature folder, typed with `LoaderFunction<T>`. Dynamically import server modules inside the loader body so server-only code stays out of the client bundle (`client/features/server-alpha/loaders.ts`):
+Define loaders in a feature folder, typed with `LoaderFunction<T>`. Dynamically import server modules inside the loader body so server-only code stays out of the client bundle (`client/features/server-alpha/loader.ts`). Name the file `loader.ts` (or `*.loader.ts`): it is the one `client/` file the layer lint lets import `server/` (see [Operations](#operations)):
 
 ```ts
 import { setResponseHeaders } from "expo-server";
@@ -259,7 +304,7 @@ export const serverAlphaLoader: LoaderFunction<TemplateServerCatalog> = async (r
 With both exports declared, the export strips `loader` and its module graph from the client bundle and strips the screen from the loader bundle (`app/(main)/(demos)/server-alpha/index.tsx` in full):
 
 ```ts
-import { serverAlphaLoader } from "@/client/features/server-alpha/loaders";
+import { serverAlphaLoader } from "@/client/features/server-alpha/loader";
 import ServerAlphaDemoScreen from "@/client/features/server-alpha/ServerAlphaDemoScreen";
 
 export const loader = serverAlphaLoader;
@@ -347,6 +392,7 @@ Don't apply the second without the first: on a shared client those timers are th
 5. Add `app/+middleware.ts` with an explicit matcher, limited to headers and observability.
 6. Add loaders per feature folder, consume with `useLoaderData<typeof loaderFn>()`, and pair each with an API route for client refetch. Declare the `loader` and `default` exports in the route file, never as specifier re-exports.
 7. Create the React Query client per root mount with the server `gcTime` override; copy `client/lib/queryClient.ts` (see [Memory soak check](#memory-soak-check)).
+8. For a database: `server/db/client.ts` off without `DATABASE_URL`, one schema and one login role, migrations applied in that schema (see [Database](#database)). For server functions: operations, one `/api/ops` route, the four layers under lint (see [Operations](#operations)).
 
 ## Validation
 

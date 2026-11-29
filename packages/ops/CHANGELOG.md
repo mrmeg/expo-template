@@ -3,6 +3,16 @@
 All notable changes to `@mrmeg/ops` are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1]
+
+### Added
+
+- `./eslint`: a `loaderFiles` option naming web loader modules (default
+  `["loader.ts", "*.loader.ts"]`, a whole file name or `*` and a suffix).
+  `ops/no-server-in-client` lets those files import `server/` from `client/`
+  or `app/`, since a loader runs on the server only and is how a web route
+  runs an operation in-process; every other rule still applies to them.
+
 ## [0.2.0]
 
 The guards an app needs once it uses operations. Everything is additive: a

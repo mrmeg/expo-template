@@ -183,16 +183,18 @@ call may wait for confirmation), `annotations` (`readOnlyHint`,
 ## ESLint
 
 `opsLint({ root?, core?, clientLogic?, client?, app?, appApi?, server?,
-aliases?, files?, ignores? })` (`/eslint`) returns `Linter.Config[]` registering
+aliases?, loaderFiles?, files?, ignores? })` (`/eslint`) returns `Linter.Config[]` registering
 the plugin as `ops`; `plugin` is the same rules. Defaults: folders `core`,
 `client/logic`, `client`, `app`, `app/api`, `server` relative to `root` (ESLint's
-cwd); `aliases` `{ "@/": "" }`; every JS and TS file; tests ignored. Rules:
+cwd); `aliases` `{ "@/": "" }`; `loaderFiles` `["loader.ts", "*.loader.ts"]`
+(web loader modules, exempt from `ops/no-server-in-client`); every JS and TS
+file; tests ignored. Rules:
 `ops/core-imports` (core/: zod and its subpaths, `@mrmeg/ops`, relative paths
 inside core/), `ops/client-logic-imports` (client/logic/: no `react`,
 `react-dom`, `react-native`, `expo`, `expo-*`, `@expo/*`, `@tanstack/react-query`,
 `@mrmeg/expo-ui`, subpaths included), `ops/no-server-in-client` (client/ and
-app/ outside app/api/ and `app/+middleware.*`: no value import resolving into
-server/), `ops/no-client-in-server` (server/: nothing resolving into client/ or
+app/ outside app/api/ and `app/+middleware.*`, but not a `loaderFiles` file: no
+value import resolving into server/), `ops/no-client-in-server` (server/: nothing resolving into client/ or
 non-API app/), `ops/definition-no-server-imports` (outside core/, a file calling
 `defineOperation` imports only zod, `@mrmeg/ops` and files in core/),
 `ops/no-loose-output` (`z.looseObject`, `.loose()`, `.passthrough()`,

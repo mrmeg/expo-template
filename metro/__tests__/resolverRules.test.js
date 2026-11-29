@@ -20,7 +20,9 @@ const {
   getOmittedIntegrationFor,
   getScopedDedupeTarget,
   isRouteFileForOtherPlatform,
+  isServerOnlyModule,
   isUnusedRouteFile,
+  SERVER_ONLY_MODULES,
 } = require("../resolverRules");
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -521,3 +523,32 @@ describe("scoped dedupes", () => {
     ).toBeNull();
   });
 });
+
+describe("server-only modules", () => {
+  const loader = `${ROOT}/server/ops/loader.ts`;
+  const projectRoots = [ROOT];
+
+  it("lists files that exist", () => {
+    for (const module of SERVER_ONLY_MODULES) {
+      expect({ module, exists: fs.existsSync(path.join(REPO_ROOT, module)) }).toEqual({ module, exists: true });
+    }
+  });
+
+  it("is the empty module in web, iOS and Android bundles, development included", () => {
+    expect(isServerOnlyModule({ filePath: loader, environment: undefined, projectRoots })).toBe(true);
+    expect(isServerOnlyModule({ filePath: loader, environment: "client", projectRoots })).toBe(true);
+  });
+
+  it("resolves in server bundles: the loader bundle and API routes are node, RSC react-server", () => {
+    expect(isServerOnlyModule({ filePath: loader, environment: "node", projectRoots })).toBe(false);
+    expect(isServerOnlyModule({ filePath: loader, environment: "react-server", projectRoots })).toBe(false);
+  });
+
+  it("leaves every other module alone, the rest of server/ included", () => {
+    for (const filePath of [`${ROOT}/server/ops/runtime.ts`, `${ROOT}/client/features/tasks/loader.ts`, `${ROOT}/other/server/ops/loader.ts`]) {
+      expect(isServerOnlyModule({ filePath, environment: undefined, projectRoots })).toBe(false);
+    }
+    expect(isServerOnlyModule({ filePath: undefined, environment: undefined, projectRoots })).toBe(false);
+  });
+});
+

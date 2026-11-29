@@ -44,6 +44,7 @@ Working in-app examples for every component and screen template; the best refere
 - app/(main)/(demos)/screen-welcome.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-welcome.tsx
 - app/(main)/(demos)/server-alpha/[example].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/%5Bexample%5D.tsx
 - app/(main)/(demos)/server-alpha/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/index.tsx
+- app/(main)/(demos)/tasks.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/tasks.tsx
 - app/(main)/(demos)/templates/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/templates/index.tsx
 
 ## Screen Templates (`client/templates/`)
@@ -229,7 +230,7 @@ Key files for replicating server output, API routes, loaders, and middleware. Re
 - shared/ssrViewport.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/shared/ssrViewport.ts
 - shared/ssrOnboarding.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/shared/ssrOnboarding.ts
 - __tests__/ssrHydration.guardrail.test.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/__tests__/ssrHydration.guardrail.test.ts
-- client/features/server-alpha/loaders.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/loaders.ts
+- client/features/server-alpha/loader.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/loader.ts
 - client/features/server-alpha/ServerAlphaDemoScreen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/ServerAlphaDemoScreen.tsx
 - client/features/server-alpha/ServerAlphaExampleScreen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/ServerAlphaExampleScreen.tsx
 - app/api/template/status+api.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/api/template/status%2Bapi.ts

@@ -99,4 +99,44 @@ describe("createQueryClient", () => {
       client.clear();
     });
   });
+
+  describe("meta.invalidates", () => {
+    it("refetches every read a successful mutation lists, and nothing else", async () => {
+      const client = createQueryClient();
+      const board = jest.fn(async () => "board");
+      const other = jest.fn(async () => "other");
+      await client.fetchQuery({ queryKey: ["tasks.board", {}], queryFn: board });
+      await client.fetchQuery({ queryKey: ["other.read", {}], queryFn: other });
+      const boardObserver = new QueryObserver(client, { queryKey: ["tasks.board", {}], queryFn: board });
+      const unsubscribe = boardObserver.subscribe(() => {});
+
+      await client
+        .getMutationCache()
+        .build(client, { mutationFn: async () => "done", meta: { invalidates: [["tasks.board"], "not a key"] } })
+        .execute(undefined);
+
+      expect(client.getQueryState(["tasks.board", {}])?.isInvalidated).toBe(false);
+      expect(board).toHaveBeenCalledTimes(2);
+      expect(client.getQueryState(["other.read", {}])?.isInvalidated).toBe(false);
+      expect(other).toHaveBeenCalledTimes(1);
+
+      unsubscribe();
+      client.clear();
+    });
+
+    it("leaves the cache alone when a mutation fails", async () => {
+      const client = createQueryClient();
+      await client.fetchQuery({ queryKey: ["tasks.board", {}], queryFn: async () => "board" });
+
+      await expect(
+        client
+          .getMutationCache()
+          .build(client, { mutationFn: async () => Promise.reject(new Error("refused")), meta: { invalidates: [["tasks.board"]] } })
+          .execute(undefined),
+      ).rejects.toThrow("refused");
+
+      expect(client.getQueryState(["tasks.board", {}])?.isInvalidated).toBe(false);
+      client.clear();
+    });
+  });
 });

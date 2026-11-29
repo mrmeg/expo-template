@@ -9,7 +9,7 @@
  */
 import type { ESLint, Linter, Rule } from "eslint";
 
-import { DEFAULT_ALIASES, DEFAULT_FOLDERS, type LayerFolders, type LayerOptions } from "./layers";
+import { DEFAULT_ALIASES, DEFAULT_FOLDERS, DEFAULT_LOADER_FILES, type LayerFolders, type LayerOptions } from "./layers";
 import { noLooseOutput, refuseWithCtx } from "./rules/handler-rules";
 import { clientLogicImports, coreImports, definitionNoServerImports, noClientInServer, noServerInClient } from "./rules/layer-rules";
 
@@ -47,13 +47,16 @@ const DEFAULT_IGNORES = ["**/__tests__/**", "**/*.test.*", "**/*.spec.*"];
  * The folder names default to `core`, `client/logic`, `client`, `app`,
  * `app/api` and `server`, relative to `root` (default: ESLint's working
  * directory); `aliases` (default `{ "@/": "" }`) maps import aliases to
- * folders, so `@/server/db` is seen as `server/db`.
+ * folders, so `@/server/db` is seen as `server/db`; `loaderFiles` (default
+ * `["loader.ts", "*.loader.ts"]`) names the web loader modules that may
+ * import `server/`.
  */
 export function opsLint(options: OpsLintOptions = {}): Linter.Config[] {
   const layers: LayerOptions = {
     ...DEFAULT_FOLDERS,
     ...Object.fromEntries(Object.keys(DEFAULT_FOLDERS).flatMap((key) => (options[key as keyof LayerFolders] ? [[key, options[key as keyof LayerFolders]]] : []))),
     aliases: options.aliases ?? DEFAULT_ALIASES,
+    loaderFiles: options.loaderFiles ?? [...DEFAULT_LOADER_FILES],
     ...(options.root ? { root: options.root } : {}),
   };
   return [

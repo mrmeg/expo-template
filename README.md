@@ -118,8 +118,12 @@ scheme or non-reverse-DNS package throws before native build runs. Re-run
 | `bun run scan:showcase` | Open React Scan against the local components gallery on port 8081 |
 | `bun run build` | Production web export → `dist/` (client bundle + server output), tree-shaken |
 | `bun run start` | Run the Bun production server (`server.bun.ts`); Bun loads `.env` itself |
+| `bun run db:local` | Start a scratch Postgres (`pg_ctl`, no Docker) under the ignored `.pg/` and print its `DATABASE_URL` and `TEMPLATE_TEST_DATABASE_URL`; `down`, `status`, `destroy` |
+| `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
+| `bun run ops:snapshot` / `ops:snapshot:check` | Write / check `core/operations.snapshot.json`: released operation definitions change only by addition |
 | `bun run typecheck` | `tsc --noEmit` |
-| `bun run lint` | `expo lint` (ESLint flat config; lints `app/` only by default — pass paths to widen) |
+| `bun run lint` | `expo lint` over `app/`, `core/`, `client/logic/` and `server/` (ESLint flat config with the `@mrmeg/ops` layer rules; pass more paths to widen) |
+| `bun run lint:layers` | The operations layer rules alone (`opsLint()`) over all of `app`, `client`, `core`, `server` — a verify gate |
 | `bun lint:ui` | Design-system rules only, over `app`, `client`, `shared`; `--changed` for touched files, `--doctor` to check wiring — see [`packages/lint/README.md`](packages/lint/README.md) |
 | `bun run verify` | Every quality gate, in order — exactly what CI's `validate` job runs; the list is in [`CONTRIBUTING.md#verify-gates`](CONTRIBUTING.md#verify-gates) |
 | `bun run gen` | Regenerate every generated artifact (icon, template, and block registries, LLM docs); `--check` fails on a stale one |
@@ -159,9 +163,13 @@ bun run generate component MyButton    # packages/ui/src/components/MyButton.tsx
 bun run generate screen Settings       # client/templates/settings/ (Screen.tsx + demo.tsx + meta.ts) + app/(main)/(demos)/screen-settings.tsx
 bun run generate hook Debounce         # client/hooks/useDebounce.ts
 bun run generate form ContactInfo      # client/components/forms/ContactInfoForm.tsx
+bun run generate operation notes.list  # core/notes/operations.ts + server/notes/list.ts + its .db.test.ts + the registry line (--kind read|create|update|delete)
+bun run generate screen Notes --read notes.list   # client/features/notes/NotesScreen.tsx over that read + app/(main)/(demos)/notes.tsx
 ```
 
-The generator never overwrites existing files. PascalCase, kebab-case, and
+The generator never overwrites existing files; `operation` appends to an
+existing domain's `core/<domain>/operations.ts` and inserts its lines at the
+markers in `server/ops/registry.ts` (and `core/index.ts` for a new domain). PascalCase, kebab-case, and
 snake_case names are accepted and normalized to PascalCase exports.
 
 ## Testing
@@ -202,10 +210,13 @@ does not collect it. The lint plugin's own suites live in
   │   ├── keyboard/           #   Cross-platform keyboard handling
   │   ├── navigation/         #   Web back-button + back behavior
   │   ├── server-alpha/       #   Server rendering / loader demos
+  │   ├── tasks/              #   Tasks demo: a domain built on operations
   │   └── app/                #   Startup sequencing + auth gates
   ├── hooks/                  # App-local hooks
+  ├── logic/                  # Framework-free client logic (draft validation, optimistic patches)
   ├── lib/                    # Shared utilities
   │   ├── api/                #   authenticatedFetch
+  │   ├── ops/                #   The operations client (/api/ops), update-required notice
   │   ├── form/               #   FormProvider, FormTextInput, FormCheckbox, …
   │   ├── storage/            #   Cross-platform AsyncStorage wrapper
   │   └── devtools/           #   Reactotron config
@@ -220,8 +231,11 @@ does not collect it. The lint plugin's own suites live in
 /packages/analytics           # @mrmeg/expo-analytics npm package source (self-hosted analytics)
 /packages/ops                 # @mrmeg/ops npm package source (operation definitions and their runtime)
 
+/core                         # Operation definitions and pure rules (zod and @mrmeg/ops only)
 /server.bun.ts                # Bun production server (compression, CORS, rate limits)
-/server                       # Shared server helpers (rate limits, API helpers, media handlers)
+/server                       # Server code: handlers (server/<domain>/), the ops runtime (server/ops/),
+                              #   the database (server/db/), rate limits, API helpers, media handlers
+/drizzle                      # SQL migrations from drizzle-kit (bun run db:migrate applies them)
 /shared                       # Code shared between client & server (e.g. media path constants)
 /scripts                      # Generator CLI, registry codegen, docs and bundle checks
 /test                         # Jest setup
@@ -398,9 +412,9 @@ and radius literals, appearance overrides pushed through `style` onto
 wraps. Each message names the replacement — the token, the variant or preset
 prop, or the component to import.
 
-`bun run lint` is `expo lint`, which reaches `app/` only, so it does not see
-`client/` or `shared/`. Run `bun lint:ui` for the design-system rules across
-all three: `--changed` lints touched files, `--doctor` checks the wiring, and
+`bun run lint` is `expo lint` over `app/`, `core/`, `client/logic/` and
+`server/`, so it does not see the rest of `client/` or `shared/`. Run
+`bun lint:ui` for the design-system rules across `app`, `client` and `shared`: `--changed` lints touched files, `--doctor` checks the wiring, and
 `--rules` lists what each rule catches.
 
 Where a rule is genuinely wrong for one line, disable it with a reason —
@@ -444,12 +458,15 @@ jobs, no app credentials required:
   `bun run verify`. Verify is the gate list, so CI and a local run cannot drift;
   the gates and what each checks are in
   [`CONTRIBUTING.md#verify-gates`](CONTRIBUTING.md#verify-gates). Its `lint` is
-  `expo lint`, so it gates `app/` only; run `bun lint:ui` for `client/` and
-  `shared/`. The job runs a Postgres 17 service and sets
+  `expo lint` over `app/`, `core/`, `client/logic/` and `server/`; run
+  `bun lint:ui` for the design-system rules in `client/` and `shared/`. The job
+  runs a Postgres 17 service and sets `TEMPLATE_TEST_DATABASE_URL`,
   `ANALYTICS_TEST_DATABASE_URL` and `OPS_TEST_DATABASE_URL` with
-  `REQUIRE_TEST_DB=1`, so the `@mrmeg/expo-analytics` and `@mrmeg/ops` database
-  suites run (and fail rather than skip without them); locally they skip unless
-  you set the URLs (`packages/ops/scripts/pg.sh up` starts a scratch Postgres).
+  `REQUIRE_TEST_DB=1`, so the app's (`server/**/*.db.test.ts`),
+  `@mrmeg/expo-analytics`' and `@mrmeg/ops`' database suites run (and fail
+  rather than skip without them); locally they skip unless you set the URLs
+  (`bun run db:local` starts a scratch Postgres for the app's,
+  `packages/ops/scripts/pg.sh up` one for the packages').
 - **Web Build + Bundle Size** — `bun run build` → `bun run bundle-size` →
   `bun run first-load`. Fails the PR on >10% client bundle growth against
   `scripts/bundle-baseline.json`, or >5% growth in what `/` downloads against

@@ -111,6 +111,47 @@ const en = {
     environment: "Environment",
     apiUrl: "API URL",
   },
+  updateRequired: {
+    title: "Update required",
+    description: "This version of the app is no longer supported. Update to keep going.",
+    descriptionNoLink: "This version of the app is no longer supported. Update it from your app store to keep going.",
+    action: "Update",
+  },
+  tasks: {
+    title: "Tasks",
+    seoDescription: "A to-do list built on operations: one definition per read and write, served to the app, web loaders and assistants.",
+    newTaskLabel: "New task",
+    newTaskPlaceholder: "What needs doing?",
+    add: "Add task",
+    titleRequired: "Type a task first.",
+    titleTooLong: "Keep a task under 200 characters.",
+    openSection: "Open ({{count}})",
+    doneSection: "Done ({{count}})",
+    showing: "Showing {{shown}} of {{count}}",
+    allDone: "Nothing open. Nice work.",
+    emptyTitle: "No tasks yet",
+    emptyDescription: "Add one above, or start with three samples.",
+    addSamples: "Add sample tasks",
+    samples: {
+      first: "Plan the week",
+      second: "Clear the inbox",
+      third: "Take a walk",
+    },
+    remove: "Remove {{title}}",
+    completed: "Task completed",
+    undo: "Undo",
+    notConfiguredTitle: "Database not configured",
+    notConfiguredDescription:
+      "This demo keeps tasks in Postgres. Set DATABASE_URL, run bun run db:migrate and bun run db:install, then restart the server.",
+    signInUnavailableTitle: "Sign-in is not configured",
+    signInUnavailableDescription:
+      "Tasks belong to a signed-in person. Configure Clerk or Cognito in .env to try this demo.",
+    signedOutTitle: "Sign in to see your tasks",
+    signedOutDescription: "Your tasks are kept on the server, for your account only.",
+    signIn: "Sign in",
+    errorTitle: "Couldn't load your tasks",
+    retry: "Try again",
+  },
 };
 
 export default en;

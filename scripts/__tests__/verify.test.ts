@@ -101,8 +101,10 @@ describe("the gate list", () => {
       "pkg analytics typecheck",
       "pkg ops typecheck",
       "lint",
+      "lint:layers",
       "check:features",
       "gen --check",
+      "ops:snapshot:check",
       "docs:versions:check",
       "test:ci",
     ];

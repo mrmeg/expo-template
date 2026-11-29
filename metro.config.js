@@ -15,6 +15,7 @@ const {
   describeOmittedIntegration,
   getOmittedIntegrationFor,
   getScopedDedupeTarget,
+  isServerOnlyModule,
   isUnusedRouteFile,
 } = require("./metro/resolverRules");
 const path = require("path");
@@ -248,6 +249,26 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   }
 
   return resolve(context, moduleName, platform);
+};
+
+// Server-only modules (metro/resolverRules.js): `server/ops/loader.ts`, which a
+// web loader imports to run an operation in-process, is the empty module in
+// every bundle but a server one, so its graph (the runtime, Drizzle,
+// postgres.js) never reaches web, iOS or Android.
+const rulesResolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const resolution = rulesResolveRequest(context, moduleName, platform);
+  if (
+    resolution?.type === "sourceFile" &&
+    isServerOnlyModule({
+      filePath: resolution.filePath,
+      environment: context.customResolverOptions?.environment,
+      projectRoots,
+    })
+  ) {
+    return { type: "empty" };
+  }
+  return resolution;
 };
 
 config.transformer.getTransformOptions = async () => ({

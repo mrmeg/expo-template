@@ -1171,6 +1171,9 @@ const OPS_ESLINT_LAYER_FILES = {
     "",
   ].join("\n"),
   "client/features/notes/__tests__/screen.test.ts": "import { db } from \"@/server/db\";\nvoid db;\n",
+  // A web loader module (loader.ts, *.loader.ts) runs on the server only: no report.
+  "client/features/notes/loader.ts": "export const load = async () => (await import(\"@/server/db\")).db;\n",
+  "client/features/notes/list.loader.ts": "import { db } from \"@/server/db\";\nexport const load = () => db;\n",
 };
 
 /** Lints the fixture through ESLint's own API and checks every rule fired where it should, and nowhere else. */
@@ -1205,7 +1208,7 @@ const OPS_ESLINT_TYPES_TS = [
   "",
   "import { opsLint, plugin, type OpsLintOptions } from \"@mrmeg/ops/eslint\";",
   "",
-  "const options: OpsLintOptions = { core: \"domain\", aliases: { \"~/\": \"\" }, ignores: [] };",
+  "const options: OpsLintOptions = { core: \"domain\", aliases: { \"~/\": \"\" }, ignores: [], loaderFiles: [\"loader.ts\", \"*.loader.ts\"] };",
   "const configs: Linter.Config[] = opsLint(options);",
   "void configs;",
   "void plugin.rules;",

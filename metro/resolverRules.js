@@ -238,14 +238,43 @@ function getScopedDedupeTarget(request, dedupes, integrations = OPTIONAL_NATIVE_
   return entry.packagePath + moduleName.slice(entry.packageName.length);
 }
 
+// ---------------------------------------------------------------------------
+// Server-only modules
+// ---------------------------------------------------------------------------
+
+/**
+ * Modules only a server bundle (node / react-server environment) may contain.
+ *
+ * A web loader runs on the server, but its module stays in the client graph:
+ * Expo's loader plugin removes the route's `loader` export from client
+ * bundles, not the route's import of the module that defines it, and Metro
+ * resolves that module's `import()` targets before tree shaking. The import
+ * of `server/ops/loader.ts` (an operation run in-process: the runtime,
+ * Drizzle, postgres.js and the auth verifiers behind it) would then pull the
+ * whole server graph into web, iOS and Android bundles, where it cannot
+ * resolve (`net`, `tls`, `@clerk/backend`). Outside a server bundle it is the
+ * empty module; the loader bundle (`environment: "node"`) resolves it, in
+ * development and export alike. Keyed on the module, so every loader built on
+ * `loadOperation` is covered.
+ */
+const SERVER_ONLY_MODULES = ["server/ops/loader.ts"];
+
+function isServerOnlyModule({ filePath, environment, projectRoots, modules = SERVER_ONLY_MODULES }) {
+  if (isServerEnvironment(environment) || !filePath) return false;
+  const paths = toProjectPaths(projectRoots, filePath);
+  return modules.some((module) => paths.has(module));
+}
+
 module.exports = {
   OPTIONAL_NATIVE_INTEGRATIONS,
   SCOPED_DEDUPES,
+  SERVER_ONLY_MODULES,
   describeOmittedIntegration,
   getOmittedIntegrations,
   getOmittedIntegrationFor,
   getOmittedIntegrationsForBundle,
   getScopedDedupeTarget,
   isRouteFileForOtherPlatform,
+  isServerOnlyModule,
   isUnusedRouteFile,
 };

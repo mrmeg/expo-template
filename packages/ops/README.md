@@ -791,7 +791,7 @@ export default [
 |---|---|
 | `ops/core-imports` | in `core/`: anything but zod, `@mrmeg/ops` and relative paths inside `core/` (an `@/` alias is refused too: `core/` is also loaded outside the app) |
 | `ops/client-logic-imports` | in `client/logic/`: a framework import |
-| `ops/no-server-in-client` | in `client/` and `app/` (outside `app/api/` and `app/+middleware.ts`): a value import from `server/` |
+| `ops/no-server-in-client` | in `client/` and `app/` (outside `app/api/` and `app/+middleware.ts`): a value import from `server/`, except in a web loader module (`loaderFiles`) |
 | `ops/no-client-in-server` | in `server/`: any import from `client/`, or from `app/` outside `app/api/` |
 | `ops/definition-no-server-imports` | anywhere outside `core/`: a file that calls `defineOperation` importing anything but zod, `@mrmeg/ops` and files inside `core/` |
 | `ops/no-loose-output` | a `defineOperation` output built with `z.looseObject`, `.loose()`, `.passthrough()` or `.catchall(…)`, followed through variables in the same file |
@@ -806,6 +806,7 @@ count. `opsLint(options)`:
 | `core`, `clientLogic`, `client`, `app`, `appApi`, `server` | `core`, `client/logic`, `client`, `app`, `app/api`, `server` | the folder names |
 | `root` | ESLint's working directory | what the folders are relative to |
 | `aliases` | `{ "@/": "" }` | import prefixes that point into the project (`@/server/db` is `server/db`) |
+| `loaderFiles` | `["loader.ts", "*.loader.ts"]` | file names of web loader modules (a whole name, or `*` and a suffix): a loader runs only on the server, so `ops/no-server-in-client` lets it import `server/` to run an operation in-process; keep it the only `client/` or `app/` file that does |
 | `files` | every `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts` file | |
 | `ignores` | tests: `**/__tests__/**`, `**/*.test.*`, `**/*.spec.*` | tests may import across layers |
 

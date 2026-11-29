@@ -12,6 +12,11 @@
  *
  * Buckets are keyed by client address — the direct peer unless `TRUST_PROXY`
  * says how many proxies sit in front (see `docs/server-guide.md`).
+ *
+ * `/api/ops/*` (every operation, one route: `app/api/ops/[...op]+api.ts`) is
+ * counted by the general limiter only. A path cannot tell operations apart, so
+ * per-operation limits are a definition's `rateLimit` (`@mrmeg/ops`); never
+ * list an `/api/ops` path below.
  */
 
 const GENERAL_LIMIT = {

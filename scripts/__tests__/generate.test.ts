@@ -11,12 +11,23 @@
  */
 
 import {
+  findDefinitionExport,
   getPlannedFiles,
+  insertBeforeMarker,
+  operationTitle,
+  parseOperationName,
+  parseOptions,
+  REGISTRY_IMPORTS_MARKER,
+  REGISTRY_OPERATIONS_MARKER,
   toCamelCase,
   toKebabCase,
   toPascalCase,
   validateName,
+  type FileReader,
+  type OperationName,
 } from "../generate";
+import fs from "fs";
+import path from "path";
 
 describe("name normalization helpers", () => {
   it("toPascalCase lifts the first character and strips delimiters", () => {
@@ -200,3 +211,152 @@ describe("getPlannedFiles — form", () => {
     expect(content).not.toContain("<FormProvider {...form}>");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Operations
+// ---------------------------------------------------------------------------
+
+const ROOT = path.resolve(__dirname, "../..");
+const repoFile = (relativePath: string) => fs.readFileSync(path.join(ROOT, relativePath), "utf8");
+
+/** A fake tree: the real registry and core index, plus whatever the test adds. */
+function tree(extra: Record<string, string> = {}): FileReader {
+  const files: Record<string, string> = {
+    "server/ops/registry.ts": repoFile("server/ops/registry.ts"),
+    "core/index.ts": repoFile("core/index.ts"),
+    "core/tasks/operations.ts": repoFile("core/tasks/operations.ts"),
+    ...extra,
+  };
+  return (relativePath) => files[relativePath] ?? null;
+}
+
+function applyEdits(plan: ReturnType<typeof getPlannedFiles>, read: FileReader): Record<string, string> {
+  return Object.fromEntries((plan.edits ?? []).map((edit) => [edit.relativePath, edit.apply(read(edit.relativePath)!)]));
+}
+
+describe("parseOperationName", () => {
+  it("splits domain.verb and names the definition and handler exports", () => {
+    expect(parseOperationName("notes.clearDone")).toEqual({
+      name: "notes.clearDone",
+      domain: "notes",
+      verb: "clearDone",
+      exportName: "notesClearDone",
+      handlerName: "notesClearDoneHandler",
+    });
+    expect(operationTitle(parseOperationName("notes.clearDone") as OperationName)).toBe("Clear done notes");
+  });
+
+  it("rejects anything but lowerCamelCase domain.verb", () => {
+    for (const bad of ["notes", "Notes.list", "notes.list.all", "notes-list", "notes.", ".list", "notes.List"]) {
+      expect(parseOperationName(bad)).toHaveProperty("error");
+    }
+  });
+});
+
+describe("parseOptions", () => {
+  it("reads --read and --kind, in either form", () => {
+    expect(parseOptions(["--read", "notes.list"])).toEqual({ read: "notes.list" });
+    expect(parseOptions(["--kind=update"])).toEqual({ kind: "update" });
+    expect(parseOptions([])).toEqual({});
+  });
+
+  it("refuses an unknown flag, a missing value and an unknown kind", () => {
+    expect(parseOptions(["--force"])).toHaveProperty("error");
+    expect(parseOptions(["--read"])).toHaveProperty("error");
+    expect(parseOptions(["--kind", "upsert"])).toHaveProperty("error");
+  });
+});
+
+describe("getPlannedFiles — operation", () => {
+  it("a new domain: its definitions file, a handler, a database test, the core index line and the registry lines", () => {
+    const read = tree();
+    const plan = getPlannedFiles("operation", "notes.list", {}, read);
+    expect(plan.files.map((file) => file.relativePath)).toEqual([
+      "core/notes/operations.ts",
+      "server/notes/list.ts",
+      "server/notes/__tests__/list.db.test.ts",
+    ]);
+    expect(plan.edits?.map((edit) => edit.relativePath)).toEqual(["core/index.ts", "server/ops/registry.ts"]);
+
+    const [definitions, handler, test] = plan.files.map((file) => file.content);
+    expect(definitions).toContain("import { defineOperation } from \"@mrmeg/ops\";");
+    expect(definitions).toContain("export const notesList = defineOperation({");
+    expect(definitions).toContain("name: \"notes.list\"");
+    expect(definitions).toContain("kind: \"read\"");
+    // Definitions import only zod and @mrmeg/ops (ops/core-imports).
+    expect(definitions.match(/from "([^"]+)"/g)).toEqual(["from \"zod\"", "from \"@mrmeg/ops\""]);
+    expect(handler).toContain("export const notesListHandler = implement(notesList,");
+    expect(handler).toContain("from \"@/core/notes/operations\"");
+    expect(test).toContain("describeDb(\"notes.list\"");
+    expect(test).toContain("createAppRuntime(db.adapter");
+
+    const edited = applyEdits(plan, read);
+    expect(edited["core/index.ts"]).toMatch(/export \* from "\.\/notes\/operations";\n$/);
+    const registry = edited["server/ops/registry.ts"]!;
+    const lines = registry.split("\n");
+    expect(lines[lines.findIndex((line) => line.trim() === REGISTRY_IMPORTS_MARKER) - 1]).toBe(
+      "import { notesListHandler } from \"@/server/notes/list\";",
+    );
+    expect(lines[lines.findIndex((line) => line.trim() === REGISTRY_OPERATIONS_MARKER) - 1]).toBe("  notesListHandler,");
+  });
+
+  it("an existing domain: appends to its definitions file instead of creating one", () => {
+    const read = tree();
+    const plan = getPlannedFiles("operation", "tasks.clearDone", { kind: "update" }, read);
+    expect(plan.files.map((file) => file.relativePath)).toEqual([
+      "server/tasks/clearDone.ts",
+      "server/tasks/__tests__/clearDone.db.test.ts",
+    ]);
+    const edited = applyEdits(plan, read);
+    expect(edited["core/tasks/operations.ts"]!.startsWith(read("core/tasks/operations.ts")!.trimEnd())).toBe(true);
+    expect(edited["core/tasks/operations.ts"]).toContain("export const tasksClearDone = defineOperation({");
+    expect(edited["core/tasks/operations.ts"]).toContain("kind: \"update\"");
+    expect(edited["core/index.ts"]).toBeUndefined();
+  });
+
+  it("a create's test passes an idempotency key; a read's does not", () => {
+    const read = tree();
+    const create = getPlannedFiles("operation", "notes.add", { kind: "create" }, read).files[2]!.content;
+    expect(create).toContain("data(notesAdd, {}, key())");
+    const list = getPlannedFiles("operation", "notes.list", {}, read).files[2]!.content;
+    expect(list).toContain("data(notesList, {})");
+  });
+
+  it("refuses a name the domain already defines, or a bad name", () => {
+    expect(() => getPlannedFiles("operation", "tasks.board", {}, tree())).toThrow(/already defines tasks.board/);
+    expect(() => getPlannedFiles("operation", "Tasks", {}, tree())).toThrow(/domain.verb/);
+  });
+
+  it("refuses to edit a registry whose marker is gone", () => {
+    expect(() => insertBeforeMarker("export const operations = [];\n", REGISTRY_OPERATIONS_MARKER, "x,", "registry.ts")).toThrow(
+      /no "\/\/ generate:operations" line/,
+    );
+  });
+});
+
+describe("getPlannedFiles — screen --read", () => {
+  it("finds the read's definition and scaffolds a screen and a route over it", () => {
+    const plan = getPlannedFiles("screen", "TaskBoard", { read: "tasks.board" }, tree());
+    expect(plan.files.map((file) => file.relativePath)).toEqual([
+      "client/features/task-board/TaskBoardScreen.tsx",
+      "app/(main)/(demos)/task-board.tsx",
+    ]);
+    const [screen, route] = plan.files.map((file) => file.content);
+    expect(screen).toContain("import { tasksBoard } from \"@/core/tasks/operations\";");
+    expect(screen).toContain("useQuery({ ...opQuery(opsClient, tasksBoard, {}), retry: false })");
+    expect(screen).toContain("<Screen edges={[\"bottom\"]}");
+    expect(screen).toContain("export default function TaskBoardScreen");
+    expect(route).toBe("export { default } from \"@/client/features/task-board/TaskBoardScreen\";\n");
+  });
+
+  it("refuses an operation that is missing or is not a read", () => {
+    expect(() => getPlannedFiles("screen", "Inbox", { read: "notes.list" }, tree())).toThrow(/generate operation notes.list --kind read/);
+    expect(() => getPlannedFiles("screen", "Add", { read: "tasks.create" }, tree())).toThrow(/create operation/);
+  });
+
+  it("reads the export name and kind off a definitions file", () => {
+    expect(findDefinitionExport(repoFile("core/tasks/operations.ts"), "tasks.remove")).toEqual({ exportName: "removeTask", kind: "delete" });
+    expect(findDefinitionExport(repoFile("core/tasks/operations.ts"), "tasks.nothing")).toBeNull();
+  });
+});
+

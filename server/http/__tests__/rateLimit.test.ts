@@ -96,6 +96,17 @@ describe("createApiRateLimiter", () => {
     expect(await media?.json()).toEqual({ error: "Too many upload requests, please try again later" });
   });
 
+  it("counts every /api/ops/* operation in one general bucket per client, and no scoped one", () => {
+    const limiter = createApiRateLimiter(rules, { now: () => 0 });
+    expect(limiter.check("/api/ops/tasks.board", "1.1.1.1")).toBeNull();
+    expect(limiter.check("/api/ops/tasks.create", "1.1.1.1")).toBeNull();
+    expect(limiter.check("/api/ops/_undo", "1.1.1.1")).toBeNull();
+    expect(limiter.sizes()).toEqual({ general: 1, mediaSigner: 0, strict: 0 });
+    // A fourth call to any operation is over the general budget of 3.
+    expect(limiter.check("/api/ops/app.config", "1.1.1.1")?.status).toBe(429);
+    expect(limiter.check("/api/ops/tasks.board", "2.2.2.2")).toBeNull();
+  });
+
   it("reports the reset as delta seconds in RateLimit-Reset and Retry-After", () => {
     let now = 0;
     const limiter = createApiRateLimiter(rules, { now: () => now });

@@ -37,8 +37,10 @@ splitting.
 `scripts/check-first-load.ts` renders `/` from `dist/server`, reads the `<script
 src>` set out of the HTML, and sums the brotli siblings. Growth beyond 5% of
 `scripts/first-load-baseline.json` exits 1, and CI's bundle-size job runs it. This
-is the check that catches a lazy graph being hoisted into `__common`, which the
-total above cannot see. When it fails, find what moved with `bun run analyze`.
+is the check that catches a lazy graph moving into a chunk `/` loads (a
+`__shared-*` chunk `/` needs, or `entry`), which the total above cannot see. When
+it fails, find what moved with `bun run analyze`. The baseline was rewritten for
+[granular chunking](#granular-chunking) (357.2 kB brotli, 53 scripts).
 
 Run the check before merging changes to dependencies, asset loading, routing, or
 build output.
@@ -47,19 +49,62 @@ build output.
 
 `app.config.ts` passes `asyncRoutes: { web: "production" }` to the `expo-router`
 plugin, so a production web export gives each route its own chunk instead of
-inlining every route into the entry. A route's exported HTML eagerly loads the
-Metro runtime, its layout chunks, its own route chunk, the shared `__common-*`
-chunk, and `entry-*`; other routes and their route-only dependencies (e.g.
-`zod`, `react-hook-form`) load on navigation.
+inlining every route into the entry. A route's HTML eagerly loads the Metro
+runtime, `entry-*`, its layout chunks, its own route chunk, and the
+`__shared-*` chunks holding what it shares with other routes (see
+[Granular chunking](#granular-chunking)); other routes and their route-only
+dependencies (e.g. `zod`, `react-hook-form`) load on navigation.
 
 Dev servers and native builds are unaffected: `"production"` is web-only and no
 other platform is in the option object.
 
+## Granular Chunking
+
+`app.config.ts` sets `experiments.chunking.mode: "granular"`. It applies to web
+production exports only (`expo export -p web`, `bun run build`); the dev server
+and native bundles are unchanged. Expo's default, `legacy`, moves every module
+that two lazy chunks share into one `__common` chunk that every route loads
+eagerly. `granular` gives each module the set of entries that reach it and
+groups modules with the same set into a `__shared-<set>-<hash>` chunk: a route
+loads the chunks whose set includes it, and nothing else.
+
+What it changed, measured on `bun run build` (blank env):
+
+| | Legacy | Granular |
+|---|---|---|
+| First load of `/` | 431.9 kB brotli, 2,014 kB raw, 7 scripts (392.3 kB before the Tasks demo) | 357.2 kB brotli, 1,588 kB raw, 53 scripts |
+| Why | `zod/v4/core` is shared by two lazy route chunks (`screen-form` on `zod/mini`, `tasks` on classic zod), so it joined `__common` (182.8 kB brotli; 143.8 before) | `zod` stays in the two routes' shared chunk, loaded by those routes only |
+| `bun run bundle-size` (every budgeted chunk) | 4,620,876 bytes, +6.3% | 4,729,365 bytes, +8.8% of the 10% threshold: more chunks repeat each chunk's module wrappers and runtime glue |
+| Chunks under `_expo/static/js/web` | 57 | 140 (precompression wrote `.br` and `.gz` siblings for all 117 compressible files ≥ 1 KB) |
+
+- **The HTML.** Every script the route needs is a `<script src>` with a matching
+  `<link rel="preload">` hint in the head (53 for `/`, 56 for `/tasks`, 48 for
+  `/components`, 57 for `/screen-pricing`). Many are under 1 kB. Behind HTTP/2
+  (any CDN or proxy) that costs little; over HTTP/1.1 to `bun run start`
+  directly, the browser opens more connections.
+- **First-load budget.** Rebaselined to the granular measurement. A shared graph
+  that lands in a chunk `/` loads still shows up there.
+- **The One-Split-Point rule below still holds.** A graph reachable from two
+  lazy chunks no longer joins one eager `__common`, but it does land in a chunk
+  each of those routes loads, and a graph reachable from the entry is still
+  eager. Keep optional SDKs behind one `import()` specifier.
+- **Stale chunks after a deploy.** More, smaller chunks means a page from the
+  previous deploy requests more files the new one may not have; the server
+  still answers a miss under `/_expo/static/` with a bare `no-store` 404
+  (docs/server-guide.md). The template has no chunk-reload boundary.
+- **The soak check** (`bun run soak`) passed at 11.47 MB per 1,000 requests
+  (limit 20), p50 13.0 ms, p95 19.2 ms.
+- **`legacy` again:** drop the `chunking` entry, rebuild, and run
+  `bun run first-load --update` (its baseline is per mode).
+
 ## The One-Split-Point Rule
 
-**Metro hoists any module reachable from two or more async chunks into
-`__common`, which every route loads eagerly. A shared-but-optional graph stays
-lazy only behind exactly one `import()` specifier.** Several `import()` calls are
+**Under `legacy` chunking Metro hoists any module reachable from two or more
+async chunks into `__common`, which every route loads eagerly; under
+[`granular`](#granular-chunking) it lands in a shared chunk every one of those
+routes loads. Either way, a shared-but-optional graph stays lazy only behind
+exactly one `import()` specifier.** The measurements in this section were taken
+under `legacy`. Several `import()` calls are
 fine as long as they all resolve to the *same* module — that is one chunk.
 
 Reaching for narrower entry points from separate `import()` calls is the trap:
@@ -91,8 +136,8 @@ export can observe the regression directly:
 - `client/components/__tests__/mediaChunkSplitPoint.test.ts`
 - `packages/ui/src/components/__tests__/overlayPrimitives.guardrail.test.ts`
 
-To check a boundary by hand, look for its sources in the `__common-*.js.map`
-sourcemap after `bun run build-web`.
+To check a boundary by hand, look for its sources in the sourcemaps of the
+chunks `/` loads (`__shared-*.js.map`, `entry-*.js.map`) after `bun run build-web`.
 
 The gallery adds one layer over the auth barrels: `lazyGallery.tsx` holds the ONE
 `import()` of `gallery.tsx` and exposes `React.lazy` wrappers (`LazyPreview`,
@@ -252,6 +297,23 @@ chunk from 652 to 329 kB raw (104 to 68 kB brotli), and 316 kB off the iOS bundl
 Default English messages still work, because classic zod imports `../locales/en`
 directly. `z.locales.*` is empty as a result; import a language pack from
 `zod/locales` to use one.
+
+### Server-only modules
+
+A web loader runs on the server, but the module that defines it stays in every
+client graph: Expo's loader plugin removes the route's `loader` export from
+client bundles, not the route's import of the loader's module, and Metro
+resolves that module's `import()` targets before tree shaking. For the Tasks
+loader (`client/features/tasks/loader.ts`) the target is `server/ops/loader.ts`,
+which runs an operation in-process through the runtime, Drizzle, postgres.js and
+the auth verifiers; on web, iOS and Android that graph does not even resolve
+(`net`, `tls`, `@clerk/backend`). `isServerOnlyModule` resolves the files in
+`SERVER_ONLY_MODULES` (`server/ops/loader.ts`) to an empty module in every
+bundle whose environment is not `node` or `react-server`, development included;
+the loader bundle (`node`) keeps it. This rule removes code from client bundles
+by design: those bundles never call a loader. The server-alpha loader needs no
+entry because its server import (`server/api/template/examples`) is small and
+resolves on every platform.
 
 ### Scoped dedupes
 

@@ -452,7 +452,7 @@ describe("CORS", () => {
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe(ALLOWED_ORIGIN);
     expect(response.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, DELETE, OPTIONS");
     expect(response.headers.get("Access-Control-Allow-Headers")).toBe(
-      "Content-Type, Authorization, sentry-trace, baggage",
+      "Content-Type, Authorization, sentry-trace, baggage, Idempotency-Key, X-App-Version, X-App-Platform",
     );
     expect(response.headers.get("Access-Control-Max-Age")).toBe("86400");
     expect(response.headers.get("Access-Control-Allow-Credentials")).toBeNull();
@@ -624,6 +624,47 @@ describe("rate limiting", () => {
       statuses.push((await handler(get("/api/template/status", { "X-Forwarded-For": forwarded }), peer("10.0.0.2"))).status);
     }
     expect(statuses).toEqual([200, 200, 200, 429]);
+  });
+});
+
+describe("client address for routes", () => {
+  const SPOOF = { "X-Template-Client-Address": "6.6.6.6" };
+  const captured = () => {
+    const requests: Request[] = [];
+    const expoHandler = jest.fn(async (request: Request) => {
+      requests.push(request);
+      return Response.json({ body: request.method === "POST" ? await request.text() : null });
+    });
+    return { requests, expoHandler };
+  };
+
+  it("hands Expo Server the peer it resolved in X-Template-Client-Address, deleting the client's own copy", async () => {
+    const { requests, expoHandler } = captured();
+    const { handler } = build({ expoHandler });
+
+    await handler(get("/api/ops/tasks.board", SPOOF), peer("203.0.113.9"));
+    await handler(get("/tasks", { ...SPOOF, Accept: "text/html" }), peer("::ffff:198.51.100.4"));
+
+    expect(requests.map((request) => request.headers.get("x-template-client-address"))).toEqual(["203.0.113.9", "198.51.100.4"]);
+  });
+
+  it("uses the trusted proxy's hop, keeps a POST body, and sets nothing for an unknown peer", async () => {
+    const { requests, expoHandler } = captured();
+    const { handler } = build({ expoHandler, env: { TRUST_PROXY: "1" } });
+
+    const response = await handler(
+      new Request("http://localhost/api/ops/tasks.create", {
+        method: "POST",
+        headers: { ...SPOOF, "Content-Type": "application/json", "X-Forwarded-For": "6.6.6.6, 198.51.100.7" },
+        body: JSON.stringify({ title: "Buy milk" }),
+      }),
+      peer("10.0.0.2"),
+    );
+    expect(await response.json()).toEqual({ body: "{\"title\":\"Buy milk\"}" });
+    expect(requests[0]!.headers.get("x-template-client-address")).toBe("198.51.100.7");
+
+    await handler(get("/api/ops/tasks.board", SPOOF));
+    expect(requests[1]!.headers.get("x-template-client-address")).toBeNull();
   });
 });
 

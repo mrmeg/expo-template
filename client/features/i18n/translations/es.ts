@@ -115,6 +115,47 @@ const es = {
     environment: "Entorno",
     apiUrl: "URL de API",
   },
+  updateRequired: {
+    title: "Actualización necesaria",
+    description: "Esta versión de la app ya no es compatible. Actualízala para continuar.",
+    descriptionNoLink: "Esta versión de la app ya no es compatible. Actualízala desde tu tienda de apps para continuar.",
+    action: "Actualizar",
+  },
+  tasks: {
+    title: "Tareas",
+    seoDescription: "Una lista de tareas hecha con operaciones: una definición por lectura y escritura, servida a la app, a los loaders web y a los asistentes.",
+    newTaskLabel: "Nueva tarea",
+    newTaskPlaceholder: "¿Qué hay que hacer?",
+    add: "Añadir tarea",
+    titleRequired: "Escribe una tarea primero.",
+    titleTooLong: "Una tarea debe tener menos de 200 caracteres.",
+    openSection: "Pendientes ({{count}})",
+    doneSection: "Hechas ({{count}})",
+    showing: "Mostrando {{shown}} de {{count}}",
+    allDone: "No queda nada pendiente. Buen trabajo.",
+    emptyTitle: "Todavía no hay tareas",
+    emptyDescription: "Añade una arriba o empieza con tres de ejemplo.",
+    addSamples: "Añadir tareas de ejemplo",
+    samples: {
+      first: "Planificar la semana",
+      second: "Vaciar la bandeja de entrada",
+      third: "Salir a caminar",
+    },
+    remove: "Eliminar {{title}}",
+    completed: "Tarea completada",
+    undo: "Deshacer",
+    notConfiguredTitle: "Base de datos sin configurar",
+    notConfiguredDescription:
+      "Esta demo guarda las tareas en Postgres. Define DATABASE_URL, ejecuta bun run db:migrate y bun run db:install y reinicia el servidor.",
+    signInUnavailableTitle: "El inicio de sesión no está configurado",
+    signInUnavailableDescription:
+      "Las tareas pertenecen a una persona con sesión iniciada. Configura Clerk o Cognito en .env para probar esta demo.",
+    signedOutTitle: "Inicia sesión para ver tus tareas",
+    signedOutDescription: "Tus tareas se guardan en el servidor, solo para tu cuenta.",
+    signIn: "Iniciar sesión",
+    errorTitle: "No se pudieron cargar tus tareas",
+    retry: "Reintentar",
+  },
 };
 
 export default es;

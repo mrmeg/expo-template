@@ -9,7 +9,8 @@
  * bundle-size` when you touch dependencies or anything bundle-shaped.
  *
  * Must pass on a fresh clone with no `.env`: every optional feature (auth,
- * billing, media, Sentry) fails closed when its env vars are missing. The one
+ * billing, media, Sentry, the database) fails closed when its env vars are
+ * missing. The one
  * gate that needs the network, `packages:drift-check`, warns instead of failing
  * when the npm registry is unreachable — except in CI.
  *
@@ -34,9 +35,15 @@ const GATES = [
     command: ["bun", "run", "pkg", key, "typecheck"],
   })),
   { name: "lint", command: ["bun", "run", "lint"] },
+  // The operations layer rules alone, over all of app/, client/, core/ and
+  // server/ (eslint.layers.config.mjs): `lint` covers fewer folders.
+  { name: "lint:layers", command: ["bun", "run", "lint:layers"] },
   { name: "check:features", command: ["bun", "run", "check:features"] },
   // Every committed generated artifact: registries, icon registry, LLM docs.
   { name: "gen --check", command: ["bun", "run", "gen", "--check"] },
+  // Released operation definitions change only by addition
+  // (core/operations.snapshot.json, `bun run ops:snapshot` on release).
+  { name: "ops:snapshot:check", command: ["bun", "run", "ops:snapshot:check"] },
   { name: "docs:versions:check", command: ["bun", "run", "docs:versions:check"] },
   { name: "test:ci", command: ["bun", "run", "test:ci"] },
 ];

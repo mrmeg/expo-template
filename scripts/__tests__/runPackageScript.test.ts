@@ -217,7 +217,7 @@ describe("the per-package aliases are folded into `pkg`", () => {
     // a package task, and both stay.
     expect(aliasesIn("bun run lint\nbun run lint:ui --doctor")).toEqual([]);
     expect(aliasesIn("bun run lint:test")).toEqual(["lint:test"]);
-    expect(packageJson.scripts.lint).toBe("expo lint");
+    expect(packageJson.scripts.lint).toBe("expo lint app core client/logic server");
     expect(packageJson.scripts["lint:ui"]).toBeDefined();
   });
 

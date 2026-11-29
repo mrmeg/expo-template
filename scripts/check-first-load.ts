@@ -3,8 +3,10 @@
  * First-load budget: the JS `/` makes every visitor download.
  *
  * `bundle-size` sums every chunk, so it cannot see code moving from a lazy chunk
- * into `__common`. This renders `/` from `dist/server`, reads the `<script src>`
- * set out of the HTML, and compares its brotli size to the baseline.
+ * into one `/` loads (a `__shared-*` chunk under granular chunking, `__common`
+ * under legacy, or `entry`). This renders `/` from `dist/server`, reads the
+ * `<script src>` set out of the HTML, and compares its brotli size to the
+ * baseline.
  *
  * Usage:
  *   bun run build && bun run first-load
@@ -69,7 +71,7 @@ async function main() {
   const growth = (brotli - baseline.brotliBytes) / baseline.brotliBytes;
   console.log(`Baseline: ${kB(baseline.brotliBytes)} brotli. Growth: ${(growth * 100).toFixed(1)}% (limit ${THRESHOLD * 100}%).`);
   if (growth > THRESHOLD) {
-    console.error("First load exceeded its budget: find what moved into __common or entry (docs/bundle-analysis.md).");
+    console.error("First load exceeded its budget: find what moved into a chunk / loads (__shared-*, entry) (docs/bundle-analysis.md).");
     process.exit(1);
   }
 }

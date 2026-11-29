@@ -8,8 +8,14 @@ import js from "@eslint/js";
 import { FlatCompat } from "@eslint/eslintrc";
 import expoUi from "@mrmeg/eslint-plugin-expo-ui";
 
+import { loadOpsLint } from "./scripts/lib/loadOpsLint.mjs";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// The operations layer rules (`@mrmeg/ops/eslint`); scripts/lib/loadOpsLint.mjs
+// loads them from source in this monorepo, where the package has no `dist`.
+const opsLint = await loadOpsLint();
 const compat = new FlatCompat({
   baseDirectory: __dirname,
   recommendedConfig: js.configs.recommended,
@@ -23,6 +29,8 @@ export default [
       "ios/**/*",
       "dist/**/*",
       "drizzle/**/*",
+      // Scratch Postgres data from `bun run db:local`.
+      ".pg/**/*",
       "node_modules/**/*",
       // Deployable Cloudflare Workers: workerd globals, no React, and their own
       // tsconfig. This config's browser globals and React rules do not apply.
@@ -72,6 +80,20 @@ export default [
       semi: ["error", "always"],
     },
   },
+  // `server/` runs on Node and Bun: its CommonJS files (`rateLimits.js`,
+  // `ffmpegWorker.js`) and their Jest suites need those globals, not a
+  // browser's.
+  {
+    files: ["server/**/*.js"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { ...globals.node },
+    },
+  },
+  {
+    files: ["server/**/__tests__/**/*.js"],
+    languageOptions: { globals: { ...globals.jest } },
+  },
   // Design-system rules: raw colors, off-scale spacing, appearance overrides on
   // design-system components, and raw primitives where a wrapper exists. Each
   // message names the token, variant, or component to use instead.
@@ -88,4 +110,10 @@ export default [
       "expo-ui": { uiSourceDir: "packages/ui/src" },
     },
   },
+  // The operations layers (`@mrmeg/ops/eslint`, packages/ops/README.md →
+  // Layers): `core/` holds operation definitions and pure rules (zod and the
+  // `@mrmeg/ops` root only), `client/logic/` framework-free client code,
+  // `server/` handlers and the runtime, `client/` and `app/` views that never
+  // value-import `server/`. After the TypeScript parser block, which it needs.
+  ...opsLint(),
 ];
