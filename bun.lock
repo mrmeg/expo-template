@@ -179,7 +179,10 @@
     },
     "packages/ops": {
       "name": "@mrmeg/ops",
-      "version": "0.1.0",
+      "version": "0.2.0",
+      "bin": {
+        "ops-snapshot": "./dist/snapshot/bin.js",
+      },
       "devDependencies": {
         "drizzle-orm": "^0.45.4",
         "postgres": "^3.4.9",
@@ -187,8 +190,12 @@
         "zod": "^4.6.7",
       },
       "peerDependencies": {
+        "eslint": ">=9",
         "zod": "^4.0.0",
       },
+      "optionalPeers": [
+        "eslint",
+      ],
     },
     "packages/purchases": {
       "name": "@mrmeg/expo-purchases",

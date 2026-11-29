@@ -1,7 +1,9 @@
 /**
  * `@mrmeg/ops`: definitions and refusals. Safe in any runtime (Hermes,
- * browsers, servers): it imports nothing but zod's types.
+ * browsers, servers): it imports nothing but zod (for the built-in
+ * `appConfig` definition).
  */
+export { appConfig, type AppConfig } from "./app-config";
 export {
   SURFACES,
   accessRole,
@@ -23,6 +25,7 @@ export {
   type OpKind,
   type OutputOf,
   type ParsedInputOf,
+  type RateLimit,
   type RefusalCodeOf,
   type Surface,
   type TenantAccess,

@@ -300,7 +300,18 @@ async function clientTypes() {
   await client.call(getThing, { id: 1 });
   const safe = await client.safeCall(getThing, { id: "1" });
   if (safe.status === "refused") {
-    const code: "thing_not_found" | "unauthenticated" | "forbidden" | "invalid_input" | "not_found" | "conflict" | "rate_limited" | "busy" | "internal" | "unreachable" = safe.error.code;
+    const code:
+      | "thing_not_found"
+      | "unauthenticated"
+      | "forbidden"
+      | "invalid_input"
+      | "not_found"
+      | "conflict"
+      | "rate_limited"
+      | "update_required"
+      | "busy"
+      | "internal"
+      | "unreachable" = safe.error.code;
     void code;
     // @ts-expect-error not a code this definition can produce
     if (safe.error.code === "sold_out") return;

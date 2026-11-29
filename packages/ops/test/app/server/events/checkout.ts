@@ -1,30 +1,12 @@
-import * as z from "zod";
 import { eq, sql } from "drizzle-orm";
 
-import { defineOperation, isOpError } from "@mrmeg/ops";
+import { isOpError } from "@mrmeg/ops";
 
-import { checkout, getEvent } from "../../core/events/definitions";
+import { checkout, getEvent, recordPayment } from "../../core/events/definitions";
 import { eventPayments, events } from "../db/schema";
 import { implement } from "../ops";
 import { payments } from "../services";
 import { loadEvent } from "./shared";
-
-/** Only the checkout action runs this: it is not served over HTTP or listed as a tool. */
-export const recordPayment = defineOperation({
-  name: "events.recordPayment",
-  title: "Record a ticket payment",
-  kind: "create",
-  internal: true,
-  openWorld: false,
-  access: "user",
-  input: z.object({ eventId: z.uuid(), quantity: z.number().int().min(1), chargeId: z.string(), amountCents: z.number().int() }),
-  output: z.object({ paymentId: z.uuid() }),
-  errors: {
-    event_not_found: "That event no longer exists. Refresh the list.",
-    event_cancelled: "This event is cancelled. Pick another event.",
-    sold_out: "There aren't enough seats left. Choose fewer tickets or another event.",
-  },
-});
 
 export const recordPaymentHandler = implement(recordPayment, async (input, ctx) => {
   const row = await loadEvent(ctx, input.eventId);

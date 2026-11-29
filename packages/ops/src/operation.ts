@@ -42,6 +42,17 @@ export interface CacheLifetime {
   readonly staleWhileRevalidate?: number;
 }
 
+/**
+ * At most `limit` calls per `windowSeconds`, counted per signed-in user (an
+ * anonymous caller by client address) or per client address. Checked by the
+ * runtime before the transaction opens; a call over the limit is `rate_limited`.
+ */
+export interface RateLimit {
+  readonly per: "user" | "ip";
+  readonly limit: number;
+  readonly windowSeconds: number;
+}
+
 export interface OperationDef {
   /** `domain.verb`, unique within a runtime. */
   readonly name: `${string}.${string}`;
@@ -78,6 +89,8 @@ export interface OperationDef {
   readonly invalidates?: readonly AnyOperation[];
   /** Metadata for the app's offline queue. Only a write that is not tagged money may set it. */
   readonly offline?: OfflineMode;
+  /** Calls allowed per user or per client address in a window, checked before the transaction opens. */
+  readonly rateLimit?: RateLimit;
 }
 
 export type Operation<D extends OperationDef = OperationDef> = D & {
@@ -252,6 +265,13 @@ export function defineOperation<const D extends OperationDef>(checked: D & DefCh
     if (def.tags?.includes("money")) fail(name, "a definition tagged money cannot be queued offline");
   }
   if (def.internal && surfaces.length > 0) fail(name, "an internal operation has no surfaces");
+  if (def.rateLimit !== undefined) {
+    const { per, limit, windowSeconds } = def.rateLimit;
+    if (per !== "user" && per !== "ip") fail(name, 'rateLimit.per must be "user" or "ip"');
+    if (!Number.isInteger(limit) || limit < 1) fail(name, "rateLimit.limit must be a whole number of calls, at least 1");
+    if (!Number.isInteger(windowSeconds) || windowSeconds < 1) fail(name, "rateLimit.windowSeconds must be whole seconds, at least 1");
+    if (def.internal) fail(name, "an internal operation is only run by an action's ctx.run, which is never rate limited; limit the action instead");
+  }
   for (const [code, sentence] of Object.entries(def.errors ?? {})) {
     if (!CODE.test(code)) fail(name, `refusal code "${code}" must be snake_case`);
     if (typeof sentence !== "string" || !sentence.trim()) fail(name, `refusal "${code}" needs a sentence`);

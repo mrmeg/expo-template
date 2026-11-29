@@ -20,11 +20,16 @@
  * - Effects are delivered from the outbox by lease: a short transaction claims
  *   a row, the effect runs holding no connection, a second short transaction
  *   settles it.
+ * - A definition with `rateLimit` is counted by the `rateLimiter` before any
+ *   transaction opens; a call over the limit is `rate_limited`.
+ * - `app.config` is built in: flags for the caller and the minimum version
+ *   and update link for its platform, read from the package's own tables.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import type * as z from "zod";
 
+import { appConfig } from "../app-config";
 import {
   accessRole,
   allowsSurface,
@@ -42,8 +47,12 @@ import {
 import { OpError, isOpError, type HandlerBuiltinCode } from "../errors";
 import { AWAITING_CONFIRMATION_MESSAGE, IDEMPOTENCY_KEY, type PendingConfirmation } from "../wire";
 import type { OpsAdapter, OpsTx } from "./adapter";
+import * as flagStore from "./flags";
+import { assertFlagName, assertFlagSetting, isFlagOn, type Flag, type FlagSetting } from "./flags";
+import { DEFAULT_MAX_KEYS, memoryRateLimiter, type RateLimiter } from "./rate-limit";
 import { pgErrorCode, runWithRetry, type RetryOptions } from "./retry";
 import { resolveNames, type Names } from "./schema";
+import { MINIMUM_APP_VERSION, UPDATE_URL, assertSettingKey, assertSettingValue, platformEntry } from "./settings";
 import * as store from "./store";
 
 // --- public types ----------------------------------------------------------------
@@ -131,6 +140,31 @@ export interface Effects {
   enqueue<I extends z.ZodType>(effect: Effect<I>, input: z.input<I>): string;
 }
 
+/** Feature flags as a handler sees them: evaluated for this call's caller. */
+export interface Flags {
+  /**
+   * Whether the flag is on for the caller. An unknown flag is off; a signed-out
+   * caller gets off for `percent` and `users` flags. Read in the call's own
+   * transaction (an action's in a short one of its own).
+   */
+  isOn(name: string): Promise<boolean>;
+}
+
+/** `runtime.flags`: for scripts and admin operations. Each call runs in its own short transaction. */
+export interface RuntimeFlags {
+  /** Create or change a flag. A field left out keeps its stored value. */
+  set(name: string, setting: FlagSetting): Promise<Flag>;
+  list(): Promise<Flag[]>;
+}
+
+/** `runtime.settings`: JSON values in `ops_settings`. Each call runs in its own short transaction. */
+export interface RuntimeSettings {
+  /** The stored value, or null when the key is unset. */
+  get(key: string): Promise<unknown>;
+  /** Store a JSON value (null clears it). */
+  set(key: string, value: unknown): Promise<void>;
+}
+
 /** A public definition may be called signed out; `"user"` and a role need an identity. */
 type IdentityFor<C, Id> = C extends { readonly access: "public" } ? Id | null : Id;
 
@@ -145,6 +179,8 @@ export interface OpContext<C extends AnyOperation, Db, Id> {
   now(): Date;
   readonly log: Logger;
   readonly effects: Effects;
+  /** Feature flags for this caller, read in this call's transaction. */
+  readonly flags: Flags;
   /** Null for a read (reads are not journaled). */
   readonly journalId: string | null;
   /** Build a refusal to throw: `throw ctx.refuse("sold_out")`. Only declared codes type-check. */
@@ -156,6 +192,8 @@ export interface ActionContext<C extends AnyOperation, Id> {
   readonly caller: Caller;
   now(): Date;
   readonly log: Logger;
+  /** Feature flags for this caller, each read in a short transaction of its own. */
+  readonly flags: Flags;
   readonly journalId: string;
   /** The caller's idempotency key, for the outside service. Null when the call had none. */
   readonly idempotencyKey: string | null;
@@ -190,6 +228,12 @@ export interface CallOptions<Id> {
   identity: Id | null;
   caller?: Caller;
   idempotencyKey?: string | null;
+  /**
+   * The client's address, for `rateLimit: { per: "ip" }` (and `per: "user"`
+   * when signed out). The HTTP adapter passes its `clientIp(request)`. Never
+   * stored in the journal or shown to the handler.
+   */
+  clientIp?: string | null;
 }
 
 export interface SweepResult {
@@ -287,6 +331,21 @@ export interface RuntimeOptions<Db, Id> {
   pendingTtlMs?: number;
   /** A running action older than this may be taken over by a repeat of its key. Default 5 minutes. */
   actionLeaseMs?: number;
+  /** Counts calls to definitions with `rateLimit`. Default: `memoryRateLimiter()` on the runtime's clock, per process. */
+  rateLimiter?: RateLimiter;
+}
+
+/** What the transports read through `runtime["~internals"]`. */
+export interface RuntimeInternals<Db> {
+  adapter: OpsAdapter<Db>;
+  names: Names;
+  logger: Logger;
+  /**
+   * A setting as of at most `SETTING_CACHE_MS` ago, for checks that run on
+   * every request (the version gate). `settings.set` refreshes it at once in
+   * this process; other processes see the change within the cache period.
+   */
+  cachedSetting(key: string): Promise<unknown>;
 }
 
 export interface Runtime<Db = unknown, Id extends OpsIdentity = OpsIdentity> {
@@ -309,8 +368,12 @@ export interface Runtime<Db = unknown, Id extends OpsIdentity = OpsIdentity> {
   stop(): Promise<void>;
   /** Resolves once in-process deliveries started so far have settled. */
   idle(): Promise<void>;
-  /** For `@mrmeg/ops/testing`. */
-  readonly "~internals": { adapter: OpsAdapter<Db>; names: Names; logger: Logger };
+  /** Feature flags in `ops_flags`: `set` and `list`, for scripts and admin operations. */
+  readonly flags: RuntimeFlags;
+  /** Settings in `ops_settings` (`minimum_app_version`, `update_url`, the app's own keys). */
+  readonly settings: RuntimeSettings;
+  /** For `@mrmeg/ops/testing` and the transports. */
+  readonly "~internals": RuntimeInternals<Db>;
 }
 
 // --- the per-app factory ------------------------------------------------------------
@@ -359,6 +422,7 @@ interface CallState<Id> {
   subject: string | null;
   caller: Caller;
   key: string | null;
+  clientIp: string | null;
   at: Date;
   journalId: string;
   log: Logger;
@@ -390,6 +454,8 @@ const DEFAULT_LEASE_MS = 60_000;
 const DEFAULT_SWEEP_EVERY_MS = 5_000;
 const DEFAULT_PRUNE_EVERY_MS = 60 * 60 * 1000;
 const LEASE_EXPIRED = "the delivery did not finish before its lease ran out";
+/** How long `cachedSetting` serves a value before reading it again. */
+export const SETTING_CACHE_MS = 30_000;
 
 function positive(name: string, value: number | undefined, fallback: number): number {
   if (value === undefined) return fallback;
@@ -422,6 +488,12 @@ function stableJson(value: unknown): string {
   return JSON.stringify(sort(normalized));
 }
 
+/** SHA-256 of a text, hex: what the memory of counted calls keeps instead of the whole input. */
+async function digest(text: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function describeError(error: unknown): Record<string, unknown> {
   if (error instanceof OutputMismatch) return { name: error.name, message: error.message, issues: error.issues };
   if (error instanceof Error) return { name: error.name, message: error.message, stack: error.stack };
@@ -430,7 +502,9 @@ function describeError(error: unknown): Record<string, unknown> {
 
 class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
   readonly definitions: readonly AnyOperation[];
-  readonly "~internals": { adapter: OpsAdapter<Db>; names: Names; logger: Logger };
+  readonly "~internals": RuntimeInternals<Db>;
+  readonly flags: RuntimeFlags;
+  readonly settings: RuntimeSettings;
 
   private readonly adapter: OpsAdapter<Db>;
   private readonly names: Names;
@@ -449,6 +523,16 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
   private readonly retention: Required<RetentionOptions>;
   private readonly authorizer: RuntimeOptions<Db, Id>["authorize"];
   private readonly instrument: RuntimeOptions<Db, Id>["instrument"];
+  private readonly rateLimiter: RateLimiter;
+  /** The runtime's own `app.config` implementation, run by `readAppConfig`. */
+  private readonly appConfigImpl: Implementation<AnyOperation, Db, Id>;
+  private readonly settingCache = new Map<string, { value: unknown; at: number }>();
+  /**
+   * Calls the limiter let through with an idempotency key, so a retry of one
+   * is not counted again: window length -> (operation, caller, key, input) ->
+   * when it expires. Within one window length, insertion order is expiry order.
+   */
+  private readonly countedCalls = new Map<number, Map<string, number>>();
   private readonly inflight = new Set<Promise<void>>();
   private timers: { sweep: ReturnType<typeof setInterval>; prune: ReturnType<typeof setInterval> } | null = null;
   private readonly ticks = new Set<Promise<void>>();
@@ -459,9 +543,21 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
     this.logger = options.logger ?? consoleLogger;
     for (const impl of options.operations) {
       const name = impl.definition.name;
+      if (name === appConfig.name) {
+        throw new Error(`@mrmeg/ops: "${appConfig.name}" is built into the runtime; remove your own implementation of it`);
+      }
       if (this.impls.has(name)) throw new Error(`@mrmeg/ops: two operations are named "${name}"`);
       this.impls.set(name, impl as Implementation<AnyOperation, Db, Id>);
     }
+    // Never run: runRead answers app.config through readAppConfig, which needs the package's tables.
+    this.appConfigImpl = Object.freeze({
+      definition: appConfig,
+      handler: (async () => {
+        throw new Error("app.config is answered by the runtime");
+      }) as unknown as Handler<AnyOperation, Db, Id>,
+      "~ops": "implementation" as const,
+    });
+    this.impls.set(appConfig.name, this.appConfigImpl);
     for (const effect of options.effects ?? []) {
       if (this.effects.has(effect.name)) throw new Error(`@mrmeg/ops: two effects are named "${effect.name}"`);
       this.effects.set(effect.name, effect);
@@ -489,6 +585,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
     }
     this.authorizer = options.authorize;
     this.instrument = options.instrument;
+    this.rateLimiter = options.rateLimiter ?? memoryRateLimiter({ now: () => this.now().getTime() });
     if (!this.authorizer) {
       for (const definition of this.definitions) {
         if (accessRole(definition) !== undefined || definition.tenant) {
@@ -498,7 +595,43 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
         }
       }
     }
-    this["~internals"] = { adapter: this.adapter, names: this.names, logger: this.logger };
+    this["~internals"] = {
+      adapter: this.adapter,
+      names: this.names,
+      logger: this.logger,
+      cachedSetting: (key) => this.cachedSetting(key),
+    };
+    this.flags = {
+      set: async (name, setting) => {
+        assertFlagName(name);
+        assertFlagSetting(name, setting);
+        return this.adapter.transaction("plain", (tx) => flagStore.upsertFlag(tx, this.names, name, setting, this.now()));
+      },
+      list: () => this.adapter.transaction("plain", (tx) => flagStore.listFlags(tx, this.names)),
+    };
+    this.settings = {
+      get: async (key) => {
+        assertSettingKey(key);
+        const found = await this.adapter.transaction("plain", (tx) => flagStore.readSettings(tx, this.names, [key]));
+        return found.get(key) ?? null;
+      },
+      set: async (key, value) => {
+        assertSettingKey(key);
+        assertSettingValue(key, value);
+        await this.adapter.transaction("plain", (tx) => flagStore.writeSetting(tx, this.names, key, value));
+        this.settingCache.set(key, { value, at: this.now().getTime() });
+      },
+    };
+  }
+
+  private async cachedSetting(key: string): Promise<unknown> {
+    const at = this.now().getTime();
+    const cached = this.settingCache.get(key);
+    if (cached && at - cached.at < SETTING_CACHE_MS && at >= cached.at) return cached.value;
+    const found = await this.adapter.transaction("plain", (tx) => flagStore.readSettings(tx, this.names, [key]));
+    const value = found.get(key) ?? null;
+    this.settingCache.set(key, { value, at });
+    return value;
   }
 
   get(name: string): AnyOperation | undefined {
@@ -571,6 +704,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       subject: options.identity?.subject ?? null,
       caller,
       key: options.idempotencyKey ?? null,
+      clientIp: options.clientIp ?? null,
       at: this.now(),
       journalId,
       log: childLogger(this.logger, { operation: definition.name, journalId, surface: caller.surface }),
@@ -584,6 +718,20 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
     if (!state.sub && !allowsSurface(definition, state.caller.surface)) {
       throw new OpError("forbidden", { surface: state.caller.surface }, `This can't be done from the ${state.caller.surface}. Open the app to do it.`);
     }
+    // Before input parsing and any transaction: every attempt counts, and a refused one costs no connection.
+    const forget = !state.sub && definition.rateLimit ? await this.limit(definition, state, raw) : null;
+    if (!forget) return this.executeCounted(impl, raw, state);
+    try {
+      return await this.executeCounted(impl, raw, state);
+    } catch (error) {
+      // Nothing ran to replay: a repeat of this key is a new attempt, and counts.
+      forget();
+      throw error;
+    }
+  }
+
+  private async executeCounted(impl: Implementation<AnyOperation, Db, Id>, raw: unknown, state: CallState<Id>): Promise<Outcome> {
+    const definition = impl.definition;
     const parsed = definition.input.safeParse(raw);
     if (!parsed.success) throw new OpError("invalid_input", { issues: parsed.error.issues });
     if (!state.sub && state.key !== null && !IDEMPOTENCY_KEY.test(state.key)) {
@@ -600,16 +748,106 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
     return this.runWrite(impl, raw, parsed.data, state, null);
   }
 
+  /**
+   * Count the call against its definition's `rateLimit`, keyed by the user
+   * (signed out: the client address) or the client address. A call with no
+   * key (no address known, as from a job or an assistant connection) is not
+   * counted. A limiter that fails lets the call through and logs the error.
+   *
+   * A retry is not a new call: a call with an idempotency key that repeats one
+   * this process already let through (same operation, caller, key and input)
+   * is neither counted nor refused, so it reaches its replay. Returns how to
+   * forget a call it counted, for when that call fails: a failed call left
+   * nothing to replay, so a repeat of its key is counted again.
+   */
+  private async limit(definition: AnyOperation, state: CallState<Id>, raw: unknown): Promise<(() => void) | null> {
+    const rule = definition.rateLimit!;
+    const who = rule.per === "user" && state.subject !== null ? `user:${state.subject}` : state.clientIp ? `ip:${state.clientIp}` : null;
+    if (who === null) return null;
+    const windowMs = rule.windowSeconds * 1000;
+    // The input is part of it: the same key with other input is a different call (and a conflict), never a retry.
+    const retry = state.key === null ? null : `${definition.name}|${who}|${state.key}|${await digest(stableJson(raw))}`;
+    if (retry !== null && this.wasCounted(windowMs, retry)) return null;
+    let verdict: { allowed: boolean; retryAfterSeconds: number };
+    try {
+      verdict = await this.rateLimiter.hit(`${definition.name}|${who}`, rule.limit, rule.windowSeconds);
+    } catch (error) {
+      state.log.error("rate limiter failed; the call was let through", describeError(error));
+      return null;
+    }
+    if (!verdict.allowed) {
+      const seconds = Number.isFinite(verdict.retryAfterSeconds) ? Math.max(1, Math.ceil(verdict.retryAfterSeconds)) : rule.windowSeconds;
+      throw new OpError("rate_limited", { retryAfterSeconds: seconds });
+    }
+    if (retry === null) return null;
+    this.rememberCounted(windowMs, retry);
+    return () => this.countedCalls.get(windowMs)?.delete(retry);
+  }
+
+  private wasCounted(windowMs: number, retry: string): boolean {
+    const calls = this.countedCalls.get(windowMs);
+    const expiresAt = calls?.get(retry);
+    if (expiresAt === undefined) return false;
+    if (expiresAt > this.now().getTime()) return true;
+    calls!.delete(retry);
+    return false;
+  }
+
+  /** Bounded like the limiter's keys: expired entries are swept from the front, and at the cap the oldest goes. */
+  private rememberCounted(windowMs: number, retry: string): void {
+    const at = this.now().getTime();
+    let calls = this.countedCalls.get(windowMs);
+    if (!calls) {
+      calls = new Map();
+      this.countedCalls.set(windowMs, calls);
+    }
+    calls.delete(retry);
+    for (const [key, expiresAt] of calls) {
+      if (expiresAt > at) break;
+      calls.delete(key);
+    }
+    while (calls.size >= DEFAULT_MAX_KEYS) calls.delete(calls.keys().next().value as string);
+    calls.set(retry, at + windowMs);
+  }
+
   // --- reads and writes ---
 
   private async runRead(impl: Implementation<AnyOperation, Db, Id>, input: unknown, state: CallState<Id>): Promise<Outcome> {
     const data = await this.adapter.transaction("read", async (tx) => {
       await this.checkAccess(state.definition, state, tx.db, input);
+      if (impl === this.appConfigImpl) return this.parseOutput(state.definition, await this.readAppConfig(tx, state));
       const ctx = this.opContext(state, tx, null);
       const returned = await scope.run({ kind: "handler" }, () => (impl.handler as AnyHandler)(input, ctx));
       return this.parseOutput(state.definition, returned);
     });
     return { status: "done", data, journalId: null, replayed: false };
+  }
+
+  /** `app.config`: every flag for this caller, and the minimum version and update link for its platform. */
+  private async readAppConfig(tx: OpsTx<Db>, state: CallState<Id>): Promise<unknown> {
+    const flags: Record<string, boolean> = {};
+    for (const flag of await flagStore.listFlags(tx, this.names)) flags[flag.name] = isFlagOn(flag, state.subject);
+    const settings = await flagStore.readSettings(tx, this.names, [MINIMUM_APP_VERSION, UPDATE_URL]);
+    return {
+      flags,
+      minimumVersion: platformEntry(settings.get(MINIMUM_APP_VERSION), state.caller.platform),
+      updateUrl: platformEntry(settings.get(UPDATE_URL), state.caller.platform),
+    };
+  }
+
+  /** `ctx.flags`, memoized for one run of a handler. `read` runs the lookup (in the call's transaction, or a short one). */
+  private flagReader(subject: string | null, read: (name: string) => Promise<Flag | null>): Flags {
+    const seen = new Map<string, Promise<boolean>>();
+    return {
+      isOn: (name) => {
+        let answer = seen.get(name);
+        if (!answer) {
+          answer = read(name).then((flag) => isFlagOn(flag, subject));
+          seen.set(name, answer);
+        }
+        return answer;
+      },
+    };
   }
 
   /**
@@ -749,6 +987,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       now: () => state.at,
       log: state.log,
       journalId: state.definition.kind === "read" ? null : state.journalId,
+      flags: this.flagReader(state.subject, (name) => flagStore.readFlag(tx, this.names, name)),
       effects: {
         enqueue: (effect, input) => {
           if (!buffer) throw new Error(`${state.definition.name} is a read and cannot queue effects`);
@@ -975,6 +1214,9 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       caller: state.caller,
       now: () => state.at,
       log,
+      flags: this.flagReader(state.subject, (name) =>
+        this.adapter.transaction("plain", (tx) => flagStore.readFlag(tx, this.names, name)),
+      ),
       journalId,
       idempotencyKey: state.key,
       refuse: (code, details) => new OpError(code, details, refusalMessage(definition, code)),

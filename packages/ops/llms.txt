@@ -1,14 +1,16 @@
 # @mrmeg/ops
 
 Docs: README.md (install, defining and implementing an operation, the runtime
-options, tables and install(), adapters, roles and tenants, the HTTP routes,
-the client, React Query, undo and confirmation, effects and actions, assistant
-tools, tracing, testing), LLM_USAGE.md (setup and rules), llms-full.md
-(expanded reference).
+options, tables and install(), adapters, roles and tenants, rate limits, flags
+and settings, app.config and the version gate, the HTTP routes, the client,
+React Query, undo and confirmation, effects and actions, assistant tools,
+tracing, testing, layers and the ESLint config, the snapshot check),
+LLM_USAGE.md (setup and rules), llms-full.md (expanded reference).
 
-Entrypoints — `@mrmeg/ops` (definitions, refusals, wire types; safe in every
-runtime), `/server` (runtime, tables, adapters), `/http`, `/client`,
-`/react-query`, `/mcp` (tool descriptors and `callTool`), `/testing`.
+Entrypoints — `@mrmeg/ops` (definitions, `appConfig`, refusals, wire types;
+safe in every runtime), `/server` (runtime, tables, adapters), `/http`,
+`/client`, `/react-query`, `/mcp` (tool descriptors and `callTool`),
+`/testing`, `/eslint` (`opsLint`); bin `ops-snapshot`.
 
 Rules:
 
@@ -24,3 +26,10 @@ Rules:
 - The package ships no driver: `fromDrizzle(db, { sql })` or `fromBunSql(sql)`.
   `install()` is idempotent; call it on boot.
 - Roles and tenants need `authorize` on the runtime.
+- Layers: `core/` (definitions), `client/logic/` (framework-free), `server/`,
+  `client/` and `app/`; `...opsLint()` holds them.
+- Rate limits are `rateLimit` on the definition; flags are `ctx.flags.isOn`;
+  below `minimum_app_version` every route but `app.config` is
+  `update_required`.
+- A released definition only changes by addition (`ops-snapshot check`);
+  anything else is a new operation name.
