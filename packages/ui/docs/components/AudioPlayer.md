@@ -49,9 +49,11 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
   sign of loading (not loaded, no length, no position) within `loadTimeout`
   (default 15000 ms; `0` turns it off), because iOS reports nothing for some
   broken files, a zero-byte MP3 among them. The first sign of loading ends the
-  wait, a file that loads later clears the error, and the timeout pauses a
-  player the component created, not one you passed. A play request the browser refuses (autoplay
-  before a gesture) is reported to `onError` but leaves the player usable.
+  wait, time with the app in the background does not count (the wait starts
+  over on return), a file or live stream that starts later clears the error,
+  and the timeout pauses a player the component created, not one you passed.
+  A play request the browser refuses (autoplay before a gesture) is reported
+  to `onError` but leaves the player usable.
   `onEnd` fires when playback reaches the end (not while `loop`), and the next
   play starts from 0. A live stream, whose length is never known, shows
   `Live` and disables the scrubber.
@@ -85,8 +87,10 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
   the player with `downloadFirst` or `crossOrigin`.
 - Platform gaps, from reading `expo-audio` 58.0.10: its web player reports
   `isLoaded: true` and `isBuffering: false` on every update, so the loading
-  spinner (shown on native while buffering, or between play and load) never
-  appears on web. `AudioPlayer` does not read a file's embedded ID3 cover art:
+  spinner (shown on native from a play request to the first sound, and while
+  a playing clip rebuffers) never appears on web. iOS and Android report
+  buffering from the moment a player exists, so a player nobody asked to play
+  shows Play, not the spinner. `AudioPlayer` does not read a file's embedded ID3 cover art:
   the `artwork` prop is the only picture. Per-format results (MP3 CBR and VBR,
   WAV, FLAC, Ogg and WebM Opus, long files, live, broken files) are in the
   Media Lab Audio section (`/media-lab`) and its `observed` badges.

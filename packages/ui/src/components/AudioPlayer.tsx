@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Image as NativeImage,
   Platform,
   StyleSheet,
@@ -70,9 +71,11 @@ export interface AudioPlayerProps {
    * created. iOS reports nothing at all for some broken files (a zero-byte
    * MP3), so without it the spinner turns until it is pressed. The first sign
    * of loading ends the wait for good, so a slow stream that has begun
-   * buffering is not cut off, and a file that loads after the timeout clears
-   * the error. Web reports every file as loaded, so it never applies there.
-   * `0` turns it off. @default 15000
+   * buffering is not cut off, and a file or live stream that starts after the
+   * timeout clears the error. Time with the app in the background does not
+   * count: the wait starts over when the app is back in the foreground. Web
+   * reports every file as loaded, so it never applies there. `0` turns it
+   * off. @default 15000
    */
   loadTimeout?: number;
   onPlayingChange?(playing: boolean): void;
@@ -613,7 +616,10 @@ function AudioPlayerLive({
           lastError.current = next.error;
           callbacks.current.onError?.(next.error);
         }
-      } else if (next.isLoaded && next.duration > 0) {
+      } else if (next.isLoaded && (next.duration > 0 || next.isLive || next.currentTime > 0)) {
+        // It loaded after all (a late file, or a live stream with no length).
+        // Web reports every file as loaded, a broken one with no length, not
+        // live and at 0 s, so that status keeps its error.
         setFailed(false);
         lastError.current = null;
       }
@@ -656,7 +662,11 @@ function AudioPlayerLive({
 
   const playing = scrub ? scrub.resume : resuming || status.playing;
   const position = scrub ? scrub.seconds : status.currentTime;
-  const loading = !failed && (status.isBuffering || (wantsPlay && !status.isLoaded));
+  // iOS and Android report `isBuffering` from the moment the player exists,
+  // before anyone presses play. A player nobody asked to play is not loading:
+  // it shows Play, and a press plays it. Buffering is loading only once play
+  // was requested, or while the player really is playing.
+  const loading = !failed && (wantsPlay || status.playing) && (status.isBuffering || !status.isLoaded);
 
   // ----- Playback -----------------------------------------------------------
   /** Seek, swallowing a refusal: a failed seek must not break a gesture handler. */
@@ -752,31 +762,53 @@ function AudioPlayerLive({
   const awaitingLoad = wantsPlay && !failed && !loadProgressed;
   useEffect(() => {
     if (!awaitingLoad || !(loadTimeout > 0) || !Number.isFinite(loadTimeout)) return;
-    const timer = setTimeout(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const giveUp = () => {
       setFailed(true);
+      setWantsPlay(false);
       // A player the caller passed is theirs to pause.
-      if (owned) pause();
-      else setWantsPlay(false);
+      if (owned) {
+        try {
+          player.pause();
+        } catch {
+          // Already released; the error below still has to be reported.
+        }
+      }
       const message = `Audio did not load within ${loadTimeout / 1000} s`;
       if (lastError.current !== message) {
         lastError.current = message;
         callbacks.current.onError?.(message);
       }
-    }, loadTimeout);
-    return () => clearTimeout(timer);
-    // `pause` closes over this instance's player, which never changes (a new player remounts it).
-  }, [awaitingLoad, loadTimeout, owned]);
+    };
+    const arm = () => {
+      if (timer === null) timer = setTimeout(giveUp, loadTimeout);
+    };
+    const disarm = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    };
+    // Time in the background does not count (the OS may hold the download, and
+    // nobody is looking): the wait stops there and starts over on return.
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") arm();
+      else if (state === "background") disarm();
+    });
+    if (AppState.currentState !== "background") arm();
+    return () => {
+      disarm();
+      subscription.remove();
+    };
+  }, [awaitingLoad, loadTimeout, owned, player]);
 
   useEffect(() => {
     if (loop !== undefined) player.loop = loop;
   }, [player, loop]);
 
-  const autoPlayed = useRef(false);
+  // When the player first exists. Not latched in a ref: React.StrictMode (and
+  // Fast Refresh) runs the effects' cleanups and then the effects again, the
+  // cleanup above pauses an owned player, and this second run must play it again.
   useEffect(() => {
-    if (!autoPlay || autoPlayed.current) return;
-    autoPlayed.current = true;
-    play();
-    // Once, when the player first exists.
+    if (autoPlay) play();
   }, []);
 
   useEffect(() => {
