@@ -1,8 +1,8 @@
 /**
  * Server-side billing identity contract.
  *
- * See `Agent/Docs/BILLING.md` for the architecture. The resolver
- * defined here is the single server boundary that maps an
+ * Setup is in README.md's "Billing (Stripe, hosted-external)" section. The
+ * resolver defined here is the single server boundary that maps an
  * authenticated Cognito user to a Stripe customer and produces the
  * normalized `BillingSummary` the client consumes.
  *

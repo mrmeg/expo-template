@@ -839,7 +839,11 @@ function readComponentModule(program, file, result) {
     if (statement.source) continue; // re-export from elsewhere: not resolvable here
     if (statement.declaration) {
       const declaration = statement.declaration;
-      if (declaration.type === "FunctionDeclaration" && declaration.id) {
+      if (
+        (declaration.type === "FunctionDeclaration" || declaration.type === "ClassDeclaration") &&
+        declaration.id
+      ) {
+        // A class component (`ErrorBoundary`) is recorded too; its props facts stay unknown.
         exported.set(declaration.id.name, declaration.id.name);
       } else if (declaration.type === "VariableDeclaration") {
         for (const declarator of declaration.declarations) {

@@ -31,6 +31,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sends no error, playback or end event for it, so a play request showed a
   cancelable spinner and never the error state; it now reaches the error state
   after `loadTimeout`.
+- **`dist/design-system.json` lists `ErrorBoundary`.** The manifest's
+  extractor skipped exported classes, so the one class component in the
+  barrel was missing from `components`.
+- **`SegmentedControl`'s JSDoc gives the Android height** of the native `md`
+  control (the 40 dp Material 3 segmented button) next to iOS's 32 pt.
 
 ## [0.40.0]
 

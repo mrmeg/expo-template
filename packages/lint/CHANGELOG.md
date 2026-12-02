@@ -79,6 +79,14 @@ Changes on top of the 0.1.0 notes below, which have not been published yet.
   releases that ship `design-system.json`), `engines.node >= 18.18`, an
   `exports` map, `index.d.ts` for `eslint.config.ts`, and `LICENSE` (MIT).
 
+### Fixed
+
+- **Exported class components are indexed.** The source loader recorded
+  exported functions and `const`s only, so `ErrorBoundary` (a class) was
+  missing from the components it reads and from the `design-system.json` the
+  `@mrmeg/expo-ui` build writes with it. A class is now recorded; its `size`
+  and variant facts stay unknown.
+
 ## [0.1.0]
 
 ### Added

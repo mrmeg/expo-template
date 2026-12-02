@@ -1,10 +1,9 @@
 /**
  * Feature isolation contract test.
  *
- * Pins the allowed cross-feature import edges documented in
- * `Agent/Docs/ARCHITECTURE.md`. Any new edge has to be opted in via
- * `ALLOWED_DEPENDENCIES` in `scripts/check-feature-isolation.js`,
- * which means the docs and the enforcement stay in lockstep.
+ * Pins the allowed cross-feature import edges. Any new edge has to be
+ * opted in via `ALLOWED_DEPENDENCIES` in `scripts/check-feature-isolation.js`,
+ * the one place they are listed.
  *
  * The script is also exposed as `bun run check:features` for local
  * use; this test makes the same scan part of the standard suite.
@@ -33,7 +32,7 @@ describe("client/features cross-feature isolation", () => {
           `  - ${v.file}\n      imports @/client/features/${v.to}/...\n      from feature: ${v.from} (allowed: ${(ALLOWED_DEPENDENCIES[v.from]?.allowed ?? []).join(", ") || "none"})`,
       );
       throw new Error(
-        `Disallowed cross-feature imports detected. Update ALLOWED_DEPENDENCIES in scripts/check-feature-isolation.js AND Agent/Docs/ARCHITECTURE.md if the new edge is intentional.\n\n${lines.join("\n\n")}`,
+        `Disallowed cross-feature imports detected. Update ALLOWED_DEPENDENCIES in scripts/check-feature-isolation.js if the new edge is intentional.\n\n${lines.join("\n\n")}`,
       );
     }
     expect(result.violations).toEqual([]);
