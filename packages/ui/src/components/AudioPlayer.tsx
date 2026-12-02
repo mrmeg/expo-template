@@ -63,10 +63,26 @@ export interface AudioPlayerProps {
    * `setAudioModeAsync`. @default false
    */
   lockScreen?: boolean;
+  /**
+   * Milliseconds a play request waits on a file that has shown no sign of
+   * loading (not loaded, no length, no position) before the player gives up:
+   * it shows "Audio unavailable", calls `onError`, and pauses a player it
+   * created. iOS reports nothing at all for some broken files (a zero-byte
+   * MP3), so without it the spinner turns until it is pressed. The first sign
+   * of loading ends the wait for good, so a slow stream that has begun
+   * buffering is not cut off, and a file that loads after the timeout clears
+   * the error. Web reports every file as loaded, so it never applies there.
+   * `0` turns it off. @default 15000
+   */
+  loadTimeout?: number;
   onPlayingChange?(playing: boolean): void;
   /** Playback reached the end (not called while looping). */
   onEnd?(): void;
-  /** The source failed to load, was missing, or a play request was refused. Called once per message. */
+  /**
+   * The source failed to load, showed no sign of loading within `loadTimeout`
+   * of a play request, was missing, or a play request was refused. Called once
+   * per message.
+   */
   onError?(message: string): void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -90,6 +106,14 @@ const LIVE_PROBE_SECONDS = 1;
  * native player catches up and reports `playing: true`.
  */
 const RESUME_GRACE_MS = 1000;
+/**
+ * Default `loadTimeout`. Long enough for a first load on a slow cellular link:
+ * iOS marks a file loaded once it has its header and first frames, and
+ * Android's player raises its own error after 8 s without a connection or
+ * data. Short enough that whoever pressed play is still looking. A file that
+ * loads later still clears the error, so a slow file is not lost for good.
+ */
+const LOAD_TIMEOUT_MS = 15_000;
 /** Play-button size: the `Button` size, its glyph and the spinner that replaces it. */
 const PLAY_SIZES = { compact: "md", full: "lg" } as const satisfies Record<string, ButtonSize>;
 const PLAY_ICON_SIZES = { md: 18, lg: 22 } as const;
@@ -212,6 +236,14 @@ const isMissing = (source: AudioPlayerProps["source"]) => source === null || sou
 function snapshotOf(player: ExpoAudioPlayer): AudioStatus {
   return player.currentStatus ?? IDLE_STATUS;
 }
+
+/**
+ * The player has shown that the file is loading: it is loaded, has a length,
+ * or has a position. `isBuffering` and `playing` do not count: iOS reports
+ * buffering while it waits on an item that never becomes ready, and Android
+ * reports `playing` (the intent) while it prepares.
+ */
+const showsLoadProgress = (status: AudioStatus) => status.isLoaded || status.duration > 0 || status.currentTime > 0;
 
 /** A URL for the lock screen from whatever `artwork` was given. */
 function artworkUrlOf(artwork: AudioPlayerProps["artwork"]): string | undefined {
@@ -525,6 +557,7 @@ function AudioPlayerLive({
   autoPlay = false,
   loop,
   lockScreen = false,
+  loadTimeout = LOAD_TIMEOUT_MS,
   onPlayingChange,
   onEnd,
   onError,
@@ -533,6 +566,9 @@ function AudioPlayerLive({
 }: AudioPlayerLiveProps) {
   const [status, setStatus] = useState<AudioStatus>(() => snapshotOf(player));
   const [failed, setFailed] = useState(false);
+  // Latched from what the player reports (not from a local seek): once the file
+  // has shown it is loading, `loadTimeout` no longer applies to this player.
+  const [loadProgressed, setLoadProgressed] = useState(() => showsLoadProgress(snapshotOf(player)));
   const [wantsPlay, setWantsPlay] = useState(false);
   const [scrub, setScrub] = useState<Scrub | null>(null);
   const [muted, setMuted] = useState(status.mute);
@@ -564,9 +600,12 @@ function AudioPlayerLive({
   // recover an error: `currentStatus` reports `error` as null on web, iOS and
   // Android, so an error arrives only through the event.
   useLayoutEffect(() => {
-    setStatus(snapshotOf(player));
+    const snapshot = snapshotOf(player);
+    setStatus(snapshot);
+    if (showsLoadProgress(snapshot)) setLoadProgressed(true);
     const subscription = player.addListener("playbackStatusUpdate", (next: AudioStatus) => {
       setStatus(next);
+      if (showsLoadProgress(next)) setLoadProgressed(true);
       if (next.error) {
         // A load error clears `isLoaded`; a refused `play()` (autoplay blocked) leaves it set, and only reverts to paused.
         if (!next.isLoaded) setFailed(true);
@@ -708,6 +747,26 @@ function AudioPlayerLive({
     return () => clearTimeout(timer);
   }, [resuming, status.playing]);
 
+  // A play request waiting on a file that has shown no sign of loading gives up
+  // after `loadTimeout`, as a press on the spinner would, and shows the error.
+  const awaitingLoad = wantsPlay && !failed && !loadProgressed;
+  useEffect(() => {
+    if (!awaitingLoad || !(loadTimeout > 0) || !Number.isFinite(loadTimeout)) return;
+    const timer = setTimeout(() => {
+      setFailed(true);
+      // A player the caller passed is theirs to pause.
+      if (owned) pause();
+      else setWantsPlay(false);
+      const message = `Audio did not load within ${loadTimeout / 1000} s`;
+      if (lastError.current !== message) {
+        lastError.current = message;
+        callbacks.current.onError?.(message);
+      }
+    }, loadTimeout);
+    return () => clearTimeout(timer);
+    // `pause` closes over this instance's player, which never changes (a new player remounts it).
+  }, [awaitingLoad, loadTimeout, owned]);
+
   useEffect(() => {
     if (loop !== undefined) player.loop = loop;
   }, [player, loop]);
@@ -835,7 +894,8 @@ function OwnedAudioPlayer({ source, ...rest }: OwnedAudioPlayerProps) {
  *
  * A live stream (a duration that is never known) shows `Live` and disables the
  * scrubber. A file that fails to load, or no `source`, disables the controls and
- * shows "Audio unavailable". On web, focus the player for Space or K (play and
+ * shows "Audio unavailable"; so does a play request on a file that shows no sign
+ * of loading within `loadTimeout` (15 s). On web, focus the player for Space or K (play and
  * pause), ←/→ (5 s) and M (mute).
  *
  * The component does not call `setAudioModeAsync`: that is process-wide. See

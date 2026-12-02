@@ -509,7 +509,12 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
   The keys act only while focus is inside the player.
 - A source that fails to load, or no `source` at all, disables the controls
   and shows "Audio unavailable" in place of the time; `onError(message)` is
-  called once per message. A play request the browser refuses (autoplay
+  called once per message. So does a play request on a file that shows no
+  sign of loading (not loaded, no length, no position) within `loadTimeout`
+  (default 15000 ms; `0` turns it off), because iOS reports nothing for some
+  broken files, a zero-byte MP3 among them. The first sign of loading ends the
+  wait, a file that loads later clears the error, and the timeout pauses a
+  player the component created, not one you passed. A play request the browser refuses (autoplay
   before a gesture) is reported to `onError` but leaves the player usable.
   `onEnd` fires when playback reaches the end (not while `loop`), and the next
   play starts from 0. A live stream, whose length is never known, shows

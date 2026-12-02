@@ -345,6 +345,232 @@ describe("AudioPlayer", () => {
     });
   });
 
+  describe("load timeout", () => {
+    /** Runs a test on fake timers, restoring real ones after. */
+    const faked = (test: () => Promise<void>) => async () => {
+      jest.useFakeTimers();
+      try {
+        await test();
+      } finally {
+        jest.useRealTimers();
+      }
+    };
+    const advance = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+    const loadingButton = () => screen.queryByRole("button", { name: "Loading" });
+    const unavailable = () => screen.queryByText("Audio unavailable");
+    /** What iOS reports, at most, for a zero-byte MP3: AVPlayer waits to play an item that never becomes ready. */
+    const IOS_NEVER_READY: Partial<FakeAudioStatus> = { isBuffering: true, isLoaded: false, playing: false, duration: 0, currentTime: 0 };
+
+    it(
+      "shows the error state 15 s after play when the player never reports loaded, playing or failed",
+      faked(async () => {
+        const onError = jest.fn();
+        const { player } = await mount({ onError, showMute: true });
+        await press(play());
+        await emit(player, IOS_NEVER_READY);
+
+        await advance(14_900);
+        expect(loadingButton()).toBeTruthy();
+        expect(unavailable()).toBeNull();
+
+        await advance(100);
+        expect(unavailable()).toBeTruthy();
+        expect(loadingButton()).toBeNull();
+        expect(play().props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+        expect(screen.getByRole("button", { name: "Mute" }).props.accessibilityState).toEqual(
+          expect.objectContaining({ disabled: true }),
+        );
+        expect(onError.mock.calls).toEqual([["Audio did not load within 15 s"]]);
+        // The play request is cancelled, so a file that turns up later does not start on its own.
+        expect(player.pause).toHaveBeenCalledTimes(1);
+
+        await advance(60_000);
+        expect(onError).toHaveBeenCalledTimes(1);
+      }),
+    );
+
+    it(
+      "does not count Android's updates while it prepares as progress",
+      faked(async () => {
+        const { player } = await mount();
+        await press(play());
+        // Android reports the intent as `playing` and sends an update every interval while it buffers.
+        for (let i = 0; i < 15; i += 1) {
+          await emit(player, { isBuffering: true, isLoaded: false, playing: true, duration: 0, currentTime: 0 });
+          await advance(1000);
+        }
+
+        expect(unavailable()).toBeTruthy();
+      }),
+    );
+
+    it(
+      "never starts before a play request, and autoPlay starts it",
+      faked(async () => {
+        const first = await mount();
+        await advance(60_000);
+        expect(unavailable()).toBeNull();
+        await first.unmount();
+
+        await mount({ autoPlay: true });
+        await advance(15_000);
+        expect(unavailable()).toBeTruthy();
+      }),
+    );
+
+    it(
+      "is cleared when the file loads first",
+      faked(async () => {
+        const onError = jest.fn();
+        const { player } = await mount({ onError, title: "Episode 12" });
+        await press(play());
+
+        await advance(10_000);
+        await emit(player, PLAYING);
+        await advance(60_000);
+
+        expect(unavailable()).toBeNull();
+        expect(onError).not.toHaveBeenCalled();
+        expect(screen.getByRole("button", { name: "Pause Episode 12" })).toBeTruthy();
+      }),
+    );
+
+    it(
+      "does not cut off a slow stream that reports progress while it buffers",
+      faked(async () => {
+        const onError = jest.fn();
+        const { player } = await mount({ onError });
+        await press(play());
+
+        await advance(10_000);
+        // Android, before it is ready: buffering, not loaded, but the length is known.
+        await emit(player, { isBuffering: true, isLoaded: false, playing: true, duration: 245 });
+        await advance(60_000);
+
+        expect(loadingButton()).toBeTruthy();
+        expect(unavailable()).toBeNull();
+        expect(onError).not.toHaveBeenCalled();
+      }),
+    );
+
+    it(
+      "never applies again once the file has loaded, though Android clears isLoaded while it rebuffers",
+      faked(async () => {
+        const { player } = await mount();
+        await press(play());
+        await emit(player, { ...PLAYING, currentTime: 30 });
+
+        await emit(player, { isLoaded: false, isBuffering: true, playing: true });
+        await advance(60_000);
+
+        expect(loadingButton()).toBeTruthy();
+        expect(unavailable()).toBeNull();
+      }),
+    );
+
+    it(
+      "stops when the spinner is pressed, and the next play waits the whole timeout again",
+      faked(async () => {
+        await mount();
+        await press(play());
+        await advance(10_000);
+        await press(loadingButton()!);
+        await advance(60_000);
+        expect(unavailable()).toBeNull();
+
+        await press(play());
+        await advance(14_900);
+        expect(unavailable()).toBeNull();
+        await advance(100);
+        expect(unavailable()).toBeTruthy();
+      }),
+    );
+
+    it(
+      "stops on unmount",
+      faked(async () => {
+        const onError = jest.fn();
+        const { unmount } = await mount({ onError });
+        await press(play());
+        await advance(10_000);
+
+        await unmount();
+        await advance(60_000);
+
+        expect(onError).not.toHaveBeenCalled();
+      }),
+    );
+
+    it(
+      "starts over when the source changes",
+      faked(async () => {
+        const onError = jest.fn();
+        const { rerender } = await mount({ onError });
+        await press(play());
+        await advance(10_000);
+
+        await rerender(<AudioPlayer source="https://example.com/b.mp3" onError={onError} testID="player" />);
+        await advance(60_000);
+        expect(unavailable()).toBeNull();
+        expect(onError).not.toHaveBeenCalled();
+
+        await press(play());
+        await advance(14_900);
+        expect(unavailable()).toBeNull();
+        await advance(100);
+        expect(unavailable()).toBeTruthy();
+        expect(onError).toHaveBeenCalledTimes(1);
+      }),
+    );
+
+    it(
+      "takes its length from loadTimeout, and 0 turns it off",
+      faked(async () => {
+        const onError = jest.fn();
+        const first = await mount({ onError, loadTimeout: 2500 });
+        await press(play());
+        await advance(2500);
+        expect(unavailable()).toBeTruthy();
+        expect(onError).toHaveBeenCalledWith("Audio did not load within 2.5 s");
+        await first.unmount();
+
+        await mount({ loadTimeout: 0 });
+        await press(play());
+        await advance(600_000);
+        expect(loadingButton()).toBeTruthy();
+        expect(unavailable()).toBeNull();
+      }),
+    );
+
+    it(
+      "clears the error if the file loads after the timeout",
+      faked(async () => {
+        const { player } = await mount();
+        await press(play());
+        await advance(15_000);
+        expect(unavailable()).toBeTruthy();
+
+        await emit(player, LOADED);
+
+        expect(unavailable()).toBeNull();
+        expect(play().props.accessibilityState).not.toEqual(expect.objectContaining({ disabled: true }));
+      }),
+    );
+
+    it(
+      "shows the error but does not pause a player the caller passed",
+      faked(async () => {
+        const own = createAudioPlayer();
+        await render(<AudioPlayer player={own as never} testID="player" />);
+        await press(play());
+        await advance(15_000);
+
+        expect(unavailable()).toBeTruthy();
+        expect(own.pause).not.toHaveBeenCalled();
+      }),
+    );
+  });
+
   describe("ending", () => {
     it("calls onEnd once, and seeks to 0 before the next play", async () => {
       const onEnd = jest.fn();

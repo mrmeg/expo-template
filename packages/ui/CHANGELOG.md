@@ -10,12 +10,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`trash` is a built-in icon**, so `Icon name="trash"` draws without the app
   registering it. An app that registers its own `trash` (from `client/icons.json`)
   keeps drawing that glyph: `registerIcons` overrides a builtin of the same name.
+- **`AudioPlayer` `loadTimeout`** (ms, default `15000`; `0` turns it off): how
+  long a play request waits on a file that has shown no sign of loading (not
+  loaded, no length, no position) before the player shows its "Audio
+  unavailable" state, calls `onError("Audio did not load within 15 s")`, and
+  pauses a player it created (one you passed is left alone). The first sign of
+  loading ends the wait for that player, so a slow stream that has begun
+  buffering is not cut off, and a file that loads after the timeout clears the
+  error. Web reports every file as loaded, so it never applies there.
 
 ### Changed
 
 - **`MediaTile` and `MediaSelectionBar` draw `trash` for delete by default**,
   was `x`. A `deleteIcon` you pass is unchanged; pass `deleteIcon="x"` to keep
   the old glyph.
+
+### Fixed
+
+- **`AudioPlayer` on iOS no longer spins forever on a zero-byte MP3.** iOS
+  sends no error, playback or end event for it, so a play request showed a
+  cancelable spinner and never the error state; it now reaches the error state
+  after `loadTimeout`.
 
 ## [0.40.0]
 
