@@ -10,16 +10,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`trash` is a built-in icon**, so `Icon name="trash"` draws without the app
   registering it. An app that registers its own `trash` (from `client/icons.json`)
   keeps drawing that glyph: `registerIcons` overrides a builtin of the same name.
-- **`AudioPlayer` `loadTimeout`** (ms, default `15000`; `0` turns it off): how
-  long a play request waits on a file that has shown no sign of loading (not
-  loaded, no length, no position) before the player shows its "Audio
-  unavailable" state, calls `onError("Audio did not load within 15 s")`, and
-  pauses a player it created (one you passed is left alone). The first sign of
-  loading ends the wait for that player, so a slow stream that has begun
-  buffering is not cut off, and a file or live stream that starts after the
-  timeout clears the error. Time with the app in the background does not
-  count: the wait starts over when the app returns to the foreground. Web
-  reports every file as loaded, so it never applies there.
 
 ### Changed
 
@@ -29,18 +19,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- **`AudioPlayer` on iOS no longer spins forever on a zero-byte MP3.** iOS
-  sends no error, playback or end event for it, so a play request showed a
-  cancelable spinner and never the error state; it now reaches the error state
-  after `loadTimeout`.
-- **`AudioPlayer` on iOS and Android shows Play before play.** Both report
-  `isBuffering` from the moment a player exists, so the player showed the
-  loading spinner before anyone pressed play, and a press on it paused instead
-  of playing. Buffering now shows the spinner only after a play request or
-  while the clip is playing.
-- **`AudioPlayer` `autoPlay` plays under `React.StrictMode`.** StrictMode runs
-  the effects, their cleanups and the effects again; the cleanup paused the
-  player and the second run did not play it again, so the clip sat paused.
 - **`dist/design-system.json` lists `ErrorBoundary`.** The manifest's
   extractor skipped exported classes, so the one class component in the
   barrel was missing from `components`.

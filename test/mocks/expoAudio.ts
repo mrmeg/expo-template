@@ -13,16 +13,8 @@
  * `player.emit("playbackStatusUpdate", { ...patch })` inside `act`; the patch
  * is merged over the current status. The player implements `addListener`, so
  * `useEvent` from `expo` works against it too.
- *
- * A new player starts from what the platform reports before anyone plays it
- * (`Platform.OS` when the player is created): on iOS and Android, buffering
- * and not loaded; on web, loaded (expo-audio's web player reports every file
- * as loaded, with no length until its metadata arrives) and not buffering. A
- * status that means the file is ready says so in full, `isBuffering: false`
- * included, as the real players do.
  */
 import { useEffect, useState } from "react";
-import { Platform } from "react-native";
 
 type Listener = (payload: unknown) => void;
 
@@ -71,7 +63,7 @@ export interface FakeAudioPlayer {
   listenerCount: (event: string) => number;
 }
 
-const initialStatus = (web = Platform.OS === "web"): FakeAudioStatus => ({
+const initialStatus = (): FakeAudioStatus => ({
   id: "mock-audio-player",
   currentTime: 0,
   playbackState: "idle",
@@ -82,8 +74,8 @@ const initialStatus = (web = Platform.OS === "web"): FakeAudioStatus => ({
   playing: false,
   loop: false,
   didJustFinish: false,
-  isBuffering: !web,
-  isLoaded: web,
+  isBuffering: false,
+  isLoaded: false,
   playbackRate: 1,
   shouldCorrectPitch: true,
   isLive: false,

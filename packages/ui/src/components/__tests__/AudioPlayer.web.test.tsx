@@ -10,7 +10,7 @@ import "./forceWebPlatform";
 
 import React from "react";
 import { StyleSheet } from "react-native";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, render, screen } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import * as expoAudio from "@/test/mocks/expoAudio";
 import { createAudioPlayer, type FakeAudioPlayer, type FakeAudioStatus } from "@/test/mocks/expoAudio";
@@ -301,42 +301,5 @@ describe("AudioPlayer (web): keyboard", () => {
 
       expect(ring()).toBeUndefined();
     });
-  });
-});
-
-describe("AudioPlayer (web): load timeout", () => {
-  const advance = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
-
-  async function mount(props: Partial<AudioPlayerProps> = {}) {
-    mockHydrated.value = true;
-    await render(<AudioPlayer source={SOURCE} testID="player" {...props} />);
-    return created();
-  }
-
-  it("never starts: expo-audio's web player reports every file as loaded from the first status", async () => {
-    const onError = jest.fn();
-    const player = await mount({ onError });
-    expect(player.currentStatus).toEqual(expect.objectContaining({ isLoaded: true, isBuffering: false }));
-
-    // No status follows the snapshot: the player is loaded before anything is emitted.
-    await act(async () => void fireEvent.press(playButton()));
-    await advance(60_000);
-
-    expect(player.play).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("Audio unavailable")).toBeNull();
-    expect(onError).not.toHaveBeenCalled();
-  });
-
-  it("keeps a load error through the statuses that follow it, which call a broken file loaded", async () => {
-    const player = await mount();
-
-    await emit(player, { error: "Playback error (code 4)", isLoaded: false, playing: false });
-    // What `getStatusFromMedia` reports next for a broken file: loaded, no length, not live, at 0 s.
-    await emit(player, { error: null, isLoaded: true, duration: 0, isLive: false, currentTime: 0 });
-
-    expect(screen.getByText("Audio unavailable")).toBeTruthy();
-    expect(isDisabled(playButton())).toBe(true);
   });
 });
