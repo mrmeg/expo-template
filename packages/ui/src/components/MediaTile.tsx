@@ -64,9 +64,9 @@ export interface MediaTileProps {
   /** Label for the delete button. @default name => `Delete ${name}` */
   deleteLabel?: MediaTileLabel;
   /**
-   * Glyph on the delete chip. Any registered `Icon` name; the built-in default
-   * is `x`, so pass your app's `trash` for a bin.
-   * @default "x"
+   * Glyph on the delete chip. Any registered `Icon` name; the default is the
+   * built-in `trash` (an app that registers its own `trash` draws that).
+   * @default "trash"
    */
   deleteIcon?: IconName;
   /**
@@ -190,7 +190,7 @@ function MediaTileView({
   playLabel = defaultPlayLabel,
   selectLabel = defaultSelectLabel,
   deleteLabel = defaultDeleteLabel,
-  deleteIcon = "x",
+  deleteIcon = "trash",
   fallbackIcon,
   style,
   testID,

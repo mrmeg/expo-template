@@ -38,9 +38,9 @@ export interface MediaSelectionBarProps {
   /** Delete button text; gets 0 while nothing is selected. @default count => count > 0 ? `Delete (${count})` : "Delete" */
   deleteLabel?: (count: number) => string;
   /**
-   * Glyph on the Delete button. Any registered `Icon` name; the built-in
-   * default is `x`, so pass your app's `trash` for a bin.
-   * @default "x"
+   * Glyph on the Delete button. Any registered `Icon` name; the default is
+   * the built-in `trash` (an app that registers its own `trash` draws that).
+   * @default "trash"
    */
   deleteIcon?: IconName;
   /** Style for the bar (margins, width). */
@@ -131,7 +131,7 @@ export function MediaSelectionBar({
   totalSummary = defaultTotalSummary,
   clearLabel = translateText("media.selection.clear", "Clear") ?? "Clear",
   deleteLabel = defaultDeleteLabel,
-  deleteIcon = "x",
+  deleteIcon = "trash",
   style,
   testID,
 }: MediaSelectionBarProps) {
