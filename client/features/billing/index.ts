@@ -1,8 +1,8 @@
 /**
  * Billing feature barrel.
  *
- * External consumers import from `@/client/features/billing`. See
- * `Agent/Docs/BILLING.md` for the overall architecture.
+ * External consumers import from `@/client/features/billing`. Setup is in
+ * README.md's "Billing (Stripe, hosted-external)" section.
  */
 
 export {

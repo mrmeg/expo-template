@@ -1192,7 +1192,7 @@ holding the selection and `UploadQueue` above or beside it.
   given. The selection ring is drawn over the picture and does not resize it.
   Without a `source` it draws an icon (`play` for video, `image-off` otherwise;
   override with `fallbackIcon`), and the delete chip's glyph is `deleteIcon`
-  (default `x`: pass your app's `trash`). Screen-reader labels come from
+  (default the built-in `trash`). Screen-reader labels come from
   `accessibilityLabel ?? title ?? kind` through `openLabel`, `playLabel`,
   `selectLabel` and `deleteLabel`, each a `(name) => string` with an English
   default that goes through `translateText` (`media.tile.open`, `.play`,
@@ -1211,7 +1211,6 @@ holding the selection and `UploadQueue` above or beside it.
     onPress={openViewer}
     onToggleSelect={selection.toggle}
     onDelete={confirmDelete}
-    deleteIcon="trash"
   />
   ```
 
@@ -1247,7 +1246,7 @@ holding the selection and `UploadQueue` above or beside it.
   that is disabled at zero. Confirm the delete in your own dialog from
   `onDelete`. Labels (`selectAllLabel`, `deselectAllLabel`, `clearLabel`,
   `selectedSummary(count)`, `totalSummary(count)`, `deleteLabel(count)`) have
-  English defaults through `translateText`; `deleteIcon` defaults to `x`.
+  English defaults through `translateText`; `deleteIcon` defaults to `trash`.
 - `UploadQueue` (`components/UploadQueue`): uploads in progress as `ItemGroup`
   rows. `entries` are `UploadQueueEntry` (`id`, `fileName`, `kind`, `status`:
   `"queued" | "processing" | "uploading" | "done" | "failed"`, `previewUri?`,
@@ -1278,10 +1277,10 @@ holding the selection and `UploadQueue` above or beside it.
   `toggle`, `toggleAll`, `clear` and `remove` keep their identity. Call
   `remove(keys)` once a delete succeeds.
 
-Built-in glyphs only: the package draws `play`, `image-off`, `x`, `rotate-ccw`,
-`check` and `minus` in these components. Your app's registered `trash`,
-`video`, `file` and `image` give a closer look through `deleteIcon`,
-`fallbackIcon` and `kindIcons`.
+Built-in glyphs only: the package draws `play`, `image-off`, `trash`, `x`,
+`rotate-ccw`, `check` and `minus` in these components. Your app's registered
+`video`, `file` and `image` give a closer look through `fallbackIcon` and
+`kindIcons`; an app that registers its own `trash` draws that one.
 
 ---
 

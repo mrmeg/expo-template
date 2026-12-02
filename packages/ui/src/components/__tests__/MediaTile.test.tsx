@@ -7,6 +7,9 @@
 import React from "react";
 import { StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import type { TestInstance } from "test-renderer";
+import { registerIcons } from "../Icon";
+import { BUILTIN_ICONS } from "../iconBuiltins.generated";
 import { MediaTile, type MediaTileProps } from "../MediaTile";
 
 const mockImageRender = jest.fn();
@@ -29,6 +32,14 @@ const renderTile = (props: Partial<MediaTileProps> = {}) =>
 const picture = () => screen.queryByTestId("expo-image", { includeHiddenElements: true });
 const frame = () => screen.queryByTestId("tile-image", { includeHiddenElements: true });
 const ring = () => screen.queryByTestId("media-tile-ring", { includeHiddenElements: true });
+/** The `Icon` names drawn inside an element, from their `icon-<name>` test ids. */
+const iconsIn = (element: TestInstance) => [
+  ...new Set(
+    element
+      .queryAll((node) => typeof node.props.testID === "string" && node.props.testID.startsWith("icon-"))
+      .map((node) => (node.props.testID as string).slice("icon-".length)),
+  ),
+];
 
 describe("MediaTile", () => {
   beforeEach(() => mockImageRender.mockClear());
@@ -198,11 +209,32 @@ describe("MediaTile", () => {
       expect(onDelete).toHaveBeenCalledWith("photos/a.jpg");
     });
 
+    it("draws the built-in trash on the delete chip by default", async () => {
+      await renderTile({ onDelete: jest.fn() });
+
+      expect(iconsIn(screen.getByLabelText("Delete Beach"))).toEqual(["trash"]);
+    });
+
+    it("draws an app's own registered trash glyph in place of the builtin", async () => {
+      // An app that already passes `deleteIcon="trash"` registered its own glyph; that registration still wins.
+      const own = [["path", { d: "M4 4h16" }]] as const;
+      registerIcons({ trash: own });
+      try {
+        await renderTile({ onDelete: jest.fn(), deleteIcon: "trash" });
+
+        const chip = screen.getByLabelText("Delete Beach");
+        expect(chip.queryAll((node) => node.props.d === "M4 4h16").length).toBeGreaterThan(0);
+        expect(chip.queryAll((node) => node.props.d === BUILTIN_ICONS.trash[0][1].d)).toHaveLength(0);
+      } finally {
+        registerIcons({ trash: BUILTIN_ICONS.trash });
+      }
+    });
+
     it("draws the delete icon the caller names", async () => {
       await renderTile({ onDelete: jest.fn(), deleteIcon: "circle-exclamation-point" });
 
       expect(screen.queryByTestId("icon-circle-exclamation-point", { includeHiddenElements: true })).not.toBeNull();
-      expect(screen.queryByTestId("icon-x", { includeHiddenElements: true })).toBeNull();
+      expect(screen.queryByTestId("icon-trash", { includeHiddenElements: true })).toBeNull();
     });
 
     it("blocks every control while disabled", async () => {

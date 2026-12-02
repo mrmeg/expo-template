@@ -5,7 +5,7 @@
  * startup gate, per-route auth policy, and provider selection can't drift.
  *
  * When false, the template is fully explorable without a live Cognito or
- * Clerk environment (see Agent/Docs/USER_FLOWS.md). When true, protected
+ * Clerk environment (see the Auth table in README.md). When true, protected
  * surfaces gate on `authStore.state === "authenticated"`.
  */
 import { getAuthProvider } from "@/client/features/auth/provider";

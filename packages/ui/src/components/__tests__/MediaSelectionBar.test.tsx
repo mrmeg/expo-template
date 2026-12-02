@@ -5,6 +5,7 @@
  */
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import type { TestInstance } from "test-renderer";
 import { MediaSelectionBar, type MediaSelectionBarProps } from "../MediaSelectionBar";
 
 const handlers = () => ({ onToggleAll: jest.fn(), onClear: jest.fn(), onDelete: jest.fn() });
@@ -17,6 +18,14 @@ const renderBar = async (props: Partial<MediaSelectionBarProps> = {}) => {
 
 const selectAll = () => screen.getByRole("checkbox");
 const deleteButton = () => screen.getByRole("button", { name: /^Delete/ });
+/** The `Icon` names drawn inside an element, from their `icon-<name>` test ids. */
+const iconsIn = (element: TestInstance) => [
+  ...new Set(
+    element
+      .queryAll((node) => typeof node.props.testID === "string" && node.props.testID.startsWith("icon-"))
+      .map((node) => (node.props.testID as string).slice("icon-".length)),
+  ),
+];
 
 describe("MediaSelectionBar", () => {
   it("summarizes the item count while nothing is selected", async () => {
@@ -109,10 +118,16 @@ describe("MediaSelectionBar", () => {
       expect(onDelete).toHaveBeenCalledTimes(1);
     });
 
+    it("draws the built-in trash on the Delete button by default", async () => {
+      await renderBar({ selectedCount: 1 });
+
+      expect(iconsIn(deleteButton())).toEqual(["trash"]);
+    });
+
     it("draws the delete icon the caller names", async () => {
       await renderBar({ selectedCount: 1, deleteIcon: "circle-exclamation-point" });
 
-      expect(screen.queryByTestId("icon-circle-exclamation-point", { includeHiddenElements: true })).not.toBeNull();
+      expect(iconsIn(deleteButton())).toEqual(["circle-exclamation-point"]);
     });
 
     it("shows a spinner only while deleting", async () => {

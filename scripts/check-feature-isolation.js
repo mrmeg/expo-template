@@ -5,8 +5,8 @@
  * Walks `client/features/<f>` for every feature and flags imports of
  * `@/client/features/<g>/...` where `g !== f` AND the dependency isn't on
  * the allowlist below. The allowlist documents the actual shell-level
- * composition the template ships with — it is the source of truth that
- * `Agent/Docs/ARCHITECTURE.md` describes in prose.
+ * composition the template ships with — it is the one place those edges are
+ * listed.
  *
  * Run via `bun run check:features` or as part of `bun jest` (the
  * `client/features/__tests__/featureIsolation.test.ts` suite invokes
@@ -21,9 +21,7 @@ const path = require("path");
 
 /**
  * Each feature lists features it is *allowed* to import. Anything not
- * in the list is a violation. Updating this map without also updating
- * `Agent/Docs/ARCHITECTURE.md` will leave docs and reality out of sync,
- * which is exactly the drift this whole spec exists to prevent.
+ * in the list is a violation.
  */
 const ALLOWED_DEPENDENCIES = {
   app: {
@@ -133,8 +131,7 @@ if (require.main === module) {
   }
   console.error(`✗ ${violations.length} disallowed cross-feature import(s):\n`);
   for (const v of violations) console.error(formatViolation(v) + "\n");
-  console.error("Update the allowlist in scripts/check-feature-isolation.js");
-  console.error("AND Agent/Docs/ARCHITECTURE.md if the new edge is intentional.");
+  console.error("Update the allowlist in scripts/check-feature-isolation.js if the new edge is intentional.");
   process.exit(1);
 }
 

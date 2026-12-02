@@ -3,6 +3,28 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.0]
+
+### Added
+
+- **`trash` is a built-in icon**, so `Icon name="trash"` draws without the app
+  registering it. An app that registers its own `trash` (from `client/icons.json`)
+  keeps drawing that glyph: `registerIcons` overrides a builtin of the same name.
+
+### Changed
+
+- **`MediaTile` and `MediaSelectionBar` draw `trash` for delete by default**,
+  was `x`. A `deleteIcon` you pass is unchanged; pass `deleteIcon="x"` to keep
+  the old glyph.
+
+### Fixed
+
+- **`dist/design-system.json` lists `ErrorBoundary`.** The manifest's
+  extractor skipped exported classes, so the one class component in the
+  barrel was missing from `components`.
+- **`SegmentedControl`'s JSDoc gives the Android height** of the native `md`
+  control (the 40 dp Material 3 segmented button) next to iOS's 32 pt.
+
 ## [0.40.0]
 
 ### Breaking

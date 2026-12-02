@@ -115,6 +115,17 @@ describe("design-system source loader", () => {
     ]);
   });
 
+  it("indexes an exported class component, with no props facts", () => {
+    expect(design.components.get("ErrorBoundary")).toEqual({
+      name: "ErrorBoundary",
+      file: "ErrorBoundary.tsx",
+      hasSize: false,
+      variantProp: null,
+      variantValues: null,
+      sizeValues: null,
+    });
+  });
+
   it("reads the builtin icon names and Lucide's alias table", () => {
     // `expo-ui/icon-source` names the canonical icon from these, so a snapshot
     // regenerated without them, or a renamed file, has to fail here.

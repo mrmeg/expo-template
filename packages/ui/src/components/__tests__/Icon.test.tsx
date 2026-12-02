@@ -189,7 +189,16 @@ describe("icon registry", () => {
     expect(iconNames).toEqual([...new Set(iconNames)].sort());
   });
 
-  it("carries every name the package's own components draw", () => {
+  it("carries every name the package's own components draw, with no app icons registered", () => {
+    // `test/setup.ts` registers the app's icons (its own `trash` among them) in
+    // the shared registry, so this reads a fresh one: the builtins alone.
+    let fresh!: typeof import("../Icon");
+    jest.isolateModules(() => {
+      fresh = require("../Icon");
+    });
+    // An app icon that is not a builtin: proof that nothing app-side is registered here.
+    expect(isIconName("calendar")).toBe(true);
+    expect(fresh.isIconName("calendar")).toBe(false);
     for (const name of [
       "check",
       "chevron-down",
@@ -205,13 +214,14 @@ describe("icon registry", () => {
       "moon",
       "smartphone",
       "sun",
+      "trash",
       "trending-down",
       "trending-up",
       "triangle-exclamation-point",
       "user",
       "x",
     ]) {
-      expect(isIconName(name)).toBe(true);
+      expect(fresh.isIconName(name)).toBe(true);
       expect(iconNames).toContain(name);
     }
   });

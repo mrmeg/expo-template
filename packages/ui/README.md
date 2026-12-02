@@ -1204,9 +1204,9 @@ theme change recolors it through CSS and server and client markup match), and
 component draws it. No icon runtime or font ships, and each registered glyph
 adds about 40 bytes (brotli) to the bundle.
 
-`name` is typed by `IconName`: the 19 names the package's own components draw
-(`src/components/icon-names.json`: the chevrons, `check`, `x`, the status and
-theme-mode glyphs) plus every name the app registers. An app lists the Lucide
+`name` is typed by `IconName`: the names the package's own components draw
+(`src/components/icon-names.json`: the chevrons, `check`, `x`, `trash`, the
+status and theme-mode glyphs) plus every name the app registers. An app lists the Lucide
 names it uses in `client/icons.json` and compiles them with the package's
 `expo-ui-icons` CLI:
 
