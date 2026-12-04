@@ -311,26 +311,29 @@ function DialogContent({
               <MotionView style={[overlayStyles.sizer, cardStyle]}>
                 <TextColorContext.Provider value={textColor}>
                   <TextClassContext.Provider value="">
-                    <DialogPrimitive.Content
-                      forceMount
-                      style={StyleSheet.flatten([
-                        {
-                          backgroundColor: theme.colors.popover,
-                          borderColor: theme.colors.border,
-                          borderWidth: 1,
-                          borderRadius: dialogRadius,
-                          padding: spacing.dialogPadding,
-                          gap: spacing.md,
-                          width: "100%",
-                          ...getShadowStyle("soft"),
-                        },
-                        style,
-                      ])}
-                      {...dismissBoundaryProps}
-                      {...props}
-                    >
-                      <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
-                    </DialogPrimitive.Content>
+                    {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
+                    <WebDocumentScrollOff>
+                      <DialogPrimitive.Content
+                        forceMount
+                        style={StyleSheet.flatten([
+                          {
+                            backgroundColor: theme.colors.popover,
+                            borderColor: theme.colors.border,
+                            borderWidth: 1,
+                            borderRadius: dialogRadius,
+                            padding: spacing.dialogPadding,
+                            gap: spacing.md,
+                            width: "100%",
+                            ...getShadowStyle("soft"),
+                          },
+                          style,
+                        ])}
+                        {...dismissBoundaryProps}
+                        {...props}
+                      >
+                        {children}
+                      </DialogPrimitive.Content>
+                    </WebDocumentScrollOff>
                   </TextClassContext.Provider>
                 </TextColorContext.Provider>
               </MotionView>
@@ -510,25 +513,28 @@ function AlertDialogContent({
               <MotionView style={[overlayStyles.sizer, cardStyle]}>
                 <TextColorContext.Provider value={textColor}>
                   <TextClassContext.Provider value="">
-                    <AlertDialogPrimitive.Content
-                      forceMount
-                      style={StyleSheet.flatten([
-                        {
-                          backgroundColor: theme.colors.popover,
-                          borderColor: theme.colors.border,
-                          borderWidth: 1,
-                          borderRadius: dialogRadius,
-                          padding: spacing.dialogPadding,
-                          gap: spacing.md,
-                          width: "100%",
-                          ...getShadowStyle("soft"),
-                        },
-                        style,
-                      ])}
-                      {...props}
-                    >
-                      <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
-                    </AlertDialogPrimitive.Content>
+                    {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
+                    <WebDocumentScrollOff>
+                      <AlertDialogPrimitive.Content
+                        forceMount
+                        style={StyleSheet.flatten([
+                          {
+                            backgroundColor: theme.colors.popover,
+                            borderColor: theme.colors.border,
+                            borderWidth: 1,
+                            borderRadius: dialogRadius,
+                            padding: spacing.dialogPadding,
+                            gap: spacing.md,
+                            width: "100%",
+                            ...getShadowStyle("soft"),
+                          },
+                          style,
+                        ])}
+                        {...props}
+                      >
+                        {children}
+                      </AlertDialogPrimitive.Content>
+                    </WebDocumentScrollOff>
                   </TextClassContext.Provider>
                 </TextColorContext.Provider>
               </MotionView>

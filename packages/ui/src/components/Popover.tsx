@@ -164,7 +164,10 @@ function PopoverContent({
     >
       <TextColorContext.Provider value={textColor}>
         <TextClassContext.Provider value="">
-          <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} />
+          {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
+          <WebDocumentScrollOff>
+            <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} />
+          </WebDocumentScrollOff>
         </TextClassContext.Provider>
       </TextColorContext.Provider>
     </MotionView>
@@ -297,10 +300,10 @@ function PopoverCard({
       onLayout={(event) => setScrollFrameHeight(event.nativeEvent.layout.height)}
       onContentSizeChange={(_width, height) => setScrollContentHeight(height)}
     >
-      <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+      {children}
     </ScrollView>
   ) : (
-    <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+    children
   );
   const scalesCard = !props.asChild;
 
