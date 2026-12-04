@@ -10,8 +10,9 @@
  * - `solid` is the alpha when nothing behind is blurred: Android before 12, a
  *   `Glass` inside the content it would blur on Android, Reduce Transparency on
  *   iOS and web, or `blur={false}`. The edge, the top highlight and the shadow
- *   still draw, so the surface reads as glass without the blur; the higher
- *   alpha keeps the text on it legible over any picture.
+ *   still draw, so the surface reads as glass without the blur. The alpha is
+ *   high enough that text scrolling behind cannot ghost through the text on
+ *   it.
  *
  * The tint is the theme's `background` at that alpha, so a material follows
  * the look and the scheme. `blur` is the radius in px on web and Android (iOS
@@ -47,14 +48,14 @@ export type GlassEdgeSpec = {
 
 export const glassMaterials: Record<"light" | "dark", Record<GlassMaterial, GlassMaterialSpec>> = {
   light: {
-    thin: { fill: 0.5, solid: 0.86, blur: 18, saturate: 180 },
-    regular: { fill: 0.62, solid: 0.9, blur: 22, saturate: 180 },
-    thick: { fill: 0.78, solid: 0.95, blur: 30, saturate: 160 },
+    thin: { fill: 0.5, solid: 0.93, blur: 18, saturate: 180 },
+    regular: { fill: 0.62, solid: 0.96, blur: 22, saturate: 180 },
+    thick: { fill: 0.78, solid: 0.98, blur: 30, saturate: 160 },
   },
   dark: {
-    thin: { fill: 0.42, solid: 0.82, blur: 18, saturate: 170 },
-    regular: { fill: 0.52, solid: 0.88, blur: 22, saturate: 170 },
-    thick: { fill: 0.7, solid: 0.94, blur: 30, saturate: 150 },
+    thin: { fill: 0.42, solid: 0.9, blur: 18, saturate: 170 },
+    regular: { fill: 0.52, solid: 0.94, blur: 22, saturate: 170 },
+    thick: { fill: 0.7, solid: 0.97, blur: 30, saturate: 150 },
   },
 };
 

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
@@ -10,7 +10,7 @@ import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
 import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { spacing, type GlassMaterial, type Theme } from "@mrmeg/expo-ui/constants";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { ThemeToggle } from "@/client/showcase";
 import { SKIES, SKY_INK_ON_FILL, type Sky } from "@/client/showcase/materialLabSkies";
 
@@ -30,6 +30,8 @@ const COLUMN_MAX_WIDTH = 560;
 const CONTROL_SIZE = 44;
 const BAR_HEIGHT = 60;
 const DOT_SIZE = 8;
+const SWATCH_SIZE = 32;
+const SWATCH_RING = 2;
 const PHOTO_HEIGHT = 240;
 const GLOW_HEIGHT = 520;
 
@@ -87,12 +89,30 @@ export default function MaterialLabScreen() {
                   <ItemDescription>The start time's color: the glow, the dot, the action</ItemDescription>
                 </ItemContent>
               </Item>
-              <View style={styles.segment}>
-                <SegmentedControl
-                  values={SKIES.map((entry) => entry.label)}
-                  value={sky.label}
-                  onValueChange={(label) => setSkyId(SKIES.find((entry) => entry.label === label)?.id ?? skyId)}
-                />
+              <View accessibilityRole="radiogroup" accessibilityLabel="Sky" style={styles.swatches}>
+                {SKIES.map((entry) => {
+                  const selected = entry.id === sky.id;
+                  return (
+                    <Pressable
+                      key={entry.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${entry.label}, ${entry.time}`}
+                      accessibilityState={{ selected }}
+                      onPress={() => setSkyId(entry.id)}
+                      style={styles.swatchCell}
+                    >
+                      <View
+                        style={[
+                          styles.swatchRing,
+                          { borderColor: selected ? theme.colors.foreground : "transparent" },
+                        ]}
+                      >
+                        <View style={[styles.swatch, { backgroundColor: entry.color }]} />
+                      </View>
+                      <StyledText size="sm" style={selected ? undefined : styles.dim} numberOfLines={1}>{entry.label}</StyledText>
+                    </Pressable>
+                  );
+                })}
               </View>
               <Item>
                 <ItemContent>
@@ -132,6 +152,18 @@ export default function MaterialLabScreen() {
           </View>
         </ScrollView>
       </GlassBackdrop>
+
+      {Platform.OS === "ios" ? null : (
+        <View
+          style={[
+            styles.edgeFade,
+            {
+              height: insets.top + spacing.lg,
+              backgroundImage: `linear-gradient(to bottom, ${withAlpha(theme.colors.background, 0.92)}, ${withAlpha(theme.colors.background, 0)})`,
+            } as ViewStyle,
+          ]}
+        />
+      )}
 
       <View style={[styles.floatingLayer, { top: topInset }]}>
         <View style={styles.floatingRow}>
@@ -219,6 +251,15 @@ const createStyles = (theme: Theme) => StyleSheet.create({
   header: { paddingHorizontal: spacing.screenPadding, gap: spacing.xs },
   dim: { color: theme.colors.textDim },
   segment: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  swatches: { flexDirection: "row", paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  swatchCell: { flex: 1, alignItems: "center", gap: spacing.xs, paddingVertical: spacing.xs },
+  swatchRing: {
+    padding: SWATCH_RING,
+    borderWidth: SWATCH_RING,
+    borderRadius: spacing.radiusFull,
+  },
+  swatch: { width: SWATCH_SIZE, height: SWATCH_SIZE, borderRadius: spacing.radiusFull },
+  edgeFade: { position: "absolute", top: 0, left: 0, right: 0, pointerEvents: "none" },
   event: { gap: spacing.sm },
   photo: {
     marginHorizontal: spacing.screenPadding,
