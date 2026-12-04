@@ -18,6 +18,9 @@ export const WEB_DOCUMENT_SCROLL_PAGE_ATTRIBUTE = "data-document-scroll-page";
 /** `dataSet` for a View that should scroll with the document (react-native-web turns it into the attribute above). */
 export const webDocumentScrollPageDataSet = { documentScrollPage: "true" } as const;
 
+/** On `<html>` while {@link lockWebDocumentScroll} holds the page. */
+export const WEB_DOCUMENT_SCROLL_LOCKED_ATTRIBUTE = "data-document-scroll-locked";
+
 /**
  * The stylesheet `UIProvider webDocumentScroll` adds to the page head.
  *
@@ -34,6 +37,12 @@ export const webDocumentScrollPageDataSet = { documentScrollPage: "true" } as co
  *   list) scrolls on its own, exactly as before.
  * - `:root` raises the specificity over the reset, which is plain `html`,
  *   `body` and `#root`, so the order of the two stylesheets does not matter.
+ * - While the kit's lock holds the page (overflow hidden on `<html>`), body
+ *   stays `overflow: visible`, even when a Radix dialog on top locks body
+ *   with `body[data-scroll-locked]{overflow:hidden !important}`: with html
+ *   not visible, a hidden body becomes a scroll container of its own, and
+ *   every `position: sticky` bar would stick to it, at the document's top,
+ *   until one lock lets go. The page stays locked through `<html>`.
  */
 export function getWebDocumentScrollCss(): string {
   const page = `[${WEB_DOCUMENT_SCROLL_PAGE_ATTRIBUTE}]`;
@@ -45,6 +54,7 @@ export function getWebDocumentScrollCss(): string {
     // A ScrollView clipped sideways content; `clip` does the same without
     // turning the page into a scroll container of its own.
     `#root ${page}{overflow-x:clip}`,
+    `html[${WEB_DOCUMENT_SCROLL_LOCKED_ATTRIBUTE}] body{overflow:visible !important}`,
   ].join("\n");
 }
 
@@ -69,13 +79,17 @@ let savedRootStyle: { overflow: string; paddingRight: string } | null = null;
  * Counted, so nested overlays release in any order.
  *
  * It writes only to `<html>`: `overflow: hidden`, which stops the page's
- * scroller, and a right padding as wide as the scrollbar that removes, so
- * nothing shifts sideways on desktop. Other lockers write to `<body>` —
- * `@expo/ui`'s BottomSheet saves and restores body's inline `overflow` and
- * `position`, Radix's dialogs (`react-remove-scroll`) put `overflow: hidden`
- * and a margin on body — so they and this lock never restore each other's
- * values, whatever order they open and close in. Radix measures the scrollbar
- * gap when it opens: over this lock it finds none and adds nothing.
+ * scroller, a right padding as wide as the scrollbar that removes, so
+ * nothing shifts sideways on desktop, and {@link WEB_DOCUMENT_SCROLL_LOCKED_ATTRIBUTE},
+ * under which the stylesheet keeps body `overflow: visible`. Other lockers
+ * write to `<body>` — `@expo/ui`'s BottomSheet saves and restores body's
+ * inline `overflow` and `position`, Radix's dialogs (`react-remove-scroll`)
+ * put `overflow: hidden` and a margin on body — so they and this lock never
+ * restore each other's values, whatever order they open and close in. Radix
+ * measures the scrollbar gap when it opens: over this lock it finds none and
+ * adds nothing, so with classic scrollbars the page widens by the
+ * scrollbar's width if this lock lets go first while the dialog stays open,
+ * until the dialog closes (and the same the other way round).
  *
  * A no-op outside the browser.
  */
@@ -90,6 +104,7 @@ export function lockWebDocumentScroll(): () => void {
       root.style.paddingRight = `${padding + gap}px`;
     }
     root.style.overflow = "hidden";
+    root.setAttribute(WEB_DOCUMENT_SCROLL_LOCKED_ATTRIBUTE, "");
   }
   lockCount += 1;
   let released = false;
@@ -100,6 +115,7 @@ export function lockWebDocumentScroll(): () => void {
     if (lockCount === 0 && savedRootStyle) {
       root.style.overflow = savedRootStyle.overflow;
       root.style.paddingRight = savedRootStyle.paddingRight;
+      root.removeAttribute(WEB_DOCUMENT_SCROLL_LOCKED_ATTRIBUTE);
       savedRootStyle = null;
     }
   };

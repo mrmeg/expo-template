@@ -7,6 +7,8 @@
  */
 import { getGapWidth } from "react-remove-scroll-bar/dist/es5/utils";
 
+import { WEB_DOCUMENT_SCROLL_LOCKED_ATTRIBUTE, getWebDocumentScrollCss } from "../webDocumentScroll";
+
 // Loaded fresh for every test: the lock counts its holders at module scope,
 // and a failed test must not leave a hold behind for the next one.
 let lockWebDocumentScroll: typeof import("../webDocumentScroll").lockWebDocumentScroll;
@@ -15,6 +17,7 @@ beforeEach(() => {
     ({ lockWebDocumentScroll } = require("../webDocumentScroll") as typeof import("../webDocumentScroll"));
   });
 });
+const LOCKED = WEB_DOCUMENT_SCROLL_LOCKED_ATTRIBUTE;
 
 type Style = Record<string, string>;
 type FakeElement = { style: Style; attributes: Map<string, string> };
@@ -69,6 +72,8 @@ function page({ scrollbarWidth = 0 } = {}) {
       return WIDTH - (pageLocked() ? 0 : scrollbar);
     },
     style: html.style,
+    setAttribute: (name: string, value: string) => html.attributes.set(name, value),
+    removeAttribute: (name: string) => html.attributes.delete(name),
   };
   g.document = { body: { style: body.style }, documentElement };
   g.window.innerWidth = WIDTH;
@@ -179,6 +184,54 @@ describe("lockWebDocumentScroll", () => {
     releaseKit();
     expect(contentWidth()).toBe(width);
     expect(pageLocked()).toBe(false);
+  });
+
+  // Round 3, item D2: with classic scrollbars, the overlay opened first closing first.
+  it.each([
+    ["the kit's overlay", ["kit", "radix", "kit-close", "radix-close"]],
+    ["the Radix dialog", ["radix", "kit", "radix-close", "kit-close"]],
+  ])("widens the page by the scrollbar while %s, opened first, closes first, until the other closes", (_name, steps) => {
+    page({ scrollbarWidth: 15 });
+    const width = contentWidth();
+    let releaseKit = () => {};
+    let releaseRadix = () => {};
+    const widths: number[] = [];
+    for (const step of steps) {
+      if (step === "kit") releaseKit = lockWebDocumentScroll();
+      if (step === "radix") releaseRadix = radixLock();
+      if (step === "kit-close") releaseKit();
+      if (step === "radix-close") releaseRadix();
+      widths.push(contentWidth());
+      expect(pageLocked()).toBe(step !== steps[3]);
+    }
+    expect(widths).toEqual([width, width, width + 15, width]);
+  });
+
+  it("shifts nothing when they close in the reverse order they opened", () => {
+    page({ scrollbarWidth: 15 });
+    const width = contentWidth();
+    const releaseRadix = radixLock();
+    const releaseKit = lockWebDocumentScroll();
+    expect(contentWidth()).toBe(width);
+    releaseKit();
+    expect(contentWidth()).toBe(width);
+    releaseRadix();
+    expect(contentWidth()).toBe(width);
+  });
+
+  // Round 3, item D1: under the kit's lock body must not become a scroll
+  // container when Radix locks it too, or sticky bars stick to body.
+  it("marks <html> while held, under a rule that keeps body visible over Radix's lock", () => {
+    page();
+    const first = lockWebDocumentScroll();
+    const second = lockWebDocumentScroll();
+    expect(html.attributes.has(LOCKED)).toBe(true);
+    first();
+    expect(html.attributes.has(LOCKED)).toBe(true);
+    second();
+    expect(html.attributes.has(LOCKED)).toBe(false);
+    // Specificity (0,1,2) over Radix's `body[data-scroll-locked]` (0,1,1), both !important.
+    expect(getWebDocumentScrollCss()).toContain(`html[${LOCKED}] body{overflow:visible !important}`);
   });
 
   it("does nothing outside the browser", () => {
