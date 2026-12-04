@@ -39,7 +39,14 @@ jest.mock("@mrmeg/expo-ui/hooks", () => {
 
 import { DrawerNavContent } from "../DrawerNavContent";
 import { DEMO_LOOKS } from "@/client/showcase/looks";
-import { WEB_NAV_TEST_IDS, WEB_TOP_BAR_HEIGHT, WebNavShell, getWebNavShellCss } from "../WebNavShell";
+import {
+  WEB_NAV_TEST_IDS,
+  WEB_STACK_HEADER_ATTRIBUTE,
+  WEB_TOP_BAR_HEIGHT,
+  WebNavShell,
+  getWebNavShellCss,
+  webStackScreenLayout,
+} from "../WebNavShell";
 import { NAV_DESTINATIONS } from "../navDestinations";
 import {
   COMPONENT_CATEGORIES,
@@ -251,9 +258,83 @@ describe("WebNavShell under web document scrolling", () => {
 
   it("slides the top bar only in overlay mode, from the <html> attribute, and not under reduced motion", () => {
     const css = getWebNavShellCss();
-    expect(css).toContain('html[data-web-top-bar="hidden"] #root [data-testid="web-nav-shell-overlay"] [data-testid="web-nav-top-bar"]{transform:translateY(-100%)}');
+    const overlay = '#root [data-testid="web-nav-shell-overlay"]';
+    const topBar = '[data-testid="web-nav-top-bar"]';
+    expect(css).toContain(`html[data-web-top-bar="hidden"] ${overlay} ${topBar}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
     expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)\{[^}]*transition:none\}/);
     expect(css).not.toContain('html[data-web-top-bar="hidden"] #root [data-testid="web-nav-shell-rail"]');
+  });
+
+  it("keeps the top bar and a header with keyboard focus on screen, with no slide to scroll into view", () => {
+    const css = getWebNavShellCss();
+    const overlay = '#root [data-testid="web-nav-shell-overlay"]';
+    const topBar = '[data-testid="web-nav-top-bar"]';
+    const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
+    const hidden = 'html[data-web-top-bar="hidden"]';
+    // Focus in the top bar: it does not slide, and nothing transitions.
+    expect(css).toContain(`${hidden} ${overlay} ${topBar}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
+    expect(css).toContain(`${overlay} ${topBar}:has(:focus-visible),${overlay} ${header}:has(:focus-visible){transition:none}`);
+    // Focus in a header: it stays, moved up to the top of the window.
+    expect(css).toContain(`${hidden} ${overlay} ${header}:not(:has(:focus-visible)){transform:translateY(calc(-100% - ${WEB_TOP_BAR_HEIGHT}px))}`);
+    expect(css).toContain(`${hidden} ${overlay} ${header}:has(:focus-visible){transform:translateY(-${WEB_TOP_BAR_HEIGHT}px)}`);
+  });
+
+  it("puts each :has() on the top bar or a header, never on the shell, and never nests it", () => {
+    // The shell holds the whole app: a :has() whose subject is the shell (or
+    // any box used as an ancestor in a selector) makes every DOM change
+    // restyle all of it. Here every :has() sits in a selector's last compound.
+    const css = getWebNavShellCss();
+    const selectors = css
+      .replace(/@media[^{]*\{/g, "")
+      .split("}")
+      .map((rule) => rule.split("{")[0]!.trim())
+      .filter(Boolean)
+      .flatMap((list) => list.split(/,(?![^(]*\))/));
+    for (const selector of selectors) {
+      // Split on descendant combinators outside parentheses; only the last compound may hold :has().
+      const compounds = selector.split(/ (?![^(]*\))/);
+      for (const compound of compounds.slice(0, -1)) expect(compound).not.toContain(":has(");
+    }
+    // `:has()` is never nested: a browser drops a rule that nests it.
+    for (const rule of css.split("\n")) {
+      for (const part of rule.split(/:has\(/).slice(1)) {
+        let depth = 1;
+        let i = 0;
+        for (; i < part.length && depth > 0; i++) {
+          if (part[i] === "(") depth++;
+          if (part[i] === ")") depth--;
+        }
+        expect(part.slice(0, i)).not.toContain(":has(");
+      }
+    }
+  });
+
+  it("sticks a stack header found from its screen's marker, never from the navigator's depth", () => {
+    const css = getWebNavShellCss();
+    expect(css).toContain(`#root div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"]){position:sticky;top:0;z-index:10}`);
+    expect(css).not.toContain("web-nav-pane");
+  });
+});
+
+describe("webStackScreenLayout", () => {
+  const marked = async (options: Parameters<typeof webStackScreenLayout>[0]["options"]) => {
+    // One wrapping host view, so `screen.root` spans the marker and the screen.
+    await render(<Animated.View>{webStackScreenLayout({ options, children: <Animated.View testID="screen" /> })}</Animated.View>);
+    expect(screen.getByTestId("screen")).toBeTruthy();
+    return screen.root!.queryAll((node) => (node.props as { dataSet?: { webStackHeader?: string } }).dataSet?.webStackHeader === "sticky")
+      .length;
+  };
+
+  it("marks a screen whose header shows", async () => {
+    expect(await marked({})).toBe(1);
+    expect(await marked({ headerShown: true })).toBe(1);
+  });
+
+  it("leaves headerless and headerTransparent screens unmarked", async () => {
+    expect(await marked({ headerShown: false })).toBe(0);
+    expect(await marked({ headerTransparent: true })).toBe(0);
+    expect(await marked({ headerTransparent: { web: true } })).toBe(0);
+    expect(await marked({ headerTransparent: { web: false } })).toBe(1);
   });
 });
 

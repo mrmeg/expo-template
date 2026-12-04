@@ -7,7 +7,7 @@ import {
   WEB_SHELL_RAIL_HEADERLESS,
   type MainStackScreen,
 } from "@/client/features/navigation/mainStackScreens";
-import { WebNavShell, WEB_NAV_RAIL_WIDTH } from "@/client/features/navigation/WebNavShell";
+import { WebNavShell, WEB_NAV_RAIL_WIDTH, webStackScreenLayout } from "@/client/features/navigation/WebNavShell";
 
 /**
  * Web `(main)` layout: the same stack as `MainLayout.tsx` (same shared screen
@@ -50,6 +50,8 @@ export default function WebMainLayout() {
           headerBackTitle: "",
           ...({ layout: { width: paneWidth, height } } as object),
         }}
+        // Marks the screens whose header sticks under web document scrolling.
+        screenLayout={webStackScreenLayout}
       >
         {MAIN_STACK_SCREENS.map((screen) => (
           <Stack.Screen key={screen.name} name={screen.name} options={optionsFor(screen)} />

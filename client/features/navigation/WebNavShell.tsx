@@ -1,4 +1,4 @@
-import React, { useState, type PropsWithChildren } from "react";
+import React, { useState, type PropsWithChildren, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { usePathname } from "expo-router";
 import { Drawer } from "@mrmeg/expo-ui/components/Drawer";
@@ -58,6 +58,43 @@ export const WEB_NAV_RAIL_WIDTH = 248;
  */
 export const WEB_TOP_BAR_HEIGHT = spacing.sm * 2 + 36 + 1;
 
+/**
+ * On a hidden element at the top of each stack screen's content when the
+ * screen shows an opaque header: the stylesheet finds that screen's header as
+ * the element just before the content. Set by {@link webStackScreenLayout}.
+ */
+export const WEB_STACK_HEADER_ATTRIBUTE = "data-web-stack-header";
+
+const markerStyles = {
+  hidden: { display: "none" },
+} as const;
+
+/**
+ * The web stack's `screenLayout`: marks each screen whose header should stick
+ * (shown, not `headerTransparent`). A transparent header floats over its
+ * content (`position: absolute`), so it is left as the stack draws it. The
+ * marker always renders in the same place, before the screen, so a change of
+ * options never remounts the screen.
+ */
+export function webStackScreenLayout({
+  children,
+  options,
+}: {
+  children: ReactNode;
+  options: { headerShown?: boolean; headerTransparent?: boolean | { web?: boolean } };
+}) {
+  // `headerTransparent` may be set per platform; this layout only runs on web.
+  const transparent =
+    typeof options.headerTransparent === "object" ? !!options.headerTransparent.web : !!options.headerTransparent;
+  const sticky = options.headerShown !== false && !transparent;
+  return (
+    <>
+      {sticky ? <View style={markerStyles.hidden} {...({ dataSet: { webStackHeader: "sticky" } } as object)} /> : null}
+      {children}
+    </>
+  );
+}
+
 /** Test IDs the stylesheet anchors on. App-set, never react-native-web's class names. */
 export const WEB_NAV_TEST_IDS = {
   overlayShell: "web-nav-shell-overlay",
@@ -75,12 +112,22 @@ const byTestId = (id: string) => `[data-testid="${id}"]`;
  *
  * - The top bar sticks to the top of the window. In overlay mode it slides
  *   away while `<html>` carries `data-web-top-bar="hidden"`.
- * - A stack header is the first of its screen's two children (header, then
- *   content) inside the pane's stack: the pane holds the navigator's frame
- *   listener and its screen container, and each screen holds its header and
- *   its content. A headerless screen has one child, so `:not(:only-child)`
- *   skips it. Headers stick under the top bar when there is one, and in
- *   overlay mode slide away with it.
+ * - A stack header is the element just before its screen's content, and the
+ *   content's first box holds the marker {@link webStackScreenLayout} renders
+ *   for a screen whose header sticks (`header + content > container >
+ *   marker`, the web native stack's structure; `webNavShell.structure.test.ts`
+ *   fails if an expo-router upgrade changes it). Headerless and
+ *   `headerTransparent` screens have no marker. Headers stick under the top
+ *   bar when there is one, and in overlay mode slide away with it.
+ * - Keyboard focus keeps the chrome on screen: a top bar holding
+ *   `:focus-visible` does not slide, and a header holding it slides only as
+ *   far as the top bar's height, to the top of the window, both at once with
+ *   no transition, so the browser never finds the focused control off screen
+ *   and scrolls the page to it. This has to be CSS: Chromium scrolls a
+ *   focused control into view before `focusin` reaches any script. Each
+ *   `:has()` here has the top bar or a header as its subject, never the shell:
+ *   the shell holds the whole app, so a `:has()` on it made every DOM change
+ *   restyle all of it.
  * - The docked rail stays at the window's height while the page scrolls.
  * - Reduced motion: no slide, the bar just goes.
  *
@@ -93,16 +140,19 @@ export function getWebNavShellCss(): string {
   const overlay = `#root ${byTestId(WEB_NAV_TEST_IDS.overlayShell)}`;
   const collapsed = `#root ${byTestId(WEB_NAV_TEST_IDS.collapsedShell)}`;
   const topBar = byTestId(WEB_NAV_TEST_IDS.topBar);
-  const header = `${byTestId(WEB_NAV_TEST_IDS.pane)} > div > div > div:first-child:not(:only-child)`;
+  const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
   const hidden = `html[${WEB_TOP_BAR_HIDDEN_ATTRIBUTE}="hidden"]`;
+  const keyboard = ":has(:focus-visible)";
   const slide = "transition:transform 200ms cubic-bezier(0.2,0,0,1)";
   return [
     `#root ${topBar}{position:sticky;top:0;z-index:20}`,
     `#root ${header}{position:sticky;top:0;z-index:10}`,
     `${overlay} ${header},${collapsed} ${header}{top:${WEB_TOP_BAR_HEIGHT}px}`,
     `${overlay} ${topBar},${overlay} ${header}{${slide}}`,
-    `${hidden} ${overlay} ${topBar}{transform:translateY(-100%)}`,
-    `${hidden} ${overlay} ${header}{transform:translateY(calc(-100% - ${WEB_TOP_BAR_HEIGHT}px))}`,
+    `${hidden} ${overlay} ${topBar}:not(${keyboard}){transform:translateY(-100%)}`,
+    `${hidden} ${overlay} ${header}:not(${keyboard}){transform:translateY(calc(-100% - ${WEB_TOP_BAR_HEIGHT}px))}`,
+    `${hidden} ${overlay} ${header}${keyboard}{transform:translateY(-${WEB_TOP_BAR_HEIGHT}px)}`,
+    `${overlay} ${topBar}${keyboard},${overlay} ${header}${keyboard}{transition:none}`,
     `#root ${byTestId(WEB_NAV_TEST_IDS.rail)}{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh}`,
     `@media (prefers-reduced-motion:reduce){${overlay} ${topBar},${overlay} ${header}{transition:none}}`,
   ].join("\n");
