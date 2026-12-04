@@ -169,6 +169,46 @@ describe("page offsets per route", () => {
     controller.routeChanged(button, keys(button));
     expect(page.y).toBe(800);
   });
+
+  // Round 3, item C.
+  describe("a path left under the same key before any scroll records it", () => {
+    const button = { key: "detail", path: "/components/Button" };
+    const icon = { key: "detail", path: "/components/Icon" };
+    const other = { key: "other", path: "/screen-settings" };
+
+    function backToShortButtonThenAway() {
+      const env = setup();
+      const { page, controller, scrollTo } = env;
+      controller.routeChanged(button, keys(button));
+      scrollTo(800);
+      controller.routeChanged(icon, keys(icon));
+      scrollTo(200);
+      // Browser back to Button before its content has arrived: the restore
+      // follows the short page and nothing is recorded.
+      page.height = 900;
+      controller.popState("/components/Button");
+      controller.routeChanged(button, keys(button));
+      expect(page.y).toBe(56);
+      // A push elsewhere before it grew.
+      controller.routeChanged(other, keys(button, other));
+      page.height = 4000;
+      return env;
+    }
+
+    it("browser back to it restores its own offset, not the other path's", () => {
+      const { page, controller } = backToShortButtonThenAway();
+      controller.popState("/components/Button");
+      controller.routeChanged(button, keys(button));
+      expect(page.y).toBe(800);
+    });
+
+    it("the app's back to it restores its own offset too", () => {
+      const { page, controller } = backToShortButtonThenAway();
+      controller.routeChanged(button, keys(button));
+      controller.popState("/components/Button");
+      expect(page.y).toBe(800);
+    });
+  });
 });
 
 describe("restoring into a page that is still growing (review item 2)", () => {

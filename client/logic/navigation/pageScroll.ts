@@ -186,10 +186,17 @@ export function createPageScrollController(
       }
 
       forgetRemovedRoutes(memory, liveKeys);
-      // Same key, new path: the key's offset belongs to the old path, so only
-      // a traversal looks the new path up.
-      const samePathTarget = traversal ? (memory.byPath.get(next.path) ?? 0) : 0;
-      const target = change === "screen" ? scrollTargetFor(memory, next, { traversal }) : samePathTarget;
+      let target: number;
+      if (change === "screen") {
+        target = scrollTargetFor(memory, next, { traversal });
+      } else {
+        // Same key, new path: the key's offset belongs to the old path, so
+        // only a traversal looks the new path up, and the key's entry now
+        // stands for the new path (a later return by key must not get the old
+        // path's offset when the new path is left before any scroll records it).
+        target = traversal ? (memory.byPath.get(next.path) ?? 0) : 0;
+        memory.byKey.set(next.key, target);
+      }
 
       cancelRestore();
       restoring = true;
