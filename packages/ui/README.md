@@ -256,9 +256,15 @@ switches web to the page scrolling:
   notifications cover the viewport with `position: fixed` wherever the page is
   scrolled. The overlay `Drawer` and `MediaViewer` lock the page while open
   (`useWebDocumentScrollLock`); the Radix-backed overlays lock it themselves.
-  The lock writes only `<html>`'s `overflow` and right padding (the scrollbar
-  it hides), never `<body>`, where `@expo/ui`'s BottomSheet and Radix keep
-  theirs, so they open and close in any order.
+  The lock writes only `<html>`: its `overflow`, a right padding (the
+  scrollbar it hides) and `data-document-scroll-locked`, under which the
+  stylesheet keeps `<body>` `overflow: visible`, so a Radix dialog on top
+  cannot make body a scroll container for sticky bars to stick to. It never
+  writes `<body>`, where `@expo/ui`'s BottomSheet and Radix keep theirs, so
+  they open and close in any order without restoring each other's styles.
+  With classic scrollbars, closing whichever opened first while the other
+  stays open widens the page by the scrollbar's width until the other closes;
+  closing the top one first shifts nothing.
 - An overlay's content is not the page: `Dialog`, `AlertDialog`, `Drawer`
   (overlay and rail), `BottomSheet` and `Popover` wrap theirs in
   `WebDocumentScrollOff`, so a `Screen scroll` inside keeps its own

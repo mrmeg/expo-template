@@ -16,8 +16,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`getWebDocumentScrollCss()`); `Screen scroll` renders a page the document
   scrolls; `Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer` and
   notifications stay on the viewport (`position: fixed`), and the `Drawer` and
-  `MediaViewer` lock the page while open. The lock writes only `<html>`, so it
-  stacks with `@expo/ui`'s BottomSheet lock and Radix's in any order. The
+  `MediaViewer` lock the page while open. The lock writes only `<html>` (and
+  keeps body `overflow: visible` under it, so sticky bars stay put under a
+  Radix dialog on top), so it stacks with `@expo/ui`'s BottomSheet lock and
+  Radix's in any order without either restoring the other's styles; with
+  classic scrollbars, closing whichever opened first while the other stays
+  open widens the page by the scrollbar's width until the other closes. The
   content of `Dialog`, `AlertDialog`, `Drawer`, `BottomSheet` and `Popover` is
   not the page: a `Screen scroll` inside keeps its own `ScrollView`
   (`WebDocumentScrollOff`, which an app's own overlays can use too). New
