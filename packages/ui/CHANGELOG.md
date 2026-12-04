@@ -16,12 +16,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`getWebDocumentScrollCss()`); `Screen scroll` renders a page the document
   scrolls; `Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer` and
   notifications stay on the viewport (`position: fixed`), and the `Drawer` and
-  `MediaViewer` lock the page while open. New exports: `useWebDocumentScroll`
-  and `WebDocumentScrollContext` (`state`); `webFixedFill`,
-  `lockWebDocumentScroll`, `useWebDocumentScrollLock`,
+  `MediaViewer` lock the page while open. The lock writes only `<html>`, so it
+  stacks with `@expo/ui`'s BottomSheet lock and Radix's in any order. The
+  content of `Dialog`, `AlertDialog`, `Drawer`, `BottomSheet` and `Popover` is
+  not the page: a `Screen scroll` inside keeps its own `ScrollView`
+  (`WebDocumentScrollOff`, which an app's own overlays can use too). New
+  exports: `useWebDocumentScroll`, `useWebDocumentScrollPage`,
+  `WebDocumentScrollOff` and `WebDocumentScrollContext` (`state`);
+  `webFixedFill`, `lockWebDocumentScroll`, `useWebDocumentScrollLock`,
   `webDocumentScrollPageDataSet` and `WEB_DOCUMENT_SCROLL_PAGE_ATTRIBUTE`
   (`lib`). Off by default: nothing changes until an app opts in, and native
-  ignores it.
+  ignores it. Opted in, the floor is Safari and iOS 16.
 - **`Screen` takes `scrollComponent`**, the scroller `scroll` renders when it
   is not `ScrollView` (`KeyboardAwareScrollView`, `Animated.ScrollView`). It
   gets the same props.
