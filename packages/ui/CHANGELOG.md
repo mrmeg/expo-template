@@ -10,6 +10,32 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`trash` is a built-in icon**, so `Icon name="trash"` draws without the app
   registering it. An app that registers its own `trash` (from `client/icons.json`)
   keeps drawing that glyph: `registerIcons` overrides a builtin of the same name.
+- **Web document scrolling, opt-in: `<UIProvider webDocumentScroll>`.** The
+  browser scrolls the page instead of a `ScrollView` per screen, so mobile
+  browsers collapse their toolbars. It adds one head stylesheet
+  (`getWebDocumentScrollCss()`); `Screen scroll` renders a page the document
+  scrolls; `Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer` and
+  notifications stay on the viewport (`position: fixed`), and the `Drawer` and
+  `MediaViewer` lock the page while open. The overlay `Drawer`'s fixed layer
+  is its dim, faded as a whole with the panel, so Safari on iPhone tints
+  its bar areas to match, as it does for `Dialog`. The lock writes only `<html>` (and
+  keeps body `overflow: visible` under it, so sticky bars stay put under a
+  Radix dialog on top), so it stacks with `@expo/ui`'s BottomSheet lock and
+  Radix's in any order without either restoring the other's styles; with
+  classic scrollbars, closing whichever opened first while the other stays
+  open widens the page by the scrollbar's width until the other closes. The
+  content of `Dialog`, `AlertDialog`, `Drawer`, `BottomSheet` and `Popover` is
+  not the page: a `Screen scroll` inside keeps its own `ScrollView`
+  (`WebDocumentScrollOff`, which an app's own overlays can use too). New
+  exports: `useWebDocumentScroll`, `useWebDocumentScrollPage`,
+  `WebDocumentScrollOff` and `WebDocumentScrollContext` (`state`);
+  `webFixedFill`, `lockWebDocumentScroll`, `useWebDocumentScrollLock`,
+  `webDocumentScrollPageDataSet` and `WEB_DOCUMENT_SCROLL_PAGE_ATTRIBUTE`
+  (`lib`). Off by default: nothing changes until an app opts in, and native
+  ignores it. Opted in, the floor is Safari and iOS 16.
+- **`Screen` takes `scrollComponent`**, the scroller `scroll` renders when it
+  is not `ScrollView` (`KeyboardAwareScrollView`, `Animated.ScrollView`). It
+  gets the same props.
 
 ### Changed
 

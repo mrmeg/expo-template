@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
@@ -18,6 +18,7 @@ import {
 } from "@mrmeg/expo-ui/components/StyledText";
 import { Seo } from "@/client/components/Seo";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import type { TemplateServerCatalog } from "@/server/api/template/examples";
 
 const CATALOG_ENDPOINT = "/api/template/examples";
@@ -88,7 +89,12 @@ export default function ServerAlphaExampleScreen() {
     example?.label ?? (state.phase === "ready" ? "Unknown Server Pattern" : "Server Pattern");
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <Screen
+      edges={[]}
+      padded={false}
+      scroll
+      contentContainerStyle={styles.content}
+    >
       <Seo
         title={`${title} - Expo Template`}
         description="Dynamic Expo Router route param example for the server-alpha template demo."
@@ -196,7 +202,7 @@ export default function ServerAlphaExampleScreen() {
           </CardContent>
         </Card>
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -214,10 +220,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     content: {
       gap: spacing.md,
       padding: spacing.screenPadding,

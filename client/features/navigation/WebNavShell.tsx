@@ -1,5 +1,5 @@
-import React, { useState, type PropsWithChildren } from "react";
-import { Pressable, View } from "react-native";
+import React, { useState, type PropsWithChildren, type ReactNode } from "react";
+import { Platform, Pressable, View } from "react-native";
 import { usePathname } from "expo-router";
 import { Drawer } from "@mrmeg/expo-ui/components/Drawer";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
@@ -9,6 +9,10 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 
 import { DrawerNavContent } from "@/client/features/navigation/DrawerNavContent";
+import {
+  useWebPageScroll,
+  WEB_TOP_BAR_HIDDEN_ATTRIBUTE,
+} from "@/client/features/navigation/webPageScroll";
 import {
   detectNavRailCollapsedFromRequestScope,
   navRailCookieString,
@@ -34,10 +38,139 @@ import {
  * swaps in the same slim top bar the overlay mode uses, whose toggle docks the
  * rail again. The choice persists in a cookie (`shared/ssrNavRail.ts`) so the
  * server renders the remembered state on the next load.
+ *
+ * Web document scrolling (`<UIProvider webDocumentScroll>`, see
+ * docs/server-guide.md): the page scrolls, not the pane, so the shell's chrome
+ * is sticky instead of being outside a scroll view. `WEB_NAV_SHELL_CSS` below
+ * keeps the top bar and the stack headers at the top of the window and the
+ * rail at the window's height; at phone width the top bar and the headers
+ * under it slide away on scroll down and return on any scroll up
+ * (`useWebPageScroll`, which also restores each screen's offset on back).
  */
 
 /** Rail width per the mockups' 248px drawer column. */
 export const WEB_NAV_RAIL_WIDTH = 248;
+
+/**
+ * The top bar's height: `spacing.sm` above and below the 36 pt button, plus
+ * its 1 px bottom border. Fixed, because the sticky stack headers sit right
+ * under it and the stylesheet below offsets them by exactly this much.
+ */
+export const WEB_TOP_BAR_HEIGHT = spacing.sm * 2 + 36 + 1;
+
+/**
+ * On a hidden element at the top of each stack screen's content when the
+ * screen shows an opaque header: the stylesheet finds that screen's header as
+ * the element just before the content. Set by {@link webStackScreenLayout}.
+ */
+export const WEB_STACK_HEADER_ATTRIBUTE = "data-web-stack-header";
+
+const markerStyles = {
+  hidden: { display: "none" },
+} as const;
+
+/**
+ * The web stack's `screenLayout`: marks each screen whose header should stick
+ * (shown, not `headerTransparent`). A transparent header floats over its
+ * content (`position: absolute`), so it is left as the stack draws it. The
+ * marker always renders in the same place, before the screen, so a change of
+ * options never remounts the screen.
+ */
+export function webStackScreenLayout({
+  children,
+  options,
+}: {
+  children: ReactNode;
+  options: { headerShown?: boolean; headerTransparent?: boolean | { web?: boolean } };
+}) {
+  // `headerTransparent` may be set per platform; this layout only runs on web.
+  const transparent =
+    typeof options.headerTransparent === "object" ? !!options.headerTransparent.web : !!options.headerTransparent;
+  const sticky = options.headerShown !== false && !transparent;
+  return (
+    <>
+      {sticky ? <View style={markerStyles.hidden} {...({ dataSet: { webStackHeader: "sticky" } } as object)} /> : null}
+      {children}
+    </>
+  );
+}
+
+/** Test IDs the stylesheet anchors on. App-set, never react-native-web's class names. */
+export const WEB_NAV_TEST_IDS = {
+  overlayShell: "web-nav-shell-overlay",
+  collapsedShell: "web-nav-shell-collapsed",
+  railShell: "web-nav-shell-rail",
+  rail: "web-nav-rail",
+  topBar: "web-nav-top-bar",
+  pane: "web-nav-pane",
+} as const;
+
+const byTestId = (id: string) => `[data-testid="${id}"]`;
+
+/**
+ * Sticky chrome for web document scrolling.
+ *
+ * - The top bar sticks to the top of the window. In overlay mode it slides
+ *   away while `<html>` carries `data-web-top-bar="hidden"`.
+ * - A stack header is the element just before its screen's content, and the
+ *   content's first box holds the marker {@link webStackScreenLayout} renders
+ *   for a screen whose header sticks (`header + content > container >
+ *   marker`, the web native stack's structure; `webNavShell.structure.test.ts`
+ *   fails if an expo-router upgrade changes it). Headerless and
+ *   `headerTransparent` screens have no marker. Headers stick under the top
+ *   bar when there is one, and in overlay mode slide away with it.
+ * - Keyboard focus keeps the chrome on screen: a top bar holding
+ *   `:focus-visible` does not slide, and a header holding it slides only as
+ *   far as the top bar's height, to the top of the window, both at once with
+ *   no transition, so the browser never finds the focused control off screen
+ *   and scrolls the page to it. This has to be CSS: Chromium scrolls a
+ *   focused control into view before `focusin` reaches any script. Each
+ *   `:has()` here has the top bar or a header as its subject, never the shell:
+ *   the shell holds the whole app, so a `:has()` on it made every DOM change
+ *   restyle all of it.
+ * - The docked rail stays at the window's height while the page scrolls.
+ * - Reduced motion: no slide, the bar just goes.
+ *
+ * Every selector starts at `#root`: react-native-web's own view class sets
+ * `position: relative` with one class's specificity, and its stylesheet comes
+ * after hoisted resources in <head>, so a bare attribute selector would lose
+ * the tie.
+ */
+export function getWebNavShellCss(): string {
+  const overlay = `#root ${byTestId(WEB_NAV_TEST_IDS.overlayShell)}`;
+  const collapsed = `#root ${byTestId(WEB_NAV_TEST_IDS.collapsedShell)}`;
+  const topBar = byTestId(WEB_NAV_TEST_IDS.topBar);
+  const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
+  const hidden = `html[${WEB_TOP_BAR_HIDDEN_ATTRIBUTE}="hidden"]`;
+  const keyboard = ":has(:focus-visible)";
+  const slide = "transition:transform 200ms cubic-bezier(0.2,0,0,1)";
+  return [
+    `#root ${topBar}{position:sticky;top:0;z-index:20}`,
+    `#root ${header}{position:sticky;top:0;z-index:10}`,
+    `${overlay} ${header},${collapsed} ${header}{top:${WEB_TOP_BAR_HEIGHT}px}`,
+    `${overlay} ${topBar},${overlay} ${header}{${slide}}`,
+    `${hidden} ${overlay} ${topBar}:not(${keyboard}){transform:translateY(-100%)}`,
+    `${hidden} ${overlay} ${header}:not(${keyboard}){transform:translateY(calc(-100% - ${WEB_TOP_BAR_HEIGHT}px))}`,
+    `${hidden} ${overlay} ${header}${keyboard}{transform:translateY(-${WEB_TOP_BAR_HEIGHT}px)}`,
+    `${overlay} ${topBar}${keyboard},${overlay} ${header}${keyboard}{transition:none}`,
+    `#root ${byTestId(WEB_NAV_TEST_IDS.rail)}{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh}`,
+    `@media (prefers-reduced-motion:reduce){${overlay} ${topBar},${overlay} ${header}{transition:none}}`,
+  ].join("\n");
+}
+
+/**
+ * The stylesheet as a React 19 style resource: hoisted into <head> by the
+ * server render and deduped by `href` on the client, so the first paint has it
+ * and hydration has nothing to compare. Web only.
+ */
+function WebNavShellStyles() {
+  if (Platform.OS !== "web") return null;
+  return (
+    <style href="web-nav-shell" precedence="app">
+      {getWebNavShellCss()}
+    </style>
+  );
+}
 
 function Wordmark() {
   const { theme } = useTheme();
@@ -73,7 +206,7 @@ function TopBar({
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   return (
-    <View style={styles.topbar}>
+    <View style={styles.topbar} testID={WEB_NAV_TEST_IDS.topBar}>
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
@@ -113,26 +246,32 @@ export function WebNavShell({ children }: PropsWithChildren) {
     setDrawerOpen(false);
   }
 
+  // Per-route scroll offsets and the phone top bar's hide-on-scroll; both act
+  // only when the document scrolls (see webPageScroll.ts).
+  useWebPageScroll({ autoHideTopBar: !canDock, pinned: drawerOpen, revealZone: WEB_TOP_BAR_HEIGHT });
+
   // Docked rail, collapsed rail, or phone overlay. Above SCREEN_SIZES.SMALL
   // the sidebar can dock beside the content; it starts docked and the header
   // toggle collapses it to a top bar whose button docks it again.
   if (canDock && railCollapsed) {
     return (
-      <View style={styles.overlayRoot} testID="web-nav-shell-collapsed">
+      <View style={styles.overlayRoot} testID={WEB_NAV_TEST_IDS.collapsedShell}>
+        <WebNavShellStyles />
         <TopBar
           onOpen={() => setRailCollapsedPersisted(false)}
           icon="panel-left"
           accessibilityLabel="Open sidebar"
           testID="web-nav-rail-open"
         />
-        <View style={styles.pane}>{children}</View>
+        <View style={styles.pane} testID={WEB_NAV_TEST_IDS.pane}>{children}</View>
       </View>
     );
   }
 
   if (canDock) {
     return (
-      <View style={styles.railRow} testID="web-nav-shell-rail">
+      <View style={styles.railRow} testID={WEB_NAV_TEST_IDS.railShell}>
+        <WebNavShellStyles />
         {/* The library rail's own collapse would leave a 72px icon strip; the
             nav content isn't built for that, so collapsing swaps the whole
             rail for the top bar instead and the rail stays pinned expanded. */}
@@ -144,27 +283,28 @@ export function WebNavShell({ children }: PropsWithChildren) {
           collapsedWidth={WEB_NAV_RAIL_WIDTH}
           expandedWidth={WEB_NAV_RAIL_WIDTH}
         >
-          <Drawer.Content testID="web-nav-rail">
+          <Drawer.Content testID={WEB_NAV_TEST_IDS.rail}>
             <DrawerNavContent
               onToggleSidebar={() => setRailCollapsedPersisted(true)}
               toggleSidebarLabel="Close sidebar"
             />
           </Drawer.Content>
         </Drawer>
-        <View style={styles.pane}>{children}</View>
+        <View style={styles.pane} testID={WEB_NAV_TEST_IDS.pane}>{children}</View>
       </View>
     );
   }
 
   return (
-    <View style={styles.overlayRoot} testID="web-nav-shell-overlay">
+    <View style={styles.overlayRoot} testID={WEB_NAV_TEST_IDS.overlayShell}>
+      <WebNavShellStyles />
       <TopBar
         onOpen={() => setDrawerOpen(true)}
         icon="menu"
         accessibilityLabel="Open navigation"
         testID="web-nav-menu-button"
       />
-      <View style={styles.pane}>{children}</View>
+      <View style={styles.pane} testID={WEB_NAV_TEST_IDS.pane}>{children}</View>
       <Drawer
         variant="overlay"
         side="left"
@@ -198,6 +338,7 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
     },
     topbar: {
+      height: WEB_TOP_BAR_HEIGHT,
       flexDirection: "row",
       alignItems: "center",
       gap: spacing.sm,

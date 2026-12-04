@@ -2,7 +2,6 @@ import { useMemo, useState, useCallback } from "react";
 import {
   View,
   StyleSheet,
-  ScrollView,
   // eslint-disable-next-line expo-ui/no-raw-primitives -- moving this screen to the design-system KeyboardAvoidingView changes native keyboard handling and needs an on-device check first
   KeyboardAvoidingView,
   Platform,
@@ -20,6 +19,7 @@ import { Checkbox } from "@mrmeg/expo-ui/components/Checkbox";
 import { notify } from "@mrmeg/expo-ui/state";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 
 // Form field types
 interface FormData {
@@ -228,11 +228,13 @@ export default function FormDemoScreen() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.keyboardView}
       >
-        <ScrollView
+        <Screen
+          edges={[]}
+          padded={false}
+          scroll
           style={styles.scroll}
           contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+          scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
         >
           <FormDemoHeader styles={styles} />
           <ValidationForm
@@ -251,7 +253,7 @@ export default function FormDemoScreen() {
             }
           />
           <ValidationFeatures styles={styles} />
-        </ScrollView>
+        </Screen>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

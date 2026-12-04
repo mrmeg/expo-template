@@ -16,6 +16,8 @@ import { useTheme } from "../hooks/useTheme";
 import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
+import { webFixedFill } from "../lib/webDocumentScroll";
+import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
 
 // ============================================================================
 // Presentation
@@ -264,6 +266,9 @@ function DialogContent({
     palette.white,
     palette.black,
   );
+  // Under web document scrolling the page outgrows the window, and the
+  // portal sits in <body>: pin the layer to the viewport instead.
+  const layerFill = useWebDocumentScroll() ? webFixedFill : StyleSheet.absoluteFill;
   const { mounted, onTransitionEnd, backdropStyle, cardStyle } = useDialogMotion(
     open,
     theme.colors.overlay,
@@ -295,37 +300,40 @@ function DialogContent({
           ? null
           : { closeOnPress: false, onPress: () => onOpenChange(false) })}
         style={StyleSheet.flatten([
-          StyleSheet.absoluteFill,
+          layerFill,
           Platform.OS === "web" && { zIndex: 50 },
           !open && { pointerEvents: "none" as const },
         ])}
       >
-        <MotionView style={[StyleSheet.absoluteFill, backdropStyle]} onTransitionEnd={onTransitionEnd}>
+        <MotionView style={[layerFill, backdropStyle]} onTransitionEnd={onTransitionEnd}>
           <DialogKeyboardAvoidance>
             <View style={[overlayStyles.centeredContainer, safeAreaPadding]} testID="dialog-safe-area">
               <MotionView style={[overlayStyles.sizer, cardStyle]}>
                 <TextColorContext.Provider value={textColor}>
                   <TextClassContext.Provider value="">
-                    <DialogPrimitive.Content
-                      forceMount
-                      style={StyleSheet.flatten([
-                        {
-                          backgroundColor: theme.colors.popover,
-                          borderColor: theme.colors.border,
-                          borderWidth: 1,
-                          borderRadius: dialogRadius,
-                          padding: spacing.dialogPadding,
-                          gap: spacing.md,
-                          width: "100%",
-                          ...getShadowStyle("soft"),
-                        },
-                        style,
-                      ])}
-                      {...dismissBoundaryProps}
-                      {...props}
-                    >
-                      {children}
-                    </DialogPrimitive.Content>
+                    {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
+                    <WebDocumentScrollOff>
+                      <DialogPrimitive.Content
+                        forceMount
+                        style={StyleSheet.flatten([
+                          {
+                            backgroundColor: theme.colors.popover,
+                            borderColor: theme.colors.border,
+                            borderWidth: 1,
+                            borderRadius: dialogRadius,
+                            padding: spacing.dialogPadding,
+                            gap: spacing.md,
+                            width: "100%",
+                            ...getShadowStyle("soft"),
+                          },
+                          style,
+                        ])}
+                        {...dismissBoundaryProps}
+                        {...props}
+                      >
+                        {children}
+                      </DialogPrimitive.Content>
+                    </WebDocumentScrollOff>
                   </TextClassContext.Provider>
                 </TextColorContext.Provider>
               </MotionView>
@@ -473,6 +481,9 @@ function AlertDialogContent({
     palette.white,
     palette.black,
   );
+  // Under web document scrolling the page outgrows the window, and the
+  // portal sits in <body>: pin the layer to the viewport instead.
+  const layerFill = useWebDocumentScroll() ? webFixedFill : StyleSheet.absoluteFill;
   const { mounted, onTransitionEnd, backdropStyle, cardStyle } = useDialogMotion(
     open,
     theme.colors.overlay,
@@ -491,36 +502,39 @@ function AlertDialogContent({
         // window from the portal host: while closing it must let the screen
         // underneath take touches.
         style={StyleSheet.flatten([
-          StyleSheet.absoluteFill,
+          layerFill,
           Platform.OS === "web" && { zIndex: 52 },
           !open && { pointerEvents: "none" as const },
         ])}
       >
-        <MotionView style={[StyleSheet.absoluteFill, backdropStyle]} onTransitionEnd={onTransitionEnd}>
+        <MotionView style={[layerFill, backdropStyle]} onTransitionEnd={onTransitionEnd}>
           <DialogKeyboardAvoidance>
             <View style={[overlayStyles.centeredContainer, safeAreaPadding]} {...dismissBoundaryProps}>
               <MotionView style={[overlayStyles.sizer, cardStyle]}>
                 <TextColorContext.Provider value={textColor}>
                   <TextClassContext.Provider value="">
-                    <AlertDialogPrimitive.Content
-                      forceMount
-                      style={StyleSheet.flatten([
-                        {
-                          backgroundColor: theme.colors.popover,
-                          borderColor: theme.colors.border,
-                          borderWidth: 1,
-                          borderRadius: dialogRadius,
-                          padding: spacing.dialogPadding,
-                          gap: spacing.md,
-                          width: "100%",
-                          ...getShadowStyle("soft"),
-                        },
-                        style,
-                      ])}
-                      {...props}
-                    >
-                      {children}
-                    </AlertDialogPrimitive.Content>
+                    {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
+                    <WebDocumentScrollOff>
+                      <AlertDialogPrimitive.Content
+                        forceMount
+                        style={StyleSheet.flatten([
+                          {
+                            backgroundColor: theme.colors.popover,
+                            borderColor: theme.colors.border,
+                            borderWidth: 1,
+                            borderRadius: dialogRadius,
+                            padding: spacing.dialogPadding,
+                            gap: spacing.md,
+                            width: "100%",
+                            ...getShadowStyle("soft"),
+                          },
+                          style,
+                        ])}
+                        {...props}
+                      >
+                        {children}
+                      </AlertDialogPrimitive.Content>
+                    </WebDocumentScrollOff>
                   </TextClassContext.Provider>
                 </TextColorContext.Provider>
               </MotionView>
