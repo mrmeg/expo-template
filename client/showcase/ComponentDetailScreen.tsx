@@ -101,7 +101,6 @@ export default function ComponentDetailScreen() {
         padded={false}
         scroll
         testID="component-detail"
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
@@ -180,10 +179,6 @@ export default function ComponentDetailScreen() {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scroll: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     scrollContent: {
       paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.md,

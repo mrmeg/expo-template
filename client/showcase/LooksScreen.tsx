@@ -56,7 +56,6 @@ export default function LooksScreen() {
         padded={false}
         scroll
         testID="looks-gallery"
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
@@ -120,7 +119,6 @@ export default function LooksScreen() {
 }
 
 const createStyles = (theme: Theme) => StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: theme.colors.background },
   intro: { color: theme.colors.mutedForeground },
   scrollContent: {
     flexGrow: 1,

@@ -165,7 +165,6 @@ function ServerAlphaWebDemo() {
       edges={[]}
       padded={false}
       scroll
-      style={styles.container}
       contentContainerStyle={styles.content}
     >
       <Seo
@@ -323,10 +322,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     nativeContainer: {
       flex: 1,
       justifyContent: "center",

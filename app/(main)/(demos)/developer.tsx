@@ -131,7 +131,6 @@ export default function DeveloperScreen() {
       edges={[]}
       padded={false}
       scroll
-      style={styles.container}
       contentContainerStyle={[
         styles.content,
         { paddingBottom: spacing.lg + insets.bottom },
@@ -293,10 +292,6 @@ const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     content: {
       flexGrow: 1,
       width: "100%",

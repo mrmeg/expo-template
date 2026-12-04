@@ -88,7 +88,6 @@ export default function BlocksGalleryScreen() {
         padded={false}
         scroll
         testID="blocks-gallery"
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
@@ -240,10 +239,6 @@ function RecipeChip({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scroll: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     scrollContent: {
       paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.md,

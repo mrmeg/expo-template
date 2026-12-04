@@ -159,7 +159,6 @@ export default function ComponentsGalleryScreen() {
         padded={false}
         scroll
         testID="components-gallery"
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
@@ -300,10 +299,6 @@ function ComponentCard({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scroll: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     scrollContent: {
       paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.md,

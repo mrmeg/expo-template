@@ -348,7 +348,6 @@ function AuthenticatedContent() {
       edges={[]}
       padded={false}
       scroll
-      style={dynamicStyles.container}
       contentContainerStyle={[
         dynamicStyles.scrollContent,
         { paddingBottom: spacing.xxxl + insets.bottom },
@@ -391,10 +390,6 @@ const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     scrollContent: {
       width: "100%",
       maxWidth: MAX_CONTENT_WIDTH,

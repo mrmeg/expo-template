@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, StyleSheet, ScrollView, Pressable } from "react-native";
+import { View, StyleSheet, Pressable } from "react-native";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { router } from "expo-router";
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
@@ -203,7 +203,6 @@ function ProfileScreen() {
         padded={false}
         scroll
         testID="profile-screen"
-        style={styles.scrollView}
         contentContainerStyle={styles.content}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
@@ -605,10 +604,6 @@ const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scrollView: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     content: {
       width: "100%",
       maxWidth: MAX_CONTENT_WIDTH,

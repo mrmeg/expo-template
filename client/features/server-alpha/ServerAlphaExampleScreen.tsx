@@ -93,7 +93,6 @@ export default function ServerAlphaExampleScreen() {
       edges={[]}
       padded={false}
       scroll
-      style={styles.container}
       contentContainerStyle={styles.content}
     >
       <Seo
@@ -221,10 +220,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     content: {
       gap: spacing.md,
       padding: spacing.screenPadding,

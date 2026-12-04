@@ -84,7 +84,6 @@ export default function TemplatesGalleryScreen() {
         padded={false}
         scroll
         testID="templates-gallery"
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
@@ -192,10 +191,6 @@ function TemplateCard({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scroll: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     scrollContent: {
       paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.md,

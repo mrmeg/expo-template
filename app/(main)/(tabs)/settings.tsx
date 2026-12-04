@@ -1,4 +1,4 @@
-import { StyleSheet, ScrollView } from "react-native";
+import { StyleSheet } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, MonoText } from "@mrmeg/expo-ui/components/StyledText";
@@ -66,7 +66,6 @@ export default function SettingsRoute() {
         padded={false}
         scroll
         testID="settings-screen"
-        style={styles.scroll}
         contentContainerStyle={styles.content}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
@@ -172,10 +171,6 @@ const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scroll: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     content: {
       width: "100%",
       maxWidth: MAX_CONTENT_WIDTH,

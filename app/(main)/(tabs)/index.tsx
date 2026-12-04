@@ -98,7 +98,6 @@ export default function ExploreScreen() {
         scrollComponent={KeyboardAwareScrollView}
         scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
         testID="explore-screen"
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
       >
         {/* Search — mockup 05 frame 1 `.m-search` */}
@@ -459,10 +458,6 @@ function SearchResults({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scroll: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     scrollContent: {
       paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.md,

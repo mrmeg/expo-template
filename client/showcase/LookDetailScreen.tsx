@@ -140,7 +140,6 @@ function LookDetail({ demo }: { demo: DemoLook }) {
         padded={false}
         scroll
         testID="look-detail"
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
@@ -349,7 +348,6 @@ function TreatmentsSection({ demo }: { demo: DemoLook }) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scroll: { flex: 1, backgroundColor: theme.colors.background },
     scrollContent: { flexGrow: 1, paddingVertical: spacing.md, paddingBottom: spacing.xxl, gap: spacing.sectionSpacing },
     // The groups' rows carry the 16 pt inset; other blocks pad their own wrapper.
     column: { width: "100%", maxWidth: COLUMN_MAX_WIDTH, alignSelf: "center", gap: spacing.sectionSpacing },
