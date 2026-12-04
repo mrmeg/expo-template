@@ -67,7 +67,7 @@ import { SansSerifBoldText } from "./StyledText";
 // Platform-specific overlay wrapper
 const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
-const overlayStyles = StyleSheet.create({
+const overlayStyles = /*#__PURE__*/ StyleSheet.create({
   /** The overlay's layer under web document scrolling: the viewport, above sticky page chrome. */
   documentScrollLayer: { ...webFixedFill, zIndex: 50 },
 });
