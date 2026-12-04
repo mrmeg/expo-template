@@ -109,6 +109,8 @@ const es = {
     matchesDevice: "Igual que tu dispositivo: {{scheme}}",
     contrastTitle: "Aumentar el contraste",
     contrastMatchesDevice: "Igual que tu dispositivo",
+    styleTitle: "Estilo",
+    styleLumen: "Barras de cristal sobre un brillo suave",
     language: "Idioma",
     about: "Acerca de",
     version: "Versión",

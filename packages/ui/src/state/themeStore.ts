@@ -125,6 +125,7 @@ export const defaultButtonShadow = true;
  * | `eyebrow` | `"sentence"` · `"uppercase"` | The `eyebrow` role: 13 medium, as written, no tracking; or 12 semibold, UPPERCASE, +0.08em |
  * | `focusRing` | `"soft"` · `"offset"` | Web focus ring: a 3px `ring` halo at 50%; or a 2px `background` gap plus a 2px `ring` |
  * | `elevation` | `"hairline"` · `"layered"` | `subtle` shadow (default Button, Card): a 1px light shadow and none in dark, the 1px `border` carrying the edge; or the dual-layer shadows with the dark top highlight |
+ * | `chrome` | `"solid"` · `"glass"` | The app's floating chrome (tab bar, top bar, headers) and the ambient glow behind its screens. The kit's components do not read it; the host app's navigation does (`useTreatment("chrome")`), drawing `Glass` and `AmbientGlow` |
  */
 export type TreatmentOverrides = {
   segmentedSelection?: "surface" | "accent";
@@ -132,6 +133,7 @@ export type TreatmentOverrides = {
   eyebrow?: "sentence" | "uppercase";
   focusRing?: "soft" | "offset";
   elevation?: "hairline" | "layered";
+  chrome?: "solid" | "glass";
 };
 
 export type Treatment = keyof TreatmentOverrides;
@@ -143,6 +145,7 @@ export const defaultTreatments: Required<TreatmentOverrides> = {
   eyebrow: "sentence",
   focusRing: "soft",
   elevation: "hairline",
+  chrome: "solid",
 };
 
 export type ThemeStore = {

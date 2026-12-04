@@ -38,6 +38,19 @@ export const refinedLook: Look = {
 };
 
 /**
+ * Refined with glass chrome: the same palette, type and radii, and the
+ * `chrome: "glass"` treatment, which a host app's navigation reads to draw its
+ * tab bar, top bar and headers as `Glass` over an `AmbientGlow`. Content stays
+ * flat; only what floats is glass.
+ */
+export const lumenLook: Look = {
+  id: "lumen",
+  name: "Lumen",
+  description: "Refined, with glass chrome over a soft ambient glow behind each screen's top.",
+  treatments: { chrome: "glass" },
+};
+
+/**
  * The package default before 0.35.0: Inter, zinc neutrals, teal selection,
  * 10 / 14 radius, dual-layer shadows. Apply it at startup to keep an app on
  * the old look after upgrading (and load Inter: see `useResources`).

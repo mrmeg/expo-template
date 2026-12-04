@@ -45,13 +45,17 @@ import { palette } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { Seo } from "@/client/components/Seo";
-import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
+import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 /**
  * Profile screen - displays user information and account settings.
  */
 export default function ProfileRoute() {
-  useTabHeaderTitle("profile");
+  // Signed out, the gate shows the sign-in screen, which does not scroll under a header.
+  const showsProfile = useAuthStore((s) => s.state) === "authenticated" || !isAuthEnabled();
+  useTabHeaderTitle("profile", { scrollsUnderHeader: showsProfile });
   return (
     <AuthGate>
       <ProfileScreen />
@@ -60,6 +64,7 @@ export default function ProfileRoute() {
 }
 
 function ProfileScreen() {
+  const tabScrollProps = useTabScrollProps();
   const { theme, getShadowStyle } = useTheme();
   const styles = themedStyles(theme);
   const { signOut } = useAuth();
@@ -204,8 +209,9 @@ function ProfileScreen() {
         scroll
         testID="profile-screen"
         contentContainerStyle={styles.content}
-        scrollProps={{ showsVerticalScrollIndicator: false }}
+        scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
       >
+        <ScreenGlow />
         {/* Profile Header: free-form, so it pads itself. The grouped rows below
             carry the screen's 16pt inset, so the scroll view adds none. */}
         <View style={styles.headerSection}>

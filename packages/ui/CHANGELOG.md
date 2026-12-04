@@ -18,6 +18,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   backdrop on Android, Reduce Transparency, `blur={false}`) the tint is drawn
   at the material's higher `solid` alpha. `resolveGlassRender` holds the rules.
   New optional peers: `expo-blur`, `expo-glass-effect`.
+- **`lumenLook` and the `chrome` treatment** (`"solid"` default, `"glass"`).
+  Lumen is Refined with `chrome: "glass"`; the kit's components ignore the
+  treatment, and a host app's navigation reads it (`useTreatment("chrome")`)
+  to draw its tab bar, top bar and headers as `Glass` over an `AmbientGlow`.
 - **`trash` is a built-in icon**, so `Icon name="trash"` draws without the app
   registering it. An app that registers its own `trash` (from `client/icons.json`)
   keeps drawing that glyph: `registerIcons` overrides a builtin of the same name.
