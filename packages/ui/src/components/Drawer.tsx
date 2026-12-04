@@ -71,6 +71,14 @@ const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fr
  * The overlay's layer under web document scrolling: the viewport, above sticky
  * page chrome. A plain object, not `StyleSheet.create`, so an app that never
  * opts in gets no fixed-position rule in its stylesheet.
+ *
+ * The layer also carries the dim, as its own background from its first
+ * render, and fades as a whole, the panel with it (as the Dialog's card fades
+ * with its backdrop). Safari on iPhone (seen on iOS 27.2) tints the
+ * status-bar and toolbar areas from the outermost fixed element at the
+ * window's edge, reading its background colour when that element appears,
+ * not on a later colour change. With the dim on a backdrop inside a
+ * transparent layer, those areas stayed undimmed under the open drawer.
  */
 const documentScrollLayer = { ...webFixedFill, zIndex: 50 } as ViewStyle;
 
@@ -690,60 +698,78 @@ function DrawerOverlayContent({
     ...(Platform.OS === "web" && { zIndex: 51 }),
   };
 
+  const layerContent = (
+    <>
+      {/* Backdrop. Under web document scrolling the dim is the layer's. */}
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          documentScroll
+            ? undefined
+            : {
+              backgroundColor: theme.colors.overlay,
+              opacity: backdropOpacity,
+            },
+          Platform.OS === "web" && { zIndex: 50 },
+        ]}
+      >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={handleBackdropPress}
+          accessibilityRole="button"
+          accessibilityLabel="Close drawer"
+        />
+      </Animated.View>
+
+      {/* Drawer Panel */}
+      <Animated.View
+        style={[
+          drawerStyle,
+          {
+            transform: [{ translateX }],
+          },
+          styleOverride && typeof styleOverride !== "function"
+            ? StyleSheet.flatten(styleOverride)
+            : undefined,
+        ]}
+        accessibilityViewIsModal={true}
+        {...(Platform.OS === "web" && {
+          role: "dialog",
+          "aria-modal": true,
+        } as any)}
+        {...(panResponder ? panResponder.panHandlers : {})}
+        {...props}
+      >
+        <TextColorContext.Provider value={textColor}>
+          <TextClassContext.Provider value="">
+            <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+          </TextClassContext.Provider>
+        </TextColorContext.Provider>
+      </Animated.View>
+    </>
+  );
+
   const contentElement = (
     <Portal name="drawer-portal">
       <FullWindowOverlay>
         {/* Re-provide context inside Portal since Portal breaks context tree */}
         <DrawerContext.Provider value={drawerContext}>
-          {/* Fixed under web document scrolling: the portal host sits in the
-              page, which is taller than the window once the document scrolls.
-              Its own z-index keeps it above the page's sticky chrome. */}
-          <View style={documentScroll ? documentScrollLayer : StyleSheet.absoluteFill}>
-            {/* Backdrop */}
+          {documentScroll ? (
+            // Fixed under web document scrolling: the portal host sits in the
+            // page, which is taller than the window once the document scrolls.
+            // Its own z-index keeps it above the page's sticky chrome, and it
+            // carries the dim (see `documentScrollLayer`).
             <Animated.View
               style={[
-                StyleSheet.absoluteFill,
-                {
-                  backgroundColor: theme.colors.overlay,
-                  opacity: backdropOpacity,
-                },
-                Platform.OS === "web" && { zIndex: 50 },
+                documentScrollLayer,
+                { backgroundColor: theme.colors.overlay, opacity: backdropOpacity },
               ]}
             >
-              <Pressable
-                style={StyleSheet.absoluteFill}
-                onPress={handleBackdropPress}
-                accessibilityRole="button"
-                accessibilityLabel="Close drawer"
-              />
+              {layerContent}
             </Animated.View>
-
-            {/* Drawer Panel */}
-            <Animated.View
-              style={[
-                drawerStyle,
-                {
-                  transform: [{ translateX }],
-                },
-                styleOverride && typeof styleOverride !== "function"
-                  ? StyleSheet.flatten(styleOverride)
-                  : undefined,
-              ]}
-              accessibilityViewIsModal={true}
-              {...(Platform.OS === "web" && {
-                role: "dialog",
-                "aria-modal": true,
-              } as any)}
-              {...(panResponder ? panResponder.panHandlers : {})}
-              {...props}
-            >
-              <TextColorContext.Provider value={textColor}>
-                <TextClassContext.Provider value="">
-                  <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
-                </TextClassContext.Provider>
-              </TextColorContext.Provider>
-            </Animated.View>
-          </View>
+          ) : (
+            <View style={StyleSheet.absoluteFill}>{layerContent}</View>
+          )}
         </DrawerContext.Provider>
       </FullWindowOverlay>
     </Portal>

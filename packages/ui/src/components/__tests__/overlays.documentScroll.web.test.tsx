@@ -214,6 +214,37 @@ describe("a docked Drawer under web document scrolling", () => {
   });
 });
 
+// Safari on iPhone tints its bar areas from the outermost fixed element at the
+// window's edge, reading its colour when it appears: opted in, the dim is the
+// fixed layer's own background from the first render, and the layer fades.
+describe("the overlay Drawer's dim under web document scrolling", () => {
+  const overlay = "var(--c-overlay)"; // web theme colours are CSS variables
+  const drawer = (
+    <Drawer open onOpenChange={() => {}}>
+      <Drawer.Content>{inner}</Drawer.Content>
+    </Drawer>
+  );
+  const styleOf = (node: { props: { style?: unknown } } | null) =>
+    StyleSheet.flatten(node?.props.style as never) as Record<string, unknown>;
+  const layer = () => {
+    const root = screen.root!;
+    return [root, ...root.queryAll(() => true)].find((node) => styleOf(node)?.position === "fixed") ?? null;
+  };
+  const backdrop = () => screen.getByLabelText("Close drawer", { includeHiddenElements: true }).parent;
+
+  it("opted in: the fixed layer carries the dim from its first render, the backdrop inside is clear", async () => {
+    await optedIn(drawer);
+    expect(styleOf(layer())).toMatchObject({ backgroundColor: overlay, opacity: expect.any(Number) });
+    expect(styleOf(backdrop()).backgroundColor).toBeUndefined();
+  });
+
+  it("not opted in: the backdrop carries the dim, as before", async () => {
+    await plain(drawer);
+    expect(layer()).toBeNull();
+    expect(styleOf(backdrop())).toMatchObject({ backgroundColor: overlay, opacity: expect.any(Number) });
+  });
+});
+
 // MediaViewer is a react-native Modal, not a portal: it takes the kit's lock itself.
 describe("MediaViewer under web document scrolling", () => {
   const items: MediaViewerItem[] = [{ type: "image", key: "a", source: "https://example.com/a.jpg", alt: "A" }];
