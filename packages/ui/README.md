@@ -187,6 +187,7 @@ notifications.
 | `statusBar` | `true` | Mounts the theme-aware `StatusBar` |
 | `keyboardAvoiding` | `true` native, `false` web | Wraps children in `KeyboardAvoidingView` |
 | `keyboardAvoidingProps` | — | Forwarded to that root wrapper |
+| `webDocumentScroll` | `false` | Web: the browser scrolls the page instead of a `ScrollView` per screen — see [Web document scrolling](#web-document-scrolling) |
 
 For a subtree with custom keyboard behavior, use `KeyboardAvoidingView`
 directly (`behavior`, `automaticOffset`, `contentContainerStyle`,
@@ -232,6 +233,60 @@ import { syncThemeFromEnvironment } from "@mrmeg/expo-ui/state";
 
 useEffect(() => syncThemeFromEnvironment(), []);
 ```
+
+### Web document scrolling
+
+Mobile browsers collapse their toolbars only when the page itself scrolls,
+never for a `ScrollView` inside a viewport-high box. `<UIProvider
+webDocumentScroll>` (off by default; pass the same value on server and client)
+switches web to the page scrolling:
+
+- It adds one stylesheet to the head (`getWebDocumentScrollCss()`, a React 19
+  style resource). It undoes the `height: 100%` and `body { overflow: hidden }`
+  of Expo's `ScrollViewStyleReset`, keeps `#root` at least `100dvh`, and puts
+  every element containing a page back in normal flow
+  (`#root div:has([data-document-scroll-page])`), so a navigator's
+  absolutely positioned screen grows with its page. Hidden screens stay
+  `display: none`.
+- `Screen scroll` renders that page: a frame `View` (`style`, `testID`) around
+  a content `View` (`contentContainerStyle` plus the insets), marked with
+  `data-document-scroll-page`, and no scroll view. `scrollProps` and
+  `scrollComponent` apply on native only; on web listen on `window`.
+- `Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer` and
+  notifications cover the viewport with `position: fixed` wherever the page is
+  scrolled. The overlay `Drawer` and `MediaViewer` lock the page while open
+  (`useWebDocumentScrollLock`); the Radix-backed overlays lock it themselves.
+  The lock writes only `<html>`: its `overflow`, a right padding (the
+  scrollbar it hides) and `data-document-scroll-locked`, under which the
+  stylesheet keeps `<body>` `overflow: visible`, so a Radix dialog on top
+  cannot make body a scroll container for sticky bars to stick to. It never
+  writes `<body>`, where `@expo/ui`'s BottomSheet and Radix keep theirs, so
+  they open and close in any order without restoring each other's styles.
+  With classic scrollbars, closing whichever opened first while the other
+  stays open widens the page by the scrollbar's width until the other closes;
+  closing the top one first shifts nothing.
+- Safari on iPhone (seen on iOS 27.2) tints the status-bar and toolbar areas
+  from the outermost fixed element at the window's edge, reading its
+  background colour when that element appears. So the overlay `Drawer`'s fixed layer is its dim, faded as
+  a whole with the panel inside, as a `Dialog`'s overlay is. Build your own
+  window-covering overlay the same way: one fixed element, its background set
+  from the first render, its content inside, faded with `opacity`.
+- An overlay's content is not the page: `Dialog`, `AlertDialog`, `Drawer`
+  (overlay and rail), `BottomSheet` and `Popover` wrap theirs in
+  `WebDocumentScrollOff`, so a `Screen scroll` inside keeps its own
+  `ScrollView`. Wrap your own overlay or panel content in it too
+  (`useWebDocumentScrollPage()` says whether a `Screen scroll` here becomes
+  the page).
+- A screen without `Screen scroll` (a `FlatList` screen) keeps its viewport
+  box and scrolls inside, as before.
+
+The app does the rest: sticky headers and rails, per-route scroll offsets,
+and its own overlays (`webFixedFill` instead of `StyleSheet.absoluteFill`,
+`useWebDocumentScrollLock(open)`). The template's
+[`docs/server-guide.md`](../../docs/server-guide.md#web-document-scrolling)
+walks through all of it. Supports Safari and iOS 16 and later (`overflow-x:
+clip`, and `overflow: hidden` that stops touch scrolling), Chrome 105 and
+Firefox 121 (`:has()`); native ignores the prop.
 
 ### Keyboard dismissal
 

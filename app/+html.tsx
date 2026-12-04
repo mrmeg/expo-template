@@ -312,8 +312,12 @@ export default function Root({ children }: PropsWithChildren) {
         <style id="mrmeg-expo-ui-newsreader">{NEWSREADER_FONT_FACES}</style>
 
         {/*
-          Disable body scrolling on web. This makes ScrollView components work closer to how they do on native.
-          However, body scrolling is often nice to have for mobile web. If you want to enable it, remove this line.
+          Expo's reset: a full-height html/body/#root and no body scrolling, so
+          a ScrollView per screen scrolls like native. The app turns on web
+          document scrolling (`<UIProvider webDocumentScroll>` in RootLayout),
+          whose stylesheet overrides this so the browser scrolls the page and
+          mobile toolbars collapse; screens that keep a virtualized list still
+          scroll inside. Keep the reset: an app without the opt-in needs it.
         */}
         <ScrollViewStyleReset />
 

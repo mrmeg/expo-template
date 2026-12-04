@@ -1,4 +1,4 @@
-import { StyleSheet, ScrollView } from "react-native";
+import { StyleSheet } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, MonoText } from "@mrmeg/expo-ui/components/StyledText";
@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { setLanguage } from "@/client/features/i18n";
 import Config from "@/client/config";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
 
@@ -58,12 +59,15 @@ export default function SettingsRoute() {
       <Seo title="Settings - Expo Template" description="Settings screen with theme, language, and preferences." />
       {/* Keep the ScrollView as the screen's first native child — the native
           tab bar finds it via first-subview traversal to drive
-          minimizeBehavior and scroll edge effects on iOS 26. */}
-      <ScrollView
+          minimizeBehavior and scroll edge effects on iOS 26. `Screen scroll`
+          renders its ScrollView as its root; on web the document scrolls. */}
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
         testID="settings-screen"
-        style={styles.scroll}
         contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+        scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         {/* Flat grouped lists: the rows carry the screen's 16pt inset, so
             neither the scroll view nor the groups add horizontal padding.
@@ -157,7 +161,7 @@ export default function SettingsRoute() {
             </ItemActions>
           </Item>
         </ItemGroup>
-      </ScrollView>
+      </Screen>
     </>
   );
 }
@@ -167,10 +171,6 @@ const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scroll: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     content: {
       width: "100%",
       maxWidth: MAX_CONTENT_WIDTH,

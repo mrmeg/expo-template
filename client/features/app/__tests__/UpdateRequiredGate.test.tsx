@@ -1,13 +1,32 @@
 import "@/test/mockTheme";
 
 import React from "react";
-import { Linking } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { notifyUpdateRequired, resetUpdateRequired } from "@/client/lib/ops/updateRequired";
 
 import { loadUpdateUrl, UpdateRequiredGate } from "../UpdateRequiredGate";
 
+// Web document scrolling, switched per test; every page-lock call, in order.
+// Plain values, not jest.fn: the config's `restoreMocks` would wipe them.
+let mockDocumentScroll = false;
+const lockCalls: boolean[] = [];
+jest.mock("@mrmeg/expo-ui/state", () => ({
+  ...jest.requireActual("@mrmeg/expo-ui/state"),
+  useWebDocumentScroll: () => mockDocumentScroll,
+}));
+jest.mock("@mrmeg/expo-ui/lib", () => ({
+  ...jest.requireActual("@mrmeg/expo-ui/lib"),
+  useWebDocumentScrollLock: (active: boolean) => {
+    lockCalls.push(active);
+  },
+}));
+
+beforeEach(() => {
+  mockDocumentScroll = false;
+  lockCalls.length = 0;
+});
 afterEach(() => resetUpdateRequired());
 
 describe("loadUpdateUrl", () => {
@@ -57,4 +76,23 @@ it("says to update from the store when app.config has no link", async () => {
   await act(async () => notifyUpdateRequired());
   expect(await screen.findByText("updateRequired.descriptionNoLink")).toBeTruthy();
   expect(screen.queryByText("updateRequired.action")).toBeNull();
+});
+
+describe("under web document scrolling", () => {
+  const cover = () => StyleSheet.flatten(screen.getByTestId("update-required").props.style);
+
+  it("covers the window, above the sticky chrome and the overlay Drawer inside #root, and holds the page", async () => {
+    mockDocumentScroll = true;
+    await render(<UpdateRequiredGate loadUrl={async () => null} />);
+    await act(async () => notifyUpdateRequired());
+    expect(cover()).toMatchObject({ position: "fixed", top: 0, right: 0, bottom: 0, left: 0, zIndex: 60 });
+    expect(lockCalls.at(-1)).toBe(true);
+  });
+
+  it("is unchanged without it: absoluteFill, no lock", async () => {
+    await render(<UpdateRequiredGate loadUrl={async () => null} />);
+    await act(async () => notifyUpdateRequired());
+    expect(cover()).toEqual(StyleSheet.flatten(StyleSheet.absoluteFill));
+    expect(lockCalls.every((active) => active === false)).toBe(true);
+  });
 });

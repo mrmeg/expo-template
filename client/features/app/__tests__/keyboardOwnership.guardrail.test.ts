@@ -7,8 +7,9 @@
  *   - `RootLayout` passes `keyboardAvoiding={false}` to `UIProvider` (the
  *     package default stays on for other consumers);
  *   - each tab screen that renders a text input owns keyboard handling, through
- *     `KeyboardAwareScrollView` (client/features/keyboard/platform) or the UI
- *     package's `DismissKeyboard`, which brings its own avoiding view;
+ *     `KeyboardAwareScrollView` (client/features/keyboard/platform; rendered
+ *     directly or as `Screen`'s `scrollComponent`) or the UI package's
+ *     `DismissKeyboard`, which brings its own avoiding view;
  *   - the auth screen, which the profile tab shows while signed out, keeps its
  *     `DismissKeyboard` for the same reason.
  *
@@ -22,7 +23,7 @@ const root = join(__dirname, "..", "..", "..", "..");
 const read = (relative: string) => readFileSync(join(root, relative), "utf8");
 
 const TEXT_INPUT_USE = /<(?:TextInput|FormTextInput|AuthTextField|InputOTP)\b/;
-const KEYBOARD_OWNER = /<(?:KeyboardAwareScrollView|DismissKeyboard)\b/;
+const KEYBOARD_OWNER = /<(?:KeyboardAwareScrollView|DismissKeyboard)\b|\bscrollComponent=\{KeyboardAwareScrollView\}/;
 
 describe("keyboard ownership", () => {
   it("keeps the root free of keyboard avoidance", () => {

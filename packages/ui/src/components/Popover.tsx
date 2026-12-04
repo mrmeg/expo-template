@@ -7,6 +7,7 @@ import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { resolvePopoverPlacement } from "../lib/popoverPlacement";
+import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import * as PopoverPrimitive from "./overlayPrimitives/popover";
 import * as React from "react";
 import {
@@ -163,7 +164,10 @@ function PopoverContent({
     >
       <TextColorContext.Provider value={textColor}>
         <TextClassContext.Provider value="">
-          <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} />
+          {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
+          <WebDocumentScrollOff>
+            <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} />
+          </WebDocumentScrollOff>
         </TextClassContext.Provider>
       </TextColorContext.Provider>
     </MotionView>
