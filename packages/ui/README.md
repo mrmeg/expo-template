@@ -785,8 +785,9 @@ hairline elevation. A look bundles colors, fonts, shape, treatments, and the
 sans/serif presets into one `Look` value; `applyLook(look)` sets them through
 `setColors`, `setFonts`, `setShape`, `setTreatments`, and the preset setters, and
 clears any slot the look omits back to the package default. All four come from
-`@mrmeg/expo-ui/state`: `Look`, `applyLook`, `refinedLook` (the defaults), and
-`classicLook` (the pre-0.35 look). Pair `applyLook` with
+`@mrmeg/expo-ui/state`: `Look`, `applyLook`, `refinedLook` (the defaults),
+`lumenLook` (Refined with `chrome: "glass"`), and `classicLook` (the pre-0.35
+look). Pair `applyLook` with
 `getThemeCssVariables(look.colors)` in `+html.tsx` so the first web paint matches.
 
 Treatments are the component styling a color or radius cannot express.
@@ -801,6 +802,7 @@ exported from `state`:
 | `eyebrow` | `"sentence"`, `"uppercase"` | The `eyebrow` role: 13 medium as written, or 12 semibold uppercase with +0.08em tracking |
 | `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, or a 2px `background` gap plus a 2px `ring` |
 | `elevation` | `"hairline"`, `"layered"` | Only the `subtle` shadow: a 1px light shadow (none in dark), or the dual-layer shadow with the dark top highlight |
+| `chrome` | `"solid"`, `"glass"` | Read by the host app, not the kit: its tab bar, top bar and headers as `Glass`, and an `AmbientGlow` behind its screens' tops |
 
 ```tsx
 import { applyLook, refinedLook, useThemeStore } from "@mrmeg/expo-ui/state";
@@ -1386,7 +1388,7 @@ are named exports only.
 | Hook | Returns |
 |------|---------|
 | `useResources(options?)` | `{ loaded, error }` — loads the Allo Sharp faces (icons are SVG drawn from glyph data, nothing to load); `{ serif, serifFonts, sans, sansFonts }` opt into the Newsreader serif and the other sans presets |
-| `useTreatment(name)` | The active value of one treatment (`segmentedSelection`, `switchTrack`, `eyebrow`, `focusRing`, `elevation`) |
+| `useTreatment(name)` | The active value of one treatment (`segmentedSelection`, `switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`) |
 | `loadSansPreset(preset, nativeFonts?)` | Loads a sans preset and switches `sansSerif` to it |
 | `useTheme()` | Active theme, scheme helpers, shadow/contrast/alpha helpers |
 | `useStyles(factory)` | Memoized theme-aware styles plus the `useTheme()` helpers |

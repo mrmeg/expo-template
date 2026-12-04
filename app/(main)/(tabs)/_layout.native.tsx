@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { useIsFocused } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useNotificationOffset, useTheme } from "@mrmeg/expo-ui/hooks";
+import { useNotificationOffset, useTheme, useTreatment } from "@mrmeg/expo-ui/hooks";
 import { NAV_DESTINATIONS } from "@/client/features/navigation/navDestinations";
 import { TAB_ICONS } from "@/client/tabIcons.generated";
 import { useNativeTabBarOffset } from "@/client/features/navigation/tabBarMetrics";
@@ -29,6 +29,7 @@ import { useKeyboardVisible } from "@/client/features/keyboard/platform";
  */
 export default function TabLayout() {
   const { theme } = useTheme();
+  const glassChrome = useTreatment("chrome") === "glass";
 
   // Hide the tab bar while the keyboard is open. On iOS 26 the floating tab
   // bar otherwise rides above the keyboard and collides with the autofill
@@ -67,7 +68,9 @@ export default function TabLayout() {
         default: { color: theme.colors.mutedForeground },
         selected: { color: theme.colors.accent },
       }}
-      backgroundColor={theme.colors.card}
+      // Lumen (`chrome: "glass"`): iOS keeps its own material, Liquid Glass on
+      // iOS 26, which a solid color would flatten. Android has no blur here.
+      backgroundColor={glassChrome && Platform.OS === "ios" ? undefined : theme.colors.card}
       // Android: accent indicator pill + always-visible labels (Material's
       // default "auto" hides unselected labels at 4+ tabs, which reads as
       // missing icons/uneven spacing). Both ignored on other platforms.

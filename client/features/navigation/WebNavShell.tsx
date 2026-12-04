@@ -9,6 +9,7 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 
 import { DrawerNavContent } from "@/client/features/navigation/DrawerNavContent";
+import { useWebGlassChromeStyle } from "@/client/features/navigation/webGlassChrome";
 import {
   useWebPageScroll,
   WEB_TOP_BAR_HIDDEN_ATTRIBUTE,
@@ -205,8 +206,9 @@ function TopBar({
 }) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  const glass = useWebGlassChromeStyle();
   return (
-    <View style={styles.topbar} testID={WEB_NAV_TEST_IDS.topBar}>
+    <View style={[styles.topbar, glass]} testID={WEB_NAV_TEST_IDS.topBar}>
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"

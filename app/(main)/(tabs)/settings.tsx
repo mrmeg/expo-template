@@ -11,6 +11,8 @@ import {
   ItemActions,
 } from "@mrmeg/expo-ui/components/Item";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
+import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
+import { APP_STYLES, useAppStyleStore } from "@/client/features/app/appStyleStore";
 import { ThemeSelector } from "@mrmeg/expo-ui/components/ThemeSelector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@mrmeg/expo-ui/components/Select";
 import { Hydrated } from "@mrmeg/expo-ui/components/Hydrated";
@@ -22,7 +24,8 @@ import Config from "@/client/config";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { Seo } from "@/client/components/Seo";
-import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
+import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 // Each language is labelled in its own language, so it stays findable whatever
 // the app is currently set to.
@@ -35,12 +38,16 @@ const LANGUAGES = [
  * Settings screen - app preferences and configuration.
  */
 export default function SettingsRoute() {
-  useTabHeaderTitle("settings");
+  useTabHeaderTitle("settings", { scrollsUnderHeader: true });
+  const tabScrollProps = useTabScrollProps();
   const { theme, scheme, contrast, setContrast } = useTheme();
   const userTheme = useThemeStore((state) => state.userTheme);
   const userContrast = useThemeStore((state) => state.userContrast);
   const systemContrast = useThemeStore((state) => state.systemContrast);
   const { t, i18n } = useTranslation();
+  const appStyle = useAppStyleStore((state) => state.style);
+  const setAppStyle = useAppStyleStore((state) => state.setStyle);
+  const appStyleName = APP_STYLES.find((option) => option.value === appStyle)?.look.name;
   const styles = themedStyles(theme);
 
   const language =
@@ -67,11 +74,12 @@ export default function SettingsRoute() {
         scroll
         testID="settings-screen"
         contentContainerStyle={styles.content}
-        scrollProps={{ showsVerticalScrollIndicator: false }}
+        scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
       >
         {/* Flat grouped lists: the rows carry the screen's 16pt inset, so
             neither the scroll view nor the groups add horizontal padding.
             Each preference is one row with its control trailing. */}
+        <ScreenGlow />
         <ItemGroup title={t("settings.preferences")}>
           <Item>
             <ItemContent>
@@ -104,6 +112,24 @@ export default function SettingsRoute() {
                 testID="settings-contrast-switch"
                 checked={contrast === "more"}
                 onCheckedChange={onContrastChange}
+              />
+            </ItemActions>
+          </Item>
+          <Item>
+            <ItemContent>
+              <ItemTitle>{t("settings.styleTitle")}</ItemTitle>
+              {appStyle === "lumen" && <ItemDescription>{t("settings.styleLumen")}</ItemDescription>}
+            </ItemContent>
+            <ItemActions>
+              {/* Look names, not translated: Refined and Lumen are names. */}
+              <SegmentedControl
+                style={styles.styleControl}
+                values={APP_STYLES.map((option) => option.look.name)}
+                value={appStyleName}
+                onValueChange={(name) => {
+                  const next = APP_STYLES.find((option) => option.look.name === name);
+                  if (next) setAppStyle(next.value);
+                }}
               />
             </ItemActions>
           </Item>
@@ -178,6 +204,10 @@ const createStyles = (theme: Theme) =>
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
       gap: spacing.sectionSpacing,
+    },
+    // The native control takes no intrinsic width inside a row.
+    styleControl: {
+      width: 168,
     },
     settingValue: {
       color: theme.colors.mutedForeground,

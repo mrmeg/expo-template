@@ -1,5 +1,6 @@
 import type { SerifPreset } from "@mrmeg/expo-ui/constants";
-import { applyLook, refinedLook, useThemeStore, type Look } from "@mrmeg/expo-ui/state";
+import { applyLook, useThemeStore, type Look } from "@mrmeg/expo-ui/state";
+import { currentAppLook } from "@/client/features/app/appStyleStore";
 
 import type { DemoLook } from "../looks";
 import { loadLookFonts } from "./loadLookFonts";
@@ -9,7 +10,7 @@ import { loadLookFonts } from "./loadLookFonts";
  *
  * Navigating from one look to another focuses the new page before (or after)
  * the old one blurs, and loading a look's fonts is async, so a plain
- * apply-on-focus / restore-on-blur pair can restore Refined over the look that
+ * apply-on-focus / restore-on-blur pair can restore the base look over the look that
  * just applied. Every claim takes a generation number instead: only the newest
  * claim applies, only the newest claim restores, and a stale font load that
  * lands late (a native preset switch lands after its await) re-asserts whatever
@@ -29,8 +30,9 @@ function applyOnApp(look: Look): void {
   applyLook(look.serif && baselineSerif !== look.serif ? { ...look, serif: undefined } : look);
 }
 
-function restoreRefined(): void {
-  applyLook(refinedLook);
+/** Back to the app's own base look (Settings → Style), not always Refined. */
+function restoreBase(): void {
+  applyLook(currentAppLook());
   useThemeStore.getState().setSerifPreset(baselineSerif);
 }
 
@@ -61,7 +63,7 @@ export function claimLook(demo: DemoLook): () => void {
     }
     if (released) {
       // Released mid-load with no newer claim: the late preset switch is undone here.
-      restoreRefined();
+      restoreBase();
       return;
     }
     applyOnApp(demo.look);
@@ -73,6 +75,6 @@ export function claimLook(demo: DemoLook): () => void {
     if (generation !== mine) return;
     held = false;
     applied = null;
-    restoreRefined();
+    restoreBase();
   };
 }

@@ -53,10 +53,12 @@ import {
   type ScreenTemplateEntry,
 } from "@/client/showcase/registry";
 import type { Theme } from "@mrmeg/expo-ui/constants";
-import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
+import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 export default function ExploreScreen() {
-  useTabHeaderTitle("index");
+  useTabHeaderTitle("index", { scrollsUnderHeader: true });
+  const tabScrollProps = useTabScrollProps();
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   const [query, setQuery] = useState("");
@@ -96,10 +98,12 @@ export default function ExploreScreen() {
         padded={false}
         scroll
         scrollComponent={KeyboardAwareScrollView}
-        scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
+        scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled", ...tabScrollProps }}
         testID="explore-screen"
         contentContainerStyle={styles.scrollContent}
       >
+        {/* Lumen's ambient light; nothing under Refined. */}
+        <ScreenGlow />
         {/* Search — mockup 05 frame 1 `.m-search` */}
         <AnimatedView type="fadeSlideUp" delay={0} style={styles.searchWrapper}>
           <TextInput
