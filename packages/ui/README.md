@@ -256,6 +256,15 @@ switches web to the page scrolling:
   notifications cover the viewport with `position: fixed` wherever the page is
   scrolled. The overlay `Drawer` and `MediaViewer` lock the page while open
   (`useWebDocumentScrollLock`); the Radix-backed overlays lock it themselves.
+  The lock writes only `<html>`'s `overflow` and right padding (the scrollbar
+  it hides), never `<body>`, where `@expo/ui`'s BottomSheet and Radix keep
+  theirs, so they open and close in any order.
+- An overlay's content is not the page: `Dialog`, `AlertDialog`, `Drawer`
+  (overlay and rail), `BottomSheet` and `Popover` wrap theirs in
+  `WebDocumentScrollOff`, so a `Screen scroll` inside keeps its own
+  `ScrollView`. Wrap your own overlay or panel content in it too
+  (`useWebDocumentScrollPage()` says whether a `Screen scroll` here becomes
+  the page).
 - A screen without `Screen scroll` (a `FlatList` screen) keeps its viewport
   box and scrolls inside, as before.
 
@@ -263,7 +272,9 @@ The app does the rest: sticky headers and rails, per-route scroll offsets,
 and its own overlays (`webFixedFill` instead of `StyleSheet.absoluteFill`,
 `useWebDocumentScrollLock(open)`). The template's
 [`docs/server-guide.md`](../../docs/server-guide.md#web-document-scrolling)
-walks through all of it. Needs CSS `:has()`; native ignores the prop.
+walks through all of it. Supports Safari and iOS 16 and later (`overflow-x:
+clip`, and `overflow: hidden` that stops touch scrolling), Chrome 105 and
+Firefox 121 (`:has()`); native ignores the prop.
 
 ### Keyboard dismissal
 

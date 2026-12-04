@@ -17,7 +17,7 @@ import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
 import { webFixedFill } from "../lib/webDocumentScroll";
-import { useWebDocumentScroll } from "../state/webDocumentScroll";
+import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
 
 // ============================================================================
 // Presentation
@@ -329,7 +329,7 @@ function DialogContent({
                       {...dismissBoundaryProps}
                       {...props}
                     >
-                      {children}
+                      <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
                     </DialogPrimitive.Content>
                   </TextClassContext.Provider>
                 </TextColorContext.Provider>
@@ -527,7 +527,7 @@ function AlertDialogContent({
                       ])}
                       {...props}
                     >
-                      {children}
+                      <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
                     </AlertDialogPrimitive.Content>
                   </TextClassContext.Provider>
                 </TextColorContext.Provider>

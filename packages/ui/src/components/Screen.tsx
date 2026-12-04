@@ -10,7 +10,7 @@ import {
 import { useTheme } from "../hooks/useTheme";
 import { useWindowInsets } from "../hooks/useWindowInsets";
 import { spacing } from "../constants/spacing";
-import { useWebDocumentScroll } from "../state/webDocumentScroll";
+import { useWebDocumentScrollPage } from "../state/webDocumentScroll";
 import { webDocumentScrollPageDataSet } from "../lib/webDocumentScroll";
 
 export type ScreenEdge = "top" | "bottom" | "left" | "right";
@@ -109,7 +109,7 @@ export function Screen({
 }: ScreenProps) {
   const { theme } = useTheme();
   const insets = useWindowInsets();
-  const documentScroll = useWebDocumentScroll();
+  const documentScroll = useWebDocumentScrollPage();
   const has = (edge: ScreenEdge) => edges.includes(edge);
   const own = StyleSheet.flatten(contentContainerStyle) as ViewStyle | undefined;
   const horizontal = padded ? spacing.screenPadding : 0;

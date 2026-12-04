@@ -24,6 +24,7 @@ import { Icon } from "./Icon";
 import { useAncestorClaimWarning, useKeyboardDismissResponder } from "./keyboardDismiss";
 import { warnIfBottomSheetHostDropsResize } from "./bottomSheetHostSupport";
 import { awaitDialogClose } from "./bottomSheetDismiss";
+import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 
 /**
  * BottomSheet — a sliding bottom sheet with a compound API, backed by the
@@ -817,7 +818,7 @@ function BottomSheetContent({
             ]}
             {...columnResponderProps}
           >
-            {children}
+            <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
             {showFloatingClose && (
               <SheetCloseButton
                 style={{

@@ -21,7 +21,7 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { shouldUseNativeDriver } from "../lib/animations";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { useWebDocumentScrollLock, webFixedFill } from "../lib/webDocumentScroll";
-import { useWebDocumentScroll } from "../state/webDocumentScroll";
+import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
 import { spacing } from "../constants/spacing";
 import { durations } from "../constants/motion";
 import { TextColorContext, TextClassContext } from "./StyledText.context";
@@ -67,10 +67,12 @@ import { SansSerifBoldText } from "./StyledText";
 // Platform-specific overlay wrapper
 const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
-const overlayStyles = /*#__PURE__*/ StyleSheet.create({
-  /** The overlay's layer under web document scrolling: the viewport, above sticky page chrome. */
-  documentScrollLayer: { ...webFixedFill, zIndex: 50 },
-});
+/**
+ * The overlay's layer under web document scrolling: the viewport, above sticky
+ * page chrome. A plain object, not `StyleSheet.create`, so an app that never
+ * opts in gets no fixed-position rule in its stylesheet.
+ */
+const documentScrollLayer = { ...webFixedFill, zIndex: 50 } as ViewStyle;
 
 // ============================================================================
 // Types
@@ -696,7 +698,7 @@ function DrawerOverlayContent({
           {/* Fixed under web document scrolling: the portal host sits in the
               page, which is taller than the window once the document scrolls.
               Its own z-index keeps it above the page's sticky chrome. */}
-          <View style={documentScroll ? overlayStyles.documentScrollLayer : StyleSheet.absoluteFill}>
+          <View style={documentScroll ? documentScrollLayer : StyleSheet.absoluteFill}>
             {/* Backdrop */}
             <Animated.View
               style={[
@@ -737,7 +739,7 @@ function DrawerOverlayContent({
             >
               <TextColorContext.Provider value={textColor}>
                 <TextClassContext.Provider value="">
-                  {children}
+                  <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
                 </TextClassContext.Provider>
               </TextColorContext.Provider>
             </Animated.View>
@@ -892,7 +894,8 @@ function DrawerRailContent({
     >
       <TextColorContext.Provider value={textColor}>
         <TextClassContext.Provider value="">
-          {children}
+          {/* The rail is not the page: a Screen scroll inside keeps its own scroll view. */}
+          <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
         </TextClassContext.Provider>
       </TextColorContext.Provider>
     </Animated.View>

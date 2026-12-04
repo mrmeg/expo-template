@@ -7,6 +7,7 @@ import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { resolvePopoverPlacement } from "../lib/popoverPlacement";
+import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import * as PopoverPrimitive from "./overlayPrimitives/popover";
 import * as React from "react";
 import {
@@ -296,10 +297,10 @@ function PopoverCard({
       onLayout={(event) => setScrollFrameHeight(event.nativeEvent.layout.height)}
       onContentSizeChange={(_width, height) => setScrollContentHeight(height)}
     >
-      {children}
+      <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
     </ScrollView>
   ) : (
-    children
+    <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
   );
   const scalesCard = !props.asChild;
 
