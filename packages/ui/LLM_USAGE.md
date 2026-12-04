@@ -326,6 +326,7 @@ Check this before creating a new app-local primitive. All components come from
 | [DropdownMenu](docs/components/DropdownMenu.md) | Menus and command lists |
 | [EmptyState](docs/components/EmptyState.md) | No-data or recoverable error regions |
 | [ErrorBoundary](docs/components/ErrorBoundary.md) | React render error fallback |
+| [Glass](docs/components/Glass.md) | Chrome floating over content: back button, chip, buy bar |
 | [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree on a server-rendered web route until hydration, to avoid a `useId` mismatch |
 | [Icon](docs/components/Icon.md) | Registered Lucide glyphs or custom art with theme tokens |
 | [IconButton](docs/components/IconButton.md) | Icon-only command; `accessibilityLabel` required; ≥44 pt hit area; adjacent `sm` IconButtons need a ≥16 pt gap (hit slop extends 8 pt) |

@@ -261,6 +261,7 @@ export const SHOWCASE_ROUTES = {
   looks: "/(main)/(demos)/looks",
   themedShowcase: "/(main)/(demos)/looks/themed-showcase",
   surfaceLab: "/(main)/(demos)/looks/surface-lab",
+  materialLab: "/(main)/(demos)/looks/material-lab",
 } as const;
 
 /**
@@ -290,6 +291,13 @@ export const LOOK_TOOLS: ShowcaseTool[] = [
     description: "Surface tiers, alternate ramps and shadow treatments",
     icon: "layers",
     route: SHOWCASE_ROUTES.surfaceLab,
+  },
+  {
+    id: "material-lab",
+    label: "Material Lab",
+    description: "Blurred chrome over moving content and an ambient glow, per platform",
+    icon: "sparkles",
+    route: SHOWCASE_ROUTES.materialLab,
   },
 ];
 
