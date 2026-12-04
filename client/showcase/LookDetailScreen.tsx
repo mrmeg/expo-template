@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Link, Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
@@ -17,6 +17,7 @@ import { spacing, type FontVariant, type Theme } from "@mrmeg/expo-ui/constants"
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { defaultShapeRadius, defaultTreatments, refinedLook } from "@mrmeg/expo-ui/state";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -134,11 +135,14 @@ function LookDetail({ demo }: { demo: DemoLook }) {
         title={`${look.name} look - Expo Template`}
         description={look.description ?? `The ${look.name} look for @mrmeg/expo-ui.`}
       />
-      <ScrollView
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
         testID="look-detail"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View style={styles.column}>
           <View style={styles.gutter}>
@@ -228,7 +232,7 @@ function LookDetail({ demo }: { demo: DemoLook }) {
             </ItemGroup>
           )}
         </View>
-      </ScrollView>
+      </Screen>
     </>
   );
 }

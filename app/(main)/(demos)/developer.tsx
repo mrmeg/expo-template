@@ -2,7 +2,6 @@ import { useReducer, useCallback } from "react";
 import {
   View,
   StyleSheet,
-  ScrollView,
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +28,7 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import Config from "@/client/config";
 import { getAllKeys, load, clear } from "@/client/lib/storage";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import Constants from "expo-constants";
 
 type StorageState = {
@@ -127,14 +127,16 @@ export default function DeveloperScreen() {
   }
 
   return (
-    <ScrollView
+    <Screen
+      edges={[]}
+      padded={false}
+      scroll
       style={styles.container}
       contentContainerStyle={[
         styles.content,
         { paddingBottom: spacing.lg + insets.bottom },
       ]}
-      contentInsetAdjustmentBehavior="automatic"
-      showsVerticalScrollIndicator={false}
+      scrollProps={{ contentInsetAdjustmentBehavior: "automatic", showsVerticalScrollIndicator: false }}
     >
       {/* Flat grouped lists: the rows carry the screen's 16pt inset, so the
           scroll view adds none and only free-form blocks pad themselves. */}
@@ -264,7 +266,7 @@ export default function DeveloperScreen() {
           </SansSerifText>
         </View>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useReducer } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { router, useLoaderData } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
@@ -15,6 +15,7 @@ import {
 } from "@mrmeg/expo-ui/components/StyledText";
 import { Seo } from "@/client/components/Seo";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import type { serverAlphaLoader } from "@/client/features/server-alpha/loader";
 import type { TemplateServerCatalog } from "@/server/api/template/examples";
 import type { TemplateServerStatus } from "@/server/api/template/status";
@@ -160,7 +161,13 @@ function ServerAlphaWebDemo() {
   }, [examples.length]);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <Screen
+      edges={[]}
+      padded={false}
+      scroll
+      style={styles.container}
+      contentContainerStyle={styles.content}
+    >
       <Seo
         title="Expo Router Server Alpha - Expo Template"
         description="A template baseline for Expo Router API routes, middleware, and data loaders."
@@ -298,7 +305,7 @@ function ServerAlphaWebDemo() {
           </CardContent>
         </Card>
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 

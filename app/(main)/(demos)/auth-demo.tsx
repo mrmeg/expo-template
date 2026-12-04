@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
-import { View, StyleSheet, ScrollView } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/client/features/auth/hooks/useAuth";
 import { useAuthStore, AuthState } from "@/client/features/auth/stores/authStore";
@@ -20,6 +20,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import type { IconName } from "@mrmeg/expo-ui/components/Icon";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 
 /**
  * AuthWrapper comes from a lazy `import()` of the auth components barrel so this
@@ -343,14 +344,16 @@ function AuthenticatedContent() {
   const dynamicStyles = themedStyles(theme);
 
   return (
-    <ScrollView
+    <Screen
+      edges={[]}
+      padded={false}
+      scroll
       style={dynamicStyles.container}
       contentContainerStyle={[
         dynamicStyles.scrollContent,
         { paddingBottom: spacing.xxxl + insets.bottom },
       ]}
-      contentInsetAdjustmentBehavior="automatic"
-      showsVerticalScrollIndicator={false}
+      scrollProps={{ contentInsetAdjustmentBehavior: "automatic", showsVerticalScrollIndicator: false }}
     >
       {/* The grouped rows carry the screen's 16pt inset, so the scroll view
           adds none; buttons and prose pad their own blocks. */}
@@ -358,7 +361,7 @@ function AuthenticatedContent() {
       <ProtectedSection />
       <UserInfoSection />
       <HowItWorksSection />
-    </ScrollView>
+    </Screen>
   );
 }
 

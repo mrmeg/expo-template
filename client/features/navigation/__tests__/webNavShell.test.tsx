@@ -39,7 +39,7 @@ jest.mock("@mrmeg/expo-ui/hooks", () => {
 
 import { DrawerNavContent } from "../DrawerNavContent";
 import { DEMO_LOOKS } from "@/client/showcase/looks";
-import { WebNavShell } from "../WebNavShell";
+import { WEB_NAV_TEST_IDS, WEB_TOP_BAR_HEIGHT, WebNavShell, getWebNavShellCss } from "../WebNavShell";
 import { NAV_DESTINATIONS } from "../navDestinations";
 import {
   COMPONENT_CATEGORIES,
@@ -144,6 +144,7 @@ jest.mock("expo-router", () => {
     useGlobalSearchParams: () => route.params,
     useSegments: () => [],
     usePathname: () => route.pathname,
+    useRootNavigationState: () => undefined,
     Link,
     Stack: { Screen: "Screen" },
     Redirect: "Redirect",
@@ -227,6 +228,32 @@ describe("WebNavShell breakpoint selection", () => {
     // Any nav item press reports back through onNavigate and closes the drawer.
     await fireEvent.press(screen.getByTestId("drawer-nav-templates"));
     expect(screen.queryByTestId("drawer-nav-content")).toBeNull();
+  });
+});
+
+describe("WebNavShell under web document scrolling", () => {
+  it("marks the top bar, rail and content pane the stylesheet targets", async () => {
+    await renderShellAt(390);
+    expect(screen.getByTestId(WEB_NAV_TEST_IDS.topBar)).toBeTruthy();
+    expect(screen.getByTestId(WEB_NAV_TEST_IDS.pane)).toBeTruthy();
+    await renderShellAt(1280);
+    expect(screen.getByTestId(WEB_NAV_TEST_IDS.rail)).toBeTruthy();
+  });
+
+  it("keeps the chrome in place with app-set test IDs, never generated class names", () => {
+    const css = getWebNavShellCss();
+    expect(css).toContain('#root [data-testid="web-nav-top-bar"]{position:sticky;top:0;z-index:20}');
+    expect(css).toContain('#root [data-testid="web-nav-rail"]{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh}');
+    // Stack headers stick under the top bar where there is one.
+    expect(css).toContain(`top:${WEB_TOP_BAR_HEIGHT}px`);
+    expect(css).not.toMatch(/\.css-|\.r-[a-z]/);
+  });
+
+  it("slides the top bar only in overlay mode, from the <html> attribute, and not under reduced motion", () => {
+    const css = getWebNavShellCss();
+    expect(css).toContain('html[data-web-top-bar="hidden"] #root [data-testid="web-nav-shell-overlay"] [data-testid="web-nav-top-bar"]{transform:translateY(-100%)}');
+    expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)\{[^}]*transition:none\}/);
+    expect(css).not.toContain('html[data-web-top-bar="hidden"] #root [data-testid="web-nav-shell-rail"]');
   });
 });
 

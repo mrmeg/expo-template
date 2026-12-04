@@ -14,7 +14,7 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Link } from "expo-router";
 import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
@@ -24,6 +24,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { STAGGER_DELAY, useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -78,11 +79,14 @@ export default function TemplatesGalleryScreen() {
         title="Screen templates - Expo Template"
         description="Finished screens with routing, state, and theming wired: dashboards, chat, pricing, settings, onboarding, and more."
       />
-      <ScrollView
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
         testID="templates-gallery"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <AnimatedView type="fadeSlideUp" delay={0}>
           <SansSerifText semantic="eyebrow" style={styles.eyebrow}>
@@ -128,7 +132,7 @@ export default function TemplatesGalleryScreen() {
             ))}
           </AnimatedView>
         )}
-      </ScrollView>
+      </Screen>
     </>
   );
 }

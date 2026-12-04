@@ -23,6 +23,7 @@ import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Seo } from "@/client/components/Seo";
@@ -84,16 +85,21 @@ export default function ExploreScreen() {
       {/* The ScrollView must be the screen's first native child: the native tab
           bar (and stack header) locate it by walking first subviews, and that
           hookup drives minimizeBehavior + scroll edge effects on iOS 26.
+          `Screen scroll` renders its scroll component as its root, and
           KeyboardAwareScrollView keeps it first — its wrapper's first subview
           is the scroll view — and pads the content by the keyboard, so search
           results stay reachable above it now that the app root no longer
-          avoids the keyboard. */}
-      <KeyboardAwareScrollView
+          avoids the keyboard. On web the document scrolls instead (Screen's
+          document-scroll page), so the browser's toolbar collapses. */}
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
+        scrollComponent={KeyboardAwareScrollView}
+        scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
         testID="explore-screen"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
       >
         {/* Search — mockup 05 frame 1 `.m-search` */}
         <AnimatedView type="fadeSlideUp" delay={0} style={styles.searchWrapper}>
@@ -280,7 +286,7 @@ export default function ExploreScreen() {
             </AnimatedView>
           </>
         )}
-      </KeyboardAwareScrollView>
+      </Screen>
     </>
   );
 }

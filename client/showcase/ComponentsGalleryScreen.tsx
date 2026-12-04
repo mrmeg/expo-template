@@ -31,6 +31,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { STAGGER_DELAY, useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -150,13 +151,17 @@ export default function ComponentsGalleryScreen() {
         title="Components - Expo Template"
         description="Every themed primitive in @mrmeg/expo-ui, rendered live: form, feedback, navigation, overlay, layout, media, and typography."
       />
-      {/* The ScrollView stays the screen's first native child so the stack
-          header's scroll-edge effect finds it (see (tabs)/index.tsx). */}
-      <ScrollView
+      {/* The ScrollView `Screen scroll` renders as its root stays the screen's
+          first native child so the stack header's scroll-edge effect finds it
+          (see (tabs)/index.tsx). */}
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
         testID="components-gallery"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <AnimatedView type="fadeSlideUp" delay={0}>
           <SansSerifText size="base" style={styles.intro}>
@@ -210,7 +215,7 @@ export default function ComponentsGalleryScreen() {
             </View>
           </AnimatedView>
         ))}
-      </ScrollView>
+      </Screen>
     </>
   );
 }

@@ -178,7 +178,11 @@ function RootLayoutContent() {
                   toggles, success on saves — the kit's default is "selection",
                   and the template demos primary actions, so it opts into all.
                   Reduce-motion and web are respected by the kit. */}
-              <UIProvider keyboardAvoiding={false} haptics="all">
+              {/* Web document scrolling: the browser scrolls the page, so
+                  mobile browsers collapse their toolbars on scroll down
+                  (docs/server-guide.md, "Web Document Scrolling"). Native
+                  ignores it. */}
+              <UIProvider keyboardAvoiding={false} haptics="all" webDocumentScroll>
                 <KeyboardDismissBoundary style={styles.keyboardDismissScope}>
                   <ErrorBoundary
                     catchErrors={Config.catchErrors}

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@mrmeg/expo-ui/components/Card";
@@ -10,6 +10,7 @@ import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { refinedLook } from "@mrmeg/expo-ui/state";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -50,11 +51,14 @@ export default function LooksScreen() {
         title="Looks - Expo Template"
         description="Style references for the @mrmeg/expo-ui base design system: Refined (the default), Classic, Meridian, Glass and Editorial, each with colors, type, shape and a copyable snippet."
       />
-      <ScrollView
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
         testID="looks-gallery"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View style={styles.column} onLayout={onLayout}>
           <SansSerifText size="base" style={styles.intro}>
@@ -110,7 +114,7 @@ export default function LooksScreen() {
             ))}
           </ItemGroup>
         </View>
-      </ScrollView>
+      </Screen>
     </>
   );
 }

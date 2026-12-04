@@ -15,7 +15,7 @@
  */
 
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
 import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
@@ -24,6 +24,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { STAGGER_DELAY, useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -95,11 +96,14 @@ export default function ComponentDetailScreen() {
           `${entry.id} from @mrmeg/expo-ui: live preview, variants, and a copyable import.`
         }
       />
-      <ScrollView
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
         testID="component-detail"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <AnimatedView type="fadeSlideUp" delay={0}>
           <SansSerifBoldText size="xl" style={styles.title}>{entry.id}</SansSerifBoldText>
@@ -169,7 +173,7 @@ export default function ComponentDetailScreen() {
             />
           </AnimatedView>
         )}
-      </ScrollView>
+      </Screen>
     </>
   );
 }
