@@ -20,6 +20,7 @@ import { render, screen } from "@testing-library/react-native";
 import { AlertDialog, AlertDialogContent, Dialog, DialogContent } from "../Dialog";
 import { BottomSheet } from "../BottomSheet";
 import { Drawer } from "../Drawer";
+import { MediaViewer, type MediaViewerItem } from "../MediaViewer";
 import { Popover } from "../Popover";
 import { Screen } from "../Screen";
 import { WebDocumentScrollContext } from "../../state/webDocumentScroll";
@@ -49,6 +50,20 @@ jest.mock("@expo/ui/community/bottom-sheet", () => {
     BottomSheet: ({ children }: { children: React.ReactNode }) => <MockView testID="sheet">{children}</MockView>,
   };
 });
+// MediaViewer's media and browser APIs, as MediaViewer.web.test.tsx mocks them.
+jest.mock("expo-video", () => require("@/test/mocks/expoVideo"));
+jest.mock("expo-image", () => {
+  const { View: MockView } = jest.requireActual("react-native");
+  return { Image: (props: Record<string, unknown>) => <MockView {...props} testID="expo-image" /> };
+});
+jest.mock("../../lib/webFullscreen", () => ({
+  supportsElementFullscreen: () => false,
+  getFullscreenElement: () => null,
+  enterElementFullscreen: () => {},
+  exitElementFullscreen: () => {},
+  subscribeFullscreenChange: () => () => {},
+}));
+jest.mock("../../lib/webZoomEvents", () => ({ attachZoomEvents: () => () => {} }));
 jest.mock("@rn-primitives/popover", () => {
   const { View: MockView } = jest.requireActual("react-native");
   const Pass = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
@@ -196,5 +211,30 @@ describe("a docked Drawer under web document scrolling", () => {
     await plain(shell);
     expect(ownsScrollView("inner")).toBe(true);
     expect(ownsScrollView("pane")).toBe(true);
+  });
+});
+
+// MediaViewer is a react-native Modal, not a portal: it takes the kit's lock itself.
+describe("MediaViewer under web document scrolling", () => {
+  const items: MediaViewerItem[] = [{ type: "image", key: "a", source: "https://example.com/a.jpg", alt: "A" }];
+  const viewer = (visible: boolean) => <MediaViewer items={items} visible={visible} onClose={() => {}} />;
+  const optedInTree = (visible: boolean) => (
+    <View>
+      <WebDocumentScrollContext.Provider value>{viewer(visible)}</WebDocumentScrollContext.Provider>
+    </View>
+  );
+
+  it("opted in: holds the page while open and lets go when it closes", async () => {
+    const view = await render(optedInTree(true));
+    expect(lockCalls.at(-1)).toBe(true);
+    await view.rerender(optedInTree(false));
+    expect(lockCalls.at(-1)).toBe(false);
+  });
+
+  it("not opted in: never locks", async () => {
+    const view = await plain(viewer(true));
+    await view.rerender(<View>{viewer(false)}</View>);
+    expect(lockCalls.length).toBeGreaterThan(0);
+    expect(lockCalls.every((active) => active === false)).toBe(true);
   });
 });

@@ -21,6 +21,8 @@ const routerRoot = path.dirname(require.resolve("expo-router/package.json"));
 const read = (file: string) => fs.readFileSync(path.join(routerRoot, "build", file), "utf8");
 /** The patterns ignore whitespace; compiled output is compared token for token. */
 const squash = (source: string) => source.replace(/\s+/g, "");
+/** `squash` without whole-line `//` comments, which compiled output keeps between props. */
+const code = (source: string) => squash(source.replace(/^\s*\/\/.*$/gm, ""));
 const jsx = "/*#__PURE__*/(0,_jsxruntime().jsx)";
 
 describe("expo-router's web stack, as WebNavShell's sticky header expects it", () => {
@@ -64,5 +66,23 @@ describe("expo-router's web stack, as WebNavShell's sticky header expects it", (
     // ...which wraps each screen's element with it.
     const descriptors = squash(read("react-navigation/core/useDescriptors.js"));
     expect(descriptors).toContain("element=layout({route,navigation,options:customOptions,");
+  });
+
+  it("wraps the laid-out screen only in context providers, which add no box", () => {
+    // useDescriptors: activity provider > builder context > navigation provider > the layout's element.
+    expect(code(read("react-navigation/core/useDescriptors.js"))).toContain(
+      `return${jsx}(_NavigationActivityContext.NavigationActivityProvider,{activityThreshold:activityThreshold,activityDisabled:screenActivityEnabled===false,children:${jsx}(_NavigationBuilderContext.NavigationBuilderContext.Provider,{value:context,children:${jsx}(_NavigationProvider.NavigationProvider,{route:route,navigation:navigation,children:element})})},route.key);`,
+    );
+    // NavigationActivityProvider renders two contexts around its children.
+    const activity = squash(read("views/NavigationActivityContext.js"));
+    expect(activity).toContain("constActivityThresholdContext=/*#__PURE__*/(0,_react().createContext)(undefined);");
+    expect(activity).toContain("constAncestorHiddenContext=/*#__PURE__*/(0,_react().createContext)(undefined);");
+    expect(activity).toContain(
+      `return${jsx}(AncestorHiddenContext,{value:activityDisabled?undefined:ancestorHidden,children:${jsx}(ActivityThresholdContext,{value:activityThreshold,children:children})});}`,
+    );
+    // NavigationProvider renders three context providers around its children.
+    expect(squash(read("react-navigation/core/NavigationProvider.js"))).toContain(
+      `return${jsx}(NavigationRouteContext.Provider,{value:route,children:${jsx}(_NavigationContext.NavigationContext.Provider,{value:navigation,children:${jsx}(_useIsFocused.IsFocusedContext.Provider,{value:isFocused,children:children})})});}`,
+    );
   });
 });

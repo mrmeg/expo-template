@@ -282,20 +282,38 @@ describe("WebNavShell under web document scrolling", () => {
   it("puts each :has() on the top bar or a header, never on the shell, and never nests it", () => {
     // The shell holds the whole app: a :has() whose subject is the shell (or
     // any box used as an ancestor in a selector) makes every DOM change
-    // restyle all of it. Here every :has() sits in a selector's last compound.
-    const css = getWebNavShellCss();
-    const selectors = css
-      .replace(/@media[^{]*\{/g, "")
-      .split("}")
-      .map((rule) => rule.split("{")[0]!.trim())
-      .filter(Boolean)
-      .flatMap((list) => list.split(/,(?![^(]*\))/));
-    for (const selector of selectors) {
-      // Split on descendant combinators outside parentheses; only the last compound may hold :has().
-      const compounds = selector.split(/ (?![^(]*\))/);
-      for (const compound of compounds.slice(0, -1)) expect(compound).not.toContain(":has(");
-    }
+    // restyle all of it. Every compound is inspected: a :has() may sit only in
+    // a selector's last compound, and that compound must be the top bar or a
+    // stack header.
+    const topBar = '[data-testid="web-nav-top-bar"]';
+    const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
+    const misplacedHas = (css: string) =>
+      css
+        .replace(/@media[^{]*\{/g, "")
+        .split("}")
+        .map((rule) => rule.split("{")[0]!.trim())
+        .filter(Boolean)
+        .flatMap((list) => list.split(/,(?![^(]*\))/))
+        .filter((selector) => {
+          // Split on descendant combinators outside parentheses.
+          const compounds = selector.trim().split(/ (?![^(]*\))/);
+          return compounds.some(
+            (compound, index) =>
+              compound.includes(":has(") &&
+              (index !== compounds.length - 1 || !(compound.startsWith(topBar) || compound.startsWith(header))),
+          );
+        });
+
+    expect(misplacedHas(getWebNavShellCss())).toEqual([]);
+    // The check itself catches a :has() on the shell or the overlay element, last compound or not.
+    const overlay = '#root [data-testid="web-nav-shell-overlay"]';
+    expect(misplacedHas(`${overlay}:has(:focus-visible) ${topBar}{transition:none}`)).toHaveLength(1);
+    expect(misplacedHas(`${overlay}:has(:focus-visible){transition:none}`)).toHaveLength(1);
+    expect(misplacedHas(`#root [data-testid="web-nav-shell-rail"]:has(${topBar}){top:0}`)).toHaveLength(1);
+    expect(misplacedHas(`#root div:has([data-testid="web-nav-pane"]){top:0}`)).toHaveLength(1);
+
     // `:has()` is never nested: a browser drops a rule that nests it.
+    const css = getWebNavShellCss();
     for (const rule of css.split("\n")) {
       for (const part of rule.split(/:has\(/).slice(1)) {
         let depth = 1;
