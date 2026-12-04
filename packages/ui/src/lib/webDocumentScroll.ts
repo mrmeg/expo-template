@@ -62,27 +62,34 @@ export const webFixedFill = {
 } as unknown as ViewStyle;
 
 let lockCount = 0;
-let savedBodyStyle: { overflow: string; marginRight: string } | null = null;
+let savedRootStyle: { overflow: string; paddingRight: string } | null = null;
 
 /**
  * Stops the page scrolling while a modal overlay is open; returns the release.
- * Counted, so nested overlays release in any order. Sets `overflow: hidden` on
- * `body` (which carries over to the page's scroller) and widens `body`'s right
- * margin by the scrollbar it removes, so nothing shifts sideways on desktop.
- * This is the same thing Radix's `react-remove-scroll` does for the dialogs,
- * so the two can stack. A no-op outside the browser.
+ * Counted, so nested overlays release in any order.
+ *
+ * It writes only to `<html>`: `overflow: hidden`, which stops the page's
+ * scroller, and a right padding as wide as the scrollbar that removes, so
+ * nothing shifts sideways on desktop. Other lockers write to `<body>` —
+ * `@expo/ui`'s BottomSheet saves and restores body's inline `overflow` and
+ * `position`, Radix's dialogs (`react-remove-scroll`) put `overflow: hidden`
+ * and a margin on body — so they and this lock never restore each other's
+ * values, whatever order they open and close in. Radix measures the scrollbar
+ * gap when it opens: over this lock it finds none and adds nothing.
+ *
+ * A no-op outside the browser.
  */
 export function lockWebDocumentScroll(): () => void {
   if (typeof document === "undefined" || typeof window === "undefined") return () => {};
-  const { body, documentElement } = document;
+  const root = document.documentElement;
   if (lockCount === 0) {
-    const gap = Math.max(0, window.innerWidth - documentElement.clientWidth);
-    savedBodyStyle = { overflow: body.style.overflow, marginRight: body.style.marginRight };
+    const gap = Math.max(0, window.innerWidth - root.clientWidth);
+    savedRootStyle = { overflow: root.style.overflow, paddingRight: root.style.paddingRight };
     if (gap > 0) {
-      const margin = parseFloat(window.getComputedStyle(body).marginRight) || 0;
-      body.style.marginRight = `${margin + gap}px`;
+      const padding = parseFloat(window.getComputedStyle(root).paddingRight) || 0;
+      root.style.paddingRight = `${padding + gap}px`;
     }
-    body.style.overflow = "hidden";
+    root.style.overflow = "hidden";
   }
   lockCount += 1;
   let released = false;
@@ -90,10 +97,10 @@ export function lockWebDocumentScroll(): () => void {
     if (released) return;
     released = true;
     lockCount -= 1;
-    if (lockCount === 0 && savedBodyStyle) {
-      body.style.overflow = savedBodyStyle.overflow;
-      body.style.marginRight = savedBodyStyle.marginRight;
-      savedBodyStyle = null;
+    if (lockCount === 0 && savedRootStyle) {
+      root.style.overflow = savedRootStyle.overflow;
+      root.style.paddingRight = savedRootStyle.paddingRight;
+      savedRootStyle = null;
     }
   };
 }
