@@ -16,7 +16,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`getWebDocumentScrollCss()`); `Screen scroll` renders a page the document
   scrolls; `Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer` and
   notifications stay on the viewport (`position: fixed`), and the `Drawer` and
-  `MediaViewer` lock the page while open. The lock writes only `<html>` (and
+  `MediaViewer` lock the page while open. The overlay `Drawer`'s fixed layer
+  is its dim, faded as a whole with the panel, so Safari on iPhone tints
+  its bar areas to match, as it does for `Dialog`. The lock writes only `<html>` (and
   keeps body `overflow: visible` under it, so sticky bars stay put under a
   Radix dialog on top), so it stacks with `@expo/ui`'s BottomSheet lock and
   Radix's in any order without either restoring the other's styles; with

@@ -265,6 +265,12 @@ switches web to the page scrolling:
   With classic scrollbars, closing whichever opened first while the other
   stays open widens the page by the scrollbar's width until the other closes;
   closing the top one first shifts nothing.
+- Safari on iPhone (seen on iOS 27.2) tints the status-bar and toolbar areas
+  from the outermost fixed element at the window's edge, reading its
+  background colour when that element appears. So the overlay `Drawer`'s fixed layer is its dim, faded as
+  a whole with the panel inside, as a `Dialog`'s overlay is. Build your own
+  window-covering overlay the same way: one fixed element, its background set
+  from the first render, its content inside, faded with `opacity`.
 - An overlay's content is not the page: `Dialog`, `AlertDialog`, `Drawer`
   (overlay and rail), `BottomSheet` and `Popover` wrap theirs in
   `WebDocumentScrollOff`, so a `Screen scroll` inside keeps its own
