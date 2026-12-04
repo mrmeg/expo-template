@@ -28,6 +28,7 @@ import { useMediaKeyboard } from "../hooks/useMediaKeyboard";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { withAlpha } from "../hooks/useTheme";
 import { useWindowInsets } from "../hooks/useWindowInsets";
+import { useWebDocumentScroll } from "../state/webDocumentScroll";
 import { shouldUseNativeDriver } from "../lib/animations";
 import { translateText } from "../lib/i18n";
 import {
@@ -59,6 +60,7 @@ import {
   type ZoomTransform,
 } from "../lib/mediaZoom";
 import { SUPPORTED_ORIENTATIONS } from "../lib/modalOrientations";
+import { useWebDocumentScrollLock } from "../lib/webDocumentScroll";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { enterElementFullscreen, exitElementFullscreen, getFullscreenElement } from "../lib/webFullscreen";
 import { attachZoomEvents } from "../lib/webZoomEvents";
@@ -920,6 +922,9 @@ export function MediaViewer(props: MediaViewerProps) {
   const { items, visible, onClose } = props;
   const reducedMotion = useReducedMotion();
   const closeRequest = useRef<(() => void) | null>(null);
+  // react-native-web's Modal covers the viewport but leaves the page under it
+  // scrollable; with document scrolling on, hold the page still while open.
+  useWebDocumentScrollLock(useWebDocumentScroll() && visible && items.length > 0);
 
   if (items.length === 0) return null;
 

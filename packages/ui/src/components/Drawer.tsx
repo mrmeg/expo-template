@@ -20,6 +20,8 @@ import { useDimensions } from "../hooks/useDimensions";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { shouldUseNativeDriver } from "../lib/animations";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
+import { useWebDocumentScrollLock, webFixedFill } from "../lib/webDocumentScroll";
+import { useWebDocumentScroll } from "../state/webDocumentScroll";
 import { spacing } from "../constants/spacing";
 import { durations } from "../constants/motion";
 import { TextColorContext, TextClassContext } from "./StyledText.context";
@@ -64,6 +66,11 @@ import { SansSerifBoldText } from "./StyledText";
 
 // Platform-specific overlay wrapper
 const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
+
+const overlayStyles = StyleSheet.create({
+  /** The overlay's layer under web document scrolling: the viewport, above sticky page chrome. */
+  documentScrollLayer: { ...webFixedFill, zIndex: 50 },
+});
 
 // ============================================================================
 // Types
@@ -438,6 +445,10 @@ function DrawerOverlayContent({
   // Under reduce motion every open, close and swipe-release move takes 0 ms.
   const reduceMotion = useReducedMotion();
   const motionMs = reduceMotion ? 0 : durations.normal;
+  // Web document scrolling: the page behind an open drawer stays put, and the
+  // layer below is pinned to the viewport instead of the (taller) page.
+  const documentScroll = useWebDocumentScroll();
+  useWebDocumentScrollLock(documentScroll && open);
 
   // Animation values, allocated once. Both start closed: a drawer that mounts
   // open slides in from there (see the open-change effect below).
@@ -682,7 +693,10 @@ function DrawerOverlayContent({
       <FullWindowOverlay>
         {/* Re-provide context inside Portal since Portal breaks context tree */}
         <DrawerContext.Provider value={drawerContext}>
-          <View style={StyleSheet.absoluteFill}>
+          {/* Fixed under web document scrolling: the portal host sits in the
+              page, which is taller than the window once the document scrolls.
+              Its own z-index keeps it above the page's sticky chrome. */}
+          <View style={documentScroll ? overlayStyles.documentScrollLayer : StyleSheet.absoluteFill}>
             {/* Backdrop */}
             <Animated.View
               style={[

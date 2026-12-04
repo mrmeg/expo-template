@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import type { PanResponderGestureState } from "react-native";
+import type { PanResponderGestureState, ViewStyle } from "react-native";
 import { useStore } from "zustand";
 import { Button, buttonHeights } from "./Button";
 import { Icon } from "./Icon";
@@ -28,6 +28,7 @@ import { createThemedStyles } from "../lib/themedStyles";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { shouldUseNativeDriver } from "../lib/animations";
 import { globalUIStore, selectNotificationOffset } from "../state/globalUIStore";
+import { useWebDocumentScroll } from "../state/webDocumentScroll";
 import type { GlobalNotificationType } from "../state/globalUIStore";
 
 const timingIn = { duration: durations.fast, easing: Easing.out(Easing.quad), useNativeDriver: shouldUseNativeDriver };
@@ -187,6 +188,9 @@ export const Notification = () => {
     [notificationOffsets]
   );
   const styles = themedStyles(theme);
+  // Under web document scrolling the page is taller than the window, so the
+  // toast is placed against the viewport instead of the page's top or bottom.
+  const documentScroll = useWebDocumentScroll();
   // A raised panel like `Card`, so it follows the host app's card radius.
   const radius = useShape("card")?.borderRadius ?? spacing.radiusLg;
 
@@ -360,6 +364,7 @@ export const Notification = () => {
       accessibilityLiveRegion={isError ? "assertive" : "polite"}
       style={[
         styles.container,
+        documentScroll && viewportPosition,
         isBottom
           ? { bottom: bottomPosition }
           : { top: topPosition },
@@ -427,6 +432,9 @@ export const Notification = () => {
     </Animated.View>
   );
 };
+
+/** `position: fixed`, which react-native-web passes through; only used on web. */
+const viewportPosition = { position: "fixed" } as unknown as ViewStyle;
 
 const createStyles = (theme: Theme) => StyleSheet.create({
   container: {

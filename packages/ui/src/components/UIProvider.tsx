@@ -2,6 +2,8 @@ import * as React from "react";
 import { Platform } from "react-native";
 import { useFeedbackStore, type HapticsSetting } from "../state/feedbackStore";
 import { InitialSchemeProvider } from "../state/initialScheme";
+import { WebDocumentScrollContext } from "../state/webDocumentScroll";
+import { getWebDocumentScrollCss } from "../lib/webDocumentScroll";
 import type { ResolvedTheme } from "../state/themeStore";
 import { PortalHost } from "@rn-primitives/portal";
 import { Notification } from "./Notification";
@@ -59,6 +61,19 @@ export interface UIProviderProps {
    * in `InitialSchemeProvider` instead. Native ignores it.
    */
   initialScheme?: ResolvedTheme;
+  /**
+   * Web: let the browser scroll the page instead of a `ScrollView` per screen,
+   * so mobile browsers collapse their toolbars as the page scrolls. Adds the
+   * stylesheet from `getWebDocumentScrollCss()` to the page head; `Screen
+   * scroll` then renders a page the document scrolls, and the overlays
+   * (`Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer`, notifications) position
+   * against the viewport and lock the page while they are open. Read it with
+   * `useWebDocumentScroll()`. Server and client must pass the same value.
+   * Native ignores it.
+   *
+   * @default false
+   */
+  webDocumentScroll?: boolean;
 }
 
 export function UIProvider({
@@ -70,6 +85,7 @@ export function UIProvider({
   keyboardAvoidingProps,
   haptics,
   initialScheme,
+  webDocumentScroll = false,
 }: UIProviderProps) {
   // Controls read the setting at event time (`hapticPress` / `hapticSelection`),
   // so an effect is early enough; no child renders differently because of it.
@@ -93,12 +109,24 @@ export function UIProvider({
     children
   );
 
+  const documentScroll = webDocumentScroll && Platform.OS === "web";
+
   return (
-    <InitialSchemeProvider scheme={initialScheme}>
-      {content}
-      {notification ? <Notification /> : null}
-      {portalHost ? <PortalHost /> : null}
-      {statusBar ? <StatusBar /> : null}
-    </InitialSchemeProvider>
+    <WebDocumentScrollContext.Provider value={documentScroll}>
+      <InitialSchemeProvider scheme={initialScheme}>
+        {/* A React 19 style resource: hoisted into <head> on the server and
+            deduped by `href` on the client, so the first paint already
+            scrolls the document and hydration has nothing to compare. */}
+        {documentScroll ? (
+          <style href="mrmeg-expo-ui-document-scroll" precedence="mrmeg-expo-ui">
+            {getWebDocumentScrollCss()}
+          </style>
+        ) : null}
+        {content}
+        {notification ? <Notification /> : null}
+        {portalHost ? <PortalHost /> : null}
+        {statusBar ? <StatusBar /> : null}
+      </InitialSchemeProvider>
+    </WebDocumentScrollContext.Provider>
   );
 }

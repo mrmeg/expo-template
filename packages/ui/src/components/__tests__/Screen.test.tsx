@@ -7,6 +7,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { Screen } from "../Screen";
 import { spacing } from "../../constants/spacing";
+import { WebDocumentScrollContext } from "../../state/webDocumentScroll";
 
 const ISLAND = { top: 59, bottom: 34, left: 0, right: 0 };
 
@@ -45,6 +46,30 @@ describe("Screen", () => {
     await render(withInsets(<Screen edges={["left", "right"]} padded={false} testID="s"><Text>hi</Text></Screen>, { top: 0, bottom: 0, left: 44, right: 44 }));
     expect(style("s")).toMatchObject({ paddingLeft: 44, paddingRight: 44 });
     expect(style("s").paddingTop).toBeUndefined();
+  });
+
+  it("renders the scroll component it is given, with the same props a ScrollView gets", async () => {
+    const Custom = jest.fn((props: Record<string, unknown>) => <Text testID={props.testID as string}>custom</Text>);
+    await render(withInsets(
+      <Screen edges={["bottom"]} scroll scrollComponent={Custom} scrollProps={{ keyboardShouldPersistTaps: "handled" }} contentContainerStyle={{ paddingBottom: spacing.md }} testID="s">
+        <Text>hi</Text>
+      </Screen>,
+    ));
+    const props = Custom.mock.calls[0][0];
+    expect(props.keyboardShouldPersistTaps).toBe("handled");
+    expect(StyleSheet.flatten(props.contentContainerStyle as never)).toMatchObject({ paddingBottom: spacing.md + 34 });
+    expect(screen.getByTestId("s")).toBeTruthy();
+  });
+
+  it("stays a ScrollView on native even when web document scrolling is on", async () => {
+    await render(withInsets(
+      <WebDocumentScrollContext.Provider value>
+        <Screen edges={["bottom"]} scroll testID="s"><Text>hi</Text></Screen>
+      </WebDocumentScrollContext.Provider>,
+    ));
+    const root = screen.getByTestId("s");
+    expect(root.props.dataSet).toBeUndefined();
+    expect(StyleSheet.flatten(root.props.contentContainerStyle)).toMatchObject({ paddingBottom: 34 });
   });
 
   it("paints the theme background under the insets", async () => {

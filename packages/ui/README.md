@@ -187,6 +187,7 @@ notifications.
 | `statusBar` | `true` | Mounts the theme-aware `StatusBar` |
 | `keyboardAvoiding` | `true` native, `false` web | Wraps children in `KeyboardAvoidingView` |
 | `keyboardAvoidingProps` | — | Forwarded to that root wrapper |
+| `webDocumentScroll` | `false` | Web: the browser scrolls the page instead of a `ScrollView` per screen — see [Web document scrolling](#web-document-scrolling) |
 
 For a subtree with custom keyboard behavior, use `KeyboardAvoidingView`
 directly (`behavior`, `automaticOffset`, `contentContainerStyle`,
@@ -232,6 +233,37 @@ import { syncThemeFromEnvironment } from "@mrmeg/expo-ui/state";
 
 useEffect(() => syncThemeFromEnvironment(), []);
 ```
+
+### Web document scrolling
+
+Mobile browsers collapse their toolbars only when the page itself scrolls,
+never for a `ScrollView` inside a viewport-high box. `<UIProvider
+webDocumentScroll>` (off by default; pass the same value on server and client)
+switches web to the page scrolling:
+
+- It adds one stylesheet to the head (`getWebDocumentScrollCss()`, a React 19
+  style resource). It undoes the `height: 100%` and `body { overflow: hidden }`
+  of Expo's `ScrollViewStyleReset`, keeps `#root` at least `100dvh`, and puts
+  every element containing a page back in normal flow
+  (`#root div:has([data-document-scroll-page])`), so a navigator's
+  absolutely positioned screen grows with its page. Hidden screens stay
+  `display: none`.
+- `Screen scroll` renders that page: a frame `View` (`style`, `testID`) around
+  a content `View` (`contentContainerStyle` plus the insets), marked with
+  `data-document-scroll-page`, and no scroll view. `scrollProps` and
+  `scrollComponent` apply on native only; on web listen on `window`.
+- `Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer` and
+  notifications cover the viewport with `position: fixed` wherever the page is
+  scrolled. The overlay `Drawer` and `MediaViewer` lock the page while open
+  (`useWebDocumentScrollLock`); the Radix-backed overlays lock it themselves.
+- A screen without `Screen scroll` (a `FlatList` screen) keeps its viewport
+  box and scrolls inside, as before.
+
+The app does the rest: sticky headers and rails, per-route scroll offsets,
+and its own overlays (`webFixedFill` instead of `StyleSheet.absoluteFill`,
+`useWebDocumentScrollLock(open)`). The template's
+[`docs/server-guide.md`](../../docs/server-guide.md#web-document-scrolling)
+walks through all of it. Needs CSS `:has()`; native ignores the prop.
 
 ### Keyboard dismissal
 

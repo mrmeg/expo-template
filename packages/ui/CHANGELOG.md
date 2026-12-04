@@ -10,6 +10,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`trash` is a built-in icon**, so `Icon name="trash"` draws without the app
   registering it. An app that registers its own `trash` (from `client/icons.json`)
   keeps drawing that glyph: `registerIcons` overrides a builtin of the same name.
+- **Web document scrolling, opt-in: `<UIProvider webDocumentScroll>`.** The
+  browser scrolls the page instead of a `ScrollView` per screen, so mobile
+  browsers collapse their toolbars. It adds one head stylesheet
+  (`getWebDocumentScrollCss()`); `Screen scroll` renders a page the document
+  scrolls; `Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer` and
+  notifications stay on the viewport (`position: fixed`), and the `Drawer` and
+  `MediaViewer` lock the page while open. New exports: `useWebDocumentScroll`
+  and `WebDocumentScrollContext` (`state`); `webFixedFill`,
+  `lockWebDocumentScroll`, `useWebDocumentScrollLock`,
+  `webDocumentScrollPageDataSet` and `WEB_DOCUMENT_SCROLL_PAGE_ATTRIBUTE`
+  (`lib`). Off by default: nothing changes until an app opts in, and native
+  ignores it.
+- **`Screen` takes `scrollComponent`**, the scroller `scroll` renders when it
+  is not `ScrollView` (`KeyboardAwareScrollView`, `Animated.ScrollView`). It
+  gets the same props.
 
 ### Changed
 

@@ -1521,6 +1521,8 @@ Use `Select` for longer option sets.
 
 The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizontal inset) are in [`LLM_USAGE.md`](../../LLM_USAGE.md#screen-layout), Screen Layout. A complete screen is the Minimal Example in [`Item.md`](Item.md#minimal-examples).
 
+`scrollComponent` swaps the `ScrollView` for another scroller with the same props (`KeyboardAwareScrollView`, `Animated.ScrollView`). Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse; `scrollProps` and `scrollComponent` then apply on native only ([README](../../README.md#web-document-scrolling)).
+
 ---
 
 <!-- Source: docs/components/SectionHeader.md -->

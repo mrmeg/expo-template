@@ -10,6 +10,8 @@ import {
 import { useTheme } from "../hooks/useTheme";
 import { useWindowInsets } from "../hooks/useWindowInsets";
 import { spacing } from "../constants/spacing";
+import { useWebDocumentScroll } from "../state/webDocumentScroll";
+import { webDocumentScrollPageDataSet } from "../lib/webDocumentScroll";
 
 export type ScreenEdge = "top" | "bottom" | "left" | "right";
 export type ScreenEdges = ReadonlyArray<ScreenEdge>;
@@ -27,10 +29,23 @@ export interface ScreenProps {
    * `true` renders a `ScrollView` and puts the inset padding on its content
    * container, so content starts clear of the island / home indicator but
    * scrolls under them. `false` (default) renders a `View` padded on itself.
+   *
+   * On web under `<UIProvider webDocumentScroll>` it renders a page the
+   * browser scrolls instead: an outer `View` (`style`, `testID`) around a
+   * content `View` (`contentContainerStyle` plus the insets), with no scroll
+   * view of its own, so mobile browsers collapse their toolbars. `scrollProps`
+   * and `scrollComponent` do not apply there; listen on `window` for scroll.
    */
   scroll?: boolean;
   /** Extra `ScrollView` props when `scroll` is set (`refreshControl`, `keyboardShouldPersistTaps`, …). */
   scrollProps?: Omit<ScrollViewProps, "style" | "contentContainerStyle" | "children">;
+  /**
+   * The scroll view `scroll` renders, when it is not React Native's
+   * `ScrollView`: `KeyboardAwareScrollView` from react-native-keyboard-controller,
+   * an `Animated.ScrollView`. It gets the same props a `ScrollView` would.
+   * @default ScrollView
+   */
+  scrollComponent?: React.ComponentType<ScrollViewProps>;
   /**
    * The screen's one horizontal inset, `spacing.screenPadding` (16), plus the
    * left/right safe-area insets when those edges are named. `false` for
@@ -85,6 +100,7 @@ export function Screen({
   edges,
   scroll = false,
   scrollProps,
+  scrollComponent: ScrollComponent = ScrollView,
   padded = true,
   style,
   contentContainerStyle,
@@ -93,6 +109,7 @@ export function Screen({
 }: ScreenProps) {
   const { theme } = useTheme();
   const insets = useWindowInsets();
+  const documentScroll = useWebDocumentScroll();
   const has = (edge: ScreenEdge) => edges.includes(edge);
   const own = StyleSheet.flatten(contentContainerStyle) as ViewStyle | undefined;
   const horizontal = padded ? spacing.screenPadding : 0;
@@ -112,16 +129,32 @@ export function Screen({
 
   const base: ViewStyle = { flex: 1, backgroundColor: theme.colors.background };
 
+  if (scroll && documentScroll) {
+    // The same two boxes a ScrollView renders (frame, content), without the
+    // scroll container: the page grows to its content and the document
+    // scrolls. The attribute is what the document-scroll stylesheet keys on
+    // to put the navigator's screen around this page back in normal flow.
+    return (
+      <View
+        style={[base, style]}
+        testID={testID}
+        {...({ dataSet: webDocumentScrollPageDataSet } as object)}
+      >
+        <View style={[own, padding]}>{children}</View>
+      </View>
+    );
+  }
+
   if (scroll) {
     return (
-      <ScrollView
+      <ScrollComponent
         style={[base, style]}
         contentContainerStyle={[own, padding]}
         testID={testID}
         {...scrollProps}
       >
         {children}
-      </ScrollView>
+      </ScrollComponent>
     );
   }
 
