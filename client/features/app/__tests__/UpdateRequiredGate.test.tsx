@@ -81,7 +81,7 @@ it("says to update from the store when app.config has no link", async () => {
 describe("under web document scrolling", () => {
   const cover = () => StyleSheet.flatten(screen.getByTestId("update-required").props.style);
 
-  it("covers the window, above the sticky chrome and the kit's overlays, and holds the page", async () => {
+  it("covers the window, above the sticky chrome and the overlay Drawer inside #root, and holds the page", async () => {
     mockDocumentScroll = true;
     await render(<UpdateRequiredGate loadUrl={async () => null} />);
     await act(async () => notifyUpdateRequired());

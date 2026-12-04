@@ -65,8 +65,12 @@ function UpdateRequiredScreen({ loadUrl }: { loadUrl: () => Promise<string | nul
   }, [loadUrl]);
 
   // Under web document scrolling the app is a page taller than the window:
-  // cover the window instead (fixed, above the sticky chrome and the kit's
-  // overlays) and hold the page still behind it.
+  // cover the window instead (fixed) and hold the page still behind it. The
+  // cover paints above what renders inside #root: the shell's sticky chrome
+  // and the overlay Drawer. Overlays portaled to <body> (Dialog, AlertDialog,
+  // Popover, MediaViewer) and the web BottomSheet's top-layer <dialog> still
+  // paint above it, since `#root { isolation: isolate }` (app/+html.tsx)
+  // keeps every z-index inside #root below them.
   const documentScroll = useWebDocumentScroll();
   useWebDocumentScrollLock(documentScroll);
 
@@ -96,6 +100,7 @@ const styles = {
     flex: 1,
     justifyContent: "center",
   },
-  // Above the shell's sticky chrome (10, 20) and the kit's overlays (50–52).
+  // Above the shell's sticky chrome (10, 20) and the overlay Drawer (50, 51),
+  // all inside #root.
   documentScrollCover: { ...webFixedFill, zIndex: 60 },
 } satisfies Record<string, ViewStyle>;
