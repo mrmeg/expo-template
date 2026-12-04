@@ -26,8 +26,8 @@ import { LookSwatchStrip } from "./LookSwatches";
  * palette (drawn from its colors, light and dark) and opens its detail page,
  * which is where the look is applied. This screen applies nothing: it stays in
  * whatever look the app has, the package default (Refined). After the tiles, a
- * Tools group links the Themed Showcase and the Surface Lab, the two screens
- * for testing your own palette and surfaces (`LOOK_TOOLS`).
+ * Tools group links the Themed Showcase, the Surface Lab and the Material Lab,
+ * the screens for testing your own palette, surfaces and glass (`LOOK_TOOLS`).
  */
 
 const COLUMN_MAX_WIDTH = 960;

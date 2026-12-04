@@ -24,6 +24,7 @@ the cross-cutting rules (imports, app setup, theme, screen layout) are in
 - [DropdownMenu](DropdownMenu.md): Menus and command lists. Instead of: Homemade popover menus.
 - [EmptyState](EmptyState.md): No-data or recoverable error regions. Instead of: One-off empty placeholders.
 - [ErrorBoundary](ErrorBoundary.md): React render error fallback. Instead of: Unhandled screen crashes.
+- [Glass](Glass.md): Chrome floating over content: back button, chip, buy bar. Instead of: Panels around content.
 - [Hydrated](Hydrated.md): Holding a Radix-backed subtree on a server-rendered web route until hydration, to avoid a `useId` mismatch. Instead of: Branching on `typeof window`.
 - [Icon](Icon.md): Registered Lucide glyphs or custom art with theme tokens. Instead of: Raw vector icons with hardcoded colors.
 - [IconButton](IconButton.md): Icon-only command; `accessibilityLabel` required; ≥44 pt hit area; adjacent `sm` IconButtons need a ≥16 pt gap (hit slop extends 8 pt). Instead of: `Button` with only an `Icon` child, or a raw `Pressable` + `Icon`.

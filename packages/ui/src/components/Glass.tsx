@@ -1,0 +1,241 @@
+import React, { createContext, useContext, useRef } from "react";
+import { StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
+import { glassEdges, glassMaterials, type GlassMaterial } from "../constants/materials";
+import { spacing } from "../constants/spacing";
+import { useTheme, withAlpha } from "../hooks/useTheme";
+import {
+  GlassBackdropView,
+  GlassBlurLayer,
+  LiquidGlassLayer,
+  glassPlatform,
+  isLiquidGlassSupported,
+  useReduceTransparency,
+  type GlassViewRef,
+} from "./glassLayer";
+
+/**
+ * How one `Glass` draws on this device:
+ *
+ * - `"liquid"`: iOS 26's Liquid Glass (`variant="control"` only).
+ * - `"blur"`: the backdrop blurred, the theme tint at the material's `fill`.
+ * - `"solid"`: no blur, the tint at the material's higher `solid` alpha.
+ */
+export type GlassRender = "liquid" | "blur" | "solid";
+
+export type GlassRenderInput = {
+  os: "ios" | "android" | "web";
+  /** Android API level (`Platform.Version`); 0 elsewhere. */
+  apiLevel: number;
+  variant: "surface" | "control";
+  /** The caller's `blur` prop. */
+  blur: boolean;
+  reduceTransparency: boolean;
+  liquidGlass: boolean;
+  /** Android: a `GlassBackdrop` is in scope and this `Glass` is outside it. */
+  hasBlurTarget: boolean;
+};
+
+/** Android 12: RenderEffect, which `expo-blur`'s target blur needs. */
+export const ANDROID_BLUR_MIN_API = 31;
+
+/**
+ * Pick the render for one `Glass`. Pure, so the rules are tested without a
+ * device. Liquid Glass handles Reduce Transparency itself (the system frosts
+ * it), so a control keeps it; everything else goes solid.
+ */
+export function resolveGlassRender(input: GlassRenderInput): GlassRender {
+  if (!input.blur) return "solid";
+  if (input.os === "ios" && input.variant === "control" && input.liquidGlass) return "liquid";
+  if (input.reduceTransparency) return "solid";
+  if (input.os === "android") {
+    return input.hasBlurTarget && input.apiLevel >= ANDROID_BLUR_MIN_API ? "blur" : "solid";
+  }
+  return "blur";
+}
+
+const GlassTargetContext = createContext<React.RefObject<GlassViewRef | null> | null>(null);
+const InsideBackdropContext = createContext(false);
+
+export interface GlassSceneProps extends ViewProps {
+  children?: React.ReactNode;
+}
+
+/**
+ * The frame a screen's floating glass lives in. Put the moving content in a
+ * `GlassBackdrop` and the floating `Glass` chrome beside it, both inside the
+ * scene:
+ *
+ * ```tsx
+ * <GlassScene style={{ flex: 1 }}>
+ *   <GlassBackdrop style={{ flex: 1 }}>
+ *     <ScrollView>…</ScrollView>
+ *   </GlassBackdrop>
+ *   <Glass variant="control" style={styles.floatingBack}>…</Glass>
+ * </GlassScene>
+ * ```
+ *
+ * iOS and web blur whatever is behind a `Glass`, so the scene only matters on
+ * Android, where a `Glass` blurs the scene's backdrop and nothing else.
+ */
+export function GlassScene({ children, ...props }: GlassSceneProps) {
+  const target = useRef<GlassViewRef | null>(null);
+  return (
+    <GlassTargetContext.Provider value={target}>
+      <View {...props}>{children}</View>
+    </GlassTargetContext.Provider>
+  );
+}
+
+export interface GlassBackdropProps extends ViewProps {
+  children?: React.ReactNode;
+}
+
+/**
+ * The content floating glass blurs (Android's `BlurTargetView`; a plain
+ * `View` elsewhere). A `Glass` inside it, such as a chip on a photo, cannot
+ * blur the view it is part of on Android and draws its solid fill there.
+ */
+export function GlassBackdrop({ children, ...props }: GlassBackdropProps) {
+  const target = useContext(GlassTargetContext);
+  return (
+    <InsideBackdropContext.Provider value={true}>
+      <GlassBackdropView ref={target ?? undefined} collapsable={false} {...props}>
+        {children}
+      </GlassBackdropView>
+    </InsideBackdropContext.Provider>
+  );
+}
+
+export interface GlassProps extends ViewProps {
+  children?: React.ReactNode;
+  /** How much shows through: `thin` (chips over pictures), `regular` (bars, buttons), `thick` (panels over busy content). */
+  material?: GlassMaterial;
+  /** `control` is a round button or a bar the user presses: Liquid Glass on iOS 26. */
+  variant?: "surface" | "control";
+  /** Corner radius. Defaults to a pill (`spacing.radiusFull`). */
+  radius?: number;
+  /** `false` draws the solid fill everywhere (compare, or a static screen). */
+  blur?: boolean;
+  /** The tint's color. Defaults to the theme's `background`. */
+  tint?: string;
+  /** Liquid Glass reacts to touch (iOS 26 controls). */
+  interactive?: boolean;
+  style?: ViewProps["style"];
+}
+
+/**
+ * A translucent surface for chrome that floats over moving content: a back
+ * button over a photo, a chip, a buy bar, a floating tab bar. Content stays
+ * flat; glass over a flat background shows nothing.
+ *
+ * It draws the same four layers on every platform, so the look holds where
+ * blur does not: the blur (`resolveGlassRender`), the theme tint at the
+ * material's alpha, a 1px edge with a light along the top, and a soft shadow.
+ * iOS 26 controls (`variant="control"`) are Liquid Glass instead.
+ *
+ * Blur: web `backdrop-filter`; iOS `expo-blur`; Android 12+ `expo-blur`
+ * blurring the `GlassBackdrop` of the enclosing `GlassScene`. Needs
+ * `npx expo install expo-blur expo-glass-effect` on native.
+ */
+export function Glass({
+  children,
+  material = "regular",
+  variant = "surface",
+  radius = spacing.radiusFull,
+  blur = true,
+  tint,
+  interactive,
+  style,
+  ...props
+}: GlassProps) {
+  const { theme, scheme } = useTheme();
+  const target = useContext(GlassTargetContext);
+  const insideBackdrop = useContext(InsideBackdropContext);
+  const reduceTransparency = useReduceTransparency();
+  const spec = glassMaterials[scheme][material];
+  const edge = glassEdges[scheme];
+  const tintColor = tint ?? theme.colors.background;
+
+  const render = resolveGlassRender({
+    os: glassPlatform.os,
+    apiLevel: glassPlatform.apiLevel,
+    variant,
+    blur,
+    reduceTransparency,
+    liquidGlass: isLiquidGlassSupported(),
+    hasBlurTarget: target !== null && !insideBackdrop,
+  });
+
+  const shape: ViewStyle = { borderRadius: radius };
+
+  if (render === "liquid") {
+    return (
+      <View style={[shape, style]} {...props}>
+        <LiquidGlassLayer scheme={scheme} radius={radius} interactive={interactive} tintColor={tint} />
+        {children}
+      </View>
+    );
+  }
+
+  const alpha = render === "blur" ? spec.fill : spec.solid;
+  return (
+    <View style={[shape, { boxShadow: edge.shadow } as ViewStyle, style]} {...props}>
+      <View style={[StyleSheet.absoluteFill, shape, styles.clip]}>
+        {render === "blur" ? <GlassBlurLayer spec={spec} scheme={scheme} target={target} /> : null}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(tintColor, alpha) }]} />
+      </View>
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          shape,
+          styles.edge,
+          { borderColor: edge.border, boxShadow: `inset 0px 1px 0px ${edge.highlight}` } as ViewStyle,
+        ]}
+      />
+      {children}
+    </View>
+  );
+}
+
+export type AmbientGlowProps = {
+  /** One to three colors, strongest first: the glow's light sources. */
+  colors: readonly string[];
+  /** 0-1, scales every source's alpha. Defaults to 1. */
+  intensity?: number;
+  style?: ViewProps["style"];
+};
+
+/** Each source's place and size, and its alpha per scheme (dark needs less). */
+const GLOW_SOURCES = [
+  { at: "22% 28%", size: "62% 46%", light: 0.62, dark: 0.36 },
+  { at: "84% 30%", size: "56% 42%", light: 0.36, dark: 0.28 },
+  { at: "50% 72%", size: "72% 50%", light: 0.14, dark: 0.3 },
+] as const;
+
+/**
+ * Ambient light behind a screen's top: soft radial glows in the colors given,
+ * the ground floating glass picks color up from. Draws with a `backgroundImage`
+ * of radial gradients, which React Native (0.80+) paints natively and the web
+ * paints as CSS, so it looks the same everywhere with no image or package.
+ * Position it absolutely behind the content; it ignores touches.
+ */
+export function AmbientGlow({ colors, intensity = 1, style }: AmbientGlowProps) {
+  const { scheme } = useTheme();
+  const layers = colors.slice(0, GLOW_SOURCES.length).map((color, index) => {
+    const source = GLOW_SOURCES[index];
+    const alpha = Math.max(0, Math.min(1, source[scheme] * intensity));
+    return `radial-gradient(${source.size} at ${source.at}, ${withAlpha(color, alpha)}, ${withAlpha(color, 0)} 72%)`;
+  });
+  return (
+    <View
+      aria-hidden
+      style={[styles.glow, { backgroundImage: layers.join(", ") } as ViewStyle, style]}
+    />
+  );
+}
+
+const styles = /*#__PURE__*/ StyleSheet.create({
+  clip: { overflow: "hidden", pointerEvents: "none" },
+  edge: { borderWidth: 1, pointerEvents: "none" },
+  glow: { pointerEvents: "none" },
+});

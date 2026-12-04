@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow`**
+  (`@mrmeg/expo-ui/components/Glass`): translucent material for chrome that
+  floats over moving content, and the ambient light behind a screen. Every
+  platform draws the same tint, edge, top light and shadow from
+  `glassMaterials` / `glassEdges` (`thin`, `regular`, `thick`). Blur comes from
+  web `backdrop-filter`, iOS `expo-blur`, and Android 12+ `expo-blur` blurring
+  the scene's `GlassBackdrop`. `variant="control"` is Liquid Glass on iOS 26.
+  Where nothing can be blurred (Android 11 and older, glass inside its own
+  backdrop on Android, Reduce Transparency, `blur={false}`) the tint is drawn
+  at the material's higher `solid` alpha. `resolveGlassRender` holds the rules.
+  New optional peers: `expo-blur`, `expo-glass-effect`.
 - **`trash` is a built-in icon**, so `Icon name="trash"` draws without the app
   registering it. An app that registers its own `trash` (from `client/icons.json`)
   keeps drawing that glyph: `registerIcons` overrides a builtin of the same name.

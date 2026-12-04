@@ -64,6 +64,14 @@ const ANDROID_RELEASE_GRADLE_PROPERTIES = [
   },
 ];
 
+// The Gradle daemon's heap. At the prebuild default (-Xmx2048m) a debug dev
+// client of this app runs out of memory in mergeDebugResources / mergeExtDexDebug.
+const ANDROID_GRADLE_JVM_ARGS = {
+  key: "org.gradle.jvmargs",
+  value: "-Xmx4096m -XX:MaxMetaspaceSize=1024m",
+  comment: "Gradle daemon heap: the 2 GB default runs out merging this app's resources and dex.",
+};
+
 function upsertGradleProperty(properties, { key, value, comment }) {
   const existingIndex = properties.findIndex(
     (item) => item.type === "property" && item.key === key,
@@ -117,7 +125,7 @@ const withDaemonJvmVersion = (config) => {
 
 const withNativeBuildSettings = (config, props) => {
   config = withGradleProperties(config, (config) => {
-    for (const property of ANDROID_RELEASE_GRADLE_PROPERTIES) {
+    for (const property of [ANDROID_GRADLE_JVM_ARGS, ...ANDROID_RELEASE_GRADLE_PROPERTIES]) {
       config.modResults = upsertGradleProperty(config.modResults, property);
     }
     return config;

@@ -62,9 +62,11 @@ export const MAIN_STACK_SCREENS: readonly MainStackScreen[] = [
       ...webHeaderLeft,
     }),
   },
-  /* The two styling tools live under Looks. Static segments win over `[id]`. */
+  /* The styling tools live under Looks. Static segments win over `[id]`. */
   { name: "(demos)/looks/themed-showcase", options: { title: "Themed Showcase", ...webHeaderLeft } },
   { name: "(demos)/looks/surface-lab", options: { title: "Surface Lab", ...webHeaderLeft } },
+  /* Draws its own floating glass header over the content. */
+  { name: "(demos)/looks/material-lab", options: { headerShown: false } },
   { name: "(demos)/media-lab", options: { title: "Media Lab", ...webHeaderLeft, ...edgeBackSwipeOnly } },
   { name: "(demos)/developer", options: { title: "Developer Tools", ...webHeaderLeft } },
   { name: "(demos)/server-alpha/index", options: { title: "Server Alpha", ...webHeaderLeft } },
