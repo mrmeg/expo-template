@@ -1,5 +1,7 @@
+import { StyleSheet, View } from "react-native";
 import { Stack } from "expo-router";
 import { useTheme, useDimensions } from "@mrmeg/expo-ui/hooks";
+import { useWebGlassChromeStyle } from "@/client/features/navigation/webGlassChrome";
 
 import {
   MAIN_STACK_SCREENS,
@@ -31,6 +33,9 @@ export default function WebMainLayout() {
   // window (see MainLayout.tsx for why `layout` is passed at all).
   const paneWidth = isLargeScreen ? width - WEB_NAV_RAIL_WIDTH : width;
 
+  // Lumen: the sticky headers are glass over the page scrolling under them.
+  const glass = useWebGlassChromeStyle();
+
   const optionsFor = ({ name, options }: MainStackScreen) => {
     const headerless =
       WEB_SHELL_ALWAYS_HEADERLESS.has(name) ||
@@ -43,7 +48,8 @@ export default function WebMainLayout() {
       <Stack
         screenOptions={{
           contentStyle: { backgroundColor: theme.colors.background },
-          headerStyle: { backgroundColor: theme.colors.background },
+          headerStyle: { backgroundColor: glass ? "transparent" : theme.colors.background },
+          ...(glass ? { headerBackground: () => <View style={[StyleSheet.absoluteFill, glass]} /> } : null),
           headerTintColor: theme.colors.foreground,
           headerTitleStyle: { fontWeight: "600" },
           headerShadowVisible: false,

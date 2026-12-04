@@ -11,7 +11,7 @@ const COMPANIONS = {
   dark: ["#7C6CF0", "#F59E6B"],
 } as const;
 
-/** Android and web: how far the glow takes to fade in below the solid bar. */
+/** How far the glow fades in (below a solid bar) and out at its bottom. */
 const FADE_HEIGHT = 120;
 
 /** How far the glow reaches down the screen. */
@@ -37,16 +37,17 @@ export function ScreenGlow() {
   const underHeader = Platform.OS === "ios";
   const lift = underHeader ? IOS_UNDER_HEADER : 0;
   // Android's header and web's top bar are solid: the glow fades in below
-  // them rather than starting at a hard edge.
-  const fade = underHeader
-    ? null
-    : ({
-      backgroundImage: `linear-gradient(to bottom, ${theme.colors.background}, ${withAlpha(theme.colors.background, 0)})`,
-    } as ViewStyle);
+  // them rather than starting at a hard edge. Every platform fades it out at
+  // the bottom, where the lowest light reaches past the box.
+  const background = theme.colors.background;
+  const clear = withAlpha(background, 0);
+  const fadeIn = { backgroundImage: `linear-gradient(to bottom, ${background}, ${clear})` } as ViewStyle;
+  const fadeOut = { backgroundImage: `linear-gradient(to bottom, ${clear}, ${background})` } as ViewStyle;
   return (
     <View style={[styles.glow, { top: -lift, height: GLOW_HEIGHT + lift }]} aria-hidden>
       <AmbientGlow colors={[theme.colors.accent, ...COMPANIONS[scheme]]} intensity={0.6} style={StyleSheet.absoluteFill} />
-      {fade ? <View style={[styles.fade, fade]} /> : null}
+      {underHeader ? null : <View style={[styles.fadeIn, fadeIn]} />}
+      <View style={[styles.fadeOut, fadeOut]} />
     </View>
   );
 }
@@ -58,9 +59,16 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     right: 0,
     pointerEvents: "none",
   },
-  fade: {
+  fadeIn: {
     position: "absolute",
     top: 0,
+    left: 0,
+    right: 0,
+    height: FADE_HEIGHT,
+  },
+  fadeOut: {
+    position: "absolute",
+    bottom: 0,
     left: 0,
     right: 0,
     height: FADE_HEIGHT,
