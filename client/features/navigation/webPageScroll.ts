@@ -40,7 +40,10 @@ import {
  *   focus is inside it.
  * - **Holds.** While an overlay locks or pins the page (the kit's lock on
  *   <html>, a pinned `position: fixed` body, Radix's `data-scroll-locked`),
- *   nothing is recorded or decided.
+ *   nothing is recorded or decided. A route change under a hold (an action
+ *   that closes the overlay and navigates) puts the page at its target again
+ *   once the hold lets go, seen by a MutationObserver on the styles and the
+ *   attribute the hold check reads.
  */
 
 /** On <html> while the top bar is slid away. */
@@ -74,6 +77,24 @@ function pageHeld(): boolean {
     bodyPosition: body.style.position,
     bodyScrollLocked: body.hasAttribute("data-scroll-locked"),
   });
+}
+
+/**
+ * Calls `released` once nothing holds the page. Every hold the check reads is
+ * an inline style on <html> or <body>, or Radix's attribute on <body>, so a
+ * MutationObserver on those sees each change; it reports after the change's
+ * task, so after `@expo/ui`'s BottomSheet has unpinned body and scrolled back,
+ * and before the next paint.
+ */
+function whenPageReleased(released: () => void): () => void {
+  const observer = new MutationObserver(() => {
+    if (pageHeld()) return;
+    observer.disconnect();
+    released();
+  });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  observer.observe(document.body, { attributes: true, attributeFilter: ["style", "data-scroll-locked"] });
+  return () => observer.disconnect();
 }
 
 /**
@@ -128,6 +149,7 @@ export function useWebPageScroll({ autoHideTopBar, pinned, revealZone }: WebPage
         setTopBarHidden,
         held: pageHeld,
         restore: scrollToWhenTallEnough,
+        whenReleased: whenPageReleased,
       },
       { autoHideTopBar, pinned, revealZone },
     ),

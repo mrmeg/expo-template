@@ -19,12 +19,15 @@ const keys = (...routes: { key: string }[]) => new Set(routes.map((route) => rou
 /**
  * A page the controller can drive: an offset clamped to the page's height, a
  * top bar flag, a hold flag, and restores that land at once on a tall enough
- * page or wait for `grow()`.
+ * page or wait for `grow()`. `pin()` / `unpin()` hold it the way `@expo/ui`'s
+ * BottomSheet does; `release()` tells the waits that a hold let go.
  */
 function setup(options: PageScrollOptions = PHONE, { height = 4000 } = {}) {
-  const page = { y: 0, height, barHidden: false, held: false };
+  const page = { y: 0, height, barHidden: false, held: false, pinnedAt: null as number | null };
   const pending: { target: number; done: () => void; cancelled: boolean }[] = [];
-  const max = () => Math.max(0, page.height - VIEWPORT);
+  const waits: { released: () => void; cancelled: boolean }[] = [];
+  // A pinned body leaves the document one viewport tall.
+  const max = () => (page.pinnedAt === null ? Math.max(0, page.height - VIEWPORT) : 0);
   const env: PageScrollEnvironment = {
     scrollY: () => page.y,
     maxScrollY: max,
@@ -44,13 +47,50 @@ function setup(options: PageScrollOptions = PHONE, { height = 4000 } = {}) {
         restore.cancelled = true;
       };
     },
+    whenReleased(released) {
+      const wait = { released, cancelled: false };
+      waits.push(wait);
+      return () => {
+        wait.cancelled = true;
+      };
+    },
   };
   const controller = createPageScrollController(env, options);
+  /** One scroll event, then the frame that decides the bar. */
+  const scrollEvent = () => {
+    controller.scrolled();
+    controller.decideTopBar();
+  };
+  /** Nothing holds the page any more: the waits hear of it (the MutationObserver). */
+  const release = () => {
+    page.held = false;
+    for (const wait of waits.splice(0)) if (!wait.cancelled) wait.released();
+  };
+  /** The sheet pins body at the current offset: scrollY reads 0 until it lets go. */
+  const pin = () => {
+    page.pinnedAt = page.y;
+    page.held = true;
+    page.y = 0;
+  };
+  /**
+   * The sheet lets go: unpins and scrolls back to where it pinned, in one task.
+   * The browser reports the release before that scroll's event; here the event
+   * comes first, the harsher order, so nothing depends on it.
+   */
+  const unpin = () => {
+    const at = page.pinnedAt ?? 0;
+    page.pinnedAt = null;
+    page.held = false;
+    page.y = Math.min(at, max());
+    scrollEvent();
+    release();
+  };
+  /** Waits for a hold to let go that have not been given up. */
+  const waiting = () => waits.filter((wait) => !wait.cancelled).length;
   /** The visitor scrolls: one scroll event, then the frame that decides the bar. */
   const scrollTo = (y: number) => {
     page.y = Math.max(0, Math.min(y, max()));
-    controller.scrolled();
-    controller.decideTopBar();
+    scrollEvent();
   };
   /** Late content arrives; a pending restore follows it like the ResizeObserver does. */
   const grow = (nextHeight: number) => {
@@ -64,7 +104,7 @@ function setup(options: PageScrollOptions = PHONE, { height = 4000 } = {}) {
       else pending.push(restore);
     }
   };
-  return { page, controller, scrollTo, grow };
+  return { page, controller, scrollTo, grow, pin, unpin, release, waiting };
 }
 
 describe("normalizePath / traversalFromPopState / classifyRouteChange", () => {
@@ -296,6 +336,90 @@ describe("while an overlay holds the page (review item 3c)", () => {
     expect(page.barHidden).toBe(false);
     scrollTo(1000);
     expect(page.barHidden).toBe(true);
+  });
+
+  // Round 3, item B: an action in the sheet does `setOpen(false); router.push(...)`.
+  // The route changes in a layout effect while body is still pinned; the
+  // sheet's passive cleanup then unpins and scrolls back.
+  it("a route change while the sheet pins the page lands once it lets go, with nothing recorded before", () => {
+    const { page, controller, scrollTo, pin, unpin } = setup();
+    controller.routeChanged(explore, keys(explore));
+    scrollTo(1300); // down: hidden
+    expect(page.barHidden).toBe(true);
+    pin();
+    controller.routeChanged(settings(1), keys(explore, settings(1)));
+    expect(page.barHidden).toBe(false);
+    unpin(); // the sheet scrolls back to 1300, then the release
+    expect(page.y).toBe(0);
+    expect(page.barHidden).toBe(false);
+    // The visitor's own scrolls count again, measured from the top.
+    scrollTo(40);
+    expect(page.barHidden).toBe(false);
+    // Nothing was recorded for settings at 1300: away and back by key opens it at 40.
+    controller.routeChanged(settings(2), keys(explore, settings(1), settings(2)));
+    controller.routeChanged(settings(1), keys(explore, settings(1)));
+    expect(page.y).toBe(40);
+  });
+
+  it("a route change under a lock that leaves script scrolling on lands at once, and stays there on release", () => {
+    const { page, controller, scrollTo, release } = setup();
+    controller.routeChanged(explore, keys(explore));
+    scrollTo(700);
+    controller.routeChanged(settings(1), keys(explore, settings(1)));
+    scrollTo(1300);
+    // A Radix dialog's lock, which outlives the close by its fade-out.
+    page.held = true;
+    controller.routeChanged(explore, keys(explore));
+    expect(page.y).toBe(700);
+    scrollTo(700); // a scroll event during the fade: not the visitor's
+    release();
+    expect(page.y).toBe(700);
+    expect(page.barHidden).toBe(false);
+    scrollTo(650);
+    controller.routeChanged(settings(2), keys(explore, settings(2)));
+    controller.routeChanged(explore, keys(explore));
+    expect(page.y).toBe(650);
+  });
+
+  it("gives up the wait when the route changes again, so only the last target lands", () => {
+    const { page, controller, scrollTo, pin, unpin, waiting } = setup();
+    controller.routeChanged(explore, keys(explore));
+    scrollTo(700);
+    controller.routeChanged(settings(1), keys(explore, settings(1)));
+    scrollTo(1300);
+    pin();
+    controller.routeChanged(explore, keys(explore));
+    controller.routeChanged(settings(2), keys(explore, settings(2)));
+    expect(waiting()).toBe(1);
+    unpin();
+    expect(page.y).toBe(0);
+    expect(page.barHidden).toBe(false);
+    expect(waiting()).toBe(0);
+  });
+
+  it("a hold that never reports its release does not leave the controller quiet after the next route change", () => {
+    const { page, controller, scrollTo, pin } = setup();
+    controller.routeChanged(explore, keys(explore));
+    scrollTo(1300);
+    pin();
+    controller.routeChanged(settings(1), keys(explore, settings(1)));
+    // The hold goes without a release reaching the controller.
+    page.pinnedAt = null;
+    page.held = false;
+    controller.routeChanged(settings(2), keys(explore, settings(1), settings(2)));
+    scrollTo(500);
+    scrollTo(900); // down: hidden, so scrolls are the visitor's again
+    expect(page.barHidden).toBe(true);
+  });
+
+  it("dispose gives up the wait", () => {
+    const { controller, scrollTo, pin, waiting } = setup();
+    controller.routeChanged(explore, keys(explore));
+    scrollTo(1300);
+    pin();
+    controller.routeChanged(settings(1), keys(explore, settings(1)));
+    controller.dispose();
+    expect(waiting()).toBe(0);
   });
 });
 

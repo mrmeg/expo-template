@@ -106,6 +106,11 @@ export interface PageScrollEnvironment {
    * before returning); returns a cancel that does not call `done`.
    */
   restore(target: number, done: () => void): () => void;
+  /**
+   * Calls `released` once, as soon as nothing holds the page any more;
+   * returns a cancel.
+   */
+  whenReleased(released: () => void): () => void;
 }
 
 export interface PageScrollController {
@@ -118,7 +123,7 @@ export interface PageScrollController {
   /** The focused route changed (`liveKeys`: every route key still in the navigator). */
   routeChanged(route: ScrollRoute, liveKeys: ReadonlySet<string>): void;
   setOptions(options: PageScrollOptions): void;
-  /** Stops a pending restore. */
+  /** Stops a pending restore, and the wait for a hold to let go. */
   dispose(): void;
 }
 
@@ -143,6 +148,53 @@ export function createPageScrollController(
   // While a restore runs, or an overlay holds the page, the page moves for
   // reasons that are not the visitor's: record nothing, decide nothing.
   const quiet = () => restoring || env.held();
+
+  /** Shows the bar without measuring: under a hold the offset may read 0 (a pinned body). */
+  const showBar = () => {
+    topBar = { ...topBar, hidden: false };
+    env.setTopBarHidden(false);
+  };
+
+  /** Puts the page at `target`, quiet until it lands. */
+  const restoreNow = (target: number) => {
+    restoring = true;
+    let finished = false;
+    const cancel = env.restore(target, () => {
+      finished = true;
+      restoring = false;
+      anchor();
+    });
+    cancelRestore = () => {
+      cancel();
+      restoring = false;
+    };
+    if (!finished) anchor();
+  };
+
+  /**
+   * The route changed while an overlay holds the page (an action in it closed
+   * it and navigated at once). The target is applied now, which works under a
+   * lock that leaves the page scrollable by script (the kit's, and Radix's,
+   * which outlives its dialog's close by the fade-out), and again once the
+   * hold lets go: a pinned body (`@expo/ui`'s BottomSheet) scrolls back to
+   * where it was pinned as it lets go, and must not win. Quiet until then, so
+   * that scroll is neither recorded for the new screen nor allowed to move the
+   * top bar. The next route change, or `dispose`, gives up the wait.
+   */
+  const restoreAfterHold = (target: number) => {
+    restoring = true;
+    const cancelNow = env.restore(target, () => {});
+    const cancelWait = env.whenReleased(() => {
+      cancelNow();
+      restoreNow(target);
+    });
+    cancelRestore = () => {
+      cancelNow();
+      cancelWait();
+      restoring = false;
+    };
+    showBar();
+  };
 
   return {
     scrolled() {
@@ -199,18 +251,8 @@ export function createPageScrollController(
       }
 
       cancelRestore();
-      restoring = true;
-      let finished = false;
-      const cancel = env.restore(target, () => {
-        finished = true;
-        restoring = false;
-        anchor();
-      });
-      cancelRestore = () => {
-        cancel();
-        restoring = false;
-      };
-      if (!finished) anchor();
+      if (env.held()) restoreAfterHold(target);
+      else restoreNow(target);
     },
 
     setOptions(nextOptions) {
@@ -219,12 +261,8 @@ export function createPageScrollController(
       // closing, the bar's height), the bar shows and the next scroll is
       // measured from here. Under a hold the offset may read 0 (a pinned
       // body), so only the bar changes then.
-      if (quiet()) {
-        topBar = { ...topBar, hidden: false };
-        env.setTopBarHidden(false);
-      } else {
-        anchor();
-      }
+      if (quiet()) showBar();
+      else anchor();
     },
 
     dispose() {
