@@ -1,0 +1,211 @@
+/**
+ * Blocks: the body of an email as plain data, built by the functions below.
+ *
+ * Nothing here is HTML. Every string a block holds is escaped when the email
+ * renders, so a name, a message or an order line can never become markup.
+ * `trustedHtml` is the one exception, named so a reviewer can find every use.
+ */
+import type { CalloutTone } from "./brand";
+
+/** Inline content inside a paragraph, list item, callout or fine print. */
+export type Inline = string | BoldInline | LinkInline;
+
+export interface BoldInline {
+  kind: "bold";
+  text: string;
+}
+
+export interface LinkInline {
+  kind: "link";
+  label: string;
+  url: string;
+}
+
+export interface HeadingBlock {
+  kind: "heading";
+  text: string;
+}
+
+export interface ParagraphBlock {
+  kind: "paragraph";
+  content: Inline[];
+}
+
+export interface ListBlock {
+  kind: "list";
+  items: Inline[][];
+  ordered: boolean;
+}
+
+export interface DividerBlock {
+  kind: "divider";
+}
+
+export interface FinePrintBlock {
+  kind: "finePrint";
+  content: Inline[];
+}
+
+export interface CalloutBlock {
+  kind: "callout";
+  tone: CalloutTone;
+  content: Inline[];
+}
+
+export interface ButtonBlock {
+  kind: "button";
+  label: string;
+  url: string;
+}
+
+export interface CodeBlock {
+  kind: "code";
+  value: string;
+}
+
+/** One row of a `details` block. With `quantity`, it reads as item, quantity, amount. */
+export interface DetailRow {
+  label: string;
+  value: string;
+  quantity?: number | string;
+}
+
+export interface DetailsBlock {
+  kind: "details";
+  rows: DetailRow[];
+  total?: { label: string; value: string };
+}
+
+export interface QuoteBlock {
+  kind: "quote";
+  text: string;
+  cite?: string;
+}
+
+export interface ImageBlock {
+  kind: "image";
+  url: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+export interface SignatureBlock {
+  kind: "signature";
+  name: string;
+  role?: string;
+}
+
+export interface TrustedHtmlBlock {
+  kind: "trustedHtml";
+  html: string;
+  text: string;
+}
+
+export type Block =
+  | HeadingBlock
+  | ParagraphBlock
+  | ListBlock
+  | DividerBlock
+  | FinePrintBlock
+  | CalloutBlock
+  | ButtonBlock
+  | CodeBlock
+  | DetailsBlock
+  | QuoteBlock
+  | ImageBlock
+  | SignatureBlock
+  | TrustedHtmlBlock;
+
+/** Bold text inside a paragraph, list item, callout or fine print. */
+export function bold(text: string): BoldInline {
+  return { kind: "bold", text };
+}
+
+/** An inline link. `url` must be absolute https (or `mailto:`), checked at render. */
+export function link(label: string, url: string): LinkInline {
+  return { kind: "link", label, url };
+}
+
+/** A heading. The first renders as the email's `h1`, later ones as `h2`. */
+export function heading(text: string): HeadingBlock {
+  return { kind: "heading", text };
+}
+
+/** A paragraph of plain strings, `bold()` and `link()`. */
+export function paragraph(...content: Inline[]): ParagraphBlock {
+  return { kind: "paragraph", content };
+}
+
+/** A bulleted list, or numbered steps with `{ ordered: true }`. Each item is inline content or an array of it. */
+export function list(items: ReadonlyArray<Inline | readonly Inline[]>, options: { ordered?: boolean } = {}): ListBlock {
+  return {
+    kind: "list",
+    items: items.map((item) => (Array.isArray(item) ? [...(item as readonly Inline[])] : [item as Inline])),
+    ordered: options.ordered === true,
+  };
+}
+
+/** A hairline between sections. */
+export function divider(): DividerBlock {
+  return { kind: "divider" };
+}
+
+/** Small muted text: what happens if the reader does nothing, why they got this. */
+export function finePrint(...content: Inline[]): FinePrintBlock {
+  return { kind: "finePrint", content };
+}
+
+/** A tinted box for the one thing the reader must not miss. */
+export function callout(tone: CalloutTone, ...content: Inline[]): CalloutBlock {
+  return { kind: "callout", tone, content };
+}
+
+/** The email's one filled button. In letter mode it renders as a plain text link. */
+export function button(label: string, url: string): ButtonBlock {
+  return { kind: "button", label, url };
+}
+
+/**
+ * The one-time-code box: the value stays one unbroken text node (letter-spacing
+ * draws the gaps) and selects whole on tap. Any string passes, so Cognito's
+ * `{####}` does too.
+ */
+export function code(value: string): CodeBlock {
+  return { kind: "code", value };
+}
+
+/** Label and value rows for receipts and tickets, with an optional total row. */
+export function details(rows: readonly DetailRow[], total?: { label: string; value: string }): DetailsBlock {
+  const block: DetailsBlock = { kind: "details", rows: rows.map((row) => ({ ...row })) };
+  if (total) block.total = { ...total };
+  return block;
+}
+
+/** Text someone else wrote, such as a contact-form message. Line breaks are kept. */
+export function quote(text: string, cite?: string): QuoteBlock {
+  const block: QuoteBlock = { kind: "quote", text };
+  if (cite !== undefined) block.cite = cite;
+  return block;
+}
+
+/** An image at most the card's width. `url` must be absolute https; `alt` describes it. */
+export function image(options: { url: string; alt: string; width: number; height: number }): ImageBlock {
+  return { kind: "image", url: options.url, alt: options.alt, width: options.width, height: options.height };
+}
+
+/** A sender's name and, optionally, role, for mail written as from a person. */
+export function signature(options: { name: string; role?: string }): SignatureBlock {
+  const block: SignatureBlock = { kind: "signature", name: options.name };
+  if (options.role !== undefined) block.role = options.role;
+  return block;
+}
+
+/**
+ * The single escape hatch: `html` goes into the email unescaped and `text` into
+ * the plain-text part. Only for markup you wrote and reviewed; never for
+ * anything a user typed.
+ */
+export function trustedHtml(html: string, text: string): TrustedHtmlBlock {
+  return { kind: "trustedHtml", html, text };
+}

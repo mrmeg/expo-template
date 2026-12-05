@@ -29,7 +29,7 @@ production server, and LLM-facing docs under `docs/`.
 - **Sign-in (Cognito)** — email one-time code (default; `USER_AUTH` + `EMAIL_OTP`, no Lambdas). The email step is one Continue: it tries a passwordless sign-up first and requests a sign-in code on `userExists`, because the pool's user-existence hiding stays on and fakes a code challenge for unknown addresses. Password sits behind a toggle; Google/Apple go through Managed Login. Email codes require `EMAIL_OTP` as a pool first auth factor and `ALLOW_USER_AUTH` on the client. Social also requires `EXPO_PUBLIC_COGNITO_DOMAIN`, `EXPO_PUBLIC_AUTH_SOCIAL_PROVIDERS="google,apple"`, registered identity providers, and a dev build on native (Expo Go can't autolink `@aws-amplify/rtn-web-browser`). `bash scripts/create-cognito-pool.sh` provisions all of it; without it the extra buttons stay hidden and password sign-in still works. Clerk: `unsupported`.
 - **Sign-up (Cognito)** — email-first and password-optional: the default action creates the account with no password (confirmed by the emailed code, then signed in with email codes); "Add a password" reveals the password + confirm fields. Needs the same `EMAIL_OTP`-as-first-factor pool setting; a pool without it rejects the request with a surfaced error naming the requirement, leaving the password path usable. Clerk: `unsupported`.
 - **Startup** — the provider's context mounts under the native splash (`client/features/app/StartupGate.tsx`); the splash hides once the provider has loaded and the session has been read, so a signed-in user never sees the signed-out shell. Clerk reports its load to the auth client instead of being polled; a load that fails or never finishes continues signed out after 10 s, and a session restored later still signs the user in.
-- **Auth emails (Cognito)** — sign-up confirmation, sign-in code, password reset, and admin invite render from the HTML in `scripts/cognito-email/` with the app's name. Edit those files, then `bun run auth:emails` (`--dry-run` validates without touching AWS) stores them on the pool; `scripts/create-cognito-pool.sh` applies them at pool creation. `scripts/cognito-email/README.md` lists the placeholders and Cognito's limits, enforced by `scripts/__tests__/cognitoEmailTemplates.test.ts`.
+- **Auth emails (Cognito)** — sign-up confirmation, sign-in code, password reset, and admin invite are `@mrmeg/email`'s Cognito templates, rendered with the starter's email brand (`server/email/brand.ts`: the app's name, `EXPO_PUBLIC_APP_URL` and its logo, the footer from `.env`). `bun run auth:emails` (`--dry-run` renders and checks without touching AWS; `--app-name` overrides the name; `--templates-dir` stores hand-written files instead) stores them on the pool; `scripts/create-cognito-pool.sh` applies them at pool creation. [`packages/email/README.md#cognito`](packages/email/README.md#cognito) lists the placeholders, Cognito's limits and the code-detection rules, enforced by `scripts/__tests__/cognitoEmailTemplates.test.ts`.
 
 **Billing** — Stripe Checkout + Billing Portal (`hosted-external`). Without `STRIPE_*` env vars every `/api/billing/*` route returns a typed `503 billing-disabled` and the UI hides purchase CTAs.
 
@@ -41,6 +41,7 @@ production server, and LLM-facing docs under `docs/`.
 
 - **Bun production server** — Expo Router API routes, middleware, and data loaders through `expo-server/adapter/bun`; static Brotli/gzip compression, CORS, rate limiting (strict 10/min on `/api/media/getUploadUrl` and the billing checkout/portal routes), security headers, request logging.
 - **Generator CLI** — `bun run generate component|screen|hook|form <Name>`; paths and imports match the rest of the template.
+- **Email** — `@mrmeg/email` renders branded HTML and plain-text email from one brand object (`server/email/brand.ts`): blocks, thirteen default templates (codes, links, invites, receipts, subscription and deletion notices, contact forms, alerts, letters), the Cognito templates, and SES v2 input. It sends nothing; `bun run email:preview` writes every template to `.email-preview/`.
 - **Reactotron** — auto-connects in dev mode for native runs.
 
 ## Getting Started
@@ -121,13 +122,15 @@ scheme or non-reverse-DNS package throws before native build runs. Re-run
 | `bun run db:local` | Start a scratch Postgres (`pg_ctl`, no Docker) under the ignored `.pg/` and print its `DATABASE_URL` and `TEMPLATE_TEST_DATABASE_URL`; `down`, `status`, `destroy` |
 | `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
 | `bun run ops:snapshot` / `ops:snapshot:check` | Write / check `core/operations.snapshot.json`: released operation definitions change only by addition |
+| `bun run email:preview` | Render every `@mrmeg/email` template with the starter's brand into `.email-preview/` (open `index.html`) |
+| `bun run auth:emails` | Render the Cognito emails with the starter's brand and store them on the user pool; `--dry-run` makes no AWS call |
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run lint` | `expo lint` over `app/`, `core/`, `client/logic/` and `server/` (ESLint flat config with the `@mrmeg/ops` layer rules; pass more paths to widen) |
 | `bun run lint:layers` | The operations layer rules alone (`opsLint()`) over all of `app`, `client`, `core`, `server` — a verify gate |
 | `bun lint:ui` | Design-system rules only, over `app`, `client`, `shared`; `--changed` for touched files, `--doctor` to check wiring — see [`packages/lint/README.md`](packages/lint/README.md) |
 | `bun run verify` | Every quality gate, in order — exactly what CI's `validate` job runs; the list is in [`CONTRIBUTING.md#verify-gates`](CONTRIBUTING.md#verify-gates) |
 | `bun run gen` | Regenerate every generated artifact (icon, template, and block registries, LLM docs); `--check` fails on a stale one |
-| `bun run pkg <package> <task>` | A workspace package task: `typecheck`, `test`, `build`, `pack`, `consumer-smoke`, `release` for `ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops` — see [Publishing packages](#publishing-packages) |
+| `bun run pkg <package> <task>` | A workspace package task: `typecheck`, `test`, `build`, `pack`, `consumer-smoke`, `release` for `ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email` — see [Publishing packages](#publishing-packages) |
 | `bun run test:ci` | `jest --ci --forceExit` (`bun run test:coverage` adds the coverage report) |
 | `bun run e2e` | Maestro native smoke suite — see `docs/e2e.md` |
 | `bun run bundle-size` | Compare client JS against `scripts/bundle-baseline.json` |
@@ -183,7 +186,7 @@ bun run test:coverage                  # the same run with a coverage report
 
 Coverage (`bun run test:coverage`) spans `client/**`, `app/api/**`,
 `server/**`, `shared/**`, `packages/ui/src/**`, `packages/media/src/**`,
-`packages/purchases/src/**`, `packages/analytics/src/**`, and `packages/ops/src/**`, so a coverage run shows the route-level seams (CORS,
+`packages/purchases/src/**`, `packages/analytics/src/**`, `packages/ops/src/**`, and `packages/email/src/**`, so a coverage run shows the route-level seams (CORS,
 rate limiting, auth bootstrap, media storage, billing) and the packaged UI. CI
 does not collect it. The lint plugin's own suites live in
 `packages/lint/__tests__` and run with the rest of jest.
@@ -230,11 +233,13 @@ does not collect it. The lint plugin's own suites live in
 /packages/metro               # @mrmeg/expo-metro npm package source (Metro config wrapper)
 /packages/analytics           # @mrmeg/expo-analytics npm package source (self-hosted analytics)
 /packages/ops                 # @mrmeg/ops npm package source (operation definitions and their runtime)
+/packages/email               # @mrmeg/email npm package source (branded email: blocks, templates, Cognito, SES input)
 
 /core                         # Operation definitions and pure rules (zod and @mrmeg/ops only)
 /server.bun.ts                # Bun production server (compression, CORS, rate limits)
 /server                       # Server code: handlers (server/<domain>/), the ops runtime (server/ops/),
-                              #   the database (server/db/), rate limits, API helpers, media handlers
+                              #   the database (server/db/), the email brand (server/email/), rate limits,
+                              #   API helpers, media handlers
 /drizzle                      # SQL migrations from drizzle-kit (bun run db:migrate applies them)
 /shared                       # Code shared between client & server (e.g. media path constants)
 /scripts                      # Generator CLI, registry codegen, docs and bundle checks
@@ -355,7 +360,7 @@ implementation details such as
 
 ### Publishing packages
 
-Every workspace package (`ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`) has the same tasks:
+Every workspace package (`ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email`) has the same tasks:
 
 ```bash
 bun run pkg ui typecheck

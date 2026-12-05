@@ -1,9 +1,15 @@
 /**
- * Guards the Cognito email templates in scripts/cognito-email/ against the rules
- * Cognito enforces at update time, so an agent editing the HTML finds out here rather
- * than from a rejected update-user-pool call.
+ * @jest-environment node
+ *
+ * Guards the Cognito emails `bun run auth:emails` stores on a user pool against
+ * the rules Cognito enforces at update time, so a change to `@mrmeg/email` or the
+ * starter's brand (`server/email/brand.ts`) fails here rather than in a rejected
+ * update-user-pool call. The hand-written path (`--templates-dir`) is checked
+ * against a set written to a temporary folder.
  */
 
+import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import {
   buildUserPoolUpdate,
@@ -13,22 +19,40 @@ import {
   parseArgs,
   readEnvFile,
   regionFromPoolId,
-  renderEmailTemplates,
+  renderBrandTemplates,
+  renderTemplatesDir,
   USERNAME_PLACEHOLDER,
   validateRendered,
+  type RenderedEmailTemplates,
 } from "../apply-cognito-email-templates";
 
-const templatesDir = path.resolve(__dirname, "../cognito-email");
+/** No `.env`: the brand falls back to https://example.com, as on a fresh clone. */
+const NO_ENV = {};
 
-describe("renderEmailTemplates", () => {
-  const rendered = renderEmailTemplates("Acme Camera", templatesDir);
+/** Visible text only, as a mail client shows it: no head, tags or comments, entities decoded. */
+function visibleText(html: string): string {
+  return html
+    .replace(/^[\s\S]*?<body[^>]*>/, "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&zwnj;|&nbsp;/g, " ")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ");
+}
 
-  it("substitutes the app name everywhere and leaves no placeholder behind", () => {
+describe("renderBrandTemplates", () => {
+  const rendered = renderBrandTemplates({ appName: "Acme Camera", env: NO_ENV });
+
+  it("renders with the app name and leaves no placeholder behind", () => {
     expect(rendered.verification.subject).toBe("Your Acme Camera verification code");
     expect(rendered.invite.subject).toBe("Your Acme Camera account");
     expect(rendered.verification.html).toContain("Acme Camera");
-    expect(rendered.verification.html).not.toContain("{{APP_NAME}}");
-    expect(rendered.invite.html).not.toContain("{{APP_NAME}}");
+    expect(rendered.verification.html).not.toContain("{{");
+    expect(rendered.invite.html).not.toContain("{{");
   });
 
   it("keeps Cognito's own placeholders intact", () => {
@@ -45,21 +69,41 @@ describe("renderEmailTemplates", () => {
   });
 
   it("HTML-escapes the app name", () => {
-    const escaped = renderEmailTemplates("Tom & \"Jerry\" <Co>", templatesDir);
-    expect(escaped.verification.html).toContain("Tom &amp; &quot;Jerry&quot; &lt;Co&gt;");
-    expect(escaped.verification.html).not.toContain("<Co>");
+    const escaped = renderBrandTemplates({ appName: 'Tom & "Jerry"', env: NO_ENV });
+    expect(escaped.verification.html).toContain("Tom &amp; &quot;Jerry&quot;");
+    expect(escaped.verification.subject).toBe('Your Tom & "Jerry" verification code');
+  });
+
+  it("refuses a name Cognito would refuse in a subject", () => {
+    expect(() => renderBrandTemplates({ appName: "Tom <Co>", env: NO_ENV })).toThrow(/subject must be plain text/);
   });
 
   it("rejects an empty app name", () => {
-    expect(() => renderEmailTemplates("   ", templatesDir)).toThrow(/App name is empty/);
+    expect(() => renderBrandTemplates({ appName: "   ", env: NO_ENV })).toThrow(/App name is empty/);
+  });
+
+  it("takes the name, origin and footer from the environment", () => {
+    const fromEnv = renderBrandTemplates({
+      env: {
+        EXPO_PUBLIC_APP_NAME: "Birch",
+        EXPO_PUBLIC_APP_URL: "https://birch.example.com/",
+        SUPPORT_EMAIL: "help@birch.example.com",
+        EMAIL_LEGAL_NAME: "Birch Labs",
+      },
+    });
+    expect(fromEnv.brandName).toBe("Birch");
+    expect(fromEnv.verification.html).toContain('src="https://birch.example.com/email/logo.png"');
+    expect(fromEnv.invite.html).toContain('href="https://birch.example.com"');
+    expect(visibleText(fromEnv.verification.html)).toContain("Birch Labs");
+    expect(fromEnv.verification.html).toContain("help@birch.example.com");
+  });
+
+  it("refuses an origin no reader can open", () => {
+    expect(() => renderBrandTemplates({ env: { EXPO_PUBLIC_APP_URL: "http://localhost:8081" } })).toThrow(/points at localhost/);
   });
 
   it("keeps the verification code detectable by mail clients", () => {
-    // Visible text only: drop the <style> block and every tag, collapse whitespace.
-    const visible = rendered.verification.html
-      .replace(/<style[\s\S]*?<\/style>/g, "")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ");
+    const visible = visibleText(rendered.verification.html);
     // "verification code is" immediately precedes the code, in the body copy as
     // well as the preheader, which is what iOS Mail keys its AutoFill / Copy Code on.
     expect(visible).toMatch(/verification code is:? \{####\}/);
@@ -72,17 +116,38 @@ describe("renderEmailTemplates", () => {
 
   it("keeps both templates on the same card shell and dark-mode layer", () => {
     const shell = (html: string) => ({
-      page: /background-color:#fafafa/.test(html),
-      card: /max-width:440px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:14px/.test(html),
-      dark: /@media \(prefers-color-scheme: dark\)/.test(html) && /\.card \{ background-color: #18181b !important/.test(html),
+      page: /class="em-bg" width="100%" style="background-color:#FAFAFA;"/.test(html),
+      card: /class="em-card em-pad" style="padding:32px;background-color:#FFFFFF;border:1px solid #E5E5E5;border-radius:14px;"/.test(html),
+      dark: /@media \(prefers-color-scheme: dark\)/.test(html) && /\.em-card\{background-color:#171717!important/.test(html),
     });
     expect(shell(rendered.verification.html)).toEqual({ page: true, card: true, dark: true });
     expect(shell(rendered.invite.html)).toEqual({ page: true, card: true, dark: true });
   });
 });
 
+describe("renderTemplatesDir", () => {
+  let dir: string;
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "cognito-templates-"));
+    fs.writeFileSync(path.join(dir, "verification-code.html"), "<p>Your {{APP_NAME}} verification code is {####}</p>");
+    fs.writeFileSync(path.join(dir, "verification-code.subject.txt"), "Your {{APP_NAME}} verification code\n");
+    fs.writeFileSync(path.join(dir, "invite.html"), "<p>{{APP_NAME}}: {username} / {####}</p>");
+    fs.writeFileSync(path.join(dir, "invite.subject.txt"), "Your {{APP_NAME}} account\n");
+  });
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it("replaces {{APP_NAME}} in hand-written files, escaped in the HTML", () => {
+    expect(renderTemplatesDir("Acme", dir).verification.subject).toBe("Your Acme verification code");
+    expect(renderTemplatesDir('Tom & "Jerry"', dir).invite.html).toBe("<p>Tom &amp; &quot;Jerry&quot;: {username} / {####}</p>");
+  });
+
+  it("rejects an empty app name", () => {
+    expect(() => renderTemplatesDir("   ", dir)).toThrow(/App name is empty/);
+  });
+});
+
 describe("validateRendered", () => {
-  const good = renderEmailTemplates("Acme", templatesDir);
+  const good = renderBrandTemplates({ appName: "Acme", env: NO_ENV });
 
   it("names every broken rule", () => {
     expect(() =>
@@ -104,7 +169,6 @@ describe("validateRendered", () => {
 });
 
 describe("buildUserPoolUpdate", () => {
-  const rendered = renderEmailTemplates("Acme", templatesDir);
   const pool = {
     Id: "us-east-1_abc",
     Name: "acme",
@@ -124,7 +188,7 @@ describe("buildUserPoolUpdate", () => {
     Arn: "arn:aws:cognito-idp:us-east-1:1:userpool/us-east-1_abc",
   };
 
-  const update = buildUserPoolUpdate(pool, rendered);
+  const update = buildUserPoolUpdate(pool, renderBrandTemplates({ appName: "Acme", env: NO_ENV }));
 
   it("carries every updatable field through unchanged", () => {
     expect(update.UserPoolId).toBe("us-east-1_abc");

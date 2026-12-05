@@ -129,11 +129,12 @@ POOL_ID="$(aws cognito-idp create-user-pool \
 echo "    $POOL_ID"
 
 # ---------------------------------------------------------------------------
-# 1b. Branded code emails — scripts/cognito-email/*.html rendered with APP_NAME
+# 1b. Branded code emails — @mrmeg/email's Cognito templates, rendered with the
+#     starter's brand (server/email/brand.ts) and APP_NAME
 #
-# Needs the repo checkout and Node; when this script is pasted into CloudShell
+# Needs the repo checkout and Bun; when this script is pasted into CloudShell
 # instead, run `bun run auth:emails --pool <id> --app-name "<name>"` from the
-# repo afterwards. See scripts/cognito-email/README.md.
+# repo afterwards. See packages/email/README.md (Cognito).
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -f "$SCRIPT_DIR/apply-cognito-email-templates.ts" ] && command -v bun >/dev/null 2>&1; then

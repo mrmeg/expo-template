@@ -1,0 +1,17 @@
+{
+  "//": "The main entry, checked with no Node, Bun, Jest, React Native or DOM types in scope, so it runs unchanged in Node, Bun, Convex, Cloudflare Workers and Lambda: Buffer, process, require, URL, TextEncoder or node: imports fail here. Only the CLI (src/cli.ts) may use Node.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "lib": ["ES2022"]
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "src/cli.ts",
+    "src/__tests__/**"
+  ]
+}

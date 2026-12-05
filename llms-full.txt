@@ -29,10 +29,11 @@ Sections, in order:
 7. @mrmeg/expo-purchases Usage — import paths, RevenueCat client and provider setup, entitlement resolution, gating, pure webhook and ledger helpers, identifier contract
 8. @mrmeg/expo-analytics Usage — import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API
 9. @mrmeg/ops Usage — import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs
-10. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
-11. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out
-12. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
-13. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
+10. @mrmeg/email Usage — imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms
+11. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
+12. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out
+13. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
+14. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
 
 ---
 
@@ -58,6 +59,7 @@ Source of truth before editing another project:
 | Media package setup, processing, server handlers | `packages/media/README.md` |
 | Purchases package: RevenueCat client, entitlement store, gating, webhook helpers | `packages/purchases/README.md` |
 | Analytics package: trackers, ingest server, Postgres tables, metrics, dashboard | `packages/analytics/README.md` |
+| Email package: brand, blocks, default templates, Cognito templates, SES input | `packages/email/README.md` |
 | Server output, API routes, data loaders, middleware | `docs/server-guide.md` |
 | Bundle budget and analysis workflow | `docs/bundle-analysis.md` |
 | Sentry runtime and native upload setup | `docs/error-tracking.md` |
@@ -93,12 +95,17 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   each, and the transactional runtime that serves them to every caller (app,
   web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
   an outbox. Not used by the template app yet.
+- `@mrmeg/email` from `packages/email`: branded HTML and plain-text email from
+  one brand object (blocks, thirteen default templates, Cognito templates, SES
+  v2 input); sends nothing. The template uses it for its Cognito emails
+  (`bun run auth:emails`), with the brand in `server/email/brand.ts`.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
 `packages/media`; reusable purchases and entitlement code in `packages/purchases`;
 reusable analytics tracking, tables and metrics in `packages/analytics`;
-reusable operation definitions and their runtime in `packages/ops`.
+reusable operation definitions and their runtime in `packages/ops`; reusable
+email rendering in `packages/email`.
 
 ## LLM Use Rules
 
@@ -539,7 +546,8 @@ dot — the same dot that precedes `@mrmeg/expo-ui` in the web
 rail. It reads at 29 px (one ring, one dot) and needs no text.
 
 Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
-`app.config.ts` uses with `rsvg-convert` (`brew install librsvg`), byte-stable:
+`app.config.ts` uses, and the email logos, with `rsvg-convert`
+(`brew install librsvg`), byte-stable:
 
 | Master | Raster | Slot |
 |---|---|---|
@@ -550,6 +558,7 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `adaptive-monochrome.svg` | `adaptive-icon-monochrome.png` | Android themed icon |
 | `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#09090B` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`; dark is one step off the dark `background`) |
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
+| `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
 The showcase's sample avatar and the auth screen's logo `require` `icon.png`,
 so they follow the mark automatically. `__tests__/brandAssets.test.ts` pins the
@@ -590,6 +599,14 @@ live under it, linked from a Tools group on `/looks`: the Themed Showcase
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
 6. Wordmark: `client/features/navigation/WebNavShell.tsx` (`Wordmark`).
+7. Email: the brand in `server/email/brand.ts` reads `.env`, so set
+   `EXPO_PUBLIC_APP_URL` (the public https origin that serves
+   `public/email/logo.png`), `SES_FROM_EMAIL`, `SUPPORT_EMAIL`,
+   `EMAIL_REPLY_TO`, `EMAIL_LEGAL_NAME` and `EMAIL_POSTAL_ADDRESS`. The email
+   logo comes from the mark: `bun run brand:assets` writes it with the other
+   rasters. Check every template with `bun run email:preview`, then store the
+   Cognito emails with `bun run auth:emails`. The colours follow the kit's
+   defaults; pass `colors` in `server/email/brand.ts` when the palette changes.
 
 ---
 
@@ -3745,6 +3762,73 @@ the package ships no database driver.
 - **A released definition only changes by addition:** a new optional input
   field, output field, error code or surface. Anything else is a new operation
   name (`events.updateV2`); `ops-snapshot check` fails otherwise.
+
+---
+
+<!-- Source: packages/email/LLM_USAGE.md -->
+<!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/email/LLM_USAGE.md -->
+
+# LLM Usage: @mrmeg/email
+
+## Imports
+
+Everything is on the root entry, `@mrmeg/email`:
+
+| Group | Names |
+|---|---|
+| Brand | `defineEmailBrand`, `DEFAULT_EMAIL_COLORS`, `contrastRatio`, `CALLOUT_TONES`; types `EmailBrand`, `EmailBrandInput`, `EmailColors` |
+| Blocks | `heading`, `paragraph`, `list`, `divider`, `finePrint`, `callout`, `button`, `code`, `details`, `quote`, `image`, `signature`, `trustedHtml`; inline `bold`, `link` |
+| Render | `renderEmail`, `footerCopy`, `MAX_SUBJECT_LENGTH`, `MAX_HTML_BYTES`; types `RenderEmailInput`, `RenderedEmail`, `EmailUnsubscribe` |
+| Templates | `verificationCode`, `magicLink`, `passwordReset`, `invite`, `welcome`, `receipt`, `subscriptionNotice`, `accountDeletion`, `notification`, `contactFormRelay`, `contactFormReceipt`, `opsAlert`, `letter`; each with `*Copy` (its words) and `*Sample` (preview data) |
+| Cognito | `cognitoTemplates`, `assertCognitoTemplates`, `COGNITO_CODE_PLACEHOLDER` (`{####}`), `COGNITO_USERNAME_PLACEHOLDER` (`{username}`) |
+| Sending | `toSesV2Input` |
+| Sample | `sampleBrand` (Acme) |
+| Bin | `mrmeg-email preview\|cognito [--brand <module>] --out <dir>` |
+
+No dependencies, no peers. The root entry uses no Node built-in, no DOM and no
+React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
+
+## Setup
+
+1. One module defines the brand, and every email imports it:
+   `export const emailBrand = defineEmailBrand({ name, url, logo?, from, replyTo?, support?, legalName?, address? })`.
+   `url` is the public https origin; the logo is an https PNG served at twice
+   its display size.
+2. Render: a default template (`receipt(emailBrand, data)`) or
+   `renderEmail({ brand, mode, kind, subject, preheader, blocks, footerNote? })`.
+3. Send what comes back: `toSesV2Input(email, { to })` for SES v2
+   (`new SendEmailCommand(input)`, or the JSON body of a signed `fetch`); other
+   transports take `subject`, `html`, `text`, `from`, `replyTo`, `headers`.
+4. Look at `mrmeg-email preview --brand <module> --out <dir>` at phone and
+   desktop width, light and dark, before shipping a brand change.
+
+## Rules
+
+- Never hand-write email HTML or build it with template strings: use the
+  blocks, so every string is escaped once and the layout holds in Outlook and
+  Gmail. `trustedHtml(html, text)` is the one escape hatch; keep it rare.
+- Never build a link from a URL that can fall back to `localhost`: links,
+  buttons and images must be absolute `https` on a public host or the render
+  throws. `allowInsecureUrls: true` is for local development only.
+- Bulk mail (`kind: "bulk"`, a newsletter or digest) needs
+  `unsubscribe: { url }` (a POST-able one-click endpoint) and `brand.address`;
+  the render throws without them and adds the List-Unsubscribe headers with them.
+- One action per email: at most one `button`. Say what happens if the reader
+  does nothing. Sentence case, no exclamation marks, no "click here", no
+  "Success"/"Error" as a message. Subjects name the product and the thing.
+- A code email (`verificationCode`, Cognito) keeps the code the only run of
+  digits and "verification code is" right before it: no "expires in 10
+  minutes", no numbers in the copy.
+- Change words with `options.copy` (per field, `{placeholders}` filled) and
+  translate with `copy`, `footerCopy` and `lang`; an unknown field or an
+  unfilled `{placeholder}` throws.
+- Contact forms: relay the visitor's message to the owner with
+  `contactFormRelay` (Reply-To is the visitor) and acknowledge with
+  `contactFormReceipt`, which takes no data. Never mail a visitor a copy of
+  what they typed: that makes the form an open relay.
+- Amounts and dates are preformatted strings in the reader's locale.
+- The package sends nothing and keeps no log: retries, suppression and storage
+  belong to the app's transport.
 
 ---
 

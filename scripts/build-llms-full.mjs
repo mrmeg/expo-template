@@ -69,6 +69,12 @@ const sources = [
       "import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs",
   },
   {
+    path: "packages/email/LLM_USAGE.md",
+    title: "@mrmeg/email Usage",
+    summary:
+      "imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms",
+  },
+  {
     path: "packages/lint/README.md",
     title: "@mrmeg/eslint-plugin-expo-ui",
     summary:

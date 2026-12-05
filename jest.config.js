@@ -67,6 +67,7 @@ module.exports = {
     "packages/purchases/src/**/*.{ts,tsx}",
     "packages/analytics/src/**/*.{ts,tsx}",
     "packages/ops/src/**/*.{ts,tsx}",
+    "packages/email/src/**/*.ts",
     "!client/**/*.d.ts",
     "!client/**/index.ts",
     "!app/api/**/index.ts",
@@ -83,6 +84,9 @@ module.exports = {
     // Only the barrels: ops' other index files (client/, http/, mcp/, …) are the implementations.
     "!packages/ops/src/index.ts",
     "!packages/ops/src/server/index.ts",
+    // Only the barrels.
+    "!packages/email/src/index.ts",
+    "!packages/email/src/templates/index.ts",
     "!**/__tests__/**",
     "!**/node_modules/**",
     "!**/dist/**",

@@ -1,14 +1,19 @@
 #!/usr/bin/env bun
 /**
- * Render the Cognito email templates in `scripts/cognito-email/` for this app and
- * store them on a user pool.
+ * Render this app's Cognito emails and store them on a user pool.
  *
  * Usage:
  *   bun run auth:emails [--dry-run] [--pool <userPoolId>] [--app-name "<name>"]
  *                       [--region <region>] [--templates-dir <dir>]
  *
- * Defaults come from `.env`: `EXPO_PUBLIC_USER_POOL_ID` and `EXPO_PUBLIC_APP_NAME`.
- * The region is derived from the pool id (`us-east-1_…`) unless given.
+ * By default the two templates (every code email, and the admin invite) come from
+ * `cognitoTemplates()` in `@mrmeg/email`, rendered with the starter's brand
+ * (`server/email/brand.ts`, read from `.env`); `--app-name` replaces the brand's
+ * name. `--templates-dir` reads hand-written `verification-code.html`,
+ * `verification-code.subject.txt`, `invite.html` and `invite.subject.txt`
+ * instead, with `{{APP_NAME}}` replaced (`mrmeg-email cognito --out <dir>` writes
+ * a starting set). The pool defaults to `EXPO_PUBLIC_USER_POOL_ID`; the region is
+ * derived from the pool id (`us-east-1_…`) unless given.
  *
  * Why the update is built the way it is: `update-user-pool` replaces every field it is
  * not given with the default, so this script describes the pool first and sends every
@@ -20,6 +25,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
+
+import { ensureSourceCondition } from "./lib/sourceCondition";
 
 export const CODE_PLACEHOLDER = "{####}";
 export const USERNAME_PLACEHOLDER = "{username}";
@@ -80,7 +87,8 @@ export function validateRendered(rendered: RenderedEmailTemplates): void {
   if (problems.length > 0) throw new Error(problems.join("\n"));
 }
 
-export function renderEmailTemplates(appName: string, templatesDir: string): RenderedEmailTemplates {
+/** Hand-written templates from `dir`, with `{{APP_NAME}}` replaced (HTML-escaped). */
+export function renderTemplatesDir(appName: string, templatesDir: string): RenderedEmailTemplates {
   const name = appName.trim();
   if (!name) throw new Error("App name is empty; pass --app-name or set EXPO_PUBLIC_APP_NAME in .env");
   const verification = readTemplate(templatesDir, "verification-code");
@@ -91,6 +99,27 @@ export function renderEmailTemplates(appName: string, templatesDir: string): Ren
   };
   validateRendered(rendered);
   return rendered;
+}
+
+/**
+ * The package's templates for the starter's brand, read from `env`; `appName`
+ * replaces the brand's name.
+ */
+export function renderBrandTemplates(
+  options: { appName?: string; env?: Record<string, string | undefined> } = {},
+): RenderedEmailTemplates & { brandName: string; brandUrl: string } {
+  if (options.appName !== undefined && options.appName.trim() === "") {
+    throw new Error("App name is empty; pass --app-name or set EXPO_PUBLIC_APP_NAME in .env");
+  }
+  // Loaded on use, not at the top: in this repo `@mrmeg/email` resolves to `src`
+  // only under the `@mrmeg/source` condition, which `main` turns on first.
+  const { cognitoTemplates, defineEmailBrand } = require("@mrmeg/email") as typeof import("@mrmeg/email");
+  const { emailBrandInput } = require("../server/email/brand") as typeof import("../server/email/brand");
+  const input = emailBrandInput(options.env ?? process.env);
+  const brand = defineEmailBrand(options.appName === undefined ? input : { ...input, name: options.appName.trim() });
+  const templates = cognitoTemplates(brand);
+  validateRendered(templates);
+  return { ...templates, brandName: brand.name, brandUrl: brand.url };
 }
 
 /**
@@ -220,18 +249,28 @@ function aws(args: string[]): string {
   return execFileSync("aws", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
+  // The default path renders with @mrmeg/email, read from src in this repo.
+  if (options.templatesDir === undefined) ensureSourceCondition();
+
   const repoRoot = path.resolve(__dirname, "..");
-  const env = readEnvFile(path.join(repoRoot, ".env"));
+  // `.env` under whatever the shell already set, as Bun loads it from the repo root.
+  const env: Record<string, string | undefined> = { ...readEnvFile(path.join(repoRoot, ".env")), ...process.env };
 
   const poolId = options.pool ?? env.EXPO_PUBLIC_USER_POOL_ID ?? "";
-  const appName = options.appName ?? env.EXPO_PUBLIC_APP_NAME ?? "";
-  const templatesDir = options.templatesDir ?? path.join(__dirname, "cognito-email");
-  const region = options.region ?? process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? regionFromPoolId(poolId);
+  const region = options.region ?? env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? regionFromPoolId(poolId);
 
-  const rendered = renderEmailTemplates(appName, templatesDir);
-  console.log(`Templates render for "${appName.trim()}":`);
+  let rendered: RenderedEmailTemplates;
+  if (options.templatesDir !== undefined) {
+    const appName = options.appName ?? env.EXPO_PUBLIC_APP_NAME ?? "";
+    rendered = renderTemplatesDir(appName, options.templatesDir);
+    console.log(`Templates render for "${appName.trim()}" from ${options.templatesDir}:`);
+  } else {
+    const branded = renderBrandTemplates({ appName: options.appName, env });
+    rendered = branded;
+    console.log(`Templates render for "${branded.brandName}" from @mrmeg/email (brand: server/email/brand.ts, ${branded.brandUrl}):`);
+  }
   console.log(`  verification subject: ${rendered.verification.subject} (${rendered.verification.html.length} chars)`);
   console.log(`  invite subject:       ${rendered.invite.subject} (${rendered.invite.html.length} chars)`);
 
@@ -274,10 +313,8 @@ function main(): void {
 }
 
 if (require.main === module) {
-  try {
-    main();
-  } catch (error) {
+  main().catch((error) => {
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
-  }
+  });
 }
