@@ -1,7 +1,8 @@
 /**
  * The UI forbidden-imports scan (`scripts/check-ui-forbidden-imports.mjs`)
  * against throwaway package roots: Reanimated passes in a `.native.` file in
- * `src` or `dist` and fails anywhere else, and the worklets runtime fails
+ * `src` or `dist` and in the Jest setup (`jest-setup.cjs` at the top of `src`
+ * or `dist`), and fails anywhere else, and the worklets runtime fails
  * everywhere, `.native.` files included.
  */
 import { execFileSync } from "child_process";
@@ -52,8 +53,19 @@ describe("check-ui-forbidden-imports.mjs", () => {
     expect(result.status).toBe(0);
   });
 
+  it("passes Reanimated in the Jest setup, in src and dist", () => {
+    const result = scan({
+      "src/jest-setup.cjs": `jest.mock("${REANIMATED}", () => ({}));\n`,
+      "dist/jest-setup.cjs": `jest.mock("${REANIMATED}", () => ({}));\n`,
+    });
+
+    expect(result.output).toContain("UI forbidden import scan passed");
+    expect(result.status).toBe(0);
+  });
+
   it.each([
     ["a shared src file", "src/lib/MotionView.tsx"],
+    ["a Jest setup file anywhere else", "src/lib/jest-setup.cjs"],
     ["a web src file", "src/hooks/useCollapse.web.ts"],
     ["a shared dist file", "dist/hooks/useCollapse.js"],
     ["a shared declaration", "dist/lib/MotionView.d.ts"],
@@ -62,7 +74,7 @@ describe("check-ui-forbidden-imports.mjs", () => {
     const result = scan({ [path]: importOf(REANIMATED) });
 
     expect(result.status).toBe(1);
-    expect(result.output).toContain(`${path} contains ${REANIMATED} (allowed only in \`.native.\` files)`);
+    expect(result.output).toContain(`${path} contains ${REANIMATED} (allowed only in \`.native.\` files and the Jest setup)`);
   });
 
   it("fails the worklets runtime even in a `.native.` file", () => {

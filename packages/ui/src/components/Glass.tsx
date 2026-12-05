@@ -8,6 +8,7 @@ import {
   GlassBlurLayer,
   LiquidGlassLayer,
   glassPlatform,
+  isBlurAvailable,
   isLiquidGlassSupported,
   useReduceTransparency,
   type GlassViewRef,
@@ -134,8 +135,11 @@ export interface GlassProps extends ViewProps {
  * iOS 26 controls (`variant="control"`) are Liquid Glass instead.
  *
  * Blur: web `backdrop-filter`; iOS `expo-blur`; Android 12+ `expo-blur`
- * blurring the `GlassBackdrop` of the enclosing `GlassScene`. Needs
- * `npx expo install expo-blur expo-glass-effect` on native.
+ * blurring the `GlassBackdrop` of the enclosing `GlassScene`. Both packages
+ * are optional peers, loaded when a `Glass` first draws: without `expo-blur`
+ * it draws its solid fill, without `expo-glass-effect` a control is the
+ * regular material. `npx expo install expo-blur expo-glass-effect` to blur on
+ * native.
  */
 export function Glass({
   children,
@@ -160,7 +164,8 @@ export function Glass({
     os: glassPlatform.os,
     apiLevel: glassPlatform.apiLevel,
     variant,
-    blur,
+    // No `expo-blur` on native: the solid fill, as with `blur={false}`.
+    blur: blur && isBlurAvailable(),
     reduceTransparency,
     liquidGlass: isLiquidGlassSupported(),
     hasBlurTarget: target !== null && !insideBackdrop,

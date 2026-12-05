@@ -6,12 +6,15 @@ import { getWebHitInsets, WebHitTarget } from "../lib/webHitTarget";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
 import { useTheme } from "../hooks/useTheme";
+import { useShape } from "../hooks/useShape";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useScalePress } from "../hooks/useScalePress";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import * as ToggleGroupPrimitive from "@rn-primitives/toggle-group";
 import * as React from "react";
 import { Animated, Platform, StyleSheet } from "react-native";
+import { defaultShapeRadius } from "../state/themeStore";
+import { StyledText } from "./StyledText";
 
 const DEFAULT_HIT_SLOP = 8;
 
@@ -40,7 +43,7 @@ const TOGGLE_GROUP_SIZES = {
   },
 };
 
-type ToggleGroupVariant = "default" | "outline";
+type ToggleGroupVariant = "default" | "outline" | "chip";
 type ToggleGroupSize = "sm" | "default" | "lg";
 
 // Context to share variant/size with items
@@ -66,6 +69,9 @@ type ToggleGroupProps = ToggleGroupPrimitive.RootProps & {
    * Visual style variant
    * - default: transparent background with subtle border
    * - outline: primary border with grouped appearance
+   * - chip: separate filter chips in a row that wraps onto more lines, each
+   *   rounded with the look's control radius (the `button` shape slot), the
+   *   selected ones filled with `primary`
    */
   variant?: ToggleGroupVariant;
   /**
@@ -98,6 +104,14 @@ type ToggleGroupProps = ToggleGroupPrimitive.RootProps & {
  * <ToggleGroup type="multiple" value={formats} onValueChange={setFormats}>
  *   <ToggleGroupItem value="bold">Bold</ToggleGroupItem>
  *   <ToggleGroupItem value="italic">Italic</ToggleGroupItem>
+ * </ToggleGroup>
+ * ```
+ *
+ * Usage (Filter chips, with counts):
+ * ```tsx
+ * <ToggleGroup type="single" variant="chip" value={filter} onValueChange={setFilter}>
+ *   <ToggleGroupItem value="waiting" count={3}><StyledText>Waiting</StyledText></ToggleGroupItem>
+ *   <ToggleGroupItem value="ready" count={12}><StyledText>Ready</StyledText></ToggleGroupItem>
  * </ToggleGroup>
  * ```
  */
@@ -158,16 +172,22 @@ function ToggleGroup({
       {...props}
       {...webRoles}
       onValueChange={handleValueChange}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        borderRadius: spacing.radiusMd,
-        // No shadow on Android - causes text background artifact
-        ...(variant === "outline" && Platform.OS === "ios" && getShadowStyle("subtle")),
-        ...(Platform.OS === "web" && {
-          width: "fit-content" as any,
-        }),
-      }}
+      style={
+        variant === "chip"
+          ? // Separate chips that wrap onto more lines: the row takes the
+            // width it is given (no `fit-content` on web, or nothing wraps).
+            styles.chipRow
+          : {
+            flexDirection: "row",
+            alignItems: "center",
+            borderRadius: spacing.radiusMd,
+            // No shadow on Android - causes text background artifact
+            ...(variant === "outline" && Platform.OS === "ios" && getShadowStyle("subtle")),
+            ...(Platform.OS === "web" && {
+              width: "fit-content" as any,
+            }),
+          }
+      }
     >
       <ToggleGroupContext.Provider value={contextValue}>
         {enhancedChildren}
@@ -177,6 +197,11 @@ function ToggleGroup({
 }
 
 type ToggleGroupItemProps = ToggleGroupPrimitive.ItemProps & {
+  /**
+   * A count after the label, such as how many results a filter has. `0` is
+   * shown; leave it unset for none. It reads as part of the item's name.
+   */
+  count?: number;
   /**
    * Automatically set by ToggleGroup parent - don't set manually
    */
@@ -195,6 +220,7 @@ type ToggleGroupItemProps = ToggleGroupPrimitive.ItemProps & {
 function ToggleGroupItem({
   isFirst = false,
   isLast = false,
+  count,
   children,
   ...props
 }: ToggleGroupItemProps) {
@@ -206,6 +232,10 @@ function ToggleGroupItem({
     Platform.OS === "web" ? { role: groupType === "single" ? ("radio" as const) : ("button" as const) } : undefined;
   const sizeConfig = TOGGLE_GROUP_SIZES[context.size];
   const focusRingStyle = getFocusRingStyle();
+  const isChip = context.variant === "chip";
+  // Chips take the look's control radius (the `button` slot), so they match
+  // buttons and fields in every look.
+  const chipRadius = useShape("button")?.borderRadius ?? (defaultShapeRadius.button as number);
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!props.disabled,
     scaleTo: interaction.pressedScale,
@@ -220,7 +250,7 @@ function ToggleGroupItem({
 
   // Determine the actual background color for this item
   const itemBgColor = (() => {
-    if (context.variant === "outline" && isSelected) return theme.colors.primary;
+    if ((context.variant === "outline" || isChip) && isSelected) return theme.colors.primary;
     if (context.variant === "default" && isSelected) return theme.colors.background;
     return theme.colors.background;
   })();
@@ -229,6 +259,18 @@ function ToggleGroupItem({
   const textColor = isSelected
     ? getContrastingColor(itemBgColor, theme.colors.foreground, theme.colors.background)
     : theme.colors.foreground;
+
+  // The count reads the item's text color (TextColorContext), in tabular
+  // figures so a changing number does not shift the label.
+  const countLabel =
+    count === undefined ? null : (
+      <StyledText
+        testID="toggle-group-item-count"
+        style={[styles.count, { fontSize: sizeConfig.fontSize }]}
+      >
+        {String(count)}
+      </StyledText>
+    );
 
   // Web pointer target, as in Toggle: 44pt tall through a transparent child
   // inside the drawn box; native keeps DEFAULT_HIT_SLOP.
@@ -264,12 +306,12 @@ function ToggleGroupItem({
               backgroundColor: withAlpha(theme.colors.primary, 0.1),
               borderColor: theme.colors.primary,
             }),
-            // Outline variant styles
-            ...(context.variant === "outline" && !isSelected && {
+            // Outline and chip variant styles
+            ...((context.variant === "outline" || isChip) && !isSelected && {
               backgroundColor: "transparent",
               borderColor: theme.colors.border,
             }),
-            ...(context.variant === "outline" && isSelected && {
+            ...((context.variant === "outline" || isChip) && isSelected && {
               backgroundColor: theme.colors.primary,
               borderColor: theme.colors.primary,
             }),
@@ -277,20 +319,25 @@ function ToggleGroupItem({
             ...(context.variant === "outline" && !isFirst && {
               borderLeftWidth: 0,
             }),
-            // Border radius handling
-            borderRadius: 0, // Remove all radius by default
-            ...(isFirst && {
-              borderTopLeftRadius: spacing.radiusMd,
-              borderBottomLeftRadius: spacing.radiusMd,
-            }),
-            ...(isLast && {
-              borderTopRightRadius: spacing.radiusMd,
-              borderBottomRightRadius: spacing.radiusMd,
-            }),
-            // Single item (both first and last)
-            ...(isFirst && isLast && {
-              borderRadius: spacing.radiusMd,
-            }),
+            // Border radius handling: every chip is rounded on its own; the
+            // joined variants round only the ends of the row.
+            ...(isChip
+              ? { borderRadius: chipRadius }
+              : {
+                borderRadius: 0, // Remove all radius by default
+                ...(isFirst && {
+                  borderTopLeftRadius: spacing.radiusMd,
+                  borderBottomLeftRadius: spacing.radiusMd,
+                }),
+                ...(isLast && {
+                  borderTopRightRadius: spacing.radiusMd,
+                  borderBottomRightRadius: spacing.radiusMd,
+                }),
+                // Single item (both first and last)
+                ...(isFirst && isLast && {
+                  borderRadius: spacing.radiusMd,
+                }),
+              }),
             // Disabled state
             opacity: props.disabled ? 0.5 : 1,
             // Web-specific styles
@@ -312,6 +359,7 @@ function ToggleGroupItem({
               <>
                 <TextSelectabilityContext.Provider value={false}>
                   {children(state)}
+                  {countLabel}
                 </TextSelectabilityContext.Provider>
                 {hitTarget}
               </>
@@ -320,6 +368,7 @@ function ToggleGroupItem({
             <>
               <TextSelectabilityContext.Provider value={false}>
                 {children}
+                {countLabel}
               </TextSelectabilityContext.Provider>
               {hitTarget}
             </>
@@ -350,6 +399,15 @@ function ToggleGroupIcon(props: IconProps) {
 }
 
 const styles = /*#__PURE__*/ StyleSheet.create({
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  count: {
+    fontVariant: ["tabular-nums"],
+  },
   item: {
     flexDirection: "row",
     alignItems: "center",

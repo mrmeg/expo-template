@@ -5,7 +5,7 @@ import {
   type FontVariant,
   type ResolvedFontStyle,
 } from "../constants/fonts";
-import { useThemeStore } from "../state/themeStore";
+import { useFontSettings } from "../lib/scopeContexts";
 
 /**
  * Resolve a `{ fontFamily, fontWeight? }` style through the theme store's
@@ -22,10 +22,9 @@ export function useFontStyle(
   options: Pick<FontStyleOptions, "italic"> = {},
 ): ResolvedFontStyle {
   // Subscribed, not read via getState(), so a `setFonts` call after mount
-  // re-renders instead of leaving stale families on screen.
-  const fontOverrides = useThemeStore((s) => s.fontOverrides);
-  const serifPreset = useThemeStore((s) => s.serifPreset);
-  const sansPreset = useThemeStore((s) => s.sansPreset);
+  // re-renders instead of leaving stale families on screen. Inside a
+  // `LookScope`, the scoped look's fonts.
+  const { fontOverrides, serifPreset, sansPreset } = useFontSettings();
   return resolveFontStyle(fontOverrides, variant, weight, {
     italic: options.italic,
     serifPreset,

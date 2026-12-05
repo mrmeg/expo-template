@@ -83,6 +83,11 @@ installs and bundles none of them. `AudioPlayer` also draws artwork with
 `Image`, so it needs `expo-image` as well as `expo-audio`. `expo-audio` adds
 native code: rebuild your dev client after installing it.
 
+`Glass` (`@mrmeg/expo-ui/components/Glass`) blurs with two more optional peers,
+`expo-blur` and `expo-glass-effect` (Liquid Glass on iOS 26). Without them
+every import still works, and `Glass` draws its translucent `solid` fill, as it
+does with Reduce Transparency on. The packages load only when a `Glass` draws.
+
 `@rn-primitives/*` are package dependencies, not peers, and the Allo font files
 ship inside the package (see [Bundled fonts](#bundled-fonts)). No font package
 is a dependency: `@expo-google-fonts/inter` and `@expo-google-fonts/geist` are
@@ -112,7 +117,8 @@ import { Button, colors, notify, UIProvider, useTheme } from "@mrmeg/expo-ui";
 
 Importable paths: root, `components`, `components/*`, `constants`,
 `constants/*`, `hooks`, `hooks/*`, `state`, `state/*`, `lib`,
-`fonts/allo-friendly`, `fonts/allo-round`. Never import from
+`fonts/allo-friendly`, `fonts/allo-round`, and `jest-setup` for Jest's
+`setupFiles` only (see [Motion](#motion)). Never import from
 `dist/*` or a source checkout path.
 
 The package declares `sideEffects`: only `state/themeStore` does work at import
@@ -419,43 +425,35 @@ if (!collapse.mounted) return null;
   them; nothing changes on web. They were tested together on Reanimated 4.7.1
   (SDK 58) only: on SDK 56 or 57, first check the names exist in
   `node_modules/react-native-reanimated/src/featureFlags/staticFlags.json`.
-- **Jest.** Suites that import the package reach Reanimated through the native
-  files, and Reanimated 4.7 throws on import under Jest (its native initializer
-  calls `setCSSEventHandler`), its own `react-native-reanimated/mock` included.
-  Stub the module in the Jest setup file. The stub is TypeScript; drop the type
-  parameters in a JavaScript setup file. A plain `View` stands in for
-  `Animated.View`, so CSS transitions never run and `onTransitionEnd` never
-  fires (`usePresence` unmounts on its timer), and shared values settle at once.
+- **Jest.** List the kit's setup file in Jest's `setupFiles`:
 
-  ```ts
-  jest.mock("react-native-reanimated", () => {
-    const { useRef } = require("react") as typeof import("react");
-    return {
-      __esModule: true,
-      default: { View: require("react-native").View },
-      Easing: { bezier: () => (t: number) => t },
-      runOnJS: <T,>(fn: T) => fn,
-      useAnimatedStyle: <T,>(style: () => T) => style(),
-      useSharedValue: <T,>(initial: T) => {
-        const ref = useRef<{ value: T; get: () => T; set: (next: T) => void } | null>(null);
-        if (!ref.current) {
-          const shared = {
-            value: initial,
-            get: () => shared.value,
-            set: (next: T) => {
-              shared.value = next;
-            },
-          };
-          ref.current = shared;
-        }
-        return ref.current;
-      },
-      withTiming: <T,>(target: T, _config?: unknown, done?: (finished: boolean) => void) => {
-        done?.(true);
-        return target;
-      },
-    };
-  });
+  ```js
+  // jest.config.js
+  setupFiles: ["@mrmeg/expo-ui/jest-setup"],
+  ```
+
+  It stubs the three peers the kit loads that fail under Jest:
+  `react-native-reanimated` (4.7 throws on import under Jest, its own
+  `react-native-reanimated/mock` included), the AsyncStorage the theme store
+  persists to, and `react-native-keyboard-controller`. In the Reanimated stub a
+  plain `View` stands in for `Animated.View`, so CSS transitions never run and
+  `onTransitionEnd` never fires (`usePresence` unmounts on its timer), and
+  shared values settle at once. A `jest.mock` of your own for any of the three,
+  in a later setup file or a test, replaces the kit's. Importing the kit
+  calls nothing in Reanimated, so a suite that mocks it another way still loads.
+
+  `dist` is ESM, so the package also goes in the `transformIgnorePatterns`
+  allow-list: add `|@mrmeg/expo-ui` inside your pattern's `(?!(...))` group,
+  or, on the preset's default, copy jest-expo 58's patterns with it appended.
+  With bun's isolated installs the group also needs the store prefix
+  (`node_modules/.bun/...`), as `.pnpm` is there for pnpm.
+
+  ```js
+  transformIgnorePatterns: [
+    "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@mrmeg/expo-ui))",
+    "/node_modules/react-native-reanimated/plugin/",
+    "/node_modules/@react-native/babel-preset/",
+  ],
   ```
 
 ## Theme System
@@ -818,6 +816,34 @@ Refined, Classic, Meridian, Glass, and Editorial across the app and shows each
 one's colors, type, shape, treatments, and snippet. Two tools sit under it: the
 Themed Showcase (`/looks/themed-showcase`) and the Surface Lab
 (`/looks/surface-lab`).
+
+#### A subtree in another look
+
+`LookScope` (from `state`) renders the kit components inside it with one look,
+whatever the app applied with `applyLook`, `setColors`, `setFonts`,
+`setShape` or `setTreatments`. The look is `refinedLook`, the package default,
+unless you pass `look`. Outside the scope the app's look holds. Use it for a
+screen that carries its own theme, such as a storefront in a shop's colors: the
+scope gives the default shapes and type, and a `ThemeColorScope` inside it
+gives the colors.
+
+```tsx
+import { LookScope, ThemeColorScope } from "@mrmeg/expo-ui/state";
+
+<LookScope>
+  <ThemeColorScope colors={shop.colors}>
+    <ShopScreen />
+  </ThemeColorScope>
+</LookScope>
+```
+
+It follows `applyLook`'s rules: a slot the look leaves out is the package
+default, and a look without `serif` keeps the app's serif. The scheme, the
+contrast level and the app's own extension tokens still come from the app. A
+`ThemeColorScope` above the `LookScope` does not reach in. A look's `sans`
+faces must already be loaded, as for `applyLook`. On web the scope's colors are
+literal values rather than `var(--c-*)`, since the CSS variables carry the
+app's look. `useLookScope()` returns the scope's look, or null outside one.
 
 #### Keep the old look
 
@@ -1199,10 +1225,10 @@ before building a new primitive.
 | `Alert` | Cross-platform imperative alerts | Destructive confirms, blocking messages |
 | `AnimatedView` | Entrance and visibility animation | Staggered rows, revealed panels |
 | `Avatar`, `AvatarGroup` | Profile images with initials/icon fallback | Account menu, comment authors, overlapping team stacks |
-| `Badge` | Short status labels | Draft/active state, counts, plan and role tags |
+| `Badge` | Short status labels; `variant="tinted"` with a `tone` (`success`, `warning`, `info`, `destructive`, `neutral`) for a soft fill with text at 4.5:1 or better | Draft/active state, counts, plan and role tags, order status |
 | `BottomSheet` | Mobile-first modal sheets | Action pickers, mobile filters, quick edit forms |
 | `Button` | Commands and CTAs | Submit, save, delete, navigation CTAs; loading state keeps the resting width |
-| `Card` | One item in a collection, or a single tappable object; not a layout box | Feed entries, grid tiles, carousel slides, a tappable summary |
+| `Card` | One item in a collection, or a single tappable object; not a layout box. Takes `testID` and the accessibility props, pressable or not | Feed entries, grid tiles, carousel slides, a tappable summary |
 | `Carousel` | Horizontally snapping slides with pressable dots | Testimonials, onboarding pages, image galleries |
 | `Checkbox` | Boolean selection | Terms consent, checklists, multi-select filters |
 | `Collapsible` | One-off disclosure | Advanced settings, hidden helper text |
@@ -1246,7 +1272,7 @@ before building a new primitive.
 | `TextInput` | Text entry with label, helper/error text, clear button, password reveal, numeric filtering, left/right elements | Email/password, search, multiline notes |
 | `ThemeSelector` | Compact System / Light / Dark switch bound to the theme store (icon-only, or `showLabels`) | The appearance row of a settings screen |
 | `Toggle` | Pressed/unpressed control | Favorite, mute, bold/italic, view mode |
-| `ToggleGroup` | Single or multi toggle groups | Alignment, formatting toolbar, filter chips |
+| `ToggleGroup` | Single or multi toggle groups; `variant="chip"` is a wrapping row of filter chips on the look's button radius, each with an optional `count` | Alignment, formatting toolbar, filter chips |
 | `Tooltip` | Short hover/focus help | Icon button labels, field hints, disabled-action reasons |
 | `Video` | Video sized from its own aspect ratio, with `native`, `custom` (themed, identical on every platform) or no controls, a poster, loading and error states, and web keyboard shortcuts; subpath-only (`components/Video`), needs `expo-video` | Clip players, feed videos, muted loops, lesson and tutorial video |
 

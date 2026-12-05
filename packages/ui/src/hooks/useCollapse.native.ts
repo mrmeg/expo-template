@@ -12,8 +12,16 @@ import type { Collapse, CollapseOptions } from "./useCollapse";
 
 export type { Collapse, CollapseOptions } from "./useCollapse";
 
-/** The curve CSS calls `ease-in-out`, so native and web move alike. */
-const EASE_IN_OUT = Easing.bezier(0.42, 0, 0.58, 1);
+/**
+ * The curve CSS calls `ease-in-out`, so native and web move alike. Built on
+ * first use, not at import: importing the hooks entry must not call into
+ * Reanimated (an app's test may stub it, or set it up later).
+ */
+let easeInOut: ReturnType<typeof Easing.bezier> | undefined;
+function getEaseInOut(): ReturnType<typeof Easing.bezier> {
+  if (easeInOut === undefined) easeInOut = Easing.bezier(0.42, 0, 0.58, 1);
+  return easeInOut;
+}
 
 const CLIP = { overflow: "hidden" } as const;
 const OUT_OF_FLOW = { position: "absolute", top: 0, left: 0, right: 0 } as const;
@@ -73,7 +81,7 @@ export function useCollapse(open: boolean, ms: number, options: CollapseOptions 
       return;
     }
     progress.set(
-      withTiming(open ? 1 : 0, { duration: ms, easing: EASE_IN_OUT }, (finished) => {
+      withTiming(open ? 1 : 0, { duration: ms, easing: getEaseInOut() }, (finished) => {
         "worklet";
         if (finished && !open) runOnJS(finishClose)();
       }),

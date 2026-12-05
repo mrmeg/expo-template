@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { use, useCallback, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Colors, colors, palette, resolveRawColor } from "../constants/colors";
+import {
+  Colors,
+  colors,
+  palette,
+  rawMoreContrastColors,
+  rawThemeColors,
+  resolveRawColor,
+  type ThemeColors,
+} from "../constants/colors";
 import { ImageStyle, TextStyle, ViewStyle, Platform, StyleSheet } from "react-native";
 import { moreContrastColors } from "../constants/contrastThemes";
 import {
@@ -13,6 +21,7 @@ import {
   type ThemeStore,
 } from "../state/themeStore";
 import { useThemeColorScope } from "../state/themeColorScope";
+import { LookScopeContext } from "../lib/scopeContexts";
 import { useInitialScheme } from "../state/initialScheme";
 import { spacing as spacingConstants } from "../constants/spacing";
 
@@ -85,6 +94,16 @@ function startDocumentThemeSync(): void {
   documentThemeSyncStarted = true;
   writeDocumentScheme(useThemeStore.getState());
   useThemeStore.subscribe(writeDocumentScheme);
+}
+
+/** The package's own color tokens; any other key in an override is an app's extension token. */
+const BUILT_IN_COLOR_TOKENS = new Set(Object.keys(rawThemeColors.light));
+
+/** The app's extension tokens (`ThemeColorExtensions`) from a `setColors` override, which a `LookScope` keeps. */
+function extensionTokens(override: Partial<ThemeColors> | undefined): Partial<ThemeColors> | undefined {
+  if (!override) return undefined;
+  const entries = Object.entries(override).filter(([token]) => !BUILT_IN_COLOR_TOKENS.has(token));
+  return entries.length > 0 ? (Object.fromEntries(entries) as Partial<ThemeColors>) : undefined;
 }
 
 /** One shadow layer: offsets and blur in px, `opacity` folded into the color's alpha. */
@@ -287,8 +306,8 @@ export function useTheme(): ExtendedColorScheme & {
     setTheme,
     setContrast,
     colorOverrides,
-    elevation,
-    focusRing,
+    elevation: appElevation,
+    focusRing: appFocusRing,
   } = useThemeStore(
     useShallow((s) => ({
       userTheme: s.userTheme,
@@ -304,6 +323,11 @@ export function useTheme(): ExtendedColorScheme & {
     }))
   );
   const scoped = useThemeColorScope();
+  // Inside a `LookScope`, the scoped look replaces the app's colors and
+  // treatments (see state/lookScope.tsx).
+  const look = use(LookScopeContext);
+  const elevation = look ? look.treatments?.elevation ?? defaultTreatments.elevation : appElevation;
+  const focusRing = look ? look.treatments?.focusRing ?? defaultTreatments.focusRing : appFocusRing;
   const initialScheme = useInitialScheme();
 
   // Determine which theme to use: the app's first-render hint until the
@@ -326,7 +350,20 @@ export function useTheme(): ExtendedColorScheme & {
   // before overrides existed).
   const storeOverride = colorOverrides[effectiveScheme]; // global app brand
   const scopedOverride = scoped?.[effectiveScheme];       // subtree override
+  const lookOverride = look?.colors?.[effectiveScheme];   // a LookScope's look
   const theme = useMemo(() => {
+    if (look) {
+      // A `LookScope`: the package palette, then the scoped look's colors,
+      // then a `ThemeColorScope` inside the scope. The app's `setColors` is
+      // left out but for its extension tokens, which the package has no value
+      // for. Literal colors on web too: an app may have written its own
+      // look's colors into the `var(--c-*)` variables (`getThemeCssVariables`).
+      const packageColors = (contrast === "more" ? rawMoreContrastColors : rawThemeColors)[effectiveScheme];
+      return {
+        ...base,
+        colors: { ...packageColors, ...extensionTokens(storeOverride), ...lookOverride, ...scopedOverride } as ThemeColors,
+      };
+    }
     const hasStore = storeOverride && Object.keys(storeOverride).length > 0;
     const hasScoped = scopedOverride && Object.keys(scopedOverride).length > 0;
     if (!hasStore && !hasScoped) {
@@ -336,7 +373,7 @@ export function useTheme(): ExtendedColorScheme & {
       ...base,
       colors: { ...base.colors, ...storeOverride, ...scopedOverride },
     };
-  }, [base, storeOverride, scopedOverride]);
+  }, [base, storeOverride, scopedOverride, look, lookOverride, contrast, effectiveScheme]);
 
   // Sync theme to DOM so CSS in +html.tsx follows the app's runtime theme.
   // Starts the app-wide sync on the first mount; a no-op in every later one.

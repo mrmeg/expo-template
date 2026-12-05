@@ -122,7 +122,7 @@ configureExpoUiI18n((key, options) => i18n.t(key, options));
 - Button visible heights: `sm` 28, `md` 32, `lg` 40. `TextInput`/`Select`: 32/36/40. `Toggle` sizes are `sm`/`default`/`lg` (32/36/40). `Tabs`: `sm`/`md` (32/36). `SegmentedControl` `md` ≈32 (iOS, web) / 40 (Android) / `lg` 44.
 - Web SSR paints the visitor's scheme: wrap the root layout in `<InitialSchemeProvider scheme>` (`@mrmeg/expo-ui/state`) with the `"light"`/`"dark"` value read from a cookie on both server and client (template: `shared/ssrColorScheme.ts`, written by `+html.tsx` and `client/features/app/colorSchemeCookie.ts`); `useTheme()` uses it until `hasLoadedTheme`. Never read `localStorage` for the first render.
 - Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes).
-- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest needs the README "Motion" stub.
+- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]`.
 - Haptics are one setting: `<UIProvider haptics="off" | "selection" | "all">` (default `"selection"`: Switch/Checkbox/Toggle/ToggleGroup/SegmentedControl/ThemeSelector tap on change; `"all"` adds a light tap on press for Button, pressable Card and Item). Do not call `expo-haptics` per control; force one Button with `haptic`. Pressed/disabled looks come from `interaction.pressedOpacity` / `interaction.disabledOpacity` in `@mrmeg/expo-ui/constants`.
 - Keep app monitoring, auth, API, and domain behavior outside this package.
 
@@ -201,12 +201,12 @@ Appearance or `matchMedia` listeners. `THEME_STORAGE_KEY` (from
 `useTheme()` resolves colors in three layers, last wins: package defaults →
 global brand (`useThemeStore.getState().setColors(overrides)`) → scoped override
 (`ThemeColorScope`). Each override is `{ light?, dark? }` of
-`Partial<ThemeColors>`; only the keys you pass are replaced. Call `setColors`
-once to forward the app's brand palette globally. Wrap a subtree in
-`<ThemeColorScope colors={{ light, dark }}>` for transient per-subtree theming
-(user-created palettes, previews, embeds) that must not leak globally — it is
-React context, scoped keys win over the global brand inside it, and nested
-scopes merge (inner wins, outer fills in). With no override at either layer,
+`Partial<ThemeColors>`; only the keys you pass are replaced. Wrap a subtree in
+`<ThemeColorScope colors={{ light, dark }}>` for colors that must not leak
+(previews, embeds): React context, its keys beat the global
+brand, nested scopes merge (inner wins). `<LookScope look?>` (`state`) renders
+its subtree in one look (default `refinedLook`) whatever the app applied; a
+`ThemeColorScope` inside it colors that subtree. With no override at either layer,
 `useTheme()` returns the base theme by reference.
 
 Fonts and shape have matching global injection points. `setFonts({ families: {

@@ -53,6 +53,7 @@ import { CaptionText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@mrmeg/expo-ui/components/Tabs";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
+import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
 import { spacing } from "@mrmeg/expo-ui/constants";
 
 // ---------------------------------------------------------------------------
@@ -143,6 +144,55 @@ function DialogFormVariant() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const CHIP_FILTERS = [
+  { value: "all", label: "All", count: 24 },
+  { value: "waiting", label: "Waiting", count: 3 },
+  { value: "ready", label: "Ready", count: 12 },
+  { value: "picked-up", label: "Picked up", count: 9 },
+] as const;
+
+/** Filter chips, one selected (radio semantics). */
+function SingleChipsVariant() {
+  const [value, setValue] = React.useState<string | undefined>("ready");
+  return (
+    <ToggleGroup type="single" variant="chip" size="sm" value={value} onValueChange={setValue}>
+      {CHIP_FILTERS.map((filter) => (
+        <ToggleGroupItem key={filter.value} value={filter.value} count={filter.count}>
+          <SansSerifText>{filter.label}</SansSerifText>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/** Filter chips, any number selected (toggle semantics). */
+function MultipleChipsVariant() {
+  const [value, setValue] = React.useState<string[]>(["waiting", "ready"]);
+  return (
+    <ToggleGroup type="multiple" variant="chip" size="sm" value={value} onValueChange={setValue}>
+      {CHIP_FILTERS.slice(1).map((filter) => (
+        <ToggleGroupItem key={filter.value} value={filter.value}>
+          <SansSerifText>{filter.label}</SansSerifText>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/** The joined segmented row, for comparison with the chips. */
+function SegmentedVariant() {
+  const [value, setValue] = React.useState<string | undefined>("left");
+  return (
+    <ToggleGroup type="single" size="sm" value={value} onValueChange={setValue}>
+      {(["Left", "Center", "Right"] as const).map((label) => (
+        <ToggleGroupItem key={label} value={label.toLowerCase()}>
+          <SansSerifText>{label}</SansSerifText>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }
 
@@ -416,14 +466,38 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   },
 
   Badge: {
-    summary: "Inline status pill in four variants.",
+    summary: "Inline status pill. The tinted variant takes a tone for status that sits in content.",
     variants: [
       { label: "default", render: () => <Badge text="Active" /> },
       { label: "secondary", render: () => <Badge variant="secondary" text="Draft" /> },
       { label: "outline", render: () => <Badge variant="outline" text="Beta" /> },
       { label: "destructive", render: () => <Badge variant="destructive" text="Failed" /> },
+      { label: "tinted success", render: () => <Badge variant="tinted" tone="success" text="Paid" /> },
+      { label: "tinted warning", render: () => <Badge variant="tinted" tone="warning" text="Due soon" /> },
+      { label: "tinted info", render: () => <Badge variant="tinted" tone="info" text="In transit" /> },
+      { label: "tinted destructive", render: () => <Badge variant="tinted" tone="destructive" text="Overdue" /> },
+      { label: "tinted neutral", render: () => <Badge variant="tinted" tone="neutral" text="Archived" /> },
     ],
-    usage: `<Badge variant="secondary" text="Draft" />`,
+    usage: `<Badge variant="tinted" tone="success" text="Paid" />`,
+  },
+
+  ToggleGroup: {
+    summary: "Single or multi toggle groups: a joined segmented row, or filter chips that wrap.",
+    variants: [
+      { label: "chip, single", render: () => <SingleChipsVariant /> },
+      { label: "chip, multiple", render: () => <MultipleChipsVariant /> },
+      { label: "default", render: () => <SegmentedVariant /> },
+    ],
+    usage: `const [filter, setFilter] = useState<string | undefined>("ready");
+
+<ToggleGroup type="single" variant="chip" value={filter} onValueChange={setFilter}>
+  <ToggleGroupItem value="waiting" count={3}>
+    <SansSerifText>Waiting</SansSerifText>
+  </ToggleGroupItem>
+  <ToggleGroupItem value="ready" count={12}>
+    <SansSerifText>Ready</SansSerifText>
+  </ToggleGroupItem>
+</ToggleGroup>`,
   },
 
   Card: {
