@@ -23,6 +23,7 @@ describe("useTreatment", () => {
       eyebrow: "sentence",
       focusRing: "soft",
       elevation: "hairline",
+      chrome: "solid",
     });
   });
 

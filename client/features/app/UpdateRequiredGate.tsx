@@ -1,9 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Linking, Platform, StyleSheet, View } from "react-native";
+import { Linking, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import Constants from "expo-constants";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { useWebDocumentScrollLock, webFixedFill } from "@mrmeg/expo-ui/lib";
+import { WebDocumentScrollOff, useWebDocumentScroll } from "@mrmeg/expo-ui/state";
 
 import { resolveApiUrl } from "@/client/lib/api/apiOrigin";
 import { isUpdateRequired, subscribeUpdateRequired } from "@/client/lib/ops/updateRequired";
@@ -62,24 +64,43 @@ function UpdateRequiredScreen({ loadUrl }: { loadUrl: () => Promise<string | nul
     };
   }, [loadUrl]);
 
+  // Under web document scrolling the app is a page taller than the window:
+  // cover the window instead (fixed) and hold the page still behind it. The
+  // cover paints above what renders inside #root: the shell's sticky chrome
+  // and the overlay Drawer. Overlays portaled to <body> (Dialog, AlertDialog,
+  // Popover, MediaViewer) and the web BottomSheet's top-layer <dialog> still
+  // paint above it, since `#root { isolation: isolate }` (app/+html.tsx)
+  // keeps every z-index inside #root below them.
+  const documentScroll = useWebDocumentScroll();
+  useWebDocumentScrollLock(documentScroll);
+
   return (
-    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID="update-required">
-      <Screen edges={["top", "bottom"]} contentContainerStyle={styles.center}>
-        <EmptyState
-          icon="download"
-          title={t("updateRequired.title")}
-          description={updateUrl ? t("updateRequired.description") : t("updateRequired.descriptionNoLink")}
-          actionLabel={updateUrl ? t("updateRequired.action") : undefined}
-          onAction={updateUrl ? () => void Linking.openURL(updateUrl) : undefined}
-        />
-      </Screen>
+    <View
+      style={documentScroll ? styles.documentScrollCover : StyleSheet.absoluteFill}
+      accessibilityViewIsModal
+      testID="update-required"
+    >
+      <WebDocumentScrollOff>
+        <Screen edges={["top", "bottom"]} contentContainerStyle={styles.center}>
+          <EmptyState
+            icon="download"
+            title={t("updateRequired.title")}
+            description={updateUrl ? t("updateRequired.description") : t("updateRequired.descriptionNoLink")}
+            actionLabel={updateUrl ? t("updateRequired.action") : undefined}
+            onAction={updateUrl ? () => void Linking.openURL(updateUrl) : undefined}
+          />
+        </Screen>
+      </WebDocumentScrollOff>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = {
   center: {
     flex: 1,
     justifyContent: "center",
   },
-});
+  // Above the shell's sticky chrome (10, 20) and the overlay Drawer (50, 51),
+  // all inside #root.
+  documentScrollCover: { ...webFixedFill, zIndex: 60 },
+} satisfies Record<string, ViewStyle>;

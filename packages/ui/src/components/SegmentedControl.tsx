@@ -32,7 +32,8 @@ import { StyledText } from "./StyledText";
  *
  * `size="lg"` draws the kit's own control (`DrawnSegmentedControl`) on every
  * platform at `spacing.touchTarget` (44 pt), because the native control's
- * height is fixed by the system at about 32 pt.
+ * height is fixed by the system: about 32 pt on iOS, and the 40 dp Material 3
+ * segmented button on Android.
  *
  * The API is value-based to match the rest of the design system (RadioGroup /
  * Tabs / Select): pass the segment `values` plus a controlled `value` (or
@@ -87,11 +88,11 @@ export interface SegmentedControlProps {
   /** Disable interaction. @default false */
   disabled?: boolean;
   /**
-   * Control size. `md` is the platform control (system height, about 32 pt on
-   * iOS). `lg` is the kit-drawn control at `spacing.touchTarget` (44) on every
-   * platform, for screens that need 44 pt targets. On `lg`, `tintColor`
-   * applies on iOS too, and `appearance` is ignored (the theme decides), as on
-   * web today.
+   * Control size. `md` is the platform control (system height: about 32 pt on
+   * iOS, 40 dp on Android). `lg` is the kit-drawn control at
+   * `spacing.touchTarget` (44) on every platform, for screens that need 44 pt
+   * targets. On `lg`, `tintColor` applies on iOS too, and `appearance` is
+   * ignored (the theme decides), as on web today.
    * @default "md"
    */
   size?: "md" | "lg";

@@ -1,8 +1,8 @@
 /**
  * Server-side billing identity contract.
  *
- * See `Agent/Docs/BILLING.md` for the architecture. The resolver
- * defined here is the single server boundary that maps an
+ * Setup is in README.md's "Billing (Stripe, hosted-external)" section. The
+ * resolver defined here is the single server boundary that maps an
  * authenticated Cognito user to a Stripe customer and produces the
  * normalized `BillingSummary` the client consumes.
  *
@@ -34,7 +34,8 @@ export interface BillingAccountResolver {
    * Resolve the Stripe customer id for an authenticated app user, or
    * create one when no existing customer can be linked safely.
    *
-   * Linking rules (see BILLING.md and the default resolver):
+   * Linking rules (the default resolver is `createStripeBillingAccountResolver`
+   * in `./account.ts`):
    *   1. Exact-match on `metadata.appUserId === user.userId`.
    *   2. If no metadata match, look up customers by email. If exactly
    *      one matches, backfill `metadata.appUserId` and return it.

@@ -1,7 +1,8 @@
 import React from "react";
-import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Platform, StyleSheet, View } from "react-native";
 import { EyebrowText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { HeroScreen } from "./Screen";
 
 function showAlert(msg: string) {
@@ -14,7 +15,13 @@ function showAlert(msg: string) {
 
 export default function ScreenHeroDemo() {
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <Screen
+      edges={[]}
+      padded={false}
+      scroll
+      style={styles.container}
+      scrollProps={{ showsVerticalScrollIndicator: false }}
+    >
       <View style={styles.label}>
         <EyebrowText>Centered</EyebrowText>
       </View>
@@ -45,7 +52,7 @@ export default function ScreenHeroDemo() {
           style={styles.fullBleedScreen}
         />
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 

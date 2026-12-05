@@ -1,5 +1,5 @@
 import React, { useEffect, useReducer } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
@@ -16,6 +16,7 @@ import { useThemeStore, type ShapeOverrides } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme, ThemeColors } from "@mrmeg/expo-ui/constants";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { Section, SubSection, ThemeToggle } from "@/client/showcase";
 
 /**
@@ -232,7 +233,12 @@ export default function ThemedShowcaseScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
+        contentContainerStyle={styles.scrollContent}
+      >
         <View style={styles.content}>
           <View style={styles.header}>
             <ThemeToggle />
@@ -418,7 +424,7 @@ export default function ThemedShowcaseScreen() {
             </Card>
           </Section>
         </View>
-      </ScrollView>
+      </Screen>
     </View>
   );
 }

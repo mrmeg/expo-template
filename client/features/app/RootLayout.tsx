@@ -31,6 +31,7 @@ import { validateClientEnv } from "@/client/lib/validateEnv";
 import { captureException, setupSentry } from "@/client/lib/sentry";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
 import { useSafariThemeColorSync } from "@/client/features/app/safariThemeColor";
+import { useAppStyle } from "@/client/features/app/appStyleStore";
 import { SsrStyleFlush } from "@/client/features/app/SsrStyleFlush";
 import {
   resolveSsrInitialMetrics,
@@ -104,6 +105,8 @@ function RootLayoutContent() {
   // Web-only inside (no-op elsewhere): keeps <meta name="theme-color"> — the
   // Safari/Chrome chrome tint — tracking the active theme after hydration.
   useSafariThemeColorSync();
+  // Settings → Style: Refined, or Lumen (glass chrome over an ambient glow).
+  useAppStyle();
   const [i18nReady, setI18nReady] = useState(false);
   // Store state on every platform: web reads localStorage in an effect (see
   // useAppStartup), so returning visitors see the gate for the first frames
@@ -178,7 +181,11 @@ function RootLayoutContent() {
                   toggles, success on saves — the kit's default is "selection",
                   and the template demos primary actions, so it opts into all.
                   Reduce-motion and web are respected by the kit. */}
-              <UIProvider keyboardAvoiding={false} haptics="all">
+              {/* Web document scrolling: the browser scrolls the page, so
+                  mobile browsers collapse their toolbars on scroll down
+                  (docs/server-guide.md, "Web Document Scrolling"). Native
+                  ignores it. */}
+              <UIProvider keyboardAvoiding={false} haptics="all" webDocumentScroll>
                 <KeyboardDismissBoundary style={styles.keyboardDismissScope}>
                   <ErrorBoundary
                     catchErrors={Config.catchErrors}

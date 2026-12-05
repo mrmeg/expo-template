@@ -3,6 +3,69 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.0]
+
+### Added
+
+- **`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow`**
+  (`@mrmeg/expo-ui/components/Glass`): translucent material for chrome that
+  floats over moving content, and the ambient light behind a screen. Every
+  platform draws the same tint, edge, top light and shadow from
+  `glassMaterials` / `glassEdges` (`thin`, `regular`, `thick`). Blur comes from
+  web `backdrop-filter`, iOS `expo-blur`, and Android 12+ `expo-blur` blurring
+  the scene's `GlassBackdrop`. `variant="control"` is Liquid Glass on iOS 26.
+  Where nothing can be blurred (Android 11 and older, glass inside its own
+  backdrop on Android, Reduce Transparency, `blur={false}`) the tint is drawn
+  at the material's higher `solid` alpha. `resolveGlassRender` holds the rules.
+  New optional peers: `expo-blur`, `expo-glass-effect`.
+- **`lumenLook` and the `chrome` treatment** (`"solid"` default, `"glass"`).
+  Lumen is Refined with `chrome: "glass"`; the kit's components ignore the
+  treatment, and a host app's navigation reads it (`useTreatment("chrome")`)
+  to draw its tab bar, top bar and headers as `Glass` over an `AmbientGlow`.
+- **`trash` is a built-in icon**, so `Icon name="trash"` draws without the app
+  registering it. An app that registers its own `trash` (from `client/icons.json`)
+  keeps drawing that glyph: `registerIcons` overrides a builtin of the same name.
+- **Web document scrolling, opt-in: `<UIProvider webDocumentScroll>`.** The
+  browser scrolls the page instead of a `ScrollView` per screen, so mobile
+  browsers collapse their toolbars. It adds one head stylesheet
+  (`getWebDocumentScrollCss()`); `Screen scroll` renders a page the document
+  scrolls; `Dialog`, `AlertDialog`, the overlay `Drawer`, `MediaViewer` and
+  notifications stay on the viewport (`position: fixed`), and the `Drawer` and
+  `MediaViewer` lock the page while open. The overlay `Drawer`'s fixed layer
+  is its dim, faded as a whole with the panel, so Safari on iPhone tints
+  its bar areas to match, as it does for `Dialog`. The lock writes only `<html>` (and
+  keeps body `overflow: visible` under it, so sticky bars stay put under a
+  Radix dialog on top), so it stacks with `@expo/ui`'s BottomSheet lock and
+  Radix's in any order without either restoring the other's styles; with
+  classic scrollbars, closing whichever opened first while the other stays
+  open widens the page by the scrollbar's width until the other closes. The
+  content of `Dialog`, `AlertDialog`, `Drawer`, `BottomSheet` and `Popover` is
+  not the page: a `Screen scroll` inside keeps its own `ScrollView`
+  (`WebDocumentScrollOff`, which an app's own overlays can use too). New
+  exports: `useWebDocumentScroll`, `useWebDocumentScrollPage`,
+  `WebDocumentScrollOff` and `WebDocumentScrollContext` (`state`);
+  `webFixedFill`, `lockWebDocumentScroll`, `useWebDocumentScrollLock`,
+  `webDocumentScrollPageDataSet` and `WEB_DOCUMENT_SCROLL_PAGE_ATTRIBUTE`
+  (`lib`). Off by default: nothing changes until an app opts in, and native
+  ignores it. Opted in, the floor is Safari and iOS 16.
+- **`Screen` takes `scrollComponent`**, the scroller `scroll` renders when it
+  is not `ScrollView` (`KeyboardAwareScrollView`, `Animated.ScrollView`). It
+  gets the same props.
+
+### Changed
+
+- **`MediaTile` and `MediaSelectionBar` draw `trash` for delete by default**,
+  was `x`. A `deleteIcon` you pass is unchanged; pass `deleteIcon="x"` to keep
+  the old glyph.
+
+### Fixed
+
+- **`dist/design-system.json` lists `ErrorBoundary`.** The manifest's
+  extractor skipped exported classes, so the one class component in the
+  barrel was missing from `components`.
+- **`SegmentedControl`'s JSDoc gives the Android height** of the native `md`
+  control (the 40 dp Material 3 segmented button) next to iOS's 32 pt.
+
 ## [0.40.0]
 
 ### Breaking

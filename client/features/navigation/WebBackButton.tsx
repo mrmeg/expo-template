@@ -27,7 +27,13 @@ export function WebBackButton({ tintColor }: { tintColor?: string }) {
   const color = tintColor || theme.colors.foreground;
 
   return (
-    <Pressable onPress={handlePress} hitSlop={8} style={{ paddingLeft: 8 }}>
+    <Pressable
+      onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel="Go back"
+      hitSlop={8}
+      style={{ paddingLeft: 8 }}
+    >
       <Icon name="chevron-left" size={24} color={color} />
     </Pressable>
   );

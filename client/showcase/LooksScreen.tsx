@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@mrmeg/expo-ui/components/Card";
@@ -10,6 +10,7 @@ import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { refinedLook } from "@mrmeg/expo-ui/state";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -25,8 +26,8 @@ import { LookSwatchStrip } from "./LookSwatches";
  * palette (drawn from its colors, light and dark) and opens its detail page,
  * which is where the look is applied. This screen applies nothing: it stays in
  * whatever look the app has, the package default (Refined). After the tiles, a
- * Tools group links the Themed Showcase and the Surface Lab, the two screens
- * for testing your own palette and surfaces (`LOOK_TOOLS`).
+ * Tools group links the Themed Showcase, the Surface Lab and the Material Lab,
+ * the screens for testing your own palette, surfaces and glass (`LOOK_TOOLS`).
  */
 
 const COLUMN_MAX_WIDTH = 960;
@@ -50,11 +51,13 @@ export default function LooksScreen() {
         title="Looks - Expo Template"
         description="Style references for the @mrmeg/expo-ui base design system: Refined (the default), Classic, Meridian, Glass and Editorial, each with colors, type, shape and a copyable snippet."
       />
-      <ScrollView
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
         testID="looks-gallery"
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View style={styles.column} onLayout={onLayout}>
           <SansSerifText size="base" style={styles.intro}>
@@ -110,13 +113,12 @@ export default function LooksScreen() {
             ))}
           </ItemGroup>
         </View>
-      </ScrollView>
+      </Screen>
     </>
   );
 }
 
 const createStyles = (theme: Theme) => StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: theme.colors.background },
   intro: { color: theme.colors.mutedForeground },
   scrollContent: {
     flexGrow: 1,

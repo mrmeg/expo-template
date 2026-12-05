@@ -39,6 +39,7 @@ export { default as ThemedShowcaseScreen } from "./ThemedShowcaseScreen";
 export { default as LooksScreen } from "./LooksScreen";
 export { default as LookDetailScreen } from "./LookDetailScreen";
 export { default as SurfaceLabScreen } from "./SurfaceLabScreen";
+export { default as MaterialLabScreen } from "./MaterialLabScreen";
 export { default as MediaLabScreen } from "./MediaLabScreen";
 
 export interface PreviewProps {

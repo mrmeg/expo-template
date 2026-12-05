@@ -1,9 +1,9 @@
 /**
  * Billing domain types shared between client and server.
  *
- * The template's default billing architecture is documented in
- * `Agent/Docs/BILLING.md` (hosted-external mode: Stripe Checkout +
- * Billing Portal, webhook-authoritative server state). These types
+ * The template's default billing architecture is hosted-external mode
+ * (Stripe Checkout + Billing Portal, webhook-authoritative server state;
+ * setup in README.md's "Billing (Stripe, hosted-external)" section). These types
  * define the single normalized contract the client consumes — raw
  * Stripe objects do not cross this boundary.
  */

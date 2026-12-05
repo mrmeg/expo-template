@@ -629,7 +629,7 @@ Self-contained: use this in any Expo app to reach the [mrmeg/expo-template](http
 | react / react-dom | 19.3.0 |
 | react-native | 0.88.0-rc.4 |
 | react-native-web | ^0.21.4 |
-| @mrmeg/expo-ui | ^0.40.0 |
+| @mrmeg/expo-ui | ^0.41.0 |
 | @mrmeg/expo-media (if using media) | ^0.7.0 |
 | zustand | ^5.0.15 |
 | @tanstack/react-query | ^5.104.2 |
@@ -755,7 +755,7 @@ Conventions:
 
 ## Phase 4 — @mrmeg/expo-ui
 
-Upgrade to `@mrmeg/expo-ui@^0.40.0`; 0.40.0 makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: a `jest.mock("react-native-reanimated", …)` stub in the Jest setup, because Reanimated 4.7 throws on import under Jest (copy it from the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in `packages/ui/CHANGELOG.md`, `[0.40.0]`, "Upgrading"); 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the media components: `expo-image`, `expo-video`, `expo-audio` ≥ 56 < 59.
+Upgrade to `@mrmeg/expo-ui@^0.41.0`; 0.41.0 makes `trash` a built-in icon and the default `deleteIcon` of `MediaTile` and `MediaSelectionBar` (was `x`; a `deleteIcon` the app passes is unchanged, an app's own registered `trash` still wins, and `deleteIcon="x"` keeps the old glyph); 0.40.0 makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: a `jest.mock("react-native-reanimated", …)` stub in the Jest setup, because Reanimated 4.7 throws on import under Jest (copy it from the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in `packages/ui/CHANGELOG.md`, `[0.40.0]`, "Upgrading"); 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the media components: `expo-image`, `expo-video`, `expo-audio` ≥ 56 < 59.
 
 **Required root setup:**
 
@@ -1447,6 +1447,7 @@ Check this before creating a new app-local primitive. All components come from
 | [DropdownMenu](docs/components/DropdownMenu.md) | Menus and command lists |
 | [EmptyState](docs/components/EmptyState.md) | No-data or recoverable error regions |
 | [ErrorBoundary](docs/components/ErrorBoundary.md) | React render error fallback |
+| [Glass](docs/components/Glass.md) | Chrome floating over content: back button, chip, buy bar |
 | [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree on a server-rendered web route until hydration, to avoid a `useId` mismatch |
 | [Icon](docs/components/Icon.md) | Registered Lucide glyphs or custom art with theme tokens |
 | [IconButton](docs/components/IconButton.md) | Icon-only command; `accessibilityLabel` required; ≥44 pt hit area; adjacent `sm` IconButtons need a ≥16 pt gap (hit slop extends 8 pt) |
@@ -1996,6 +1997,64 @@ Use for route or feature boundaries.
 
 ---
 
+<!-- Source: packages/ui/docs/components/Glass.md -->
+<!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/docs/components/Glass.md -->
+
+# Glass
+
+- Components: `Glass`
+- Use for: Chrome floating over content: back button, chip, buy bar
+- Instead of: Panels around content
+
+`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow` (`components/Glass`, needs `expo-blur` and `expo-glass-effect` on
+native): a translucent material for what floats over the page. Content stays
+flat on the ground; only floating chrome is glass.
+
+```tsx
+import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
+
+<GlassScene style={{ flex: 1 }}>
+  <GlassBackdrop style={{ flex: 1 }}>
+    <ScrollView>
+      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 480 }} />
+      {/* photos, titles, rows */}
+    </ScrollView>
+  </GlassBackdrop>
+  <Glass variant="control" style={{ position: "absolute", top, left: 16, width: 44, height: 44 }}>
+    <Pressable accessibilityLabel="Back" onPress={back}>…</Pressable>
+  </Glass>
+  <Glass material="regular" style={buyBar}>…</Glass>
+</GlassScene>
+```
+
+- **Every platform draws the same four layers**: a blur of what is behind, the
+  theme's `background` as a tint, a 1px edge with a light along the top, and a
+  soft shadow. The values are `glassMaterials` and `glassEdges` (constants).
+- **`material`**: `thin` for chips over photos, `regular` (default) for bars and
+  buttons, `thick` for panels over busy content. Each has a `fill` alpha (over
+  a blur) and a higher `solid` alpha (no blur).
+- **Blur, per platform.** Web: CSS `backdrop-filter` (blur plus saturate).
+  iOS: `expo-blur` on the ultra-thin system material. Android 12+: `expo-blur`
+  blurring the `GlassBackdrop` of the enclosing `GlassScene`, which is why the
+  scene exists: Android can only blur a target view, and a `Glass` inside its
+  own backdrop (a chip on a photo in the scroll) draws solid there.
+- **No blur, still glass.** Android 11 and older, Reduce Transparency (iOS
+  setting, web `prefers-reduced-transparency`) and `blur={false}` draw the tint
+  at the `solid` alpha with the same edge and shadow. Design for this first:
+  text on glass must read on the solid fill too.
+- **`variant="control"`** is Liquid Glass on iOS 26 (`expo-glass-effect`,
+  `interactive` reacts to touch), with the app's scheme passed in. Elsewhere it
+  is the regular material.
+- **`radius`** defaults to a pill. `tint` swaps the tint color (a sky, a brand).
+  The rules are `resolveGlassRender`, a pure function.
+- **`AmbientGlow`** paints up to three soft radial glows (`backgroundImage`,
+  native since React Native 0.80 and CSS on web): the light floating glass picks
+  color up from. Position it absolutely behind the top of the content.
+
+The Material Lab (`looks/material-lab`) shows it all on one screen.
+
+---
+
 <!-- Source: packages/ui/docs/components/Hydrated.md -->
 <!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/docs/components/Hydrated.md -->
 
@@ -2338,7 +2397,7 @@ holding the selection and `UploadQueue` above or beside it.
   given. The selection ring is drawn over the picture and does not resize it.
   Without a `source` it draws an icon (`play` for video, `image-off` otherwise;
   override with `fallbackIcon`), and the delete chip's glyph is `deleteIcon`
-  (default `x`: pass your app's `trash`). Screen-reader labels come from
+  (default the built-in `trash`). Screen-reader labels come from
   `accessibilityLabel ?? title ?? kind` through `openLabel`, `playLabel`,
   `selectLabel` and `deleteLabel`, each a `(name) => string` with an English
   default that goes through `translateText` (`media.tile.open`, `.play`,
@@ -2357,7 +2416,6 @@ holding the selection and `UploadQueue` above or beside it.
     onPress={openViewer}
     onToggleSelect={selection.toggle}
     onDelete={confirmDelete}
-    deleteIcon="trash"
   />
   ```
 
@@ -2393,7 +2451,7 @@ holding the selection and `UploadQueue` above or beside it.
   that is disabled at zero. Confirm the delete in your own dialog from
   `onDelete`. Labels (`selectAllLabel`, `deselectAllLabel`, `clearLabel`,
   `selectedSummary(count)`, `totalSummary(count)`, `deleteLabel(count)`) have
-  English defaults through `translateText`; `deleteIcon` defaults to `x`.
+  English defaults through `translateText`; `deleteIcon` defaults to `trash`.
 - `UploadQueue` (`components/UploadQueue`): uploads in progress as `ItemGroup`
   rows. `entries` are `UploadQueueEntry` (`id`, `fileName`, `kind`, `status`:
   `"queued" | "processing" | "uploading" | "done" | "failed"`, `previewUri?`,
@@ -2424,10 +2482,10 @@ holding the selection and `UploadQueue` above or beside it.
   `toggle`, `toggleAll`, `clear` and `remove` keep their identity. Call
   `remove(keys)` once a delete succeeds.
 
-Built-in glyphs only: the package draws `play`, `image-off`, `x`, `rotate-ccw`,
-`check` and `minus` in these components. Your app's registered `trash`,
-`video`, `file` and `image` give a closer look through `deleteIcon`,
-`fallbackIcon` and `kindIcons`.
+Built-in glyphs only: the package draws `play`, `image-off`, `trash`, `x`,
+`rotate-ccw`, `check` and `minus` in these components. Your app's registered
+`video`, `file` and `image` give a closer look through `fallbackIcon` and
+`kindIcons`; an app that registers its own `trash` draws that one.
 
 ---
 
@@ -2673,6 +2731,8 @@ Use `Select` for longer option sets.
 - Instead of: Hand-rolled `useSafeAreaInsets` padding, `SafeAreaView` per screen
 
 The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizontal inset) are in [`LLM_USAGE.md`](../../LLM_USAGE.md#screen-layout), Screen Layout. A complete screen is the Minimal Example in [`Item.md`](Item.md#minimal-examples).
+
+`scrollComponent` swaps the `ScrollView` for another scroller with the same props (`KeyboardAwareScrollView`, `Animated.ScrollView`). Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse; `scrollProps` and `scrollComponent` then apply on native only. Inside `WebDocumentScrollOff` (every kit overlay's content) it stays a `ScrollView` ([README](../../README.md#web-document-scrolling)).
 
 ---
 
@@ -4619,6 +4679,7 @@ Reference for replicating this template's server stack — server-rendered web o
 | Not-found route (served at 404) | `app/+not-found.tsx` |
 | SSR hydration guardrails | `__tests__/ssrHydration.guardrail.test.ts` |
 | SSR request-derived state | `shared/ssrViewport.ts`, `shared/ssrOnboarding.ts`, `client/features/app/ssrViewportMetrics.ts` |
+| Web document scrolling | `UIProvider webDocumentScroll` (`client/features/app/RootLayout.tsx`), `client/features/navigation/WebNavShell.tsx`, `webPageScroll.ts`, `client/logic/navigation/` |
 | Production server (Bun) | `server.bun.ts` (entry), `server/http/createHandler.ts` (request handling) |
 | Static files, compression | `server/http/staticFiles.ts`, `server/http/compression.ts`, `scripts/precompress.mjs` |
 | Rate limits | `server/rateLimits.js` (buckets), `server/http/rateLimit.ts` (limiter, client address) |
@@ -4708,6 +4769,41 @@ in a browser and compare document.querySelectorAll('[id^="radix-"]').
 ```
 
 Two route-level rules follow. `expo-server` answers every unmatched `GET` with `+not-found` at status 404, so `app/+not-found.tsx` must render a real page — `ErrorScreen` from `client/templates/error/Screen.tsx`, `variant="not-found"`, "Go home" action — not a redirect; a 404 body that bounces to `/` reads as a soft redirect to crawlers. And each web path must map to exactly one route file: the server-side matcher keeps "previous segments" in a process-wide store, so two files matching one path flip between requests. Platform variants like `_layout.web.tsx` are fine.
+
+## Web Document Scrolling
+
+On web the browser scrolls the page itself, not a `ScrollView` inside a viewport-high box. Mobile browsers collapse their toolbars only when the document's own scroller moves, so with a `ScrollView` per screen the Safari and Chrome bars never get out of the way. Native is unchanged: the same screens render a `ScrollView` there.
+
+| Part | Source | What it does |
+|---|---|---|
+| Opt-in | `<UIProvider webDocumentScroll>` in `client/features/app/RootLayout.tsx` | Off by default in `@mrmeg/expo-ui`. Adds one stylesheet to the head (a React 19 style resource, so it is in the server HTML and hydration has nothing to compare) and tells the kit through `useWebDocumentScroll()`. |
+| Pages | `Screen scroll` (`@mrmeg/expo-ui/components/Screen`) | Under the opt-in renders two Views (frame and content, the boxes a `ScrollView` has) marked `data-document-scroll-page`, with no scroll view. Every template screen whose root scrolled is a `Screen scroll` now. |
+| Overlays | kit `Dialog`, `AlertDialog`, `Drawer`, `MediaViewer`, notifications; `UpdateRequiredGate` | Cover the viewport with `position: fixed` wherever the page is scrolled; the overlay `Drawer`, `MediaViewer` and the update gate lock the page while open (the Radix dialogs, menus and the web `BottomSheet` lock it themselves). The lock writes only to `<html>` (`overflow: hidden`, a right padding as wide as the scrollbar it hides, so nothing shifts sideways on desktop, and `data-document-scroll-locked`, under which the kit's stylesheet keeps `<body>` `overflow: visible`: a Radix lock on top would otherwise make body a scroll container and every sticky bar would stick to the document's top); the other lockers write to `<body>`, so any of them can open and close in any order without restoring each other's styles (see Limits for the scrollbar width). The kit's overlays and the docked rail wrap their content in `WebDocumentScrollOff`: a `Screen scroll` inside keeps its own `ScrollView`. |
+| Chrome | `client/features/navigation/WebNavShell.tsx` | The top bar and each stack header are `position: sticky`; the desktop rail is sticky at `100dvh`. A header is found from a hidden marker the web stack's `screenLayout` (`webStackScreenLayout`) puts at the top of each screen whose header shows and is not `headerTransparent`; `webNavShell.structure.test.ts` fails if an expo-router upgrade changes the stack structure that relies on. At phone width the top bar and the header under it slide away while the page scrolls down and return on any scroll up, always shown near the top, while the drawer is open, and while keyboard focus is inside them (CSS `:has(:focus-visible)` on the top bar and on each header, with no slide, because Chromium scrolls a focused control into view before any script hears of it; never a `:has()` on the shell, which holds the whole app and would restyle all of it on every DOM change), with no animation under `prefers-reduced-motion`. |
+| Offsets | `client/features/navigation/webPageScroll.ts`, `client/logic/navigation/pageScroll.ts` (with `scrollMemory.ts`, `topBarAutoHide.ts`) | Every screen shares the one document offset, so each focused route's offset is remembered as the page scrolls. A pushed screen starts at the top, and so does a new path under the same route key (two params of one dynamic route); back (and forward after back) puts the page where that screen was left, before it paints. A `popstate` counts as a history traversal only when it names a path other than the one shown: the app's own `router.back()` changes the screen first and its `popstate` arrives after. While a restore follows a screen that is still growing, and while an overlay locks or pins the page, scroll events are neither recorded nor allowed to move the top bar. The browser's own restoration is off. The top bar's state is an attribute on `<html>` (`data-web-top-bar="hidden"`) set from a passive scroll listener, never React state. The decisions are pure functions and a controller in `client/logic/navigation/pageScroll.ts`, tested against a fake page. |
+
+**How the focused screen joins the page.** React Navigation's web stack gives every screen an absolutely positioned full-size box and hides the unfocused ones with `display: none` + `inert`; an absolute box adds nothing to the page's height. The kit stylesheet undoes the `html`, `body`, `#root` `height: 100%` and `body { overflow: hidden }` that `ScrollViewStyleReset` (`app/+html.tsx`) sets, keeps `#root` at least `100dvh` tall so a short page still fills the window, and puts every element that contains a page back in normal flow: `#root div:has([data-document-scroll-page]) { position: relative }`. Hidden screens stay `display: none`, so they add no height and keep their scroll state in memory; a screen with no page marker keeps its viewport box. No navigator is forked or patched, and every rule keys on an attribute or `testID` the app sets, never on react-native-web's generated class names. Rejected: patching the stack view (a patch per Expo upgrade, and `patch-package` is not used here); a scroll proxy that keeps the inner `ScrollView` and fakes the toolbar (the browser decides from its root scroller); one model for phones only (the sticky rail makes the same model work at every width, so there is one to test).
+
+**Screens that keep scrolling inside.** A screen whose main scroller is a virtualized list keeps it: the Media tab (`MediaGrid`) and the list, search, card-grid, notifications and chat templates (`FlatList` / `SectionList`). So do the auth form screens (`AuthFormCard`), the form template's wizard (its step buttons are pinned under the scroller), the detail-hero template (its parallax reads the `ScrollView`'s `onScroll`), and the onboarding pager. On those screens the browser toolbar stays out, as before.
+
+**Adopt it in another app.**
+
+1. Pass `webDocumentScroll` to `UIProvider` at the root, the same value on server and client. Keep `ScrollViewStyleReset` in `+html.tsx`; the stylesheet overrides it.
+2. Make each screen root that scrolls a `<Screen edges={…} scroll>`; `scrollComponent` keeps a custom scroller (`KeyboardAwareScrollView`) on native and `scrollProps` its props. On web `onScroll`, `refreshControl` and scroll refs do not apply to a page: listen on `window`.
+3. Make persistent chrome sticky with a style resource keyed on `testID`s: a top bar `position: sticky; top: 0`, a side rail `position: sticky; top: 0; align-self: flex-start; height: 100dvh`, stack headers sticky (`getWebNavShellCss()` is the template's set).
+4. Copy `webPageScroll.ts` and `client/logic/navigation/` and call `useWebPageScroll()` from a component inside the navigator (the template's nav shell), with `autoHideTopBar: false` when there is no top bar to hide.
+5. Give your own overlays `webFixedFill` (`@mrmeg/expo-ui/lib`) instead of `StyleSheet.absoluteFill` when they portal to the body, `useWebDocumentScrollLock(open)` when they are modal, and wrap their content in `WebDocumentScrollOff` (`@mrmeg/expo-ui/state`) when it can hold a `Screen scroll`. A fixed or absolute layer that contains a page is otherwise pulled back into normal flow by the page rule.
+6. Check it in a browser against the production build: `window.scrollY` moves, no element inside `#root` has a `scrollTop`, back restores the offset, and on a phone the toolbar collapses.
+
+**Limits.**
+
+- The floor is Safari and iOS 16 (Chrome 105, Firefox 121): `overflow-x: clip` on the page needs Safari 16, and before iOS 16 `overflow: hidden` on the root does not stop touch scrolling, so the page lock would not hold. `:has()` needs Safari 15.4. Older browsers were not tested.
+- A reload opens at the top: `history.scrollRestoration` is `"manual"`, and only in-app navigation and history traversal restore an offset.
+- Transparent modal routes (`presentation: "transparentModal"` or `"containedTransparentModal"`) are not supported as pages: the web stack keeps the screen underneath displayed, so the two pages would stack vertically, and a modal's `absoluteFill` would span the whole document. The template has none. For one, keep its screen out of the page (a plain `Screen` or a `WebDocumentScrollOff` around its content) and give its layer `webFixedFill`.
+- A `headerTransparent` header is left as the stack draws it (floating over the content), so it does not stick; neither does a header in a stack without `webStackScreenLayout`.
+- Safari on iPhone (seen on iOS 27.2) tints the status-bar and toolbar areas from the outermost fixed element at the window's edge, reading its background colour when that element appears. The kit's `Dialog`, `AlertDialog` and overlay `Drawer` carry their dim on that element, so the bars dim with them. `MediaViewer` does not: its outermost fixed element is react-native-web's `Modal` container, which is transparent and takes no style, so on iPhone the bars around the black viewer showed grey, not black. The update-required cover is the same, but its bars match it anyway, since both are the page's background colour. Under the shell's sticky top bar the status-bar strip does not dim under the `Dialog` or the `Drawer` (seen on iOS 27.2); the toolbar area does.
+- With classic scrollbars, when a Radix dialog and a kit overlay (Drawer, MediaViewer) are open together and whichever opened first closes first, the page widens by the scrollbar's width until the other closes: the lock that opened second measured no scrollbar to make up for. Closing the top one first (the usual order) shifts nothing.
+- Screens that keep an inner scroller keep the toolbar out. A page's `ScrollView`-only props (`onScroll`, `refreshControl`, `stickyHeaderIndices`, `scrollTo` refs) do nothing on web; nested horizontal scrollers inside a page still scroll on their own. Anything that must cover the window from inside the page needs `position: fixed`, not `absolute`. While the web `BottomSheet` is open, `@expo/ui` pins the body, so `window.scrollY` reads 0 until it closes and then returns to the offset; nothing is recorded meanwhile.
 
 ## Serve The Build
 
@@ -5000,6 +5096,7 @@ Don't apply the second without the first: on a shared client those timers are th
 6. Add loaders per feature folder, consume with `useLoaderData<typeof loaderFn>()`, and pair each with an API route for client refetch. Declare the `loader` and `default` exports in the route file, never as specifier re-exports.
 7. Create the React Query client per root mount with the server `gcTime` override; copy `client/lib/queryClient.ts` (see [Memory soak check](#memory-soak-check)).
 8. For a database: `server/db/client.ts` off without `DATABASE_URL`, one schema and one login role, migrations applied in that schema (see [Database](#database)). For server functions: operations, one `/api/ops` route, the four layers under lint (see [Operations](#operations)).
+9. For a page the browser scrolls (mobile toolbars collapse): `UIProvider webDocumentScroll`, `Screen scroll` roots, sticky chrome, per-route offsets (see [Web Document Scrolling](#web-document-scrolling)).
 
 ## Validation
 
@@ -5041,6 +5138,7 @@ Working in-app examples for every component and screen template; the best refere
 - app/(main)/(demos)/form-demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/form-demo.tsx
 - app/(main)/(demos)/looks/[id].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/looks/%5Bid%5D.tsx
 - app/(main)/(demos)/looks/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/looks/index.tsx
+- app/(main)/(demos)/looks/material-lab.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/looks/material-lab.tsx
 - app/(main)/(demos)/looks/surface-lab.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/looks/surface-lab.tsx
 - app/(main)/(demos)/looks/themed-showcase.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/looks/themed-showcase.tsx
 - app/(main)/(demos)/media-lab.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/media-lab.tsx
@@ -5146,6 +5244,7 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/DropdownMenu.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/DropdownMenu.tsx
 - packages/ui/src/components/EmptyState.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/EmptyState.tsx
 - packages/ui/src/components/ErrorBoundary.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/ErrorBoundary.tsx
+- packages/ui/src/components/Glass.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Glass.tsx
 - packages/ui/src/components/Hydrated.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Hydrated.tsx
 - packages/ui/src/components/Icon.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Icon.tsx
 - packages/ui/src/components/IconButton.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/IconButton.tsx
@@ -5190,6 +5289,9 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/Video.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Video.tsx
 - packages/ui/src/components/bottomSheetDismiss.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/bottomSheetDismiss.ts
 - packages/ui/src/components/bottomSheetHostSupport.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/bottomSheetHostSupport.ts
+- packages/ui/src/components/glassLayer.android.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/glassLayer.android.tsx
+- packages/ui/src/components/glassLayer.ios.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/glassLayer.ios.tsx
+- packages/ui/src/components/glassLayer.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/glassLayer.tsx
 - packages/ui/src/components/iconBuiltins.generated.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/iconBuiltins.generated.ts
 - packages/ui/src/components/iconTypes.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/iconTypes.ts
 - packages/ui/src/components/index.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/index.ts

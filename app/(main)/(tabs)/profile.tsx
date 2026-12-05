@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, StyleSheet, ScrollView, Pressable } from "react-native";
+import { View, StyleSheet, Pressable } from "react-native";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { router } from "expo-router";
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
@@ -43,14 +43,19 @@ import {
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { palette } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { Seo } from "@/client/components/Seo";
-import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
+import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 /**
  * Profile screen - displays user information and account settings.
  */
 export default function ProfileRoute() {
-  useTabHeaderTitle("profile");
+  // Signed out, the gate shows the sign-in screen, which does not scroll under a header.
+  const showsProfile = useAuthStore((s) => s.state) === "authenticated" || !isAuthEnabled();
+  useTabHeaderTitle("profile", { scrollsUnderHeader: showsProfile });
   return (
     <AuthGate>
       <ProfileScreen />
@@ -59,6 +64,7 @@ export default function ProfileRoute() {
 }
 
 function ProfileScreen() {
+  const tabScrollProps = useTabScrollProps();
   const { theme, getShadowStyle } = useTheme();
   const styles = themedStyles(theme);
   const { signOut } = useAuth();
@@ -195,13 +201,17 @@ function ProfileScreen() {
       <Seo title="Profile - Expo Template" description="User profile screen with avatar, stats, and editable sections." />
       {/* Keep the ScrollView as the screen's first native child — the native
           tab bar finds it via first-subview traversal to drive
-          minimizeBehavior and scroll edge effects on iOS 26. */}
-      <ScrollView
+          minimizeBehavior and scroll edge effects on iOS 26. `Screen scroll`
+          renders its ScrollView as its root; on web the document scrolls. */}
+      <Screen
+        edges={[]}
+        padded={false}
+        scroll
         testID="profile-screen"
-        style={styles.scrollView}
         contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+        scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
       >
+        <ScreenGlow />
         {/* Profile Header: free-form, so it pads itself. The grouped rows below
             carry the screen's 16pt inset, so the scroll view adds none. */}
         <View style={styles.headerSection}>
@@ -400,7 +410,7 @@ function ProfileScreen() {
             )}
           </ItemGroup>
         )}
-      </ScrollView>
+      </Screen>
       <EditProfileSheet
         open={editOpen}
         onOpenChange={setEditOpen}
@@ -600,10 +610,6 @@ const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    scrollView: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     content: {
       width: "100%",
       maxWidth: MAX_CONTENT_WIDTH,

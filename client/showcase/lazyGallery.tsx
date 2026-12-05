@@ -84,6 +84,7 @@ export type GalleryScreenName =
   | "LooksScreen"
   | "LookDetailScreen"
   | "SurfaceLabScreen"
+  | "MaterialLabScreen"
   | "MediaLabScreen";
 
 type GalleryScreenComponent = React.ComponentType<Record<string, never>>;
@@ -103,6 +104,7 @@ const SCREENS: Record<GalleryScreenName, React.LazyExoticComponent<GalleryScreen
   LooksScreen: lazyScreen("LooksScreen"),
   LookDetailScreen: lazyScreen("LookDetailScreen"),
   SurfaceLabScreen: lazyScreen("SurfaceLabScreen"),
+  MaterialLabScreen: lazyScreen("MaterialLabScreen"),
   MediaLabScreen: lazyScreen("MediaLabScreen"),
 };
 

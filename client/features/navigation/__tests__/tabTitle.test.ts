@@ -19,7 +19,8 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-import { tabTitleFor, useTabHeaderTitle } from "../tabTitle";
+import { useThemeStore } from "@mrmeg/expo-ui/state";
+import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "../tabTitle";
 
 describe("tabTitleFor", () => {
   it("maps each tab to its destination label", () => {
@@ -40,11 +41,38 @@ describe("useTabHeaderTitle", () => {
 
   it("sets the parent stack header title to the focused tab's label", async () => {
     await renderHook(() => useTabHeaderTitle("profile"));
-    expect(mockSetOptions).toHaveBeenCalledWith({ title: "Profile" });
+    expect(mockSetOptions).toHaveBeenCalledWith(expect.objectContaining({ title: "Profile", headerTransparent: false }));
   });
 
   it("follows the tab it is called for", async () => {
     await renderHook(() => useTabHeaderTitle("settings"));
-    expect(mockSetOptions).toHaveBeenLastCalledWith({ title: "Settings" });
+    expect(mockSetOptions).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Settings" }));
+  });
+
+  describe("under chrome: glass (iOS)", () => {
+    beforeEach(() => useThemeStore.getState().setTreatments({ chrome: "glass" }));
+    afterEach(() => useThemeStore.getState().setTreatments({}));
+
+    it("makes the header see-through for a tab that scrolls under it", async () => {
+      await renderHook(() => useTabHeaderTitle("settings", { scrollsUnderHeader: true }));
+      expect(mockSetOptions).toHaveBeenLastCalledWith({
+        title: "Settings",
+        headerTransparent: true,
+        headerBlurEffect: "none",
+        headerStyle: { backgroundColor: "transparent" },
+      });
+      const { result } = await renderHook(() => useTabScrollProps());
+      expect(result.current).toEqual({ contentInsetAdjustmentBehavior: "automatic" });
+    });
+
+    it("keeps the header solid for a tab that does not", async () => {
+      await renderHook(() => useTabHeaderTitle("media"));
+      expect(mockSetOptions).toHaveBeenLastCalledWith(expect.objectContaining({ headerTransparent: false }));
+    });
+  });
+
+  it("adds no scroll props under solid chrome", async () => {
+    const { result } = await renderHook(() => useTabScrollProps());
+    expect(result.current).toEqual({});
   });
 });

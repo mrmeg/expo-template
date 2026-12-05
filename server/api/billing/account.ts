@@ -1,8 +1,8 @@
 /**
  * Default Stripe-backed `BillingAccountResolver`.
  *
- * This resolver implements the identity contract documented in
- * `Agent/Docs/BILLING.md`. It depends on a minimal `StripeCustomersPort`
+ * This resolver implements the identity contract defined in `./types.ts`.
+ * It depends on a minimal `StripeCustomersPort`
  * interface rather than the Stripe SDK directly, so it can be unit-tested
  * without network access and so a later spec can swap in a real Stripe
  * client (or a database-backed alternative) without changing call sites.

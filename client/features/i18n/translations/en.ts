@@ -105,6 +105,8 @@ const en = {
     matchesDevice: "Matches your device: {{scheme}}",
     contrastTitle: "Increase contrast",
     contrastMatchesDevice: "Matches your device",
+    styleTitle: "Style",
+    styleLumen: "Glass bars over a soft glow",
     language: "Language",
     about: "About",
     version: "Version",
