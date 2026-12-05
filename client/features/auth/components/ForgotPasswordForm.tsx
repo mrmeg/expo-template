@@ -65,7 +65,7 @@ export function ForgotPasswordForm({
         embedded={embedded}
         logo={logo}
         title={t("auth.checkYourEmail")}
-        description={t("auth.resetLinkSentDescription", { email: submittedEmail })}
+        description={t("auth.resetCodeSentDescription", { email: submittedEmail })}
       >
         <View style={styles.successContainer}>
           <SansSerifText size="base" style={styles.successText}>
@@ -131,7 +131,7 @@ export function ForgotPasswordForm({
         disabled={loading}
         fullWidth
       >
-        <SansSerifBoldText>{t("auth.sendResetLink")}</SansSerifBoldText>
+        <SansSerifBoldText>{t("auth.sendResetCode")}</SansSerifBoldText>
       </Button>
     </AuthFormCard>
   );

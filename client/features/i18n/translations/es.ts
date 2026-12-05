@@ -52,14 +52,13 @@ const es = {
     addAPassword: "Agregar una contrase\u00f1a",
     forgotPasswordTitle: "\u00bfOlvidaste tu contrase\u00f1a?",
     forgotPasswordDescription:
-      "Ingresa tu correo electr\u00f3nico y te enviaremos un enlace para restablecer tu contrase\u00f1a",
+      "Ingresa tu correo electr\u00f3nico y te enviaremos un c\u00f3digo para restablecer tu contrase\u00f1a",
     checkYourEmail: "Revisa tu correo",
-    resetLinkSentDescription:
-      "Enviamos un enlace para restablecer tu contrase\u00f1a a {{email}}",
+    resetCodeSentDescription: "Si {{email}} tiene una cuenta, le enviamos un c\u00f3digo",
     didntReceiveEmail:
       "\u00bfNo recibiste el correo? Revisa tu carpeta de spam o intenta de nuevo.",
     backToSignIn: "Volver a iniciar sesi\u00f3n",
-    sendResetLink: "Enviar enlace",
+    sendResetCode: "Enviar c\u00f3digo",
     resetYourPassword: "Restablecer tu contrase\u00f1a",
     resetYourPasswordDescription:
       "Ingresa el c\u00f3digo que te enviamos y elige una nueva contrase\u00f1a",
