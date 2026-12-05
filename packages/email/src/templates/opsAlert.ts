@@ -75,6 +75,7 @@ export function opsAlert(brand: EmailBrand, data: OpsAlertData, options: Templat
     preheader: truncate(summary, 140),
     footerNote: t("footerNote"),
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks,

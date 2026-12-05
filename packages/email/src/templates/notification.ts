@@ -1,7 +1,7 @@
 import { button, heading, paragraph, type Block } from "../blocks";
 import type { EmailBrand } from "../brand";
 import { renderEmail, type EmailKind, type EmailUnsubscribe, type RenderedEmail } from "../render";
-import { baseValues, bodyBlocks, copyReader, firstText, optionalText, requireText, truncate, type TemplateOptions } from "./shared";
+import { baseValues, bodyBlocks, breakPlaceholders, copyReader, firstText, optionalText, requireText, truncate, type TemplateOptions } from "./shared";
 
 export interface NotificationData {
   /** The heading, and the subject unless `subject` is given. */
@@ -43,7 +43,8 @@ export function notification(
   data: NotificationData,
   options: TemplateOptions<NotificationCopy> = {},
 ): RenderedEmail {
-  const title = requireText("notification", data?.title, "title");
+  // Titles often carry someone's words (a file or project name): a "{{" is kept as text.
+  const title = breakPlaceholders(requireText("notification", data?.title, "title"));
   const body = bodyBlocks("notification", data.body, "body");
   const t = copyReader("notification", notificationCopy, options.copy, { ...baseValues(brand), title });
   const blocks: Block[] = [heading(title), ...body];
@@ -58,6 +59,7 @@ export function notification(
     footerNote: optionalText("notification", data.footerNote, "footerNote"),
     unsubscribe: data.unsubscribe,
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks,

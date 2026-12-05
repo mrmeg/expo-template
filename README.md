@@ -29,7 +29,7 @@ production server, and LLM-facing docs under `docs/`.
 - **Sign-in (Cognito)** — email one-time code (default; `USER_AUTH` + `EMAIL_OTP`, no Lambdas). The email step is one Continue: it tries a passwordless sign-up first and requests a sign-in code on `userExists`, because the pool's user-existence hiding stays on and fakes a code challenge for unknown addresses. Password sits behind a toggle; Google/Apple go through Managed Login. Email codes require `EMAIL_OTP` as a pool first auth factor and `ALLOW_USER_AUTH` on the client. Social also requires `EXPO_PUBLIC_COGNITO_DOMAIN`, `EXPO_PUBLIC_AUTH_SOCIAL_PROVIDERS="google,apple"`, registered identity providers, and a dev build on native (Expo Go can't autolink `@aws-amplify/rtn-web-browser`). `bash scripts/create-cognito-pool.sh` provisions all of it; without it the extra buttons stay hidden and password sign-in still works. Clerk: `unsupported`.
 - **Sign-up (Cognito)** — email-first and password-optional: the default action creates the account with no password (confirmed by the emailed code, then signed in with email codes); "Add a password" reveals the password + confirm fields. Needs the same `EMAIL_OTP`-as-first-factor pool setting; a pool without it rejects the request with a surfaced error naming the requirement, leaving the password path usable. Clerk: `unsupported`.
 - **Startup** — the provider's context mounts under the native splash (`client/features/app/StartupGate.tsx`); the splash hides once the provider has loaded and the session has been read, so a signed-in user never sees the signed-out shell. Clerk reports its load to the auth client instead of being polled; a load that fails or never finishes continues signed out after 10 s, and a session restored later still signs the user in.
-- **Auth emails (Cognito)** — sign-up confirmation, sign-in code, password reset, and admin invite are `@mrmeg/email`'s Cognito templates, rendered with the starter's email brand (`server/email/brand.ts`: the app's name, `EXPO_PUBLIC_APP_URL` and its logo, the footer from `.env`). `bun run auth:emails` (`--dry-run` renders and checks without touching AWS; `--app-name` overrides the name; `--templates-dir` stores hand-written files instead) stores them on the pool; `scripts/create-cognito-pool.sh` applies them at pool creation. [`packages/email/README.md#cognito`](packages/email/README.md#cognito) lists the placeholders, Cognito's limits and the code-detection rules, enforced by `scripts/__tests__/cognitoEmailTemplates.test.ts`.
+- **Auth emails (Cognito)** — sign-up confirmation, sign-in code, password reset, and admin invite are `@mrmeg/email`'s Cognito templates, rendered with the starter's email brand (`server/email/brand.ts`: the app's name, `EXPO_PUBLIC_APP_URL` and its logo, the footer from `.env`). `bun run auth:emails` (`--dry-run` renders and checks without touching AWS; `--app-name` overrides the name; `--app-url` the public origin, over `EXPO_PUBLIC_APP_URL`; `--templates-dir` stores hand-written files instead) stores them on the pool, and refuses without a public origin (unset, `https://example.com` or localhost); `scripts/create-cognito-pool.sh` applies them at pool creation, or leaves Cognito's default emails and prints the command to run later. [`packages/email/README.md#cognito`](packages/email/README.md#cognito) lists the placeholders, Cognito's limits and the code-detection rules, enforced by `scripts/__tests__/cognitoEmailTemplates.test.ts`.
 
 **Billing** — Stripe Checkout + Billing Portal (`hosted-external`). Without `STRIPE_*` env vars every `/api/billing/*` route returns a typed `503 billing-disabled` and the UI hides purchase CTAs.
 
@@ -123,7 +123,7 @@ scheme or non-reverse-DNS package throws before native build runs. Re-run
 | `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
 | `bun run ops:snapshot` / `ops:snapshot:check` | Write / check `core/operations.snapshot.json`: released operation definitions change only by addition |
 | `bun run email:preview` | Render every `@mrmeg/email` template with the starter's brand into `.email-preview/` (open `index.html`) |
-| `bun run auth:emails` | Render the Cognito emails with the starter's brand and store them on the user pool; `--dry-run` makes no AWS call |
+| `bun run auth:emails` | Render the Cognito emails with the starter's brand and store them on the user pool; `--dry-run` makes no AWS call; `--app-url https://…` sets the public origin when `.env` holds localhost |
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run lint` | `expo lint` over `app/`, `core/`, `client/logic/` and `server/` (ESLint flat config with the `@mrmeg/ops` layer rules; pass more paths to widen) |
 | `bun run lint:layers` | The operations layer rules alone (`opsLint()`) over all of `app`, `client`, `core`, `server` — a verify gate |
@@ -449,6 +449,16 @@ STRIPE_PRICE_ID_PRO_YEAR=price_...
 
 ```bash
 stripe listen --forward-to localhost:3000/api/billing/webhook
+```
+
+`EXPO_PUBLIC_APP_URL` is also the origin of every email link and the email
+logo (`server/email/brand.ts`), and no reader can open localhost. While `.env`
+holds `http://localhost:8081`, `bun run email:preview` refuses it, and
+`bun run auth:emails` (dry run included) refuses to store the Cognito emails.
+Give it the public origin instead, leaving `.env` as it is:
+
+```bash
+bun run auth:emails --app-url https://app.example.com
 ```
 
 Billing contracts and disabling behavior: `docs/template-modernization-guide.md`.

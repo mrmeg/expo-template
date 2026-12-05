@@ -53,6 +53,37 @@ describe.each([
     expect(templates.verification.subject).toBe("Your Acme verification code");
     expect(templates.invite.subject).toBe("Your Acme account");
   });
+
+  test.each([
+    ["verification", COGNITO_CODE_PLACEHOLDER],
+    ["invite", COGNITO_CODE_PLACEHOLDER],
+    ["invite", COGNITO_USERNAME_PLACEHOLDER],
+  ] as const)("the %s body holds %s exactly once, so Cognito fills the one the reader sees", (name, placeholder) => {
+    expect(templates[name].html.split(placeholder)).toHaveLength(2);
+    expect(templates[name].subject).not.toContain(placeholder);
+  });
+
+  test("an explicit dir reaches both templates", () => {
+    const rtl = cognitoTemplates(brand, { lang: "ar" });
+    const ltr = cognitoTemplates(brand, { lang: "ar", dir: "ltr" });
+    for (const name of ["verification", "invite"] as const) {
+      expect(rtl[name].html).toContain('<html lang="ar" dir="rtl"');
+      expect(ltr[name].html).toContain('<html lang="ar" dir="ltr"');
+    }
+  });
+});
+
+test("a preheader override that repeats {code} is refused: Cognito fills only one {####}", () => {
+  expect(() => cognitoTemplates(sampleBrand, { copy: { verification: { preheader: "Your code is {code}" } } })).toThrow(
+    /verification: body contains \{####\} 2 times; Cognito fills it once/,
+  );
+});
+
+test("a character outside Cognito's message pattern is named", () => {
+  const brand = defineEmailBrand({ name: "Acme‍Co", url: "https://acme.example.com" });
+  expect(() => cognitoTemplates(brand)).toThrow(/verification: subject contains U\+200D, which Cognito's message pattern does not allow/);
+  expect(() => cognitoTemplates(brand)).toThrow(/verification: body contains U\+200D/);
+  expect(() => cognitoTemplates(defineEmailBrand({ name: "Café Ñandú 日本 & Co.", url: "https://acme.example.com" }))).not.toThrow();
 });
 
 test("copy overrides reach both templates", () => {

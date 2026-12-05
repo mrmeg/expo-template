@@ -82,6 +82,7 @@ export function contactFormRelay(
     preheader: t("preheader"),
     footerNote: t("footerNote"),
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks: [heading(t("heading")), paragraph(t("body")), quote(message, fullName), details(rows), finePrint(t("replyHint"))],

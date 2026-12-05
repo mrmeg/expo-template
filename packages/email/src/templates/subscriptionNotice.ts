@@ -1,7 +1,7 @@
 import { button, callout, details, finePrint, heading, paragraph, type Block, type DetailRow } from "../blocks";
 import type { EmailBrand } from "../brand";
 import { renderEmail, type RenderedEmail } from "../render";
-import { baseValues, copyReader, optionalText, requireText, type TemplateOptions } from "./shared";
+import { baseValues, breakPlaceholders, copyReader, optionalText, requireText, type TemplateOptions } from "./shared";
 
 export type SubscriptionNoticeKind = "trialEnding" | "renewed" | "paymentFailed" | "canceled";
 
@@ -70,10 +70,12 @@ export function subscriptionNotice(
 ): RenderedEmail {
   const kind = data?.kind;
   if (!KINDS.includes(kind)) throw new Error(`subscriptionNotice: data.kind must be one of ${KINDS.join(", ")}`);
-  const plan = requireText("subscriptionNotice", data.plan, "plan");
+  // From the billing provider: a "{{" in a plan name is kept as text.
+  const optional = (value: string | undefined): string | undefined => (value === undefined ? undefined : breakPlaceholders(value));
+  const plan = breakPlaceholders(requireText("subscriptionNotice", data.plan, "plan"));
   const url = requireText("subscriptionNotice", data.url, "url");
-  const date = optionalText("subscriptionNotice", data.date, "date");
-  const amount = optionalText("subscriptionNotice", data.amount, "amount");
+  const date = optional(optionalText("subscriptionNotice", data.date, "date"));
+  const amount = optional(optionalText("subscriptionNotice", data.amount, "amount"));
   const t = copyReader("subscriptionNotice", subscriptionNoticeCopy, options.copy, { ...baseValues(brand), plan, date, amount });
   const k = (field: "Subject" | "Heading" | "Body" | "DateLabel" | "AmountLabel" | "Button" | "Ignore") =>
     t(`${kind}${field}` as keyof SubscriptionNoticeCopy);
@@ -98,6 +100,7 @@ export function subscriptionNotice(
     preheader: k("Body"),
     footerNote: t("footerNote"),
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks,

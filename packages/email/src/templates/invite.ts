@@ -59,7 +59,7 @@ export function invite(brand: EmailBrand, data: InviteData, options: TemplateOpt
   const joinCode = optionalText("invite", data.joinCode, "joinCode");
   if (!url && !joinCode) throw new Error("invite: data needs url, joinCode, or both");
   const kind = data.groupKind ?? "team";
-  if (!(kind in KIND_KEYS)) throw new Error(`invite: data.groupKind must be one of ${Object.keys(KIND_KEYS).join(", ")}`);
+  if (!Object.hasOwn(KIND_KEYS, kind)) throw new Error(`invite: data.groupKind must be one of ${Object.keys(KIND_KEYS).join(", ")}`);
   const note = optionalText("invite", data.note, "note");
 
   const kindWord = copyReader("invite", inviteCopy, options.copy, {})(KIND_KEYS[kind]);
@@ -79,6 +79,7 @@ export function invite(brand: EmailBrand, data: InviteData, options: TemplateOpt
     preheader: t("preheader"),
     footerNote: t("footerNote"),
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks,

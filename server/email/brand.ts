@@ -15,8 +15,10 @@
  *   EMAIL_POSTAL_ADDRESS   one line; bulk mail refuses to render without it
  *
  * With EXPO_PUBLIC_APP_URL unset the brand falls back to https://example.com
- * and no logo, so previews and the Cognito dry run work on a fresh clone. A
- * localhost origin throws: no reader can open it.
+ * and no logo, so previews work on a fresh clone. A localhost origin throws: no
+ * reader can open it. `bun run auth:emails` stores neither: it refuses the
+ * fallback and localhost, and `--app-url https://…` gives it the public origin
+ * while `.env` keeps localhost for development.
  *
  * Colours are the package defaults, which equal the kit's default light and dark
  * colours (`__tests__/emailBrandDefaults.test.ts` fails when they drift).

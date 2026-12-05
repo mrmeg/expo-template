@@ -1,7 +1,7 @@
 import { button, paragraph, signature, type Block } from "../blocks";
 import type { EmailBrand } from "../brand";
 import { renderEmail, type EmailKind, type EmailUnsubscribe, type RenderedEmail } from "../render";
-import { baseValues, bodyBlocks, copyReader, firstText, optionalText, requireText, truncate, type TemplateOptions } from "./shared";
+import { baseValues, bodyBlocks, breakPlaceholders, copyReader, firstText, optionalText, requireText, truncate, type TemplateOptions } from "./shared";
 
 export interface LetterData {
   subject: string;
@@ -46,7 +46,9 @@ export function letter(brand: EmailBrand, data: LetterData, options: TemplateOpt
   const body = bodyBlocks("letter", data.body, "body");
   const signer = requireText("letter", data.signature?.name, "signature.name");
   const role = optionalText("letter", data.signature?.role, "signature.role");
-  const name = optionalText("letter", data.greetingName, "greetingName");
+  // The reader's own name: a "{{" in it is kept as text.
+  const greetingName = optionalText("letter", data.greetingName, "greetingName");
+  const name = greetingName === undefined ? undefined : breakPlaceholders(greetingName);
   const t = copyReader("letter", letterCopy, options.copy, { ...baseValues(brand), name });
 
   const blocks: Block[] = [];
@@ -64,6 +66,7 @@ export function letter(brand: EmailBrand, data: LetterData, options: TemplateOpt
     footerNote: optionalText("letter", data.footerNote, "footerNote"),
     unsubscribe: data.unsubscribe,
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks,

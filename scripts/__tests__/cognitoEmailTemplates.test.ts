@@ -14,6 +14,7 @@ import * as path from "node:path";
 import {
   buildUserPoolUpdate,
   CODE_PLACEHOLDER,
+  FALLBACK_APP_URL,
   MAX_BODY_LENGTH,
   MAX_SUBJECT_LENGTH,
   parseArgs,
@@ -21,6 +22,7 @@ import {
   regionFromPoolId,
   renderBrandTemplates,
   renderTemplatesDir,
+  resolveEmailAppUrl,
   USERNAME_PLACEHOLDER,
   validateRendered,
   type RenderedEmailTemplates,
@@ -104,8 +106,9 @@ describe("renderBrandTemplates", () => {
 
   it("keeps the verification code detectable by mail clients", () => {
     const visible = visibleText(rendered.verification.html);
-    // "verification code is" immediately precedes the code, in the body copy as
-    // well as the preheader, which is what iOS Mail keys its AutoFill / Copy Code on.
+    // "verification code is" immediately precedes the code in the body copy, which
+    // is what iOS Mail keys its AutoFill / Copy Code on. The preheader leaves the code
+    // out: Cognito fills one {####}, so the template holds exactly one.
     expect(visible).toMatch(/verification code is:? \{####\}/);
     // The code is the only run of digits, so a detector cannot pick up anything else.
     expect(visible.replace(/\{####\}/g, "")).not.toMatch(/\d/);
@@ -225,6 +228,53 @@ describe("buildUserPoolUpdate", () => {
   });
 });
 
+describe("the app URL in the email links", () => {
+  const refusal = /--app-url[\s\S]*EXPO_PUBLIC_APP_URL|EXPO_PUBLIC_APP_URL[\s\S]*--app-url/;
+
+  it.each([
+    ["unset", undefined, {}],
+    ["empty", undefined, { EXPO_PUBLIC_APP_URL: "  " }],
+    ["the https://example.com fallback", undefined, { EXPO_PUBLIC_APP_URL: "https://example.com/" }],
+    ["localhost", undefined, { EXPO_PUBLIC_APP_URL: "http://localhost:8081" }],
+    ["a *.localhost name", undefined, { EXPO_PUBLIC_APP_URL: "https://app.localhost" }],
+    ["127.0.0.1", undefined, { EXPO_PUBLIC_APP_URL: "http://127.0.0.1:8081" }],
+    ["[::1]", undefined, { EXPO_PUBLIC_APP_URL: "http://[::1]:8081" }],
+    ["a localhost --app-url over a public env", "http://localhost:8081", { EXPO_PUBLIC_APP_URL: "https://app.example.org" }],
+  ] as const)("refuses %s, naming --app-url and EXPO_PUBLIC_APP_URL", (_label, flag, env) => {
+    expect(() => resolveEmailAppUrl(flag, env)).toThrow(refusal);
+  });
+
+  it("takes --app-url over EXPO_PUBLIC_APP_URL, and drops a trailing slash", () => {
+    expect(resolveEmailAppUrl("https://app.example.org/", { EXPO_PUBLIC_APP_URL: "http://localhost:8081" })).toBe("https://app.example.org");
+    expect(resolveEmailAppUrl(undefined, { EXPO_PUBLIC_APP_URL: "https://birch.example.com" })).toBe("https://birch.example.com");
+  });
+
+  it("knows the brand's fallback origin", () => {
+    jest.isolateModules(() => {
+      const { FALLBACK_EMAIL_URL } = require("../../server/email/brand") as typeof import("../../server/email/brand");
+      expect(FALLBACK_APP_URL).toBe(FALLBACK_EMAIL_URL);
+    });
+  });
+
+  it("renders with --app-url while the environment (and so .env) holds localhost", () => {
+    const saved = process.env.EXPO_PUBLIC_APP_URL;
+    process.env.EXPO_PUBLIC_APP_URL = "http://localhost:8081";
+    try {
+      jest.isolateModules(() => {
+        const script = require("../apply-cognito-email-templates") as typeof import("../apply-cognito-email-templates");
+        const rendered = script.renderBrandTemplates({ appName: "Acme", appUrl: "https://app.example.org", env: { EXPO_PUBLIC_APP_URL: "http://localhost:8081" } });
+        expect(rendered.brandUrl).toBe("https://app.example.org");
+        expect(rendered.invite.html).toContain('href="https://app.example.org"');
+        expect(rendered.verification.html).toContain('src="https://app.example.org/email/logo.png"');
+        expect(`${rendered.verification.html}${rendered.invite.html}`).not.toMatch(/localhost|https:\/\/example\.com/);
+      });
+    } finally {
+      if (saved === undefined) delete process.env.EXPO_PUBLIC_APP_URL;
+      else process.env.EXPO_PUBLIC_APP_URL = saved;
+    }
+  });
+});
+
 describe("CLI helpers", () => {
   it("parses flags", () => {
     expect(parseArgs(["--dry-run", "--pool", "us-east-1_x", "--app-name", "Acme"])).toEqual({
@@ -232,6 +282,7 @@ describe("CLI helpers", () => {
       pool: "us-east-1_x",
       appName: "Acme",
     });
+    expect(parseArgs(["--app-url", "https://app.example.org"])).toEqual({ dryRun: false, appUrl: "https://app.example.org" });
     expect(() => parseArgs(["--bogus"])).toThrow(/Unknown argument/);
     expect(() => parseArgs(["--pool"])).toThrow(/Missing value/);
   });

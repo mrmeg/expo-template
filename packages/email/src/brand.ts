@@ -2,8 +2,9 @@
  * The brand an email renders with: one object per product, validated once.
  *
  * `defineEmailBrand(input)` fills every default and throws on what would make
- * a bad email later: a link or logo that is not absolute https, a colour that
- * is not hex, or text that falls under 4.5:1 on its surface in either scheme.
+ * a bad email later: a link or logo that is not absolute https, a logo wider than
+ * the card, a colour that is not hex, or text that falls under 4.5:1 on its
+ * surface in either scheme.
  * Everything here is plain data, so a brand can be defined at module scope in
  * any runtime.
  */
@@ -150,6 +151,23 @@ const MONO_FALLBACK = "ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',m
 /** WCAG AA for body text. */
 export const MIN_CONTRAST = 4.5;
 
+/** The widest the header logo may be: the product card's width, in px. */
+const MAX_LOGO_WIDTH = 520;
+
+/**
+ * Every pair of text and the surface it sits on, in either scheme: the button
+ * label, body and headings on the card, muted text (labels, fine print, the
+ * footer) on the card and on the page, and links on the card.
+ */
+const CONTRAST_PAIRS: readonly (readonly [keyof EmailColors, keyof EmailColors])[] = [
+  ["accentText", "accent"],
+  ["text", "card"],
+  ["heading", "card"],
+  ["muted", "card"],
+  ["muted", "page"],
+  ["link", "card"],
+];
+
 const COLOR_KEYS: readonly (keyof EmailColors)[] = [
   "page",
   "card",
@@ -240,9 +258,9 @@ function fontStack(name: string | undefined, fallback: string, field: string): s
   return `${quoted},${fallback}`;
 }
 
-function positiveInteger(value: number, field: string, max: number): number {
+function positiveInteger(value: number, field: string, max: number, why = ""): number {
   if (!Number.isInteger(value) || value <= 0 || value > max) {
-    throw new Error(`defineEmailBrand: ${field} must be a whole number of px from 1 to ${max}, got ${JSON.stringify(value)}`);
+    throw new Error(`defineEmailBrand: ${field} must be a whole number of px from 1 to ${max}${why}, got ${JSON.stringify(value)}`);
   }
   return value;
 }
@@ -275,12 +293,7 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
       colors[scheme][key] = normalizeHex(value, `colors.${scheme}.${key}`);
     }
     const c = colors[scheme];
-    const pairs: [keyof EmailColors, keyof EmailColors][] = [
-      ["accentText", "accent"],
-      ["text", "card"],
-      ["heading", "card"],
-    ];
-    for (const [fg, bg] of pairs) {
+    for (const [fg, bg] of CONTRAST_PAIRS) {
       const ratio = contrastRatio(c[fg], c[bg]);
       if (ratio < MIN_CONTRAST) {
         throw new Error(
@@ -294,7 +307,7 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
   if (input.logo) {
     logo = {
       url: assertHttpsUrl(input.logo.url, "defineEmailBrand: logo.url"),
-      width: positiveInteger(input.logo.width, "logo.width", 600),
+      width: positiveInteger(input.logo.width, "logo.width", MAX_LOGO_WIDTH, " (the card's width)"),
       height: positiveInteger(input.logo.height, "logo.height", 600),
       alt: optionalLine(input.logo.alt, "logo.alt") ?? name,
     };

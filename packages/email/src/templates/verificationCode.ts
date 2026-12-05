@@ -59,7 +59,7 @@ export function verificationCode(
 ): RenderedEmail {
   const value = requireText("verificationCode", data?.code, "code");
   if (/\s/.test(value)) throw new Error("verificationCode: data.code must be one unbroken value with no spaces");
-  if (data.purpose !== undefined && !(data.purpose in SUFFIX)) {
+  if (data.purpose !== undefined && !Object.hasOwn(SUFFIX, data.purpose)) {
     throw new Error(`verificationCode: data.purpose must be one of ${Object.keys(SUFFIX).join(", ")}`);
   }
   const t = copyReader("verificationCode", verificationCodeCopy, options.copy, { ...baseValues(brand), code: value });
@@ -74,6 +74,7 @@ export function verificationCode(
     preheader: t("preheader"),
     footerNote: t("footerNote"),
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks: [heading(pick("heading")), paragraph(t("lead")), code(value), paragraph(pick("next")), finePrint(t("ignore"))],

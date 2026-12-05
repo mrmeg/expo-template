@@ -2,11 +2,13 @@
  * `renderEmail`: blocks and a brand in, subject, HTML, plain text and headers out.
  *
  * The HTML is built for mail clients, not browsers: nested `role="presentation"`
- * tables, every style inline as the light baseline, and one `<style>` block that
- * only adds a `prefers-color-scheme: dark` layer and a phone-width rule. No
- * scripts, no external CSS, no web fonts (the brand's family is named first and
- * system faces follow), and an MSO-only fixed-width wrapper so Outlook on Windows
- * keeps the column. The plain-text part carries the same words and every URL.
+ * tables, every style inline as the light baseline, and two `<style>` blocks that
+ * only add the phone-width rules and then a `prefers-color-scheme: dark` layer
+ * (a client that drops one block keeps the other). No scripts, no external CSS,
+ * no web fonts (the brand's family is named first and system faces follow), and
+ * for Outlook on Windows an MSO-only fixed-width wrapper that keeps the column and
+ * the 96 DPI setting that keeps images at their size. The plain-text part carries
+ * the same words and every URL.
  */
 import type { CalloutTone, EmailBrand, EmailColors } from "./brand";
 import { CALLOUT_TONES } from "./brand";
@@ -67,6 +69,8 @@ export interface RenderEmailInput {
   footerNote?: string;
   /** `lang` on `<html>`; default `en`. */
   lang?: string;
+  /** Text direction on `<html>`; default `rtl` when `lang` is Arabic, Hebrew, Persian or Urdu, else `ltr`. */
+  dir?: "ltr" | "rtl";
   /** Override the footer's words (translations). */
   footerCopy?: Partial<FooterCopy>;
   /** Permit `http://localhost` links and images, for local development only. */
@@ -94,6 +98,8 @@ const CARD_WIDTH = 520;
 const CARD_PADDING = 32;
 const LETTER_WIDTH = 560;
 const LANG_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
+/** Languages written right to left, by primary subtag. */
+const RTL_LANGUAGES = new Set(["ar", "he", "fa", "ur"]);
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -111,14 +117,18 @@ function checkString(value: unknown, where: string, placeholders = true): string
   return value;
 }
 
-/** `mailto:` links pass when the address is valid; everything else must be absolute https. */
+/**
+ * `mailto:` links pass when the address is valid; everything else must be absolute
+ * https. Returns the trimmed, checked value, which is what the email writes.
+ */
 function checkHref(value: unknown, where: string, rules: UrlRules): string {
   const url = checkString(value, where);
-  if (/^mailto:/i.test(url.trim())) {
-    const address = url.trim().slice("mailto:".length).split("?")[0] ?? "";
+  const trimmed = url.trim();
+  if (/^mailto:/i.test(trimmed)) {
+    const address = trimmed.slice("mailto:".length).split("?")[0] ?? "";
     assertEmailAddress(decodeMailtoAddress(address), `renderEmail: ${where}`);
-    if (/["<>\s]/.test(url.trim())) throw new Error(`renderEmail: ${where} must be a plain mailto: link, got ${JSON.stringify(url)}`);
-    return url.trim();
+    if (/["<>\s]/.test(trimmed)) throw new Error(`renderEmail: ${where} must be a plain mailto: link, got ${JSON.stringify(url)}`);
+    return trimmed;
   }
   return assertHttpsUrl(url, `renderEmail: ${where}`, rules);
 }
@@ -127,53 +137,56 @@ function decodeMailtoAddress(address: string): string {
   return address.replace(/%40/gi, "@");
 }
 
-function checkInline(content: readonly Inline[], where: string, rules: UrlRules): void {
+/** Checks inline content; returns a copy with every link URL as it was checked. */
+function checkInline(content: readonly Inline[], where: string, rules: UrlRules): Inline[] {
   if (!Array.isArray(content)) throw new Error(`renderEmail: ${where} must be inline content`);
-  content.forEach((item, index) => {
+  return content.map((item, index) => {
     const at = `${where}[${index}]`;
     if (typeof item === "string") {
       checkPlaceholders(item, at);
-    } else if (item && item.kind === "bold") {
-      checkString(item.text, `${at} (bold).text`);
-    } else if (item && item.kind === "link") {
-      checkString(item.label, `${at} (link).label`);
-      checkHref(item.url, `${at} (link).url`, rules);
-    } else {
-      throw new Error(`renderEmail: ${at} is not a string, bold() or link()`);
+      return item;
     }
+    if (item && item.kind === "bold") {
+      checkString(item.text, `${at} (bold).text`);
+      return item;
+    }
+    if (item && item.kind === "link") {
+      checkString(item.label, `${at} (link).label`);
+      return { ...item, url: checkHref(item.url, `${at} (link).url`, rules) };
+    }
+    throw new Error(`renderEmail: ${at} is not a string, bold() or link()`);
   });
 }
 
-function checkBlock(block: Block, index: number, rules: UrlRules): void {
+/** Checks one block; returns a copy with every URL as it was checked, so the email writes that value. */
+function checkBlock(block: Block, index: number, rules: UrlRules): Block {
   const where = `blocks[${index}] (${block?.kind ?? "unknown"})`;
   switch (block?.kind) {
     case "heading":
       checkString(block.text, `${where}.text`);
-      return;
+      return block;
     case "paragraph":
     case "finePrint":
-      checkInline(block.content, `${where}.content`, rules);
-      return;
+      return { ...block, content: checkInline(block.content, `${where}.content`, rules) };
     case "callout":
       if (!CALLOUT_TONES.includes(block.tone)) {
         throw new Error(`renderEmail: ${where}.tone must be one of ${CALLOUT_TONES.join(", ")}, got ${JSON.stringify(block.tone)}`);
       }
-      checkInline(block.content, `${where}.content`, rules);
-      return;
+      return { ...block, content: checkInline(block.content, `${where}.content`, rules) };
     case "list":
-      block.items.forEach((item, itemIndex) => checkInline(item, `${where}.items[${itemIndex}]`, rules));
-      return;
+      return { ...block, items: block.items.map((item, itemIndex) => checkInline(item, `${where}.items[${itemIndex}]`, rules)) };
     case "divider":
-      return;
-    case "button":
+      return block;
+    case "button": {
       checkString(block.label, `${where}.label`);
-      checkHref(block.url, `${where}.url`, rules);
-      if (/^mailto:/i.test(block.url.trim())) throw new Error(`renderEmail: ${where}.url must be an absolute https URL, got ${JSON.stringify(block.url)}`);
-      return;
+      const url = checkHref(block.url, `${where}.url`, rules);
+      if (/^mailto:/i.test(url)) throw new Error(`renderEmail: ${where}.url must be an absolute https URL, got ${JSON.stringify(block.url)}`);
+      return { ...block, url };
+    }
     case "code":
       checkString(block.value, `${where}.value`);
       if (block.value.trim() === "") throw new Error(`renderEmail: ${where}.value is empty`);
-      return;
+      return block;
     case "details":
       if (!Array.isArray(block.rows)) throw new Error(`renderEmail: ${where}.rows must be an array`);
       block.rows.forEach((row, rowIndex) => {
@@ -185,14 +198,14 @@ function checkBlock(block: Block, index: number, rules: UrlRules): void {
         checkString(block.total.label, `${where}.total.label`);
         checkString(block.total.value, `${where}.total.value`);
       }
-      return;
+      return block;
     case "quote":
       // Someone else's words: a visitor may well type "{{", so only the type is checked.
       checkString(block.text, `${where}.text`, false);
       if (block.cite !== undefined) checkString(block.cite, `${where}.cite`, false);
-      return;
-    case "image":
-      assertHttpsUrl(checkString(block.url, `${where}.url`), `renderEmail: ${where}.url`, rules);
+      return block;
+    case "image": {
+      const url = assertHttpsUrl(checkString(block.url, `${where}.url`), `renderEmail: ${where}.url`, rules);
       checkString(block.alt, `${where}.alt`);
       for (const field of ["width", "height"] as const) {
         const value = block[field];
@@ -200,18 +213,19 @@ function checkBlock(block: Block, index: number, rules: UrlRules): void {
           throw new Error(`renderEmail: ${where}.${field} must be a whole number of px, got ${JSON.stringify(value)}`);
         }
       }
-      return;
+      return { ...block, url };
+    }
     case "signature":
       checkString(block.name, `${where}.name`);
       if (block.role !== undefined) checkString(block.role, `${where}.role`);
-      return;
+      return block;
     case "trustedHtml":
       checkString(block.html, `${where}.html`);
       checkString(block.text, `${where}.text`);
       if (/<\s*(script|link|style|iframe|object|embed|form)\b/i.test(block.html)) {
         throw new Error(`renderEmail: ${where}.html may not contain <script>, <link>, <style>, <iframe>, <object>, <embed> or <form>`);
       }
-      return;
+      return block;
     default:
       throw new Error(`renderEmail: ${where} is not a block; build blocks with the functions in @mrmeg/email`);
   }
@@ -420,39 +434,51 @@ function gapBefore(block: Block, previous: Block | undefined): number {
 // Blocks to text
 // ---------------------------------------------------------------------------
 
+/**
+ * A one-line field as one line of the text part: every run of whitespace, line
+ * breaks included, becomes one space, so a name or a value cannot start a line
+ * of its own (a fake instruction and a link under the real ones).
+ */
+function oneLine(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
 function blockText(block: Block): string {
   switch (block.kind) {
     case "heading":
-      return block.text;
+      return oneLine(block.text);
     case "paragraph":
     case "finePrint":
     case "callout":
-      return inlineText(block.content);
+      return oneLine(inlineText(block.content));
     case "list":
-      return block.items.map((item, index) => `${block.ordered ? `${index + 1}.` : "-"} ${inlineText(item)}`).join("\n");
+      return block.items.map((item, index) => `${block.ordered ? `${index + 1}.` : "-"} ${oneLine(inlineText(item))}`).join("\n");
     case "divider":
       return "----";
     case "button":
-      return linkText(block.label, block.url);
+      return oneLine(linkText(block.label, block.url));
     case "code":
       return block.value;
     case "details": {
       const lines = block.rows.map((row) => {
-        const quantity = row.quantity !== undefined && String(row.quantity) !== "" ? ` × ${row.quantity}` : "";
-        return `${row.label}${quantity}: ${row.value}`;
+        const quantity = row.quantity !== undefined && String(row.quantity) !== "" ? ` × ${oneLine(String(row.quantity))}` : "";
+        return `${oneLine(row.label)}${quantity}: ${oneLine(row.value)}`;
       });
-      if (block.total) lines.push(`${block.total.label}: ${block.total.value}`);
+      if (block.total) lines.push(`${oneLine(block.total.label)}: ${oneLine(block.total.value)}`);
       return lines.join("\n");
     }
     case "quote": {
+      // Several lines on purpose; each is marked as quoted.
       const lines = block.text.replace(/\r\n?/g, "\n").split("\n").map((line) => `> ${line}`.trimEnd());
       if (block.cite !== undefined && block.cite.trim() !== "") lines.push(`— ${block.cite}`);
       return lines.join("\n");
     }
     case "image":
-      return block.alt.trim() === "" ? "" : `[${block.alt}]`;
-    case "signature":
-      return block.role !== undefined && block.role.trim() !== "" ? `${block.name}\n${block.role}` : block.name;
+      return block.alt.trim() === "" ? "" : `[${oneLine(block.alt)}]`;
+    case "signature": {
+      const name = oneLine(block.name);
+      return block.role !== undefined && block.role.trim() !== "" ? `${name}\n${oneLine(block.role)}` : name;
+    }
     case "trustedHtml":
       return block.text;
   }
@@ -587,7 +613,7 @@ function headerHtml(brand: EmailBrand, theme: Theme): string {
     return `<p class="em-h" style="margin:0;font-family:${brand.fonts.heading};font-size:14px;line-height:20px;font-weight:600;letter-spacing:0.01em;text-align:center;color:${theme.light.heading};">${escapeHtml(brand.name)}</p>`;
   }
   const img = (src: string, className: string, display: string) =>
-    `<img class="${className}" src="${escapeHtml(src)}" alt="${escapeHtml(logo.alt)}" width="${logo.width}" height="${logo.height}" style="display:${display};width:${logo.width}px;height:${logo.height}px;margin:0 auto;border:0;outline:none;text-decoration:none;border-radius:${brand.radius.button}px;">`;
+    `<img class="${className}" src="${escapeHtml(src)}" alt="${escapeHtml(logo.alt)}" width="${logo.width}" height="${logo.height}" style="display:${display};width:${logo.width}px;max-width:100%;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;border-radius:${brand.radius.button}px;">`;
   const light = img(logo.url, "em-logo-l", "block");
   if (!logo.darkUrl) return light;
   // Hidden until the dark layer shows it; Outlook never sees it.
@@ -632,13 +658,32 @@ function base64(bytes: number[]): string {
 }
 
 /**
- * `"Name" <email>`. A name outside ASCII becomes an RFC 2047 encoded word, which
- * SES and every MTA expect in a From header.
+ * RFC 2047 caps an encoded word at 75 characters: `=?UTF-8?B?` and `?=` take 12,
+ * leaving 60 base64 characters, which hold 45 bytes.
+ */
+const ENCODED_WORD_BYTES = 45;
+
+/**
+ * `"Name" <email>`. A name outside ASCII becomes RFC 2047 encoded words, which
+ * SES and every MTA expect in a From header: as many as it takes to keep each at
+ * 75 characters or fewer, split between characters (never inside one), joined by
+ * a space that decoding drops.
  */
 export function formatAddress(name: string, email: string): string {
   // eslint-disable-next-line no-control-regex -- ASCII test
   if (/^[\x20-\x7E]*$/.test(name)) return `"${name.replace(/(["\\])/g, "\\$1")}" <${email}>`;
-  return `=?UTF-8?B?${base64(utf8Bytes(name))}?= <${email}>`;
+  const words: string[] = [];
+  let bytes: number[] = [];
+  for (const char of name) {
+    const charBytes = utf8Bytes(char);
+    if (bytes.length > 0 && bytes.length + charBytes.length > ENCODED_WORD_BYTES) {
+      words.push(`=?UTF-8?B?${base64(bytes)}?=`);
+      bytes = [];
+    }
+    bytes.push(...charBytes);
+  }
+  if (bytes.length > 0) words.push(`=?UTF-8?B?${base64(bytes)}?=`);
+  return `${words.join(" ")} <${email}>`;
 }
 
 /** Renders one email. Throws, naming the block and field, on anything that would send a broken one. */
@@ -665,32 +710,41 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
   if (input.footerNote !== undefined) checkString(input.footerNote, "footerNote");
   const lang = input.lang ?? "en";
   if (!LANG_PATTERN.test(lang)) throw new Error(`renderEmail: lang must be a language tag such as "en" or "pt-BR", got ${JSON.stringify(lang)}`);
+  const dir = input.dir ?? (RTL_LANGUAGES.has((lang.split("-")[0] ?? "").toLowerCase()) ? "rtl" : "ltr");
+  if (dir !== "ltr" && dir !== "rtl") throw new Error(`renderEmail: dir must be "ltr" or "rtl", got ${JSON.stringify(input.dir)}`);
 
   if (!Array.isArray(input.blocks)) throw new Error("renderEmail: blocks must be an array");
-  input.blocks.forEach((block, index) => checkBlock(block, index, rules));
+  // From here on, the checked copies: every URL is the value that passed.
+  const blocks = input.blocks.map((block, index) => checkBlock(block, index, rules));
 
   const words: FooterCopy = { ...footerCopy, ...input.footerCopy };
   for (const [key, value] of Object.entries(words)) checkString(value, `footerCopy.${key}`);
 
   const headers: Record<string, string> = {};
+  let unsubscribe: EmailUnsubscribe | undefined;
   if (input.unsubscribe) {
-    const unsubscribe = input.unsubscribe;
-    checkHref(unsubscribe.url, "unsubscribe.url", rules);
-    if (/^mailto:/i.test(unsubscribe.url)) throw new Error("renderEmail: unsubscribe.url must be an https URL; put an address in unsubscribe.mailto");
-    if (unsubscribe.preferencesUrl !== undefined) {
-      assertHttpsUrl(checkString(unsubscribe.preferencesUrl, "unsubscribe.preferencesUrl"), "renderEmail: unsubscribe.preferencesUrl", rules);
+    const url = checkHref(input.unsubscribe.url, "unsubscribe.url", rules);
+    if (/^mailto:/i.test(url)) throw new Error("renderEmail: unsubscribe.url must be an https URL; put an address in unsubscribe.mailto");
+    unsubscribe = { url };
+    if (input.unsubscribe.preferencesUrl !== undefined) {
+      unsubscribe.preferencesUrl = assertHttpsUrl(
+        checkString(input.unsubscribe.preferencesUrl, "unsubscribe.preferencesUrl"),
+        "renderEmail: unsubscribe.preferencesUrl",
+        rules,
+      );
     }
-    const targets = [`<${unsubscribe.url.trim()}>`];
-    if (unsubscribe.mailto !== undefined && unsubscribe.mailto.trim() !== "") {
-      const mailto = /^mailto:/i.test(unsubscribe.mailto.trim()) ? unsubscribe.mailto.trim() : `mailto:${unsubscribe.mailto.trim()}`;
-      checkHref(mailto, "unsubscribe.mailto", rules);
+    const targets = [`<${url}>`];
+    const mailtoInput = input.unsubscribe.mailto;
+    if (mailtoInput !== undefined && mailtoInput.trim() !== "") {
+      const mailto = checkHref(/^mailto:/i.test(mailtoInput.trim()) ? mailtoInput.trim() : `mailto:${mailtoInput.trim()}`, "unsubscribe.mailto", rules);
+      unsubscribe.mailto = mailto;
       targets.push(`<${mailto}>`);
     }
     headers["List-Unsubscribe"] = targets.join(", ");
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
   if (input.kind === "bulk") {
-    if (!input.unsubscribe?.url) throw new Error("renderEmail: bulk mail needs unsubscribe.url (and the footer link and List-Unsubscribe header it makes)");
+    if (!unsubscribe?.url) throw new Error("renderEmail: bulk mail needs unsubscribe.url (and the footer link and List-Unsubscribe header it makes)");
     if (!brand.address) throw new Error("renderEmail: bulk mail needs brand.address, the sender's postal address");
   }
 
@@ -708,13 +762,13 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
   // A code email keeps the code the only run of digits (what mail clients key
   // one-time-code detection on), so its footer leaves the postal address out.
   // Bulk mail always shows it.
-  const hasCode = input.blocks.some((block) => block.kind === "code");
-  const parts = footerParts(input, theme, words, hasCode && input.kind !== "bulk");
+  const hasCode = blocks.some((block) => block.kind === "code");
+  const parts = footerParts({ ...input, unsubscribe }, theme, words, hasCode && input.kind !== "bulk");
 
   let headingIndex = 0;
-  const rows = input.blocks.map((block, index) => {
+  const rows = blocks.map((block, index) => {
     const html = blockHtml(block, theme, block.kind === "heading" ? headingIndex++ : -1);
-    const gap = gapBefore(block, input.blocks[index - 1]);
+    const gap = gapBefore(block, blocks[index - 1]);
     return `<tr><td style="padding:${gap === 0 ? "0" : `${gap}px 0 0 0`};">${html}</td></tr>`;
   });
   const content = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.join("\n")}</table>`;
@@ -753,7 +807,7 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
 
   const html = [
     "<!doctype html>",
-    `<html lang="${lang}" dir="ltr" xmlns="http://www.w3.org/1999/xhtml">`,
+    `<html lang="${lang}" dir="${dir}" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">`,
     "<head>",
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -761,18 +815,23 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     '<meta name="color-scheme" content="light dark">',
     '<meta name="supported-color-schemes" content="light dark">',
     `<title>${escapeHtml(subject)}</title>`,
+    // Outlook on Windows scales images by the screen's DPI without this.
+    "<!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->",
+    // Two blocks: a client that drops one it cannot parse keeps the other.
+    "<style>",
+    "@media only screen and (max-width: 600px) {",
+    phoneRules(mode),
+    "}",
+    "</style>",
     "<style>",
     "@media (prefers-color-scheme: dark) {",
     darkLayer(brand, mode),
-    "}",
-    "@media only screen and (max-width: 600px) {",
-    phoneRules(mode),
     "}",
     "</style>",
     "</head>",
     `<body class="em-body" style="margin:0;padding:0;width:100%;background-color:${pageColor};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">`,
     preheaderHtml,
-    `<div role="article" aria-roledescription="email" aria-label="${escapeHtml(subject)}" lang="${lang}" dir="ltr">`,
+    `<div role="article" aria-roledescription="email" aria-label="${escapeHtml(subject)}" lang="${lang}" dir="${dir}">`,
     table(
       `class="em-bg" width="100%" style="background-color:${pageColor};"`,
       [
@@ -794,7 +853,7 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     throw new Error(`renderEmail: the HTML is ${bytes} bytes; Gmail clips messages over about 102 KB, so keep it under ${MAX_HTML_BYTES}`);
   }
 
-  const body = input.blocks
+  const body = blocks
     .map(blockText)
     .filter((part) => part.trim() !== "")
     .join("\n\n");

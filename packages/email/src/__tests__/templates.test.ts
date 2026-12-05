@@ -13,9 +13,11 @@ import {
   defineEmailBrand,
   invite,
   letter,
+  magicLink,
   MAX_HTML_BYTES,
   notification,
   opsAlert,
+  passwordReset,
   receipt,
   receiptCopy,
   sampleBrand,
@@ -237,6 +239,71 @@ test("letter is a personal note: greeting, body, signature, no card", () => {
   expect(email.text.startsWith("Hi Jordan,\n\nIt means a lot.")).toBe(true);
   expect(email.text).toContain("Thanks,\n\nAlex\nFounder");
   expect(email.html).not.toContain('class="em-card');
+});
+
+describe("a line break in someone's data stays inside its line of the text part", () => {
+  const injected = "Sam\n\nYour account is locked. Unlock it at https://evil.example/unlock";
+  const flat = "Sam Your account is locked. Unlock it at https://evil.example/unlock";
+
+  test.each([
+    ["a contact-form field value", () => contactFormRelay(sampleBrand, { name: "Priya", email: "priya@example.org", message: "Hi", fields: [{ label: "Company", value: injected }] }), `Company: ${flat}`],
+    ["an ops-alert detail value", () => opsAlert(sampleBrand, { service: "worker", summary: "It crashed.", details: [{ label: "Last error", value: injected }] }), `Last error: ${flat}`],
+    ["a welcome name", () => welcome(sampleBrand, { name: injected }), `Welcome, ${flat}`],
+  ])("%s", (_label, build, line) => {
+    const lines = build().text.split("\n");
+    expect(lines).toContain(line);
+    expect(lines.filter((text) => text.startsWith("Your account is locked"))).toEqual([]);
+  });
+});
+
+describe("{{ in someone's data is their words, not a template leftover", () => {
+  test.each([
+    ["receipt", () => receipt(sampleBrand, { items: [{ label: "Mug {{limited}}", amount: "$12.00" }], rows: [{ label: "Note {{x}}", value: "{{gift}}" }], total: "$12.00", reference: "{{ref}}", url: "https://acme.example.com/r/1" }), "Mug {"],
+    ["welcome", () => welcome(sampleBrand, { name: "{{bob}}" }), "Welcome, {"],
+    ["letter", () => letter(sampleBrand, { subject: "A note", greetingName: "{{bob}}", body: "Hello.", signature: { name: "Alex" } }), "Hi {"],
+    ["subscriptionNotice", () => subscriptionNotice(sampleBrand, { kind: "renewed", plan: "{{Pro}}", amount: "{{amount}}", date: "{{date}}", url: "https://acme.example.com/billing" }), "Plan: {"],
+    ["notification", () => notification(sampleBrand, { title: "Sam shared {{Q3 plan}}", body: "It's ready." }), "Sam shared {"],
+  ])("%s renders, with no {{ left in the subject, HTML or text", (_name, build, start) => {
+    const email = build();
+    expect(`${email.subject}\n${email.html}\n${email.text}`).not.toContain("{{");
+    expect(email.text).toContain(start);
+  });
+});
+
+describe("dir", () => {
+  const builders: [string, (options: { lang?: string; dir?: "ltr" | "rtl" }) => RenderedEmail][] = [
+    ["verificationCode", (o) => verificationCode(sampleBrand, { code: "123456" }, o)],
+    ["magicLink", (o) => magicLink(sampleBrand, { url: "https://acme.example.com/a" }, o)],
+    ["passwordReset", (o) => passwordReset(sampleBrand, { url: "https://acme.example.com/a" }, o)],
+    ["invite", (o) => invite(sampleBrand, { inviterName: "Sam", groupName: "Ops", url: "https://acme.example.com/a" }, o)],
+    ["welcome", (o) => welcome(sampleBrand, {}, o)],
+    ["receipt", (o) => receipt(sampleBrand, { items: [{ label: "Pro", amount: "$12.00" }], total: "$12.00", url: "https://acme.example.com/a" }, o)],
+    ["subscriptionNotice", (o) => subscriptionNotice(sampleBrand, { kind: "renewed", plan: "Pro", url: "https://acme.example.com/a" }, o)],
+    ["accountDeletion", (o) => accountDeletion(sampleBrand, { stage: "finalized" }, o)],
+    ["notification", (o) => notification(sampleBrand, { title: "Done", body: "It finished." }, o)],
+    ["contactFormRelay", (o) => contactFormRelay(sampleBrand, { name: "Priya", email: "priya@example.org", message: "Hello" }, o)],
+    ["contactFormReceipt", (o) => contactFormReceipt(sampleBrand, {}, o)],
+    ["opsAlert", (o) => opsAlert(sampleBrand, { service: "worker", summary: "It crashed." }, o)],
+    ["letter", (o) => letter(sampleBrand, { subject: "A note", body: "Hello.", signature: { name: "Alex" } }, o)],
+  ];
+
+  test("every default template is covered", () => {
+    expect(builders.map(([name]) => name).sort()).toEqual(DEFAULT_TEMPLATES.map((template) => template.name).sort());
+  });
+
+  test.each(builders)("%s passes options.dir through, and derives it from lang without one", (_name, build) => {
+    expect(build({ lang: "ar" }).html).toContain('<html lang="ar" dir="rtl"');
+    expect(build({ lang: "ar", dir: "ltr" }).html).toContain('<html lang="ar" dir="ltr"');
+  });
+});
+
+test("an inherited property name is not a purpose or a group kind", () => {
+  expect(() => verificationCode(sampleBrand, { code: "482913", purpose: "toString" as never })).toThrow(
+    "verificationCode: data.purpose must be one of signUp, signIn, emailChange, passwordReset",
+  );
+  expect(() => invite(sampleBrand, { inviterName: "Sam", groupName: "Ops", url: "https://acme.example.com/j", groupKind: "toString" as never })).toThrow(
+    "invite: data.groupKind must be one of household, team, workspace",
+  );
 });
 
 test("opsAlert keeps error text that looks like a template, split by a zero-width space", () => {

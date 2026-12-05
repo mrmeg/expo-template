@@ -2,7 +2,7 @@
 
 exports[`verificationCode HTML snapshot 1`] = `
 "<!doctype html>
-<html lang="en" dir="ltr" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="en" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,6 +10,16 @@ exports[`verificationCode HTML snapshot 1`] = `
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <title>Your Acme sign-in code</title>
+<!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
+<style>
+@media only screen and (max-width: 600px) {
+.em-gutter{padding:24px 12px!important}
+.em-pad{padding:28px 20px!important}
+.em-btn-wrap{width:100%!important}
+.em-btn-t{display:block!important}
+.em-code{font-size:26px!important;letter-spacing:6px!important;padding-left:22px!important}
+}
+</style>
 <style>
 @media (prefers-color-scheme: dark) {
 .em-body,.em-bg{background-color:#0A0A0A!important}
@@ -28,13 +38,6 @@ exports[`verificationCode HTML snapshot 1`] = `
 .em-co-success{background-color:#1F3728!important;border-color:#2E7146!important}
 .em-co-warning{background-color:#3B3219!important;border-color:#7E631D!important}
 .em-co-danger{background-color:#3B2525!important;border-color:#7C4040!important}
-}
-@media only screen and (max-width: 600px) {
-.em-gutter{padding:24px 12px!important}
-.em-pad{padding:28px 20px!important}
-.em-btn-wrap{width:100%!important}
-.em-btn-t{display:block!important}
-.em-code{font-size:26px!important;letter-spacing:6px!important;padding-left:22px!important}
 }
 </style>
 </head>

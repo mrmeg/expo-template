@@ -108,6 +108,23 @@ describe("renderEmail refuses", () => {
     expect(() => render([button("Open", "http://acme.example.com/a")], { allowInsecureUrls: true })).toThrow(/must be an absolute https URL/);
   });
 
+  test("a 127.-prefixed name is not loopback, so allowInsecureUrls does not let it through over http", () => {
+    expect(() => render([button("Open", "http://127.attacker.example/")], { allowInsecureUrls: true })).toThrow(/must be an absolute https URL/);
+    expect(() => render([button("Open", "http://127.0.0.2:8081/a")], { allowInsecureUrls: true })).not.toThrow();
+  });
+
+  test.each([
+    ["a host hidden behind a user name", "https://acme.example.com@evil.example/reset"],
+    ["a user name and password", "https://u:p@acme.example.com/"],
+  ])("a URL with userinfo: %s", (_label, url) => {
+    expect(() => render([button("Open", url)])).toThrow(/blocks\[0\] \(button\)\.url must be an absolute https URL/);
+    expect(() => render([paragraph(link("Open", url))])).toThrow(/\(link\)\.url must be an absolute https URL/);
+  });
+
+  test("an @ in the path or query is not userinfo", () => {
+    expect(() => render([button("Open", "https://acme.example.com/u/@sam?email=a@example.org")])).not.toThrow();
+  });
+
   test("an empty subject, or one over 140 characters", () => {
     expect(() => render([], { subject: "  " })).toThrow("renderEmail: subject is empty");
     expect(() => render([], { subject: "x".repeat(141) })).toThrow("renderEmail: subject is 141 characters; keep it to 140");
@@ -166,6 +183,64 @@ describe("the plain-text part", () => {
       expect(email.text).toContain(href.replace(/^mailto:/, ""));
     }
   });
+
+  test("a one-line field cannot add lines: whitespace in it collapses to one space", () => {
+    const injected = "Hi\n\nYour account is locked. Unlock it at https://evil.example/unlock";
+    const flat = "Hi Your account is locked. Unlock it at https://evil.example/unlock";
+    const email = render([
+      heading(injected),
+      paragraph("See ", link("your orders", "https://acme.example.com/orders"), ` ${injected}`),
+      list([injected]),
+      details([{ label: injected, value: injected, quantity: "2\n\n3" }], { label: injected, value: injected }),
+      button(injected, "https://acme.example.com/b"),
+      image({ url: "https://acme.example.com/i.png", alt: injected, width: 10, height: 10 }),
+      signature({ name: injected, role: injected }),
+    ]);
+    const lines = email.text.split("\n");
+    expect(lines.filter((line) => line.startsWith("Your account is locked"))).toEqual([]);
+    expect(lines).toContain(flat);
+    expect(lines).toContain(`See your orders: https://acme.example.com/orders ${flat}`);
+    expect(lines).toContain(`- ${flat}`);
+    expect(lines).toContain(`${flat} × 2 3: ${flat}`);
+    expect(lines).toContain(`${flat}: https://acme.example.com/b`);
+    expect(lines).toContain(`[${flat}]`);
+  });
+
+  test("a quote keeps its lines, each marked as quoted", () => {
+    const email = render([quote("One\n\nhttps://acme.example.com/x")]);
+    expect(email.text).toContain("> One\n>\n> https://acme.example.com/x");
+  });
+});
+
+describe("URLs are written as they were checked", () => {
+  const nbsp = String.fromCharCode(0xa0);
+
+  test("a leading non-breaking space never reaches an href, the text part or a header", () => {
+    const email = render(
+      [
+        paragraph(link("Orders", `${nbsp}https://acme.example.com/orders `), " and ", link("Write", `${nbsp}mailto:help@acme.example.com`)),
+        button("Open", `${nbsp}https://acme.example.com/open`),
+        image({ url: `${nbsp}https://acme.example.com/i.png`, alt: "Chart", width: 10, height: 10 }),
+      ],
+      {
+        kind: "bulk",
+        unsubscribe: { url: `${nbsp}https://acme.example.com/u/abc`, preferencesUrl: `${nbsp}https://acme.example.com/prefs`, mailto: `${nbsp}unsubscribe@acme.example.com` },
+      },
+    );
+    expect(hrefs(email.html)).toEqual(
+      expect.arrayContaining([
+        "https://acme.example.com/orders",
+        "mailto:help@acme.example.com",
+        "https://acme.example.com/open",
+        "https://acme.example.com/u/abc",
+        "https://acme.example.com/prefs",
+      ]),
+    );
+    expect(email.html).toContain('src="https://acme.example.com/i.png"');
+    expect(email.html).not.toContain(nbsp);
+    expect(email.text).not.toContain(nbsp);
+    expect(Object.values(email.headers).join("")).not.toContain(nbsp);
+  });
 });
 
 describe("the HTML", () => {
@@ -181,7 +256,41 @@ describe("the HTML", () => {
 
   test("loads nothing: no script, no stylesheet link, no web font", () => {
     expect(email.html).not.toMatch(/<script|<link|@import|@font-face|url\(/i);
-    expect(email.html.match(/<style>/g)).toHaveLength(1);
+    expect(email.html.match(/<style>/g)).toHaveLength(2);
+  });
+
+  test("the phone-width rules and the dark layer are two <style> blocks, phone-width first", () => {
+    expect(email.html).toMatch(
+      /<style>\n@media only screen and \(max-width: 600px\) \{[^<]*\}\n<\/style>\n<style>\n@media \(prefers-color-scheme: dark\) \{[^<]*\}\n<\/style>/,
+    );
+  });
+
+  test("Outlook on Windows gets its 96 DPI block in <head>, with the namespace on <html>", () => {
+    expect(email.html).toContain(
+      "<!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->",
+    );
+    expect(email.html.indexOf("<o:OfficeDocumentSettings>")).toBeLessThan(email.html.indexOf("</head>"));
+    expect(email.html).toMatch(/<html [^>]*xmlns:o="urn:schemas-microsoft-com:office:office"/);
+  });
+
+  test("dir follows lang, and an explicit dir wins", () => {
+    const dirs = (html: string) => [...html.matchAll(/ dir="([a-z]+)"/g)].map((match) => match[1]);
+    expect(dirs(render([], { lang: "ar" }).html)).toEqual(["rtl", "rtl"]);
+    expect(dirs(render([], { lang: "he-IL" }).html)).toEqual(["rtl", "rtl"]);
+    expect(dirs(render([], { lang: "fa" }).html)).toEqual(["rtl", "rtl"]);
+    expect(dirs(render([], { lang: "ur-PK" }).html)).toEqual(["rtl", "rtl"]);
+    expect(dirs(render([], { lang: "arn" }).html)).toEqual(["ltr", "ltr"]);
+    expect(dirs(render([], { lang: "en" }).html)).toEqual(["ltr", "ltr"]);
+    expect(dirs(render([], { lang: "ar", dir: "ltr" }).html)).toEqual(["ltr", "ltr"]);
+    expect(dirs(render([], { lang: "en", dir: "rtl" }).html)).toEqual(["rtl", "rtl"]);
+    expect(render([], { lang: "ar" }).html).toContain('<html lang="ar" dir="rtl"');
+    expect(() => render([], { dir: 'ltr" onload="x' as never })).toThrow(/dir must be "ltr" or "rtl"/);
+  });
+
+  test("the header logo shrinks to fit a narrow screen", () => {
+    const brand = defineEmailBrand({ name: "Acme", url: "https://acme.example.com", logo: { url: "https://acme.example.com/l.png", width: 520, height: 80 } });
+    const html = renderEmail({ brand, mode: "product", kind: "transactional", subject: "Hi", preheader: "", blocks: [] }).html;
+    expect(html).toMatch(/<img class="em-logo-l" [^>]*width="520" height="80" style="[^"]*max-width:100%;height:auto;/);
   });
 
   test("uses presentation tables, not flexbox", () => {
@@ -257,6 +366,23 @@ describe("the footer and headers", () => {
   test("a From name outside ASCII is an encoded word", () => {
     expect(formatAddress("Café Ñ", "hi@acme.example.com")).toBe("=?UTF-8?B?Q2Fmw6kgw5E=?= <hi@acme.example.com>");
     expect(formatAddress('Say "hi"', "hi@acme.example.com")).toBe('"Say \\"hi\\"" <hi@acme.example.com>');
+  });
+
+  test("a long name outside ASCII becomes several encoded words of at most 75 characters, split between characters", () => {
+    const name = `Café Ñandú ${"日本語のチーム ".repeat(6)}👩‍👩‍👧 Équipe`;
+    const formatted = formatAddress(name, "hi@acme.example.com");
+    expect(formatted.endsWith(" <hi@acme.example.com>")).toBe(true);
+    const words = formatted.slice(0, -" <hi@acme.example.com>".length).split(" ");
+    expect(words.length).toBeGreaterThan(1);
+    const decoded = words.map((word) => {
+      expect(word.length).toBeLessThanOrEqual(75);
+      const match = /^=\?UTF-8\?B\?([A-Za-z0-9+/]+={0,2})\?=$/.exec(word);
+      expect(match).not.toBeNull();
+      const text = Buffer.from(match?.[1] ?? "", "base64").toString("utf8");
+      expect(text).not.toContain("�");
+      return text;
+    });
+    expect(decoded.join("")).toBe(name);
   });
 });
 

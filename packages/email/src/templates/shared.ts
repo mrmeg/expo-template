@@ -15,6 +15,8 @@ export interface TemplateOptions<Copy> {
   footerCopy?: Partial<FooterCopy>;
   /** `lang` on `<html>`; default `en`. Translate with `copy` and `footerCopy`. */
   lang?: string;
+  /** Text direction; default `rtl` when `lang` is Arabic, Hebrew, Persian or Urdu, else `ltr`. */
+  dir?: "ltr" | "rtl";
   /** Permit `http://localhost` links, for local development only. */
   allowInsecureUrls?: boolean;
 }

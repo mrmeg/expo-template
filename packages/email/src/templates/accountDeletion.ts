@@ -67,6 +67,7 @@ export function accountDeletion(
     preheader: stage === "scheduled" ? t("scheduledWarning") : t("finalizedBody"),
     footerNote: t("footerNote"),
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks,

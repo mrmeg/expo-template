@@ -82,6 +82,30 @@ describe("defineEmailBrand refuses", () => {
     expect(() => defineEmailBrand({ ...base, colors: { dark: { heading: "#333333" } } })).toThrow(/colors\.dark\.heading/);
   });
 
+  test.each([
+    ["light", "muted", "card", { light: { muted: "#999999" } }],
+    ["dark", "muted", "card", { dark: { muted: "#555555" } }],
+    ["light", "muted", "page", { light: { page: "#888888" } }],
+    ["dark", "muted", "page", { dark: { page: "#5A5A5A", muted: "#C8C8C8" } }],
+    ["light", "link", "card", { light: { link: "#5EEAD4" } }],
+    ["dark", "link", "card", { dark: { link: "#0F766E" } }],
+  ] as const)("%s %s under 4.5:1 on the %s", (scheme, fg, bg, colors) => {
+    expect(() => defineEmailBrand({ ...base, colors })).toThrow(new RegExp(`colors\\.${scheme}\\.${fg} \\(#[0-9A-F]{6}\\) on colors\\.${scheme}\\.${bg} `));
+  });
+
+  test("the default colours and the README's example brand pass every pair", () => {
+    expect(() => defineEmailBrand(base)).not.toThrow();
+    expect(() =>
+      defineEmailBrand({ ...base, colors: { light: { accent: "#0F766E" }, dark: { accent: "#5EEAD4", accentText: "#042F2E" } } }),
+    ).not.toThrow();
+  });
+
+  test("a logo wider than the 520 px card", () => {
+    const logo = { url: "https://acme.example.com/l.png", height: 48 };
+    expect(() => defineEmailBrand({ ...base, logo: { ...logo, width: 521 } })).toThrow(/logo\.width .*520/);
+    expect(defineEmailBrand({ ...base, logo: { ...logo, width: 520 } }).logo?.width).toBe(520);
+  });
+
   test("accepts #rgb and normalizes it", () => {
     expect(defineEmailBrand({ ...base, colors: { light: { accent: "#000" } } }).colors.light.accent).toBe("#000000");
   });

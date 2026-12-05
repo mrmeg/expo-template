@@ -16,7 +16,7 @@ DOM and no React; only the bin (`dist/cli.js`) touches the file system.
 
 `defineEmailBrand(input: EmailBrandInput): EmailBrand`. Input: `name`
 (single line), `url` (absolute https origin, trailing slash dropped), `logo?`
-(`{ url, darkUrl?, width, height, alt? }`: https URLs, whole px 1–600, `alt`
+(`{ url, darkUrl?, width, height, alt? }`: https URLs, whole px, width 1–520 and height 1–600, `alt`
 defaults to the name), `colors?` (`{ light?, dark? }` partial `EmailColors`,
 `#rgb` or `#rrggbb`), `fonts?` (`{ sans?, heading?, mono? }` family names;
 `heading` defaults to `sans`; system fallbacks appended, nothing loaded),
@@ -30,8 +30,8 @@ defaults to the name), `colors?` (`{ light?, dark? }` partial `EmailColors`,
 `@mrmeg/expo-ui` default light and dark tokens (`surfaceSunken`, `card`,
 `border`, `foreground`, `textDim`, `mutedForeground`, `primary`,
 `primaryForeground`, `link`, `muted`, `borderStrong`). Throws when
-`accentText`/`accent`, `text`/`card` or `heading`/`card` is under 4.5:1 in
-either scheme (`contrastRatio`, `relativeLuminance`, `MIN_CONTRAST`). The
+`accentText`/`accent`, `text`/`card`, `heading`/`card`, `muted`/`card`,
+`muted`/`page` or `link`/`card` is under 4.5:1 in either scheme (`contrastRatio`, `relativeLuminance`, `MIN_CONTRAST`). The
 result carries `callouts.{light,dark}[tone]` (`{ background, border, text }`),
 tinted from the brand and stepped until the text reads at 4.5:1.
 
@@ -49,7 +49,8 @@ Blocks: `heading(text)`, `paragraph(...inline)`, `list(items, { ordered? })`
 ## Render
 
 `renderEmail({ brand, mode, kind, subject, preheader, blocks, unsubscribe?,
-footerNote?, lang?, footerCopy?, allowInsecureUrls? }): RenderedEmail`.
+footerNote?, lang?, dir?, footerCopy?, allowInsecureUrls? }): RenderedEmail`.
+`dir` is `ltr` or `rtl`, by default `rtl` for an `ar`, `he`, `fa` or `ur` `lang`.
 
 - `mode`: `product` (page background, logo or name, a 520 px card, centred
   footer) or `letter` (no card, 16 px left-aligned text up to 560 px, buttons
@@ -59,19 +60,22 @@ footerNote?, lang?, footerCopy?, allowInsecureUrls? }): RenderedEmail`.
 - `unsubscribe`: `{ url, preferencesUrl?, mailto? }`; adds footer links and the
   `List-Unsubscribe` / `List-Unsubscribe-Post` headers.
 - `RenderedEmail`: `{ subject, html, text, headers, from, replyTo }`. `from` is
-  `"Name" <address>` or an RFC 2047 encoded word; `undefined` without
-  `brand.from`.
+  `"Name" <address>` or RFC 2047 encoded words of at most 75 characters;
+  `undefined` without `brand.from`. In `text`, whitespace in a one-line field
+  (heading, paragraph, list item, details, button, image alt, signature)
+  collapses to one space; a quote keeps its lines.
 
 Layout: nested `role="presentation"` tables, inline light styles, an MSO
-fixed-width wrapper, `color-scheme` metas, a hidden preheader, `lang` and
-`dir` on `<html>`, and one `<style>` block holding only the
-`prefers-color-scheme: dark` layer (class-based, `!important`) and a 600 px
-phone rule. Buttons are a filled table cell with `bgcolor` and
+fixed-width wrapper and 96 DPI `OfficeDocumentSettings`, `color-scheme` metas, a
+hidden preheader, `lang` and `dir` on `<html>`, and two `<style>` blocks: the
+600 px phone rules, then the `prefers-color-scheme: dark` layer (class-based,
+`!important`). Buttons are a filled table cell with `bgcolor` and
 `mso-padding-alt`. A code email leaves the postal address out of its footer
 unless it is bulk.
 
 Refusals (thrown, block and field named): a link, button or image not https on
-a public host (loopback only with `allowInsecureUrls`); a `mailto:` button; an
+a public host, or with a user before the host (loopback, `127.x.x.x`,
+`localhost` or `[::1]`, only with `allowInsecureUrls`); a `mailto:` button; an
 empty code; an unknown callout tone; `trustedHtml` with `<script>`, `<link>`,
 `<style>`, `<iframe>`, `<object>`, `<embed>` or `<form>`; an unfilled `{{` in
 any string but a quote; an empty or over-140-character subject; a `lang` that
@@ -81,7 +85,7 @@ is not a language tag; bulk without unsubscribe or address; HTML over 100 KB
 ## Templates
 
 `(brand, data, options?) => RenderedEmail`; `options` is `{ copy?,
-footerCopy?, lang?, allowInsecureUrls? }`. Each exports `<name>Copy` and
+footerCopy?, lang?, dir?, allowInsecureUrls? }`. Each exports `<name>Copy` and
 `<name>Sample`.
 
 - `verificationCode({ code, purpose? })`: purpose `signUp | signIn |
@@ -116,11 +120,14 @@ is kept exactly as typed.
 ## Cognito
 
 `cognitoTemplates(brand, { copy?: { verification?, invite? }, footerCopy?,
-lang? })` returns `{ verification: { subject, html }, invite: { subject, html }
+lang?, dir? })` returns `{ verification: { subject, html }, invite: { subject, html }
 }`. The verification body is `verificationCode` with `{####}` and generic
 words; the invite shows `{username}` and `{####}` as details and a sign-in
-button to the brand origin. `assertCognitoTemplates` checks the placeholders,
-bodies at most 20,000 characters and subjects at most 140 with no `<` or `>`.
+button to the brand origin. `assertCognitoTemplates` checks each placeholder
+appears exactly once (the verification preheader leaves the code out), bodies at
+most 20,000 characters, subjects at most 140 with no `<` or `>`, and every
+character against Cognito's pattern `[\p{L}\p{M}\p{S}\p{N}\p{P}\s*]*`, naming the
+first that fails.
 
 ## SES
 
@@ -128,7 +135,10 @@ bodies at most 20,000 characters and subjects at most 140 with no `<` or `>`.
 `{ FromEmailAddress, Destination: { ToAddresses }, ReplyToAddresses?,
 Content: { Simple: { Subject, Body: { Html, Text }, Headers? } },
 ConfigurationSetName? }`, every content part `{ Data, Charset: "UTF-8" }`,
-headers as `{ Name, Value }`. Throws without a From and on a malformed address.
+headers as `{ Name, Value }`. Throws without a From, on a From that is not an
+address or `Name <address>`, on a malformed or non-ASCII address (punycode
+domains, ASCII local parts), and on more than one `to` when the email carries
+`List-Unsubscribe`. Every `to` address is shown to every recipient.
 
 ## CLI
 

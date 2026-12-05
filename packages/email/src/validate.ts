@@ -34,8 +34,11 @@ export function assertEmailAddress(value: unknown, context: string): string {
   return address;
 }
 
-const URL_PATTERN = /^(https?):\/\/(?:[^\s/?#@]+@)?(\[[0-9A-Fa-f:.]+\]|[^\s/?#:@[\]]+)(?::(\d{1,5}))?(?:[/?#]\S*)?$/;
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// No userinfo: in `https://acme.com@evil.example/` the host is evil.example, so an
+// `@` before the path never passes.
+const URL_PATTERN = /^(https?):\/\/(\[[0-9A-Fa-f:.]+\]|[^\s/?#:@[\]]+)(?::(\d{1,5}))?(?:[/?#]\S*)?$/;
+const LOOPBACK_HOSTS = new Set(["localhost", "[::1]"]);
+const LOOPBACK_IPV4 = /^127(\.\d{1,3}){3}$/;
 // Characters that never belong in a URL we write into an attribute or a header.
 const UNSAFE_URL_CHARACTERS = /["<>\\`{}|^\s]/;
 
@@ -45,9 +48,10 @@ export interface UrlRules {
 }
 
 /**
- * Returns `value` when it is an absolute https URL on a public host, or throws with
- * `context` named. `allowInsecureUrls` also lets loopback hosts through, over http
- * or https; nothing else is ever accepted, so a link that fell back to
+ * Returns the trimmed `value` when it is an absolute https URL on a public host, or
+ * throws with `context` named; write the returned value, never the input.
+ * `allowInsecureUrls` also lets loopback hosts through, over http or https;
+ * nothing else is ever accepted, so a link that fell back to
  * `http://localhost:3000` fails here instead of reaching an inbox.
  */
 export function assertHttpsUrl(value: unknown, context: string, rules: UrlRules = {}): string {
@@ -59,7 +63,7 @@ export function assertHttpsUrl(value: unknown, context: string, rules: UrlRules 
   }
   const scheme = match[1];
   const host = (match[2] ?? "").toLowerCase();
-  const loopback = LOOPBACK_HOSTS.has(host) || host.startsWith("127.");
+  const loopback = LOOPBACK_HOSTS.has(host) || LOOPBACK_IPV4.test(host);
   if (loopback) {
     if (!rules.allowInsecureUrls) {
       // The hint only where the option exists: a brand's URLs are always public.

@@ -80,9 +80,11 @@ It validates and fills defaults, and throws with the field named:
 
 - `url`, `logo.url`, `logo.darkUrl` and `support.url` must be absolute `https`
   on a public host. `http://localhost:3000` is refused: no reader can open it.
+- `logo.width` is at most 520 px, the card's width; the logo also shrinks to
+  fit a narrower screen.
 - Colours are `#rgb` or `#rrggbb`. In both schemes, `accentText` on `accent`,
-  `text` on `card` and `heading` on `card` must reach 4.5:1 (WCAG contrast,
-  computed here).
+  `text`, `heading`, `muted` and `link` on `card`, and `muted` on `page` must
+  reach 4.5:1 (WCAG contrast, computed here).
 - `name`, `legalName`, `address` and `from.name` are single lines; addresses
   are addresses.
 - Font names are family names only. Nothing is loaded: the name goes first in
@@ -222,9 +224,11 @@ when set, the legal name, the address, a support line, and "Unsubscribe" and
 (`renderEmail: blocks[3] (button).url must be an absolute https URL, got
 "http://…"`) when:
 
-- a link, button or image is not absolute `https` on a public host (`mailto:`
-  is fine in a `link`). `allowInsecureUrls: true` lets loopback hosts through
-  for local development; nothing else ever passes.
+- a link, button or image is not absolute `https` on a public host, or names a
+  user before the host (`https://acme.com@evil.example/`); `mailto:` is fine in a
+  `link`. `allowInsecureUrls: true` lets loopback hosts through for local
+  development; nothing else ever passes. The trimmed URL that passed is the one
+  written into the email.
 - `kind: "bulk"` has no `unsubscribe.url` or the brand no `address`;
 - the subject is empty or over 140 characters (line breaks become spaces);
 - any string has an unfilled `{{` (a template engine's leftover); quotes are
@@ -267,8 +271,16 @@ if (!response.ok) throw new Error(`SES ${response.status}: ${await response.text
 `FromEmailAddress`, `Destination.ToAddresses`, `ReplyToAddresses`,
 `Content.Simple` (`Subject`, `Body.Html`, `Body.Text`, all UTF-8, and `Headers`)
 and `ConfigurationSetName`. It throws when there is no From (neither
-`brand.from` nor `options.from`) and on a malformed address. Other transports
-take `subject`, `html`, `text`, `from`, `replyTo` and `headers` as they are.
+`brand.from` nor `options.from`), when `options.from` is not an address or
+`Name <address>`, on a malformed address, and on an address outside ASCII
+(write the domain in punycode, `xn--…`, and use an ASCII local part). Other
+transports take `subject`, `html`, `text`, `from`, `replyTo` and `headers` as
+they are.
+
+Every address in `to` is shown to every recipient. To keep recipients from
+seeing each other, send one email per address. An email with `List-Unsubscribe`
+(bulk mail) must go one recipient per send, each with their own unsubscribe
+URL, so `toSesV2Input` refuses a `to` list for it.
 
 ## Cognito
 
@@ -292,12 +304,17 @@ const { verification, invite } = cognitoTemplates(brand);
 
 Cognito's rules, which `cognitoTemplates` checks (`assertCognitoTemplates`):
 
-- The verification body contains `{####}`; the invite body contains `{####}` and
-  `{username}`.
+- The verification body contains `{####}` exactly once; the invite body contains
+  `{####}` and `{username}` exactly once each. Cognito fills one, so the
+  verification preheader leaves the code out (a `copy.verification.preheader`
+  with `{code}` is refused).
 - A body is at most 20,000 characters; a subject at most 140, plain text.
+- Every character matches Cognito's message pattern
+  (`[\p{L}\p{M}\p{S}\p{N}\p{P}\s*]*`); the first one that does not is named
+  (a zero-width joiner in a brand name, `U+200D`, is one).
 - Cognito sends the HTML as it is, so it is the same table layout with inline
-  light styles and the one dark-mode `<style>` block. Images must be absolute
-  `https` URLs.
+  light styles and the two `<style>` blocks. Images must be absolute `https`
+  URLs.
 
 Cognito sends one verification template for every kind of code, so its words
 stay generic ("Your Acme verification code"). It does not fill `{####}` in a
@@ -323,7 +340,8 @@ shaping the message so the phone recognises the code:
   when an app field is marked `textContentType="oneTimeCode"` /
   `autoComplete="one-time-code"`; detected codes also get tap-to-copy. The
   template keeps detection reliable: "verification code is" directly before the
-  code in the body and the preheader; the code as the only run of digits (no
+  code in the body and the preheader (in the Cognito template, the body only:
+  Cognito fills one `{####}`); the code as the only run of digits (no
   dates, phone numbers, postal address or "expires in 10 minutes"); the code as
   one unbroken text node with `letter-spacing` for the gaps, so the copied
   value has no spaces; and `user-select: all` on the code cell.

@@ -1,7 +1,7 @@
 import { button, finePrint, heading, link, list, paragraph, type Block, type Inline } from "../blocks";
 import type { EmailBrand } from "../brand";
 import { renderEmail, type RenderedEmail } from "../render";
-import { baseValues, copyReader, optionalText, type TemplateOptions } from "./shared";
+import { baseValues, breakPlaceholders, copyReader, optionalText, type TemplateOptions } from "./shared";
 
 /** A next step: plain words, or words that link somewhere. */
 export type WelcomeStep = string | { label: string; url: string };
@@ -42,7 +42,9 @@ export const welcomeSample: WelcomeData = {
 
 /** The first email after sign-up. */
 export function welcome(brand: EmailBrand, data: WelcomeData = {}, options: TemplateOptions<WelcomeCopy> = {}): RenderedEmail {
-  const name = optionalText("welcome", data?.name, "name");
+  // Their own words: a "{{" in a name is kept as text.
+  const typedName = optionalText("welcome", data?.name, "name");
+  const name = typedName === undefined ? undefined : breakPlaceholders(typedName);
   const steps = data?.steps ?? [];
   if (!Array.isArray(steps)) throw new Error("welcome: data.steps must be an array");
   if (steps.length > MAX_WELCOME_STEPS) throw new Error(`welcome: data.steps has ${steps.length} steps; one email holds at most ${MAX_WELCOME_STEPS}`);
@@ -68,6 +70,7 @@ export function welcome(brand: EmailBrand, data: WelcomeData = {}, options: Temp
     preheader: t("preheader"),
     footerNote: t("footerNote"),
     lang: options.lang,
+    dir: options.dir,
     footerCopy: options.footerCopy,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks,

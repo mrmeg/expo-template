@@ -132,18 +132,26 @@ echo "    $POOL_ID"
 # 1b. Branded code emails — @mrmeg/email's Cognito templates, rendered with the
 #     starter's brand (server/email/brand.ts) and APP_NAME
 #
-# Needs the repo checkout and Bun; when this script is pasted into CloudShell
-# instead, run `bun run auth:emails --pool <id> --app-name "<name>"` from the
+# Needs the repo checkout, Bun, and the app's public https origin in
+# EXPO_PUBLIC_APP_URL (the links and logo point there; a localhost or unset
+# origin is refused). When this step can't run or refuses, the pool keeps
+# Cognito's default emails and the rest of the setup carries on; run the
+# printed `bun run auth:emails … --app-url https://<public origin>` from the
 # repo afterwards. See packages/email/README.md (Cognito).
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APPLY_LATER="bun run auth:emails --pool $POOL_ID --app-name \"$APP_NAME\" --region $REGION --app-url 'https://<public origin>'"
 if [ -f "$SCRIPT_DIR/apply-cognito-email-templates.ts" ] && command -v bun >/dev/null 2>&1; then
   echo "==> Applying email templates..."
-  (cd "$SCRIPT_DIR/.." && bun scripts/apply-cognito-email-templates.ts \
-    --pool "$POOL_ID" --app-name "$APP_NAME" --region "$REGION")
+  # A condition, so a refusal here does not stop `set -e` halfway through the pool.
+  if ! (cd "$SCRIPT_DIR/.." && bun scripts/apply-cognito-email-templates.ts \
+    --pool "$POOL_ID" --app-name "$APP_NAME" --region "$REGION"); then
+    echo "!! Email templates not applied; the pool keeps Cognito's default emails. Run later:"
+    echo "   $APPLY_LATER"
+  fi
 else
-  echo "!! Email templates not applied (repo files or bun missing). Run later:"
-  echo "   bun run auth:emails --pool $POOL_ID --app-name \"$APP_NAME\" --region $REGION"
+  echo "!! Email templates not applied (repo files or bun missing); the pool keeps Cognito's default emails. Run later:"
+  echo "   $APPLY_LATER"
 fi
 
 # ---------------------------------------------------------------------------

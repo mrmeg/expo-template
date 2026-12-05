@@ -205,6 +205,11 @@ export function signature(options: { name: string; role?: string }): SignatureBl
  * The single escape hatch: `html` goes into the email unescaped and `text` into
  * the plain-text part. Only for markup you wrote and reviewed; never for
  * anything a user typed.
+ *
+ * The HTML is not sanitised. `renderEmail` refuses a few tags (`<script>`,
+ * `<style>`, `<iframe>` and the like) to catch a mistake, but that check is not a
+ * safety net: attributes, event handlers, `javascript:` links and broken markup
+ * all pass, so whatever reaches `html` reaches the reader.
  */
 export function trustedHtml(html: string, text: string): TrustedHtmlBlock {
   return { kind: "trustedHtml", html, text };
