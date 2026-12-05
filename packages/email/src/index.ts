@@ -1,0 +1,85 @@
+/**
+ * `@mrmeg/email`: branded, client-safe email from one brand object.
+ *
+ * Pure functions over strings. No Node built-ins, no DOM, no React: the same
+ * import runs in Node, Bun, Convex, Cloudflare Workers and Lambda. The package
+ * sends nothing; `toSesV2Input` shapes the input for whichever client does.
+ */
+export {
+  CALLOUT_TONES,
+  DEFAULT_EMAIL_COLORS,
+  MIN_CONTRAST,
+  contrastRatio,
+  defineEmailBrand,
+  relativeLuminance,
+  type CalloutColors,
+  type CalloutTone,
+  type EmailBrand,
+  type EmailBrandInput,
+  type EmailColors,
+  type EmailLogoInput,
+  type EmailScheme,
+} from "./brand";
+export {
+  bold,
+  button,
+  callout,
+  code,
+  details,
+  divider,
+  finePrint,
+  heading,
+  image,
+  link,
+  list,
+  paragraph,
+  quote,
+  signature,
+  trustedHtml,
+  type Block,
+  type BoldInline,
+  type ButtonBlock,
+  type CalloutBlock,
+  type CodeBlock,
+  type DetailRow,
+  type DetailsBlock,
+  type DividerBlock,
+  type FinePrintBlock,
+  type HeadingBlock,
+  type ImageBlock,
+  type Inline,
+  type LinkInline,
+  type ListBlock,
+  type ParagraphBlock,
+  type QuoteBlock,
+  type SignatureBlock,
+  type TrustedHtmlBlock,
+} from "./blocks";
+export {
+  MAX_HTML_BYTES,
+  MAX_SUBJECT_LENGTH,
+  footerCopy,
+  renderEmail,
+  type EmailKind,
+  type EmailMode,
+  type EmailUnsubscribe,
+  type FooterCopy,
+  type RenderEmailInput,
+  type RenderedEmail,
+} from "./render";
+export * from "./templates/index";
+export {
+  COGNITO_CODE_PLACEHOLDER,
+  COGNITO_MAX_BODY_LENGTH,
+  COGNITO_MAX_SUBJECT_LENGTH,
+  COGNITO_USERNAME_PLACEHOLDER,
+  assertCognitoTemplates,
+  cognitoInviteCopy,
+  cognitoTemplates,
+  type CognitoInviteCopy,
+  type CognitoTemplate,
+  type CognitoTemplates,
+  type CognitoTemplatesOptions,
+} from "./cognito";
+export { toSesV2Input, type SesV2SendEmailInput, type ToSesV2Options } from "./ses";
+export { sampleBrand } from "./sample";

@@ -122,7 +122,8 @@ dot — the same dot that precedes `@mrmeg/expo-ui` in the web
 rail. It reads at 29 px (one ring, one dot) and needs no text.
 
 Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
-`app.config.ts` uses with `rsvg-convert` (`brew install librsvg`), byte-stable:
+`app.config.ts` uses, and the email logos, with `rsvg-convert`
+(`brew install librsvg`), byte-stable:
 
 | Master | Raster | Slot |
 |---|---|---|
@@ -133,6 +134,7 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `adaptive-monochrome.svg` | `adaptive-icon-monochrome.png` | Android themed icon |
 | `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#09090B` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`; dark is one step off the dark `background`) |
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
+| `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
 The showcase's sample avatar and the auth screen's logo `require` `icon.png`,
 so they follow the mark automatically. `__tests__/brandAssets.test.ts` pins the
@@ -173,3 +175,11 @@ live under it, linked from a Tools group on `/looks`: the Themed Showcase
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
 6. Wordmark: `client/features/navigation/WebNavShell.tsx` (`Wordmark`).
+7. Email: the brand in `server/email/brand.ts` reads `.env`, so set
+   `EXPO_PUBLIC_APP_URL` (the public https origin that serves
+   `public/email/logo.png`), `SES_FROM_EMAIL`, `SUPPORT_EMAIL`,
+   `EMAIL_REPLY_TO`, `EMAIL_LEGAL_NAME` and `EMAIL_POSTAL_ADDRESS`. The email
+   logo comes from the mark: `bun run brand:assets` writes it with the other
+   rasters. Check every template with `bun run email:preview`, then store the
+   Cognito emails with `bun run auth:emails`. The colours follow the kit's
+   defaults; pass `colors` in `server/email/brand.ts` when the palette changes.

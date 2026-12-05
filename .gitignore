@@ -66,3 +66,6 @@ coverage/
 
 # Scratch Postgres from `bun run db:local` (scripts/db-local.sh)
 /.pg/
+
+# Email previews from `bun run email:preview`
+/.email-preview/

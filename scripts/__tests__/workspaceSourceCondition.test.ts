@@ -2,7 +2,7 @@
  * The repo-only `@mrmeg/source` export condition.
  *
  * `@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-purchases`,
- * `@mrmeg/expo-analytics` and `@mrmeg/ops` list it
+ * `@mrmeg/expo-analytics`, `@mrmeg/ops` and `@mrmeg/email` list it
  * first in each `exports` entry, pointing at `src`; tsconfig.json, Metro, and
  * Jest enable it, so the template builds and tests the workspace sources through
  * the same export maps consumers resolve. These pin both halves of that:
@@ -30,6 +30,7 @@ const PACKAGES = [
   { dir: "packages/purchases", name: "@mrmeg/expo-purchases" },
   { dir: "packages/analytics", name: "@mrmeg/expo-analytics" },
   { dir: "packages/ops", name: "@mrmeg/ops" },
+  { dir: "packages/email", name: "@mrmeg/email" },
 ];
 
 function readExports(dir: string): ExportsMap {

@@ -1,0 +1,27 @@
+# @mrmeg/email
+
+Docs: README.md (a first email, the brand, the default templates, blocks and
+renderEmail, what it refuses, sending with SES v2 and fetch, Cognito and code
+detection, previews and the CLI, writing email words, translations),
+LLM_USAGE.md (setup and rules), llms-full.md (expanded reference).
+
+Entrypoint — `@mrmeg/email` (brand, blocks, render, thirteen default
+templates, Cognito templates, SES v2 input; pure functions, every runtime);
+bin `mrmeg-email` (`preview`, `cognito`).
+
+Rules:
+
+- Define the brand once with `defineEmailBrand` and import it everywhere: one
+  product name, From name and footer for every email.
+- Build email from blocks or a default template, never hand-written HTML;
+  `trustedHtml` is the one escape hatch.
+- Links, buttons and images are absolute https on a public host, or the render
+  throws; `allowInsecureUrls` is local development only.
+- Bulk mail needs `unsubscribe.url` and `brand.address`.
+- One button per email; say what happens if the reader does nothing; sentence
+  case, no exclamation marks, no "click here".
+- A code email keeps the code the only run of digits, after "verification code
+  is".
+- Words change through `options.copy`, `footerCopy` and `lang`.
+- `contactFormReceipt` repeats nothing the visitor typed.
+- The package sends nothing: `toSesV2Input` builds the SES v2 `SendEmail` input.

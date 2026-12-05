@@ -9,7 +9,7 @@
  * compiles, and so does every wrong call to it.
  *
  * This builds `@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-purchases`,
- * `@mrmeg/expo-analytics` and `@mrmeg/ops` the way their `build` scripts do (`tsc -p
+ * `@mrmeg/expo-analytics`, `@mrmeg/ops` and `@mrmeg/email` the way their `build` scripts do (`tsc -p
  * tsconfig.build.json`, then
  * `scripts/fix-package-esm.mjs`), installs each under a throwaway project's
  * `node_modules` with its real `package.json`, and type-checks an ESM entry that
@@ -49,6 +49,7 @@ const PACKAGES = [
   { key: "purchases", dir: "packages/purchases" },
   { key: "analytics", dir: "packages/analytics" },
   { key: "ops", dir: "packages/ops" },
+  { key: "email", dir: "packages/email" },
 ] as const;
 
 /** The repo-only condition that points at `src`; a consumer never sets it. */
@@ -305,6 +306,7 @@ describe("NodeNext consumer of the built packages", () => {
       byPackage.set(packageName, (byPackage.get(packageName) ?? 0) + 1);
     }
     expect([...byPackage.keys()].sort()).toEqual([
+      "@mrmeg/email",
       "@mrmeg/expo-analytics",
       "@mrmeg/expo-media",
       "@mrmeg/expo-purchases",
