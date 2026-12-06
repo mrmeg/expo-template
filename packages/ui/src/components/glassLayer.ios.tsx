@@ -10,21 +10,60 @@
  * `variant="control"` uses `expo-glass-effect`'s `GlassView` (Liquid Glass)
  * where `isLiquidGlassAvailable()` (iOS 26+, built with Xcode 26), with the
  * app's scheme passed in so the app's own theme toggle wins over the system's.
- * Both packages are optional peers of `@mrmeg/expo-ui`: install them to use
- * `Glass` (`npx expo install expo-blur expo-glass-effect`).
+ * Both packages are optional peers of `@mrmeg/expo-ui`, loaded on first use,
+ * never at import, so an app without them can import every entry: without
+ * `expo-blur` a `Glass` draws its solid fill, without `expo-glass-effect` a
+ * control draws the regular material. Install them to blur
+ * (`npx expo install expo-blur expo-glass-effect`).
  */
 import React, { useEffect, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
-import { BlurView } from "expo-blur";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import type { GlassBackdropViewProps, GlassBlurLayerProps, LiquidGlassLayerProps } from "./glassLayer";
 
 export type { GlassBlurLayerProps, LiquidGlassLayerProps } from "./glassLayer";
+
+type ExpoBlur = typeof import("expo-blur");
+type ExpoGlassEffect = typeof import("expo-glass-effect");
+
+// `undefined` until the first try; `null` when the package is not installed.
+// Each `require` sits directly in its `try`, which is what lets Metro bundle
+// an app that has not installed the package (`allowOptionalDependencies`).
+let expoBlur: ExpoBlur | null | undefined;
+let expoGlassEffect: ExpoGlassEffect | null | undefined;
+
+function loadExpoBlur(): ExpoBlur | null {
+  if (expoBlur === undefined) {
+    try {
+      expoBlur = require("expo-blur") as ExpoBlur;
+    } catch {
+      expoBlur = null;
+    }
+  }
+  return expoBlur;
+}
+
+function loadExpoGlassEffect(): ExpoGlassEffect | null {
+  if (expoGlassEffect === undefined) {
+    try {
+      expoGlassEffect = require("expo-glass-effect") as ExpoGlassEffect;
+    } catch {
+      expoGlassEffect = null;
+    }
+  }
+  return expoGlassEffect;
+}
+
+/** `expo-blur` is installed. */
+export function isBlurAvailable(): boolean {
+  return loadExpoBlur() !== null;
+}
 
 /** px of blur radius to `BlurView` intensity. 22px reads as about 70. */
 const INTENSITY_PER_PX = 3.2;
 
 export function GlassBlurLayer({ spec, scheme }: GlassBlurLayerProps) {
+  const BlurView = loadExpoBlur()?.BlurView;
+  if (!BlurView) return null;
   return (
     <BlurView
       tint={scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"}
@@ -39,6 +78,8 @@ export function GlassBackdropView(props: GlassBackdropViewProps) {
 }
 
 export function LiquidGlassLayer({ scheme, radius, interactive, tintColor }: LiquidGlassLayerProps) {
+  const GlassView = loadExpoGlassEffect()?.GlassView;
+  if (!GlassView) return null;
   return (
     <GlassView
       glassEffectStyle="regular"
@@ -55,7 +96,7 @@ let liquidGlass: boolean | undefined;
 export function isLiquidGlassSupported(): boolean {
   if (liquidGlass === undefined) {
     try {
-      liquidGlass = isLiquidGlassAvailable();
+      liquidGlass = loadExpoGlassEffect()?.isLiquidGlassAvailable() ?? false;
     } catch {
       liquidGlass = false;
     }

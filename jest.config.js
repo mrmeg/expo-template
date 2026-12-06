@@ -2,7 +2,12 @@
 module.exports = {
   preset: "jest-expo",
 
-  // Setup files run after test environment is set up
+  // The UI kit's Jest setup, the one line its README gives apps: stubs for
+  // Reanimated, AsyncStorage and the keyboard controller.
+  setupFiles: ["@mrmeg/expo-ui/jest-setup"],
+
+  // Setup files run after test environment is set up. The template's own mocks;
+  // its keyboard-controller mock replaces the kit setup's.
   setupFilesAfterEnv: ["<rootDir>/test/setup.ts"],
 
   // The `@/*` alias from tsconfig. Workspace packages are not mapped: they

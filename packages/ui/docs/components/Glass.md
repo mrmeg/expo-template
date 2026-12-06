@@ -6,8 +6,8 @@ instead-of: "Panels around content"
 
 # Glass
 
-`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow` (`components/Glass`, needs `expo-blur` and `expo-glass-effect` on
-native): a translucent material for what floats over the page. Content stays
+`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow` (`components/Glass`; blurs on native with
+the optional peers `expo-blur` and `expo-glass-effect`): a translucent material for what floats over the page. Content stays
 flat on the ground; only floating chrome is glass.
 
 ```tsx
@@ -40,8 +40,10 @@ import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/co
   own backdrop (a chip on a photo in the scroll) draws solid there.
 - **No blur, still glass.** Android 11 and older, Reduce Transparency (iOS
   setting, web `prefers-reduced-transparency`) and `blur={false}` draw the tint
-  at the `solid` alpha with the same edge and shadow. Design for this first:
-  text on glass must read on the solid fill too.
+  at the `solid` alpha with the same edge and shadow, and so does an app
+  without `expo-blur`: the peers load only when a `Glass` draws, so every
+  import works without them. Design for this first: text on glass must read
+  on the solid fill too.
 - **`variant="control"`** is Liquid Glass on iOS 26 (`expo-glass-effect`,
   `interactive` reacts to touch), with the app's scheme passed in. Elsewhere it
   is the regular material.

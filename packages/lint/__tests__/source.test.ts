@@ -112,6 +112,7 @@ describe("design-system source loader", () => {
       "secondary",
       "outline",
       "destructive",
+      "tinted",
     ]);
   });
 

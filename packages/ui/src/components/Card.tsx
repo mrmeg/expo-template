@@ -1,5 +1,16 @@
 import React, { createContext, use } from "react";
-import { View, Pressable, StyleSheet, ViewStyle, TextStyle, StyleProp, Platform, Animated } from "react-native";
+import {
+  View,
+  Pressable,
+  StyleSheet,
+  ViewStyle,
+  TextStyle,
+  StyleProp,
+  Platform,
+  Animated,
+  type AccessibilityProps,
+  type ViewProps,
+} from "react-native";
 import { StyledText, TextProps } from "./StyledText";
 import { useTheme } from "../hooks/useTheme";
 import { useShape } from "../hooks/useShape";
@@ -51,7 +62,13 @@ function useCardContext() {
   return ctx ?? { theme, styles: themedStyles(theme) };
 }
 
-export interface CardProps {
+/**
+ * The standard accessibility props (`accessible`, `accessibilityLabel`,
+ * `accessibilityHint`, `accessibilityRole`, `accessibilityState`, `role`,
+ * `aria-*`, ...), `testID` and `onAccessibilityAction`. They go on the card's
+ * root: the `View`, or the `Pressable` of a pressable card.
+ */
+export interface CardProps extends AccessibilityProps, Pick<ViewProps, "testID" | "onAccessibilityAction"> {
   /** Card contents */
   children?: React.ReactNode;
   /** Custom style override */
@@ -64,7 +81,16 @@ export interface CardProps {
   disabled?: boolean;
 }
 
-function Card({ children, style: styleOverride, variant = "default", onPress, disabled }: CardProps) {
+function Card({
+  children,
+  style: styleOverride,
+  variant = "default",
+  onPress,
+  disabled,
+  accessibilityRole,
+  accessibilityState,
+  ...rootProps
+}: CardProps) {
   const { theme, getShadowStyle, getFocusRingStyle } = useTheme();
   const styles = themedStyles(theme);
   // `subtle` follows the `elevation` treatment: "hairline" (default) is a 1px
@@ -80,8 +106,11 @@ function Card({ children, style: styleOverride, variant = "default", onPress, di
   });
   const focus = useFocusVisible();
 
+  // A pressable card's root is its Pressable, which carries the root props;
+  // a static card's root is the surface View.
   const cardContent = (
     <View
+      {...(onPress ? undefined : { ...rootProps, accessibilityRole, accessibilityState })}
       style={[
         styles.card,
         { borderRadius: cardRadius },
@@ -100,10 +129,11 @@ function Card({ children, style: styleOverride, variant = "default", onPress, di
     return (
       <CardContext.Provider value={ctx}>
         <Pressable
+          {...rootProps}
           onPress={onPress}
           disabled={disabled}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !!disabled }}
+          accessibilityRole={accessibilityRole ?? "button"}
+          accessibilityState={{ ...accessibilityState, disabled: !!disabled }}
           {...pressHandlers}
           onFocus={focus.onFocus}
           onBlur={focus.onBlur}

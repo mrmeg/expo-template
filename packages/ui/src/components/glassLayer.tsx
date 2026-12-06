@@ -10,6 +10,9 @@
  * - `LiquidGlassLayer` / `isLiquidGlassSupported`: iOS 26's Liquid Glass, for
  *   `variant="control"`. Nothing here.
  * - `useReduceTransparency`: the user asked for less transparency.
+ * - `isBlurAvailable`: the platform can blur. Native needs `expo-blur`, an
+ *   optional peer that each native variant loads on first use, never at
+ *   import; without it `Glass` draws its solid fill.
  * - `glassPlatform`: what `resolveGlassRender` needs to know.
  *
  * Web blurs with CSS `backdrop-filter` (react-native-web adds the `-webkit-`
@@ -54,6 +57,11 @@ export function LiquidGlassLayer(_props: LiquidGlassLayerProps) {
 
 export function isLiquidGlassSupported(): boolean {
   return false;
+}
+
+/** CSS `backdrop-filter` needs no package. */
+export function isBlurAvailable(): boolean {
+  return true;
 }
 
 const REDUCED_TRANSPARENCY = "(prefers-reduced-transparency: reduce)";

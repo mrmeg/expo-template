@@ -2,7 +2,7 @@ import { use, type ComponentRef, type Ref } from "react";
 import { Platform, Text as RNText, TextProps as RNTextProps, StyleSheet } from "react-native";
 import { useTheme } from "../hooks/useTheme";
 import { resolveFontStyle, type FontVariant } from "../constants/fonts";
-import { useThemeStore } from "../state/themeStore";
+import { useFontSettings } from "../lib/scopeContexts";
 import { useTreatment } from "../hooks/useTreatment";
 import { translateText } from "../lib/i18n";
 import { TextColorContext, TextSelectabilityContext, TextStyleContext } from "./StyledText.context";
@@ -182,10 +182,9 @@ export function StyledText(props: TextProps) {
 
   const { theme } = useTheme();
   // Subscribed, not read via getState(), so a `setFonts` call after mount
-  // re-renders text instead of leaving stale families on screen.
-  const fontOverrides = useThemeStore((s) => s.fontOverrides);
-  const serifPreset = useThemeStore((s) => s.serifPreset);
-  const sansPreset = useThemeStore((s) => s.sansPreset);
+  // re-renders text instead of leaving stale families on screen. Inside a
+  // `LookScope`, the scoped look's fonts.
+  const { fontOverrides, serifPreset, sansPreset } = useFontSettings();
   const eyebrowTreatment = useTreatment("eyebrow");
 
   // Check if there's a color override from parent context (e.g., Button)

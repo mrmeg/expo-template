@@ -23,6 +23,8 @@ export interface SectionHeaderProps {
   titleProps?: TextPassthroughProps;
   /** Passthrough props for the description text. */
   descriptionProps?: TextPassthroughProps;
+  /** Test ID on the root `View`. */
+  testID?: string;
 }
 
 /**
@@ -51,13 +53,14 @@ export function SectionHeader({
   style,
   titleProps,
   descriptionProps,
+  testID,
 }: SectionHeaderProps) {
   const { theme } = useTheme();
   const isCentered = align === "center";
   const textAlign = isCentered ? "center" : "left";
 
   return (
-    <View style={[{ alignItems: isCentered ? "center" : "flex-start" }, style]}>
+    <View testID={testID} style={[{ alignItems: isCentered ? "center" : "flex-start" }, style]}>
       {!!eyebrow && (
         <EyebrowText
           style={{
