@@ -34,6 +34,13 @@ No app code has to change to upgrade from 0.41.
   `accessibilityState`. `SectionHeader`, `Badge` and `Avatar` take `testID`
   too.
 
+### Changed
+
+- **`AmbientGlow` uses a larger, subtler ambient blur.** Widened all three
+  radial sources (`125%–145% × 90%–95%`), lowered peak alphas, and switched to
+  a four-stop Gaussian-like falloff tapering to `0` at `100%` so the backdrop
+  washes softly across the upper screen instead of drawing tight, focused orbs.
+
 ### Fixed
 
 - **`expo-blur` and `expo-glass-effect` are optional in fact.**

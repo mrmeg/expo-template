@@ -16,7 +16,7 @@ import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/co
 <GlassScene style={{ flex: 1 }}>
   <GlassBackdrop style={{ flex: 1 }}>
     <ScrollView>
-      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 480 }} />
+      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 760 }} />
       {/* photos, titles, rows */}
     </ScrollView>
   </GlassBackdrop>

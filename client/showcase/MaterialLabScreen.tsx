@@ -33,7 +33,7 @@ const DOT_SIZE = 8;
 const SWATCH_SIZE = 32;
 const SWATCH_RING = 2;
 const PHOTO_HEIGHT = 240;
-const GLOW_HEIGHT = 520;
+const GLOW_HEIGHT = 860;
 
 const MATERIALS: { value: GlassMaterial; label: string }[] = [
   { value: "thin", label: "Thin" },
