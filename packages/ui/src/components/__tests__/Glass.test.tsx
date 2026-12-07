@@ -91,9 +91,15 @@ describe("AmbientGlow", () => {
       expect(layer.colorStops).toHaveLength(4);
       for (const stop of layer.colorStops) expect(stop.color).not.toBeNull();
     }
-    expect(bg).toContain("135% 95% at 18% 8%");
+    expect(bg).toContain("135% 94% at 18% 4%");
     expect(bg).toContain("0.28) 0%");
     expect(bg).toContain("0) 100%");
+    // Every source must reach 0 before the bottom of the box so callers without a veil see no seam.
+    const matches = [...bg.matchAll(/radial-gradient\(\d+% (\d+)% at \d+% (\d+)%/g)];
+    expect(matches).toHaveLength(3);
+    for (const [, sizeY, atY] of matches) {
+      expect(Number(atY) + Number(sizeY)).toBeLessThanOrEqual(100);
+    }
   });
 
   it("scales alphas by intensity and clamps to [0, 1]", async () => {

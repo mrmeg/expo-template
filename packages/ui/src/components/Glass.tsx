@@ -213,12 +213,14 @@ export type AmbientGlowProps = {
 /**
  * Each source's place and size, and its peak alpha per scheme (dark needs less).
  * Broad ellipses pushed toward the upper corners and mid-top overlap into one
- * expansive, subtle atmospheric blur rather than tight, focused orbs.
+ * expansive, subtle atmospheric blur rather than tight, focused orbs, while
+ * keeping `atY + sizeY <= 100%` so every gradient reaches 0 before the box's
+ * bottom edge with no visible seam.
  */
 const GLOW_SOURCES = [
-  { at: "18% 8%", size: "135% 95%", light: 0.28, dark: 0.2 },
-  { at: "86% 10%", size: "125% 90%", light: 0.2, dark: 0.15 },
-  { at: "52% 38%", size: "145% 95%", light: 0.13, dark: 0.12 },
+  { at: "18% 4%", size: "135% 94%", light: 0.28, dark: 0.2 },
+  { at: "86% 6%", size: "125% 90%", light: 0.2, dark: 0.15 },
+  { at: "52% 22%", size: "145% 76%", light: 0.13, dark: 0.12 },
 ] as const;
 
 /** Multi-stop Gaussian-like falloff so each glow tapers imperceptibly to 0 at its edge. */

@@ -37,9 +37,10 @@ No app code has to change to upgrade from 0.41.
 ### Changed
 
 - **`AmbientGlow` uses a larger, subtler ambient blur.** Widened all three
-  radial sources (`125%–145% × 90%–95%`), lowered peak alphas, and switched to
-  a four-stop Gaussian-like falloff tapering to `0` at `100%` so the backdrop
-  washes softly across the upper screen instead of drawing tight, focused orbs.
+  radial sources (`125%–145% × 76%–94%`, kept inside the box's bottom edge so
+  there is no seam), lowered peak alphas, and switched to a four-stop
+  Gaussian-like falloff tapering to `0` at `100%` so the backdrop washes softly
+  across the upper screen instead of drawing tight, focused orbs.
 
 ### Fixed
 
