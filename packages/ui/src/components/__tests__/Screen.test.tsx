@@ -7,6 +7,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { Screen } from "../Screen";
 import { spacing } from "../../constants/spacing";
+import { ScreenBackdropContext } from "../../state/screenBackdrop";
 import { WebDocumentScrollContext } from "../../state/webDocumentScroll";
 
 const ISLAND = { top: 59, bottom: 34, left: 0, right: 0 };
@@ -75,5 +76,21 @@ describe("Screen", () => {
   it("paints the theme background under the insets", async () => {
     await render(<Screen edges={[]} testID="s"><Text>hi</Text></Screen>);
     expect(style("s").backgroundColor).toBeTruthy();
+  });
+
+  it("renders the inherited screenBackdrop and lets a screen opt out with backdrop={null}", async () => {
+    await render(
+      <ScreenBackdropContext.Provider value={<Text testID="bg">glow</Text>}>
+        <Screen edges={[]} testID="s"><Text>hi</Text></Screen>
+      </ScreenBackdropContext.Provider>,
+    );
+    expect(screen.getByTestId("bg")).toBeTruthy();
+
+    await render(
+      <ScreenBackdropContext.Provider value={<Text testID="bg-off">glow</Text>}>
+        <Screen edges={[]} backdrop={null} testID="s2"><Text>hi</Text></Screen>
+      </ScreenBackdropContext.Provider>,
+    );
+    expect(screen.queryByTestId("bg-off")).toBeNull();
   });
 });

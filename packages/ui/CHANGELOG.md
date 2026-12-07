@@ -33,6 +33,10 @@ No app code has to change to upgrade from 0.41.
   `button` role unless given another and merges `disabled` into
   `accessibilityState`. `SectionHeader`, `Badge` and `Avatar` take `testID`
   too.
+- **`screenBackdrop` on `UIProvider` and `backdrop` on `Screen`**: render an
+  optional full-bleed backdrop (such as an `AmbientGlow` wrapper) behind every
+  `Screen` in the subtree without clipping it to `maxWidth` content columns on
+  web document scrolling; individual screens can override or pass `backdrop={null}`.
 
 ### Changed
 

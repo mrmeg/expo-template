@@ -1,5 +1,6 @@
 import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { AmbientGlow } from "@mrmeg/expo-ui/components/Glass";
+import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 
 /**
@@ -11,50 +12,51 @@ const COMPANIONS = {
   dark: ["#7C6CF0", "#F59E6B"],
 } as const;
 
-/** How far the glow fades in (below a solid bar) and out at its bottom. */
-const FADE_HEIGHT = 260;
+/** Short top feather on Android only, where the native stack header is solid. */
+const ANDROID_FADE_IN_HEIGHT = 48;
 
-/** How far the glow reaches down the screen. */
-const GLOW_HEIGHT = 820;
+/** How far the glow reaches down the screen, matching Material Lab. */
+const GLOW_HEIGHT = 860;
 
 /**
  * iOS: a tab screen scrolls under the see-through header, so the glow starts
  * this far above the content to light the header too (the scroll view does
- * not clip its inset area). Elsewhere the header is solid or absent.
+ * not clip its inset area). On web the glow lifts slightly above the top edge
+ * so translucent headers and full-bleed panes share Material Lab's wash.
  */
 const IOS_UNDER_HEADER = 160;
+const WEB_LIFT = spacing.xxl;
 
 /**
- * The ambient light behind a screen's top under `chrome: "glass"` (Settings →
- * Style → Lumen); nothing under Refined. Put it first inside the screen's
- * scroll content: it is absolute, ignores touches, and later children draw
- * over it.
+ * The ambient light behind a screen's top under `chrome: "glass"` (Lumen, the
+ * template app's default style); nothing under Refined. Provided once via
+ * `UIProvider`'s `screenBackdrop` for every `Screen` and mounted directly on
+ * the few full-bleed views that do not use `Screen`. `AmbientGlow` reaches 0
+ * inside its own bounds (`atY + sizeY <= 100%`), so no bottom fade veil is needed.
  */
 export function ScreenGlow() {
   const chrome = useTreatment("chrome");
   const { theme, scheme } = useTheme();
   if (chrome !== "glass") return null;
-  const underHeader = Platform.OS === "ios";
-  const lift = underHeader ? IOS_UNDER_HEADER : 0;
-  // Android's header and web's top bar are solid: the glow fades in below
-  // them rather than starting at a hard edge. Every platform fades it out at
-  // the bottom, where the lowest light reaches past the box.
+  const isIos = Platform.OS === "ios";
+  const isAndroid = Platform.OS === "android";
+  const lift = isIos ? IOS_UNDER_HEADER : isAndroid ? 0 : WEB_LIFT;
   const background = theme.colors.background;
   const clear = withAlpha(background, 0);
-  const fadeIn = { backgroundImage: `linear-gradient(to bottom, ${background}, ${clear})` } as ViewStyle;
-  const fadeOut = { backgroundImage: `linear-gradient(to bottom, ${clear}, ${background})` } as ViewStyle;
+  const androidFadeIn = isAndroid
+    ? ({ backgroundImage: `linear-gradient(to bottom, ${background}, ${clear})` } as ViewStyle)
+    : null;
   return (
     <View
       style={[
         styles.glow,
-        { top: -lift, height: GLOW_HEIGHT + lift },
-        underHeader ? null : styles.bounded,
+        { top: -lift, height: GLOW_HEIGHT + (isIos ? lift : 0) },
+        isIos ? null : styles.bounded,
       ]}
       aria-hidden
     >
       <AmbientGlow colors={[theme.colors.accent, ...COMPANIONS[scheme]]} style={StyleSheet.absoluteFill} />
-      {underHeader ? null : <View style={[styles.fadeIn, fadeIn]} />}
-      <View style={[styles.fadeOut, fadeOut]} />
+      {androidFadeIn ? <View style={[styles.fadeIn, androidFadeIn]} /> : null}
     </View>
   );
 }
@@ -75,13 +77,6 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: FADE_HEIGHT,
-  },
-  fadeOut: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: FADE_HEIGHT,
+    height: ANDROID_FADE_IN_HEIGHT,
   },
 });

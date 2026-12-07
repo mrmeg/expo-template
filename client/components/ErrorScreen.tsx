@@ -12,6 +12,7 @@ import { MonoText, SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/compo
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { palette } from "@mrmeg/expo-ui/constants";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 export interface ErrorScreenProps {
   /**
@@ -52,6 +53,7 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
 
   return (
     <SafeAreaView style={styles.container}>
+      <ScreenGlow />
       <View style={styles.content}>
         {/* Icon placeholder */}
         <View style={styles.iconContainer}>

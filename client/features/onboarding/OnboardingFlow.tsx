@@ -17,6 +17,7 @@ import { useTheme, useDimensions } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 const CONTROL_ZONE_SPACE = 128;
 const MAX_CONTROLS_WIDTH = 420;
@@ -179,6 +180,7 @@ export function OnboardingFlow({
 
   return (
     <View testID="onboarding-flow" style={styles.container}>
+      <ScreenGlow />
       {/* Skip button */}
       <View testID="onboarding-skip" style={styles.skipContainer}>
         {!isLastPage && (
