@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,10 +22,11 @@ import {
   type SocialAuthProviderName,
 } from "../provider";
 import { useAuthStore } from "../stores/authStore";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { getAppName } from "@/client/lib/identity";
 import { logDev } from "@/client/lib/devtools";
 
@@ -660,18 +661,29 @@ function AuthScreenFrame({
   appName: string;
   children: React.ReactNode;
 }) {
+  const glassChrome = useTreatment("chrome") === "glass";
   // The app root does not avoid the keyboard, so DismissKeyboard wraps its own
   // keyboard-avoiding view here: its scroll view shrinks to the space above the
   // keyboard, which keeps the focused field in view.
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <ScreenGlow />
       <DismissKeyboard style={styles.content}>
         <View style={styles.logoContainer}>
-          <Image
-            source={require("@/assets/images/icon.png")}
-            style={styles.logo}
-            contentFit="contain"
-          />
+          <View
+            style={[
+              styles.logoFrame,
+              glassChrome
+                ? ({ boxShadow: `0px 14px 110px -18px ${withAlpha(theme.colors.accent, 0.16)}` } as ViewStyle)
+                : null,
+            ]}
+          >
+            <Image
+              source={require("@/assets/images/icon.png")}
+              style={styles.logo}
+              contentFit="contain"
+            />
+          </View>
           <SerifText size="xl" style={{ color: theme.colors.accent }}>
             {appName}
           </SerifText>
@@ -862,11 +874,14 @@ const createStyles = (theme: Theme) =>
       paddingTop: spacing.xl,
       marginBottom: spacing.sm,
     },
+    logoFrame: {
+      borderRadius: spacing.radiusLg,
+      marginBottom: spacing.sm,
+    },
     logo: {
       width: 72,
       height: 72,
       borderRadius: spacing.radiusLg,
-      marginBottom: spacing.sm,
     },
   });
 

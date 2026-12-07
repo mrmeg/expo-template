@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, MonoText } from "@mrmeg/expo-ui/components/StyledText";
@@ -25,7 +25,6 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
-import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 // Each language is labelled in its own language, so it stays findable whatever
 // the app is currently set to.
@@ -79,114 +78,115 @@ export default function SettingsRoute() {
         {/* Flat grouped lists: the rows carry the screen's 16pt inset, so
             neither the scroll view nor the groups add horizontal padding.
             Each preference is one row with its control trailing. */}
-        <ScreenGlow />
-        <ItemGroup title={t("settings.preferences")}>
-          <Item>
-            <ItemContent>
-              <ItemTitle>{t("settings.themeTitle")}</ItemTitle>
-              {userTheme === "system" && (
-                <ItemDescription>
-                  {t("settings.matchesDevice", { scheme: t(`settings.theme.${scheme}`) })}
-                </ItemDescription>
-              )}
-            </ItemContent>
-            <ItemActions>
-              <ThemeSelector
-                labels={{
-                  system: t("settings.theme.system"),
-                  light: t("settings.theme.light"),
-                  dark: t("settings.theme.dark"),
-                }}
-              />
-            </ItemActions>
-          </Item>
-          <Item>
-            <ItemContent>
-              <ItemTitle>{t("settings.contrastTitle")}</ItemTitle>
-              {userContrast === "system" && (
-                <ItemDescription>{t("settings.contrastMatchesDevice")}</ItemDescription>
-              )}
-            </ItemContent>
-            <ItemActions>
-              <Switch
-                testID="settings-contrast-switch"
-                checked={contrast === "more"}
-                onCheckedChange={onContrastChange}
-              />
-            </ItemActions>
-          </Item>
-          <Item>
-            <ItemContent>
-              <ItemTitle>{t("settings.styleTitle")}</ItemTitle>
-              {appStyle === "lumen" && <ItemDescription>{t("settings.styleLumen")}</ItemDescription>}
-            </ItemContent>
-            <ItemActions>
-              {/* Look names, not translated: Refined and Lumen are names. */}
-              <SegmentedControl
-                style={styles.styleControl}
-                values={APP_STYLES.map((option) => option.look.name)}
-                value={appStyleName}
-                onValueChange={(name) => {
-                  const next = APP_STYLES.find((option) => option.look.name === name);
-                  if (next) setAppStyle(next.value);
-                }}
-              />
-            </ItemActions>
-          </Item>
-          <Item>
-            <ItemContent>
-              <ItemTitle>{t("settings.language")}</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              {/* The Radix-backed Select mints useId()s the server can't
+        <View style={styles.column}>
+          <ItemGroup title={t("settings.preferences")}>
+            <Item>
+              <ItemContent>
+                <ItemTitle>{t("settings.themeTitle")}</ItemTitle>
+                {userTheme === "system" && (
+                  <ItemDescription>
+                    {t("settings.matchesDevice", { scheme: t(`settings.theme.${scheme}`) })}
+                  </ItemDescription>
+                )}
+              </ItemContent>
+              <ItemActions>
+                <ThemeSelector
+                  labels={{
+                    system: t("settings.theme.system"),
+                    light: t("settings.theme.light"),
+                    dark: t("settings.theme.dark"),
+                  }}
+                />
+              </ItemActions>
+            </Item>
+            <Item>
+              <ItemContent>
+                <ItemTitle>{t("settings.contrastTitle")}</ItemTitle>
+                {userContrast === "system" && (
+                  <ItemDescription>{t("settings.contrastMatchesDevice")}</ItemDescription>
+                )}
+              </ItemContent>
+              <ItemActions>
+                <Switch
+                  testID="settings-contrast-switch"
+                  checked={contrast === "more"}
+                  onCheckedChange={onContrastChange}
+                />
+              </ItemActions>
+            </Item>
+            <Item>
+              <ItemContent>
+                <ItemTitle>{t("settings.styleTitle")}</ItemTitle>
+                {appStyle === "lumen" && <ItemDescription>{t("settings.styleLumen")}</ItemDescription>}
+              </ItemContent>
+              <ItemActions>
+                {/* Look names, not translated: Refined and Lumen are names. */}
+                <SegmentedControl
+                  style={styles.styleControl}
+                  values={APP_STYLES.map((option) => option.look.name)}
+                  value={appStyleName}
+                  onValueChange={(name) => {
+                    const next = APP_STYLES.find((option) => option.look.name === name);
+                    if (next) setAppStyle(next.value);
+                  }}
+                />
+              </ItemActions>
+            </Item>
+            <Item>
+              <ItemContent>
+                <ItemTitle>{t("settings.language")}</ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                {/* The Radix-backed Select mints useId()s the server can't
                   reproduce; render it after hydration. */}
-              <Hydrated fallback={<SansSerifText size="base" style={styles.settingValue}>{language.label}</SansSerifText>}>
-                <Select value={language} onValueChange={(option) => option && setLanguage(option.value)}>
-                  <SelectTrigger size="sm" accessibilityLabel={t("settings.language")}>
-                    <SelectValue placeholder={language.label} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LANGUAGES.map((lang) => (
-                      <SelectItem key={lang.value} value={lang.value} label={lang.label} />
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Hydrated>
-            </ItemActions>
-          </Item>
-        </ItemGroup>
+                <Hydrated fallback={<SansSerifText size="base" style={styles.settingValue}>{language.label}</SansSerifText>}>
+                  <Select value={language} onValueChange={(option) => option && setLanguage(option.value)}>
+                    <SelectTrigger size="sm" accessibilityLabel={t("settings.language")}>
+                      <SelectValue placeholder={language.label} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LANGUAGES.map((lang) => (
+                        <SelectItem key={lang.value} value={lang.value} label={lang.label} />
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Hydrated>
+              </ItemActions>
+            </Item>
+          </ItemGroup>
 
-        <ItemGroup title={t("settings.about")}>
-          <Item>
-            <ItemContent>
-              <ItemTitle>{t("settings.version")}</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <SansSerifText size="base" style={styles.settingValue}>1.0.0</SansSerifText>
-            </ItemActions>
-          </Item>
-          <Item>
-            <ItemContent>
-              <ItemTitle>{t("settings.environment")}</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <SansSerifText size="base" style={styles.settingValue}>
-                {__DEV__ ? "Development" : "Production"}
-              </SansSerifText>
-            </ItemActions>
-          </Item>
-          <Item>
-            <ItemContent>
-              <ItemTitle>{t("settings.apiUrl")}</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <MonoText size="sm" style={styles.settingValue} numberOfLines={1}>
-                {/* "" means a native release build without EXPO_PUBLIC_API_URL. */}
-                {Config.apiUrl || "—"}
-              </MonoText>
-            </ItemActions>
-          </Item>
-        </ItemGroup>
+          <ItemGroup title={t("settings.about")}>
+            <Item>
+              <ItemContent>
+                <ItemTitle>{t("settings.version")}</ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <SansSerifText size="base" style={styles.settingValue}>1.0.0</SansSerifText>
+              </ItemActions>
+            </Item>
+            <Item>
+              <ItemContent>
+                <ItemTitle>{t("settings.environment")}</ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <SansSerifText size="base" style={styles.settingValue}>
+                  {__DEV__ ? "Development" : "Production"}
+                </SansSerifText>
+              </ItemActions>
+            </Item>
+            <Item>
+              <ItemContent>
+                <ItemTitle>{t("settings.apiUrl")}</ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <MonoText size="sm" style={styles.settingValue} numberOfLines={1}>
+                  {/* "" means a native release build without EXPO_PUBLIC_API_URL. */}
+                  {Config.apiUrl || "—"}
+                </MonoText>
+              </ItemActions>
+            </Item>
+          </ItemGroup>
+        </View>
       </Screen>
     </>
   );
@@ -198,11 +198,13 @@ const MAX_CONTENT_WIDTH = 640;
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     content: {
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xxl,
+    },
+    column: {
       width: "100%",
       maxWidth: MAX_CONTENT_WIDTH,
       alignSelf: "center",
-      paddingTop: spacing.md,
-      paddingBottom: spacing.xxl,
       gap: spacing.sectionSpacing,
     },
     // The native control takes no intrinsic width inside a row.

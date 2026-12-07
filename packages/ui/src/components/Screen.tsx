@@ -10,6 +10,7 @@ import {
 import { useTheme } from "../hooks/useTheme";
 import { useWindowInsets } from "../hooks/useWindowInsets";
 import { spacing } from "../constants/spacing";
+import { useScreenBackdrop } from "../state/screenBackdrop";
 import { useWebDocumentScrollPage } from "../state/webDocumentScroll";
 import { webDocumentScrollPageDataSet } from "../lib/webDocumentScroll";
 
@@ -61,6 +62,11 @@ export interface ScreenProps {
    * replaced by them. On the `View` variant it merges into `style`.
    */
   contentContainerStyle?: StyleProp<ViewStyle>;
+  /**
+   * Optional backdrop rendered full-bleed behind the screen's content. Defaults
+   * to `UIProvider`'s `screenBackdrop`; pass `null` to opt out on a screen.
+   */
+  backdrop?: React.ReactNode;
   children?: React.ReactNode;
   testID?: string;
 }
@@ -104,12 +110,15 @@ export function Screen({
   padded = true,
   style,
   contentContainerStyle,
+  backdrop,
   children,
   testID,
 }: ScreenProps) {
   const { theme } = useTheme();
   const insets = useWindowInsets();
   const documentScroll = useWebDocumentScrollPage();
+  const inheritedBackdrop = useScreenBackdrop();
+  const resolvedBackdrop = backdrop === undefined ? inheritedBackdrop : backdrop;
   const has = (edge: ScreenEdge) => edges.includes(edge);
   const own = StyleSheet.flatten(contentContainerStyle) as ViewStyle | undefined;
   const horizontal = padded ? spacing.screenPadding : 0;
@@ -134,12 +143,15 @@ export function Screen({
     // scroll container: the page grows to its content and the document
     // scrolls. The attribute is what the document-scroll stylesheet keys on
     // to put the navigator's screen around this page back in normal flow.
+    // The backdrop sits in the full-bleed outer frame so max-width content
+    // columns never clip it.
     return (
       <View
         style={[base, style]}
         testID={testID}
         {...({ dataSet: webDocumentScrollPageDataSet } as object)}
       >
+        {resolvedBackdrop}
         <View style={[own, padding]}>{children}</View>
       </View>
     );
@@ -153,6 +165,7 @@ export function Screen({
         testID={testID}
         {...scrollProps}
       >
+        {resolvedBackdrop}
         {children}
       </ScrollComponent>
     );
@@ -160,6 +173,7 @@ export function Screen({
 
   return (
     <View style={[base, own, padding, style]} testID={testID}>
+      {resolvedBackdrop}
       {children}
     </View>
   );

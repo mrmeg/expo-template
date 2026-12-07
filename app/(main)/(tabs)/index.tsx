@@ -54,7 +54,6 @@ import {
 } from "@/client/showcase/registry";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
-import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 export default function ExploreScreen() {
   useTabHeaderTitle("index", { scrollsUnderHeader: true });
@@ -102,8 +101,6 @@ export default function ExploreScreen() {
         testID="explore-screen"
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Lumen's ambient light; nothing under Refined. */}
-        <ScreenGlow />
         {/* Search — mockup 05 frame 1 `.m-search` */}
         <AnimatedView type="fadeSlideUp" delay={0} style={styles.searchWrapper}>
           <TextInput
