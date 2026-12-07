@@ -12,10 +12,10 @@ const COMPANIONS = {
 } as const;
 
 /** How far the glow fades in (below a solid bar) and out at its bottom. */
-const FADE_HEIGHT = 120;
+const FADE_HEIGHT = 260;
 
 /** How far the glow reaches down the screen. */
-const GLOW_HEIGHT = 440;
+const GLOW_HEIGHT = 820;
 
 /**
  * iOS: a tab screen scrolls under the see-through header, so the glow starts
@@ -44,8 +44,15 @@ export function ScreenGlow() {
   const fadeIn = { backgroundImage: `linear-gradient(to bottom, ${background}, ${clear})` } as ViewStyle;
   const fadeOut = { backgroundImage: `linear-gradient(to bottom, ${clear}, ${background})` } as ViewStyle;
   return (
-    <View style={[styles.glow, { top: -lift, height: GLOW_HEIGHT + lift }]} aria-hidden>
-      <AmbientGlow colors={[theme.colors.accent, ...COMPANIONS[scheme]]} intensity={0.6} style={StyleSheet.absoluteFill} />
+    <View
+      style={[
+        styles.glow,
+        { top: -lift, height: GLOW_HEIGHT + lift },
+        underHeader ? null : styles.bounded,
+      ]}
+      aria-hidden
+    >
+      <AmbientGlow colors={[theme.colors.accent, ...COMPANIONS[scheme]]} intensity={0.75} style={StyleSheet.absoluteFill} />
       {underHeader ? null : <View style={[styles.fadeIn, fadeIn]} />}
       <View style={[styles.fadeOut, fadeOut]} />
     </View>
@@ -58,6 +65,10 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     left: 0,
     right: 0,
     pointerEvents: "none",
+  },
+  bounded: {
+    maxHeight: "100%",
+    overflow: "hidden",
   },
   fadeIn: {
     position: "absolute",

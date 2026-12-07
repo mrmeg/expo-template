@@ -10,8 +10,14 @@ import { render, screen } from "@testing-library/react-native";
 import { colors } from "../../constants/colors";
 import { glassMaterials } from "../../constants/materials";
 import { withAlpha } from "../../hooks/useTheme";
-import { Glass } from "../Glass";
+import { AmbientGlow, Glass } from "../Glass";
 import { isBlurAvailable } from "../glassLayer";
+
+const processBackgroundImage = require("react-native/Libraries/StyleSheet/processBackgroundImage")
+  .default as (value: string) => ReadonlyArray<{
+  type: string;
+  colorStops: ReadonlyArray<{ color: unknown; position: unknown }>;
+}>;
 
 function hasFill(alpha: number): boolean {
   const fill = withAlpha(colors.light.colors.background, alpha);
@@ -58,5 +64,46 @@ describe("Glass with expo-blur installed", () => {
       expect(loads).toBe(1);
     });
     jest.dontMock("expo-blur");
+  });
+});
+
+describe("AmbientGlow", () => {
+  function getGlowBg(): string {
+    const glowNode = screen
+      .getByTestId("ambient-host")
+      .queryAll((node) => typeof (StyleSheet.flatten(node.props?.style) as { backgroundImage?: unknown })?.backgroundImage === "string")[0];
+    expect(glowNode).toBeDefined();
+    return (StyleSheet.flatten(glowNode.props.style) as { backgroundImage: string }).backgroundImage;
+  }
+
+  it("renders broad, subtle multi-stop radial gradients that React Native parses cleanly", async () => {
+    await render(
+      <View testID="ambient-host">
+        <AmbientGlow colors={["#0F766E", "#A78BFA", "#FDBA74"]} />
+      </View>,
+    );
+    const bg = getGlowBg();
+
+    const parsed = processBackgroundImage(bg);
+    expect(parsed).toHaveLength(3);
+    for (const layer of parsed) {
+      expect(layer.type).toBe("radial-gradient");
+      expect(layer.colorStops).toHaveLength(4);
+      for (const stop of layer.colorStops) expect(stop.color).not.toBeNull();
+    }
+    expect(bg).toContain("135% 95% at 18% 8%");
+    expect(bg).toContain("0.28) 0%");
+    expect(bg).toContain("0) 100%");
+  });
+
+  it("scales alphas by intensity and clamps to [0, 1]", async () => {
+    await render(
+      <View testID="ambient-host">
+        <AmbientGlow colors={["#0F766E"]} intensity={0.5} />
+      </View>,
+    );
+    const bg = getGlowBg();
+    expect(bg).toContain("rgba(15, 118, 110, 0.14) 0%");
+    expect(bg).toContain("rgba(15, 118, 110, 0) 100%");
   });
 });
