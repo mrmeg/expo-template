@@ -20,6 +20,7 @@ Public entrypoints (nothing else is importable):
 - @mrmeg/expo-ui/hooks, /hooks/*
 - @mrmeg/expo-ui/state, /state/*
 - @mrmeg/expo-ui/lib
+- @mrmeg/expo-ui/jest-setup (Jest setupFiles only)
 
 Never import from /dist/*, a source checkout, or an app-local copy.
 

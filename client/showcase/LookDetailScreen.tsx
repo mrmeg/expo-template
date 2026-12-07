@@ -139,6 +139,7 @@ function LookDetail({ demo }: { demo: DemoLook }) {
         edges={[]}
         padded={false}
         scroll
+        backdrop={null}
         testID="look-detail"
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}

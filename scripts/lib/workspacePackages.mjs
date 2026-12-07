@@ -19,6 +19,7 @@ export const WORKSPACE_PACKAGES = {
   metro: { dir: "packages/metro" },
   analytics: { dir: "packages/analytics" },
   ops: { dir: "packages/ops" },
+  email: { dir: "packages/email" },
 };
 
 /** Short names in table order: the order gates and plans run in. */

@@ -17,6 +17,7 @@ Source of truth before editing another project:
 | Media package setup, processing, server handlers | `packages/media/README.md` |
 | Purchases package: RevenueCat client, entitlement store, gating, webhook helpers | `packages/purchases/README.md` |
 | Analytics package: trackers, ingest server, Postgres tables, metrics, dashboard | `packages/analytics/README.md` |
+| Email package: brand, blocks, default templates, Cognito templates, SES input | `packages/email/README.md` |
 | Server output, API routes, data loaders, middleware | `docs/server-guide.md` |
 | Bundle budget and analysis workflow | `docs/bundle-analysis.md` |
 | Sentry runtime and native upload setup | `docs/error-tracking.md` |
@@ -52,12 +53,17 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   each, and the transactional runtime that serves them to every caller (app,
   web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
   an outbox. Not used by the template app yet.
+- `@mrmeg/email` from `packages/email`: branded HTML and plain-text email from
+  one brand object (blocks, thirteen default templates, Cognito templates, SES
+  v2 input); sends nothing. The template uses it for its Cognito emails
+  (`bun run auth:emails`), with the brand in `server/email/brand.ts`.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
 `packages/media`; reusable purchases and entitlement code in `packages/purchases`;
 reusable analytics tracking, tables and metrics in `packages/analytics`;
-reusable operation definitions and their runtime in `packages/ops`.
+reusable operation definitions and their runtime in `packages/ops`; reusable
+email rendering in `packages/email`.
 
 ## LLM Use Rules
 

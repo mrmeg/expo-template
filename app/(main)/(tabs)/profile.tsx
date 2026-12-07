@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View, StyleSheet, Pressable } from "react-native";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { router } from "expo-router";
-import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -47,7 +47,6 @@ import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
-import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 /**
  * Profile screen - displays user information and account settings.
@@ -66,6 +65,7 @@ export default function ProfileRoute() {
 function ProfileScreen() {
   const tabScrollProps = useTabScrollProps();
   const { theme, getShadowStyle } = useTheme();
+  const glassChrome = useTreatment("chrome") === "glass";
   const styles = themedStyles(theme);
   const { signOut } = useAuth();
   const { user, state: authState } = useAuthStore();
@@ -211,205 +211,213 @@ function ProfileScreen() {
         contentContainerStyle={styles.content}
         scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
       >
-        <ScreenGlow />
-        {/* Profile Header: free-form, so it pads itself. The grouped rows below
+        <View style={styles.column}>
+          {/* Profile Header: free-form, so it pads itself. The grouped rows below
             carry the screen's 16pt inset, so the scroll view adds none. */}
-        <View style={styles.headerSection}>
-          <Pressable onPress={handleEditProfile}>
-            <View style={[styles.avatar, getShadowStyle("soft")]}>
-              <Icon name="user" color={palette.white} size={48} />
-            </View>
-          </Pressable>
-          <SansSerifBoldText size="xl" style={[styles.name, !user?.email && styles.nameSpaced]}>
-            {headerName}
-          </SansSerifBoldText>
-          {user?.email ? (
-            <SansSerifText size="base" style={styles.email}>
-              {user.email}
-            </SansSerifText>
-          ) : null}
-          <Button
-            preset="outline"
-            size="sm"
-            style={styles.editButton}
-            onPress={handleEditProfile}
-          >
-            <Icon name="pencil" size={14} color={theme.colors.primary} />
-            <SansSerifText size="base" style={styles.editButtonText}> Edit Profile</SansSerifText>
-          </Button>
-        </View>
+          <View style={styles.headerSection}>
+            <Pressable onPress={handleEditProfile}>
+              <View
+                style={[
+                  styles.avatar,
+                  glassChrome
+                    ? ({ boxShadow: `0px 14px 120px -18px ${withAlpha(theme.colors.accent, 0.18)}` } as ViewStyle)
+                    : getShadowStyle("soft"),
+                ]}
+              >
+                <Icon name="user" color={palette.white} size={48} />
+              </View>
+            </Pressable>
+            <SansSerifBoldText size="xl" style={[styles.name, !user?.email && styles.nameSpaced]}>
+              {headerName}
+            </SansSerifBoldText>
+            {user?.email ? (
+              <SansSerifText size="base" style={styles.email}>
+                {user.email}
+              </SansSerifText>
+            ) : null}
+            <Button
+              preset="outline"
+              size="sm"
+              style={styles.editButton}
+              onPress={handleEditProfile}
+            >
+              <Icon name="pencil" size={14} color={theme.colors.primary} />
+              <SansSerifText size="base" style={styles.editButtonText}> Edit Profile</SansSerifText>
+            </Button>
+          </View>
 
-        <AccountInfoSection
-          theme={theme}
-          userId={user?.userId}
-          billing={billing}
-          entitled={entitled}
-          statusColor={statusColor}
-          statusLabel={statusLabel}
-          billingAction={billingAction}
-          isCreatingPortal={billingActions.isCreatingPortal}
-          onManageBilling={handleManageBilling}
-          onUpgrade={handleUpgrade}
-        />
+          <AccountInfoSection
+            theme={theme}
+            userId={user?.userId}
+            billing={billing}
+            entitled={entitled}
+            statusColor={statusColor}
+            statusLabel={statusLabel}
+            billingAction={billingAction}
+            isCreatingPortal={billingActions.isCreatingPortal}
+            onManageBilling={handleManageBilling}
+            onUpgrade={handleUpgrade}
+          />
 
-        <View>
-          <ItemGroup title="Account Settings">
-            {capabilities.canResetPassword && (
-              <Item onPress={changePassword.start}>
-                <ItemMedia size={36} icon="key" />
+          <View>
+            <ItemGroup title="Account Settings">
+              {capabilities.canResetPassword && (
+                <Item onPress={changePassword.start}>
+                  <ItemMedia size={36} icon="key" />
+                  <ItemContent>
+                    <ItemTitle>Change Password</ItemTitle>
+                    <ItemDescription>We email a code to {user?.email}</ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <Icon name="chevron-right" size={18} color={theme.colors.mutedForeground} />
+                  </ItemActions>
+                </Item>
+              )}
+              <Item onPress={() => setPrivacyOpen((open) => !open)}>
+                <ItemMedia size={36} icon="shield" />
                 <ItemContent>
-                  <ItemTitle>Change Password</ItemTitle>
-                  <ItemDescription>We email a code to {user?.email}</ItemDescription>
+                  <ItemTitle>Privacy Settings</ItemTitle>
                 </ItemContent>
                 <ItemActions>
-                  <Icon name="chevron-right" size={18} color={theme.colors.mutedForeground} />
+                  <Icon
+                    name={privacyOpen ? "chevron-up" : "chevron-down"}
+                    size={18}
+                    color={theme.colors.mutedForeground}
+                  />
                 </ItemActions>
               </Item>
-            )}
-            <Item onPress={() => setPrivacyOpen((open) => !open)}>
-              <ItemMedia size={36} icon="shield" />
+            </ItemGroup>
+            <Collapsible open={privacyOpen} onOpenChange={setPrivacyOpen}>
+              <CollapsibleContent>
+                <ItemGroup testID="profile-privacy-settings">
+                  <Item>
+                    <ItemMedia size={36} icon="eye" />
+                    <ItemContent>
+                      <ItemTitle>Public profile</ItemTitle>
+                      <ItemDescription>Let others find your profile</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      <Switch
+                        checked={publicProfile}
+                        onCheckedChange={(value) => setPreference("publicProfile", value)}
+                      />
+                    </ItemActions>
+                  </Item>
+                  <Item>
+                    <ItemMedia size={36} icon="chart-no-axes-column" />
+                    <ItemContent>
+                      <ItemTitle>Share analytics</ItemTitle>
+                      <ItemDescription>Anonymous usage data helps improve the app</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      <Switch
+                        checked={analytics}
+                        onCheckedChange={(value) => setPreference("analytics", value)}
+                      />
+                    </ItemActions>
+                  </Item>
+                </ItemGroup>
+              </CollapsibleContent>
+            </Collapsible>
+          </View>
+
+          <ItemGroup title="Notifications">
+            <Item>
+              <ItemMedia size={36} icon="mail" />
               <ItemContent>
-                <ItemTitle>Privacy Settings</ItemTitle>
+                <ItemTitle>Email Notifications</ItemTitle>
               </ItemContent>
               <ItemActions>
-                <Icon
-                  name={privacyOpen ? "chevron-up" : "chevron-down"}
-                  size={18}
-                  color={theme.colors.mutedForeground}
+                <Switch
+                  checked={emailNotifications}
+                  onCheckedChange={(value) => setPreference("emailNotifications", value)}
+                />
+              </ItemActions>
+            </Item>
+            <Item>
+              <ItemMedia size={36} icon="bell" />
+              <ItemContent>
+                <ItemTitle>Push Notifications</ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <Switch
+                  checked={pushNotifications}
+                  onCheckedChange={(value) => setPreference("pushNotifications", value)}
+                />
+              </ItemActions>
+            </Item>
+            <Item>
+              <ItemMedia size={36} icon="send" />
+              <ItemContent>
+                <ItemTitle>Marketing Emails</ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <Switch
+                  checked={marketingEmails}
+                  onCheckedChange={(value) => setPreference("marketingEmails", value)}
                 />
               </ItemActions>
             </Item>
           </ItemGroup>
-          <Collapsible open={privacyOpen} onOpenChange={setPrivacyOpen}>
-            <CollapsibleContent>
-              <ItemGroup testID="profile-privacy-settings">
-                <Item>
-                  <ItemMedia size={36} icon="eye" />
+
+          {capabilities.socialProviders.length > 0 && (
+            <ItemGroup
+              title="Connected Accounts"
+              footer="Signing in with a provider links it to this account."
+            >
+              {capabilities.socialProviders.map((provider) => {
+                const meta = PROVIDER_META[provider];
+                return (
+                  <Item key={provider} onPress={() => handleConnect(provider)}>
+                    <ItemMedia size={36} style={meta.tile(styles)}>
+                      <SansSerifBoldText size="body" style={meta.letter(styles)}>
+                        {meta.initial}
+                      </SansSerifBoldText>
+                    </ItemMedia>
+                    <ItemContent>
+                      <ItemTitle>{meta.label}</ItemTitle>
+                      <ItemDescription>Connect with {meta.label} sign-in</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      <Icon name="link-2" size={18} color={theme.colors.primary} />
+                    </ItemActions>
+                  </Item>
+                );
+              })}
+            </ItemGroup>
+          )}
+
+          {showDangerZone && (
+            <ItemGroup title="Danger Zone">
+              {isAuthenticated && (
+                <Item onPress={handleSignOut}>
+                  <ItemMedia
+                    size={36}
+                    icon="log-out"
+                    iconColor={theme.colors.destructive}
+                    style={styles.destructiveTile}
+                  />
                   <ItemContent>
-                    <ItemTitle>Public profile</ItemTitle>
-                    <ItemDescription>Let others find your profile</ItemDescription>
+                    <ItemTitle style={styles.destructiveLabel}>Sign Out</ItemTitle>
                   </ItemContent>
-                  <ItemActions>
-                    <Switch
-                      checked={publicProfile}
-                      onCheckedChange={(value) => setPreference("publicProfile", value)}
-                    />
-                  </ItemActions>
                 </Item>
-                <Item>
-                  <ItemMedia size={36} icon="chart-no-axes-column" />
+              )}
+              {capabilities.canDeleteAccount && (
+                <Item onPress={handleDeleteAccount}>
+                  <ItemMedia
+                    size={36}
+                    icon="trash"
+                    iconColor={theme.colors.destructive}
+                    style={styles.destructiveTile}
+                  />
                   <ItemContent>
-                    <ItemTitle>Share analytics</ItemTitle>
-                    <ItemDescription>Anonymous usage data helps improve the app</ItemDescription>
+                    <ItemTitle style={styles.destructiveLabel}>Delete Account</ItemTitle>
                   </ItemContent>
-                  <ItemActions>
-                    <Switch
-                      checked={analytics}
-                      onCheckedChange={(value) => setPreference("analytics", value)}
-                    />
-                  </ItemActions>
                 </Item>
-              </ItemGroup>
-            </CollapsibleContent>
-          </Collapsible>
+              )}
+            </ItemGroup>
+          )}
         </View>
-
-        <ItemGroup title="Notifications">
-          <Item>
-            <ItemMedia size={36} icon="mail" />
-            <ItemContent>
-              <ItemTitle>Email Notifications</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <Switch
-                checked={emailNotifications}
-                onCheckedChange={(value) => setPreference("emailNotifications", value)}
-              />
-            </ItemActions>
-          </Item>
-          <Item>
-            <ItemMedia size={36} icon="bell" />
-            <ItemContent>
-              <ItemTitle>Push Notifications</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <Switch
-                checked={pushNotifications}
-                onCheckedChange={(value) => setPreference("pushNotifications", value)}
-              />
-            </ItemActions>
-          </Item>
-          <Item>
-            <ItemMedia size={36} icon="send" />
-            <ItemContent>
-              <ItemTitle>Marketing Emails</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <Switch
-                checked={marketingEmails}
-                onCheckedChange={(value) => setPreference("marketingEmails", value)}
-              />
-            </ItemActions>
-          </Item>
-        </ItemGroup>
-
-        {capabilities.socialProviders.length > 0 && (
-          <ItemGroup
-            title="Connected Accounts"
-            footer="Signing in with a provider links it to this account."
-          >
-            {capabilities.socialProviders.map((provider) => {
-              const meta = PROVIDER_META[provider];
-              return (
-                <Item key={provider} onPress={() => handleConnect(provider)}>
-                  <ItemMedia size={36} style={meta.tile(styles)}>
-                    <SansSerifBoldText size="body" style={meta.letter(styles)}>
-                      {meta.initial}
-                    </SansSerifBoldText>
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle>{meta.label}</ItemTitle>
-                    <ItemDescription>Connect with {meta.label} sign-in</ItemDescription>
-                  </ItemContent>
-                  <ItemActions>
-                    <Icon name="link-2" size={18} color={theme.colors.primary} />
-                  </ItemActions>
-                </Item>
-              );
-            })}
-          </ItemGroup>
-        )}
-
-        {showDangerZone && (
-          <ItemGroup title="Danger Zone">
-            {isAuthenticated && (
-              <Item onPress={handleSignOut}>
-                <ItemMedia
-                  size={36}
-                  icon="log-out"
-                  iconColor={theme.colors.destructive}
-                  style={styles.destructiveTile}
-                />
-                <ItemContent>
-                  <ItemTitle style={styles.destructiveLabel}>Sign Out</ItemTitle>
-                </ItemContent>
-              </Item>
-            )}
-            {capabilities.canDeleteAccount && (
-              <Item onPress={handleDeleteAccount}>
-                <ItemMedia
-                  size={36}
-                  icon="trash"
-                  iconColor={theme.colors.destructive}
-                  style={styles.destructiveTile}
-                />
-                <ItemContent>
-                  <ItemTitle style={styles.destructiveLabel}>Delete Account</ItemTitle>
-                </ItemContent>
-              </Item>
-            )}
-          </ItemGroup>
-        )}
       </Screen>
       <EditProfileSheet
         open={editOpen}
@@ -611,11 +619,13 @@ const MAX_CONTENT_WIDTH = 640;
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     content: {
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xxl,
+    },
+    column: {
       width: "100%",
       maxWidth: MAX_CONTENT_WIDTH,
       alignSelf: "center",
-      paddingTop: spacing.md,
-      paddingBottom: spacing.xxl,
       gap: spacing.sectionSpacing,
     },
     headerSection: {

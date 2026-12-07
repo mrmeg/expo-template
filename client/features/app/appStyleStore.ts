@@ -8,12 +8,14 @@ import { applyLook, lumenLook, refinedLook, type Look } from "@mrmeg/expo-ui/sta
 export const APP_STYLE_STORAGE_KEY = "app-style";
 
 /**
- * The app's base look, chosen under Settings → Style: Refined (the kit's
- * defaults) or Lumen (Refined with glass chrome and an ambient glow). A look
- * previewed from the Looks section sits on top of it and hands back to it
- * (`client/showcase/looks/lookSession.ts`).
+ * The app's base look, chosen under Settings → Style: Lumen (default — Refined
+ * with glass chrome and a whisper-subtle ambient glow) or Refined (the kit's
+ * flat defaults). A look previewed from the Looks section sits on top of it
+ * and hands back to it (`client/showcase/looks/lookSession.ts`).
  */
 export type AppStyle = "refined" | "lumen";
+
+export const DEFAULT_APP_STYLE: AppStyle = "lumen";
 
 export const APP_STYLES: readonly { value: AppStyle; look: Look }[] = [
   { value: "refined", look: refinedLook },
@@ -57,14 +59,14 @@ function persist(style: AppStyle): void {
 
 type AppStyleStore = {
   style: AppStyle;
-  /** True once `loadStyle()` has read persistence; Refined until then. */
+  /** True once `loadStyle()` has read persistence; the theme store boots on Refined for SSR parity, then applies `style` on mount. */
   hasLoadedStyle: boolean;
   setStyle: (style: AppStyle) => void;
   loadStyle: () => Promise<void>;
 };
 
 export const useAppStyleStore = create<AppStyleStore>((set) => ({
-  style: "refined",
+  style: DEFAULT_APP_STYLE,
   hasLoadedStyle: false,
   setStyle: (style) => {
     set({ style, hasLoadedStyle: true });

@@ -13,7 +13,7 @@
  * approved is the file `npm publish` uploads.
  *
  * Usage:
- *   node scripts/check-package-consumer.mjs <analytics|lint|media|metro|ops|purchases|ui> [--tarball <path>]
+ *   node scripts/check-package-consumer.mjs <analytics|email|lint|media|metro|ops|purchases|ui> [--tarball <path>]
  */
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -1225,6 +1225,82 @@ const OPS_ESLINT_TYPES_TS = [
  * arrives in `extraTarballs` under that name — the lint plugin's fixture needs the
  * UI tarball, because the manifest it reads ships inside it.
  */
+/**
+ * Plain-Node use of `@mrmeg/email` from the packed tarball: a brand, the
+ * verification code email, the Cognito templates and the SES input, with no
+ * dependencies, no Bun and no TypeScript.
+ */
+const EMAIL_RUNTIME_MJS = [
+  "import assert from 'node:assert/strict';",
+  "import { cognitoTemplates, defineEmailBrand, toSesV2Input, verificationCode } from '@mrmeg/email';",
+  "",
+  "assert.match(String(import.meta.resolve('@mrmeg/email')), /node_modules\\/@mrmeg\\/email\\/dist\\/index\\.js$/);",
+  "const brand = defineEmailBrand({ name: 'Smoke', url: 'https://smoke.example.com', from: { email: 'hello@smoke.example.com' } });",
+  "const email = verificationCode(brand, { code: '482913', purpose: 'signIn' });",
+  "assert.equal(email.subject, 'Your Smoke sign-in code');",
+  "assert.match(email.text, /verification code is:\\s+482913/);",
+  "assert.ok(email.html.includes('@media (prefers-color-scheme: dark)'));",
+  "const cognito = cognitoTemplates(brand);",
+  "assert.ok(cognito.verification.html.includes('{####}'));",
+  "assert.ok(cognito.invite.html.includes('{username}') && cognito.invite.html.includes('{####}'));",
+  "assert.ok(cognito.verification.html.length <= 20000 && cognito.invite.html.length <= 20000);",
+  "assert.equal(toSesV2Input(email, { to: 'a@example.org' }).FromEmailAddress, '\"Smoke\" <hello@smoke.example.com>');",
+  "assert.throws(() => verificationCode(defineEmailBrand({ name: 'Smoke', url: 'http://localhost:3000' }), { code: '1' }), /localhost/);",
+  "console.log('email consumer: renders verificationCode and cognitoTemplates from the tarball in Node');",
+  "",
+].join("\n");
+
+/** The `--brand` module the bin loads: plain ESM, its default export a defined brand. */
+const EMAIL_BRAND_MJS = [
+  "import { defineEmailBrand } from '@mrmeg/email';",
+  "",
+  "export default defineEmailBrand({ name: 'Smoke', url: 'https://smoke.example.com', support: { email: 'help@smoke.example.com' } });",
+  "",
+].join("\n");
+
+/** What the bin wrote: every preview, the index, and both Cognito templates. */
+const EMAIL_FILES_MJS = [
+  "import assert from 'node:assert/strict';",
+  "import { readdirSync, readFileSync } from 'node:fs';",
+  "",
+  "const previews = readdirSync('previews');",
+  "assert.equal(previews.filter((file) => file.endsWith('.html') && file !== 'index.html').length, 13);",
+  "assert.equal(previews.filter((file) => file.endsWith('.txt')).length, 13);",
+  "assert.ok(readFileSync('previews/index.html', 'utf8').includes('Smoke email previews'));",
+  "assert.ok(readFileSync('previews/verificationCode.txt', 'utf8').startsWith('Subject: Your Smoke sign-in code'));",
+  "assert.deepEqual(readdirSync('cognito').sort(), ['invite.html', 'invite.subject.txt', 'verification-code.html', 'verification-code.subject.txt']);",
+  "assert.ok(readFileSync('cognito/verification-code.html', 'utf8').includes('{####}'));",
+  "console.log('email consumer: the bin wrote the previews and the Cognito templates');",
+  "",
+].join("\n");
+
+/**
+ * The declarations under a portable compile: no Node, Bun or DOM types, as in a
+ * Cloudflare Worker or a Convex function.
+ */
+const EMAIL_TYPES_TS = [
+  "import {",
+  "  defineEmailBrand,",
+  "  heading,",
+  "  paragraph,",
+  "  renderEmail,",
+  "  toSesV2Input,",
+  "  verificationCode,",
+  "  type EmailBrand,",
+  "  type RenderedEmail,",
+  "  type SesV2SendEmailInput,",
+  "} from '@mrmeg/email';",
+  "",
+  "const brand: EmailBrand = defineEmailBrand({ name: 'Smoke', url: 'https://smoke.example.com', from: { email: 'hello@smoke.example.com' } });",
+  "const code: RenderedEmail = verificationCode(brand, { code: '482913', purpose: 'signUp' });",
+  "const note: RenderedEmail = renderEmail({ brand, mode: 'letter', kind: 'transactional', subject: 'Hi', preheader: '', blocks: [heading('Hi'), paragraph('Hello.')] });",
+  "const input: SesV2SendEmailInput = toSesV2Input(code, { to: 'a@example.org' });",
+  "// @ts-expect-error purpose is one of four",
+  "verificationCode(brand, { code: '1', purpose: 'login' });",
+  "export { input, note };",
+  "",
+].join("\n");
+
 const PACKAGES = {
   ui: {
     dir: "packages/ui",
@@ -1243,6 +1319,9 @@ const PACKAGES = {
       { entrypoint: "@mrmeg/expo-ui/state", key: "./state", wildcardReplacement: "" },
       { entrypoint: "@mrmeg/expo-ui/state/globalUIStore", key: "./state/*", wildcardReplacement: "globalUIStore" },
       { entrypoint: "@mrmeg/expo-ui/lib", key: "./lib", wildcardReplacement: "" },
+      { entrypoint: "@mrmeg/expo-ui/state/lookScope", key: "./state/lookScope", wildcardReplacement: "" },
+      // The file an app lists in Jest's `setupFiles`: copied into dist by the build.
+      { entrypoint: "@mrmeg/expo-ui/jest-setup", key: "./jest-setup", wildcardReplacement: "" },
       {
         entrypoint: "@mrmeg/expo-ui/design-system.json",
         key: "./design-system.json",
@@ -1952,10 +2031,72 @@ const PACKAGES = {
       },
     ],
   },
+  email: {
+    dir: "packages/email",
+    packageName: "@mrmeg/email",
+    exportChecks: [{ entrypoint: "@mrmeg/email", key: "." }],
+    requiredDocs: ["dist/cli.js", "README.md", "CHANGELOG.md", "LICENSE", "LLM_USAGE.md", "llms.txt", "llms-full.md"],
+    fixtures: [
+      {
+        // A bare Node project: the package has no dependencies and no peers.
+        prefix: "mrmeg-email-consumer-",
+        install: ["install"],
+        files: ({ tarball, rootPackage }) => ({
+          "package.json": json({
+            name: "mrmeg-email-consumer-smoke",
+            private: true,
+            type: "module",
+            dependencies: { "@mrmeg/email": tarball },
+            devDependencies: { typescript: rootPackage.devDependencies.typescript },
+          }),
+          "tsconfig.json": json({
+            compilerOptions: {
+              strict: true,
+              module: "ESNext",
+              moduleResolution: "Bundler",
+              target: "ES2022",
+              lib: ["ES2022"],
+              types: [],
+              noEmit: true,
+            },
+            include: ["types.ts"],
+          }),
+          "runtime.mjs": EMAIL_RUNTIME_MJS,
+          "brand.mjs": EMAIL_BRAND_MJS,
+          "files.mjs": EMAIL_FILES_MJS,
+          "types.ts": EMAIL_TYPES_TS,
+        }),
+        steps: [
+          { kind: "assert-surface" },
+          {
+            kind: "run",
+            command: "node",
+            args: ["runtime.mjs"],
+            expectStdout: "email consumer: renders verificationCode and cognitoTemplates from the tarball in Node",
+          },
+          {
+            // Through the `.bin` link: the shebang, the executable bit and the bin entry.
+            kind: "run",
+            command: "node_modules/.bin/mrmeg-email",
+            args: ["preview", "--brand", "brand.mjs", "--out", "previews"],
+            expectStdout: "mrmeg-email: wrote 13 templates for Smoke to previews",
+          },
+          {
+            kind: "run",
+            command: "node_modules/.bin/mrmeg-email",
+            args: ["cognito", "--brand", "brand.mjs", "--out", "cognito"],
+            expectStdout: "mrmeg-email: wrote the Cognito templates for Smoke to cognito",
+          },
+          { kind: "run", command: "node", args: ["files.mjs"], expectStdout: "email consumer: the bin wrote the previews and the Cognito templates" },
+          { kind: "run", command: "bun", args: ["x", "tsc", "-p", "tsconfig.json"] },
+        ],
+      },
+    ],
+  },
 };
 
 const packageNames = Object.keys(PACKAGES).sort();
-const USAGE = "Usage: node scripts/check-package-consumer.mjs <analytics|lint|media|metro|ops|purchases|ui> [--tarball <path>]";
+const USAGE = "Usage: node scripts/check-package-consumer.mjs <analytics|email|lint|media|metro|ops|purchases|ui> [--tarball <path>]";
 const [packageName, ...options] = process.argv.slice(2);
 const target = PACKAGES[packageName];
 

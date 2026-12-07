@@ -1,14 +1,23 @@
 #!/usr/bin/env bun
 /**
- * Render the Cognito email templates in `scripts/cognito-email/` for this app and
- * store them on a user pool.
+ * Render this app's Cognito emails and store them on a user pool.
  *
  * Usage:
  *   bun run auth:emails [--dry-run] [--pool <userPoolId>] [--app-name "<name>"]
- *                       [--region <region>] [--templates-dir <dir>]
+ *                       [--app-url <https origin>] [--region <region>] [--templates-dir <dir>]
  *
- * Defaults come from `.env`: `EXPO_PUBLIC_USER_POOL_ID` and `EXPO_PUBLIC_APP_NAME`.
- * The region is derived from the pool id (`us-east-1_…`) unless given.
+ * By default the two templates (every code email, and the admin invite) come from
+ * `cognitoTemplates()` in `@mrmeg/email`, rendered with the starter's brand
+ * (`server/email/brand.ts`, read from `.env`); `--app-name` replaces the brand's
+ * name and `--app-url` its origin (EXPO_PUBLIC_APP_URL), so the stored links can
+ * go to the public address while `.env` keeps localhost for development. With no
+ * public origin (unset, the https://example.com fallback, or a localhost address)
+ * the script refuses, dry run included: Cognito would send those links to every
+ * user. `--templates-dir` reads hand-written `verification-code.html`,
+ * `verification-code.subject.txt`, `invite.html` and `invite.subject.txt`
+ * instead, with `{{APP_NAME}}` replaced (`mrmeg-email cognito --out <dir>` writes
+ * a starting set). The pool defaults to `EXPO_PUBLIC_USER_POOL_ID`; the region is
+ * derived from the pool id (`us-east-1_…`) unless given.
  *
  * Why the update is built the way it is: `update-user-pool` replaces every field it is
  * not given with the default, so this script describes the pool first and sends every
@@ -20,6 +29,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
+
+import { ensureSourceCondition } from "./lib/sourceCondition";
 
 export const CODE_PLACEHOLDER = "{####}";
 export const USERNAME_PLACEHOLDER = "{username}";
@@ -80,7 +91,8 @@ export function validateRendered(rendered: RenderedEmailTemplates): void {
   if (problems.length > 0) throw new Error(problems.join("\n"));
 }
 
-export function renderEmailTemplates(appName: string, templatesDir: string): RenderedEmailTemplates {
+/** Hand-written templates from `dir`, with `{{APP_NAME}}` replaced (HTML-escaped). */
+export function renderTemplatesDir(appName: string, templatesDir: string): RenderedEmailTemplates {
   const name = appName.trim();
   if (!name) throw new Error("App name is empty; pass --app-name or set EXPO_PUBLIC_APP_NAME in .env");
   const verification = readTemplate(templatesDir, "verification-code");
@@ -91,6 +103,77 @@ export function renderEmailTemplates(appName: string, templatesDir: string): Ren
   };
   validateRendered(rendered);
   return rendered;
+}
+
+/**
+ * The origin `server/email/brand.ts` uses while EXPO_PUBLIC_APP_URL is unset
+ * (`FALLBACK_EMAIL_URL`). Copied, not imported: loading that module is what a
+ * localhost `.env` makes throw, and this check has to run first.
+ */
+export const FALLBACK_APP_URL = "https://example.com";
+
+function isLocalHost(url: string): boolean {
+  const host = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]*)/i.exec(url)?.[1]?.toLowerCase() ?? "";
+  return host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * The public origin the templates' links and logo use: `--app-url`, else
+ * EXPO_PUBLIC_APP_URL, without a trailing slash. Throws, naming both, when there
+ * is none: unset, the https://example.com fallback, or a localhost address.
+ */
+export function resolveEmailAppUrl(appUrl: string | undefined, env: Record<string, string | undefined>): string {
+  const source = appUrl !== undefined ? "--app-url" : "EXPO_PUBLIC_APP_URL";
+  const url = (appUrl ?? env.EXPO_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
+  let problem: string | undefined;
+  if (url === "") problem = appUrl === undefined && env.EXPO_PUBLIC_APP_URL === undefined ? "EXPO_PUBLIC_APP_URL is unset" : `${source} is empty`;
+  else if (url.toLowerCase() === FALLBACK_APP_URL) problem = `${source} is ${FALLBACK_APP_URL}, the placeholder for an unset origin`;
+  else if (isLocalHost(url)) problem = `${source} is ${url}, a local address no reader can open`;
+  if (problem === undefined) return url;
+  throw new Error(
+    `No public origin for the email links and logo: ${problem}. Pass --app-url https://<your public origin> ` +
+      "(it wins over EXPO_PUBLIC_APP_URL, so .env can keep localhost) or set EXPO_PUBLIC_APP_URL to the public https origin. " +
+      "Nothing was stored.",
+  );
+}
+
+/**
+ * `server/email/brand.ts` defines the app's brand from `process.env` as it loads,
+ * and a localhost EXPO_PUBLIC_APP_URL there (what `.env` holds in development)
+ * throws. Load it seeing `appUrl` instead, then put the environment back.
+ */
+function loadBrandModule(appUrl: string | undefined): typeof import("../server/email/brand") {
+  const saved = process.env.EXPO_PUBLIC_APP_URL;
+  if (appUrl !== undefined) process.env.EXPO_PUBLIC_APP_URL = appUrl;
+  try {
+    return require("../server/email/brand") as typeof import("../server/email/brand");
+  } finally {
+    if (saved === undefined) delete process.env.EXPO_PUBLIC_APP_URL;
+    else process.env.EXPO_PUBLIC_APP_URL = saved;
+  }
+}
+
+/**
+ * The package's templates for the starter's brand, read from `env`; `appName`
+ * replaces the brand's name and `appUrl` its origin (`main` passes the one
+ * `resolveEmailAppUrl` returns).
+ */
+export function renderBrandTemplates(
+  options: { appName?: string; appUrl?: string; env?: Record<string, string | undefined> } = {},
+): RenderedEmailTemplates & { brandName: string; brandUrl: string } {
+  if (options.appName !== undefined && options.appName.trim() === "") {
+    throw new Error("App name is empty; pass --app-name or set EXPO_PUBLIC_APP_NAME in .env");
+  }
+  // Loaded on use, not at the top: in this repo `@mrmeg/email` resolves to `src`
+  // only under the `@mrmeg/source` condition, which `main` turns on first.
+  const { cognitoTemplates, defineEmailBrand } = require("@mrmeg/email") as typeof import("@mrmeg/email");
+  const { emailBrandInput } = loadBrandModule(options.appUrl);
+  const env = options.appUrl === undefined ? (options.env ?? process.env) : { ...(options.env ?? process.env), EXPO_PUBLIC_APP_URL: options.appUrl };
+  const input = emailBrandInput(env);
+  const brand = defineEmailBrand(options.appName === undefined ? input : { ...input, name: options.appName.trim() });
+  const templates = cognitoTemplates(brand);
+  validateRendered(templates);
+  return { ...templates, brandName: brand.name, brandUrl: brand.url };
 }
 
 /**
@@ -162,6 +245,7 @@ export function buildUserPoolUpdate(pool: Json, rendered: RenderedEmailTemplates
 export interface CliOptions {
   pool?: string;
   appName?: string;
+  appUrl?: string;
   region?: string;
   templatesDir?: string;
   dryRun: boolean;
@@ -180,11 +264,12 @@ export function parseArgs(argv: string[]): CliOptions {
     if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--pool") options.pool = next();
     else if (arg === "--app-name") options.appName = next();
+    else if (arg === "--app-url") options.appUrl = next();
     else if (arg === "--region") options.region = next();
     else if (arg === "--templates-dir") options.templatesDir = next();
     else if (arg === "--help" || arg === "-h") {
       console.log(
-        "Usage: bun run auth:emails [--dry-run] [--pool <id>] [--app-name \"<name>\"] [--region <region>] [--templates-dir <dir>]",
+        "Usage: bun run auth:emails [--dry-run] [--pool <id>] [--app-name \"<name>\"] [--app-url <https origin>] [--region <region>] [--templates-dir <dir>]",
       );
       process.exit(0);
     } else throw new Error(`Unknown argument: ${arg}`);
@@ -220,18 +305,30 @@ function aws(args: string[]): string {
   return execFileSync("aws", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
+  // The default path renders with @mrmeg/email, read from src in this repo.
+  if (options.templatesDir === undefined) ensureSourceCondition();
+
   const repoRoot = path.resolve(__dirname, "..");
-  const env = readEnvFile(path.join(repoRoot, ".env"));
+  // `.env` under whatever the shell already set, as Bun loads it from the repo root.
+  const env: Record<string, string | undefined> = { ...readEnvFile(path.join(repoRoot, ".env")), ...process.env };
 
   const poolId = options.pool ?? env.EXPO_PUBLIC_USER_POOL_ID ?? "";
-  const appName = options.appName ?? env.EXPO_PUBLIC_APP_NAME ?? "";
-  const templatesDir = options.templatesDir ?? path.join(__dirname, "cognito-email");
-  const region = options.region ?? process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? regionFromPoolId(poolId);
+  const region = options.region ?? env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? regionFromPoolId(poolId);
 
-  const rendered = renderEmailTemplates(appName, templatesDir);
-  console.log(`Templates render for "${appName.trim()}":`);
+  let rendered: RenderedEmailTemplates;
+  if (options.templatesDir !== undefined) {
+    const appName = options.appName ?? env.EXPO_PUBLIC_APP_NAME ?? "";
+    rendered = renderTemplatesDir(appName, options.templatesDir);
+    console.log(`Templates render for "${appName.trim()}" from ${options.templatesDir}:`);
+  } else {
+    // Before anything renders, dry run included: no public origin, no templates.
+    const appUrl = resolveEmailAppUrl(options.appUrl, env);
+    const branded = renderBrandTemplates({ appName: options.appName, appUrl, env });
+    rendered = branded;
+    console.log(`Templates render for "${branded.brandName}" from @mrmeg/email (brand: server/email/brand.ts, ${branded.brandUrl}):`);
+  }
   console.log(`  verification subject: ${rendered.verification.subject} (${rendered.verification.html.length} chars)`);
   console.log(`  invite subject:       ${rendered.invite.subject} (${rendered.invite.html.length} chars)`);
 
@@ -274,10 +371,8 @@ function main(): void {
 }
 
 if (require.main === module) {
-  try {
-    main();
-  } catch (error) {
+  main().catch((error) => {
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
-  }
+  });
 }

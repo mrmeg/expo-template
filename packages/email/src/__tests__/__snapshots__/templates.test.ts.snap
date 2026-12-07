@@ -1,0 +1,62 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`verificationCode HTML snapshot 1`] = `
+"<!doctype html>
+<html lang="en" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Your Acme sign-in code</title>
+<!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
+<style>
+@media only screen and (max-width: 600px) {
+.em-gutter{padding:24px 12px!important}
+.em-pad{padding:28px 20px!important}
+.em-btn-wrap{width:100%!important}
+.em-btn-t{display:block!important}
+.em-code{font-size:26px!important;letter-spacing:6px!important;padding-left:22px!important}
+}
+</style>
+<style>
+@media (prefers-color-scheme: dark) {
+.em-body,.em-bg{background-color:#0A0A0A!important}
+.em-card{background-color:#171717!important;border-color:#262626!important}
+.em-h{color:#FAFAFA!important}
+.em-t{color:#A4A4A4!important}
+.em-m{color:#A4A4A4!important}
+.em-a{color:#5EEAD4!important}
+.em-btn{background-color:#E5E5E5!important}
+.em-btn-t{color:#171717!important}
+.em-inset{background-color:#262626!important;border-color:#404040!important}
+.em-row{border-color:#404040!important}
+.em-rule{border-color:#262626!important}
+.em-quote{border-color:#404040!important}
+.em-co-info{background-color:#223935!important;border-color:#37766C!important}
+.em-co-success{background-color:#1F3728!important;border-color:#2E7146!important}
+.em-co-warning{background-color:#3B3219!important;border-color:#7E631D!important}
+.em-co-danger{background-color:#3B2525!important;border-color:#7C4040!important}
+}
+</style>
+</head>
+<body class="em-body" style="margin:0;padding:0;width:100%;background-color:#FAFAFA;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">Your Acme verification code is 482913&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>
+<div role="article" aria-roledescription="email" aria-label="Your Acme sign-in code" lang="en" dir="ltr">
+<table role="presentation" class="em-bg" width="100%" style="background-color:#FAFAFA;" cellpadding="0" cellspacing="0" border="0"><tr><td class="em-gutter" align="center" style="padding:40px 16px;">
+<!--[if mso]><table role="presentation" width="520" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" style="max-width:520px;" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:0 0 24px 0;"><p class="em-h" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;font-weight:600;letter-spacing:0.01em;text-align:center;color:#0A0A0A;">Acme</p></td></tr>
+<tr><td class="em-card em-pad" style="padding:32px;background-color:#FFFFFF;border:1px solid #E5E5E5;border-radius:14px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:0;"><h1 class="em-h" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-0.01em;color:#0A0A0A;">Sign in to Acme</h1></td></tr>
+<tr><td style="padding:12px 0 0 0;"><p class="em-t" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#525252;">Your Acme verification code is:</p></td></tr>
+<tr><td style="padding:16px 0 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td class="em-inset em-h em-code" align="center" style="padding:16px 16px 16px 24px;background-color:#F5F5F5;border:1px solid #D4D4D4;border-radius:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:30px;line-height:36px;font-weight:700;letter-spacing:8px;color:#0A0A0A;-webkit-user-select:all;user-select:all;">482913</td></tr></table></td></tr>
+<tr><td style="padding:16px 0 0 0;"><p class="em-t" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#525252;">Enter it in Acme to sign in.</p></td></tr>
+<tr><td style="padding:20px 0 0 0;"><p class="em-m" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#525252;">This code works once and expires shortly. If you didn&#39;t ask for it, you can ignore this email; nothing changes without the code.</p></td></tr></table></td></tr>
+<tr><td style="padding:24px 16px 0 16px;"><p class="em-m" style="margin:0 0 6px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#525252;text-align:center;">You&#39;re getting this because this address was entered in Acme.</p><p class="em-m" style="margin:0 0 6px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#525252;text-align:center;">Sent by <a href="https://acme.example.com" target="_blank" class="em-m" style="color:#525252;text-decoration:underline;">Acme</a></p><p class="em-m" style="margin:0 0 6px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#525252;text-align:center;">Acme Inc.</p><p class="em-m" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#525252;text-align:center;">Questions? Write to <a href="mailto:support@acme.example.com" target="_blank" class="em-m" style="color:#525252;text-decoration:underline;">support@acme.example.com</a>.</p></td></tr></table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table>
+</div>
+</body>
+</html>
+"
+`;

@@ -8,6 +8,7 @@ import {
   GlassBlurLayer,
   LiquidGlassLayer,
   glassPlatform,
+  isBlurAvailable,
   isLiquidGlassSupported,
   useReduceTransparency,
   type GlassViewRef,
@@ -134,8 +135,11 @@ export interface GlassProps extends ViewProps {
  * iOS 26 controls (`variant="control"`) are Liquid Glass instead.
  *
  * Blur: web `backdrop-filter`; iOS `expo-blur`; Android 12+ `expo-blur`
- * blurring the `GlassBackdrop` of the enclosing `GlassScene`. Needs
- * `npx expo install expo-blur expo-glass-effect` on native.
+ * blurring the `GlassBackdrop` of the enclosing `GlassScene`. Both packages
+ * are optional peers, loaded when a `Glass` first draws: without `expo-blur`
+ * it draws its solid fill, without `expo-glass-effect` a control is the
+ * regular material. `npx expo install expo-blur expo-glass-effect` to blur on
+ * native.
  */
 export function Glass({
   children,
@@ -160,7 +164,8 @@ export function Glass({
     os: glassPlatform.os,
     apiLevel: glassPlatform.apiLevel,
     variant,
-    blur,
+    // No `expo-blur` on native: the solid fill, as with `blur={false}`.
+    blur: blur && isBlurAvailable(),
     reduceTransparency,
     liquidGlass: isLiquidGlassSupported(),
     hasBlurTarget: target !== null && !insideBackdrop,
@@ -205,26 +210,45 @@ export type AmbientGlowProps = {
   style?: ViewProps["style"];
 };
 
-/** Each source's place and size, and its alpha per scheme (dark needs less). */
+/**
+ * Each source's place and size, and its peak alpha per scheme (dark needs less).
+ * Broad ellipses pushed toward the upper corners and mid-top overlap into one
+ * expansive, subtle atmospheric blur rather than tight, focused orbs, while
+ * keeping `atY + sizeY <= 100%` so every gradient reaches 0 before the box's
+ * bottom edge with no visible seam.
+ */
 const GLOW_SOURCES = [
-  { at: "22% 28%", size: "62% 46%", light: 0.62, dark: 0.36 },
-  { at: "84% 30%", size: "56% 42%", light: 0.36, dark: 0.28 },
-  { at: "50% 72%", size: "72% 50%", light: 0.14, dark: 0.3 },
+  { at: "18% 4%", size: "135% 94%", light: 0.1, dark: 0.075 },
+  { at: "86% 6%", size: "125% 90%", light: 0.07, dark: 0.055 },
+  { at: "52% 22%", size: "145% 76%", light: 0.045, dark: 0.04 },
+] as const;
+
+/** Multi-stop Gaussian-like falloff so each glow tapers imperceptibly to 0 at its edge. */
+const GLOW_FALLOFF = [
+  { stop: "0%", factor: 1 },
+  { stop: "42%", factor: 0.46 },
+  { stop: "74%", factor: 0.12 },
+  { stop: "100%", factor: 0 },
 ] as const;
 
 /**
- * Ambient light behind a screen's top: soft radial glows in the colors given,
- * the ground floating glass picks color up from. Draws with a `backgroundImage`
- * of radial gradients, which React Native (0.80+) paints natively and the web
- * paints as CSS, so it looks the same everywhere with no image or package.
- * Position it absolutely behind the content; it ignores touches.
+ * Ambient light behind a screen's top: wide, subtle radial glows in the colors
+ * given, the ground floating glass picks color up from. Draws with a
+ * `backgroundImage` of multi-stop radial gradients, which React Native (0.80+)
+ * paints natively and the web paints as CSS, so it looks the same everywhere
+ * with no image or package. Position it absolutely behind the content; it
+ * ignores touches.
  */
 export function AmbientGlow({ colors, intensity = 1, style }: AmbientGlowProps) {
   const { scheme } = useTheme();
   const layers = colors.slice(0, GLOW_SOURCES.length).map((color, index) => {
     const source = GLOW_SOURCES[index];
-    const alpha = Math.max(0, Math.min(1, source[scheme] * intensity));
-    return `radial-gradient(${source.size} at ${source.at}, ${withAlpha(color, alpha)}, ${withAlpha(color, 0)} 72%)`;
+    const peak = Math.max(0, Math.min(1, source[scheme] * intensity));
+    const stops = GLOW_FALLOFF.map(({ stop, factor }) => {
+      const alpha = Number((peak * factor).toFixed(3));
+      return `${withAlpha(color, alpha)} ${stop}`;
+    }).join(", ");
+    return `radial-gradient(${source.size} at ${source.at}, ${stops})`;
   });
   return (
     <View

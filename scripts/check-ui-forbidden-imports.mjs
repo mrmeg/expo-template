@@ -7,7 +7,9 @@
  * contains `.native.` (`MotionView.native.tsx`, `useCollapse.native.ts`, and
  * their built `.js` / `.d.ts`): native consumers already carry it, but on web
  * it is about 750 kB raw (`docs/bundle-analysis.md`) and the web files run on
- * plain CSS instead. `react-native-worklets` stays banned everywhere: Reanimated
+ * plain CSS instead. The Jest setup (`src/jest-setup.cjs`, copied to
+ * `dist/jest-setup.cjs`) may name it too: it stubs the module for an app's
+ * tests, and no bundle imports it. `react-native-worklets` stays banned everywhere: Reanimated
  * 4 brings it, and `runOnJS` comes from Reanimated.
  *
  * Usage:
@@ -41,10 +43,16 @@ const scanRoots = [
 ];
 
 const isNativeFile = (file) => basename(file).includes(".native.");
+const JEST_SETUP_FILES = new Set(["src/jest-setup.cjs", "dist/jest-setup.cjs"]);
+const isJestSetup = (file) => JEST_SETUP_FILES.has(relative(packageRoot, file).split("\\").join("/"));
 
 /** Each token, and the files it is allowed in (none when `allowedIn` is absent). */
 const forbidden = [
-  { token: "react-native-reanimated", allowedIn: isNativeFile, rule: "allowed only in `.native.` files" },
+  {
+    token: "react-native-reanimated",
+    allowedIn: (file) => isNativeFile(file) || isJestSetup(file),
+    rule: "allowed only in `.native.` files and the Jest setup",
+  },
   { token: "react-native-worklets" },
   // Icons are package-owned glyph data; nothing in the package may reach for a
   // vector-icon or Lucide runtime.

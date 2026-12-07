@@ -637,6 +637,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
       <Badge text="Active" />
       <Badge variant="secondary" text="Draft" />
       <Badge variant="destructive" text="Failed" />
+      <Badge variant="tinted" tone="success" text="Paid" />
     </Row>
   ),
 

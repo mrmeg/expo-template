@@ -201,7 +201,7 @@ export default function SurfaceLabScreen() {
   const toastShadow = surfaceShadow("elevated");
 
   return (
-    <Screen edges={["bottom"]} scroll padded={false} contentContainerStyle={styles.content}>
+    <Screen edges={["bottom"]} scroll padded={false} backdrop={null} contentContainerStyle={styles.content}>
       <View style={[styles.gutter, styles.stack]}>
         <SectionHeader
           eyebrow="Surface Lab"

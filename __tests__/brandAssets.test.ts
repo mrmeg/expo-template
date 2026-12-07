@@ -25,6 +25,9 @@ const RASTERS: Record<string, number> = {
   "assets/images/splash-icon.png": 1024,
   "assets/images/splash-icon-dark.png": 1024,
   "assets/images/favicon.png": 48,
+  // The email logo, light and dark, drawn at 48 px (server/email/brand.ts).
+  "public/email/logo.png": 96,
+  "public/email/logo-dark.png": 96,
 };
 
 const MASTERS = [

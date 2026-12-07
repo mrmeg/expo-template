@@ -13,16 +13,24 @@
  * does nothing under `@react-native/jest-preset`, whose environment pins its
  * conditions (`require`, `react-native`) as a class field that overwrites the
  * option.
+ *
+ * A lookup without conditions is Jest resolving its config (`setupFiles`,
+ * reporters, transformers). It keeps Jest's defaults, plus the condition, so
+ * `setupFiles: ["@mrmeg/expo-ui/jest-setup"]` finds the file in `src` here as
+ * it finds the built one in an app.
  */
 const presetResolver = require("@react-native/jest-preset/jest/resolver");
 
 const SOURCE_CONDITION = "@mrmeg/source";
 
+/** Jest's own conditions for a lookup that names none (`jest-resolve`). */
+const JEST_DEFAULT_CONDITIONS = ["require", "node", "default"];
+
 module.exports = (path, options) =>
   presetResolver(path, {
     ...options,
-    // No conditions means a Jest-internal lookup, which keeps its defaults.
-    conditions: Array.isArray(options.conditions)
-      ? [...options.conditions, SOURCE_CONDITION]
-      : options.conditions,
+    conditions: [
+      ...(Array.isArray(options.conditions) ? options.conditions : JEST_DEFAULT_CONDITIONS),
+      SOURCE_CONDITION,
+    ],
   });

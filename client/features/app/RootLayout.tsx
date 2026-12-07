@@ -24,6 +24,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { KeyboardDismissBoundary, KeyboardProvider } from "@/client/features/keyboard/platform";
 import { ErrorBoundary } from "@mrmeg/expo-ui/components/ErrorBoundary";
 import { ErrorScreen } from "@/client/components/ErrorScreen";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { ensureI18nInitialized, initI18n } from "@/client/features/i18n";
 import Config from "@/client/config";
 import { recordPathname } from "@/client/lib/clientNavigation";
@@ -67,6 +68,10 @@ function reportBoundaryError(error: Error, errorInfo: ErrorInfo) {
     },
   });
 }
+
+// Stable element reference so `ScreenBackdropContext` never triggers extra
+// subtree re-renders when `RootLayoutContent` updates.
+const SCREEN_BACKDROP = <ScreenGlow />;
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -185,7 +190,7 @@ function RootLayoutContent() {
                   mobile browsers collapse their toolbars on scroll down
                   (docs/server-guide.md, "Web Document Scrolling"). Native
                   ignores it. */}
-              <UIProvider keyboardAvoiding={false} haptics="all" webDocumentScroll>
+              <UIProvider keyboardAvoiding={false} haptics="all" webDocumentScroll screenBackdrop={SCREEN_BACKDROP}>
                 <KeyboardDismissBoundary style={styles.keyboardDismissScope}>
                   <ErrorBoundary
                     catchErrors={Config.catchErrors}

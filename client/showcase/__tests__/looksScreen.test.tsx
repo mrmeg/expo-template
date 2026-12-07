@@ -96,7 +96,7 @@ describe("LooksScreen (index)", () => {
 });
 
 describe("LookDetailScreen", () => {
-  it("applies the look on focus, shows every section, and restores Refined on blur", async () => {
+  it("applies the look on focus, shows every section, and restores the app's base look on blur", async () => {
     mockRoute.id = "meridian";
     const view = await render(<LookDetailScreen />);
 
@@ -117,7 +117,7 @@ describe("LookDetailScreen", () => {
     await view.unmount();
     expect(store().colorOverrides).toEqual({});
     expect(store().shapeOverrides).toEqual({});
-    expect(store().treatmentOverrides).toEqual({});
+    expect(store().treatmentOverrides).toEqual({ chrome: "glass" });
   });
 
   it("shows Refined's reference values although it applies no overrides", async () => {

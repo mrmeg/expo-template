@@ -126,7 +126,7 @@ configureExpoUiI18n((key, options) => i18n.t(key, options));
 - Button visible heights: `sm` 28, `md` 32, `lg` 40. `TextInput`/`Select`: 32/36/40. `Toggle` sizes are `sm`/`default`/`lg` (32/36/40). `Tabs`: `sm`/`md` (32/36). `SegmentedControl` `md` ≈32 (iOS, web) / 40 (Android) / `lg` 44.
 - Web SSR paints the visitor's scheme: wrap the root layout in `<InitialSchemeProvider scheme>` (`@mrmeg/expo-ui/state`) with the `"light"`/`"dark"` value read from a cookie on both server and client (template: `shared/ssrColorScheme.ts`, written by `+html.tsx` and `client/features/app/colorSchemeCookie.ts`); `useTheme()` uses it until `hasLoadedTheme`. Never read `localStorage` for the first render.
 - Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes).
-- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest needs the README "Motion" stub.
+- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]`.
 - Haptics are one setting: `<UIProvider haptics="off" | "selection" | "all">` (default `"selection"`: Switch/Checkbox/Toggle/ToggleGroup/SegmentedControl/ThemeSelector tap on change; `"all"` adds a light tap on press for Button, pressable Card and Item). Do not call `expo-haptics` per control; force one Button with `haptic`. Pressed/disabled looks come from `interaction.pressedOpacity` / `interaction.disabledOpacity` in `@mrmeg/expo-ui/constants`.
 - Keep app monitoring, auth, API, and domain behavior outside this package.
 
@@ -205,12 +205,12 @@ Appearance or `matchMedia` listeners. `THEME_STORAGE_KEY` (from
 `useTheme()` resolves colors in three layers, last wins: package defaults →
 global brand (`useThemeStore.getState().setColors(overrides)`) → scoped override
 (`ThemeColorScope`). Each override is `{ light?, dark? }` of
-`Partial<ThemeColors>`; only the keys you pass are replaced. Call `setColors`
-once to forward the app's brand palette globally. Wrap a subtree in
-`<ThemeColorScope colors={{ light, dark }}>` for transient per-subtree theming
-(user-created palettes, previews, embeds) that must not leak globally — it is
-React context, scoped keys win over the global brand inside it, and nested
-scopes merge (inner wins, outer fills in). With no override at either layer,
+`Partial<ThemeColors>`; only the keys you pass are replaced. Wrap a subtree in
+`<ThemeColorScope colors={{ light, dark }}>` for colors that must not leak
+(previews, embeds): React context, its keys beat the global
+brand, nested scopes merge (inner wins). `<LookScope look?>` (`state`) renders
+its subtree in one look (default `refinedLook`) whatever the app applied; a
+`ThemeColorScope` inside it colors that subtree. With no override at either layer,
 `useTheme()` returns the base theme by reference.
 
 Fonts and shape have matching global injection points. `setFonts({ families: {
@@ -562,6 +562,7 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
 - Instead of: Circles with a nested `Image` plus initials `Text`
 
 - `Avatar` with both `source` and `name` whenever both exist: `name` supplies the initials shown when the image is absent, still loading, or failed, plus the default accessibility label. Inside `AvatarGroup`, set `size`/`shape` on the group — children inherit them and gain the ring; the group's count is a hidden summary node, so each member stays individually announceable and the group needs no `accessible` wrapper.
+- `testID` lands on the avatar's root.
 
 ---
 
@@ -574,6 +575,14 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
 - Instead of: Custom pill `View` + `Text`
 
 Prefer over custom pill views.
+
+- `variant="tinted"` with a `tone` (`success`, `warning`, `info`, `destructive`, `neutral`, the default) is a soft fill of the tone over the background with text in the tone, darkened or lightened until it reads at 4.5:1 or better on that fill, in every look, scheme and contrast level (brand colors from `setColors` included, given as hex or `rgb()`; another format falls back to the `secondary` colors). Use it for status that sits in content, such as an order's state in a row; the solid variants stay for the loud cases.
+- `testID` lands on the badge's root.
+
+```tsx
+<Badge variant="tinted" tone="success">Paid</Badge>
+<Badge variant="tinted" tone="warning">Due soon</Badge>
+```
 
 ---
 
@@ -649,6 +658,8 @@ show through.
 - Instead of: Hand-rolled bordered tiles; never a box around a section, form, or row group
 
 Not a layout box: never around a section, form, or row group; never nested. Parts pad `spacing.cardPadding`.
+
+`testID` and the accessibility props (`accessibilityLabel`, `accessibilityHint`, `accessibilityRole`, `accessibilityState`, `aria-*`, `accessible`) land on the card's root, so a test or screen reader finds the card without a wrapping `View`. With `onPress` the role defaults to `button` and `disabled` is merged into `accessibilityState`.
 
 ---
 
@@ -870,8 +881,8 @@ Use for route or feature boundaries.
 - Use for: Chrome floating over content: back button, chip, buy bar
 - Instead of: Panels around content
 
-`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow` (`components/Glass`, needs `expo-blur` and `expo-glass-effect` on
-native): a translucent material for what floats over the page. Content stays
+`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow` (`components/Glass`; blurs on native with
+the optional peers `expo-blur` and `expo-glass-effect`): a translucent material for what floats over the page. Content stays
 flat on the ground; only floating chrome is glass.
 
 ```tsx
@@ -880,7 +891,7 @@ import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/co
 <GlassScene style={{ flex: 1 }}>
   <GlassBackdrop style={{ flex: 1 }}>
     <ScrollView>
-      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 480 }} />
+      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 760 }} />
       {/* photos, titles, rows */}
     </ScrollView>
   </GlassBackdrop>
@@ -904,8 +915,10 @@ import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/co
   own backdrop (a chip on a photo in the scroll) draws solid there.
 - **No blur, still glass.** Android 11 and older, Reduce Transparency (iOS
   setting, web `prefers-reduced-transparency`) and `blur={false}` draw the tint
-  at the `solid` alpha with the same edge and shadow. Design for this first:
-  text on glass must read on the solid fill too.
+  at the `solid` alpha with the same edge and shadow, and so does an app
+  without `expo-blur`: the peers load only when a `Glass` draws, so every
+  import works without them. Design for this first: text on glass must read
+  on the solid fill too.
 - **`variant="control"`** is Liquid Glass on iOS 26 (`expo-glass-effect`,
   `interactive` reacts to touch), with the app's scheme passed in. Elsewhere it
   is the regular material.
@@ -1581,6 +1594,8 @@ The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizont
 
 `scrollComponent` swaps the `ScrollView` for another scroller with the same props (`KeyboardAwareScrollView`, `Animated.ScrollView`). Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse; `scrollProps` and `scrollComponent` then apply on native only. Inside `WebDocumentScrollOff` (every kit overlay's content) it stays a `ScrollView` ([README](../../README.md#web-document-scrolling)).
 
+`backdrop` renders an optional full-bleed layer behind the screen's content (inheriting `<UIProvider screenBackdrop={...}>` when omitted; pass `backdrop={null}` to opt out). Under web document scrolling, the backdrop sits in the outer frame so `maxWidth` content columns never clip it.
+
 ---
 
 <!-- Source: docs/components/SectionHeader.md -->
@@ -1591,7 +1606,7 @@ The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizont
 - Use for: Eyebrow / title / description section intro
 - Instead of: Stacked ad hoc heading text
 
-Prefer over stacked ad hoc heading text. The eyebrow follows the `eyebrow` treatment: sentence case by default, uppercase with the `eyebrow: "uppercase"` treatment (`useThemeStore.getState().setTreatments`).
+Prefer over stacked ad hoc heading text. The eyebrow follows the `eyebrow` treatment: sentence case by default, uppercase with the `eyebrow: "uppercase"` treatment (`useThemeStore.getState().setTreatments`). `testID` lands on the root.
 
 ---
 
@@ -1832,6 +1847,17 @@ Sizes are `sm`/`default`/`lg`. Use `Button` for commands, `Switch` for settings.
 - Instead of: Custom segmented controls
 
 Use for segmented controls, formatting, and filter chips.
+
+- `variant="chip"` is a row of separate chips that wraps onto more lines, `spacing.sm` apart, each with the look's control radius (the `button` shape slot, so a pill under `setShape({ button: { borderRadius: 9999 } })`). Selected chips fill with `primary`.
+- `type="single"` gives radio semantics (`radiogroup` / `radio`); `type="multiple"` gives toggles (checkboxes on native). Pass `value` / `onValueChange` as for any group.
+- `ToggleGroupItem` takes `count`, a number drawn after the label in tabular figures and in the label's color. Give the label as `StyledText` (an item cannot take a bare string), so it takes the selected ink too.
+
+```tsx
+<ToggleGroup type="multiple" variant="chip" value={filters} onValueChange={setFilters}>
+  <ToggleGroupItem value="ready" count={3}><StyledText>Ready</StyledText></ToggleGroupItem>
+  <ToggleGroupItem value="waiting" count={12}><StyledText>Waiting</StyledText></ToggleGroupItem>
+</ToggleGroup>
+```
 
 ---
 

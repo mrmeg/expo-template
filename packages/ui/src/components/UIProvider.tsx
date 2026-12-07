@@ -2,6 +2,7 @@ import * as React from "react";
 import { Platform } from "react-native";
 import { useFeedbackStore, type HapticsSetting } from "../state/feedbackStore";
 import { InitialSchemeProvider } from "../state/initialScheme";
+import { ScreenBackdropContext } from "../state/screenBackdrop";
 import { WebDocumentScrollContext } from "../state/webDocumentScroll";
 import { getWebDocumentScrollCss } from "../lib/webDocumentScroll";
 import type { ResolvedTheme } from "../state/themeStore";
@@ -74,6 +75,12 @@ export interface UIProviderProps {
    * @default false
    */
   webDocumentScroll?: boolean;
+  /**
+   * Optional backdrop rendered behind every `Screen` in this subtree (for
+   * example an `AmbientGlow` wrapper). Individual screens can override or opt
+   * out with `<Screen backdrop={null}>`.
+   */
+  screenBackdrop?: React.ReactNode;
 }
 
 export function UIProvider({
@@ -86,6 +93,7 @@ export function UIProvider({
   haptics,
   initialScheme,
   webDocumentScroll = false,
+  screenBackdrop = null,
 }: UIProviderProps) {
   // Controls read the setting at event time (`hapticPress` / `hapticSelection`),
   // so an effect is early enough; no child renders differently because of it.
@@ -113,20 +121,22 @@ export function UIProvider({
 
   return (
     <WebDocumentScrollContext.Provider value={documentScroll}>
-      <InitialSchemeProvider scheme={initialScheme}>
-        {/* A React 19 style resource: hoisted into <head> on the server and
-            deduped by `href` on the client, so the first paint already
-            scrolls the document and hydration has nothing to compare. */}
-        {documentScroll ? (
-          <style href="mrmeg-expo-ui-document-scroll" precedence="mrmeg-expo-ui">
-            {getWebDocumentScrollCss()}
-          </style>
-        ) : null}
-        {content}
-        {notification ? <Notification /> : null}
-        {portalHost ? <PortalHost /> : null}
-        {statusBar ? <StatusBar /> : null}
-      </InitialSchemeProvider>
+      <ScreenBackdropContext.Provider value={screenBackdrop}>
+        <InitialSchemeProvider scheme={initialScheme}>
+          {/* A React 19 style resource: hoisted into <head> on the server and
+              deduped by `href` on the client, so the first paint already
+              scrolls the document and hydration has nothing to compare. */}
+          {documentScroll ? (
+            <style href="mrmeg-expo-ui-document-scroll" precedence="mrmeg-expo-ui">
+              {getWebDocumentScrollCss()}
+            </style>
+          ) : null}
+          {content}
+          {notification ? <Notification /> : null}
+          {portalHost ? <PortalHost /> : null}
+          {statusBar ? <StatusBar /> : null}
+        </InitialSchemeProvider>
+      </ScreenBackdropContext.Provider>
     </WebDocumentScrollContext.Provider>
   );
 }

@@ -1,0 +1,61 @@
+{
+  "name": "@mrmeg/email",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Branded, client-safe transactional and bulk email from one brand object: escaped blocks, a table layout that holds up in Gmail, Apple Mail and Outlook, plain-text parts, default templates for the mail every app sends, Cognito templates and SES v2 input. Pure functions over strings; sends nothing itself.",
+  "keywords": [
+    "email",
+    "transactional-email",
+    "html-email",
+    "templates",
+    "ses",
+    "cognito",
+    "dark-mode"
+  ],
+  "author": "Matt Megenhardt",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrmeg/expo-template.git",
+    "directory": "packages/email"
+  },
+  "bugs": {
+    "url": "https://github.com/mrmeg/expo-template/issues"
+  },
+  "homepage": "https://github.com/mrmeg/expo-template/tree/main/packages/email",
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "mrmeg-email": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "package.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LLM_USAGE.md",
+    "llms.txt",
+    "llms-full.md"
+  ],
+  "exports": {
+    ".": {
+      "@mrmeg/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.portable.json",
+    "test": "jest --config ../../jest.config.js packages/email/src --runInBand --watchman=false",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/fix-package-esm.mjs email && chmod +x dist/cli.js",
+    "publish:dry-run": "bun pm pack --dry-run"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

@@ -3,6 +3,59 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.0]
+
+No app code has to change to upgrade from 0.41.
+
+### Added
+
+- **Filter chips: `ToggleGroup variant="chip"`.** A row of separate chips that
+  wraps onto more lines, each with the look's control radius (the `button`
+  shape slot). `type="single"` is a radio group and `type="multiple"` a set of
+  toggles. `ToggleGroupItem` takes `count`, drawn after the label in tabular
+  figures.
+- **`Badge variant="tinted"` with `tone`** (`success`, `warning`, `info`,
+  `destructive`, `neutral`): a soft fill of the tone with text in the tone,
+  adjusted until it reads at 4.5:1 or better in every look, scheme and
+  contrast level, brand colors included when given as hex or `rgb()`. New
+  type: `BadgeTone`.
+- **`LookScope` and `useLookScope`** (`state`): render a subtree in one look,
+  `refinedLook` unless `look` is passed, whatever the app applied. Outside the
+  scope the app's look holds. Put a `ThemeColorScope` inside it for the
+  subtree's colors.
+- **`@mrmeg/expo-ui/jest-setup`**: list it in Jest's `setupFiles` to load the
+  kit under jest-expo. It stubs Reanimated (the stub the README used to give),
+  AsyncStorage and `react-native-keyboard-controller`. An app that copied the
+  stub into its own setup can replace it with the one line.
+- **`testID` and accessibility props on `Card`**, static and pressable, on its
+  root (`accessibilityLabel`, `accessibilityHint`, `accessibilityRole`,
+  `accessibilityState`, `aria-*`, `accessible`). A pressable card keeps the
+  `button` role unless given another and merges `disabled` into
+  `accessibilityState`. `SectionHeader`, `Badge` and `Avatar` take `testID`
+  too.
+- **`screenBackdrop` on `UIProvider` and `backdrop` on `Screen`**: render an
+  optional full-bleed backdrop (such as an `AmbientGlow` wrapper) behind every
+  `Screen` in the subtree without clipping it to `maxWidth` content columns on
+  web document scrolling; individual screens can override or pass `backdrop={null}`.
+
+### Changed
+
+- **`AmbientGlow` uses a larger, subtler ambient blur.** Widened all three
+  radial sources (`125%–145% × 76%–94%`, kept inside the box's bottom edge so
+  there is no seam), lowered peak alphas, and switched to a four-stop
+  Gaussian-like falloff tapering to `0` at `100%` so the backdrop washes softly
+  across the upper screen instead of drawing tight, focused orbs.
+
+### Fixed
+
+- **`expo-blur` and `expo-glass-effect` are optional in fact.**
+  `components/Glass` imported both at load on iOS and Android, so an app
+  without them could not import it. They now load when a `Glass` first draws,
+  and without them `Glass` draws its translucent `solid` fill.
+- **Importing `hooks` calls nothing in Reanimated.** `useCollapse` built its
+  easing curve at import; it builds it on first use, so a test with a
+  stricter Reanimated mock can import the kit.
+
 ## [0.41.0]
 
 ### Added

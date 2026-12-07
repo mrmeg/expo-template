@@ -167,6 +167,8 @@ export interface AvatarProps {
    */
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
+  /** Test ID on the avatar's root `View`. */
+  testID?: string;
 }
 
 /**
@@ -192,6 +194,7 @@ function Avatar({
   shape,
   accessibilityLabel,
   style: styleOverride,
+  testID,
 }: AvatarProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
@@ -219,6 +222,7 @@ function Avatar({
       shape={resolvedShape}
       ring={group?.ring ?? false}
       accessibilityLabel={label}
+      testID={testID}
       style={[styles.fallback, styleOverride]}
     >
       {showFallback ? (
@@ -260,6 +264,7 @@ function AvatarSurface({
   shape,
   ring,
   accessibilityLabel,
+  testID,
   style,
   children,
 }: {
@@ -267,6 +272,7 @@ function AvatarSurface({
   shape: AvatarShape;
   ring: boolean;
   accessibilityLabel?: string;
+  testID?: string;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
@@ -282,6 +288,7 @@ function AvatarSurface({
       // RN's role name is "image"; RNW maps it to aria-role "img" on the web.
       accessibilityRole={accessibilityLabel ? "image" : undefined}
       accessibilityLabel={accessibilityLabel}
+      testID={testID}
       style={[
         geometry.base,
         // Token sizes hit a pre-registered rule; a custom pixel size falls back

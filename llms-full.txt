@@ -29,10 +29,11 @@ Sections, in order:
 7. @mrmeg/expo-purchases Usage — import paths, RevenueCat client and provider setup, entitlement resolution, gating, pure webhook and ledger helpers, identifier contract
 8. @mrmeg/expo-analytics Usage — import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API
 9. @mrmeg/ops Usage — import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs
-10. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
-11. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out
-12. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
-13. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
+10. @mrmeg/email Usage — imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms
+11. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
+12. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out
+13. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
+14. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
 
 ---
 
@@ -58,6 +59,7 @@ Source of truth before editing another project:
 | Media package setup, processing, server handlers | `packages/media/README.md` |
 | Purchases package: RevenueCat client, entitlement store, gating, webhook helpers | `packages/purchases/README.md` |
 | Analytics package: trackers, ingest server, Postgres tables, metrics, dashboard | `packages/analytics/README.md` |
+| Email package: brand, blocks, default templates, Cognito templates, SES input | `packages/email/README.md` |
 | Server output, API routes, data loaders, middleware | `docs/server-guide.md` |
 | Bundle budget and analysis workflow | `docs/bundle-analysis.md` |
 | Sentry runtime and native upload setup | `docs/error-tracking.md` |
@@ -93,12 +95,17 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   each, and the transactional runtime that serves them to every caller (app,
   web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
   an outbox. Not used by the template app yet.
+- `@mrmeg/email` from `packages/email`: branded HTML and plain-text email from
+  one brand object (blocks, thirteen default templates, Cognito templates, SES
+  v2 input); sends nothing. The template uses it for its Cognito emails
+  (`bun run auth:emails`), with the brand in `server/email/brand.ts`.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
 `packages/media`; reusable purchases and entitlement code in `packages/purchases`;
 reusable analytics tracking, tables and metrics in `packages/analytics`;
-reusable operation definitions and their runtime in `packages/ops`.
+reusable operation definitions and their runtime in `packages/ops`; reusable
+email rendering in `packages/email`.
 
 ## LLM Use Rules
 
@@ -539,7 +546,8 @@ dot — the same dot that precedes `@mrmeg/expo-ui` in the web
 rail. It reads at 29 px (one ring, one dot) and needs no text.
 
 Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
-`app.config.ts` uses with `rsvg-convert` (`brew install librsvg`), byte-stable:
+`app.config.ts` uses, and the email logos, with `rsvg-convert`
+(`brew install librsvg`), byte-stable:
 
 | Master | Raster | Slot |
 |---|---|---|
@@ -550,6 +558,7 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `adaptive-monochrome.svg` | `adaptive-icon-monochrome.png` | Android themed icon |
 | `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#09090B` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`; dark is one step off the dark `background`) |
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
+| `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
 The showcase's sample avatar and the auth screen's logo `require` `icon.png`,
 so they follow the mark automatically. `__tests__/brandAssets.test.ts` pins the
@@ -590,6 +599,14 @@ live under it, linked from a Tools group on `/looks`: the Themed Showcase
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
 6. Wordmark: `client/features/navigation/WebNavShell.tsx` (`Wordmark`).
+7. Email: the brand in `server/email/brand.ts` reads `.env`, so set
+   `EXPO_PUBLIC_APP_URL` (the public https origin that serves
+   `public/email/logo.png`), `SES_FROM_EMAIL`, `SUPPORT_EMAIL`,
+   `EMAIL_REPLY_TO`, `EMAIL_LEGAL_NAME` and `EMAIL_POSTAL_ADDRESS`. The email
+   logo comes from the mark: `bun run brand:assets` writes it with the other
+   rasters. Check every template with `bun run email:preview`, then store the
+   Cognito emails with `bun run auth:emails`. The colours follow the kit's
+   defaults; pass `colors` in `server/email/brand.ts` when the palette changes.
 
 ---
 
@@ -629,7 +646,7 @@ Self-contained: use this in any Expo app to reach the [mrmeg/expo-template](http
 | react / react-dom | 19.3.0 |
 | react-native | 0.88.0-rc.4 |
 | react-native-web | ^0.21.4 |
-| @mrmeg/expo-ui | ^0.41.0 |
+| @mrmeg/expo-ui | ^0.42.0 |
 | @mrmeg/expo-media (if using media) | ^0.7.0 |
 | zustand | ^5.0.15 |
 | @tanstack/react-query | ^5.104.2 |
@@ -1243,7 +1260,7 @@ configureExpoUiI18n((key, options) => i18n.t(key, options));
 - Button visible heights: `sm` 28, `md` 32, `lg` 40. `TextInput`/`Select`: 32/36/40. `Toggle` sizes are `sm`/`default`/`lg` (32/36/40). `Tabs`: `sm`/`md` (32/36). `SegmentedControl` `md` ≈32 (iOS, web) / 40 (Android) / `lg` 44.
 - Web SSR paints the visitor's scheme: wrap the root layout in `<InitialSchemeProvider scheme>` (`@mrmeg/expo-ui/state`) with the `"light"`/`"dark"` value read from a cookie on both server and client (template: `shared/ssrColorScheme.ts`, written by `+html.tsx` and `client/features/app/colorSchemeCookie.ts`); `useTheme()` uses it until `hasLoadedTheme`. Never read `localStorage` for the first render.
 - Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes).
-- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest needs the README "Motion" stub.
+- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]`.
 - Haptics are one setting: `<UIProvider haptics="off" | "selection" | "all">` (default `"selection"`: Switch/Checkbox/Toggle/ToggleGroup/SegmentedControl/ThemeSelector tap on change; `"all"` adds a light tap on press for Button, pressable Card and Item). Do not call `expo-haptics` per control; force one Button with `haptic`. Pressed/disabled looks come from `interaction.pressedOpacity` / `interaction.disabledOpacity` in `@mrmeg/expo-ui/constants`.
 - Keep app monitoring, auth, API, and domain behavior outside this package.
 
@@ -1322,12 +1339,12 @@ Appearance or `matchMedia` listeners. `THEME_STORAGE_KEY` (from
 `useTheme()` resolves colors in three layers, last wins: package defaults →
 global brand (`useThemeStore.getState().setColors(overrides)`) → scoped override
 (`ThemeColorScope`). Each override is `{ light?, dark? }` of
-`Partial<ThemeColors>`; only the keys you pass are replaced. Call `setColors`
-once to forward the app's brand palette globally. Wrap a subtree in
-`<ThemeColorScope colors={{ light, dark }}>` for transient per-subtree theming
-(user-created palettes, previews, embeds) that must not leak globally — it is
-React context, scoped keys win over the global brand inside it, and nested
-scopes merge (inner wins, outer fills in). With no override at either layer,
+`Partial<ThemeColors>`; only the keys you pass are replaced. Wrap a subtree in
+`<ThemeColorScope colors={{ light, dark }}>` for colors that must not leak
+(previews, embeds): React context, its keys beat the global
+brand, nested scopes merge (inner wins). `<LookScope look?>` (`state`) renders
+its subtree in one look (default `refinedLook`) whatever the app applied; a
+`ThemeColorScope` inside it colors that subtree. With no override at either layer,
 `useTheme()` returns the base theme by reference.
 
 Fonts and shape have matching global injection points. `setFonts({ families: {
@@ -1684,6 +1701,7 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
 - Instead of: Circles with a nested `Image` plus initials `Text`
 
 - `Avatar` with both `source` and `name` whenever both exist: `name` supplies the initials shown when the image is absent, still loading, or failed, plus the default accessibility label. Inside `AvatarGroup`, set `size`/`shape` on the group — children inherit them and gain the ring; the group's count is a hidden summary node, so each member stays individually announceable and the group needs no `accessible` wrapper.
+- `testID` lands on the avatar's root.
 
 ---
 
@@ -1697,6 +1715,14 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
 - Instead of: Custom pill `View` + `Text`
 
 Prefer over custom pill views.
+
+- `variant="tinted"` with a `tone` (`success`, `warning`, `info`, `destructive`, `neutral`, the default) is a soft fill of the tone over the background with text in the tone, darkened or lightened until it reads at 4.5:1 or better on that fill, in every look, scheme and contrast level (brand colors from `setColors` included, given as hex or `rgb()`; another format falls back to the `secondary` colors). Use it for status that sits in content, such as an order's state in a row; the solid variants stay for the loud cases.
+- `testID` lands on the badge's root.
+
+```tsx
+<Badge variant="tinted" tone="success">Paid</Badge>
+<Badge variant="tinted" tone="warning">Due soon</Badge>
+```
 
 ---
 
@@ -1775,6 +1801,8 @@ show through.
 - Instead of: Hand-rolled bordered tiles; never a box around a section, form, or row group
 
 Not a layout box: never around a section, form, or row group; never nested. Parts pad `spacing.cardPadding`.
+
+`testID` and the accessibility props (`accessibilityLabel`, `accessibilityHint`, `accessibilityRole`, `accessibilityState`, `aria-*`, `accessible`) land on the card's root, so a test or screen reader finds the card without a wrapping `View`. With `onPress` the role defaults to `button` and `disabled` is merged into `accessibilityState`.
 
 ---
 
@@ -2006,8 +2034,8 @@ Use for route or feature boundaries.
 - Use for: Chrome floating over content: back button, chip, buy bar
 - Instead of: Panels around content
 
-`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow` (`components/Glass`, needs `expo-blur` and `expo-glass-effect` on
-native): a translucent material for what floats over the page. Content stays
+`Glass`, `GlassScene`, `GlassBackdrop` and `AmbientGlow` (`components/Glass`; blurs on native with
+the optional peers `expo-blur` and `expo-glass-effect`): a translucent material for what floats over the page. Content stays
 flat on the ground; only floating chrome is glass.
 
 ```tsx
@@ -2016,7 +2044,7 @@ import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/co
 <GlassScene style={{ flex: 1 }}>
   <GlassBackdrop style={{ flex: 1 }}>
     <ScrollView>
-      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 480 }} />
+      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 760 }} />
       {/* photos, titles, rows */}
     </ScrollView>
   </GlassBackdrop>
@@ -2040,8 +2068,10 @@ import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/co
   own backdrop (a chip on a photo in the scroll) draws solid there.
 - **No blur, still glass.** Android 11 and older, Reduce Transparency (iOS
   setting, web `prefers-reduced-transparency`) and `blur={false}` draw the tint
-  at the `solid` alpha with the same edge and shadow. Design for this first:
-  text on glass must read on the solid fill too.
+  at the `solid` alpha with the same edge and shadow, and so does an app
+  without `expo-blur`: the peers load only when a `Glass` draws, so every
+  import works without them. Design for this first: text on glass must read
+  on the solid fill too.
 - **`variant="control"`** is Liquid Glass on iOS 26 (`expo-glass-effect`,
   `interactive` reacts to touch), with the app's scheme passed in. Elsewhere it
   is the regular material.
@@ -2734,6 +2764,8 @@ The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizont
 
 `scrollComponent` swaps the `ScrollView` for another scroller with the same props (`KeyboardAwareScrollView`, `Animated.ScrollView`). Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse; `scrollProps` and `scrollComponent` then apply on native only. Inside `WebDocumentScrollOff` (every kit overlay's content) it stays a `ScrollView` ([README](../../README.md#web-document-scrolling)).
 
+`backdrop` renders an optional full-bleed layer behind the screen's content (inheriting `<UIProvider screenBackdrop={...}>` when omitted; pass `backdrop={null}` to opt out). Under web document scrolling, the backdrop sits in the outer frame so `maxWidth` content columns never clip it.
+
 ---
 
 <!-- Source: packages/ui/docs/components/SectionHeader.md -->
@@ -2745,7 +2777,7 @@ The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizont
 - Use for: Eyebrow / title / description section intro
 - Instead of: Stacked ad hoc heading text
 
-Prefer over stacked ad hoc heading text. The eyebrow follows the `eyebrow` treatment: sentence case by default, uppercase with the `eyebrow: "uppercase"` treatment (`useThemeStore.getState().setTreatments`).
+Prefer over stacked ad hoc heading text. The eyebrow follows the `eyebrow` treatment: sentence case by default, uppercase with the `eyebrow: "uppercase"` treatment (`useThemeStore.getState().setTreatments`). `testID` lands on the root.
 
 ---
 
@@ -3000,6 +3032,17 @@ Sizes are `sm`/`default`/`lg`. Use `Button` for commands, `Switch` for settings.
 - Instead of: Custom segmented controls
 
 Use for segmented controls, formatting, and filter chips.
+
+- `variant="chip"` is a row of separate chips that wraps onto more lines, `spacing.sm` apart, each with the look's control radius (the `button` shape slot, so a pill under `setShape({ button: { borderRadius: 9999 } })`). Selected chips fill with `primary`.
+- `type="single"` gives radio semantics (`radiogroup` / `radio`); `type="multiple"` gives toggles (checkboxes on native). Pass `value` / `onValueChange` as for any group.
+- `ToggleGroupItem` takes `count`, a number drawn after the label in tabular figures and in the label's color. Give the label as `StyledText` (an item cannot take a bare string), so it takes the selected ink too.
+
+```tsx
+<ToggleGroup type="multiple" variant="chip" value={filters} onValueChange={setFilters}>
+  <ToggleGroupItem value="ready" count={3}><StyledText>Ready</StyledText></ToggleGroupItem>
+  <ToggleGroupItem value="waiting" count={12}><StyledText>Waiting</StyledText></ToggleGroupItem>
+</ToggleGroup>
+```
 
 ---
 
@@ -3745,6 +3788,73 @@ the package ships no database driver.
 - **A released definition only changes by addition:** a new optional input
   field, output field, error code or surface. Anything else is a new operation
   name (`events.updateV2`); `ops-snapshot check` fails otherwise.
+
+---
+
+<!-- Source: packages/email/LLM_USAGE.md -->
+<!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/email/LLM_USAGE.md -->
+
+# LLM Usage: @mrmeg/email
+
+## Imports
+
+Everything is on the root entry, `@mrmeg/email`:
+
+| Group | Names |
+|---|---|
+| Brand | `defineEmailBrand`, `DEFAULT_EMAIL_COLORS`, `contrastRatio`, `CALLOUT_TONES`; types `EmailBrand`, `EmailBrandInput`, `EmailColors` |
+| Blocks | `heading`, `paragraph`, `list`, `divider`, `finePrint`, `callout`, `button`, `code`, `details`, `quote`, `image`, `signature`, `trustedHtml`; inline `bold`, `link` |
+| Render | `renderEmail`, `footerCopy`, `MAX_SUBJECT_LENGTH`, `MAX_HTML_BYTES`; types `RenderEmailInput`, `RenderedEmail`, `EmailUnsubscribe` |
+| Templates | `verificationCode`, `magicLink`, `passwordReset`, `invite`, `welcome`, `receipt`, `subscriptionNotice`, `accountDeletion`, `notification`, `contactFormRelay`, `contactFormReceipt`, `opsAlert`, `letter`; each with `*Copy` (its words) and `*Sample` (preview data) |
+| Cognito | `cognitoTemplates`, `assertCognitoTemplates`, `COGNITO_CODE_PLACEHOLDER` (`{####}`), `COGNITO_USERNAME_PLACEHOLDER` (`{username}`) |
+| Sending | `toSesV2Input` |
+| Sample | `sampleBrand` (Acme) |
+| Bin | `mrmeg-email preview\|cognito [--brand <module>] --out <dir>` |
+
+No dependencies, no peers. The root entry uses no Node built-in, no DOM and no
+React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
+
+## Setup
+
+1. One module defines the brand, and every email imports it:
+   `export const emailBrand = defineEmailBrand({ name, url, logo?, from, replyTo?, support?, legalName?, address? })`.
+   `url` is the public https origin; the logo is an https PNG served at twice
+   its display size.
+2. Render: a default template (`receipt(emailBrand, data)`) or
+   `renderEmail({ brand, mode, kind, subject, preheader, blocks, footerNote? })`.
+3. Send what comes back: `toSesV2Input(email, { to })` for SES v2
+   (`new SendEmailCommand(input)`, or the JSON body of a signed `fetch`); other
+   transports take `subject`, `html`, `text`, `from`, `replyTo`, `headers`.
+4. Look at `mrmeg-email preview --brand <module> --out <dir>` at phone and
+   desktop width, light and dark, before shipping a brand change.
+
+## Rules
+
+- Never hand-write email HTML or build it with template strings: use the
+  blocks, so every string is escaped once and the layout holds in Outlook and
+  Gmail. `trustedHtml(html, text)` is the one escape hatch; keep it rare.
+- Never build a link from a URL that can fall back to `localhost`: links,
+  buttons and images must be absolute `https` on a public host or the render
+  throws. `allowInsecureUrls: true` is for local development only.
+- Bulk mail (`kind: "bulk"`, a newsletter or digest) needs
+  `unsubscribe: { url }` (a POST-able one-click endpoint) and `brand.address`;
+  the render throws without them and adds the List-Unsubscribe headers with them.
+- One action per email: at most one `button`. Say what happens if the reader
+  does nothing. Sentence case, no exclamation marks, no "click here", no
+  "Success"/"Error" as a message. Subjects name the product and the thing.
+- A code email (`verificationCode`, Cognito) keeps the code the only run of
+  digits and "verification code is" right before it: no "expires in 10
+  minutes", no numbers in the copy.
+- Change words with `options.copy` (per field, `{placeholders}` filled) and
+  translate with `copy`, `footerCopy` and `lang`; an unknown field or an
+  unfilled `{placeholder}` throws.
+- Contact forms: relay the visitor's message to the owner with
+  `contactFormRelay` (Reply-To is the visitor) and acknowledge with
+  `contactFormReceipt`, which takes no data. Never mail a visitor a copy of
+  what they typed: that makes the form an open relay.
+- Amounts and dates are preformatted strings in the reader's locale.
+- The package sends nothing and keeps no log: retries, suppression and storage
+  belong to the app's transport.
 
 ---
 

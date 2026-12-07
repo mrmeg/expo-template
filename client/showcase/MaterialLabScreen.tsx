@@ -33,7 +33,7 @@ const DOT_SIZE = 8;
 const SWATCH_SIZE = 32;
 const SWATCH_RING = 2;
 const PHOTO_HEIGHT = 240;
-const GLOW_HEIGHT = 520;
+const GLOW_HEIGHT = 860;
 
 const MATERIALS: { value: GlassMaterial; label: string }[] = [
   { value: "thin", label: "Thin" },
@@ -222,10 +222,10 @@ function EventCard({
   const styles = createStyles(theme);
   return (
     <View style={styles.event}>
-      <View style={[styles.photo, { boxShadow: `0px 18px 40px -18px ${sky.color}` } as ViewStyle]}>
+      <View style={[styles.photo, { boxShadow: `0px 14px 130px -22px ${withAlpha(sky.color, 0.16)}` } as ViewStyle]}>
         <Image source={event.photo} alt="" fill fit="cover" />
         <Glass material={material === "regular" ? "thin" : material} blur={blur} style={styles.chip}>
-          <View style={[styles.dot, { backgroundColor: sky.color, boxShadow: `0px 0px 10px ${sky.color}` } as ViewStyle]} />
+          <View style={[styles.dot, { backgroundColor: sky.color, boxShadow: `0px 0px 8px ${withAlpha(sky.color, 0.55)}` } as ViewStyle]} />
           <StyledText size="sm" fontWeight="semibold">{`Until ${sky.time}`}</StyledText>
         </Glass>
       </View>

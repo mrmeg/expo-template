@@ -99,6 +99,26 @@ describe("Screen with web document scrolling", () => {
     expect(seen).toBe(false);
     expect(JSON.stringify(toJSON() ?? null)).not.toContain("mrmeg-expo-ui-document-scroll");
   });
+
+  it("places UIProvider screenBackdrop inside the outer full-bleed frame, outside maxWidth content", async () => {
+    await render(
+      <UIProvider webDocumentScroll screenBackdrop={<Text testID="backdrop">glow</Text>}>
+        <Screen
+          edges={[]}
+          scroll
+          testID="s"
+          contentContainerStyle={{ maxWidth: 640, alignSelf: "center" }}
+        >
+          <Text>body</Text>
+        </Screen>
+      </UIProvider>,
+    );
+    const root = screen.getByTestId("s");
+    const backdrop = screen.getByTestId("backdrop");
+    const content = screen.getByText("body").parent;
+    expect(backdrop.parent).toBe(root);
+    expect(backdrop.parent).not.toBe(content);
+  });
 });
 
 describe("the document-scroll stylesheet", () => {

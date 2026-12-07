@@ -119,6 +119,21 @@ describe("ToggleGroup on web", () => {
     });
   });
 
+  it("lets the chip row take its width so the chips wrap, keeping the radio roles", async () => {
+    await render(
+      <ToggleGroup type="single" variant="chip" value="ready" onValueChange={() => {}}>
+        <ToggleGroupItem value="waiting" count={3}><Text>Waiting for pickup</Text></ToggleGroupItem>
+        <ToggleGroupItem value="ready" count={12}><Text>Ready</Text></ToggleGroupItem>
+      </ToggleGroup>,
+    );
+
+    const rootStyle = StyleSheet.flatten(mockRootProps[0]?.style as never) as Record<string, unknown>;
+    expect(rootStyle).toMatchObject({ flexDirection: "row", flexWrap: "wrap" });
+    expect(rootStyle.width).toBeUndefined();
+    expect(mockRootProps[0]?.role).toBe("radiogroup");
+    for (const props of mockItemProps) expect(props.role).toBe("radio");
+  });
+
   describe("transition (web)", () => {
     afterEach(() => {
       mockReduceMotion = false;

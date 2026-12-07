@@ -60,6 +60,7 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { logDev } from "@/client/lib/devtools";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Seo } from "@/client/components/Seo";
+import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
 
 /** Thumbnails are not a filter: they show on their videos' tiles. */
@@ -601,6 +602,7 @@ function useMediaScreenContent() {
 
   return (
     <View style={styles.container}>
+      <ScreenGlow />
       <Seo title="Media - Expo Template" description="Upload, compress, and manage photos and videos with cloud storage." />
       <View style={styles.column}>
         {/* Filter Tabs */}

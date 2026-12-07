@@ -13,7 +13,7 @@
  * whether platform-split modules exist, which is config-keyed below.
  *
  * Usage:
- *   node scripts/fix-package-esm.mjs <analytics|media|ops|purchases|ui> [--dist <dir>]
+ *   node scripts/fix-package-esm.mjs <analytics|email|media|ops|purchases|ui> [--dist <dir>]
  *
  * `--dist` rewrites a build emitted somewhere other than the package's `dist`
  * (the NodeNext consumer test builds into a temporary directory).
@@ -39,6 +39,8 @@ const PACKAGES = {
   analytics: { dist: "packages/analytics/dist", platformSuffixes: [] },
   // No platform-split modules: every entry is plain ESM.
   ops: { dist: "packages/ops/dist", platformSuffixes: [] },
+  // Pure functions over strings: no platform-split modules.
+  email: { dist: "packages/email/dist", platformSuffixes: [] },
 };
 
 const packageNames = Object.keys(PACKAGES).sort();
@@ -49,7 +51,7 @@ const target = PACKAGES[packageName];
 
 function usageError(message) {
   console.error(message);
-  console.error("Usage: node scripts/fix-package-esm.mjs <analytics|media|ops|purchases|ui> [--dist <dir>]");
+  console.error("Usage: node scripts/fix-package-esm.mjs <analytics|email|media|ops|purchases|ui> [--dist <dir>]");
   process.exit(1);
 }
 

@@ -25,7 +25,7 @@ import { useTheme } from "../hooks/useTheme";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useFontStyle } from "../hooks/useFontStyle";
 import { useScalePress } from "../hooks/useScalePress";
-import { useThemeStore } from "../state/themeStore";
+import { useShape } from "../hooks/useShape";
 import { createThemedStyles } from "../lib/themedStyles";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import { composeRefs } from "../lib/composeRefs";
@@ -261,7 +261,7 @@ function ButtonRoot(props: ButtonProps) {
   const shadowStyle = getShadowStyle("subtle");
   const sizeConfig = SIZE_CONFIGS[size];
   // Host-app shape overrides (radius, default-preset shadow) — see `setShape`.
-  const buttonShape = useThemeStore((s) => s.shapeOverrides.button);
+  const buttonShape = useShape("button");
   // Filled (`default`) buttons float by default; ghost/outline/link stay flat
   // (transparent background reads oddly with a shadow), and destructive/secondary
   // keep the old opt-in behavior. Precedence: the per-instance `withShadow`
