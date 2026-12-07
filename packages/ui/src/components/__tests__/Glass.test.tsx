@@ -92,7 +92,7 @@ describe("AmbientGlow", () => {
       for (const stop of layer.colorStops) expect(stop.color).not.toBeNull();
     }
     expect(bg).toContain("135% 94% at 18% 4%");
-    expect(bg).toContain("0.28) 0%");
+    expect(bg).toContain("0.1) 0%");
     expect(bg).toContain("0) 100%");
     // Every source must reach 0 before the bottom of the box so callers without a veil see no seam.
     const matches = [...bg.matchAll(/radial-gradient\(\d+% (\d+)% at \d+% (\d+)%/g)];
@@ -109,7 +109,7 @@ describe("AmbientGlow", () => {
       </View>,
     );
     const bg = getGlowBg();
-    expect(bg).toContain("rgba(15, 118, 110, 0.14) 0%");
+    expect(bg).toContain("rgba(15, 118, 110, 0.05) 0%");
     expect(bg).toContain("rgba(15, 118, 110, 0) 100%");
   });
 });

@@ -218,9 +218,9 @@ export type AmbientGlowProps = {
  * bottom edge with no visible seam.
  */
 const GLOW_SOURCES = [
-  { at: "18% 4%", size: "135% 94%", light: 0.28, dark: 0.2 },
-  { at: "86% 6%", size: "125% 90%", light: 0.2, dark: 0.15 },
-  { at: "52% 22%", size: "145% 76%", light: 0.13, dark: 0.12 },
+  { at: "18% 4%", size: "135% 94%", light: 0.1, dark: 0.075 },
+  { at: "86% 6%", size: "125% 90%", light: 0.07, dark: 0.055 },
+  { at: "52% 22%", size: "145% 76%", light: 0.045, dark: 0.04 },
 ] as const;
 
 /** Multi-stop Gaussian-like falloff so each glow tapers imperceptibly to 0 at its edge. */

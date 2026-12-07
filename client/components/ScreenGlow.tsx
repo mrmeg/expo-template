@@ -52,7 +52,7 @@ export function ScreenGlow() {
       ]}
       aria-hidden
     >
-      <AmbientGlow colors={[theme.colors.accent, ...COMPANIONS[scheme]]} intensity={0.75} style={StyleSheet.absoluteFill} />
+      <AmbientGlow colors={[theme.colors.accent, ...COMPANIONS[scheme]]} style={StyleSheet.absoluteFill} />
       {underHeader ? null : <View style={[styles.fadeIn, fadeIn]} />}
       <View style={[styles.fadeOut, fadeOut]} />
     </View>
