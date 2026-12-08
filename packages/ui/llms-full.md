@@ -1596,6 +1596,8 @@ The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizont
 
 `backdrop` renders an optional full-bleed layer behind the screen's content (inheriting `<UIProvider screenBackdrop={...}>` when omitted; pass `backdrop={null}` to opt out). Under web document scrolling, the backdrop sits in the outer frame so `maxWidth` content columns never clip it.
 
+`ScreenChromeContext` (`useScreenChrome`, `useScreenScrollHandler` in `@mrmeg/expo-ui/state`) lets a navigator with an overlaying transparent/auto-hiding header supply `headerInset` and an `onScroll` listener. `Screen` adds `headerInset` to top padding automatically when `"top"` is not in `edges` (pass `headerInset="none"` when an inner `FlatList` pads itself instead) and forwards vertical scroll metrics from `Screen scroll`.
+
 ---
 
 <!-- Source: docs/components/SectionHeader.md -->

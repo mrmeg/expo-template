@@ -55,7 +55,7 @@ import {
   MEDIA_APP_SETTINGS,
   resolveMediaUploadPolicy,
 } from "@/client/features/media/mediaSettings";
-import { notify } from "@mrmeg/expo-ui/state";
+import { notify, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { logDev } from "@/client/lib/devtools";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -174,6 +174,8 @@ export default function MediaScreen() {
 function useMediaScreenContent() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  const { headerInset } = useScreenChrome();
+  const handleGridScroll = useScreenScrollHandler();
   const [filter, setFilter] = useState<FilterType>("all");
   // What the viewer was opened with: the items as they were at that moment, and the one tapped. Frozen for the
   // whole visit: every refetch re-signs the URLs, and a `Video` handed a new source restarts what it is playing.
@@ -600,105 +602,131 @@ function useMediaScreenContent() {
     ]
   );
 
+  const controlsBlock = (
+    <>
+      {/* Filter Tabs */}
+      <View style={styles.filterRow}>
+        {MEDIA_FILTERS.map((f) => (
+          <Pressable
+            key={f.key}
+            style={[
+              styles.filterTab,
+              filter === f.key && styles.filterTabActive,
+            ]}
+            onPress={() => {
+              setFilter(f.key);
+              clearSelection();
+            }}
+          >
+            <SansSerifText
+              size="sm"
+              style={[
+                styles.filterText,
+                filter === f.key && styles.filterTextActive,
+              ]}
+            >
+              {f.label}
+            </SansSerifText>
+          </Pressable>
+        ))}
+      </View>
+
+      {/* Summary + actions: a flat row on the gutter, no panel around it */}
+      <View style={styles.summaryRow}>
+        <View style={styles.stat}>
+          <SansSerifBoldText size="lg" style={styles.statValue}>
+            {data?.totalCount ?? 0}
+          </SansSerifBoldText>
+          <SansSerifText size="sm" style={styles.statLabel}>Files</SansSerifText>
+        </View>
+        <View style={styles.stat}>
+          <SansSerifBoldText size="lg" style={styles.statValue}>
+            {formatBytes(mediaItems.reduce((sum, i) => sum + i.size, 0))}
+          </SansSerifBoldText>
+          <SansSerifText size="sm" style={styles.statLabel}>Total Size</SansSerifText>
+        </View>
+        <View style={styles.summaryActions}>
+          <IconButton
+            icon="refresh-cw"
+            accessibilityLabel="Refresh media"
+            preset="ghost"
+            size="sm"
+            onPress={() => refetch()}
+          />
+          <IconButton
+            icon="upload"
+            accessibilityLabel="Upload media"
+            preset="default"
+            size="sm"
+            onPress={handleUpload}
+            disabled={uploadDisabled}
+          />
+        </View>
+      </View>
+
+      {/* Videos without a thumbnail: one flat action on the gutter. */}
+      {backfill.running || backfillInputs.length > 0 ? (
+        <View style={styles.backfillRow}>
+          <Button
+            preset="outline"
+            size="sm"
+            testID="media-backfill-thumbnails"
+            text={
+              backfill.running
+                ? `Creating thumbnails ${backfill.progress.done + backfill.progress.failed}/${backfill.progress.total}`
+                : backfillInputs.length === 1
+                  ? "Create 1 missing thumbnail"
+                  : `Create ${backfillInputs.length} missing thumbnails`
+            }
+            loading={backfill.running}
+            disabled={backfill.running}
+            onPress={() => backfill.run(backfillInputs)}
+          />
+        </View>
+      ) : null}
+
+      {/* Files being processed and uploaded, and any that failed. `Item`
+          rows carry the 16 pt inset themselves. */}
+      <UploadQueue
+        title="Uploads"
+        entries={queue.items}
+        onRetry={queue.retry}
+        onRemove={queue.remove}
+        kindIcons={QUEUE_KIND_ICONS}
+        maxVisible={MAX_VISIBLE_UPLOADS}
+        style={styles.uploadQueue}
+        testID="media-upload-queue"
+      />
+    </>
+  );
+
+  const showGrid = !mediaDisabled && !mediaAccessError && !fetchError && !isLoading && mediaItems.length > 0;
+  const gridHeader = showGrid ? (
+    <View style={styles.gridHeaderBleed}>
+      {controlsBlock}
+      <MediaSelectionBar
+        selectedCount={selection.count}
+        totalCount={visibleKeys.length}
+        onToggleAll={selection.toggleAll}
+        onClear={clearSelection}
+        onDelete={handleDeleteSelected}
+        busy={isDeleteBusy}
+        deleting={isDeletingBatch}
+        deleteIcon="trash"
+        totalSummary={(count) => `${count} visible`}
+      />
+    </View>
+  ) : null;
+
   return (
     <View style={styles.container}>
       <ScreenGlow />
       <Seo title="Media - Expo Template" description="Upload, compress, and manage photos and videos with cloud storage." />
-      <View style={styles.column}>
-        {/* Filter Tabs */}
-        <View style={styles.filterRow}>
-          {MEDIA_FILTERS.map((f) => (
-            <Pressable
-              key={f.key}
-              style={[
-                styles.filterTab,
-                filter === f.key && styles.filterTabActive,
-              ]}
-              onPress={() => {
-                setFilter(f.key);
-                clearSelection();
-              }}
-            >
-              <SansSerifText
-                size="sm"
-                style={[
-                  styles.filterText,
-                  filter === f.key && styles.filterTextActive,
-                ]}
-              >
-                {f.label}
-              </SansSerifText>
-            </Pressable>
-          ))}
+      {!showGrid ? (
+        <View style={[styles.column, headerInset > 0 ? { paddingTop: headerInset } : null]}>
+          {controlsBlock}
         </View>
-
-        {/* Summary + actions: a flat row on the gutter, no panel around it */}
-        <View style={styles.summaryRow}>
-          <View style={styles.stat}>
-            <SansSerifBoldText size="lg" style={styles.statValue}>
-              {data?.totalCount ?? 0}
-            </SansSerifBoldText>
-            <SansSerifText size="sm" style={styles.statLabel}>Files</SansSerifText>
-          </View>
-          <View style={styles.stat}>
-            <SansSerifBoldText size="lg" style={styles.statValue}>
-              {formatBytes(mediaItems.reduce((sum, i) => sum + i.size, 0))}
-            </SansSerifBoldText>
-            <SansSerifText size="sm" style={styles.statLabel}>Total Size</SansSerifText>
-          </View>
-          <View style={styles.summaryActions}>
-            <IconButton
-              icon="refresh-cw"
-              accessibilityLabel="Refresh media"
-              preset="ghost"
-              size="sm"
-              onPress={() => refetch()}
-            />
-            <IconButton
-              icon="upload"
-              accessibilityLabel="Upload media"
-              preset="default"
-              size="sm"
-              onPress={handleUpload}
-              disabled={uploadDisabled}
-            />
-          </View>
-        </View>
-
-        {/* Videos without a thumbnail: one flat action on the gutter. */}
-        {backfill.running || backfillInputs.length > 0 ? (
-          <View style={styles.backfillRow}>
-            <Button
-              preset="outline"
-              size="sm"
-              testID="media-backfill-thumbnails"
-              text={
-                backfill.running
-                  ? `Creating thumbnails ${backfill.progress.done + backfill.progress.failed}/${backfill.progress.total}`
-                  : backfillInputs.length === 1
-                    ? "Create 1 missing thumbnail"
-                    : `Create ${backfillInputs.length} missing thumbnails`
-              }
-              loading={backfill.running}
-              disabled={backfill.running}
-              onPress={() => backfill.run(backfillInputs)}
-            />
-          </View>
-        ) : null}
-
-        {/* Files being processed and uploaded, and any that failed. `Item`
-            rows carry the 16 pt inset themselves. */}
-        <UploadQueue
-          title="Uploads"
-          entries={queue.items}
-          onRetry={queue.retry}
-          onRemove={queue.remove}
-          kindIcons={QUEUE_KIND_ICONS}
-          maxVisible={MAX_VISIBLE_UPLOADS}
-          style={styles.uploadQueue}
-          testID="media-upload-queue"
-        />
-      </View>
+      ) : null}
 
       {/* File List */}
       {mediaDisabled ? (
@@ -765,31 +793,19 @@ function useMediaScreenContent() {
           </SansSerifText>
         </View>
       ) : (
-        <>
-          <View style={styles.column}>
-            <MediaSelectionBar
-              selectedCount={selection.count}
-              totalCount={visibleKeys.length}
-              onToggleAll={selection.toggleAll}
-              onClear={clearSelection}
-              onDelete={handleDeleteSelected}
-              busy={isDeleteBusy}
-              deleting={isDeletingBatch}
-              deleteIcon="trash"
-              totalSummary={(count) => `${count} visible`}
-            />
-          </View>
-
-          <MediaGrid
-            data={mediaItems}
-            keyExtractor={(item) => item.key}
-            renderTile={renderMediaItem}
-            maxWidth={MAX_CONTENT_WIDTH}
-            refreshControl={refreshControl}
-            extraData={selectedKeys}
-            style={styles.list}
-          />
-        </>
+        <MediaGrid
+          data={mediaItems}
+          keyExtractor={(item) => item.key}
+          renderTile={renderMediaItem}
+          maxWidth={MAX_CONTENT_WIDTH}
+          ListHeaderComponent={gridHeader ?? undefined}
+          refreshControl={refreshControl}
+          extraData={selectedKeys}
+          onScroll={handleGridScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={headerInset > 0 ? { paddingTop: headerInset } : undefined}
+          style={styles.list}
+        />
       )}
 
       {/* One viewer over every image and video in the list. */}
@@ -847,6 +863,9 @@ const createStyles = (theme: Theme) =>
       width: "100%",
       maxWidth: MAX_CONTENT_WIDTH,
       alignSelf: "center",
+    },
+    gridHeaderBleed: {
+      marginHorizontal: -spacing.screenPadding,
     },
     summaryRow: {
       flexDirection: "row",

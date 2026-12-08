@@ -140,22 +140,23 @@ const byTestId = (id: string) => `[data-testid="${id}"]`;
 export function getWebNavShellCss(): string {
   const overlay = `#root ${byTestId(WEB_NAV_TEST_IDS.overlayShell)}`;
   const collapsed = `#root ${byTestId(WEB_NAV_TEST_IDS.collapsedShell)}`;
+  const rail = `#root ${byTestId(WEB_NAV_TEST_IDS.railShell)}`;
   const topBar = byTestId(WEB_NAV_TEST_IDS.topBar);
   const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
   const hidden = `html[${WEB_TOP_BAR_HIDDEN_ATTRIBUTE}="hidden"]`;
   const keyboard = ":has(:focus-visible)";
   const slide = "transition:transform 200ms cubic-bezier(0.2,0,0,1)";
   return [
-    `#root ${topBar}{position:sticky;top:0;z-index:20}`,
-    `#root ${header}{position:sticky;top:0;z-index:10}`,
+    `#root ${topBar}{position:sticky;top:0;z-index:20;${slide}}`,
+    `#root ${header}{position:sticky;top:0;z-index:10;${slide}}`,
     `${overlay} ${header},${collapsed} ${header}{top:${WEB_TOP_BAR_HEIGHT}px}`,
-    `${overlay} ${topBar},${overlay} ${header}{${slide}}`,
-    `${hidden} ${overlay} ${topBar}:not(${keyboard}){transform:translateY(-100%)}`,
-    `${hidden} ${overlay} ${header}:not(${keyboard}){transform:translateY(calc(-100% - ${WEB_TOP_BAR_HEIGHT}px))}`,
-    `${hidden} ${overlay} ${header}${keyboard}{transform:translateY(-${WEB_TOP_BAR_HEIGHT}px)}`,
-    `${overlay} ${topBar}${keyboard},${overlay} ${header}${keyboard}{transition:none}`,
+    `${hidden} #root ${topBar}:not(${keyboard}){transform:translateY(-100%)}`,
+    `${hidden} ${rail} ${header}:not(${keyboard}){transform:translateY(-100%)}`,
+    `${hidden} ${overlay} ${header}:not(${keyboard}),${hidden} ${collapsed} ${header}:not(${keyboard}){transform:translateY(calc(-100% - ${WEB_TOP_BAR_HEIGHT}px))}`,
+    `${hidden} ${overlay} ${header}${keyboard},${hidden} ${collapsed} ${header}${keyboard}{transform:translateY(-${WEB_TOP_BAR_HEIGHT}px)}`,
+    `#root ${topBar}${keyboard},#root ${header}${keyboard}{transition:none}`,
     `#root ${byTestId(WEB_NAV_TEST_IDS.rail)}{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh}`,
-    `@media (prefers-reduced-motion:reduce){${overlay} ${topBar},${overlay} ${header}{transition:none}}`,
+    `@media (prefers-reduced-motion:reduce){#root ${topBar},#root ${header}{transition:none}}`,
   ].join("\n");
 }
 
@@ -256,9 +257,9 @@ export function WebNavShell({ children }: PropsWithChildren) {
     setDrawerOpen(false);
   }
 
-  // Per-route scroll offsets and the phone top bar's hide-on-scroll; both act
-  // only when the document scrolls (see webPageScroll.ts).
-  useWebPageScroll({ autoHideTopBar: !canDock, pinned: drawerOpen, revealZone: WEB_TOP_BAR_HEIGHT });
+  // Per-route scroll offsets and hide-on-scroll for the top bar and sticky
+  // stack headers; both act only when the document scrolls (see webPageScroll.ts).
+  useWebPageScroll({ autoHideTopBar: true, pinned: drawerOpen, revealZone: WEB_TOP_BAR_HEIGHT });
 
   // Docked rail, collapsed rail, or phone overlay. Above SCREEN_SIZES.SMALL
   // the sidebar can dock beside the content; it starts docked and the header

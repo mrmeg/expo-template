@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -11,6 +12,7 @@ import { useTheme } from "../hooks/useTheme";
 import { useWindowInsets } from "../hooks/useWindowInsets";
 import { spacing } from "../constants/spacing";
 import { useScreenBackdrop } from "../state/screenBackdrop";
+import { useScreenChrome, useScreenScrollHandler } from "../state/screenChrome";
 import { useWebDocumentScrollPage } from "../state/webDocumentScroll";
 import { webDocumentScrollPageDataSet } from "../lib/webDocumentScroll";
 
@@ -67,6 +69,15 @@ export interface ScreenProps {
    * to `UIProvider`'s `screenBackdrop`; pass `null` to opt out on a screen.
    */
   backdrop?: React.ReactNode;
+  /**
+   * How this screen clears an overlaying transparent header supplied via
+   * `ScreenChromeContext`. `"auto"` (default) adds the header inset to top
+   * padding whenever `"top"` is not in `edges`; pass `"none"` when an inner
+   * `FlatList` applies `useScreenChrome().headerInset` on its own content
+   * container so rows scroll full-bleed behind the header.
+   * @default "auto"
+   */
+  headerInset?: "auto" | "none";
   children?: React.ReactNode;
   testID?: string;
 }
@@ -111,6 +122,7 @@ export function Screen({
   style,
   contentContainerStyle,
   backdrop,
+  headerInset = "auto",
   children,
   testID,
 }: ScreenProps) {
@@ -118,20 +130,41 @@ export function Screen({
   const insets = useWindowInsets();
   const documentScroll = useWebDocumentScrollPage();
   const inheritedBackdrop = useScreenBackdrop();
+  const chrome = useScreenChrome();
+  const handleScroll = useScreenScrollHandler(scrollProps?.onScroll);
   const resolvedBackdrop = backdrop === undefined ? inheritedBackdrop : backdrop;
   const has = (edge: ScreenEdge) => edges.includes(edge);
   const own = StyleSheet.flatten(contentContainerStyle) as ViewStyle | undefined;
   const horizontal = padded ? spacing.screenPadding : 0;
 
+  // An overlaying transparent navigator header provides its full height via
+  // `ScreenChromeContext`. On iOS when a ScrollView opts into automatic inset
+  // adjustment, UIKit already accounts for `insets.top`, so only the bar height
+  // above the safe area is added to paddingTop.
+  const effectiveHeaderInset =
+    headerInset !== "none" && !has("top") && chrome.headerInset > 0
+      ? scroll && Platform.OS === "ios" && scrollProps?.contentInsetAdjustmentBehavior === "automatic"
+        ? Math.max(0, chrome.headerInset - insets.top)
+        : chrome.headerInset
+      : 0;
+
   // Every edge the caller pads or the screen owns gets one resolved value:
   // the caller's spacing plus the inset. Edges neither side touches stay
   // unset so a caller style can still use shorthands for them.
   const padding: { paddingTop?: number; paddingBottom?: number; paddingLeft?: number; paddingRight?: number } = {};
-  const top = ownPadding(own, "paddingTop") + (has("top") ? insets.top : 0);
+  const top = ownPadding(own, "paddingTop") + (has("top") ? insets.top : 0) + effectiveHeaderInset;
   const bottom = ownPadding(own, "paddingBottom") + (has("bottom") ? insets.bottom : 0);
   const left = ownPadding(own, "paddingLeft") + horizontal + (has("left") ? insets.left : 0);
   const right = ownPadding(own, "paddingRight") + horizontal + (has("right") ? insets.right : 0);
-  if (has("top") || own?.paddingTop !== undefined || own?.paddingVertical !== undefined || own?.padding !== undefined) padding.paddingTop = top;
+  if (
+    has("top") ||
+    effectiveHeaderInset > 0 ||
+    own?.paddingTop !== undefined ||
+    own?.paddingVertical !== undefined ||
+    own?.padding !== undefined
+  ) {
+    padding.paddingTop = top;
+  }
   if (has("bottom") || own?.paddingBottom !== undefined || own?.paddingVertical !== undefined || own?.padding !== undefined) padding.paddingBottom = bottom;
   if (left) padding.paddingLeft = left;
   if (right) padding.paddingRight = right;
@@ -158,12 +191,19 @@ export function Screen({
   }
 
   if (scroll) {
+    const resolvedScrollProps = chrome.onScroll
+      ? {
+        scrollEventThrottle: 16,
+        ...scrollProps,
+        onScroll: handleScroll,
+      }
+      : scrollProps;
     return (
       <ScrollComponent
         style={[base, style]}
         contentContainerStyle={[own, padding]}
         testID={testID}
-        {...scrollProps}
+        {...resolvedScrollProps}
       >
         {resolvedBackdrop}
         {children}

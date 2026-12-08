@@ -249,34 +249,36 @@ describe("WebNavShell under web document scrolling", () => {
 
   it("keeps the chrome in place with app-set test IDs, never generated class names", () => {
     const css = getWebNavShellCss();
-    expect(css).toContain('#root [data-testid="web-nav-top-bar"]{position:sticky;top:0;z-index:20}');
+    expect(css).toContain('#root [data-testid="web-nav-top-bar"]{position:sticky;top:0;z-index:20;transition:transform 200ms cubic-bezier(0.2,0,0,1)}');
     expect(css).toContain('#root [data-testid="web-nav-rail"]{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh}');
     // Stack headers stick under the top bar where there is one.
     expect(css).toContain(`top:${WEB_TOP_BAR_HEIGHT}px`);
     expect(css).not.toMatch(/\.css-|\.r-[a-z]/);
   });
 
-  it("slides the top bar only in overlay mode, from the <html> attribute, and not under reduced motion", () => {
+  it("slides the top bar and sticky stack headers on scroll down, and not under reduced motion", () => {
     const css = getWebNavShellCss();
-    const overlay = '#root [data-testid="web-nav-shell-overlay"]';
+    const rail = '#root [data-testid="web-nav-shell-rail"]';
     const topBar = '[data-testid="web-nav-top-bar"]';
-    expect(css).toContain(`html[data-web-top-bar="hidden"] ${overlay} ${topBar}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
+    const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
+    expect(css).toContain(`html[data-web-top-bar="hidden"] #root ${topBar}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
+    expect(css).toContain(`html[data-web-top-bar="hidden"] ${rail} ${header}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
     expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)\{[^}]*transition:none\}/);
-    expect(css).not.toContain('html[data-web-top-bar="hidden"] #root [data-testid="web-nav-shell-rail"]');
   });
 
   it("keeps the top bar and a header with keyboard focus on screen, with no slide to scroll into view", () => {
     const css = getWebNavShellCss();
     const overlay = '#root [data-testid="web-nav-shell-overlay"]';
+    const collapsed = '#root [data-testid="web-nav-shell-collapsed"]';
     const topBar = '[data-testid="web-nav-top-bar"]';
     const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
     const hidden = 'html[data-web-top-bar="hidden"]';
     // Focus in the top bar: it does not slide, and nothing transitions.
-    expect(css).toContain(`${hidden} ${overlay} ${topBar}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
-    expect(css).toContain(`${overlay} ${topBar}:has(:focus-visible),${overlay} ${header}:has(:focus-visible){transition:none}`);
-    // Focus in a header: it stays, moved up to the top of the window.
-    expect(css).toContain(`${hidden} ${overlay} ${header}:not(:has(:focus-visible)){transform:translateY(calc(-100% - ${WEB_TOP_BAR_HEIGHT}px))}`);
-    expect(css).toContain(`${hidden} ${overlay} ${header}:has(:focus-visible){transform:translateY(-${WEB_TOP_BAR_HEIGHT}px)}`);
+    expect(css).toContain(`${hidden} #root ${topBar}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
+    expect(css).toContain(`#root ${topBar}:has(:focus-visible),#root ${header}:has(:focus-visible){transition:none}`);
+    // Focus in a header under a top bar: it stays, moved up to the top of the window.
+    expect(css).toContain(`${hidden} ${overlay} ${header}:not(:has(:focus-visible)),${hidden} ${collapsed} ${header}:not(:has(:focus-visible)){transform:translateY(calc(-100% - ${WEB_TOP_BAR_HEIGHT}px))}`);
+    expect(css).toContain(`${hidden} ${overlay} ${header}:has(:focus-visible),${hidden} ${collapsed} ${header}:has(:focus-visible){transform:translateY(-${WEB_TOP_BAR_HEIGHT}px)}`);
   });
 
   it("puts each :has() on the top bar or a header, never on the shell, and never nests it", () => {
@@ -329,7 +331,7 @@ describe("WebNavShell under web document scrolling", () => {
 
   it("sticks a stack header found from its screen's marker, never from the navigator's depth", () => {
     const css = getWebNavShellCss();
-    expect(css).toContain(`#root div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"]){position:sticky;top:0;z-index:10}`);
+    expect(css).toContain(`#root div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"]){position:sticky;top:0;z-index:10;transition:transform 200ms cubic-bezier(0.2,0,0,1)}`);
     expect(css).not.toContain("web-nav-pane");
   });
 });

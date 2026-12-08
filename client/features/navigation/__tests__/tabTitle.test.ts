@@ -2,8 +2,9 @@
  * The `(tabs)` stack screen is the only header above the native tab bar, so its
  * title has to follow the focused tab; a fixed "Explore" labelled every tab.
  * Each tab screen calls `useTabHeaderTitle` and the parent stack's options get
- * the tab's label on focus.
+ * the tab's label on focus while revealing the auto-hiding stack header.
  */
+import React from "react";
 import { renderHook } from "@testing-library/react-native";
 
 const mockSetOptions = jest.fn();
@@ -11,15 +12,15 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ getParent: () => ({ setOptions: mockSetOptions }) }),
   // Run the focus effect as if the screen were focused on mount.
   useFocusEffect: (effect: () => void | (() => void)) => {
-    const React = jest.requireActual("react") as typeof import("react");
-    React.useEffect(() => {
+    const ReactModule = jest.requireActual("react") as typeof import("react");
+    ReactModule.useEffect(() => {
       const cleanup = effect();
       return typeof cleanup === "function" ? cleanup : undefined;
     }, [effect]);
   },
 }));
 
-import { useThemeStore } from "@mrmeg/expo-ui/state";
+import { ScreenChromeContext } from "@mrmeg/expo-ui/state";
 import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "../tabTitle";
 
 describe("tabTitleFor", () => {
@@ -41,38 +42,24 @@ describe("useTabHeaderTitle", () => {
 
   it("sets the parent stack header title to the focused tab's label", async () => {
     await renderHook(() => useTabHeaderTitle("profile"));
-    expect(mockSetOptions).toHaveBeenCalledWith(expect.objectContaining({ title: "Profile", headerTransparent: false }));
+    expect(mockSetOptions).toHaveBeenCalledWith({ title: "Profile" });
   });
 
-  it("follows the tab it is called for", async () => {
-    await renderHook(() => useTabHeaderTitle("settings"));
-    expect(mockSetOptions).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Settings" }));
+  it("follows the tab it is called for and reveals the header on tab focus", async () => {
+    const revealHeader = jest.fn();
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(
+        ScreenChromeContext.Provider,
+        { value: { headerInset: 100, revealHeader } },
+        children,
+      );
+    await renderHook(() => useTabHeaderTitle("settings"), { wrapper });
+    expect(mockSetOptions).toHaveBeenLastCalledWith({ title: "Settings" });
+    expect(revealHeader).toHaveBeenCalledTimes(1);
   });
 
-  describe("under chrome: glass (iOS)", () => {
-    beforeEach(() => useThemeStore.getState().setTreatments({ chrome: "glass" }));
-    afterEach(() => useThemeStore.getState().setTreatments({}));
-
-    it("makes the header see-through for a tab that scrolls under it", async () => {
-      await renderHook(() => useTabHeaderTitle("settings", { scrollsUnderHeader: true }));
-      expect(mockSetOptions).toHaveBeenLastCalledWith({
-        title: "Settings",
-        headerTransparent: true,
-        headerBlurEffect: "none",
-        headerStyle: { backgroundColor: "transparent" },
-      });
-      const { result } = await renderHook(() => useTabScrollProps());
-      expect(result.current).toEqual({ contentInsetAdjustmentBehavior: "automatic" });
-    });
-
-    it("keeps the header solid for a tab that does not", async () => {
-      await renderHook(() => useTabHeaderTitle("media"));
-      expect(mockSetOptions).toHaveBeenLastCalledWith(expect.objectContaining({ headerTransparent: false }));
-    });
-  });
-
-  it("adds no scroll props under solid chrome", async () => {
+  it("returns automatic content inset adjustment on iOS", async () => {
     const { result } = await renderHook(() => useTabScrollProps());
-    expect(result.current).toEqual({});
+    expect(result.current).toEqual({ contentInsetAdjustmentBehavior: "automatic" });
   });
 });

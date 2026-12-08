@@ -1,6 +1,8 @@
 import React from "react";
 import { View, ScrollView, Platform } from "react-native";
+import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
 import {
@@ -59,6 +61,8 @@ export function AuthFormCard({
   children,
 }: AuthFormCardProps) {
   const { theme } = useTheme();
+  const { headerInset } = useScreenChrome();
+  const handleScroll = useScreenScrollHandler();
   const styles = authFormStyles(theme);
 
   const card = (
@@ -92,10 +96,15 @@ export function AuthFormCard({
   return (
     <DismissKeyboard style={styles.keyboardAvoid} scrollable={false}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          headerInset > 0 ? { paddingTop: spacing.xl + headerInset } : null,
+        ]}
         // Leave tap dismissal to the boundary, including non-scrolling drags.
         keyboardShouldPersistTaps="always"
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         onScrollBeginDrag={Platform.OS === "android" ? dismissKeyboard : undefined}
         showsVerticalScrollIndicator={false}
       >
