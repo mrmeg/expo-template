@@ -3,6 +3,21 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.0]
+
+No app code has to change to upgrade from 0.42.
+
+### Added
+
+- **`ScreenChromeContext`, `useScreenChrome`, `useScreenScrollHandler`** (`state`)
+  and `headerInset` on `Screen`: lets a stack navigator with an overlaying
+  transparent or auto-hiding header supply its height and scroll callback to
+  every `Screen` and `FlatList` screen. `Screen` clears the header automatically
+  when `"top"` is not in `edges` (subtracting `insets.top` on iOS scroll views
+  that use `contentInsetAdjustmentBehavior="automatic"`) and reports vertical
+  scroll metrics on `Screen scroll`; pass `headerInset="none"` when an inner
+  `FlatList` applies the inset on its own content container.
+
 ## [0.42.0]
 
 No app code has to change to upgrade from 0.41.

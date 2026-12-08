@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
+import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
@@ -119,6 +120,9 @@ export function SearchResultsScreen<T>({
   // last row scrolls up out from under the home indicator); Screen takes the
   // other edges and paints the background.
   const insets = useWindowInsets();
+  const { headerInset } = useScreenChrome();
+  const handleScroll = useScreenScrollHandler();
+  const topHeaderInset = !edges.includes("top") && headerInset > 0 ? headerInset : 0;
   const bottomInset = edges.includes("bottom") ? insets.bottom : 0;
   const listEdges = edges.filter((edge) => edge !== "bottom");
   const [searchQuery, setSearchQuery] = useState(initialQuery);
@@ -307,7 +311,7 @@ export function SearchResultsScreen<T>({
   // ---------------------------------------------------------------------------
 
   return (
-    <Screen edges={listEdges} padded={false} style={styleOverride} testID={testID}>
+    <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
       <FlatList
         testID="search-list"
         key={viewMode}
@@ -319,8 +323,11 @@ export function SearchResultsScreen<T>({
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
           data.length === 0 ? styles.emptyFlatList : styles.listContent,
+          topHeaderInset > 0 ? { paddingTop: topHeaderInset } : null,
           { paddingBottom: (data.length === 0 ? 0 : spacing.xxl) + bottomInset },
         ]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         columnWrapperStyle={isGrid && data.length > 0 ? styles.gridRow : undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={refreshControl}

@@ -1,7 +1,10 @@
 import {
+  INITIAL_NATIVE_HEADER_STATE,
   INITIAL_TOP_BAR_STATE,
   clampScrollY,
+  nextNativeHeaderState,
   nextTopBarState,
+  revealNativeHeader,
   revealTopBar,
   type TopBarScrollInput,
   type TopBarScrollState,
@@ -78,5 +81,32 @@ describe("top bar hide-on-scroll", () => {
     expect(shown).toEqual({ hidden: false, lastY: 700 });
     // The next scroll down from there hides it again.
     expect(nextTopBarState(shown, { ...PAGE, scrollY: 720 }).hidden).toBe(true);
+  });
+});
+
+describe("native transparent header scroll state", () => {
+  const NATIVE = { maxScrollY: 1600, revealZone: 100, pinned: false, minDelta: 4 };
+
+  it("stays transparent at the top, hides on scroll down, and returns elevated on scroll up", () => {
+    let state = INITIAL_NATIVE_HEADER_STATE;
+    state = nextNativeHeaderState(state, { ...NATIVE, scrollY: 8 });
+    expect(state).toMatchObject({ hidden: false, elevated: false });
+
+    state = nextNativeHeaderState(state, { ...NATIVE, scrollY: 40 });
+    expect(state).toMatchObject({ hidden: false, elevated: true });
+
+    state = nextNativeHeaderState(state, { ...NATIVE, scrollY: 220 });
+    expect(state).toMatchObject({ hidden: true, elevated: true });
+
+    state = nextNativeHeaderState(state, { ...NATIVE, scrollY: 200 });
+    expect(state).toMatchObject({ hidden: false, elevated: true });
+
+    state = nextNativeHeaderState(state, { ...NATIVE, scrollY: 0 });
+    expect(state).toMatchObject({ hidden: false, elevated: false });
+  });
+
+  it("reveals transparently at the top on reset", () => {
+    expect(revealNativeHeader()).toEqual({ hidden: false, elevated: false, lastY: 0 });
+    expect(revealNativeHeader(250, 1000)).toEqual({ hidden: false, elevated: true, lastY: 250 });
   });
 });

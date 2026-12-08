@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useScreenBackdrop, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { useStaggeredEntrance, STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
@@ -123,6 +124,9 @@ export function FormScreen({
 }: FormScreenProps) {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const { headerInset } = useScreenChrome();
+  const handleScroll = useScreenScrollHandler();
+  const backdrop = useScreenBackdrop();
   const styles = themedStyles(theme);
 
   const [currentStep, setCurrentStep] = useState(0);
@@ -186,12 +190,18 @@ export function FormScreen({
     <View style={[styles.container, { paddingBottom: insets.bottom }, styleOverride]}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          headerInset > 0 ? { paddingTop: spacing.md + headerInset } : null,
+        ]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
         onScrollBeginDrag={Platform.OS === "android" ? dismissKeyboard : undefined}
       >
+        {backdrop}
         {header}
 
         {/* Step indicator */}

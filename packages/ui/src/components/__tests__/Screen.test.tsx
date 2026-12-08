@@ -8,6 +8,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { Screen } from "../Screen";
 import { spacing } from "../../constants/spacing";
 import { ScreenBackdropContext } from "../../state/screenBackdrop";
+import { ScreenChromeContext } from "../../state/screenChrome";
 import { WebDocumentScrollContext } from "../../state/webDocumentScroll";
 
 const ISLAND = { top: 59, bottom: 34, left: 0, right: 0 };
@@ -92,5 +93,60 @@ describe("Screen", () => {
       </ScreenBackdropContext.Provider>,
     );
     expect(screen.queryByTestId("bg-off")).toBeNull();
+  });
+
+  it("clears an overlaying transparent header from ScreenChromeContext unless top is owned or headerInset is none", async () => {
+    await render(withInsets(
+      <ScreenChromeContext.Provider value={{ headerInset: 103 }}>
+        <Screen edges={["bottom"]} testID="s"><Text>hi</Text></Screen>
+      </ScreenChromeContext.Provider>,
+    ));
+    expect(style("s")).toMatchObject({ paddingTop: 103, paddingBottom: 34 });
+
+    await render(withInsets(
+      <ScreenChromeContext.Provider value={{ headerInset: 103 }}>
+        <Screen edges={["bottom"]} headerInset="none" testID="s-none"><Text>hi</Text></Screen>
+      </ScreenChromeContext.Provider>,
+    ));
+    expect(style("s-none").paddingTop).toBeUndefined();
+
+    await render(withInsets(
+      <ScreenChromeContext.Provider value={{ headerInset: 103 }}>
+        <Screen edges={["top", "bottom"]} testID="s-top"><Text>hi</Text></Screen>
+      </ScreenChromeContext.Provider>,
+    ));
+    expect(style("s-top").paddingTop).toBe(59);
+  });
+
+  it("subtracts insets.top on iOS ScrollView with automatic inset adjustment and forwards scroll metrics", async () => {
+    const chromeScroll = jest.fn();
+    const callerScroll = jest.fn();
+    await render(withInsets(
+      <ScreenChromeContext.Provider value={{ headerInset: 103, onScroll: chromeScroll }}>
+        <Screen
+          edges={[]}
+          scroll
+          scrollProps={{ contentInsetAdjustmentBehavior: "automatic", onScroll: callerScroll }}
+          testID="s-auto"
+        >
+          <Text>hi</Text>
+        </Screen>
+      </ScreenChromeContext.Provider>,
+    ));
+    const root = screen.getByTestId("s-auto");
+    const content = StyleSheet.flatten(root.props.contentContainerStyle) as Record<string, unknown>;
+    expect(content.paddingTop).toBe(44);
+    expect(root.props.scrollEventThrottle).toBe(16);
+
+    const scrollEvent = {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 120 },
+        contentSize: { width: 390, height: 1500 },
+        layoutMeasurement: { width: 390, height: 800 },
+      },
+    };
+    root.props.onScroll(scrollEvent);
+    expect(callerScroll).toHaveBeenCalledWith(scrollEvent);
+    expect(chromeScroll).toHaveBeenCalledWith({ y: 120, maxY: 700 });
   });
 });

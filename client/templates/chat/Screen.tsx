@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useScreenBackdrop, useScreenChrome } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
@@ -278,6 +279,8 @@ export function ChatScreen({
 }: ChatScreenProps) {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const { headerInset } = useScreenChrome();
+  const backdrop = useScreenBackdrop();
   const styles = themedStyles(theme);
   const [inputText, setInputText] = React.useState("");
   const canSend = inputText.trim().length > 0;
@@ -363,7 +366,8 @@ export function ChatScreen({
   // Loading state
   if (loading) {
     return (
-      <View style={[styles.container, styleOverride]}>
+      <View style={[styles.container, headerInset > 0 ? { paddingTop: headerInset } : null, styleOverride]}>
+        {backdrop}
         <LoadingSkeleton theme={theme} />
       </View>
     );
@@ -371,6 +375,7 @@ export function ChatScreen({
 
   return (
     <View style={[styles.container, styleOverride]}>
+      {backdrop}
       {/* Message list */}
       <FlatList
         data={sortedMessages}
@@ -379,7 +384,7 @@ export function ChatScreen({
         inverted
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: insets.top > 0 ? spacing.sm : spacing.md },
+          { paddingBottom: headerInset + (insets.top > 0 ? spacing.sm : spacing.md) },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
