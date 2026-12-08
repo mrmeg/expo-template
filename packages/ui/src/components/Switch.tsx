@@ -109,17 +109,21 @@ function Switch({
   // `ios` variant keeping the system green.
   const primaryTrack = switchTrack === "primary";
   const checkedColor = primaryTrack ? theme.colors.primary : isIOS ? "#34C759" : theme.colors.accent;
-  const uncheckedColor = theme.dark ? withAlpha(palette.white, 0.12) : theme.colors.input;
+  const uncheckedColor = theme.dark ? withAlpha(palette.white, 0.16) : theme.colors.input;
   const trackBg = props.checked ? checkedColor : uncheckedColor;
   const trackBorderColor = props.checked
     ? withAlpha(checkedColor, theme.dark ? 0.55 : 0.42)
     : theme.dark
-      ? withAlpha(palette.white, 0.16)
+      ? withAlpha(palette.white, 0.24)
       : palette.gray300;
-  // Dark `primary` is a light grey, so the primary track takes the dark
-  // `primaryForeground` thumb; light stays white.
+  // Dark `primary` is a light grey, so the checked primary track takes the
+  // dark `primaryForeground` thumb. Unchecked, that dark thumb vanished into
+  // the dim track, so it takes `textDim`: clearly visible, still quieter than
+  // on. Light stays white.
   const thumbBackgroundColor = primaryTrack
-    ? theme.dark ? theme.colors.primaryForeground : palette.white
+    ? theme.dark
+      ? props.checked ? theme.colors.primaryForeground : theme.colors.textDim
+      : palette.white
     : theme.dark ? palette.gray100 : palette.white;
   const thumbBorderColor = theme.dark
     ? withAlpha(palette.black, 0.36)
