@@ -75,8 +75,9 @@ function Slider({
   const { theme, withAlpha } = useTheme();
 
   // Light: `border`, not `muted` — on a card `muted` is a 1.05:1 step and the
-  // unfilled track disappeared. Dark unchanged.
-  const inactiveTrackColor = theme.dark ? withAlpha(palette.white, 0.1) : theme.colors.border;
+  // unfilled track disappeared. Dark: 16% white, matching the unchecked Switch
+  // track (10% was barely visible on the near-black background).
+  const inactiveTrackColor = theme.dark ? withAlpha(palette.white, 0.16) : theme.colors.border;
   const activeTrackColor = disabled
     ? theme.dark
       ? withAlpha(palette.white, 0.28)

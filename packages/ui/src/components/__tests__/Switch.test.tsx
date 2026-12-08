@@ -199,6 +199,23 @@ describe("Switch", () => {
       }
     });
 
+    it('"primary" gives the unchecked dark thumb textDim so it stands out from the dim track', async () => {
+      mockDark = true;
+      try {
+        const tree = (await render(<Switch checked={false} onCheckedChange={() => {}} />)).toJSON();
+        if (!tree || Array.isArray(tree)) throw new Error("Expected a single switch tree");
+        const switchRoot = tree.children?.[0] as any;
+        const track = StyleSheet.flatten((switchRoot?.children?.[0] as any)?.props.style);
+        const thumb = StyleSheet.flatten((switchRoot?.children?.[1]?.children?.[0] as any)?.props.style);
+
+        expect(thumb.backgroundColor).toBe("#64748B");
+        expect(track.backgroundColor).toBe("rgba(255, 255, 255, 0.16)");
+        expect(track.borderColor).toBe("rgba(255, 255, 255, 0.24)");
+      } finally {
+        mockDark = false;
+      }
+    });
+
     it('"accent" uses the accent token, and the ios variant keeps the system green', async () => {
       useThemeStore.getState().setTreatments({ switchTrack: "accent" });
       const accent = await checkedParts();

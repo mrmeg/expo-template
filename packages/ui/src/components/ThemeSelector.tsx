@@ -9,6 +9,7 @@ import { interaction } from "../constants/interaction";
 import { Icon, type IconName } from "./Icon";
 import { StyledText } from "./StyledText";
 import { useItemControlLabel } from "./Item";
+import { raisedSelectionFill } from "../lib/selectionFill";
 
 /**
  * ThemeSelector — a compact System / Light / Dark switch wired to the kit's
@@ -160,7 +161,7 @@ function Segment({ testID, icon, label, showLabel, selected, disabled, onPress }
       style={({ pressed }) => [
         styles.segment,
         showLabel ? styles.segmentStretch : styles.segmentCompact,
-        selected && { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+        selected && { backgroundColor: raisedSelectionFill(theme), borderColor: theme.colors.border },
         pressed && !selected && { opacity: interaction.pressedOpacity },
         Platform.OS === "web" && {
           cursor: (disabled ? "not-allowed" : "pointer") as any,

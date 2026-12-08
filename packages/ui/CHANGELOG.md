@@ -18,6 +18,17 @@ No app code has to change to upgrade from 0.42.
   scroll metrics on `Screen scroll`; pass `headerInset="none"` when an inner
   `FlatList` applies the inset on its own content container.
 
+### Changed
+
+- **Dark-mode control contrast.** The unchecked `Switch` under the default
+  `switchTrack: "primary"` treatment drew a near-black thumb on a dim track;
+  its thumb is now `textDim` and the unchecked track is 16% white with a 24%
+  border (both treatments). The selected segment of `ThemeSelector`,
+  `SegmentedControl`'s `"surface"` pill and the `pill` `Tabs` trigger used
+  `background`, darker than their `muted` track in dark; they now fill with
+  `borderStrong`, one step lighter. `Slider`'s dark unfilled track is 16% white
+  (was 10%). Light mode is unchanged.
+
 ## [0.42.0]
 
 No app code has to change to upgrade from 0.41.

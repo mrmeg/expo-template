@@ -11,6 +11,7 @@ import { useScalePress } from "../hooks/useScalePress";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { spacing } from "../constants/spacing";
 import { shouldUseNativeDriver } from "../lib/animations";
+import { raisedSelectionFill } from "../lib/selectionFill";
 
 // ============================================================================
 // Size configs
@@ -180,7 +181,7 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
   };
 
   const pillActiveStyle: ViewStyle = isSelected && variant === "pill" ? {
-    backgroundColor: theme.colors.background,
+    backgroundColor: raisedSelectionFill(theme),
     borderRadius: spacing.radiusSm,
     ...getShadowStyle("subtle"),
   } : {};
