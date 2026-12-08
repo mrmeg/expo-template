@@ -1,17 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, View, type ColorValue } from "react-native";
+import { Platform, Pressable, StyleSheet, View, type ColorValue, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Glass } from "@mrmeg/expo-ui/components/Glass";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { glassEdges, glassMaterials, spacing, type Theme } from "@mrmeg/expo-ui/constants";
-import { useReducedMotion, useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useReducedMotion, useTheme, useTreatment, useWindowInsets, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { NativeHeaderRegistry } from "./nativeHeaderStore";
 
@@ -87,7 +86,7 @@ export function NativeAutoHideHeader({
   navigation,
   registry,
 }: NativeAutoHideHeaderProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { theme, scheme } = useTheme();
   const glassChrome = useTreatment("chrome") === "glass";
   const reducedMotion = useReducedMotion();
@@ -118,6 +117,7 @@ export function NativeAutoHideHeader({
   const translateY = useSharedValue(headerState.hidden ? -totalHeight : 0);
   const contentOpacity = useSharedValue(headerState.hidden ? 0 : 1);
   const backdropOpacity = useSharedValue(!headerState.hidden && headerState.elevated ? 1 : 0);
+  const statusBarVeilOpacity = useSharedValue(headerState.hidden ? 1 : 0);
 
   useEffect(() => {
     const slideDuration = reducedMotion ? 0 : SLIDE_DURATION_MS;
@@ -134,7 +134,20 @@ export function NativeAutoHideHeader({
       duration: fadeDuration,
       easing: SLIDE_EASING,
     });
-  }, [headerState.hidden, headerState.elevated, totalHeight, reducedMotion, translateY, contentOpacity, backdropOpacity]);
+    statusBarVeilOpacity.value = withTiming(headerState.hidden ? 1 : 0, {
+      duration: fadeDuration,
+      easing: SLIDE_EASING,
+    });
+  }, [
+    headerState.hidden,
+    headerState.elevated,
+    totalHeight,
+    reducedMotion,
+    translateY,
+    contentOpacity,
+    backdropOpacity,
+    statusBarVeilOpacity,
+  ]);
 
   const containerAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -143,6 +156,10 @@ export function NativeAutoHideHeader({
 
   const backdropAnimatedStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value,
+  }));
+
+  const statusBarVeilAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: statusBarVeilOpacity.value,
   }));
 
   const tintColor =
@@ -211,14 +228,28 @@ export function NativeAutoHideHeader({
     );
 
   const slotPointerEvents = headerState.hidden ? ("none" as const) : ("box-none" as const);
+  const statusBarVeilStyle =
+    insets.top > 0
+      ? ({
+        height: insets.top + spacing.sm,
+        backgroundImage: `linear-gradient(to bottom, ${withAlpha(theme.colors.background, 0.94)} 0%, ${withAlpha(theme.colors.background, 0.72)} 68%, ${withAlpha(theme.colors.background, 0)} 100%)`,
+      } as ViewStyle)
+      : null;
 
   return (
     <View
       style={[
-        settledHidden ? styles.collapsedSlot : { height: totalHeight },
+        settledHidden ? { height: insets.top } : { height: totalHeight },
         { pointerEvents: slotPointerEvents },
       ]}
     >
+      {statusBarVeilStyle ? (
+        <Animated.View
+          testID="native-header-status-veil"
+          style={[styles.statusBarVeil, statusBarVeilStyle, statusBarVeilAnimatedStyle]}
+        />
+      ) : null}
+
       <Animated.View
         testID="native-auto-hide-header"
         style={[
@@ -248,7 +279,11 @@ export function NativeAutoHideHeader({
         </Animated.View>
 
         <View style={styles.row}>
-          <View style={styles.leftSlot}>{leftElement}</View>
+          {isIos || leftElement ? (
+            <View testID="native-header-left-slot" style={styles.leftSlot}>
+              {leftElement}
+            </View>
+          ) : null}
           {isIos ? (
             <View style={styles.iosTitleOverlay}>
               {titleElement}
@@ -258,7 +293,7 @@ export function NativeAutoHideHeader({
               {titleElement}
             </View>
           )}
-          <View style={styles.rightSlot}>{rightElement}</View>
+          {isIos || rightElement ? <View style={styles.rightSlot}>{rightElement}</View> : null}
         </View>
       </Animated.View>
     </View>
@@ -267,9 +302,14 @@ export function NativeAutoHideHeader({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    collapsedSlot: {
-      height: 0,
-      overflow: "hidden",
+    statusBarVeil: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 11,
+      elevation: 7,
+      pointerEvents: "none",
     },
     wrapper: {
       position: "absolute",
@@ -292,7 +332,7 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: spacing.screenPadding,
     },
     leftSlot: {
       minWidth: 40,
