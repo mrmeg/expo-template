@@ -65,5 +65,6 @@ describe("NativeAutoHideHeader", () => {
 
     expect(screen.getByText("Explore")).toBeTruthy();
     expect(screen.queryByTestId("native-header-back")).toBeNull();
+    expect(screen.getByTestId("native-header-status-veil")).toBeTruthy();
   });
 });

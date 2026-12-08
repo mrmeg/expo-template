@@ -1,9 +1,8 @@
 import React, { useMemo, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { Stack } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenChromeContext, type ScreenScrollMetrics } from "@mrmeg/expo-ui/state";
-import { useTheme, useDimensions } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useDimensions, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { MAIN_STACK_SCREENS } from "@/client/features/navigation/mainStackScreens";
 import {
   NativeAutoHideHeader,
@@ -25,7 +24,7 @@ function NativeScreenChromeProvider({
   registry: NativeHeaderRegistry;
   children: ReactNode;
 }) {
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const headerInset = headerShown ? nativeHeaderHeightFor(insets.top) : 0;
 
   const value = useMemo(
