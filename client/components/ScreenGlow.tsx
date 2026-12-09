@@ -3,6 +3,15 @@ import { AmbientGlow } from "@mrmeg/expo-ui/components/Glass";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme, useTreatment } from "@mrmeg/expo-ui/hooks";
 
+/**
+ * Lumen's companions to the accent: a violet and a peach, per scheme. Raw
+ * colors are this file's data; the strongest source is the theme's accent.
+ */
+const COMPANIONS = {
+  light: ["#A78BFA", "#FDBA74"],
+  dark: ["#7C6CF0", "#F59E6B"],
+} as const;
+
 /** How far the glow reaches down the screen, matching Material Lab. */
 const GLOW_HEIGHT = 860;
 
@@ -18,20 +27,17 @@ const IOS_UNDER_HEADER = 160;
 const WEB_LIFT = spacing.xxl;
 
 /**
- * The ambient light behind a screen's top under `chrome: "glass"` (Lumen, an
- * opt-in style in Settings): the theme's accent through `AmbientGlow`'s low
- * peak alphas, no other colors. Nothing under Refined, the default. Provided
- * once via `UIProvider`'s `screenBackdrop` for every `Screen` and mounted
- * directly on the few full-bleed views that do not use `Screen`; every mount
- * is gated on the same `chrome` treatment. `AmbientGlow` reaches 0 inside its
- * own bounds (`atY + sizeY <= 100%`), so no top or bottom fade veil is needed
- * on any platform.
+ * The ambient light behind a screen's top under `chrome: "glass"` (Lumen, the
+ * template app's default style); nothing under Refined. Provided once via
+ * `UIProvider`'s `screenBackdrop` for every `Screen` and mounted directly on
+ * the few full-bleed views that do not use `Screen`. `AmbientGlow` reaches 0
+ * inside its own bounds (`atY + sizeY <= 100%`), so no top or bottom fade veil
+ * is needed on any platform.
  */
 export function ScreenGlow() {
   const chrome = useTreatment("chrome");
-  const { theme } = useTheme();
+  const { theme, scheme } = useTheme();
   if (chrome !== "glass") return null;
-  const accent = theme.colors.accent;
   const isIos = Platform.OS === "ios";
   const isAndroid = Platform.OS === "android";
   const lift = isIos ? IOS_UNDER_HEADER : isAndroid ? 0 : WEB_LIFT;
@@ -44,7 +50,7 @@ export function ScreenGlow() {
       ]}
       aria-hidden
     >
-      <AmbientGlow colors={[accent, accent, accent]} style={StyleSheet.absoluteFill} />
+      <AmbientGlow colors={[theme.colors.accent, ...COMPANIONS[scheme]]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

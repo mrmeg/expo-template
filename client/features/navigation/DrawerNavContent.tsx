@@ -1,7 +1,7 @@
 import React from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, type ViewStyle } from "react-native";
 import { Link, usePathname, useGlobalSearchParams } from "expo-router";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
@@ -93,6 +93,7 @@ export function DrawerNavContent({
   toggleSidebarLabel = "Close sidebar",
 }: DrawerNavContentProps) {
   const { theme, toggleTheme, currentTheme, scheme } = useTheme();
+  const glassChrome = useTreatment("chrome") === "glass";
   const styles = themedStyles(theme);
   const pathname = usePathname();
   // Global, not local: this renders inside the (main) LAYOUT, whose local
@@ -130,7 +131,14 @@ export function DrawerNavContent({
               onPress={onNavigate}
               style={linkPressableStyle(styles.wordmark)}
             >
-              <View style={styles.wordmarkDot} />
+              <View
+                style={[
+                  styles.wordmarkDot,
+                  glassChrome
+                    ? ({ boxShadow: `0px 0px 8px ${withAlpha(theme.colors.accent, 0.55)}` } as ViewStyle)
+                    : null,
+                ]}
+              />
               <SansSerifBoldText size="base" style={styles.wordmarkText}>@mrmeg/expo-ui</SansSerifBoldText>
             </Pressable>
           </Link>
