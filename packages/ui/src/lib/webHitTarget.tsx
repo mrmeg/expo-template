@@ -13,6 +13,19 @@
  * The default extends vertically only: two controls in an 8pt-gap row must
  * never share a hit region. A caller `hitSlop` is used as given, like native.
  * Used by `Button`, `Toggle` and `ToggleGroup` items.
+ *
+ * Exported from `@mrmeg/expo-ui/lib` for an app's own small Pressable (a
+ * custom header or shell button):
+ *
+ * ```tsx
+ * const slop = targetSlopFor(28);
+ * <Pressable hitSlop={slop} onPress={openMenu} accessibilityRole="button" accessibilityLabel="Menu">
+ *   <Icon name="menu" size={20} decorative />
+ *   <WebHitTarget insets={slop} />
+ * </Pressable>
+ * ```
+ *
+ * Reach for `IconButton` first: it already does this.
  */
 import React from "react";
 import { Platform, View, type PressableProps } from "react-native";
@@ -65,6 +78,7 @@ interface WebHitTargetProps {
  */
 export function WebHitTarget({ insets, border = 0, testID = "hit-target" }: WebHitTargetProps) {
   if (Platform.OS !== "web" || !insets) return null;
+  if (!(insets.top || insets.bottom || insets.left || insets.right)) return null;
   return (
     <View
       testID={testID}

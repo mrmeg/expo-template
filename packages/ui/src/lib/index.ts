@@ -8,3 +8,4 @@ export * from "./MotionView";
 export * from "./stateSurface";
 export * from "./themedStyles";
 export * from "./webDocumentScroll";
+export * from "./webHitTarget";
