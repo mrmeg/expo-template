@@ -24,6 +24,8 @@ export const STATUS_BAR_VEIL_GLASS_BLUR_ALPHA = 0.95;
 export const STATUS_BAR_VEIL_GLASS_SOLID_ALPHA = 0.96;
 
 const SLIDE_SETTLE_DELAY_MS = 220;
+/** The largest standard text size; accessibility sizes do not grow the bar's title further. */
+const HEADER_TITLE_MAX_SCALE = 1.35;
 
 type ExpoBlur = typeof import("expo-blur");
 let cachedExpoBlur: ExpoBlur | null | undefined;
@@ -291,6 +293,9 @@ export function NativeAutoHideHeader({
       <SansSerifBoldText
         size={isIos ? "body" : "lg"}
         numberOfLines={1}
+        // The bar is a fixed height, as the system's is: its title stops
+        // growing at the largest standard text size instead of being cut off.
+        maxFontSizeMultiplier={HEADER_TITLE_MAX_SCALE}
         accessibilityRole="header"
         style={[
           styles.title,
