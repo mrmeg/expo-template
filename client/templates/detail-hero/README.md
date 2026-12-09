@@ -1,6 +1,6 @@
 # Detail / Hero template
 
-Hero image detail view.
+Detail view: a hero, plain facts, sections, and one action. The demo describes the template library itself, with counts read from the registries.
 
 ## Files
 
