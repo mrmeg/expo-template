@@ -13,17 +13,22 @@
  */
 
 import React from "react";
-import { Platform, Text } from "react-native";
+import { Platform, StyleSheet, Text } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useRootContext, useSubContext } from "@rn-primitives/dropdown-menu";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../DropdownMenu";
+import { StyledText } from "../StyledText";
+import { spacing } from "../../constants/spacing";
 
 // Mock useTheme hook
 jest.mock("../../hooks/useTheme", () => ({
@@ -34,6 +39,7 @@ jest.mock("../../hooks/useTheme", () => ({
         border: "#E2E8F0",
         popover: "#FFFFFF",
         muted: "#F1F5F9",
+        destructive: "#DC2626",
       },
     },
     getShadowStyle: () => ({}),
@@ -80,6 +86,10 @@ jest.mock("@rn-primitives/dropdown-menu", () => {
     ),
     Content: ({ children, ...props }: any) => <View {...props}>{children}</View>,
     Item: ({ children, ...props }: any) => <Pressable {...props}>{children}</Pressable>,
+    CheckboxItem: ({ children, ...props }: any) => <Pressable {...props}>{children}</Pressable>,
+    RadioItem: ({ children, ...props }: any) => <Pressable {...props}>{children}</Pressable>,
+    SubTrigger: ({ children, ...props }: any) => <Pressable {...props}>{children}</Pressable>,
+    ItemIndicator: ({ children }: any) => <>{children}</>,
     Sub: ({ children, onOpenChange, ...props }: any) => (
       <SubContext.Provider value={useOpenState(onOpenChange)}>
         <View {...props}>{children}</View>
@@ -263,5 +273,115 @@ describe("DropdownMenu exit", () => {
 
     expect(screen.queryByText("Share")).toBeNull();
     expect(fadingViews()).toHaveLength(1);
+  });
+});
+
+describe("DropdownMenu item states", () => {
+  const MUTED = "#F1F5F9";
+  const realOS = Platform.OS;
+
+  afterEach(() => {
+    Platform.OS = realOS;
+    jest.restoreAllMocks();
+  });
+
+  function bg(testID: string) {
+    return StyleSheet.flatten(screen.getByTestId(testID).props.style).backgroundColor;
+  }
+
+  async function renderItems() {
+    await render(
+      <DropdownMenu>
+        <DropdownMenuContent>
+          <DropdownMenuItem testID="item"><Text>Rename</Text></DropdownMenuItem>
+          <DropdownMenuCheckboxItem testID="check" checked onCheckedChange={() => {}}>
+            <Text>Pinned</Text>
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuRadioItem testID="radio" value="a"><Text>A</Text></DropdownMenuRadioItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger testID="sub"><Text>More</Text></DropdownMenuSubTrigger>
+          </DropdownMenuSub>
+          <DropdownMenuItem testID="off" disabled><Text>Off</Text></DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  it("fills an item with muted while pressed on native, and clears it on release", async () => {
+    await renderItems();
+    for (const id of ["item", "check", "radio"]) {
+      expect(bg(id)).toBe("transparent");
+      await fireEvent(screen.getByTestId(id), "pressIn");
+      expect(bg(id)).toBe(MUTED);
+      await fireEvent(screen.getByTestId(id), "pressOut");
+      expect(bg(id)).toBe("transparent");
+    }
+  });
+
+  it("fills the highlighted item on focus (Radix moves focus on hover and arrow keys) and clears it on blur", async () => {
+    const onFocus = jest.fn();
+    await render(
+      <DropdownMenu>
+        <DropdownMenuContent>
+          <DropdownMenuItem testID="item" onFocus={onFocus}><Text>Rename</Text></DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    await fireEvent(screen.getByTestId("item"), "focus");
+    expect(bg("item")).toBe(MUTED);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    await fireEvent(screen.getByTestId("item"), "blur");
+    expect(bg("item")).toBe("transparent");
+  });
+
+  it("highlights the sub-menu trigger the same way while its sub-menu is closed", async () => {
+    let closeSub: () => void = () => {};
+    function SubCloser() {
+      const { onOpenChange } = useSubContext();
+      closeSub = () => onOpenChange(false);
+      return null;
+    }
+    await render(
+      <DropdownMenu>
+        <DropdownMenuContent>
+          <DropdownMenuSub>
+            <SubCloser />
+            <DropdownMenuSubTrigger testID="sub"><Text>More</Text></DropdownMenuSubTrigger>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    await act(() => closeSub());
+    expect(bg("sub")).toBe("transparent");
+    await fireEvent(screen.getByTestId("sub"), "focus");
+    expect(bg("sub")).toBe(MUTED);
+    await fireEvent(screen.getByTestId("sub"), "blur");
+    expect(bg("sub")).toBe("transparent");
+  });
+
+  it("never highlights a disabled item", async () => {
+    await renderItems();
+    await fireEvent(screen.getByTestId("off"), "focus");
+    expect(bg("off")).toBe("transparent");
+  });
+
+  it("gives native rows the touch target as their minimum height", async () => {
+    await renderItems();
+    for (const id of ["item", "check", "radio", "sub"]) {
+      expect(StyleSheet.flatten(screen.getByTestId(id).props.style).minHeight).toBe(spacing.touchTarget);
+    }
+  });
+
+  it('colors a destructive item\'s text with the destructive color', async () => {
+    await render(
+      <DropdownMenu>
+        <DropdownMenuContent>
+          <DropdownMenuItem variant="destructive"><StyledText>Delete</StyledText></DropdownMenuItem>
+          <DropdownMenuItem><StyledText>Rename</StyledText></DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    expect(StyleSheet.flatten(screen.getByText("Delete").props.style).color).toBe("#DC2626");
+    expect(StyleSheet.flatten(screen.getByText("Rename").props.style).color).not.toBe("#DC2626");
   });
 });

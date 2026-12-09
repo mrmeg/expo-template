@@ -107,6 +107,7 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
     disabled: !!disabled,
     scaleTo: 0.97,
     haptic: false,
+    reducedMotionOpacity: true,
   });
   const focus = useFocusVisible();
 
@@ -126,6 +127,9 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
               alignItems: "center",
               justifyContent: "space-between",
               paddingVertical: spacing.sm,
+              // Native: the row is at least the touch target (44 pt iOS,
+              // 48 dp Android). Web keeps its compact pointer row.
+              ...(Platform.OS !== "web" && { minHeight: spacing.touchTarget }),
               borderRadius: spacing.radiusSm,
               ...(Platform.OS === "web" && {
                 cursor: "pointer" as any,

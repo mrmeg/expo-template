@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { Animated } from "react-native";
 import { useScalePress } from "../useScalePress";
+import { interaction } from "../../constants/interaction";
 
 const mockReduceMotion = { value: false };
 jest.mock("../useReduceMotion", () => ({
@@ -17,6 +18,10 @@ jest.mock("expo-haptics", () => ({
 
 function readScale(scale: Animated.Value): number {
   return (scale as unknown as { __getValue: () => number }).__getValue();
+}
+
+function readOpacity(style: { opacity?: Animated.Value }): number | undefined {
+  return style.opacity === undefined ? undefined : readScale(style.opacity);
 }
 
 describe("useScalePress", () => {
@@ -42,5 +47,41 @@ describe("useScalePress", () => {
     const { result } = await renderHook(() => useScalePress({ haptic: true }));
     await act(() => { result.current.pressHandlers.onPressIn(); });
     expect(mockImpactAsync).toHaveBeenCalledTimes(1);
+  });
+
+  describe("reducedMotionOpacity", () => {
+    it("adds no opacity unless asked, so Button, Card and Item do not dim twice", async () => {
+      mockReduceMotion.value = true;
+      const { result } = await renderHook(() => useScalePress());
+      expect(result.current.animatedStyle).not.toHaveProperty("opacity");
+    });
+
+    it("dims to the pressed opacity while pressed under reduce motion, and settles back", async () => {
+      mockReduceMotion.value = true;
+      const { result } = await renderHook(() => useScalePress({ reducedMotionOpacity: true }));
+      expect(readOpacity(result.current.animatedStyle)).toBe(1);
+      await act(() => { result.current.pressHandlers.onPressIn(); });
+      expect(readOpacity(result.current.animatedStyle)).toBe(interaction.pressedOpacity);
+      expect(readScale(result.current.scale)).toBe(1);
+      await act(() => { result.current.pressHandlers.onPressOut(); });
+      expect(readOpacity(result.current.animatedStyle)).toBe(1);
+    });
+
+    it("leaves opacity alone with motion on (the scale is the cue)", async () => {
+      const { result } = await renderHook(() => useScalePress({ reducedMotionOpacity: true }));
+      await act(() => { result.current.pressHandlers.onPressIn(); });
+      expect(readOpacity(result.current.animatedStyle)).toBe(1);
+    });
+
+    it("settles back on press-out even if the control turned disabled mid-press", async () => {
+      mockReduceMotion.value = true;
+      let disabled = false;
+      const { result, rerender } = await renderHook(() => useScalePress({ reducedMotionOpacity: true, disabled }));
+      await act(() => { result.current.pressHandlers.onPressIn(); });
+      disabled = true;
+      await rerender({});
+      await act(() => { result.current.pressHandlers.onPressOut(); });
+      expect(readOpacity(result.current.animatedStyle)).toBe(1);
+    });
   });
 });

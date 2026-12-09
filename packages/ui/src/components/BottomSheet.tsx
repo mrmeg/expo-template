@@ -452,6 +452,7 @@ function SheetCloseButton({ style }: { style?: StyleProp<ViewStyle> }) {
   const { theme } = useTheme();
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     scaleTo: 0.96,
+    reducedMotionOpacity: true,
   });
 
   return (
@@ -462,6 +463,7 @@ function SheetCloseButton({ style }: { style?: StyleProp<ViewStyle> }) {
         onPress={() => onOpenChange(false)}
         onPressIn={pressHandlers.onPressIn}
         onPressOut={pressHandlers.onPressOut}
+        // 32 + 8 × 2 = 48: the touch target on iOS and Android.
         hitSlop={spacing.sm}
         style={[
           {

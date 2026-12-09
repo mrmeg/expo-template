@@ -48,7 +48,7 @@ const layoutTrack = async (width = 302) =>
  * segment row, which is positioned inside the track.
  */
 const segmentHeights = () => {
-  const track = StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).height as number;
+  const track = StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).minHeight as number;
   const row = StyleSheet.flatten(screen.getByTestId("segmented-control-segments").props.style);
   return screen.getAllByRole("button").map((button) => {
     const style = StyleSheet.flatten(button.props.style);
@@ -219,7 +219,7 @@ describe("SegmentedControl (web)", () => {
   });
 
   describe("size", () => {
-    const trackHeight = () => StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).height;
+    const trackHeight = () => StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).minHeight;
 
     it("is a 32 pt track by default", async () => {
       await render(<SegmentedControl values={["A", "B"]} value="A" />);

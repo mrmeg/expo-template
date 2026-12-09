@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { Icon } from "./Icon";
-import { TextClassContext, TextSelectabilityContext } from "./StyledText.context";
+import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
@@ -18,6 +18,7 @@ import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
+import { useMenuItemHighlight } from "../lib/menuItemHighlight";
 import * as DropdownMenuPrimitive from "./overlayPrimitives/dropdownMenu";
 import type { IconName } from "./Icon";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
@@ -78,6 +79,21 @@ function useNativeClose(closeOnPress: boolean | undefined, onPress: ItemPress) {
 }
 
 const claimTouch = () => true;
+const noop = () => {};
+
+/**
+ * Web pointer and focus styles shared by every item: the highlighted fill
+ * (`useMenuItemHighlight`) replaces the browser outline.
+ */
+function webItemStyle(disabled: boolean | null | undefined) {
+  return Platform.OS === "web"
+    ? {
+      cursor: disabled ? "not-allowed" : ("pointer" as any),
+      outlineStyle: "none" as any,
+      userSelect: "none" as any,
+    }
+    : null;
+}
 
 /**
  * DropdownMenuTrigger Component
@@ -124,10 +140,25 @@ function DropdownMenuSubTrigger({
   inset = false,
   children,
   style: styleOverride,
+  onFocus,
+  onBlur,
+  onPressIn,
+  onPressOut,
   ...props
 }: DropdownMenuSubTriggerProps) {
   const { theme } = useTheme();
   const { open } = DropdownMenuPrimitive.useSubContext();
+  const { open: menuOpen } = DropdownMenuPrimitive.useRootContext();
+  // No press scale here: the highlighted fill is the pressed cue.
+  const highlight = useMenuItemHighlight({
+    open: menuOpen,
+    disabled: props.disabled,
+    onFocus,
+    onBlur,
+    onPressIn,
+    onPressOut,
+    press: { onPressIn: noop, onPressOut: noop },
+  });
   const iconName: IconName = Platform.OS === "web" ? "chevron-right" : open ? "chevron-up" : "chevron-down";
 
   return (
@@ -135,18 +166,12 @@ function DropdownMenuSubTrigger({
       <TextSelectabilityContext.Provider value={false}>
         <DropdownMenuPrimitive.SubTrigger
           {...props}
+          {...highlight.handlers}
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            borderRadius: spacing.radiusSm,
-            paddingHorizontal: spacing.sm,
-            paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
-            backgroundColor: open ? theme.colors.muted : "transparent",
-            ...(Platform.OS === "web" && {
-              cursor: "pointer" as any,
-              outlineStyle: "none" as any,
-              userSelect: "none" as any,
-            }),
+            ...styles.subTrigger,
+            backgroundColor: open || highlight.highlighted ? theme.colors.muted : "transparent",
+            ...webItemStyle(props.disabled),
+            ...(props.disabled && { opacity: interaction.disabledOpacity }),
             ...(inset && { paddingLeft: spacing.xl }),
             ...(styleOverride && typeof styleOverride !== "function"
               ? StyleSheet.flatten(styleOverride)
@@ -371,32 +396,42 @@ function DropdownMenuItem({
   style: styleOverride,
   closeOnPress,
   onPress,
+  onFocus,
+  onBlur,
+  onPressIn,
+  onPressOut,
   ...props
 }: DropdownMenuItemProps) {
   const { theme } = useTheme();
+  const { open } = DropdownMenuPrimitive.useRootContext();
   const close = useNativeClose(closeOnPress, onPress);
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!props.disabled,
     scaleTo: 0.97,
     haptic: false,
   });
+  const highlight = useMenuItemHighlight({
+    open,
+    disabled: props.disabled,
+    onFocus,
+    onBlur,
+    onPressIn,
+    onPressOut,
+    press: pressHandlers,
+  });
 
-  return (
+  const item = (
     <TextClassContext.Provider value="">
       <TextSelectabilityContext.Provider value={false}>
         <Animated.View style={scaleStyle}>
           <DropdownMenuPrimitive.Item
             {...props}
             {...close}
-            onPressIn={pressHandlers.onPressIn}
-            onPressOut={pressHandlers.onPressOut}
+            {...highlight.handlers}
             style={{
               ...styles.item,
-              ...(Platform.OS === "web" && {
-                cursor: props.disabled ? "not-allowed" : ("pointer" as any),
-                outlineStyle: "none" as any,
-                userSelect: "none" as any,
-              }),
+              ...(highlight.highlighted && { backgroundColor: theme.colors.muted }),
+              ...webItemStyle(props.disabled),
               ...(props.disabled && { opacity: interaction.disabledOpacity }),
               ...(inset && { paddingLeft: spacing.xl }),
               ...(styleOverride && typeof styleOverride !== "function"
@@ -407,6 +442,15 @@ function DropdownMenuItem({
         </Animated.View>
       </TextSelectabilityContext.Provider>
     </TextClassContext.Provider>
+  );
+
+  // Destructive: the item's text takes the destructive color through
+  // `TextColorContext` (StyledText reads it). `Icon` does not read the
+  // context, so an icon in the item takes `color="destructive"`.
+  return variant === "destructive" ? (
+    <TextColorContext.Provider value={theme.colors.destructive}>{item}</TextColorContext.Provider>
+  ) : (
+    item
   );
 }
 
@@ -421,14 +465,28 @@ function DropdownMenuCheckboxItem({
   style: styleOverride,
   closeOnPress,
   onPress,
+  onFocus,
+  onBlur,
+  onPressIn,
+  onPressOut,
   ...props
 }: DropdownMenuCheckboxItemProps) {
   const { theme } = useTheme();
+  const { open } = DropdownMenuPrimitive.useRootContext();
   const close = useNativeClose(closeOnPress, onPress);
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!props.disabled,
     scaleTo: 0.97,
     haptic: false,
+  });
+  const highlight = useMenuItemHighlight({
+    open,
+    disabled: props.disabled,
+    onFocus,
+    onBlur,
+    onPressIn,
+    onPressOut,
+    press: pressHandlers,
   });
 
   return (
@@ -438,15 +496,11 @@ function DropdownMenuCheckboxItem({
           <DropdownMenuPrimitive.CheckboxItem
             {...props}
             {...close}
-            onPressIn={pressHandlers.onPressIn}
-            onPressOut={pressHandlers.onPressOut}
+            {...highlight.handlers}
             style={{
               ...styles.indicatorItem,
-              ...(Platform.OS === "web" && {
-                cursor: props.disabled ? "not-allowed" : ("pointer" as any),
-                outlineStyle: "none" as any,
-                userSelect: "none" as any,
-              }),
+              ...(highlight.highlighted && { backgroundColor: theme.colors.muted }),
+              ...webItemStyle(props.disabled),
               ...(props.disabled && { opacity: interaction.disabledOpacity }),
               ...(styleOverride && typeof styleOverride !== "function"
                 ? StyleSheet.flatten(styleOverride)
@@ -491,14 +545,28 @@ function DropdownMenuRadioItem({
   style: styleOverride,
   closeOnPress,
   onPress,
+  onFocus,
+  onBlur,
+  onPressIn,
+  onPressOut,
   ...props
 }: DropdownMenuRadioItemProps) {
   const { theme } = useTheme();
+  const { open } = DropdownMenuPrimitive.useRootContext();
   const close = useNativeClose(closeOnPress, onPress);
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!props.disabled,
     scaleTo: 0.97,
     haptic: false,
+  });
+  const highlight = useMenuItemHighlight({
+    open,
+    disabled: props.disabled,
+    onFocus,
+    onBlur,
+    onPressIn,
+    onPressOut,
+    press: pressHandlers,
   });
 
   return (
@@ -508,15 +576,11 @@ function DropdownMenuRadioItem({
           <DropdownMenuPrimitive.RadioItem
             {...props}
             {...close}
-            onPressIn={pressHandlers.onPressIn}
-            onPressOut={pressHandlers.onPressOut}
+            {...highlight.handlers}
             style={{
               ...styles.indicatorItem,
-              ...(Platform.OS === "web" && {
-                cursor: props.disabled ? "not-allowed" : ("pointer" as any),
-                outlineStyle: "none" as any,
-                userSelect: "none" as any,
-              }),
+              ...(highlight.highlighted && { backgroundColor: theme.colors.muted }),
+              ...webItemStyle(props.disabled),
               ...(props.disabled && { opacity: interaction.disabledOpacity }),
               ...(styleOverride && typeof styleOverride !== "function"
                 ? StyleSheet.flatten(styleOverride)
@@ -661,7 +725,18 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     borderRadius: spacing.radiusSm,
     paddingHorizontal: spacing.sm,
     paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
+    // Native rows reach the touch target (44 pt iOS, 48 dp Android); web keeps
+    // its compact pointer rows.
+    ...Platform.select({ web: null, default: { minHeight: spacing.touchTarget } }),
     backgroundColor: "transparent",
+  },
+  subTrigger: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: spacing.radiusSm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
+    ...Platform.select({ web: null, default: { minHeight: spacing.touchTarget } }),
   },
   indicatorItem: {
     position: "relative",
@@ -672,6 +747,7 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
     paddingLeft: spacing.xl,
     paddingRight: spacing.sm,
+    ...Platform.select({ web: null, default: { minHeight: spacing.touchTarget } }),
     backgroundColor: "transparent",
   },
 });

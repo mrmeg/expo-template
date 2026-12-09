@@ -10,6 +10,7 @@ import { Icon, type IconName } from "./Icon";
 import { StyledText } from "./StyledText";
 import { useItemControlLabel } from "./Item";
 import { raisedSelectionFill } from "../lib/selectionFill";
+import { verticalSlopFor } from "../lib/webHitTarget";
 
 /**
  * ThemeSelector — a compact System / Light / Dark switch wired to the kit's
@@ -73,6 +74,16 @@ const OPTIONS: { value: ThemePreference; icon: IconName }[] = [
 const TRACK_HEIGHT = 32;
 const TRACK_INSET = 2;
 const ICON_SEGMENT_WIDTH = 36;
+/** A segment's drawn height inside the track. */
+const SEGMENT_HEIGHT = TRACK_HEIGHT - TRACK_INSET * 2;
+/** Vertical slop from the 28pt segment to `spacing.touchTarget` (44 pt iOS, 48 dp Android). */
+const SEGMENT_SLOP = verticalSlopFor(SEGMENT_HEIGHT);
+/**
+ * Compact segments are 36 wide and flush, so they take no slop between them
+ * (neighbours must not share a target); the two end segments reach past the
+ * track's outer edges to the full target width.
+ */
+const END_SLOP = Math.max(0, spacing.touchTarget - ICON_SEGMENT_WIDTH);
 
 function ThemeSelector({
   value,
@@ -111,9 +122,10 @@ function ThemeSelector({
         style,
       ]}
     >
-      {OPTIONS.map((option) => (
+      {OPTIONS.map((option, index) => (
         <Segment
           key={option.value}
+          edge={showLabels ? null : index === 0 ? "start" : index === OPTIONS.length - 1 ? "end" : null}
           testID={`${testID}-${option.value}`}
           icon={option.icon}
           label={text[option.value]}
@@ -128,6 +140,8 @@ function ThemeSelector({
 }
 
 interface SegmentProps {
+  /** A compact end segment, which reaches past the track edge on that side. */
+  edge: "start" | "end" | null;
   testID: string;
   icon: IconName;
   label: string;
@@ -137,7 +151,7 @@ interface SegmentProps {
   onPress: () => void;
 }
 
-function Segment({ testID, icon, label, showLabel, selected, disabled, onPress }: SegmentProps) {
+function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onPress }: SegmentProps) {
   const { theme, getFocusRingStyle } = useTheme();
   const focus = useFocusVisible();
   const color = selected ? theme.colors.foreground : theme.colors.mutedForeground;
@@ -156,8 +170,14 @@ function Segment({ testID, icon, label, showLabel, selected, disabled, onPress }
       onPress={onPress}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
-      // The track is 32pt; reach the 44pt touch target vertically.
-      hitSlop={{ top: 6, bottom: 6 }}
+      // A segment draws 28pt tall inside the 32pt track; slop reaches the
+      // touch target vertically, and sideways only past the track's ends.
+      hitSlop={{
+        top: SEGMENT_SLOP,
+        bottom: SEGMENT_SLOP,
+        left: edge === "start" ? END_SLOP : 0,
+        right: edge === "end" ? END_SLOP : 0,
+      }}
       style={({ pressed }) => [
         styles.segment,
         showLabel ? styles.segmentStretch : styles.segmentCompact,
@@ -188,7 +208,9 @@ function Segment({ testID, icon, label, showLabel, selected, disabled, onPress }
 const styles = /*#__PURE__*/ StyleSheet.create({
   track: {
     flexDirection: "row",
-    height: TRACK_HEIGHT,
+    // `minHeight`: a label scaled up by the system text size grows the track
+    // instead of clipping; at the default size it is exactly 32.
+    minHeight: TRACK_HEIGHT,
     padding: TRACK_INSET,
     borderRadius: spacing.radiusMd,
   },

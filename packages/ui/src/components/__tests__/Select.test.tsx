@@ -10,6 +10,7 @@ import React from "react";
 import { StyleSheet } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../Select";
+import { spacing } from "../../constants/spacing";
 
 // Mock useTheme hook
 jest.mock("../../hooks/useTheme", () => ({
@@ -215,5 +216,54 @@ describe("SelectContent exit", () => {
     await act(() => fading[0].props.onCSSTransitionEnd());
 
     expect(screen.queryByText("Option A")).toBeNull();
+  });
+});
+
+describe("Select targets and states", () => {
+  const MUTED = "#F1F5F9";
+  const flat = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
+
+  async function renderSelect(size?: "sm" | "md" | "lg") {
+    await render(
+      <Select>
+        <SelectTrigger testID="trigger" size={size}>
+          <SelectValue placeholder="Choose" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem testID="a" value="a" label="Option A" />
+          <SelectItem testID="b" value="b" label="Option B" disabled />
+        </SelectContent>
+      </Select>
+    );
+  }
+
+  it("grows the trigger with its label (minHeight) and reaches the touch target with vertical slop", async () => {
+    await renderSelect("sm");
+    expect(flat("trigger").minHeight).toBe(32);
+    expect(flat("trigger").height).toBeUndefined();
+    // (44 - 32) / 2 above and below; none sideways, so a trigger beside
+    // another control never shares its target.
+    expect(screen.getByTestId("trigger").props.hitSlop).toEqual({ top: 6, bottom: 6 });
+  });
+
+  it("gives native items the touch target as their minimum height", async () => {
+    await renderSelect();
+    expect(flat("a").minHeight).toBe(spacing.touchTarget);
+  });
+
+  it("fills an item with muted while pressed and on focus, never when disabled", async () => {
+    await renderSelect();
+    expect(flat("a").backgroundColor).toBe("transparent");
+    await fireEvent(screen.getByTestId("a"), "pressIn");
+    expect(flat("a").backgroundColor).toBe(MUTED);
+    await fireEvent(screen.getByTestId("a"), "pressOut");
+    expect(flat("a").backgroundColor).toBe("transparent");
+    await fireEvent(screen.getByTestId("a"), "focus");
+    expect(flat("a").backgroundColor).toBe(MUTED);
+    await fireEvent(screen.getByTestId("a"), "blur");
+    expect(flat("a").backgroundColor).toBe("transparent");
+
+    await fireEvent(screen.getByTestId("b"), "focus");
+    expect(flat("b").backgroundColor).toBe("transparent");
   });
 });

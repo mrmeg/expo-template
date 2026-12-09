@@ -42,6 +42,7 @@ import { Icon } from "./Icon";
 import { hapticLight } from "../lib/haptics";
 import { useFontSettings } from "../lib/scopeContexts";
 import { createThemedStyles } from "../lib/themedStyles";
+import { verticalSlopFor } from "../lib/webHitTarget";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import type { Theme } from "../constants/colors";
 import { palette } from "../constants/colors";
@@ -166,8 +167,8 @@ const NATIVE_SURFACE_LAYOUT_KEYS = [
   "flexBasis",
 ] as const;
 
-/** Platform touch-target guideline (pt); the compact fields sit below it. */
-const MIN_TOUCH_TARGET = 44;
+/** Platform touch target (44 pt iOS, 48 dp Android); the compact fields sit below it. */
+const MIN_TOUCH_TARGET = spacing.touchTarget;
 
 /**
  * What the native field's hint says for a `required` field, unless the app
@@ -1047,7 +1048,7 @@ function NativeTextInput({
     if (editable === false) return;
     activeInput()?.focus();
   });
-  // Stretch the touch target to the 44pt guideline without changing the box.
+  // Stretch the touch target to the platform guideline without changing the box.
   const surfaceHitSlop = Math.max(0, Math.ceil((MIN_TOUCH_TARGET - sizeConfig.height) / 2));
 
   useImperativeHandle(ref, () => ({
@@ -1174,6 +1175,29 @@ function NativeTextInput({
     ...(callerPaddingBottom !== undefined ? { paddingBottom: callerPaddingBottom } : null),
     ...(callerPaddingLeft !== undefined ? { paddingLeft: callerPaddingLeft } : null),
     ...(callerPaddingRight !== undefined ? { paddingRight: callerPaddingRight } : null),
+  };
+
+  // The clear and reveal buttons draw a 16-20pt glyph in a `minTarget` box.
+  // Their target reaches `spacing.touchTarget`: vertical slop from the box
+  // (it stays inside the surface's own slop above, so the clipping surface
+  // does not cut it), and sideways only to the left, over the row gap and the
+  // field's right padding, never over its text. The surface clips anything
+  // past its right edge, so the box itself widens by what the slop cannot
+  // cover.
+  const fieldPaddingRight =
+    callerPaddingRight ?? callerPaddingHorizontal ?? callerPadding ?? sizeConfig.paddingHorizontal;
+  const inlineButtonLeftSlop = Math.max(
+    0,
+    Math.min(verticalSlopFor(spacing.minTarget), spacing.xs + fieldPaddingRight),
+  );
+  const inlineButtonTarget = {
+    hitSlop: {
+      top: verticalSlopFor(spacing.minTarget),
+      bottom: verticalSlopFor(spacing.minTarget),
+      left: inlineButtonLeftSlop,
+      right: 0,
+    },
+    style: { minWidth: Math.max(spacing.minTarget, MIN_TOUCH_TARGET - inlineButtonLeftSlop) },
   };
 
   // "System" is an RN-only sentinel (RCTFont resolves it to the system font).
@@ -1312,7 +1336,12 @@ function NativeTextInput({
 
         {showClearButton && (
           <Pressable
-            style={[styles.nativeClearButton, showRightElement && styles.nativeClearButtonCompact]}
+            style={[
+              styles.nativeClearButton,
+              showRightElement && styles.nativeClearButtonCompact,
+              inlineButtonTarget.style,
+            ]}
+            hitSlop={inlineButtonTarget.hitSlop}
             onPress={handleClear}
             accessibilityLabel="Clear input"
             accessibilityRole="button"
@@ -1334,7 +1363,8 @@ function NativeTextInput({
 
         {hasSecureToggle && (
           <Pressable
-            style={styles.nativePasswordToggle}
+            style={[styles.nativePasswordToggle, inlineButtonTarget.style]}
+            hitSlop={inlineButtonTarget.hitSlop}
             onPress={togglePasswordVisible}
             accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}
             accessibilityRole="button"

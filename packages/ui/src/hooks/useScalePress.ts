@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { Animated } from "react-native";
+import { interaction } from "../constants/interaction";
 import { hapticLight, hapticPress } from "../lib/haptics";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { shouldUseNativeDriver } from "../lib/animations";
@@ -33,14 +34,24 @@ interface ScalePressOptions {
    * @default false
    */
   disabled?: boolean;
+  /**
+   * Under Reduce Motion the scale stays at 1; with this on, the returned
+   * `animatedStyle` dims to `interaction.pressedOpacity` while pressed
+   * instead, so the press still shows. Turn it on for controls that draw no
+   * pressed state of their own; leave it off where the pressable already
+   * dims (Button, Card, Item), or the press would dim twice.
+   * @default false
+   */
+  reducedMotionOpacity?: boolean;
 }
 
 /**
  * Hook for press-feedback scale animation using React Native Animated.
  *
  * Returns an animated style and onPressIn/onPressOut handlers to spread onto a
- * Pressable. Under reduced motion the scale stays at 1 — the pressed opacity
- * the components layer on carries the feedback instead.
+ * Pressable. Under reduced motion the scale stays at 1, and the press shows
+ * as opacity instead: the component's own pressed opacity, or the hook's
+ * (`reducedMotionOpacity`) for controls that have none.
  *
  * @example
  * ```tsx
@@ -60,21 +71,26 @@ export function useScalePress(options: ScalePressOptions = {}) {
     damping = 20,
     stiffness = 300,
     disabled = false,
+    reducedMotionOpacity = false,
   } = options;
 
   const reduceMotion = useReducedMotion();
   const scale = useAnimatedValue(1);
+  const opacity = useAnimatedValue(1);
 
   const animateTo = useCallback(
-    (toValue: number) => {
+    (toValue: number, pressed: boolean) => {
       scale.stopAnimation();
 
       // Reduced motion: no scale change at all (not even an instant jump), so
-      // the surface stays still while its pressed opacity does the signalling.
+      // the surface stays still while a pressed opacity does the signalling:
+      // the component's own, or this hook's under `reducedMotionOpacity`.
       if (reduceMotion) {
         scale.setValue(1);
+        opacity.setValue(pressed ? interaction.pressedOpacity : 1);
         return;
       }
+      opacity.setValue(1);
 
       Animated.spring(scale, {
         toValue,
@@ -83,24 +99,26 @@ export function useScalePress(options: ScalePressOptions = {}) {
         useNativeDriver: shouldUseNativeDriver,
       }).start();
     },
-    [damping, reduceMotion, scale, stiffness],
+    [damping, opacity, reduceMotion, scale, stiffness],
   );
 
   const onPressIn = useCallback(() => {
     if (disabled) return;
     if (haptic === true) hapticLight();
     else if (haptic === "setting") hapticPress();
-    animateTo(scaleTo);
+    animateTo(scaleTo, true);
   }, [animateTo, disabled, haptic, scaleTo]);
 
+  // Always settles back, even if the control turned disabled mid-press (a
+  // toggle that starts loading on press), so it is never left scaled or dimmed.
   const onPressOut = useCallback(() => {
-    if (disabled) return;
-    animateTo(1);
-  }, [animateTo, disabled]);
+    animateTo(1, false);
+  }, [animateTo]);
 
-  const animatedStyle = useMemo(() => ({
-    transform: [{ scale }],
-  }), [scale]);
+  const animatedStyle = useMemo(
+    () => (reducedMotionOpacity ? { opacity, transform: [{ scale }] } : { transform: [{ scale }] }),
+    [opacity, reducedMotionOpacity, scale],
+  );
 
   return {
     animatedStyle,

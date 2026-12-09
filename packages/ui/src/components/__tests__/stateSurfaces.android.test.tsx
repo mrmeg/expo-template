@@ -149,7 +149,7 @@ describe("Android state surfaces stay collapsable={false}", () => {
     it("keeps the cells pinned while enabled", async () => {
       await render(<InputOTP value="" onChangeText={() => {}} />);
 
-      const cells = hostViews().filter((node) => styleOf(node).borderWidth !== undefined && styleOf(node).width !== undefined);
+      const cells = hostViews().filter((node) => styleOf(node).borderWidth !== undefined && styleOf(node).minWidth !== undefined);
       expect(cells).toHaveLength(6);
       for (const cell of cells) expect(cell.props.collapsable).toBe(false);
     });

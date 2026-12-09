@@ -90,7 +90,8 @@ describe("Toggle pointer target (web)", () => {
     expect(el.props.focusable).toBe(false);
     const buttons = screen.getAllByRole("switch");
     expect(buttons).toHaveLength(1);
-    expect(flat(buttons[0]).height).toBe(32);
+    expect(flat(buttons[0]).minHeight).toBe(32);
+    expect(flat(buttons[0]).height).toBeUndefined();
   });
 });
 

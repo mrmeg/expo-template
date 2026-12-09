@@ -19,6 +19,8 @@ import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
+import { useMenuItemHighlight } from "../lib/menuItemHighlight";
+import { verticalSlopFor } from "../lib/webHitTarget";
 import * as SelectPrimitive from "./overlayPrimitives/select";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -88,9 +90,13 @@ function SelectTrigger({
     disabled: !!disabled,
     scaleTo: 0.97,
     haptic: false,
+    reducedMotionOpacity: true,
   });
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible();
+  // Native: the drawn box keeps its 32/36/40 height; vertical slop reaches the
+  // touch target, as TextInput's surface does. Web ignores `hitSlop`.
+  const slop = verticalSlopFor(sizeConfig.height);
 
   return (
     <Animated.View style={scaleStyle}>
@@ -101,10 +107,12 @@ function SelectTrigger({
         onPressOut={pressHandlers.onPressOut}
         onFocus={showFocusRing}
         onBlur={hideFocusRing}
+        hitSlop={props.hitSlop ?? (slop > 0 ? { top: slop, bottom: slop } : undefined)}
         style={{
           ...styles.trigger,
           ...shapeRadius(inputShape),
-          height: sizeConfig.height,
+          // Grows with the label at large text sizes instead of clipping it.
+          minHeight: sizeConfig.height,
           paddingHorizontal: sizeConfig.paddingHorizontal,
           borderColor: error ? theme.colors.destructive : theme.colors.border,
           backgroundColor: theme.colors.background,
@@ -321,9 +329,14 @@ function SelectItem({
   style: styleOverride,
   closeOnPress,
   onPress,
+  onFocus,
+  onBlur,
+  onPressIn,
+  onPressOut,
   ...props
 }: SelectItemProps) {
   const { theme } = useTheme();
+  const { open } = SelectPrimitive.useRootContext();
   const close = useNativeClose(closeOnPress, onPress);
   // Render custom element/array children when provided; otherwise fall back to
   // the default ItemText driven by the required `label` prop. Discriminating on
@@ -337,9 +350,18 @@ function SelectItem({
   });
   // On web the primitive's item is a Radix `div` that forwards every prop to
   // the DOM, so RN press handlers would land there as unknown attributes
-  // ("Unknown event handler property onPressIn"). Native renders a Pressable
-  // and keeps the press scale.
-  const itemPressHandlers = Platform.OS === "web" ? undefined : pressHandlers;
+  // ("Unknown event handler property onPressIn"); focus and blur are DOM
+  // events and carry the highlight. Native renders a Pressable and keeps the
+  // press scale, with the highlighted fill while pressed.
+  const highlight = useMenuItemHighlight({
+    open,
+    disabled: props.disabled,
+    onFocus,
+    onBlur,
+    onPressIn,
+    onPressOut,
+    press: Platform.OS === "web" ? null : pressHandlers,
+  });
 
   return (
     <TextClassContext.Provider value="">
@@ -347,9 +369,10 @@ function SelectItem({
       <SelectPrimitive.Item
         {...props}
         {...close}
-        {...itemPressHandlers}
+        {...highlight.handlers}
         style={{
           ...styles.item,
+          ...(highlight.highlighted && { backgroundColor: theme.colors.muted }),
           ...(Platform.OS === "web" && {
             cursor: props.disabled ? "not-allowed" : ("pointer" as any),
             outlineStyle: "none" as any,
@@ -501,6 +524,9 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
     paddingLeft: spacing.xl,
     paddingRight: spacing.sm,
+    // Native rows reach the touch target (44 pt iOS, 48 dp Android); web keeps
+    // its compact pointer rows.
+    ...Platform.select({ web: null, default: { minHeight: spacing.touchTarget } }),
     backgroundColor: "transparent",
   },
 });

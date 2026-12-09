@@ -32,7 +32,7 @@ import { raisedSelectionFill } from "../lib/selectionFill";
  *   - Web:     the kit's own themed control (see `DrawnSegmentedControl`).
  *
  * `size="lg"` draws the kit's own control (`DrawnSegmentedControl`) on every
- * platform at `spacing.touchTarget` (44 pt), because the native control's
+ * platform at `spacing.touchTarget` (44 pt; 48 dp on Android), because the native control's
  * height is fixed by the system: about 32 pt on iOS, and the 40 dp Material 3
  * segmented button on Android.
  *
@@ -94,8 +94,8 @@ export interface SegmentedControlProps {
   /**
    * Control size. `md` is the platform control (system height: about 32 pt on
    * iOS, 40 dp on Android). `lg` is the kit-drawn control at
-   * `spacing.touchTarget` (44) on every platform, for screens that need 44 pt
-   * targets. On `lg`, `tintColor` applies on iOS too, and `appearance` is
+   * `spacing.touchTarget` (44; 48 on Android) on every platform, for screens
+   * that need full-size targets. On `lg`, `tintColor` applies on iOS too, and `appearance` is
    * ignored (the theme decides), as on web today.
    * @default "md"
    */
@@ -245,7 +245,10 @@ function DrawnSegmentedControl({
       onLayout={onLayout}
       style={[
         {
-          height,
+          // `minHeight`: the height sizer below grows the track when the
+          // system text size scales the labels; at the default size it is
+          // exactly `height`.
+          minHeight: height,
           borderRadius: spacing.radiusMd,
           backgroundColor: theme.colors.muted,
           opacity: disabled ? interaction.disabledOpacity : 1,
@@ -283,6 +286,24 @@ function DrawnSegmentedControl({
           </View>
         ))}
       </View>
+      {/* The track's height: one invisible label line padded to `height`, in
+          flow, so a label scaled by the system text size grows the track (and
+          the absolute pill and segments with it) instead of being cut off. */}
+      <View
+        testID="segmented-control-height-sizer"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        aria-hidden
+        style={{
+          pointerEvents: "none",
+          opacity: 0,
+          paddingVertical: Math.max(0, (height - SEGMENT_LABEL_SIZE.lineHeight) / 2),
+        }}
+      >
+        <StyledText selectable={false} numberOfLines={1} fontWeight="medium" style={SEGMENT_LABEL_SIZE}>
+          {values[0] ?? " "}
+        </StyledText>
+      </View>
       {segmentWidth > 0 && selectedIndex >= 0 && (
         <MotionView
           testID="segmented-control-pill"
@@ -304,7 +325,7 @@ function DrawnSegmentedControl({
         />
       )}
       {/* The row spans the full track height so each segment's tap target is the
-          track height (44 pt on `lg`, also on web, where `hitSlop` does nothing);
+          track height (`spacing.touchTarget` on `lg`, also on web, where `hitSlop` does nothing);
           only the pill and focus ring are inset. */}
       <View
         testID="segmented-control-segments"
@@ -347,7 +368,7 @@ function DrawnSegment({ label, selected, disabled, radius, color, onPress }: Dra
       onPress={disabled ? undefined : onPress}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
-      style={[
+      style={({ pressed }) => [
         {
           flex: 1,
           paddingVertical: PILL_INSET,
@@ -357,6 +378,9 @@ function DrawnSegment({ label, selected, disabled, radius, color, onPress }: Dra
             outlineStyle: "none" as any,
           }),
         },
+        // The pressed cue (the drawn control has no press scale), on every
+        // platform and under Reduce Motion alike.
+        pressed && !disabled && { opacity: interaction.pressedOpacity },
       ]}
     >
       {/* Matches the pill's inset box, so the label and focus ring sit where they did. */}
