@@ -18,6 +18,7 @@ import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
 import { createThemedStyles, shouldUseNativeDriver } from "@mrmeg/expo-ui/lib";
+import { useNativeHeaderPinnedBackdrop } from "@/client/lib/navigation/nativeHeaderScroll";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
 // ---------------------------------------------------------------------------
@@ -280,6 +281,7 @@ export function ChatScreen({
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { headerInset } = useScreenChrome();
+  useNativeHeaderPinnedBackdrop();
   const backdrop = useScreenBackdrop();
   const styles = themedStyles(theme);
   const [inputText, setInputText] = React.useState("");

@@ -3,6 +3,7 @@ import { Alert, Platform, StyleSheet, View } from "react-native";
 import { EyebrowText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { HeroScreen } from "./Screen";
 
 function showAlert(msg: string) {
@@ -19,6 +20,7 @@ export default function ScreenHeroDemo() {
       edges={[]}
       padded={false}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       style={styles.container}
       scrollProps={{ showsVerticalScrollIndicator: false }}
     >

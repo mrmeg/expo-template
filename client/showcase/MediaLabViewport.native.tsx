@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo } from "react";
-import { FlatList, View, type ListRenderItemInfo } from "react-native";
+import { View, type ListRenderItemInfo } from "react-native";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
+import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
 import type { MediaLabViewportProps } from "./MediaLabViewport";
 
 // Keep the controls mounted. Loading a distant section creates hundreds of native
@@ -19,7 +20,7 @@ export function MediaLabViewport({ controls, sections, contentStyle, stageStyle 
 
   return (
     <Screen edges={["bottom"]} padded={false} headerInset="none">
-      <FlatList
+      <NativeHeaderFlatList
         data={data}
         keyExtractor={keyExtractor}
         renderItem={renderItem}

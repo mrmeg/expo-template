@@ -7,6 +7,7 @@ import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@mrmeg/expo-ui/components/Accordion";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -79,6 +80,7 @@ export function FaqScreen({
     <Screen
       edges={edges}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       padded={false}
       style={styleOverride}
       contentContainerStyle={styles.scrollContent}

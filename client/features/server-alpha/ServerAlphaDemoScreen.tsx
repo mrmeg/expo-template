@@ -22,6 +22,7 @@ import {
 import { Seo } from "@/client/components/Seo";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import type { serverAlphaLoader } from "@/client/features/server-alpha/loader";
 import type { TemplateServerCatalog } from "@/server/api/template/examples";
 import type { TemplateServerStatus } from "@/server/api/template/status";
@@ -171,6 +172,7 @@ function ServerAlphaWebDemo() {
       edges={[]}
       padded={false}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       contentContainerStyle={styles.content}
     >
       <Seo

@@ -18,6 +18,7 @@ import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { defaultShapeRadius, defaultTreatments, refinedLook } from "@mrmeg/expo-ui/state";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -139,6 +140,7 @@ function LookDetail({ demo }: { demo: DemoLook }) {
         edges={[]}
         padded={false}
         scroll
+        scrollComponent={NativeHeaderScrollView}
         backdrop={null}
         testID="look-detail"
         contentContainerStyle={styles.scrollContent}

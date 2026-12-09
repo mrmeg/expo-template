@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
@@ -13,6 +13,10 @@ import { spacing, type GlassMaterial, type Theme } from "@mrmeg/expo-ui/constant
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { ThemeToggle } from "@/client/showcase";
 import { SKIES, SKY_INK_ON_FILL, type Sky } from "@/client/showcase/materialLabSkies";
+import {
+  NativeHeaderScrollView,
+  OverscrollPinnedBackdrop,
+} from "@/client/lib/navigation/nativeHeaderScroll";
 
 /**
  * Material Lab
@@ -64,7 +68,7 @@ export default function MaterialLabScreen() {
   return (
     <GlassScene style={styles.scene}>
       <GlassBackdrop style={styles.fill}>
-        <ScrollView
+        <NativeHeaderScrollView
           style={styles.fill}
           contentContainerStyle={{
             paddingTop: topInset + CONTROL_SIZE + spacing.lg,
@@ -72,7 +76,9 @@ export default function MaterialLabScreen() {
           }}
           testID="material-lab-scroll"
         >
-          <AmbientGlow colors={sky.glow} style={styles.glow} />
+          <OverscrollPinnedBackdrop style={styles.glow}>
+            <AmbientGlow colors={sky.glow} style={StyleSheet.absoluteFill} />
+          </OverscrollPinnedBackdrop>
           <View style={styles.column}>
             <View style={styles.header}>
               <StyledText semantic="caption" style={styles.dim}>Friday, December 4</StyledText>
@@ -150,7 +156,7 @@ export default function MaterialLabScreen() {
               <EventCard key={event.id} event={event} sky={sky} material={material} blur={blur} timeColor={timeColor} />
             ))}
           </View>
-        </ScrollView>
+        </NativeHeaderScrollView>
       </GlassBackdrop>
 
       {Platform.OS === "ios" ? null : (

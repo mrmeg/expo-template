@@ -3,7 +3,10 @@ import { Platform } from "react-native";
 import { Stack } from "expo-router";
 import { ScreenChromeContext, type ScreenScrollMetrics } from "@mrmeg/expo-ui/state";
 import { useTheme, useDimensions, useWindowInsets } from "@mrmeg/expo-ui/hooks";
-import { MAIN_STACK_SCREENS } from "@/client/features/navigation/mainStackScreens";
+import {
+  MAIN_STACK_SCREENS,
+  NATIVE_HEADER_PINNED_BACKDROP_ROUTES,
+} from "@/client/features/navigation/mainStackScreens";
 import {
   NativeAutoHideHeader,
   nativeHeaderHeightFor,
@@ -12,20 +15,29 @@ import {
   createNativeHeaderRegistry,
   type NativeHeaderRegistry,
 } from "@/client/features/navigation/nativeHeaderStore";
+import { NativeHeaderScrollProvider } from "@/client/lib/navigation/nativeHeaderScroll";
 
 function NativeScreenChromeProvider({
   routeKey,
+  routeName,
   headerShown,
   registry,
   children,
 }: {
   routeKey: string;
+  routeName: string;
   headerShown: boolean;
   registry: NativeHeaderRegistry;
   children: ReactNode;
 }) {
   const insets = useWindowInsets();
   const headerInset = headerShown ? nativeHeaderHeightFor(insets.top) : 0;
+  const pinnedBackdrop = NATIVE_HEADER_PINNED_BACKDROP_ROUTES.has(routeName);
+  const isTabRoute = routeName === "(tabs)";
+  const motion = useMemo(
+    () => registry.getMotion(routeKey, { pinnedBackdrop }),
+    [registry, routeKey, pinnedBackdrop],
+  );
 
   const value = useMemo(
     () =>
@@ -39,7 +51,11 @@ function NativeScreenChromeProvider({
     [headerShown, headerInset, registry, routeKey],
   );
 
-  return <ScreenChromeContext.Provider value={value}>{children}</ScreenChromeContext.Provider>;
+  return (
+    <NativeHeaderScrollProvider motion={motion} isTabRoute={isTabRoute}>
+      <ScreenChromeContext.Provider value={value}>{children}</ScreenChromeContext.Provider>
+    </NativeHeaderScrollProvider>
+  );
 }
 
 export default function MainLayout() {
@@ -69,7 +85,13 @@ export default function MainLayout() {
         ...(isNative
           ? {
             headerTransparent: true,
-            header: (props) => <NativeAutoHideHeader {...props} registry={registry} />,
+            header: (props) => (
+              <NativeAutoHideHeader
+                {...props}
+                registry={registry}
+                pinnedBackdrop={NATIVE_HEADER_PINNED_BACKDROP_ROUTES.has(props.route.name)}
+              />
+            ),
           }
           : null),
         // `layout` is a real Header prop (see the `layout?: Layout` field in
@@ -85,6 +107,7 @@ export default function MainLayout() {
           ? ({ children, route, options }) => (
             <NativeScreenChromeProvider
               routeKey={route.key}
+              routeName={route.name}
               headerShown={options.headerShown !== false}
               registry={registry}
             >

@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
@@ -208,6 +209,7 @@ export function SettingsScreen({ sections, header, edges = ["bottom"], style: st
     <Screen
       edges={edges}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       padded={false}
       style={styleOverride}
       contentContainerStyle={styles.content}

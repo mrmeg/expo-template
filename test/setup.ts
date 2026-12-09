@@ -375,3 +375,85 @@ jest.setTimeout(10000);
 
 // Reanimated and AsyncStorage are stubbed by the UI kit's Jest setup
 // (`@mrmeg/expo-ui/jest-setup`, in `setupFiles` in jest.config.js).
+// Extend Reanimated here with the scroll/mutable primitives used by the
+// UI-thread native header (keeps `@mrmeg/expo-ui/jest-setup` untouched).
+jest.mock("react-native-reanimated", () => {
+  const React = require("react");
+  const { View, ScrollView, FlatList } = require("react-native");
+
+  const makeMutable = (initial: unknown) => {
+    const shared = {
+      value: initial,
+      get: () => shared.value,
+      set: (next: unknown) => {
+        shared.value = next;
+      },
+    };
+    return shared;
+  };
+
+  return {
+    __esModule: true,
+    default: {
+      View,
+      ScrollView,
+      FlatList,
+      createAnimatedComponent: (Component: unknown) => Component,
+    },
+    Easing: { bezier: () => (t: number) => t },
+    makeMutable,
+    cancelAnimation: () => {},
+    runOnJS: (fn: (...args: unknown[]) => unknown) => fn,
+    useAnimatedStyle: (style: () => unknown) => style(),
+    useSharedValue: (initial: unknown) => {
+      const ref = React.useRef(null);
+      if (!ref.current) {
+        ref.current = makeMutable(initial);
+      }
+      return ref.current;
+    },
+    useDerivedValue: (compute: () => unknown) => makeMutable(compute()),
+    useAnimatedReaction: () => {},
+    useAnimatedRef: () => {
+      const ref = React.useRef(null) as any;
+      if (!ref.observe) {
+        ref.observe = () => () => {};
+      }
+      return ref;
+    },
+    useEvent: (handler: (event: unknown) => void) => {
+      const wrapped = (event: any) => handler(event?.nativeEvent ?? event);
+      (wrapped as any).workletEventHandler = {
+        registerForEvents: () => {},
+        unregisterFromEvents: () => {},
+      };
+      return wrapped;
+    },
+    useAnimatedScrollHandler: (handlers: any) => {
+      const onScroll = typeof handlers === "function" ? handlers : handlers?.onScroll;
+      const onEndDrag = typeof handlers === "function" ? undefined : handlers?.onEndDrag;
+      const onMomentumEnd = typeof handlers === "function" ? undefined : handlers?.onMomentumEnd;
+      const wrapped: any = (event: any) => {
+        const nativeEvent = event?.nativeEvent ?? event;
+        if (!nativeEvent) return;
+        const name = nativeEvent.eventName ?? "onScroll";
+        if (name.endsWith("onScrollEndDrag")) {
+          onEndDrag?.(nativeEvent, {});
+        } else if (name.endsWith("onMomentumScrollEnd")) {
+          onMomentumEnd?.(nativeEvent, {});
+        } else {
+          onScroll?.(nativeEvent, {});
+        }
+      };
+      wrapped.workletEventHandler = {
+        registerForEvents: () => {},
+        unregisterFromEvents: () => {},
+      };
+      return wrapped;
+    },
+    withTiming: (target: unknown, _config?: unknown, done?: (finished: boolean) => void) => {
+      if (done) done(true);
+      return target;
+    },
+  };
+});

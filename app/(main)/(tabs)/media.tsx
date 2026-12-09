@@ -5,6 +5,7 @@ import {
   Pressable,
   ActivityIndicator,
   RefreshControl,
+  type FlatList,
 } from "react-native";
 import { useKeySelection, useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -62,6 +63,7 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Seo } from "@/client/components/Seo";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
+import { useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
 
 /** Thumbnails are not a filter: they show on their videos' tiles. */
 type FilterType = "all" | Exclude<keyof typeof MEDIA_PATHS, "thumbnails">;
@@ -176,6 +178,7 @@ function useMediaScreenContent() {
   const styles = themedStyles(theme);
   const { headerInset } = useScreenChrome();
   const handleGridScroll = useScreenScrollHandler();
+  const gridScrollRef = useNativeHeaderScrollRef<FlatList<MediaItem>>();
   const [filter, setFilter] = useState<FilterType>("all");
   // What the viewer was opened with: the items as they were at that moment, and the one tapped. Frozen for the
   // whole visit: every refetch re-signs the URLs, and a `Video` handed a new source restarts what it is playing.
@@ -794,6 +797,7 @@ function useMediaScreenContent() {
         </View>
       ) : (
         <MediaGrid
+          ref={gridScrollRef}
           data={mediaItems}
           keyExtractor={(item) => item.key}
           renderTile={renderMediaItem}
@@ -801,7 +805,7 @@ function useMediaScreenContent() {
           ListHeaderComponent={gridHeader ?? undefined}
           refreshControl={refreshControl}
           extraData={selectedKeys}
-          onScroll={handleGridScroll}
+          onScroll={gridScrollRef ? undefined : handleGridScroll}
           scrollEventThrottle={16}
           contentContainerStyle={headerInset > 0 ? { paddingTop: headerInset } : undefined}
           style={styles.list}

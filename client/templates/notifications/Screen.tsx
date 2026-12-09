@@ -1,7 +1,6 @@
 import React, { ReactNode, useCallback, useMemo } from "react";
 import {
   View,
-  SectionList,
   RefreshControl,
   Pressable,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
 } from "react-native";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
+import { NativeHeaderSectionList } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText, EyebrowText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -306,7 +306,7 @@ export function NotificationListScreen({
 
   return (
     <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
-      <SectionList
+      <NativeHeaderSectionList
         testID="notifications-list"
         sections={sections}
         keyExtractor={(item) => item.id}

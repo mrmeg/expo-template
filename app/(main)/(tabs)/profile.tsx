@@ -42,6 +42,7 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { palette } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
@@ -205,6 +206,7 @@ function ProfileScreen() {
         edges={[]}
         padded={false}
         scroll
+        scrollComponent={NativeHeaderScrollView}
         testID="profile-screen"
         contentContainerStyle={styles.content}
         scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}

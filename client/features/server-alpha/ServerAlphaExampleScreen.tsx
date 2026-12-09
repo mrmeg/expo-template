@@ -18,6 +18,7 @@ import {
 import { Seo } from "@/client/components/Seo";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import type { TemplateServerCatalog } from "@/server/api/template/examples";
 
 const CATALOG_ENDPOINT = "/api/template/examples";
@@ -92,6 +93,7 @@ export default function ServerAlphaExampleScreen() {
       edges={[]}
       padded={false}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       contentContainerStyle={styles.content}
     >
       <Seo
