@@ -11,6 +11,7 @@ import {
 import { Icon } from "./Icon";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
+import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
 import { durations, easings } from "../constants/motion";
@@ -204,7 +205,8 @@ function DropdownMenuSubContent({
   style: styleOverride,
   ...props
 }: DropdownMenuSubContentProps) {
-  const { theme, getShadowStyle } = useTheme();
+  const { theme } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const { open } = DropdownMenuPrimitive.useSubContext();
   const { mounted, shown, onTransitionEnd, transition } = useMenuPresence(open);
 
@@ -212,7 +214,7 @@ function DropdownMenuSubContent({
     return null;
   }
 
-  const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
+  const shadowStyle = StyleSheet.flatten(overlayEdge("soft"));
   const motion: MotionStyle = {
     opacity: shown ? 1 : 0,
     transform: [{ scale: shown ? 1 : 0.98 }],
@@ -228,7 +230,6 @@ function DropdownMenuSubContent({
         style={{
           backgroundColor: theme.colors.popover,
           borderWidth: 1,
-          borderColor: theme.colors.border,
           borderRadius: spacing.radiusMd,
           padding: spacing.xs,
           minWidth: 192,
@@ -273,7 +274,8 @@ function DropdownMenuContent({
   onPointerDownOutside,
   ...props
 }: DropdownMenuContentProps) {
-  const { theme, getShadowStyle } = useTheme();
+  const { theme } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const insets = useSafeAreaInsets();
   const { open, onOpenChange } = DropdownMenuPrimitive.useRootContext();
   const { mounted, shown, onTransitionEnd, transition } = useMenuPresence(open);
@@ -297,7 +299,7 @@ function DropdownMenuContent({
       },
     }
     : { onPointerDownOutside };
-  const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
+  const shadowStyle = StyleSheet.flatten(overlayEdge("soft"));
   const layerMotion: MotionStyle = { opacity: shown ? 1 : 0, transitionProperty: "opacity", ...transition };
   const cardMotion: MotionStyle = {
     transform: [{ scale: shown ? 1 : 0.98 }],
@@ -345,7 +347,6 @@ function DropdownMenuContent({
                   style={{
                     backgroundColor: theme.colors.popover,
                     borderWidth: 1,
-                    borderColor: theme.colors.border,
                     borderRadius: spacing.radiusSm,
                     padding: spacing.xs,
                     minWidth: 128,

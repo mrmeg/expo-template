@@ -10,6 +10,7 @@ import {
 import { Icon } from "./Icon";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
+import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { shapeRadius, useShape } from "../hooks/useShape";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
@@ -203,7 +204,8 @@ function SelectContent({
   children,
   ...props
 }: SelectContentProps) {
-  const { theme, getShadowStyle } = useTheme();
+  const { theme } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const insets = useSafeAreaInsets();
   const { open, onOpenChange } = SelectPrimitive.useRootContext();
   const reduceMotion = useReducedMotion();
@@ -214,7 +216,7 @@ function SelectContent({
     return null;
   }
 
-  const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
+  const shadowStyle = StyleSheet.flatten(overlayEdge("soft"));
   // Enter over `normal`, exit over `fast`; `transitionProperty` is declared for
   // the views' whole life (Reanimated ignores one first declared with the
   // value change), and reduce motion drops the duration.
@@ -267,7 +269,6 @@ function SelectContent({
                     style={{
                       backgroundColor: theme.colors.popover,
                       borderWidth: 1,
-                      borderColor: theme.colors.border,
                       borderRadius: spacing.radiusSm,
                       padding: spacing.xs,
                       minWidth: 128,

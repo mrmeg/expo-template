@@ -1,5 +1,6 @@
 import { TextClassContext, TextColorContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
+import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { spacing } from "../constants/spacing";
 import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
@@ -49,6 +50,7 @@ function PopoverTrigger({ disabled, ...props }: PopoverTriggerProps) {
     disabled: !!disabled,
     scaleTo: 0.97,
     haptic: false,
+    reducedMotionOpacity: true,
   });
 
   return (
@@ -240,7 +242,8 @@ function PopoverCard({
   motionStyle,
   ...props
 }: PopoverCardProps) {
-  const { theme, getShadowStyle } = useTheme();
+  const { theme } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const { triggerPosition, contentLayout } = PopoverPrimitive.useRootContext();
   const [scrollFrameHeight, setScrollFrameHeight] = React.useState<number>();
   const [scrollContentHeight, setScrollContentHeight] = React.useState<number>();
@@ -282,11 +285,11 @@ function PopoverCard({
   const contentStyle = StyleSheet.flatten([
     {
       backgroundColor: theme.colors.popover,
-      borderColor: theme.colors.border,
       borderWidth: 1,
       borderRadius: spacing.radiusMd,
       padding: spacing.xs,
-      ...getShadowStyle("soft"),
+      // Shadow in light, border in dark and more contrast.
+      ...overlayEdge("soft"),
     },
     placementStyle,
     style,

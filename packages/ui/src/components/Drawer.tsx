@@ -16,6 +16,7 @@ import { Portal } from "@rn-primitives/portal";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { Pressable as SlotPressable } from "@rn-primitives/slot";
 import { useTheme } from "../hooks/useTheme";
+import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { useDimensions } from "../hooks/useDimensions";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { shouldUseNativeDriver } from "../lib/animations";
@@ -40,17 +41,26 @@ import { SansSerifBoldText } from "./StyledText";
  * // Uncontrolled (internal state management)
  * <Drawer side="left">
  *   <Drawer.Trigger asChild>
- *     <Button>Open Menu</Button>
+ *     <Button preset="ghost" text="Menu" />
  *   </Drawer.Trigger>
  *   <Drawer.Content>
  *     <Drawer.Header>
  *       <SansSerifBoldText>Menu</SansSerifBoldText>
  *     </Drawer.Header>
  *     <Drawer.Body>
- *       <SansSerifText>Content here</SansSerifText>
+ *       <ItemGroup>
+ *         <Item onPress={() => router.push("/inbox")}>
+ *           <ItemContent><ItemTitle>Inbox</ItemTitle></ItemContent>
+ *         </Item>
+ *         <Item onPress={() => router.push("/settings")}>
+ *           <ItemContent><ItemTitle>Settings</ItemTitle></ItemContent>
+ *         </Item>
+ *       </ItemGroup>
  *     </Drawer.Body>
  *     <Drawer.Footer>
- *       <DrawerCloseButton />
+ *       <Drawer.Close asChild>
+ *         <Button preset="outline" text="Close" />
+ *       </Drawer.Close>
  *     </Drawer.Footer>
  *   </Drawer.Content>
  * </Drawer>
@@ -450,7 +460,8 @@ function DrawerOverlayContent({
 }: DrawerContentProps) {
   const drawerContext = useDrawerContext();
   const { open, onOpenChange, side, width, closeOnBackdropPress } = drawerContext;
-  const { theme, getShadowStyle } = useTheme();
+  const { theme } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const insets = useSafeAreaInsets();
   // Under reduce motion every open, close and swipe-release move takes 0 ms.
   const reduceMotion = useReducedMotion();
@@ -677,7 +688,8 @@ function DrawerOverlayContent({
     return null;
   }
 
-  const shadowStyle = StyleSheet.flatten(getShadowStyle("soft"));
+  // Shadow in light, border in dark and more contrast.
+  const edgeStyle = StyleSheet.flatten(overlayEdge("soft"));
 
   const drawerStyle: ViewStyle = {
     position: "absolute",
@@ -688,11 +700,10 @@ function DrawerOverlayContent({
     // App chrome sits on the sunken tier so it reads as a layer beneath the
     // content pane rather than the same surface.
     backgroundColor: theme.colors.surfaceSunken,
-    borderColor: theme.colors.border,
     ...(side === "left"
       ? { borderRightWidth: 1 }
       : { borderLeftWidth: 1 }),
-    ...shadowStyle,
+    ...edgeStyle,
     paddingTop: insets.top,
     paddingBottom: insets.bottom,
     ...(Platform.OS === "web" && { zIndex: 51 }),
@@ -805,7 +816,8 @@ function DrawerRailContent({
 }: DrawerContentProps) {
   const { side, expanded, collapsedWidth, expandedWidth, expandOnHover } =
     useDrawerContext();
-  const { theme, getShadowStyle } = useTheme();
+  const { theme } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const insets = useSafeAreaInsets();
 
   // Hover is a transient "peek" tracked locally; the pinned state comes from
@@ -866,8 +878,10 @@ function DrawerRailContent({
     animateExpandedChange(effectiveExpanded);
   }, [effectiveExpanded]);
 
+  // Collapsed, the rail is in-flow chrome: its border is the edge. Expanded, it
+  // floats over the content: shadow in light, border in dark and more contrast.
   const shadowStyle = effectiveExpanded
-    ? StyleSheet.flatten(getShadowStyle("elevated"))
+    ? StyleSheet.flatten(overlayEdge("elevated"))
     : undefined;
 
   // The rail is in-flow: its own width is what content sits beside, so growing it
@@ -883,8 +897,8 @@ function DrawerRailContent({
     paddingBottom: insets.bottom,
     ...(Platform.OS === "web" && {
       transition: reduceMotion
-        ? "box-shadow 0.18s ease"
-        : "width 0.18s ease, box-shadow 0.18s ease",
+        ? "box-shadow 0.18s ease, border-color 0.18s ease"
+        : "width 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease",
     }),
   };
 
