@@ -12,9 +12,14 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 // ---------------------------------------------------------------------------
 
 export interface FeatureGridItem {
-  icon: IconName;
   title: string;
   description: string;
+  /**
+   * A glyph beside the title. Leave it out unless it carries meaning the
+   * title doesn't (a platform, a file type); a lightning bolt for "fast" is
+   * decoration.
+   */
+  icon?: IconName;
 }
 
 export interface FeatureGridBlockProps {
@@ -26,34 +31,20 @@ export interface FeatureGridBlockProps {
 
 const DEFAULT_ITEMS: FeatureGridItem[] = [
   {
-    icon: "droplet",
     title: "Themed by default",
     description: "Every block reads the active theme. Swap palettes without touching a block.",
   },
   {
-    icon: "smartphone",
-    title: "Native + web",
+    title: "Native and web",
     description: "One source renders to iOS, Android, and the web.",
   },
   {
-    icon: "list",
     title: "Recipe included",
-    description: "Each block documents the components it composes, so it teaches as it ships.",
+    description: "Each block lists the components it composes, so you can see how it is built.",
   },
   {
-    icon: "copy",
     title: "Copy, don't import",
     description: "Blocks are open code. Copy the folder and make it yours.",
-  },
-  {
-    icon: "layout-grid",
-    title: "Registry-driven",
-    description: "gen:blocks scans meta files and writes the registry; no hand-editing.",
-  },
-  {
-    icon: "search",
-    title: "Searchable",
-    description: "Blocks surface in the same index as components and templates.",
   },
 ];
 
@@ -64,30 +55,31 @@ const DEFAULT_ITEMS: FeatureGridItem[] = [
 /**
  * FeatureGridBlock
  *
- * Icon + title + copy features in a responsive grid: one column on phones, two
- * on mid-width, three on wide viewports. Each feature sits flat on the
- * container's gutter, separated by whitespace rather than boxed in a card.
- * Column count comes from `useDimensions()` (seeded for the export-time
- * prerender) rather than `useWindowDimensions()`, and the per-item width is an
- * inline `flexBasis` so the value always ships in the exported HTML shell,
- * which the client's first render must match.
+ * Title + copy pairs, read like a list: one column on phones, two from
+ * mid-width up. Each feature sits flat on the container's gutter, separated by
+ * whitespace rather than boxed in a card, and leads with its title; an icon is
+ * optional and sits beside the title, never above it as a tile. Column count
+ * comes from `useDimensions()` (seeded for the export-time prerender) rather
+ * than `useWindowDimensions()`, and the per-item width is an inline
+ * `flexBasis` so the value always ships in the exported HTML shell, which the
+ * client's first render must match.
  *
  * @example
  * ```tsx
  * <FeatureGridBlock
- *   items={[{ icon: "droplet", title: "Themed", description: "Reads the active theme." }]}
+ *   items={[{ title: "Works offline", description: "Edits sync when you reconnect." }]}
  * />
  * ```
  */
 export function FeatureGridBlock({ items = DEFAULT_ITEMS, style: styleOverride }: FeatureGridBlockProps) {
   const { theme } = useTheme();
-  const { isSmallScreen, isMediumScreen } = useDimensions();
+  const { isSmallScreen } = useDimensions();
   const styles = themedStyles(theme);
 
-  const columns = isSmallScreen ? 1 : isMediumScreen ? 2 : 3;
+  const columns = isSmallScreen ? 1 : 2;
   // Percentage basis rather than a measured pixel width: no onLayout pass, and
-  // the subtraction keeps `columns` items plus their `spacing.lg` column gaps
-  // inside one row down to a ~400pt-wide host; flexGrow takes up the slack.
+  // the subtraction keeps two items plus their column gap inside one row;
+  // flexGrow takes up the slack.
   const itemBasis: DimensionValue = `${100 / columns - (columns > 1 ? 4 : 0)}%`;
 
   return (
@@ -95,10 +87,14 @@ export function FeatureGridBlock({ items = DEFAULT_ITEMS, style: styleOverride }
       <View style={styles.grid}>
         {items.map((item) => (
           <View key={item.title} style={[styles.item, { flexBasis: itemBasis }]}>
-            <View style={styles.iconWrap}>
-              <Icon name={item.icon} size={spacing.iconSm} color={theme.colors.accent} decorative />
+            <View style={styles.titleRow}>
+              {item.icon && (
+                <Icon name={item.icon} size={spacing.iconSm} color={theme.colors.foreground} decorative />
+              )}
+              <SansSerifBoldText size="base" style={styles.title} accessibilityRole="header">
+                {item.title}
+              </SansSerifBoldText>
             </View>
-            <SansSerifBoldText size="base">{item.title}</SansSerifBoldText>
             <SansSerifText size="sm" style={styles.description}>
               {item.description}
             </SansSerifText>
@@ -112,8 +108,6 @@ export function FeatureGridBlock({ items = DEFAULT_ITEMS, style: styleOverride }
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
-
-const ICON_WRAP_SIZE = 32;
 
 // Module scope, not render time: theme-dependent styles created during render
 // miss the stylesheet snapshot baked into the exported HTML, so the shell
@@ -135,16 +129,13 @@ const createStyles = (theme: Theme) =>
       flexGrow: 1,
       gap: spacing.xs,
     },
-    iconWrap: {
-      width: ICON_WRAP_SIZE,
-      height: ICON_WRAP_SIZE,
-      borderRadius: spacing.radiusSm,
+    titleRow: {
+      flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.colors.muted,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.colors.accent,
-      marginBottom: spacing.xs,
+      gap: spacing.sm,
+    },
+    title: {
+      flexShrink: 1,
     },
     description: {
       color: theme.colors.mutedForeground,
