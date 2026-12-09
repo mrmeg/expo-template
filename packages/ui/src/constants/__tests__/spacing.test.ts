@@ -55,3 +55,32 @@ describe("radius scale", () => {
     expect(radiusFull).toBe(spacing.radiusFull);
   });
 });
+
+describe("touch target", () => {
+  function touchTargetOn(os: "ios" | "android" | "web") {
+    let value = 0;
+    jest.isolateModules(() => {
+      // jest-expo's `Platform.select` answers for iOS whatever `OS` says, so
+      // stand in for the platform's own lookup while the module loads.
+      const { Platform } = require("react-native");
+      const realOS = Platform.OS;
+      const realSelect = Platform.select;
+      Platform.OS = os;
+      Platform.select = (specifics: Record<string, unknown>) =>
+        os in specifics ? specifics[os] : specifics.default;
+      try {
+        value = require("../spacing").spacing.touchTarget;
+      } finally {
+        Platform.OS = realOS;
+        Platform.select = realSelect;
+      }
+    });
+    return value;
+  }
+
+  it("is 44 pt on iOS and web and 48 dp on Android", () => {
+    expect(touchTargetOn("ios")).toBe(44);
+    expect(touchTargetOn("web")).toBe(44);
+    expect(touchTargetOn("android")).toBe(48);
+  });
+});
