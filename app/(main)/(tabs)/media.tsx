@@ -2,11 +2,10 @@ import { useCallback, useMemo, useState } from "react";
 import {
   View,
   StyleSheet,
-  Pressable,
-  ActivityIndicator,
   RefreshControl,
   type FlatList,
 } from "react-native";
+import { router } from "expo-router";
 import { useKeySelection, useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import {
@@ -16,9 +15,11 @@ import {
 } from "@mrmeg/expo-ui/components/StyledText";
 import { Alert } from "@mrmeg/expo-ui/components/Alert";
 import { Button } from "@mrmeg/expo-ui/components/Button";
-import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
-import { MediaGrid } from "@mrmeg/expo-ui/components/MediaGrid";
+import { MediaGrid, useMediaGridLayout } from "@mrmeg/expo-ui/components/MediaGrid";
+import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
+import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
 import { MediaSelectionBar } from "@mrmeg/expo-ui/components/MediaSelectionBar";
 import { MediaTile } from "@mrmeg/expo-ui/components/MediaTile";
 import { UploadQueue } from "@mrmeg/expo-ui/components/UploadQueue";
@@ -64,6 +65,7 @@ import { Seo } from "@/client/components/Seo";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
 import { useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
+import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
 
 /** Thumbnails are not a filter: they show on their videos' tiles. */
 type FilterType = "all" | Exclude<keyof typeof MEDIA_PATHS, "thumbnails">;
@@ -85,6 +87,10 @@ const MEDIA_FILTERS: { key: FilterType; label: string }[] = [
   { key: "videos", label: "Videos" },
   { key: "uploads", label: "Uploads" },
 ];
+const MEDIA_FILTER_LABELS = MEDIA_FILTERS.map((f) => f.label);
+
+/** Rows of placeholder tiles while the first list loads: enough to fill a phone. */
+const SKELETON_ROWS = 3;
 
 // Media is the content here, so it fills the width: `MediaGrid` sizes square
 // tiles to the column (2 up on a phone) and caps and centres it on wide screens.
@@ -383,8 +389,8 @@ function useMediaScreenContent() {
     notify.loading("Deleting", {
       messages: [
         selectedForDelete.length === 1
-          ? "Deleting selected file..."
-          : `Deleting ${selectedForDelete.length} selected files...`,
+          ? "Deleting selected file…"
+          : `Deleting ${selectedForDelete.length} selected files…`,
       ],
     });
 
@@ -607,31 +613,20 @@ function useMediaScreenContent() {
 
   const controlsBlock = (
     <>
-      {/* Filter Tabs */}
+      {/* Which folder the grid shows. The kit control carries the 44 pt
+          targets, the selected state and the roles. */}
       <View style={styles.filterRow}>
-        {MEDIA_FILTERS.map((f) => (
-          <Pressable
-            key={f.key}
-            style={[
-              styles.filterTab,
-              filter === f.key && styles.filterTabActive,
-            ]}
-            onPress={() => {
-              setFilter(f.key);
-              clearSelection();
-            }}
-          >
-            <SansSerifText
-              size="sm"
-              style={[
-                styles.filterText,
-                filter === f.key && styles.filterTextActive,
-              ]}
-            >
-              {f.label}
-            </SansSerifText>
-          </Pressable>
-        ))}
+        <SegmentedControl
+          size="lg"
+          values={MEDIA_FILTER_LABELS}
+          value={MEDIA_FILTERS.find((f) => f.key === filter)?.label}
+          onValueChange={(label) => {
+            const next = MEDIA_FILTERS.find((f) => f.label === label);
+            if (!next) return;
+            setFilter(next.key);
+            clearSelection();
+          }}
+        />
       </View>
 
       {/* Summary + actions: a flat row on the gutter, no panel around it */}
@@ -733,67 +728,61 @@ function useMediaScreenContent() {
 
       {/* File List */}
       {mediaDisabled ? (
-        <View style={styles.emptyContainer} testID="media-disabled">
-          <Icon name="cloud-off" size={48} color={theme.colors.mutedForeground} />
-          <SansSerifText size="body" style={styles.emptyText}>Media storage not configured</SansSerifText>
-          <SansSerifText size="base" style={styles.emptySubtext}>
-            Set the R2/S3 env vars in .env to enable uploads, listing, and signed URLs.
-          </SansSerifText>
-          {missingEnvVars && missingEnvVars.length > 0 && (
-            <MonoText size="sm" style={styles.disabledMissing}>
-              Missing: {missingEnvVars.join(", ")}
-            </MonoText>
-          )}
+        <View style={styles.stateContainer} testID="media-disabled">
+          <EmptyState
+            icon="cloud-off"
+            title="Media storage not configured"
+            description="Set the R2/S3 env vars in .env to enable uploads, listing, and signed URLs."
+          >
+            {missingEnvVars && missingEnvVars.length > 0 ? (
+              <MonoText size="sm" style={styles.disabledMissing}>
+                Missing: {missingEnvVars.join(", ")}
+              </MonoText>
+            ) : null}
+          </EmptyState>
         </View>
       ) : mediaAccessError ? (
-        <View style={styles.emptyContainer} testID="media-auth-required">
-          <Icon name="lock" size={48} color={theme.colors.mutedForeground} />
-          <SansSerifText size="body" style={styles.emptyText}>
-            {mediaAccessError.problem.kind === "unauthorized"
-              ? "Sign in to access media"
-              : "Media access denied"}
-          </SansSerifText>
-          <SansSerifText size="base" style={styles.emptySubtext}>
-            {mediaAccessError.message}
-          </SansSerifText>
-          <Button
-            preset="default"
-            size="sm"
-            text="Retry"
-            style={styles.retryButton}
-            onPress={() => refetch()}
-          />
+        <View style={styles.stateContainer} testID="media-auth-required">
+          {mediaAccessError.problem.kind === "unauthorized" && isAuthEnabled() ? (
+            // Signing in is the only way past a 401, so that is the action.
+            <EmptyState
+              icon="lock"
+              title="Sign in to see your media"
+              description="Your photos and videos are stored with your account. Sign in to upload, view, and delete them."
+              actionLabel="Sign in"
+              onAction={() => router.navigate("/(main)/(tabs)/profile")}
+            />
+          ) : (
+            <EmptyState
+              icon="lock"
+              title="Media access denied"
+              description={mediaAccessError.message}
+              actionLabel="Try again"
+              onAction={() => refetch()}
+            />
+          )}
         </View>
       ) : fetchError ? (
-        <View style={styles.emptyContainer} testID="media-error">
-          <Icon name="triangle-exclamation-point" size={48} color={theme.colors.destructive} />
-          <SansSerifText size="body" style={styles.emptyText}>Couldn&apos;t load media</SansSerifText>
-          <SansSerifText size="base" style={styles.emptySubtext}>
-            {fetchError instanceof Error ? fetchError.message : "Try again in a moment."}
-          </SansSerifText>
-          <Button
-            preset="default"
-            size="sm"
-            text="Retry"
-            style={styles.retryButton}
-            onPress={() => refetch()}
+        <View style={styles.stateContainer} testID="media-error">
+          <EmptyState
+            icon="triangle-exclamation-point"
+            title="Couldn't load media"
+            description={fetchError instanceof Error ? fetchError.message : "Check your connection, then try again."}
+            actionLabel="Try again"
+            onAction={() => refetch()}
           />
         </View>
       ) : isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
+        <MediaGridSkeleton />
       ) : mediaItems.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Icon
-            name="folder"
-            size={48}
-            color={theme.colors.mutedForeground}
+        <View style={styles.stateContainer} testID="media-empty">
+          <EmptyState
+            icon="folder"
+            title="No files yet"
+            description="Upload a photo or video and it will appear here."
+            actionLabel="Upload media"
+            onAction={handleUpload}
           />
-          <SansSerifText size="body" style={styles.emptyText}>No files found</SansSerifText>
-          <SansSerifText size="base" style={styles.emptySubtext}>
-            Upload some media to see it here
-          </SansSerifText>
         </View>
       ) : (
         <MediaGrid
@@ -824,6 +813,35 @@ function useMediaScreenContent() {
   );
 }
 
+/**
+ * Loading placeholder shaped like the grid it stands in for: the same columns,
+ * tile size, gap and insets `MediaGrid` will use, so nothing moves when the
+ * files arrive. `Skeleton` holds still under Reduce Motion.
+ */
+function MediaGridSkeleton() {
+  const { columns, tileSize, onLayout } = useMediaGridLayout({ maxWidth: MAX_CONTENT_WIDTH });
+  const { theme } = useTheme();
+  const styles = themedStyles(theme);
+  return (
+    <View
+      style={styles.skeleton}
+      onLayout={onLayout}
+      testID="media-loading"
+      accessible
+      accessibilityLabel="Loading media"
+      accessibilityState={{ busy: true }}
+    >
+      {Array.from({ length: SKELETON_ROWS }, (_, row) => (
+        <View key={row} style={styles.skeletonRow}>
+          {Array.from({ length: columns }, (_, column) => (
+            <Skeleton key={column} width={tileSize} height={tileSize} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function formatDate(isoString: string): string {
   if (!isoString) return "";
   const date = new Date(isoString);
@@ -842,25 +860,8 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.background,
     },
     filterRow: {
-      flexDirection: "row",
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.sm,
-      gap: spacing.xs,
-    },
-    filterTab: {
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: spacing.radiusSm,
-      backgroundColor: theme.colors.muted,
-    },
-    filterTabActive: {
-      backgroundColor: theme.colors.primary,
-    },
-    filterText: {
-      color: theme.colors.mutedForeground,
-    },
-    filterTextActive: {
-      color: theme.colors.primaryForeground,
     },
     // The header rows sit in the same capped column as the grid.
     column: {
@@ -902,35 +903,28 @@ const createStyles = (theme: Theme) =>
     uploadQueue: {
       paddingTop: spacing.sm,
     },
-    loadingContainer: {
+    // The same insets and gap as `MediaGrid`'s content, so the skeleton
+    // tiles sit where the real ones will.
+    skeleton: {
+      width: "100%",
+      maxWidth: MAX_CONTENT_WIDTH,
+      alignSelf: "center",
+      paddingHorizontal: spacing.screenPadding,
+      paddingTop: spacing.md,
+      gap: spacing.md,
+    },
+    skeletonRow: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    stateContainer: {
       flex: 1,
       justifyContent: "center",
-      alignItems: "center",
-    },
-    emptyContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      padding: spacing.xl,
-    },
-    emptyText: {
-      color: theme.colors.foreground,
-      marginTop: spacing.md,
-    },
-    emptySubtext: {
-      color: theme.colors.mutedForeground,
-      marginTop: spacing.xs,
-      textAlign: "center",
+      paddingHorizontal: spacing.screenPadding,
     },
     disabledMissing: {
       color: theme.colors.mutedForeground,
-      marginTop: spacing.sm,
       textAlign: "center",
-    },
-    // Button pins itself to flex-start unless the style override supplies
-    // alignSelf, so the parent's alignItems: "center" alone won't center it.
-    retryButton: {
-      alignSelf: "center",
     },
     list: {
       flex: 1,
