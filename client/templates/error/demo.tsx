@@ -1,11 +1,9 @@
 import React, { useState } from "react";
-import { View, Pressable, StyleSheet, Alert, Platform } from "react-native";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { View, StyleSheet, Alert, Platform } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
-import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
+import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
 import { ErrorScreen, type ErrorVariant } from "./Screen";
-import type { Theme } from "@mrmeg/expo-ui/constants";
 
 const VARIANTS: { key: ErrorVariant; label: string }[] = [
   { key: "not-found", label: "Not found" },
@@ -24,80 +22,52 @@ function showAlert(msg: string) {
 }
 
 export default function ScreenErrorDemo() {
-  const { theme } = useTheme();
-  const styles = themedStyles(theme);
   const [variant, setVariant] = useState<ErrorVariant>("generic");
 
-  return (
-    <View style={styles.container}>
-      <View style={styles.tabBar}>
-        {VARIANTS.map((v) => {
-          const isActive = v.key === variant;
-          return (
-            <Pressable
-              key={v.key}
-              onPress={() => setVariant(v.key)}
-              style={[
-                styles.tab,
-                isActive && { backgroundColor: theme.colors.primary },
-              ]}
-            >
-              <SansSerifText
-                size="sm"
-                style={[
-                  styles.tabText,
-                  isActive && { color: theme.colors.primaryForeground },
-                ]}
-              >
-                {v.label}
-              </SansSerifText>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <ErrorScreen
-        variant={variant}
-        estimatedReturn={variant === "maintenance" ? "Back by 3:00 PM EST" : undefined}
-        primaryAction={{
-          label: "Try again",
-          onPress: () => showAlert(`Retry action for "${variant}"`),
+  // The picker is the screen's header slot, so it sits inside the same insets
+  // as the message: below the Stack header (Screen adds its height when the
+  // header overlays the content) and clear of the home indicator.
+  const picker = (
+    <View style={styles.picker}>
+      <ToggleGroup
+        type="single"
+        variant="chip"
+        size="lg"
+        value={variant}
+        onValueChange={(next) => {
+          if (next) setVariant(next as ErrorVariant);
         }}
-        secondaryAction={{
-          label: "Go home",
-          onPress: () => showAlert("Navigate home"),
-        }}
-        style={styles.screen}
-      />
+        accessibilityLabel="Error type"
+      >
+        {VARIANTS.map((v) => (
+          <ToggleGroupItem key={v.key} value={v.key}>
+            <StyledText>{v.label}</StyledText>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </View>
+  );
+
+  return (
+    <ErrorScreen
+      edges={["bottom"]}
+      header={picker}
+      variant={variant}
+      estimatedReturn={variant === "maintenance" ? "Back by 3:00 PM EST" : undefined}
+      primaryAction={{
+        label: "Try again",
+        onPress: () => showAlert(`Retry action for "${variant}"`),
+      }}
+      secondaryAction={{
+        label: "Go home",
+        onPress: () => showAlert("Navigate home"),
+      }}
+    />
   );
 }
 
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
-    tabBar: {
-      flexDirection: "row",
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      gap: spacing.xs,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
-    },
-    tab: {
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: spacing.radiusMd,
-    },
-    tabText: {
-      color: theme.colors.mutedForeground,
-    },
-    screen: {
-      flex: 1,
-    },
-  });
-
-const themedStyles = createThemedStyles(createStyles);
+const styles = StyleSheet.create({
+  picker: {
+    paddingTop: spacing.md,
+  },
+});
