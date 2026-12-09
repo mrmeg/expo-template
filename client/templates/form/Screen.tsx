@@ -6,15 +6,16 @@ import {
   ViewStyle,
   Platform,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { useScreenBackdrop, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
+import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { KeyboardAvoidingView } from "@mrmeg/expo-ui/components/KeyboardAvoidingView";
+import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -38,8 +39,18 @@ export interface FormScreenProps {
   onSubmit: (data: any) => void | Promise<void>;
   showReview?: boolean;
   renderReview?: (data: any) => React.ReactNode;
-  submitLabel?: string;
+  /**
+   * The last button's label. Required: name what submitting does ("Create
+   * account", "Send request"), not "Submit".
+   */
+  submitLabel: string;
   header?: React.ReactNode;
+  /**
+   * Safe-area edges this screen owns (see `Screen`); default bottom only, under
+   * a Stack header. The Back / Next bar sits on the bottom inset, and the
+   * keyboard pushes it up from there.
+   */
+  edges?: ScreenEdges;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -59,7 +70,13 @@ function StepIndicator({
   const styles = themedStyles(theme);
 
   return (
-    <View style={styles.stepRow}>
+    <View
+      style={styles.stepRow}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Step ${Math.min(currentStep + 1, steps.length)} of ${steps.length}`}
+      accessibilityValue={{ min: 1, max: steps.length, now: Math.min(currentStep + 1, steps.length) }}
+    >
       {steps.map((step, index) => {
         const isCompleted = index < currentStep;
         const isCurrent = index === currentStep;
@@ -85,7 +102,7 @@ function StepIndicator({
               ]}
             >
               {isCompleted ? (
-                <Icon name="check" size={14} color={theme.colors.accentForeground} />
+                <Icon name="check" size={14} color={theme.colors.foreground} decorative />
               ) : (
                 <SansSerifText
                   size="sm"
@@ -116,15 +133,14 @@ export function FormScreen({
   onSubmit,
   showReview = false,
   renderReview,
-  submitLabel = "Submit",
+  submitLabel,
   header,
+  edges = ["bottom"],
   style: styleOverride,
 }: FormScreenProps) {
-  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { headerInset } = useScreenChrome();
   const handleScroll = useScreenScrollHandler();
-  const backdrop = useScreenBackdrop();
   const styles = themedStyles(theme);
 
   const [currentStep, setCurrentStep] = useState(0);
@@ -178,9 +194,14 @@ export function FormScreen({
   // Determine the next/submit button label
   const nextButtonLabel = isLastStep ? submitLabel : "Next";
 
+  // Screen owns the safe-area edges and the backdrop; the scroll view pads its
+  // own top for the transparent header (`headerInset="none"`) so the fields
+  // scroll under it. The keyboard-avoiding view sits inside the bottom inset
+  // and holds both the fields and the Back / Next bar: with the keyboard up the
+  // scroll area shrinks to the space above it, and the bar rides on top of it.
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom }, styleOverride]}>
-      {backdrop}
+    <Screen edges={edges} padded={false} headerInset="none" style={styleOverride}>
+      <KeyboardAvoidingView style={styles.keyboardAvoider}>
       <NativeHeaderScrollView
         style={styles.scroll}
         contentContainerStyle={[
@@ -238,7 +259,8 @@ export function FormScreen({
           text={nextButtonLabel}
         />
       </View>
-    </View>
+      </KeyboardAvoidingView>
+    </Screen>
   );
 }
 
@@ -250,9 +272,8 @@ const STEP_CIRCLE_SIZE = 32;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
+    keyboardAvoider: {
       flex: 1,
-      backgroundColor: theme.colors.background,
     },
     scroll: {
       flex: 1,
@@ -281,8 +302,10 @@ const createStyles = (theme: Theme) =>
     stepCircleCurrent: {
       backgroundColor: theme.colors.primary,
     },
+    // Done steps step back to the muted ground with a check; the current step
+    // is the one filled circle.
     stepCircleCompleted: {
-      backgroundColor: theme.colors.accent,
+      backgroundColor: theme.colors.muted,
     },
     stepNumber: {
       color: theme.colors.mutedForeground,
@@ -298,7 +321,7 @@ const createStyles = (theme: Theme) =>
       marginHorizontal: spacing.xs,
     },
     connectorCompleted: {
-      backgroundColor: theme.colors.accent,
+      backgroundColor: theme.colors.primary,
     },
 
     // Title + description
@@ -316,8 +339,7 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       justifyContent: "space-between",
       paddingHorizontal: spacing.screenPadding,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.md,
+      paddingVertical: spacing.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
       gap: spacing.sm,
