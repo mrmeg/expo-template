@@ -192,6 +192,12 @@ const SIZER_COLUMN_PADDING = spacing.sm + PILL_INSET;
 /** Pill radius in the `"surface"` treatment, one step inside the 10 pt track. */
 const SURFACE_PILL_RADIUS = 7;
 const SEGMENT_LABEL_SIZE = { fontSize: 14, lineHeight: 18 };
+/**
+ * Segments share a fixed width, so their labels stop growing at the largest
+ * standard text size (the native iOS control does not scale at all). Past it,
+ * four labels on a phone were cut to a letter each.
+ */
+const SEGMENT_LABEL_MAX_SCALE = 1.35;
 
 /** The raised pill's shadow in the `"surface"` treatment. */
 const PILL_SHADOW = {
@@ -279,7 +285,7 @@ function DrawnSegmentedControl({
         {values.map((_, column) => (
           <View key={column} style={{ paddingHorizontal: SIZER_COLUMN_PADDING }}>
             {values.map((label, index) => (
-              <StyledText key={index} selectable={false} numberOfLines={1} fontWeight="medium" style={SEGMENT_LABEL_SIZE}>
+              <StyledText key={index} selectable={false} numberOfLines={1} maxFontSizeMultiplier={SEGMENT_LABEL_MAX_SCALE} fontWeight="medium" style={SEGMENT_LABEL_SIZE}>
                 {label}
               </StyledText>
             ))}
@@ -300,7 +306,7 @@ function DrawnSegmentedControl({
           paddingVertical: Math.max(0, (height - SEGMENT_LABEL_SIZE.lineHeight) / 2),
         }}
       >
-        <StyledText selectable={false} numberOfLines={1} fontWeight="medium" style={SEGMENT_LABEL_SIZE}>
+        <StyledText selectable={false} numberOfLines={1} maxFontSizeMultiplier={SEGMENT_LABEL_MAX_SCALE} fontWeight="medium" style={SEGMENT_LABEL_SIZE}>
           {values[0] ?? " "}
         </StyledText>
       </View>
@@ -399,6 +405,7 @@ function DrawnSegment({ label, selected, disabled, radius, color, onPress }: Dra
         <StyledText
           selectable={false}
           numberOfLines={1}
+          maxFontSizeMultiplier={SEGMENT_LABEL_MAX_SCALE}
           fontWeight="medium"
           style={[SEGMENT_LABEL_SIZE, { color }]}
         >

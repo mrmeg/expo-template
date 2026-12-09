@@ -17,6 +17,8 @@ version. After upgrading from 0.44.0, look at:
   no hairline border; the shadow is their edge.
 - **Dark mode:** text on a `destructive` fill that reads `destructiveForeground`
   is near-black, not white.
+- **Largest text sizes:** headings above 18 pt grow less than body text
+  (they stop at 58 pt), so screens at accessibility sizes look different.
 - **Toasts** with a long title or message are taller, because the text is no
   longer cut off.
 - **`ErrorBoundary` without a `FallbackComponent`** now draws a message and a
@@ -98,6 +100,16 @@ version. After upgrading from 0.44.0, look at:
   `SegmentedControl` track grows with its labels. `Switch`'s inline
   `labelOn` / `labelOff` are held at the default size, since the track cannot
   grow and the state is announced.
+- **Display text grows like the platforms' own titles.** `StyledText` drawn
+  above 18 pt stops growing at 58 pt (iOS draws Large Title at 60 pt and Body
+  at 53 at the largest accessibility size), where it used to scale with body
+  text and a 34 pt heading reached 105 pt and broke mid-word. Body and small
+  text still follow the system size all the way. Native only; pass
+  `maxFontSizeMultiplier` to choose another limit (`0` removes it).
+- **`Avatar` initials stay inside the circle** at large text sizes (the
+  circle is a fixed size, so the initials are too), and the drawn
+  `SegmentedControl` stops growing its labels at the largest standard size,
+  as the native iOS control does, instead of cutting each to a letter.
 - **Messages are not cut off.** `Notification`'s title and message,
   `UploadQueue`'s failure line and `AudioPlayer`'s unavailable message wrap at
   any text size. `Notification`'s action and close button sit 16 pt apart, so
