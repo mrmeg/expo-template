@@ -1,7 +1,8 @@
 import React, { type ComponentProps, type ComponentRef } from "react";
-import { Platform, TextInput as RNTextInput } from "react-native";
+import { Platform, StyleSheet, Text, TextInput as RNTextInput } from "react-native";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import { TextInput } from "../TextInput";
+import { Icon } from "../Icon";
 import { dismissKeyboardFocusedInput, hasKeyboardFocusedInput } from "../keyboardFocusRegistry";
 
 type NativeProps = {
@@ -10,6 +11,10 @@ type NativeProps = {
   secureTextEntry?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  textAlign?: string;
+  rows?: number;
+  style?: Record<string, unknown>;
+  textStyle?: Record<string, unknown>;
   onFocus?: () => void;
   onBlur?: () => void;
   onChangeText?: (text: string) => void;
@@ -404,5 +409,75 @@ describe("TextInput Android mount blur", () => {
 
     await fireEvent(screen.getByTestId("compose-input"), "blur");
     expect(hasKeyboardFocusedInput()).toBe(false);
+  });
+});
+
+describe("TextInput Android slots and style", () => {
+  const originalOS = Platform.OS;
+
+  beforeEach(() => {
+    Platform.OS = "android";
+    for (const records of Object.values(lifecycle)) records.length = 0;
+  });
+
+  afterEach(async () => {
+    await cleanup();
+    Platform.OS = originalOS;
+  });
+
+  it("draws leftElement and rightElement beside the single Compose Host without overlapping it", async () => {
+    await render(
+      <TextInput
+        placeholder="Search"
+        leftElement={<Icon name="user" size={18} color="mutedForeground" />}
+        rightElement={<Text testID="android-right">km</Text>}
+      />
+    );
+
+    expect(screen.getByTestId("icon-user", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId("android-right")).toBeTruthy();
+    const host = screen.getByTestId("compose-host");
+    const surface = host.parent!;
+    expect(StyleSheet.flatten(surface.props.style)).toMatchObject({ flexDirection: "row", alignItems: "center" });
+  });
+
+  it("clears the native buffer when the clearable button is pressed on Android", async () => {
+    const onChangeText = jest.fn();
+    await render(<TextInput placeholder="Search" clearable value="alpha" onChangeText={onChangeText} />);
+
+    await fireEvent.press(screen.getByLabelText("Clear input"));
+    expect(lifecycle.inputs[0].props.value.value).toBe("");
+    expect(onChangeText).toHaveBeenCalledWith("");
+  });
+
+  it("honours minHeight, textAlign and font overrides from style, with rows and textAlign props winning", async () => {
+    const { rerender } = await render(
+      <TextInput
+        placeholder="Code"
+        multiline
+        style={{ minHeight: 88, textAlign: "center", fontSize: 16, fontFamily: "RunsaSans_400Regular" }}
+      />
+    );
+
+    const surface = screen.getByTestId("compose-host").parent!;
+    expect(StyleSheet.flatten(surface.props.style).minHeight).toBe(88);
+    expect(lifecycle.inputs[0].props.textAlign).toBe("center");
+    expect(lifecycle.inputs[0].props.textStyle).toMatchObject({
+      fontSize: 16,
+      fontFamily: "RunsaSans_400Regular",
+    });
+
+    await rerender(
+      <TextInput
+        placeholder="Code"
+        multiline
+        rows={3}
+        textAlign="left"
+        style={{ minHeight: 88, textAlign: "center" }}
+      />
+    );
+    expect(StyleSheet.flatten(screen.getByTestId("compose-host").parent!.props.style).minHeight).toBeUndefined();
+    expect(lifecycle.inputs[0].props.rows).toBe(3);
+    expect(lifecycle.inputs[0].props.textAlign).toBe("left");
   });
 });

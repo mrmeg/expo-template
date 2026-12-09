@@ -7,7 +7,7 @@
  *   - value → selectedIndex mapping,
  *   - onValueChange round-trips the selected string,
  *   - disabled flips `enabled` off,
- *   - the theme accent is the default tint.
+ *   - iOS leaves the native control untinted so UIKit pairs its own pill and label.
  */
 
 import { StyleSheet } from "react-native";
@@ -111,9 +111,9 @@ describe("SegmentedControl", () => {
     expect(screen.getByTestId("segmented").props.accessibilityState.disabled).toBe(true);
   });
 
-  it("uses the theme accent as the default tint", async () => {
+  it("leaves the native iOS control untinted so UIKit pairs its pill and label colors", async () => {
     await render(<SegmentedControl values={["A", "B"]} value="A" />);
-    expect(screen.getByTestId("segmented").props.accessibilityLabel).toBe("#14B8A6");
+    expect(screen.getByTestId("segmented").props.accessibilityLabel).toBeUndefined();
   });
 
   it("renders the platform control for the default size", async () => {

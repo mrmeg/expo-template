@@ -50,8 +50,11 @@ import { raisedSelectionFill } from "../lib/selectionFill";
  * `"accent"` fills the pill with the theme accent (or `tintColor`) instead. An
  * explicit `tintColor` always fills the pill, whichever treatment is active.
  * The native `md` controls are unaffected by the treatment: Android is
- * accent-tinted via `tintColor`, and iOS draws the system segmented control,
- * which ignores a custom tint — pass `appearance` to force light/dark there.
+ * accent-tinted via `tintColor` with a contrasting `activeContentColor`, and
+ * iOS draws the untinted system segmented control (leaving UIKit's paired
+ * system pill and label intact; `@expo/ui` can tint the pill without styling
+ * the label, which broke contrast on dark-mode and dark brand accents) — pass
+ * `appearance` to force light/dark there, or use `size="lg"` for a themed pill.
  *
  * Drawn control: `@expo/ui`'s vendored web control paints every label white
  * once a `tintColor` is passed, so unselected labels vanished on the light

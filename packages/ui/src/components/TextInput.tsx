@@ -80,6 +80,90 @@ function writeNativeText(
   }
 }
 
+type NativeFontWeight = NonNullable<NonNullable<NativeTextFieldProps["textStyle"]>["fontWeight"]>;
+
+const NATIVE_FONT_WEIGHTS: ReadonlySet<string> = new Set([
+  "normal",
+  "bold",
+  "100",
+  "200",
+  "300",
+  "400",
+  "500",
+  "600",
+  "700",
+  "800",
+  "900",
+]);
+
+function normalizeNativeFontWeight(weight: TextStyle["fontWeight"]): NativeFontWeight | undefined {
+  if (weight == null) return undefined;
+  const key = String(weight);
+  return NATIVE_FONT_WEIGHTS.has(key) ? (key as NativeFontWeight) : undefined;
+}
+
+function normalizeNativeTextAlign(
+  align: TextStyle["textAlign"] | NativeTextFieldProps["textAlign"],
+): NativeTextFieldProps["textAlign"] {
+  if (align === "start") return "left";
+  if (align === "end") return "right";
+  return align;
+}
+
+function numericPadding(value: unknown): number | undefined {
+  return typeof value === "number" ? value : undefined;
+}
+
+const NATIVE_SURFACE_APPEARANCE_KEYS = [
+  "backgroundColor",
+  "borderColor",
+  "borderTopColor",
+  "borderBottomColor",
+  "borderLeftColor",
+  "borderRightColor",
+  "borderStartColor",
+  "borderEndColor",
+  "borderWidth",
+  "borderTopWidth",
+  "borderBottomWidth",
+  "borderLeftWidth",
+  "borderRightWidth",
+  "borderStartWidth",
+  "borderEndWidth",
+  "borderRadius",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomLeftRadius",
+  "borderBottomRightRadius",
+  "borderTopStartRadius",
+  "borderTopEndRadius",
+  "borderBottomStartRadius",
+  "borderBottomEndRadius",
+  "borderStyle",
+  "opacity",
+] as const;
+
+const NATIVE_SURFACE_LAYOUT_KEYS = [
+  "maxHeight",
+  "width",
+  "minWidth",
+  "maxWidth",
+  "margin",
+  "marginHorizontal",
+  "marginVertical",
+  "marginTop",
+  "marginBottom",
+  "marginLeft",
+  "marginRight",
+  "marginStart",
+  "marginEnd",
+  "alignSelf",
+  "flex",
+  "flexGrow",
+  "flexShrink",
+  "flexBasis",
+] as const;
+
 /** Platform touch-target guideline (pt); the compact fields sit below it. */
 const MIN_TOUCH_TARGET = 44;
 
@@ -188,16 +272,17 @@ interface TextInputCustomProps extends TextInputProps {
    */
   showSecureEntryToggle?: boolean;
   /**
-   * Custom element to render on the left side of the input
+   * Custom element to render inside the field before the text on web, iOS, and Android.
    */
   leftElement?: ReactNode;
   /**
-   * Custom element to render on the right side of the input
+   * Custom element to render inside the field after the text on web, iOS, and Android.
+   * Suppressed when `showSecureEntryToggle` is active on a `secureTextEntry` field.
    */
   rightElement?: ReactNode;
   /**
    * Shows an X button to clear the input when it has a value.
-   * Not shown alongside showSecureEntryToggle or on multiline inputs.
+   * Not shown alongside `showSecureEntryToggle`, on `multiline` inputs, or when disabled.
    * @default false
    */
   clearable?: boolean;
@@ -206,7 +291,39 @@ interface TextInputCustomProps extends TextInputProps {
    */
   wrapperStyle?: StyleProp<ViewStyle>;
   /**
-   * Style applied when input is focused
+   * Field style override.
+   *
+   * On web this passes straight to `RNTextInput`. On native (iOS and Android),
+   * the subset that maps onto the rounded RN surface and the native text field
+   * is honoured:
+   * - Typography and alignment: `color`, `fontSize`, `fontFamily` (on iOS,
+   *   SwiftUI's `Font.custom` resolves by PostScript name such as
+   *   `"Inter-Regular"`, not an `expo-font` alias such as `"Inter_400Regular"`;
+   *   unrecognized names fall back to the system font, and `"System"` is
+   *   omitted so the platform keeps `fontSize`), `fontWeight` (`"normal"`,
+   *   `"bold"`, `"100"`-`"900"`, or numeric `100`-`900`), `lineHeight`,
+   *   `letterSpacing`, and `textAlign` (the `textAlign` prop wins when both are
+   *   given; `"justify"` is unsupported on iOS SwiftUI).
+   * - Box sizing and layout: `minHeight`, `height` (both ignored when
+   *   `multiline` also passes a positive `rows` or `numberOfLines`, which win),
+   *   `maxHeight`, `width`, `minWidth`, `maxWidth`, `margin*`, `alignSelf`, and
+   *   `flex`/`flexGrow`/`flexShrink`/`flexBasis`.
+   * - Box padding (numeric values only): `padding`, `paddingHorizontal`,
+   *   `paddingVertical`, `paddingTop`, `paddingBottom`,
+   *   `paddingLeft`/`paddingStart`, and `paddingRight`/`paddingEnd`.
+   * - Surface: `backgroundColor`, `border*Color`, `border*Width`,
+   *   `border*Radius`, `borderStyle`, and `opacity` (error `borderColor` and
+   *   disabled `opacity` still win over caller `style`, matching web).
+   *
+   * Ignored on native: `fontStyle`, `textTransform`, `textDecoration*`,
+   * `fontVariant`, `textShadow*`, `textAlignVertical`, `writingDirection`,
+   * `includeFontPadding`, `transform`, `boxShadow`/`shadow*`/`elevation`,
+   * non-numeric padding values, and `textAlign: "justify"` on iOS.
+   */
+  style?: StyleProp<TextStyle>;
+  /**
+   * Style merged on top of `style` while the input is focused (honours the same
+   * style subset as `style` on native).
    */
   focusedStyle?: StyleProp<TextStyle>;
   /**
@@ -594,10 +711,11 @@ function WebTextInput({
  * read once by the announcement and once as the next element, never as a hint
  * on top of its own element.
  *
- * This path supports label / helper / error text and a password visibility
- * toggle laid out beside the native Host. Clear buttons, left/right elements,
- * and the error icon remain web-only; RN overlays are not layered over the
- * native host view.
+ * This path supports label / helper / error text, `leftElement`, `rightElement`,
+ * `clearable`, a password visibility toggle laid out as RN siblings beside the
+ * native `Host` (never layered over it), and the mappable subset of `style` /
+ * `focusedStyle` (see `TextInputCustomProps.style`). Only the automatic
+ * `showErrorIcon` remains web-only.
  *
  * On Android `onBlur` is reported only after a forwarded `onFocus`: Compose
  * reports `isFocused=false` on first composition and the field forwards it,
@@ -626,12 +744,12 @@ function NativeTextInput({
   showSecureEntryToggle,
   ref,
   wrapperStyle,
-  // Web-only affordances. Destructured out of `rest` so they're NOT forwarded to
-  // the native field; intentionally unused on this path (see doc comment above).
-  // `style` (an RN TextStyle) is likewise dropped — it doesn't map to
-  // UniversalStyle and is replaced by the `boxStyle`/`textStyle` computed below.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  leftElement, rightElement, clearable, focusedStyle, style,
+  leftElement,
+  rightElement,
+  clearable = false,
+  focusedStyle,
+  style,
+  textAlign,
   accessibilityLabel,
   accessibilityHint,
   ...rest
@@ -641,8 +759,17 @@ function NativeTextInput({
   const styles = themedStyles(theme)[variant][size];
   const inputFont = useFontStyle("regular");
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [uncontrolledHasValue, setUncontrolledHasValue] = useState(
+    () => (value ?? defaultValue ?? "").length > 0,
+  );
+  const hasFocusedStyleRef = useRef(focusedStyle != null);
+  useLayoutEffect(() => {
+    hasFocusedStyleRef.current = focusedStyle != null;
+  });
 
   const hasError = error || !!errorText;
+  const isDisabled = editable === false;
   const sizeConfig = SIZE_CONFIGS[size];
 
   // The native field is named from `label` and described by the helper text
@@ -695,6 +822,10 @@ function NativeTextInput({
   // once the new view reports focus, it takes the layout slot and the old one
   // unmounts. Both views bind the same `state`, so the text carries over.
   const hasSecureToggle = !!(secureTextEntry && showSecureEntryToggle);
+  const hasValue = value !== undefined ? value.length > 0 : uncontrolledHasValue;
+  const showClearButton = !!(clearable && !hasSecureToggle && !multiline && !isDisabled && hasValue);
+  const showRightElement = !!(rightElement && !hasSecureToggle);
+  const hasInlineRow = !!leftElement || showRightElement || showClearButton || hasSecureToggle;
   const effectiveSecureTextEntry = !!secureTextEntry && !passwordVisible;
   const [handoff, setHandoff] = useState<{ outgoingSecure: boolean } | null>(null);
   const handoffRef = useRef<{ outgoingSecure: boolean; timer: ReturnType<typeof setTimeout> } | null>(
@@ -791,6 +922,7 @@ function NativeTextInput({
         finishHandoff();
         return;
       }
+      if (hasFocusedStyleRef.current) setFocused(true);
       parentOnFocus?.();
     },
     [blurAll, finishHandoff, focusRegistryToken, parentOnFocus]
@@ -808,6 +940,7 @@ function NativeTextInput({
       restoreAfterSecureHandoffRef.current = false;
       clearKeyboardFocusedInput(focusRegistryToken);
       if (Platform.OS === "android" && !wasFocused) return;
+      setFocused((prev) => (prev ? false : prev));
       parentOnBlur?.();
     },
     [focusRegistryToken, parentOnBlur]
@@ -843,6 +976,7 @@ function NativeTextInput({
             if (!activeInput()?.isFocused()) {
               isFocusedRef.current = false;
               clearKeyboardFocusedInput(focusRegistryToken);
+              setFocused((prev) => (prev ? false : prev));
               parentOnBlur?.();
             }
           }, 0);
@@ -878,10 +1012,19 @@ function NativeTextInput({
       const next = wipedByKey ? previous + text : wipedByBackspace ? previous.slice(0, -1) : text;
       lastTextRef.current = next;
       if (wiped) writeNativeText(state, next);
+      if (value === undefined) setUncontrolledHasValue(next.length > 0);
       onChangeText?.(next);
     },
-    [onChangeText, state]
+    [onChangeText, state, value]
   );
+
+  const handleClear = useCallback(() => {
+    hapticLight();
+    writeNativeText(state, "");
+    lastTextRef.current = "";
+    if (value === undefined) setUncontrolledHasValue(false);
+    onChangeText?.("");
+  }, [onChangeText, state, value]);
 
   useEffect(() => {
     return () => {
@@ -905,12 +1048,14 @@ function NativeTextInput({
     clear: () => {
       writeNativeText(state, "");
       lastTextRef.current = "";
+      setUncontrolledHasValue(false);
     },
     isFocused: () => activeInput()?.isFocused() ?? false,
     setNativeProps: (props: { text?: string }) => {
       if (typeof props?.text === "string") {
         writeNativeText(state, props.text);
         lastTextRef.current = props.text;
+        setUncontrolledHasValue(props.text.length > 0);
       }
     },
   }) as unknown as ComponentRef<typeof RNTextInput>, [activeInput, blurAll, state]);
@@ -935,19 +1080,56 @@ function NativeTextInput({
       palette.white
     );
 
+  const flatStyle = (
+    style || (focused && focusedStyle)
+      ? StyleSheet.flatten(focused && focusedStyle ? [style, focusedStyle] : style)
+      : undefined
+  ) as TextStyle | undefined;
+
+  const hasExplicitRows =
+    !!multiline &&
+    ((rows != null && rows > 0) || (rest.numberOfLines != null && rest.numberOfLines > 0));
+
   // The rounded surface (fill + border + radius) lives on the RN wrapper View,
   // NOT on the native field. On the New Architecture (Fabric), @expo/ui's host
   // paints `backgroundColor` as an un-clipped rect and strokes the rounded border
   // on top, so a fill handed to the host leaks square corners past the stroke.
   // Letting the RN View own the surface (with `overflow: "hidden"`) keeps the
   // fill clipped to `borderRadius`; the native host sits transparent inside it.
+  const surfaceOverrides: Record<string, unknown> = {};
+  if (flatStyle) {
+    const styleRecord = flatStyle as Record<string, unknown>;
+    for (const key of NATIVE_SURFACE_APPEARANCE_KEYS) {
+      if (styleRecord[key] !== undefined) surfaceOverrides[key] = styleRecord[key];
+    }
+    for (const key of NATIVE_SURFACE_LAYOUT_KEYS) {
+      if (styleRecord[key] !== undefined) surfaceOverrides[key] = styleRecord[key];
+    }
+    if (!hasExplicitRows) {
+      if (flatStyle.minHeight !== undefined) surfaceOverrides.minHeight = flatStyle.minHeight;
+      if (flatStyle.height !== undefined) surfaceOverrides.height = flatStyle.height;
+    }
+  }
+
+  const hasExplicitVerticalSize =
+    surfaceOverrides.minHeight !== undefined || surfaceOverrides.height !== undefined;
+
+  // Keep single-line content vertically centered when the caller raises the
+  // box via `minHeight` or `height` (without passing a fixed height to Compose,
+  // which pins text to topStart). When `hasInlineRow` is set, `nativeRow`'s
+  // `alignItems: "center"` already centers the host and slots.
   const surfaceStyle: ViewStyle = {
     backgroundColor,
     borderColor,
     borderRadius: variant === "underlined" ? 0 : inputShape?.borderRadius ?? spacing.radiusSm,
     borderWidth: variant === "outline" ? 1 : 0,
-    opacity: editable === false ? interaction.disabledOpacity : 1,
+    opacity: isDisabled ? interaction.disabledOpacity : 1,
     overflow: "hidden",
+    ...(surfaceOverrides as ViewStyle),
+    // Match WebTextInput precedence: error border and disabled opacity win over caller `style`.
+    ...(hasError ? { borderColor: theme.colors.destructive } : null),
+    ...(isDisabled ? { opacity: interaction.disabledOpacity } : null),
+    ...(!multiline && !hasInlineRow && hasExplicitVerticalSize ? { justifyContent: "center" } : null),
   };
 
   // Native field: transparent, padding only. The visible surface is drawn by
@@ -959,12 +1141,30 @@ function NativeTextInput({
   // bottom-heavy gap; iOS centered fine. Letting padding define the height keeps
   // the text vertically centered on both platforms while matching the previous
   // visual size (≈ `sizeConfig.height`). Multiline is left to grow naturally.
+  const callerPadding = numericPadding(flatStyle?.padding);
+  const callerPaddingHorizontal = numericPadding(flatStyle?.paddingHorizontal);
+  const callerPaddingVertical = numericPadding(flatStyle?.paddingVertical);
+  const callerPaddingTop = numericPadding(flatStyle?.paddingTop);
+  const callerPaddingBottom = numericPadding(flatStyle?.paddingBottom);
+  const callerPaddingLeft = numericPadding(flatStyle?.paddingLeft ?? flatStyle?.paddingStart);
+  const callerPaddingRight = numericPadding(flatStyle?.paddingRight ?? flatStyle?.paddingEnd);
+
   const boxStyle: NativeTextFieldProps["style"] = {
     backgroundColor: "transparent",
-    paddingHorizontal: sizeConfig.paddingHorizontal,
-    paddingVertical: multiline
-      ? sizeConfig.paddingVertical
-      : sizeConfig.nativePaddingVertical,
+    ...(callerPadding !== undefined
+      ? { padding: callerPadding }
+      : {
+          paddingHorizontal: sizeConfig.paddingHorizontal,
+          paddingVertical: multiline
+            ? sizeConfig.paddingVertical
+            : sizeConfig.nativePaddingVertical,
+        }),
+    ...(callerPaddingHorizontal !== undefined ? { paddingHorizontal: callerPaddingHorizontal } : null),
+    ...(callerPaddingVertical !== undefined ? { paddingVertical: callerPaddingVertical } : null),
+    ...(callerPaddingTop !== undefined ? { paddingTop: callerPaddingTop } : null),
+    ...(callerPaddingBottom !== undefined ? { paddingBottom: callerPaddingBottom } : null),
+    ...(callerPaddingLeft !== undefined ? { paddingLeft: callerPaddingLeft } : null),
+    ...(callerPaddingRight !== undefined ? { paddingRight: callerPaddingRight } : null),
   };
 
   // "System" is an RN-only sentinel (RCTFont resolves it to the system font).
@@ -973,16 +1173,20 @@ function NativeTextInput({
   // the 17pt default, blowing up text and secure-entry dots. Omit the family
   // so the native side uses the system font at our requested size. The family
   // itself resolves through the theme store (`useFontStyle` above) so
-  // `setFonts` overrides reach the native field too.
-  const nativeFontFamily =
-    inputFont.fontFamily === "System"
-      ? undefined
-      : inputFont.fontFamily;
+  // `setFonts` overrides reach the native field too (note: iOS SwiftUI
+  // `Font.custom` resolves by PostScript name, not expo-font alias).
+  const resolvedFontFamily = flatStyle?.fontFamily ?? inputFont.fontFamily;
+  const nativeFontFamily = resolvedFontFamily === "System" ? undefined : resolvedFontFamily;
+  const nativeFontWeight = normalizeNativeFontWeight(flatStyle?.fontWeight);
+  const resolvedTextAlign = normalizeNativeTextAlign(textAlign ?? flatStyle?.textAlign);
 
   const textStyle: NativeTextFieldProps["textStyle"] = {
-    color: textColor,
-    fontSize: sizeConfig.fontSize,
+    color: typeof flatStyle?.color === "string" ? flatStyle.color : textColor,
+    fontSize: typeof flatStyle?.fontSize === "number" ? flatStyle.fontSize : sizeConfig.fontSize,
     ...(nativeFontFamily ? { fontFamily: nativeFontFamily } : null),
+    ...(nativeFontWeight ? { fontWeight: nativeFontWeight } : null),
+    ...(typeof flatStyle?.lineHeight === "number" ? { lineHeight: flatStyle.lineHeight } : null),
+    ...(typeof flatStyle?.letterSpacing === "number" ? { letterSpacing: flatStyle.letterSpacing } : null),
   };
 
   return (
@@ -1005,21 +1209,35 @@ function NativeTextInput({
 
       {/*
         Rounded surface owns fill + border + radius and clips with overflow:hidden
-        (see `surfaceStyle`). Field + optional password toggle are laid out inside
-        it as a flex Row; the eye button is a SIBLING of the native Host — never
-        layered over it — which avoids the RN-view-over-Host mis-measurement that
-        bit other native components, and keeps the eye inside the rounded surface.
+        (see `surfaceStyle`). Field and any inline slots (`leftElement`, clear
+        button, `rightElement`, password toggle) are laid out inside it as a flex
+        Row — RN siblings of the native Host, never layered over it — so text
+        never runs under an element and RN-over-Host mis-measurement is avoided.
       */}
       <View
         {...stateSurfaceProps()}
-        style={[surfaceStyle, hasSecureToggle && styles.nativeRow]}
+        style={[
+          surfaceStyle,
+          hasInlineRow && (multiline ? styles.nativeRowMultiline : styles.nativeRow),
+        ]}
         hitSlop={{ top: surfaceHitSlop, bottom: surfaceHitSlop }}
         // Never claims the responder (the native field keeps every touch phase);
         // tags the touch as "on a text input" so an enclosing tap-away boundary
-        // leaves focus handoff, double-tap selection and the eye toggle alone,
-        // and focuses the field for taps the native text line did not catch.
+        // leaves focus handoff, double-tap selection and the eye/clear buttons
+        // alone, and focuses the field for taps the native text line did not catch.
         {...surfaceResponderProps}
       >
+        {leftElement && (
+          <View
+            style={[
+              styles.nativeLeftElement,
+              multiline && { paddingTop: sizeConfig.paddingVertical },
+            ]}
+          >
+            {leftElement}
+          </View>
+        )}
+
         {/*
           The native field renders a raw SwiftUI / Compose view and MUST be wrapped
           in <Host>, or iOS throws "a SwiftUI view is being mounted inside a
@@ -1049,7 +1267,7 @@ function NativeTextInput({
               matchContents={{ vertical: true }}
               style={
                 inLayout
-                  ? hasSecureToggle
+                  ? hasInlineRow
                     ? styles.nativeHostFlex
                     : styles.nativeHost
                   : styles.nativeHostHandoff
@@ -1072,6 +1290,7 @@ function NativeTextInput({
                 editable={editable}
                 multiline={multiline}
                 rows={rows}
+                textAlign={resolvedTextAlign}
                 inputMode={inputMode}
                 secureTextEntry={secure}
                 placeholderTextColor={theme.colors.textDim}
@@ -1081,6 +1300,28 @@ function NativeTextInput({
             </Host>
           );
         })}
+
+        {showClearButton && (
+          <Pressable
+            style={[styles.nativeClearButton, showRightElement && styles.nativeClearButtonCompact]}
+            onPress={handleClear}
+            accessibilityLabel="Clear input"
+            accessibilityRole="button"
+          >
+            <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
+          </Pressable>
+        )}
+
+        {showRightElement && (
+          <View
+            style={[
+              styles.nativeRightElement,
+              multiline && { paddingTop: sizeConfig.paddingVertical },
+            ]}
+          >
+            {rightElement}
+          </View>
+        )}
 
         {hasSecureToggle && (
           <Pressable
@@ -1130,8 +1371,34 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
       alignItems: "center",
       gap: spacing.xs,
     },
+    nativeRowMultiline: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: spacing.xs,
+    },
     nativeHostFlex: {
       flex: 1,
+      minWidth: 0,
+    },
+    nativeLeftElement: {
+      paddingLeft: spacing.sm,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    nativeRightElement: {
+      paddingRight: spacing.sm,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    nativeClearButton: {
+      paddingHorizontal: spacing.xs,
+      minWidth: spacing.minTarget,
+      minHeight: spacing.minTarget,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    nativeClearButtonCompact: {
+      paddingHorizontal: spacing.xxs,
     },
     // Incoming view during an iOS secure/plain handoff: mounted and focusable,
     // but invisible and out of the row's layout until it holds first responder.

@@ -40,6 +40,11 @@
  *    the field stays unnamed. `TextInput` therefore hides its visible label from
  *    TalkBack only on those versions or later (`nativeFieldLabelSupport.ts`) and
  *    leaves it readable below them.
+ * 4. **Placeholder inherits `textStyle` typography.** The 58.0.2 port only passed
+ *    `color` and `textAlign` to Compose `Text`, leaving placeholders in Roboto
+ *    at the system size. Here the placeholder receives `textStyle`'s font family,
+ *    size, weight, line height, letter spacing, and resolved alignment (without
+ *    `textStyle.color`, so `placeholderTextColor` still controls its color).
  *
  * Only `@expo/ui/jetpack-compose` and `@expo/ui/jetpack-compose/modifiers` are
  * imported, both in the peer's export map since SDK 56.
@@ -307,6 +312,24 @@ export function NativeTextField({
   // content description TalkBack reads for the field.
   const contentDescription = [accessibilityLabel, accessibilityHint].filter(Boolean).join(", ");
 
+  const resolvedTextAlign = textAlign && textAlign !== "auto" ? textAlign : textStyle?.textAlign;
+  const resolvedTextStyle =
+    textStyle || resolvedTextAlign
+      ? {
+        ...textStyle,
+        ...(resolvedTextAlign ? { textAlign: resolvedTextAlign } : null),
+      }
+      : undefined;
+
+  // Compose `Text` takes its color via the `color` prop while `style` carries
+  // typography. Strip `color` so the placeholder matches the typed text's font
+  // family, size, weight, spacing and alignment while keeping `placeholderTextColor`.
+  const placeholderStyle = (() => {
+    if (!resolvedTextStyle) return undefined;
+    const { color: _textColor, ...typography } = resolvedTextStyle;
+    return Object.keys(typography).length > 0 ? typography : undefined;
+  })();
+
   return (
     <BasicTextField
       ref={innerRef}
@@ -331,14 +354,7 @@ export function NativeTextField({
       maxLines={multiline && numberOfLines && numberOfLines > 0 ? numberOfLines : undefined}
       minLines={multiline && numberOfLines && numberOfLines > 0 ? numberOfLines : undefined}
       cursorColor={caretHidden ? "transparent" : (cursorColor ?? selectionColor)}
-      textStyle={
-        textStyle || (textAlign && textAlign !== "auto")
-          ? {
-            ...textStyle,
-            ...(textAlign && textAlign !== "auto" ? { textAlign } : null),
-          }
-          : undefined
-      }
+      textStyle={resolvedTextStyle}
       visualTransformation={secureTextEntry ? "password" : undefined}
       textSelectionColors={
         selectionColor || selectionHandleColor
@@ -360,7 +376,7 @@ export function NativeTextField({
         <Box
           modifiers={[fillMaxWidth()]}
           contentAlignment={
-            textAlign === "center" ? "topCenter" : textAlign === "right" ? "topEnd" : undefined
+            resolvedTextAlign === "center" ? "topCenter" : resolvedTextAlign === "right" ? "topEnd" : undefined
           }
         >
           {placeholder != null ? (
@@ -368,7 +384,7 @@ export function NativeTextField({
               <Text
                 color={placeholderTextColor as string | undefined}
                 modifiers={[fillMaxWidth()]}
-                style={textAlign && textAlign !== "auto" ? { textAlign } : undefined}
+                style={placeholderStyle}
               >
                 {placeholder}
               </Text>

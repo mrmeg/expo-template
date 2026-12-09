@@ -153,6 +153,13 @@ export type FontFamilyMap = Record<FontVariant, Record<FontFamilyWeight, string>
  * falls back to the group's italic `regular`; a group with no `italic` map
  * renders italic as `fontStyle: "italic"` on the upright face (the OS or
  * browser synthesizes the slant).
+ *
+ * iOS `TextInput` note: the native iOS field renders via SwiftUI `Font.custom`,
+ * which looks up fonts by their PostScript name (for example `"Inter-Regular"`)
+ * rather than an `expo-font` registration alias (for example `"Inter_400Regular"`).
+ * Register faces under their PostScript name — or pass the PostScript name via
+ * `TextInput` `style={{ fontFamily }}` — if iOS inputs must render in that custom
+ * face; unrecognized names silently fall back to the iOS system font.
  */
 export type FontFamilyOverride = Partial<Record<FontFamilyWeight, string>> & {
   italic?: Partial<Record<FontFamilyWeight, string>>;
@@ -250,7 +257,8 @@ export const newsreaderFamilies = {
  * keyed to an exact version and silently stops applying on the next bump.
  *
  * Partial by design: override `sansSerif` alone and `serif`/`mono` keep their
- * defaults.
+ * defaults. On iOS, native `TextInput` (`@expo/ui` SwiftUI `Font.custom`) only
+ * resolves PostScript names, not `expo-font` aliases — see `FontFamilyOverride`.
  */
 export type FontOverrides = {
   families?: Partial<Record<FontVariant, FontFamilyOverride>>;

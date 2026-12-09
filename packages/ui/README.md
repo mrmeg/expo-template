@@ -1233,6 +1233,18 @@ as native, so emitting a numeric weight on top makes the browser synthesise a
 *second* bold layer over an already-bold face. Native always behaves as
 `"family"`.
 
+**iOS `TextInput` font names.** Native iOS `TextInput` passes `fontFamily` to
+SwiftUI's `Font.custom(_:size:)`, which resolves fonts through CoreText by
+their OpenType PostScript name (for example `"Inter-Regular"` or
+`"AlloSharp-Regular"`), bypassing `expo-font`'s UIKit family alias map. An
+`expo-font` registration key that differs from the font's PostScript name (such
+as `"Inter_400Regular"` or `"RunsaSans_400Regular"`) works everywhere in
+`StyledText` and on Android `TextInput`, but silently falls back to the iOS
+system font inside iOS `TextInput`. Expo provides no JS API to read a loaded
+font's PostScript name from its alias; register faces under their PostScript
+name (or pass the PostScript name in `TextInput`'s `style={{ fontFamily }}`)
+when iOS fields must use the custom face.
+
 > Prefer `setFonts` over patching `node_modules`. Bun keys
 > `patchedDependencies` to an exact `name@version`, so a font patch silently
 > stops applying the next time you bump the package.
@@ -1488,10 +1500,29 @@ render from) is written once per page view and then once resizing settles.
   nativeID="email-input" />`). One id on both renders duplicate ids on web and
   associates nothing. Prefer `TextInput`'s own `label` prop when no separate
   label element is needed.
-- `TextInput` renders a native field on iOS and Android. On Android a
+- `TextInput` renders a native field on iOS and Android. Inline slots
+  (`leftElement`, `rightElement`, `clearable`, and `showSecureEntryToggle`) lay
+  out as RN siblings inside the rounded surface so text never runs under them;
+  only the automatic error icon remains web-only. Native honours the mappable
+  subset of `style` and `focusedStyle`: typography (`color`, `fontSize`,
+  `fontFamily`, `fontWeight`, `lineHeight`, `letterSpacing`, `textAlign`),
+  box sizing and layout (`minHeight`, `height`, `maxHeight`, `width`,
+  `minWidth`, `maxWidth`, `margin*`, `alignSelf`, `flex*`), numeric padding
+  (`padding*`), and surface properties (`backgroundColor`, `border*`, `opacity`,
+  with error `borderColor` and disabled `opacity` still winning). The `rows` /
+  `numberOfLines` props win over `style.minHeight` and `style.height` on
+  multiline fields, and the `textAlign` prop wins over `style.textAlign`;
+  `fontStyle`, `textTransform`, `textDecoration*`, `fontVariant`,
+  `textShadow*`, `textAlignVertical`, `writingDirection`, `includeFontPadding`,
+  `transform`, shadows, non-numeric padding, and iOS `textAlign: "justify"` are
+  ignored on native. On iOS, `fontFamily` is resolved by SwiftUI `Font.custom`
+  using the font's PostScript name rather than an `expo-font` alias (see
+  [Font overrides](#font-overrides)). On Android a
   `secureTextEntry` field declares a password keyboard (`textPassword`, or
   `numberPassword` for numeric keyboards) in both the masked and the revealed
-  eye-toggle state, with autocorrect off by default; that Android field is
+  eye-toggle state, with autocorrect off by default, and the placeholder
+  inherits the field's `textStyle` font family, size, weight, spacing and
+  alignment while keeping `placeholderTextColor`; that Android field is
   package-owned on top of `@expo/ui/jetpack-compose`'s `BasicTextField`, while
   iOS uses `@expo/ui`'s universal field (SwiftUI `SecureField`). On Android the
   native field reports a blur when it is first composed; the package forwards
