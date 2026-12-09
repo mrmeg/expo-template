@@ -1,7 +1,7 @@
 /**
- * Templates gallery — scale 03 of the three-scale showcase.
+ * Templates gallery: the complete-screens scale of the three-scale showcase.
  *
- * Follows mockups/04-templates.html: an eyebrow/title header, category chips
+ * Follows mockups/04-templates.html: an intro line, category chips
  * with counts, and a grid of phone-framed cards whose meta row carries the
  * label, the description, and the registry id.
  *
@@ -89,9 +89,6 @@ export default function TemplatesGalleryScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View>
-          <SansSerifText semantic="eyebrow" style={styles.eyebrow}>
-            Scale 03 · complete screens
-          </SansSerifText>
           <SansSerifText size="base" style={styles.intro}>
             {SCREEN_TEMPLATES.length} finished screens with routing, state, and
             theming wired. Copy a folder from{" "}
@@ -198,10 +195,6 @@ const createStyles = (theme: Theme) =>
       paddingBottom: spacing.xxl,
     },
 
-    eyebrow: {
-      color: theme.colors.mutedForeground,
-      marginBottom: spacing.sm,
-    },
     intro: {
       color: theme.colors.mutedForeground,
     },

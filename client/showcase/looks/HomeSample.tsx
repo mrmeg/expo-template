@@ -50,7 +50,6 @@ export function HomeSample({ framed, onNavigate }: { framed: boolean; onNavigate
     <SampleFrame screen="home" framed={framed}>
       <View style={framed ? styles.fill : undefined}>
         <ScreenHeader
-          eyebrow="This week"
           title="Overview"
           trailing={
             <View style={styles.trailing}>
