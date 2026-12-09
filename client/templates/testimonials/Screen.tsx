@@ -6,7 +6,7 @@ import { BodyText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/compo
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Card } from "@mrmeg/expo-ui/components/Card";
 import { Carousel } from "@mrmeg/expo-ui/components/Carousel";
-import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { Avatar } from "@mrmeg/expo-ui/components/Avatar";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -15,12 +15,11 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 // Types
 // ---------------------------------------------------------------------------
 
+/** A real quote, used with the person's permission. */
 export interface Testimonial {
   quote: string;
   name: string;
   role?: string;
-  /** 1-5 star rating. Omit to hide the star row. */
-  rating?: number;
 }
 
 export interface TestimonialsScreenProps {
@@ -37,13 +36,6 @@ export interface TestimonialsScreenProps {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  const first = parts[0]?.charAt(0) ?? "";
-  const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : "";
-  return (first + last).toUpperCase();
-}
-
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -52,8 +44,7 @@ function getInitials(name: string): string {
  * TestimonialsScreen
  *
  * `SectionHeader` followed by a horizontally scrollable, snap-to-card row of
- * testimonials: quote, an initials avatar + name/role, and an optional star
- * rating.
+ * testimonials: quote, then an initials avatar with the name and role.
  *
  * @example
  * ```tsx
@@ -97,28 +88,10 @@ export function TestimonialsScreen({
       >
         {testimonials.map((testimonial) => (
           <Card key={testimonial.name + testimonial.quote} style={styles.card}>
-            {!!testimonial.rating && (
-              <View style={styles.starsRow}>
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Icon
-                    key={i}
-                    name="star"
-                    size={spacing.iconSm}
-                    color={i < testimonial.rating! ? theme.colors.warning : theme.colors.border}
-                    decorative
-                  />
-                ))}
-              </View>
-            )}
-
             <BodyText style={styles.quote}>&ldquo;{testimonial.quote}&rdquo;</BodyText>
 
             <View style={styles.authorRow}>
-              <View style={styles.avatar}>
-                <SansSerifBoldText size="sm" style={styles.avatarText}>
-                  {getInitials(testimonial.name)}
-                </SansSerifBoldText>
-              </View>
+              <Avatar name={testimonial.name} size={AVATAR_SIZE} />
               <View style={styles.authorInfo}>
                 <SansSerifBoldText size="base">{testimonial.name}</SansSerifBoldText>
                 {!!testimonial.role && (
@@ -157,10 +130,6 @@ const createStyles = (theme: Theme) =>
       padding: spacing.cardPadding,
       gap: spacing.md,
     },
-    starsRow: {
-      flexDirection: "row",
-      gap: spacing.xxs,
-    },
     quote: {
       color: theme.colors.foreground,
     },
@@ -168,17 +137,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       alignItems: "center",
       gap: spacing.sm,
-    },
-    avatar: {
-      width: AVATAR_SIZE,
-      height: AVATAR_SIZE,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.accent,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarText: {
-      color: theme.colors.accentForeground,
     },
     authorInfo: {
       flex: 1,

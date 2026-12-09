@@ -23,9 +23,10 @@ export default function ScreenWelcomeDemo() {
         label: "I already have an account",
         onPress: () => showAlert("Sign in"),
       }}
+      // Text-only: pass each provider's own logo as `mark` when you have it.
       socialProviders={[
-        { label: "Continue with Google", icon: "globe", onPress: () => showAlert("Google") },
-        { label: "Continue with GitHub", icon: "code", onPress: () => showAlert("GitHub") },
+        { label: "Continue with Google", onPress: () => showAlert("Google") },
+        { label: "Continue with GitHub", onPress: () => showAlert("GitHub") },
       ]}
       footerText="By continuing, you agree to our Terms of Service and Privacy Policy."
     />

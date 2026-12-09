@@ -6,7 +6,6 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
@@ -14,6 +13,7 @@ import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Separator } from "@mrmeg/expo-ui/components/Separator";
+import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -27,8 +27,13 @@ export interface WelcomeAction {
 }
 
 export interface WelcomeSocialProvider {
+  /** Names the provider: "Continue with Google". */
   label: string;
-  icon: IconName;
+  /**
+   * The provider's own mark, drawn before the label. Leave it out rather than
+   * stand a generic glyph (a globe, a code bracket) in for a brand.
+   */
+  mark?: ReactNode;
   onPress: () => void;
 }
 
@@ -41,6 +46,8 @@ export interface WelcomeScreenProps {
   secondaryAction?: WelcomeAction;
   socialProviders?: WelcomeSocialProvider[];
   footerText?: string;
+  /** Safe-area edges this screen owns (see `Screen`). Defaults to top and bottom, for a headerless screen. */
+  edges?: ScreenEdges;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -57,14 +64,14 @@ export function WelcomeScreen({
   secondaryAction,
   socialProviders,
   footerText,
+  edges = ["top", "bottom"],
   style: styleOverride,
 }: WelcomeScreenProps) {
-  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const styles = themedStyles(theme);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }, styleOverride]}>
+    <Screen edges={edges} style={styleOverride} testID="welcome-screen">
       {/* Top spacer */}
       <View style={styles.spacer} />
 
@@ -75,7 +82,7 @@ export function WelcomeScreen({
         ) : (
           logoIcon && (
             <View style={styles.logoContainer}>
-              <Icon name={logoIcon} size={48} color={theme.colors.accentForeground} />
+              <Icon name={logoIcon} size={48} color={theme.colors.primaryForeground} decorative />
             </View>
           )
         )}
@@ -90,22 +97,30 @@ export function WelcomeScreen({
           <>
             <View style={styles.socialContainer}>
               {socialProviders.map((provider) => (
-                <Button
-                  key={provider.label}
-                  preset="outline"
-                  fullWidth
-                  onPress={provider.onPress}
-                >
-                  <Icon
-                    name={provider.icon}
-                    size={18}
-                    color={theme.colors.foreground}
-                    style={{ marginRight: spacing.sm }}
+                provider.mark ? (
+                  <Button
+                    key={provider.label}
+                    preset="outline"
+                    size="lg"
+                    fullWidth
+                    onPress={provider.onPress}
+                    accessibilityLabel={provider.label}
+                  >
+                    <View style={styles.mark}>{provider.mark}</View>
+                    <SansSerifText fontWeight="medium" style={{ color: theme.colors.foreground }}>
+                      {provider.label}
+                    </SansSerifText>
+                  </Button>
+                ) : (
+                  <Button
+                    key={provider.label}
+                    preset="outline"
+                    size="lg"
+                    fullWidth
+                    onPress={provider.onPress}
+                    text={provider.label}
                   />
-                  <SansSerifText fontWeight="medium" style={{ color: theme.colors.foreground }}>
-                    {provider.label}
-                  </SansSerifText>
-                </Button>
+                )
               ))}
             </View>
 
@@ -130,13 +145,11 @@ export function WelcomeScreen({
         {secondaryAction && (
           <Button
             preset="ghost"
+            size="lg"
             fullWidth
             onPress={secondaryAction.onPress}
-          >
-            <SansSerifText fontWeight="medium" style={{ color: theme.colors.foreground }}>
-              {secondaryAction.label}
-            </SansSerifText>
-          </Button>
+            text={secondaryAction.label}
+          />
         )}
 
         {/* Footer text */}
@@ -144,7 +157,7 @@ export function WelcomeScreen({
           <SansSerifText size="xs" style={styles.footerText}>{footerText}</SansSerifText>
         )}
       </View>
-    </View>
+    </Screen>
   );
 }
 
@@ -154,11 +167,6 @@ export function WelcomeScreen({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-      paddingHorizontal: spacing.screenPadding,
-    },
     spacer: {
       flex: 1,
     },
@@ -171,7 +179,8 @@ const createStyles = (theme: Theme) =>
       width: 80,
       height: 80,
       borderRadius: spacing.radiusXl,
-      backgroundColor: theme.colors.accent,
+      // `primary`, not the accent: the white glyph needs a fill it reads on.
+      backgroundColor: theme.colors.primary,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: spacing.lg,
@@ -182,6 +191,9 @@ const createStyles = (theme: Theme) =>
     },
     socialContainer: {
       gap: spacing.sm,
+    },
+    mark: {
+      marginRight: spacing.sm,
     },
     separatorRow: {
       flexDirection: "row",
