@@ -6,23 +6,7 @@ instead-of: "Custom anchored views"
 
 # Popover
 
-Requires root `UIProvider` portal host.
-
-`PopoverContent` treats `side` as a preference: on iOS and Android it opens on
-the other side when the content does not fit and there is more room there,
-caps its height to the room and scrolls the children (pass `scrollable={false}`
-for content with its own `FlatList`; it then stays on `side`). `insets` default
-to the safe area, and a `style` merges over the themed surface rather than
-replacing it. A `PopoverTrigger` ref (`PopoverTriggerRef`) has `open()` / `close()`.
-
-It fades in and out and the card scales from 0.98, on iOS, Android and web:
-enter over `durations.normal` with `easings.enter`, exit over `durations.fast`
-with `easings.exit`, and at once under reduce motion. The content stays mounted
-until its fade has ended and takes no touches while it closes, so the screen
-underneath does. On native the kit closes a tap away through `onOpenChange`, so
-that close and a trigger press animate; Android back, accessibility escape and
-the trigger ref's `close()` go through the primitive, which clears the trigger
-position, and close at once. A caller's `asChild` on `PopoverContent` makes its
-own child the card, which then does not scale; the fade still runs.
-
-On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
+- On iOS and Android, `side` is a preference: when the content does not fit and the other side has more room, it opens there. Either way its height is capped to the room and the children scroll. Content with its own `FlatList` takes `scrollable={false}`, since a `FlatList` inside a vertical `ScrollView` warns; it then stays on `side`.
+- A tap away and a trigger press close it with an exit animation. Android back, accessibility escape and a trigger ref's `close()` close it at once, because they go through the primitive, which clears the position the native portal needs.
+- `@expo/ui` controls inside it render empty on iOS, and a `Dialog` cannot open from inside it; see [Dialog](Dialog.md).
+- On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).

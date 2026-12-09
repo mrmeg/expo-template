@@ -6,4 +6,4 @@ instead-of: "Per-screen max-width wrappers"
 
 # MaxWidthContainer
 
-Use for web and tablet constrained layouts.
+Caps and centers content on web and tablets.

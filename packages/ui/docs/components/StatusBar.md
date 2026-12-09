@@ -6,13 +6,10 @@ instead-of: "Per-screen status-bar duplication"
 
 # StatusBar
 
-Usually mounted through `UIProvider`.
+`UIProvider` mounts one by default (its `statusBar` prop), so a screen rarely needs its own.
 
-A screen whose top sits on a fixed color (a photo, a brand block) passes
-`barStyle` and mounts it only while that surface is under the status bar:
+The exception is a screen whose top sits on a fixed color (a photo, a brand block), where the theme's ink would not read. Pass `barStyle` and mount it only while that surface is under the status bar; the theme's ink returns when it unmounts:
 
 ```tsx
 {!pastHero && <StatusBar barStyle="light-content" />}
 ```
-
-The theme's ink returns when it unmounts.

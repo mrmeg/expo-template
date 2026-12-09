@@ -6,4 +6,4 @@ instead-of: "Unhandled screen crashes"
 
 # ErrorBoundary
 
-Use for route or feature boundaries.
+Wrap a route or a feature, so one failing subtree does not blank the whole app.

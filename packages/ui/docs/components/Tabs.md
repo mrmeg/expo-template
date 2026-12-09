@@ -6,6 +6,4 @@ instead-of: "Custom segmented/tab controls"
 
 # Tabs
 
-Sizes are `sm`/`md` only.
-
-On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrated](Hydrated.md).
+On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
