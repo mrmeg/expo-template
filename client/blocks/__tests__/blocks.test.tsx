@@ -65,7 +65,8 @@ describe.each(SCHEMES)("blocks render with shipped defaults (%s)", (scheme) => {
     await render(<HeroBlock />);
     expect(screen.getByText("A starting point for your app")).toBeTruthy();
     expect(screen.getByText("Get started")).toBeTruthy();
-    expect(screen.getByText("Read the docs")).toBeTruthy();
+    // One action by default; a second renders only when passed.
+    expect(screen.queryByText("Read the docs")).toBeNull();
   });
 
   it("FeatureGridBlock", async () => {
@@ -137,11 +138,11 @@ describe("HeroBlock", () => {
 });
 
 describe("FeatureGridBlock", () => {
-  it("renders one card per item, in order", async () => {
+  it("renders each item's title and copy, with or without an icon", async () => {
     await render(
       <FeatureGridBlock
         items={[
-          { icon: "zap", title: "Fast", description: "Ships in an afternoon." },
+          { title: "Fast", description: "Ships in an afternoon." },
           { icon: "lock", title: "Safe", description: "Typed end to end." },
         ]}
       />,

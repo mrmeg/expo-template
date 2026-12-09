@@ -16,6 +16,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { CardGridScreen } from "../card-grid/Screen";
+import { ChatScreen } from "../chat/Screen";
 import { ErrorScreen } from "../error/Screen";
 import { FaqScreen } from "../faq/Screen";
 import { NotificationListScreen } from "../notifications/Screen";
@@ -111,6 +112,21 @@ describe("ErrorScreen", () => {
     );
     await fireEvent.press(screen.getByText("Retry"));
     expect(onPrimary).toHaveBeenCalledTimes(1);
+  });
+
+  describe("layout", () => {
+    it("renders its header slot inside the screen and owns the edges it is given", async () => {
+      await render(
+        <SafeAreaInsetsContext.Provider value={ISLAND_INSETS}>
+          <ErrorScreen edges={["bottom"]} header={<Text>Picker</Text>} variant="offline" />
+        </SafeAreaInsetsContext.Provider>,
+      );
+
+      expect(screen.getByText("Picker")).toBeTruthy();
+      const style = StyleSheet.flatten(screen.getByTestId("error-screen").props.style) as Record<string, number>;
+      expect(style.paddingBottom).toBeGreaterThanOrEqual(ISLAND_INSETS.bottom);
+      expect(style.paddingTop ?? 0).toBeLessThan(ISLAND_INSETS.top);
+    });
   });
 });
 
@@ -264,7 +280,7 @@ describe("TestimonialsScreen", () => {
   });
 
   const TESTIMONIALS = [
-    { quote: "This cut our setup time from days to hours.", name: "Jamie Lee", role: "CTO, Acme", rating: 5 },
+    { quote: "This cut our setup time from days to hours.", name: "Jamie Lee", role: "CTO, Acme" },
     { quote: "Our team shipped an MVP in two weeks.", name: "Marcus Chen", role: "Founder, Loopwork" },
   ];
 
@@ -344,7 +360,6 @@ describe("FaqScreen", () => {
   });
 });
 
-
 describe("SettingsScreen", () => {
   it("adds the home-indicator inset to its bottom padding and leaves the top to the header", async () => {
     await render(
@@ -370,6 +385,41 @@ describe("SettingsScreen", () => {
     const content = StyleSheet.flatten(screen.getByTestId("settings-screen").props.contentContainerStyle) as Record<string, number>;
     expect(content.paddingTop).toBeGreaterThanOrEqual(59);
   });
+
+  describe("select rows", () => {
+    it("draws the options as a kit radio group with the selected one checked", async () => {
+      const onSelect = jest.fn();
+      await render(
+        <SettingsScreen
+          sections={[
+            {
+              title: "Streaming quality",
+              items: [
+                {
+                  type: "select",
+                  label: "Quality",
+                  options: [
+                    { value: "low", label: "Low" },
+                    { value: "high", label: "High" },
+                  ],
+                  selectedValue: "high",
+                  onSelect,
+                },
+              ],
+            },
+          ]}
+        />,
+      );
+
+      const radios = screen.getAllByRole("radio");
+      expect(radios).toHaveLength(2);
+      expect(screen.getByRole("radio", { name: "High" }).props.accessibilityState).toEqual(
+        expect.objectContaining({ checked: true }),
+      );
+      await fireEvent.press(screen.getByText("Low"));
+      expect(onSelect).toHaveBeenCalledWith("low");
+    });
+  });
 });
 
 describe("PricingScreen", () => {
@@ -391,6 +441,32 @@ describe("CardGridScreen", () => {
   it("takes the top too when told it has no header", async () => {
     await expectTopInsetWhenHeaderless(<CardGridScreen edges={["top", "bottom"]} data={["a"]} renderCard={row} keyExtractor={(x) => x} />, "card-grid-screen");
   });
+
+  describe("controls", () => {
+    it("renders categories as radio chips and pressable cards as buttons", async () => {
+      const onCategoryChange = jest.fn();
+      await render(
+        <CardGridScreen
+          data={["a"]}
+          renderCard={(x) => <Text>{x}</Text>}
+          keyExtractor={(x) => x}
+          categories={[
+            { key: "all", label: "All" },
+            { key: "home", label: "Home" },
+          ]}
+          selectedCategory="all"
+          onCategoryChange={onCategoryChange}
+          onCardPress={jest.fn()}
+          cardAccessibilityLabel={(x) => `Card ${x}`}
+        />,
+      );
+
+      expect(screen.getAllByRole("radio")).toHaveLength(2);
+      await fireEvent.press(screen.getByText("Home"));
+      expect(onCategoryChange).toHaveBeenCalledWith("home");
+      expect(screen.getByRole("button", { name: "Card a" })).toBeTruthy();
+    });
+  });
 });
 
 describe("SearchResultsScreen", () => {
@@ -402,6 +478,45 @@ describe("SearchResultsScreen", () => {
   it("takes the top too when told it has no header", async () => {
     await expectTopInsetWhenHeaderless(<SearchResultsScreen edges={["top", "bottom"]} data={["a"]} renderItem={row} keyExtractor={(x) => x} />, "search-screen");
   });
+
+  describe("controls", () => {
+    const row = (label: string) => <Text>{label}</Text>;
+
+    it("renders filters as radio chips and names the layout toggles", async () => {
+      const onFilterPress = jest.fn();
+      const onViewModeChange = jest.fn();
+      await render(
+        <SearchResultsScreen
+          data={["a"]}
+          renderItem={row}
+          keyExtractor={(x) => x}
+          filters={[
+            { key: "all", label: "All", active: true },
+            { key: "article", label: "Articles", active: false },
+          ]}
+          onFilterPress={onFilterPress}
+          viewMode="list"
+          onViewModeChange={onViewModeChange}
+          sortOptions={[
+            { key: "relevance", label: "Relevance" },
+            { key: "title", label: "Title" },
+          ]}
+          selectedSort="relevance"
+          onSortChange={jest.fn()}
+        />,
+      );
+
+      expect(screen.getAllByRole("radio").length).toBeGreaterThanOrEqual(2);
+      await fireEvent.press(screen.getByText("Articles"));
+      expect(onFilterPress).toHaveBeenCalledWith(expect.objectContaining({ key: "article" }));
+
+      await fireEvent.press(screen.getByLabelText("Grid"));
+      expect(onViewModeChange).toHaveBeenCalledWith("grid");
+
+      // Sort is a menu trigger, not a control that cycles on tap.
+      expect(screen.getByLabelText("Sort by Relevance")).toBeTruthy();
+    });
+  });
 });
 
 describe("NotificationListScreen", () => {
@@ -412,5 +527,19 @@ describe("NotificationListScreen", () => {
 
   it("takes the top too when told it has no header", async () => {
     await expectTopInsetWhenHeaderless(<NotificationListScreen edges={["top", "bottom"]} notifications={[item]} />, "notifications-screen");
+  });
+});
+
+describe("ChatScreen", () => {
+  it("names the send button and disables it until there is text", async () => {
+    const onSend = jest.fn();
+    await render(<ChatScreen messages={[]} onSend={onSend} />);
+
+    const send = screen.getByRole("button", { name: "Send message" });
+    expect(send.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+
+    await fireEvent.changeText(screen.getByPlaceholderText("Message"), "Hello");
+    await fireEvent.press(screen.getByRole("button", { name: "Send message" }));
+    expect(onSend).toHaveBeenCalledWith("Hello");
   });
 });
