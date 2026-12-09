@@ -1495,7 +1495,7 @@ Check this before creating a new app-local primitive. All components come from
 | [Progress](docs/components/Progress.md) | Determinate or indeterminate progress |
 | [RadioGroup](docs/components/RadioGroup.md) | Mutually exclusive choices |
 | [Screen](docs/components/Screen.md) | Page container with required safe-area `edges`, one horizontal inset, optional scroll |
-| [SectionHeader](docs/components/SectionHeader.md) | Eyebrow / title / description section intro |
+| [SectionHeader](docs/components/SectionHeader.md) | Title and description that introduce a section |
 | [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`); `size="lg"` = 44 pt drawn control; a value not in `values` selects none |
 | [Select](docs/components/Select.md) | Option menus |
 | [Separator](docs/components/Separator.md) | Horizontal or vertical dividers |
@@ -2809,10 +2809,12 @@ The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizont
 # SectionHeader
 
 - Components: `SectionHeader`
-- Use for: Eyebrow / title / description section intro
+- Use for: Title and description that introduce a section
 - Instead of: Stacked ad hoc heading text
 
-Prefer over stacked ad hoc heading text. Introduces a section of an app screen: `title` is required, `description` and `eyebrow` are optional. It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section. Add an `eyebrow` only when it carries information (a category or step), never as a reflex above every title. When present it follows the `eyebrow` treatment: sentence case by default, uppercase with the `eyebrow: "uppercase"` treatment (`useThemeStore.getState().setTreatments`). `testID` lands on the root.
+Introduces a section of an app screen: `title` is required, `description` is optional. It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section.
+
+There is no label slot above the title. A small label above a heading (a kicker) repeats or decorates the title, and it is the first thing that makes a screen read as generated. Put a small label on the data it names instead: `StatCard`'s `label`, `ItemGroup`'s `title`, or a form `Label`.
 
 ## Minimal Examples
 

@@ -205,7 +205,6 @@ export default function SurfaceLabScreen() {
     <Screen edges={["bottom"]} scroll scrollComponent={NativeHeaderScrollView} padded={false} backdrop={null} contentContainerStyle={styles.content}>
       <View style={[styles.gutter, styles.stack]}>
         <SectionHeader
-          eyebrow="Surface lab"
           title="Depth you can tune"
           description="Compare surface ramps and shadow treatments on one specimen. Picks re-skin the whole app while this screen is open."
         />

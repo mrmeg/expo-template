@@ -873,7 +873,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
 
   SectionHeader: () => (
     <View style={{ alignSelf: "stretch" }}>
-      <SectionHeader eyebrow="Activity" title="Recent activity" description="The last seven days." />
+      <SectionHeader title="Recent activity" description="The last seven days." />
     </View>
   ),
 

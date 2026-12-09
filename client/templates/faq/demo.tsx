@@ -40,7 +40,6 @@ function showAlert(msg: string) {
 export default function ScreenFaqDemo() {
   return (
     <FaqScreen
-      eyebrow="FAQ"
       title="Frequently asked questions"
       description="Everything you need to know before you get started."
       items={ITEMS}

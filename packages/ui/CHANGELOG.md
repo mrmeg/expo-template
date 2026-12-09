@@ -3,6 +3,18 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.45.0]
+
+### Breaking
+
+- **`SectionHeader` has no `eyebrow` prop.** A small label above a section
+  title (a kicker) repeats or decorates the title, and it is the pattern the
+  template and every app copied from it. Delete the prop where you pass it. If
+  the label carried information, move it into the `title` or `description`, or
+  put it on the data it names: `StatCard`'s `label`, `ItemGroup`'s `title`, a
+  form `Label`. `EyebrowText` and the `eyebrow` treatment are unchanged; they
+  now serve only those data labels.
+
 ## [0.44.0]
 
 No app code has to change to upgrade from 0.43.0, but phone screens can look

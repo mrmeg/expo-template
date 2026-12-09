@@ -367,9 +367,11 @@ export function LabelText(props: TextProps) {
 }
 
 /**
- * Eyebrow Text - Small section label above a heading. The `eyebrow` treatment
- * picks the form: "sentence" (default) is 13 medium, as written, no tracking;
- * "uppercase" is 12 semibold, UPPERCASE, +0.08em. Consumed by SectionHeader.
+ * Eyebrow Text - Small label on the data it names: a stat's label, a list
+ * group's title. Not a kicker above a heading. The `eyebrow` treatment picks
+ * the form: "sentence" (default) is 13 medium, as written, no tracking;
+ * "uppercase" is 12 semibold, UPPERCASE, +0.08em. Consumed by StatCard,
+ * ItemGroup and UploadQueue.
  */
 export function EyebrowText(props: TextProps) {
   return <StyledText {...props} semantic="eyebrow" />;

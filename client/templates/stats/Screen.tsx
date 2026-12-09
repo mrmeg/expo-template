@@ -23,7 +23,6 @@ export interface StatsMetric {
 }
 
 export interface StatsScreenProps {
-  eyebrow?: string;
   title: string;
   description?: string;
   stats: StatsMetric[];
@@ -116,7 +115,6 @@ function Stat({ label, value, unit, change }: StatsMetric) {
  * ```
  */
 export function StatsScreen({
-  eyebrow,
   title,
   description,
   stats,
@@ -139,7 +137,7 @@ export function StatsScreen({
       scrollProps={{ showsVerticalScrollIndicator: false }}
       testID={testID}
     >
-        <SectionHeader eyebrow={eyebrow} title={title} description={description} style={styles.header} />
+        <SectionHeader title={title} description={description} style={styles.header} />
 
         <View style={styles.grid}>
           {stats.map((stat) => (

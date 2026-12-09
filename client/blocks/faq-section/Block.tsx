@@ -23,8 +23,6 @@ export interface FaqSectionItem {
 }
 
 export interface FaqSectionBlockProps {
-  /** Optional label above the heading. */
-  eyebrow?: string;
   /** Section heading. */
   title?: string;
   /** Supporting copy below the heading. */
@@ -74,7 +72,6 @@ const DEFAULT_ITEMS: FaqSectionItem[] = [
  * ```
  */
 export function FaqSectionBlock({
-  eyebrow,
   title = "Common questions",
   description,
   items = DEFAULT_ITEMS,
@@ -87,7 +84,6 @@ export function FaqSectionBlock({
     <View style={[styles.container, styleOverride]}>
       <SectionHeader
         align="center"
-        eyebrow={eyebrow}
         title={title}
         description={description}
         style={styles.header}

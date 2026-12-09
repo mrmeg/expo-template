@@ -24,7 +24,6 @@ export interface Testimonial {
 }
 
 export interface TestimonialsScreenProps {
-  eyebrow?: string;
   title: string;
   description?: string;
   testimonials: Testimonial[];
@@ -67,7 +66,6 @@ function getInitials(name: string): string {
  * ```
  */
 export function TestimonialsScreen({
-  eyebrow,
   title,
   description,
   testimonials,
@@ -80,7 +78,7 @@ export function TestimonialsScreen({
 
   return (
     <Screen edges={edges} padded={false} style={styleOverride} contentContainerStyle={styles.content} testID={testID}>
-      <SectionHeader eyebrow={eyebrow} title={title} description={description} style={styles.header} />
+      <SectionHeader title={title} description={description} style={styles.header} />
 
       {/*
         itemWidth 0.8 + the default gap reproduce the hand-rolled snap row this

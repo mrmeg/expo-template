@@ -183,13 +183,12 @@ describe("ListScreen", () => {
 });
 
 describe("HeroScreen", () => {
-  it("renders eyebrow, title, description, and both CTAs (centered layout)", async () => {
+  it("renders title, description, and both CTAs (centered layout)", async () => {
     const onPrimary = jest.fn();
     const onSecondary = jest.fn();
     await render(
       <HeroScreen
         layout="centered"
-        eyebrow="New"
         title="Ship your app faster"
         description="A production-ready Expo template."
         primaryAction={{ label: "Get Started", onPress: onPrimary }}
@@ -197,7 +196,6 @@ describe("HeroScreen", () => {
       />,
     );
 
-    expect(screen.getByText("New")).toBeTruthy();
     expect(screen.getByText("Ship your app faster")).toBeTruthy();
     expect(screen.getByText("A production-ready Expo template.")).toBeTruthy();
     expect(screen.getByText("Get Started")).toBeTruthy();
@@ -236,7 +234,6 @@ describe("StatsScreen", () => {
   it("renders the section header, stat cards, and footer note", async () => {
     await render(
       <StatsScreen
-        eyebrow="By the numbers"
         title="Trusted at scale"
         description="A snapshot of platform health."
         stats={[
@@ -274,7 +271,6 @@ describe("TestimonialsScreen", () => {
   it("renders the section header and each testimonial's quote and author", async () => {
     await render(
       <TestimonialsScreen
-        eyebrow="Testimonials"
         title="Loved by teams everywhere"
         testimonials={TESTIMONIALS}
       />,
@@ -313,7 +309,6 @@ describe("FaqScreen", () => {
   it("renders questions collapsed and expands an answer on press", async () => {
     await render(
       <FaqScreen
-        eyebrow="FAQ"
         title="Frequently asked questions"
         items={[
           { question: "Is there a free plan?", answer: "Yes — the free plan covers up to 3 projects." },
