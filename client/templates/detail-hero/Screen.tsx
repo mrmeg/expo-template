@@ -2,6 +2,7 @@ import React, { ReactNode, useRef, useState } from "react";
 import {
   View,
   Animated,
+  StatusBar,
   StyleSheet,
   StyleProp,
   ViewStyle,
@@ -90,12 +91,15 @@ export function DetailHeroScreen({
   // Headerless and full-bleed: the hero runs under the status bar, so this
   // screen reads the insets itself instead of letting `Screen` pad them.
   const insets = useWindowInsets();
-  const { theme } = useTheme();
+  const { theme, getTextColorForBackground } = useTheme();
   const { height: windowHeight } = useDimensions();
   const reduceMotion = useReducedMotion();
   const styles = themedStyles(theme);
   const heroBg = heroBackgroundColor ?? theme.colors.primary;
   const heroFg = heroForegroundColor ?? theme.colors.primaryForeground;
+  // The hero runs under the status bar, so the clock and icons take the ink
+  // that reads on the hero fill while it is in view.
+  const heroBarStyle = getTextColorForBackground(heroBg) === "light" ? "light-content" : "dark-content";
 
   // Lazy ref init: allocate the Animated.Value once, not on every render.
   const scrollYRef = useRef<Animated.Value | null>(null);
@@ -145,6 +149,9 @@ export function DetailHeroScreen({
 
   return (
     <View style={[styles.container, styleOverride]}>
+      {/* Unmounting hands the status bar back to the app: once the hero has
+          scrolled away, and when the screen closes. */}
+      {!pastHero && <StatusBar barStyle={heroBarStyle} animated />}
       {/* Hero */}
       <Animated.View
         style={[
