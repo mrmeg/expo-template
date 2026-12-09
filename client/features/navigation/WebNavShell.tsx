@@ -5,7 +5,7 @@ import { Drawer } from "@mrmeg/expo-ui/components/Drawer";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { useDimensions, useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
-import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { createThemedStyles, targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 
 import { DrawerNavContent } from "@/client/features/navigation/DrawerNavContent";
@@ -223,9 +223,11 @@ function TopBar({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         testID={testID}
+        hitSlop={targetSlopFor(MENU_BUTTON_SIZE)}
         style={styles.menuButton}
       >
         <Icon name={icon} size={18} color={theme.colors.text} />
+        <WebHitTarget insets={targetSlopFor(MENU_BUTTON_SIZE)} />
       </Pressable>
       <Wordmark />
     </View>
@@ -333,6 +335,9 @@ export function WebNavShell({ children }: PropsWithChildren) {
   );
 }
 
+/** The menu button's drawn square; its target reaches `spacing.touchTarget` (`WebHitTarget`). */
+const MENU_BUTTON_SIZE = 36;
+
 const createStyles = (theme: Theme) =>
   ({
     railRow: {
@@ -360,8 +365,8 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.background,
     },
     menuButton: {
-      width: 36,
-      height: 36,
+      width: MENU_BUTTON_SIZE,
+      height: MENU_BUTTON_SIZE,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: spacing.radiusSm,
