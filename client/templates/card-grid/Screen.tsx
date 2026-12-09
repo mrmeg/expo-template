@@ -1,7 +1,6 @@
 import React, { useMemo, ReactNode, useCallback } from "react";
 import {
   View,
-  ScrollView,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -12,10 +11,13 @@ import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
-import { Button } from "@mrmeg/expo-ui/components/Button";
-import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
+import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
+import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
+import { Hydrated } from "@mrmeg/expo-ui/components/Hydrated";
+import type { IconName } from "@mrmeg/expo-ui/components/Icon";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@mrmeg/expo-ui/components/Select";
 import { SkeletonCard } from "@mrmeg/expo-ui/components/Skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -52,6 +54,8 @@ export interface CardGridScreenProps<T> {
   columns?: number;
   cardSpacing?: number;
   onCardPress?: (item: T) => void;
+  /** What a screen reader announces for a pressable card; defaults to the card's text. */
+  cardAccessibilityLabel?: (item: T) => string;
   loading?: boolean;
   skeletonCount?: number;
   emptyIcon?: IconName;
@@ -84,6 +88,7 @@ export function CardGridScreen<T>({
   columns = 2,
   cardSpacing = spacing.md,
   onCardPress,
+  cardAccessibilityLabel,
   loading = false,
   skeletonCount = 6,
   emptyIcon = "layout-grid",
@@ -115,82 +120,78 @@ export function CardGridScreen<T>({
   const columnFlexStyle = useMemo<ViewStyle>(() => ({ flex: 1 / columns }), [columns]);
   const fullFlexStyle = useMemo<ViewStyle>(() => ({ flex: 1 }), []);
 
-  // -------------------------------------------------------------------------
-  // Sort cycling
-  // -------------------------------------------------------------------------
-
-  const handleSortCycle = useCallback(() => {
-    if (!sortOptions || sortOptions.length === 0 || !onSortChange) return;
-    const currentIndex = sortOptions.findIndex((o) => o.key === selectedSort);
-    const nextIndex = (currentIndex + 1) % sortOptions.length;
-    onSortChange(sortOptions[nextIndex].key);
-  }, [sortOptions, selectedSort, onSortChange]);
-
-  const selectedSortLabel =
-    sortOptions?.find((o) => o.key === selectedSort)?.label ??
-    sortOptions?.[0]?.label;
+  const selectedSortOption =
+    sortOptions?.find((o) => o.key === selectedSort) ?? sortOptions?.[0];
 
   // -------------------------------------------------------------------------
-  // Category tabs
+  // Category chips: the kit's toggle group, so each chip is a radio with its
+  // selected state announced and a full-height target.
   // -------------------------------------------------------------------------
 
   const renderCategoryTabs = useCallback(() => {
     if (!categories || categories.length === 0) return null;
 
     return (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoryContainer}
-        style={styles.categoryScroll}
-      >
-        {categories.map((cat) => {
-          const isSelected = cat.key === selectedCategory;
-          return (
-            <Pressable
-              key={cat.key}
-              onPress={() => onCategoryChange?.(cat.key)}
-              style={[
-                styles.categoryPill,
-                isSelected && {
-                  backgroundColor: theme.colors.primary,
-                },
-              ]}
-            >
-              <SansSerifText
-                size="body"
-                style={[
-                  styles.categoryText,
-                  isSelected && {
-                    color: theme.colors.primaryForeground,
-                  },
-                ]}
-              >
-                {cat.label}
-              </SansSerifText>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.categoryContainer}>
+        <ToggleGroup
+          type="single"
+          variant="chip"
+          size="lg"
+          value={selectedCategory}
+          onValueChange={(next) => {
+            if (next) onCategoryChange?.(next);
+          }}
+          accessibilityLabel="Categories"
+        >
+          {categories.map((cat) => (
+            <ToggleGroupItem key={cat.key} value={cat.key}>
+              <StyledText>{cat.label}</StyledText>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </View>
     );
-  }, [categories, selectedCategory, onCategoryChange, styles, theme.colors.primary, theme.colors.primaryForeground]);
+  }, [categories, selectedCategory, onCategoryChange, styles]);
 
   // -------------------------------------------------------------------------
-  // Sort row
+  // Sort: a real menu behind the chevron. Radix ids differ between the server
+  // and the client, so the menu mounts after hydration; the fallback holds its
+  // place in the server HTML.
   // -------------------------------------------------------------------------
 
   const renderSortRow = useCallback(() => {
-    if (!sortOptions || sortOptions.length === 0) return null;
+    if (!sortOptions || sortOptions.length === 0 || !onSortChange) return null;
 
     return (
       <View style={styles.sortRow}>
-        <Pressable onPress={handleSortCycle} style={styles.sortButton}>
-          <SansSerifText size="sm" style={styles.sortLabel}>{selectedSortLabel}</SansSerifText>
-          <Icon name="chevron-down" size={14} color={theme.colors.mutedForeground} />
-        </Pressable>
+        <Hydrated
+          fallback={
+            <SansSerifText size="sm" style={styles.sortLabel}>{selectedSortOption?.label}</SansSerifText>
+          }
+        >
+          <Select
+            value={selectedSortOption ? { value: selectedSortOption.key, label: selectedSortOption.label } : undefined}
+            onValueChange={(option) => {
+              if (option) onSortChange(option.value);
+            }}
+          >
+            <SelectTrigger
+              size="md"
+              hitSlop={4}
+              accessibilityLabel={`Sort by ${selectedSortOption?.label ?? ""}`.trim()}
+            >
+              <SelectValue placeholder={selectedSortOption?.label ?? "Sort"} />
+            </SelectTrigger>
+            <SelectContent>
+              {sortOptions.map((option) => (
+                <SelectItem key={option.key} value={option.key} label={option.label} />
+              ))}
+            </SelectContent>
+          </Select>
+        </Hydrated>
       </View>
     );
-  }, [sortOptions, handleSortCycle, selectedSortLabel, styles, theme.colors.mutedForeground]);
+  }, [sortOptions, onSortChange, selectedSortOption, styles]);
 
   // -------------------------------------------------------------------------
   // List plumbing — stable renderItem / header so FlatList can window.
@@ -201,7 +202,12 @@ export function CardGridScreen<T>({
     ({ item, index }: { item: T; index: number }) => {
       if (onCardPress) {
         return (
-          <Pressable onPress={() => onCardPress(item)} style={columnFlexStyle}>
+          <Pressable
+            onPress={() => onCardPress(item)}
+            style={columnFlexStyle}
+            accessibilityRole="button"
+            accessibilityLabel={cardAccessibilityLabel?.(item)}
+          >
             <View style={fullFlexStyle}>{renderCard(item, index)}</View>
           </Pressable>
         );
@@ -209,7 +215,7 @@ export function CardGridScreen<T>({
 
       return <View style={columnFlexStyle}>{renderCard(item, index)}</View>;
     },
-    [onCardPress, renderCard, columnFlexStyle, fullFlexStyle]
+    [onCardPress, cardAccessibilityLabel, renderCard, columnFlexStyle, fullFlexStyle]
   );
 
   const columnWrapperStyle = useMemo<ViewStyle | undefined>(
@@ -277,18 +283,15 @@ export function CardGridScreen<T>({
   // -------------------------------------------------------------------------
 
   const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <View style={styles.emptyIconContainer}>
-        <Icon name={emptyIcon} size={48} color={theme.colors.mutedForeground} />
-      </View>
-      <SansSerifBoldText size="lg" style={styles.emptyTitle}>{emptyTitle}</SansSerifBoldText>
-      {emptyDescription && (
-        <SansSerifText size="base" style={styles.emptyDescription}>{emptyDescription}</SansSerifText>
-      )}
-      {emptyAction && (
-        <Button preset="default" onPress={emptyAction.onPress} text={emptyAction.label} style={styles.emptyButton} />
-      )}
-    </View>
+    <EmptyState
+      style={styles.emptyContainer}
+      icon={emptyIcon}
+      iconSize={48}
+      title={emptyTitle}
+      description={emptyDescription}
+      actionLabel={emptyAction?.label}
+      onAction={emptyAction?.onPress}
+    />
   );
 
   // -------------------------------------------------------------------------
@@ -329,36 +332,20 @@ const MAX_CONTENT_WIDTH = 960;
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
 
-    // Category tabs
-    categoryScroll: {
-      flexGrow: 0,
-    },
+    // Category chips
     categoryContainer: {
       paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.sm,
-      gap: spacing.sm,
-    },
-    categoryPill: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      borderRadius: spacing.radiusMd,
-      backgroundColor: "transparent",
-    },
-    categoryText: {
-      color: theme.colors.mutedForeground,
     },
 
-    // Sort row
+    // Sort row. Tall enough that the trigger's hit area stays inside it.
     sortRow: {
       flexDirection: "row",
       justifyContent: "flex-end",
+      alignItems: "center",
+      minHeight: spacing.touchTarget,
       paddingHorizontal: spacing.screenPadding,
       paddingBottom: spacing.sm,
-    },
-    sortButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.xs,
     },
     sortLabel: {
       color: theme.colors.mutedForeground,
@@ -392,30 +379,6 @@ const createStyles = (theme: Theme) =>
     },
     emptyContainer: {
       flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: spacing.xl,
-      paddingVertical: spacing.xxxl,
-    },
-    emptyIconContainer: {
-      width: 80,
-      height: 80,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.muted,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: spacing.lg,
-    },
-    emptyTitle: {
-      color: theme.colors.foreground,
-      marginBottom: spacing.xs,
-    },
-    emptyDescription: {
-      color: theme.colors.mutedForeground,
-      textAlign: "center",
-    },
-    emptyButton: {
-      marginTop: spacing.lg,
     },
   });
 

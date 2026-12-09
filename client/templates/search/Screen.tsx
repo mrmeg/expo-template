@@ -2,8 +2,6 @@ import React, { useMemo, ReactNode, useState, useCallback } from "react";
 import {
   View,
   RefreshControl,
-  ScrollView,
-  Pressable,
   StyleSheet,
   StyleProp,
   ViewStyle,
@@ -12,8 +10,12 @@ import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
+import { Button } from "@mrmeg/expo-ui/components/Button";
+import { Hydrated } from "@mrmeg/expo-ui/components/Hydrated";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@mrmeg/expo-ui/components/Select";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
+import { ToggleGroup, ToggleGroupIcon, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
@@ -50,6 +52,12 @@ export interface SearchResultsScreenProps<T> {
   onSearch?: (query: string) => void;
   initialQuery?: string;
   filters?: SearchFilter[];
+  /**
+   * Whether one filter is active at a time (radio chips) or any number
+   * (toggle chips). @default "single"
+   */
+  filterSelection?: "single" | "multiple";
+  /** Called with the filter whose chip was pressed. */
   onFilterPress?: (filter: SearchFilter) => void;
   sortOptions?: SearchSortOption[];
   selectedSort?: string;
@@ -84,10 +92,11 @@ export function SearchResultsScreen<T>({
   renderItem,
   renderGridItem,
   keyExtractor,
-  searchPlaceholder = "Search...",
+  searchPlaceholder = "Search",
   onSearch,
   initialQuery = "",
   filters,
+  filterSelection = "single",
   onFilterPress,
   sortOptions,
   selectedSort,
@@ -133,15 +142,7 @@ export function SearchResultsScreen<T>({
     [onSearch]
   );
 
-  const handleSortCycle = useCallback(() => {
-    if (!sortOptions || sortOptions.length === 0 || !onSortChange) return;
-    const currentIndex = sortOptions.findIndex((o) => o.key === selectedSort);
-    const nextIndex = (currentIndex + 1) % sortOptions.length;
-    onSortChange(sortOptions[nextIndex].key);
-  }, [sortOptions, selectedSort, onSortChange]);
-
-  const currentSortLabel =
-    sortOptions?.find((o) => o.key === selectedSort)?.label ?? sortOptions?.[0]?.label;
+  const currentSort = sortOptions?.find((o) => o.key === selectedSort) ?? sortOptions?.[0];
 
   const displayCount = resultCount ?? data.length;
   const isGrid = viewMode === "grid";
@@ -159,10 +160,11 @@ export function SearchResultsScreen<T>({
         searchQuery={searchQuery}
         onChangeSearch={handleSearch}
         filters={filters}
+        filterSelection={filterSelection}
         onFilterPress={onFilterPress}
         sortOptions={sortOptions}
-        onSortCycle={handleSortCycle}
-        currentSortLabel={currentSortLabel}
+        onSortChange={onSortChange}
+        currentSort={currentSort}
         displayCount={displayCount}
         resultLabel={resultLabel}
         viewMode={viewMode}
@@ -176,10 +178,11 @@ export function SearchResultsScreen<T>({
       searchQuery,
       handleSearch,
       filters,
+      filterSelection,
       onFilterPress,
       sortOptions,
-      handleSortCycle,
-      currentSortLabel,
+      onSortChange,
+      currentSort,
       displayCount,
       resultLabel,
       viewMode,
@@ -283,16 +286,18 @@ export function SearchResultsScreen<T>({
     >
       {emptySuggestions && emptySuggestions.length > 0 && (
         <View style={styles.suggestionsContainer}>
-          <SansSerifText size="sm" style={styles.suggestionsLabel}>Try searching for:</SansSerifText>
+          <SansSerifText size="sm" style={styles.suggestionsLabel}>Try searching for</SansSerifText>
           <View style={styles.suggestionsRow}>
             {emptySuggestions.map((suggestion) => (
-              <Pressable
+              <Button
                 key={suggestion}
+                preset="secondary"
+                size="md"
+                minTouchTarget
                 onPress={() => handleSearch(suggestion)}
-                style={styles.suggestionChip}
-              >
-                <SansSerifText size="sm" style={styles.suggestionText}>{suggestion}</SansSerifText>
-              </Pressable>
+                text={suggestion}
+                accessibilityHint="Searches for this term"
+              />
             ))}
           </View>
         </View>
@@ -342,10 +347,11 @@ interface SearchResultsHeaderProps {
   searchQuery: string;
   onChangeSearch: (query: string) => void;
   filters?: SearchFilter[];
+  filterSelection: "single" | "multiple";
   onFilterPress?: (filter: SearchFilter) => void;
   sortOptions?: SearchSortOption[];
-  onSortCycle: () => void;
-  currentSortLabel?: string;
+  onSortChange?: (sortKey: string) => void;
+  currentSort?: SearchSortOption;
   displayCount: number;
   resultLabel: string;
   viewMode: "list" | "grid";
@@ -360,17 +366,31 @@ const SearchResultsHeader = React.memo(function SearchResultsHeader({
   searchQuery,
   onChangeSearch,
   filters,
+  filterSelection,
   onFilterPress,
   sortOptions,
-  onSortCycle,
-  currentSortLabel,
+  onSortChange,
+  currentSort,
   displayCount,
   resultLabel,
   viewMode,
   onViewModeChange,
 }: SearchResultsHeaderProps) {
-  const hasSortOrToggle = (sortOptions && sortOptions.length > 0) || !!onViewModeChange;
-  const showToolbar = hasSortOrToggle || displayCount > 0;
+  const hasSort = !!sortOptions && sortOptions.length > 0 && !!onSortChange;
+  const showToolbar = hasSort || !!onViewModeChange || displayCount > 0;
+
+  // The chips are the kit's toggle group: radio semantics for one active
+  // filter, toggle buttons for several, and the selected state announced.
+  const activeKeys = (filters ?? []).filter((f) => f.active).map((f) => f.key);
+  const pressFilter = (key: string | undefined) => {
+    const filter = filters?.find((f) => f.key === key);
+    if (filter) onFilterPress?.(filter);
+  };
+  const filterChips = filters?.map((filter) => (
+    <ToggleGroupItem key={filter.key} value={filter.key} disabled={!editable}>
+      <StyledText>{filter.label}</StyledText>
+    </ToggleGroupItem>
+  ));
 
   return (
     <>
@@ -380,94 +400,104 @@ const SearchResultsHeader = React.memo(function SearchResultsHeader({
           value={editable ? searchQuery : ""}
           onChangeText={editable ? onChangeSearch : undefined}
           editable={editable}
+          accessibilityLabel={searchPlaceholder}
           leftElement={<Icon name="search" size={18} color={theme.colors.mutedForeground} />}
         />
       </View>
 
       {filters && filters.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtersContent}
-          style={styles.filtersContainer}
-        >
-          {filters.map((filter) => (
-            <Pressable
-              key={filter.key}
-              onPress={() => onFilterPress?.(filter)}
-              style={[
-                styles.filterChip,
-                filter.active ? styles.filterChipActive : styles.filterChipInactive,
-              ]}
+        <View style={styles.filtersContainer}>
+          {filterSelection === "multiple" ? (
+            <ToggleGroup
+              type="multiple"
+              variant="chip"
+              size="lg"
+              value={activeKeys}
+              onValueChange={(next) => {
+                // Exactly one key differs from the current set: the pressed chip.
+                const added = next.find((key) => !activeKeys.includes(key));
+                const removed = activeKeys.find((key) => !next.includes(key));
+                pressFilter(added ?? removed);
+              }}
+              accessibilityLabel="Filters"
             >
-              <SansSerifText
-                size="sm"
-                style={[
-                  filter.active
-                    ? styles.filterChipTextActive
-                    : styles.filterChipTextInactive,
-                ]}
-              >
-                {filter.label}
-              </SansSerifText>
-            </Pressable>
-          ))}
-        </ScrollView>
+              {filterChips}
+            </ToggleGroup>
+          ) : (
+            <ToggleGroup
+              type="single"
+              variant="chip"
+              size="lg"
+              value={activeKeys[0]}
+              onValueChange={(next) => {
+                // Pressing the active chip again keeps it; a single filter is never empty.
+                if (next) pressFilter(next);
+              }}
+              accessibilityLabel="Filters"
+            >
+              {filterChips}
+            </ToggleGroup>
+          )}
+        </View>
       )}
 
       {showToolbar && (
         <View style={styles.toolbar}>
-          <SansSerifText size="sm" style={styles.resultCountText}>
+          <SansSerifText size="sm" style={styles.resultCountText} accessibilityLiveRegion="polite">
             {displayCount} {resultLabel}
           </SansSerifText>
 
           <View style={styles.toolbarRight}>
-            {sortOptions && sortOptions.length > 0 && (
-              <Pressable onPress={onSortCycle} style={styles.sortButton}>
-                <Icon name="sliders-horizontal" size={14} color={theme.colors.mutedForeground} />
-                {currentSortLabel && (
-                  <SansSerifText size="sm" style={styles.sortLabel}>{currentSortLabel}</SansSerifText>
-                )}
-              </Pressable>
+            {hasSort && (
+              // A real menu: every order is visible before choosing one. Radix
+              // ids differ between the server and the client, so the menu
+              // mounts after hydration; the fallback holds its place.
+              <Hydrated
+                fallback={
+                  <SansSerifText size="sm" style={styles.sortFallback}>
+                    {currentSort?.label}
+                  </SansSerifText>
+                }
+              >
+                <Select
+                  value={currentSort ? { value: currentSort.key, label: currentSort.label } : undefined}
+                  onValueChange={(option) => {
+                    if (option) onSortChange?.(option.value);
+                  }}
+                >
+                  <SelectTrigger
+                    size="md"
+                    hitSlop={4}
+                    disabled={!editable}
+                    accessibilityLabel={`Sort by ${currentSort?.label ?? ""}`.trim()}
+                  >
+                    <SelectValue placeholder={currentSort?.label ?? "Sort"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sortOptions.map((option) => (
+                      <SelectItem key={option.key} value={option.key} label={option.label} />
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Hydrated>
             )}
 
             {onViewModeChange && (
-              <View style={styles.viewToggle}>
-                <Pressable
-                  onPress={() => onViewModeChange("list")}
-                  style={[
-                    styles.viewToggleButton,
-                    viewMode === "list" && styles.viewToggleButtonActive,
-                  ]}
-                >
-                  <Icon
-                    name="list"
-                    size={16}
-                    color={
-                      viewMode === "list"
-                        ? theme.colors.foreground
-                        : theme.colors.mutedForeground
-                    }
-                  />
-                </Pressable>
-                <Pressable
-                  onPress={() => onViewModeChange("grid")}
-                  style={[
-                    styles.viewToggleButton,
-                    viewMode === "grid" && styles.viewToggleButtonActive,
-                  ]}
-                >
-                  <Icon
-                    name="layout-grid"
-                    size={16}
-                    color={
-                      viewMode === "grid"
-                        ? theme.colors.foreground
-                        : theme.colors.mutedForeground
-                    }
-                  />
-                </Pressable>
-              </View>
+              <ToggleGroup
+                type="single"
+                value={viewMode}
+                onValueChange={(next) => {
+                  if (next === "list" || next === "grid") onViewModeChange(next);
+                }}
+                accessibilityLabel="Layout"
+              >
+                <ToggleGroupItem value="list" accessibilityLabel="List" disabled={!editable}>
+                  <ToggleGroupIcon name="list" />
+                </ToggleGroupItem>
+                <ToggleGroupItem value="grid" accessibilityLabel="Grid" disabled={!editable}>
+                  <ToggleGroupIcon name="layout-grid" />
+                </ToggleGroupItem>
+              </ToggleGroup>
             )}
           </View>
         </View>
@@ -492,37 +522,19 @@ const createStyles = (theme: Theme) =>
 
     // Filters
     filtersContainer: {
-      maxHeight: 44,
-    },
-    filtersContent: {
       paddingHorizontal: spacing.screenPadding,
-      gap: spacing.sm,
-    },
-    filterChip: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      borderRadius: spacing.radiusFull,
-    },
-    filterChipActive: {
-      backgroundColor: theme.colors.primary,
-    },
-    filterChipInactive: {
-      backgroundColor: theme.colors.muted,
-    },
-    filterChipTextActive: {
-      color: theme.colors.primaryForeground,
-    },
-    filterChipTextInactive: {
-      color: theme.colors.mutedForeground,
+      paddingTop: spacing.xs,
     },
 
-    // Toolbar
+    // Toolbar. Tall enough that the controls' 44 pt hit areas stay inside it
+    // (a touch outside a parent's bounds never reaches the child on native).
     toolbar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      minHeight: spacing.touchTarget + spacing.sm,
       paddingHorizontal: spacing.screenPadding,
-      paddingVertical: spacing.sm,
+      paddingVertical: spacing.xs,
     },
     resultCountText: {
       color: theme.colors.mutedForeground,
@@ -532,30 +544,8 @@ const createStyles = (theme: Theme) =>
       alignItems: "center",
       gap: spacing.sm,
     },
-    sortButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.xs,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: spacing.radiusMd,
-      backgroundColor: theme.colors.muted,
-    },
-    sortLabel: {
+    sortFallback: {
       color: theme.colors.mutedForeground,
-    },
-    viewToggle: {
-      flexDirection: "row",
-      borderRadius: spacing.radiusMd,
-      backgroundColor: theme.colors.muted,
-      overflow: "hidden",
-    },
-    viewToggleButton: {
-      padding: spacing.xs,
-      borderRadius: spacing.radiusMd,
-    },
-    viewToggleButtonActive: {
-      backgroundColor: theme.colors.background,
     },
 
     // List
@@ -592,15 +582,6 @@ const createStyles = (theme: Theme) =>
       flexWrap: "wrap",
       justifyContent: "center",
       gap: spacing.xs,
-    },
-    suggestionChip: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.muted,
-    },
-    suggestionText: {
-      color: theme.colors.foreground,
     },
 
     // Skeletons
