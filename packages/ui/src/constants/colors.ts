@@ -25,7 +25,8 @@ const palette = {
   neutral200: "#E5E5E5",
   neutral300: "#D4D4D4",
   neutral400: "#A3A3A3",
-  // Light `ring`.
+  // The old light `ring`: 2.6:1 on white, under the 3:1 a focus indicator
+  // needs. No theme uses it; kept exported for apps that import it.
   neutralRing: "#A1A1A1",
   // Dark dim text: the darkest grey that keeps 6:1 on `muted` (neutral400 is
   // 5.999:1 there).
@@ -224,7 +225,9 @@ const lightTheme: BaseTheme = {
     border: palette.neutral200,
     borderStrong: palette.neutral300,
     input: palette.neutral200,
-    ring: palette.neutralRing,
+    // The soft focus halo draws this at 50%: neutral900 is the lightest grey
+    // that still clears 3:1 as drawn (3.4:1 on white, 3.3:1 on `muted`).
+    ring: palette.neutral900,
     overlay: "rgba(0, 0, 0, 0.5)",
   },
   navigation: {
@@ -264,14 +267,16 @@ const darkTheme: BaseTheme = {
     link: palette.teal300,
 
     destructive: palette.red400,
-    destructiveForeground: palette.white,
+    // Near-black: white on red400 is 2.8:1, neutral900 is 6.5:1.
+    destructiveForeground: palette.neutral900,
     success: palette.green400,
     warning: palette.amber400,
 
     border: palette.neutral800,
     borderStrong: palette.neutral700,
     input: palette.neutral750,
-    ring: palette.neutral500,
+    // At 50% (the soft halo): 3.9:1 on `background`, 3.7:1 on `muted`.
+    ring: palette.neutral300,
     overlay: "rgba(0, 0, 0, 0.7)",
   },
   navigation: {
@@ -300,11 +305,9 @@ export type ResolvedContrast = "standard" | "more";
 /**
  * The tokens "more" contrast changes, per scheme; every other token inherits
  * the scheme's normal value. Light: `accent` (white on teal700 is 5.5:1) and
- * `warning` darken to clear 4.5:1 on white. `ring` moves to the far end of the
- * scale in both schemes (neutral900 light, neutral300 dark) so the default soft
- * focus halo (3px at 50%) clears 3:1 as drawn: 3.4:1 and 3.9:1. Dark:
- * `destructiveForeground` flips to near-black so it clears 4.5:1 on `red400`.
- * `accentForeground` stays white in light.
+ * `warning` darken to clear 4.5:1 on white. `accentForeground` stays white in
+ * light. Dark changes nothing: the standard dark palette already clears the
+ * floors (`ring` and `destructiveForeground` used to be overridden here).
  *
  * Tokens an app overrides itself (`setColors`, `ThemeColorScope`, a look)
  * keep the app's value: the app owns those.
@@ -313,12 +316,8 @@ export const contrastColorOverrides: { light: Partial<ThemeColorTokens>; dark: P
   light: {
     accent: palette.teal700,
     warning: palette.amber700,
-    ring: palette.neutral900,
   },
-  dark: {
-    destructiveForeground: palette.neutral900,
-    ring: palette.neutral300,
-  },
+  dark: {},
 };
 
 const themeColorTokens = Object.keys(lightTheme.colors) as (keyof ThemeColorTokens)[];
