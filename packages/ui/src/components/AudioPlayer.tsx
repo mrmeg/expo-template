@@ -401,7 +401,8 @@ function AudioPlayerView({
     <StyledText
       semantic="caption"
       accessibilityRole="alert"
-      numberOfLines={1}
+      // No line cap: the message is the player's whole state, so it wraps
+      // rather than cut off at large text sizes.
       style={StyleSheet.flatten([themed.error, extra])}
       testID={id(part)}
     >
