@@ -35,10 +35,10 @@ export interface StatRowBlockProps {
 }
 
 const DEFAULT_STATS: StatRowMetric[] = [
-  { label: "Revenue", value: "48.2", unit: "k", change: { value: "+12.4%", direction: "up" } },
-  { label: "Active users", value: "2,481", change: { value: "+8.2%", direction: "up" } },
-  { label: "Churn", value: "1.9", unit: "%", change: { value: "-0.3%", direction: "down" } },
-  { label: "NPS", value: "62", change: { value: "+4", direction: "up" } },
+  { label: "Revenue", value: "48.2", unit: "k" },
+  { label: "Active users", value: "2,481" },
+  { label: "Churn", value: "1.9", unit: "%" },
+  { label: "Support tickets", value: "128" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -58,12 +58,12 @@ const DEFAULT_STATS: StatRowMetric[] = [
  * ```tsx
  * <StatRowBlock
  *   title="This month"
- *   stats={[{ label: "Revenue", value: "48.2", unit: "k", change: { value: "+12.4%", direction: "up" } }]}
+ *   stats={[{ label: "Orders", value: "128" }]}
  * />
  * ```
  */
 export function StatRowBlock({
-  title = "This month",
+  title = "Sample figures",
   description,
   stats = DEFAULT_STATS,
   style: styleOverride,

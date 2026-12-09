@@ -14,6 +14,12 @@ export interface EmptyStateProps {
   icon?: IconName;
   /** Icon size in pixels */
   iconSize?: number;
+  /**
+   * Fills the icon's slot with the muted rounded square. Off by default, so
+   * the icon is a bare glyph above the title.
+   * @default false
+   */
+  tile?: boolean;
   /** Title text */
   title: string;
   /** Description text */
@@ -30,8 +36,9 @@ export interface EmptyStateProps {
   children?: React.ReactNode;
   /**
    * Wraps the state in a dashed-border container with generous padding —
-   * the "empty slot" pattern. @default false (preserves existing call
-   * sites, which render without a border).
+   * the "empty slot" pattern. Use it where the state is the page's content
+   * region, never inside a `Card` or `ItemGroup` (a box in a box).
+   * @default false
    */
   bordered?: boolean;
 }
@@ -56,6 +63,7 @@ export interface EmptyStateProps {
 export function EmptyState({
   icon,
   iconSize = spacing.iconMd,
+  tile = false,
   title,
   description,
   actionLabel,
@@ -73,7 +81,7 @@ export function EmptyState({
   return (
     <View style={[styles.container, bordered && styles.bordered, bordered && cardRadius, style]}>
       {!!icon && (
-        <View style={styles.iconWrapper}>
+        <View style={[styles.iconWrapper, tile && styles.iconTile]}>
           <Icon name={icon} size={iconSize} color={theme.colors.mutedForeground} />
         </View>
       )}
@@ -118,13 +126,16 @@ const createStyles = (theme: Theme) =>
     iconWrapper: {
       width: MEDIA_SIZE,
       height: MEDIA_SIZE,
-      // radiusMd here — the tokens/radius-rebase spec (which would bump this
-      // to radiusLg) hasn't landed on this branch.
-      borderRadius: spacing.radiusMd,
-      backgroundColor: theme.colors.muted,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: spacing.md,
+    },
+    // The opt-in tile: the muted rounded square behind the glyph.
+    // radiusMd here — the tokens/radius-rebase spec (which would bump this
+    // to radiusLg) hasn't landed on this branch.
+    iconTile: {
+      borderRadius: spacing.radiusMd,
+      backgroundColor: theme.colors.muted,
     },
     title: {
       // fontSize/lineHeight/letterSpacing now come from StyledText's "lg"

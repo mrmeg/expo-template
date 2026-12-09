@@ -11,6 +11,7 @@ import { StyleSheet } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 
 import { StatCard } from "../StatCard";
+import { EyebrowText } from "../StyledText";
 import { useThemeStore } from "../../state/themeStore";
 
 function flattenStyle(text: string) {
@@ -105,4 +106,20 @@ describe("StatCard label and the eyebrow treatment", () => {
     expect(flattenStyle("Active users").textTransform).toBe("uppercase");
     expect(flattenStyle("Active users").letterSpacing).toBe(0.96);
   });
+
+  it.each(["sentence", "uppercase"] as const)(
+    "draws the label exactly as the eyebrow text role does under %s",
+    async (treatment) => {
+      useThemeStore.getState().setTreatments({ eyebrow: treatment });
+      await render(
+        <>
+          <StatCard label="Card label" value="1" />
+          <EyebrowText selectable={false}>Plain label</EyebrowText>
+        </>,
+      );
+      const { color: _cardColor, ...card } = flattenStyle("Card label");
+      const { color: _plainColor, ...plain } = flattenStyle("Plain label");
+      expect(card).toEqual(plain);
+    },
+  );
 });

@@ -5,7 +5,7 @@ Snap-scrolling quote cards.
 ## Files
 
 - `Screen.tsx` — the reusable, props-driven component (`TestimonialsScreen`). Copy this into your app.
-- `demo.tsx` — a worked example with 4 sample testimonials; this is what the route renders.
+- `demo.tsx` — a worked example with 3 labeled sample quotes; this is what the route renders.
 - `meta.ts` — registry metadata that drives the Explore grid.
 
 ## Use it
@@ -14,10 +14,9 @@ Snap-scrolling quote cards.
 import { TestimonialsScreen } from "@/client/templates/testimonials/Screen";
 
 <TestimonialsScreen
-  eyebrow="Testimonials"
-  title="Loved by teams everywhere"
+  title="What customers say"
   testimonials={[
-    { quote: "This cut our setup time from days to hours.", name: "Jamie Lee", role: "CTO, Acme", rating: 5 },
+    { quote: "A short quote.", name: "Sample quote", role: "A customer" },
   ]}
 />
 ```

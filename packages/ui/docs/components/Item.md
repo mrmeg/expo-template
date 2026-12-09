@@ -9,6 +9,8 @@ instead-of: "Hand-rolled row `View`s; `ItemGroup`: Bordered or shadowed boxes ar
 
 Applies the row density tokens and a 44px native hit area (40px on web). A pressable row (`onPress`) is one button and takes `accessibilityLabel`, `accessibilityHint`, `accessibilityActions`, `onAccessibilityAction`, `testID` and `ref`; hint and actions are native-only. A static row takes `testID` and `ref` and ignores the accessibility props.
 
+`ItemMedia` is the fixed-size leading slot (`size`, default 40): a bare icon, or `children` (an avatar, a thumbnail). `tile` adds the muted rounded square behind it, for a thumbnail placeholder or a status ground. Give a row an icon only when it adds information (a file type, a status, a brand); rows that differ by their text need none, and an icon on every row is noise.
+
 `ItemGroup` props: `title`, `description`, `footer`, `style`, `testID`. Draws inset hairlines between rows; no border, fill, or horizontal padding, so the parent must not pad either.
 
 ## Minimal Examples
@@ -27,7 +29,6 @@ import {
   ItemContent,
   ItemDescription,
   ItemGroup,
-  ItemMedia,
   ItemTitle,
   Switch,
 } from "@mrmeg/expo-ui/components";
@@ -40,7 +41,6 @@ export function SettingsScreen({ onEditProfile, onSignOut }: { onEditProfile: ()
     <ScrollView contentContainerStyle={styles.content}>
       <ItemGroup title="Account">
         <Item onPress={onEditProfile}>
-          <ItemMedia icon="user" />
           <ItemContent>
             <ItemTitle>Edit profile</ItemTitle>
           </ItemContent>
@@ -49,7 +49,6 @@ export function SettingsScreen({ onEditProfile, onSignOut }: { onEditProfile: ()
           </ItemActions>
         </Item>
         <Item>
-          <ItemMedia icon="bell" />
           <ItemContent>
             <ItemTitle>Push notifications</ItemTitle>
             <ItemDescription>Replies and mentions</ItemDescription>

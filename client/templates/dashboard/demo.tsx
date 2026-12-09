@@ -14,10 +14,10 @@ import {
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
 const METRICS: MetricCard[] = [
-  { label: "Revenue", value: "$12,450", trend: "up", trendValue: "+12%", icon: "dollar-sign" },
-  { label: "Users", value: "1,234", trend: "up", trendValue: "+8%", icon: "users" },
-  { label: "Orders", value: "89", trend: "down", trendValue: "-3%", icon: "shopping-cart" },
-  { label: "Conversion", value: "4.2%", trend: "flat", trendValue: "0%", icon: "percent" },
+  { label: "Revenue", value: "$12,450", icon: "dollar-sign" },
+  { label: "Users", value: "1,234", icon: "users" },
+  { label: "Orders", value: "89", icon: "shopping-cart" },
+  { label: "Conversion", value: "4.2%", icon: "percent" },
 ];
 
 const ACTIVITY_FEED: ActivityItem[] = [
@@ -87,7 +87,7 @@ export default function ScreenDashboardDemo() {
 
   const sections: DashboardSection[] = [
     {
-      title: "Top Products",
+      title: "Top products",
       viewAllLabel: "View all",
       onViewAll: () => {},
       content: (
@@ -98,7 +98,7 @@ export default function ScreenDashboardDemo() {
       ),
     },
     {
-      title: "Customer Insights",
+      title: "Customer insights",
       viewAllLabel: "Details",
       onViewAll: () => {},
       content: (
@@ -117,7 +117,7 @@ export default function ScreenDashboardDemo() {
       dateRange={dateRange}
       sections={sections}
       activityFeed={ACTIVITY_FEED}
-      activityTitle="Recent Activity"
+      activityTitle="Recent activity"
     />
   );
 }

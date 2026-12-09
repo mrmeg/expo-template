@@ -167,7 +167,7 @@ first-render download — see `docs/bundle-analysis.md`.
 ### Media Lab and fixtures
 
 `/media-lab` (`client/showcase/MediaLabScreen.tsx`, listed in Explore under
-Demos & Tools) checks `Image`, `Video`, `AudioPlayer` and `MediaViewer` against
+Demos & tools) checks `Image`, `Video`, `AudioPlayer` and `MediaViewer` against
 every case a real app meets. It lists every fixture in
 `client/showcase/mediaFixtures.ts` with its availability and what each surface
 was observed to do (a chip per tested surface; untested ones collapse into one
@@ -265,7 +265,7 @@ Start with `packages/ui/src/components/index.ts` and
 | Lists, settings, grouped rows | `ItemGroup` + `Item` |
 | Collection items (feed or grid tiles, carousel slides), a single tappable object | `Card` |
 | Section breaks | `ItemGroup` titles, `SectionHeader`, `Separator`, `spacing.sectionSpacing` |
-| Entrance animation for repeated items | `AnimatedView` |
+| One-off reveal of a whole view, not per row | `AnimatedView` |
 | Icons | `Icon`, with names typed by `IconName` |
 | App shell infrastructure | `UIProvider`, `ErrorBoundary`, `StatusBar`, `Notification` |
 
@@ -537,6 +537,21 @@ Forks replace faces with `setFonts` — never by patching `node_modules`.
   are full-width rows with inset hairlines (`ItemGroup`); media fills the
   column; wide screens cap and centre it. A card is one item in a collection
   or one tappable object, never a layout box.
+
+## Copy and motion
+
+- **Case:** sentence case for titles, buttons, tabs, and row labels ("Edit
+  profile", "Get started"), proper nouns aside. Uppercase and tracked labels
+  are not a style; an eyebrow is sentence case.
+- **Punctuation:** no em dashes in UI strings; use a period or a comma. A lone
+  `"—"` stays as the placeholder for an empty value.
+- **Honesty:** demos and blocks carry plain, specific copy. No invented
+  testimonials, star ratings, uptime figures, or percentage deltas; sample
+  data says it is sample data. A "Popular" badge needs a real recommendation
+  behind it.
+- **Motion:** static by default. A single reveal for a whole view is fine;
+  staggered entrance per row or card is not. Motion that confirms an action
+  (press, toggle, sheet) stays.
 
 ## The mark
 
@@ -1153,6 +1168,17 @@ Component rules live in `docs/components/<Family>.md`; open only the families yo
 Do not recreate primitives this package already provides. Import from
 `@mrmeg/expo-ui` and compose the exported components.
 
+## Make The Decisions
+
+The neutral Refined defaults are a placeholder, not a design. Each app decides:
+
+- **Color:** a brand `accent` and `primary` through `setColors`; keep the neutral ground.
+- **Shape:** a deliberate radius per slot through `setShape`, never one radius everywhere.
+- **One distinctive move:** a typeface, an accent surface, an illustration. Spend it once.
+- **Copy:** sentence case for every button, title and row; no em dashes in UI strings; no hype words (seamless, powerful, unlock).
+- **Motion:** static by default. Animate one moment per screen that earns it; never stagger rows or sections.
+- **Icons:** on a row or empty state only when it adds information; `ItemMedia` and `EmptyState` draw a bare glyph unless given `tile`.
+
 ## Stable Import Paths
 
 ```tsx
@@ -1301,11 +1327,11 @@ use `rawThemeColors.light/.dark` or `resolveRawColor(color, scheme)`;
 `+html.tsx`. All three come from `@mrmeg/expo-ui/constants`.
 
 Use `getShadowStyle(type)` for elevation — `base`, `soft`, `sharp`, `subtle`,
-`elevated`, `glow`, `glass`, `card`, `cardHover`, `cardSubtle` — returning a
+`elevated`, `glass`, `card`, `cardHover`, `cardSubtle` — returning a
 cross-platform `boxShadow` (RN 0.85 + react-native-web 0.21 deprecate the legacy
-`shadow*` props). Use `getFocusRingStyle(offset?)` for web focus styling. Keep
-web controls compact; package controls already provide native hit slop or 44px
-touch rows.
+`shadow*` props). `glow` exists but is not for CTAs or primary buttons. Use
+`getFocusRingStyle(offset?)` for web focus styling. Keep web controls compact;
+package controls already provide native hit slop or 44px touch rows.
 
 Use `useStyles()` for memoized theme-aware local styles. Its factory receives
 `{ theme, spacing, withAlpha }`:
@@ -1349,38 +1375,25 @@ its subtree in one look (default `refinedLook`) whatever the app applied; a
 
 Fonts and shape have matching global injection points. `setFonts({ families: {
 sansSerif?, serif?, mono? }, webWeightStrategy? })` replaces the bundled faces
-(Allo / Georgia / system-mono) everywhere text renders; groups and weights are
-partial, missing weights fall back to that group's `regular`, and an overridden
+(Allo / Georgia / system-mono) everywhere text renders; partial groups and
+weights are fine (missing weights fall back to `regular`), and an overridden
 `sansSerif` makes `useResources` skip downloading Allo (call `setFonts` before
-mount for the skip). Each group also takes `italic: { weight: face }`; `<StyledText
-italic>` (or `useFontStyle(weight, variant, { italic: true })`) uses that face,
-else the group's italic `regular`, else `fontStyle: "italic"` on the upright face.
-`useResources({ serif: "newsreader", serifFonts })` swaps Georgia for the
-Newsreader preset (four weights + a 400 italic): the app depends on
-`@expo-google-fonts/newsreader` and passes the five per-weight faces on native;
-web gets one stylesheet (`id="mrmeg-expo-ui-newsreader"`). A `setFonts` serif
-override still wins. `useResources({ sans: "inter", sansFonts })` opts into Inter. Use
-`webWeightStrategy: "family"` when loading per-weight
-faces through `expo-font` / `@expo-google-fonts`, `"numeric"` (default) for one
-multi-weight CSS family. `setShape({ button?, input?, card?, sheet?, badge?,
-dialog? })` re-shapes a slot globally (`{ borderRadius }`; `button` also takes
-`withShadow`): `input` reaches TextInput, Select and InputOTP; `card` reaches
-Card, StatCard, bordered EmptyState and SkeletonCard; `sheet` the BottomSheet's
-top corners; `dialog` Dialog and AlertDialog. Per-instance props and caller
-`style` always win. Extra color tokens are declared once by augmenting
-`ThemeColorExtensions` (`declare module "@mrmeg/expo-ui/constants" { interface
-ThemeColorExtensions { brandGold: string } }`); they then type through
-`setColors`, `ThemeColorScope`, `theme.colors`, and `getThemeCssVariables`
-emits `--c-brand-gold` when the overrides name it. Provide every extension key
-in both schemes.
+mount). Each group takes `italic: { weight: face }`. `webWeightStrategy:
+"family"` fits per-weight `expo-font` faces, `"numeric"` (default) one
+multi-weight CSS family. `useResources({ serif: "newsreader", serifFonts })`
+and `{ sans: "inter", sansFonts }` opt into the presets (README "Typography").
+`setShape({ button?, input?, card?, sheet?, badge?, dialog? })` re-shapes a
+slot globally (`{ borderRadius }`; `button` also takes `withShadow`): `input`
+reaches TextInput, Select and InputOTP; `card` Card, StatCard, bordered
+EmptyState and SkeletonCard; `sheet` the BottomSheet's top corners; `dialog`
+Dialog and AlertDialog. Per-instance props and caller `style` always win. Extra
+color tokens are declared by augmenting `ThemeColorExtensions` (README
+"Extending the palette"); provide every key in both schemes.
 
-Enforce these rules mechanically with `@mrmeg/eslint-plugin-expo-ui`
-(`bun add -d @mrmeg/eslint-plugin-expo-ui`), which reports raw colors, off-scale
-spacing and radius, appearance overrides on package components, and raw
-primitives as ESLint diagnostics. It reads this package's
-`design-system.json` manifest out of `node_modules`, so the messages quote the
-tokens, presets and sizes of the installed release. The plugin's first npm release is
-still pending. Config block and settings:
+`@mrmeg/eslint-plugin-expo-ui` (`bun add -d`) enforces these rules as ESLint
+diagnostics (raw colors, off-scale spacing and radius, appearance overrides on
+package components, raw primitives), quoting this package's `design-system.json`.
+Its first npm release is pending. Config:
 https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/lint/README.md
 
 ## Screen Layout
@@ -1586,7 +1599,7 @@ Avoid `window.alert` and duplicated native/web branching.
 - Use for: Entrance and visibility animation
 - Instead of: Hand-rolled one-off Animated wrappers
 
-Keep simple reveal effects in this wrapper.
+Keep simple reveal effects in this wrapper. A screen is static by default: use `AnimatedView` for the one moment per screen that earns an entrance (a result arriving, a first-run reveal), never per row or per section, and never to stagger a list. `delay` orders the pieces of one reveal.
 
 `AnimatedView` runs an entrance with core `Animated` through
 `useStaggeredEntrance` (from `hooks`): `type` is `fade` (default),
@@ -1945,10 +1958,11 @@ call `dismissKeyboard()` explicitly.
 
 ```tsx
 import { Drawer, Icon } from "@mrmeg/expo-ui/components";
+import { Image } from "@mrmeg/expo-ui/components/Image";
 
 <Drawer.Header
-  icon={<Icon name="hexagon" color="accent" />}
-  title="Acme"
+  icon={<Image source={appLogo} alt="" style={{ width: 24, height: 24 }} />}
+  title={appName}
   action={
     <Drawer.ToggleCollapse>
       <Icon name="panel-left" decorative />
@@ -1998,7 +2012,11 @@ On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrat
 - Use for: No-data or recoverable error regions
 - Instead of: One-off empty placeholders
 
-Props: `icon`, `title`, `description`, `actionLabel`, `onAction`, `actionPreset`.
+Props: `icon`, `iconSize`, `tile`, `title`, `description`, `actionLabel`, `onAction`, `actionPreset`, `bordered`.
+
+- **The icon is a bare glyph.** Add one only when it adds information (a failed load reads differently from no results). `tile` puts it on the muted rounded square, for a state that needs a stronger focal point.
+- **`bordered`** draws the dashed "empty slot" frame. Use it where the state is a page's content region, never inside a `Card` or `ItemGroup` (a box in a box).
+- Copy: a sentence-case title with no period, and a description that says what happens next.
 
 ## Minimal Examples
 
@@ -2039,12 +2057,11 @@ the optional peers `expo-blur` and `expo-glass-effect`): a translucent material 
 flat on the ground; only floating chrome is glass.
 
 ```tsx
-import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
+import { Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
 
 <GlassScene style={{ flex: 1 }}>
   <GlassBackdrop style={{ flex: 1 }}>
     <ScrollView>
-      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 760 }} />
       {/* photos, titles, rows */}
     </ScrollView>
   </GlassBackdrop>
@@ -2079,7 +2096,19 @@ import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/co
   The rules are `resolveGlassRender`, a pure function.
 - **`AmbientGlow`** paints up to three soft radial glows (`backgroundImage`,
   native since React Native 0.80 and CSS on web): the light floating glass picks
-  color up from. Position it absolutely behind the top of the content.
+  color up from. Use it only behind real media or content (a cover photo, an
+  artwork), positioned absolutely behind that block, with theme colors
+  (`theme.colors.accent`) or colors sampled from the media. Never raw hex, and
+  never a screen backdrop: with nothing behind it to color, it is decoration.
+
+```tsx
+import { AmbientGlow } from "@mrmeg/expo-ui/components/Glass";
+
+<View>
+  <AmbientGlow colors={[theme.colors.accent]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 320 }} />
+  <Image source={cover} style={{ width: "100%", aspectRatio: 1 }} />
+</View>
+```
 
 The Material Lab (`looks/material-lab`) shows it all on one screen.
 
@@ -2216,6 +2245,8 @@ Prefer over manually managed text input groups.
 
 Applies the row density tokens and a 44px native hit area (40px on web). A pressable row (`onPress`) is one button and takes `accessibilityLabel`, `accessibilityHint`, `accessibilityActions`, `onAccessibilityAction`, `testID` and `ref`; hint and actions are native-only. A static row takes `testID` and `ref` and ignores the accessibility props.
 
+`ItemMedia` is the fixed-size leading slot (`size`, default 40): a bare icon, or `children` (an avatar, a thumbnail). `tile` adds the muted rounded square behind it, for a thumbnail placeholder or a status ground. Give a row an icon only when it adds information (a file type, a status, a brand); rows that differ by their text need none, and an icon on every row is noise.
+
 `ItemGroup` props: `title`, `description`, `footer`, `style`, `testID`. Draws inset hairlines between rows; no border, fill, or horizontal padding, so the parent must not pad either.
 
 ## Minimal Examples
@@ -2234,7 +2265,6 @@ import {
   ItemContent,
   ItemDescription,
   ItemGroup,
-  ItemMedia,
   ItemTitle,
   Switch,
 } from "@mrmeg/expo-ui/components";
@@ -2247,7 +2277,6 @@ export function SettingsScreen({ onEditProfile, onSignOut }: { onEditProfile: ()
     <ScrollView contentContainerStyle={styles.content}>
       <ItemGroup title="Account">
         <Item onPress={onEditProfile}>
-          <ItemMedia icon="user" />
           <ItemContent>
             <ItemTitle>Edit profile</ItemTitle>
           </ItemContent>
@@ -2256,7 +2285,6 @@ export function SettingsScreen({ onEditProfile, onSignOut }: { onEditProfile: ()
           </ItemActions>
         </Item>
         <Item>
-          <ItemMedia icon="bell" />
           <ItemContent>
             <ItemTitle>Push notifications</ItemTitle>
             <ItemDescription>Replies and mentions</ItemDescription>
@@ -2674,7 +2702,7 @@ notify.error("Upload failed");
 notify.warning("Connection slow");
 notify.info("Copied to clipboard");
 
-// Loading spinner — no auto-dismiss; stays until replaced or hidden
+// Loading spinner: no auto-dismiss; stays until replaced or hidden
 notify.loading("Uploading…");
 notify.hide();
 
@@ -2779,7 +2807,15 @@ The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizont
 - Use for: Eyebrow / title / description section intro
 - Instead of: Stacked ad hoc heading text
 
-Prefer over stacked ad hoc heading text. The eyebrow follows the `eyebrow` treatment: sentence case by default, uppercase with the `eyebrow: "uppercase"` treatment (`useThemeStore.getState().setTreatments`). `testID` lands on the root.
+Prefer over stacked ad hoc heading text. Introduces a section of an app screen: `title` is required, `description` and `eyebrow` are optional. It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section. Add an `eyebrow` only when it carries information (a category or step), never as a reflex above every title. When present it follows the `eyebrow` treatment: sentence case by default, uppercase with the `eyebrow: "uppercase"` treatment (`useThemeStore.getState().setTreatments`). `testID` lands on the root.
+
+## Minimal Examples
+
+```tsx
+import { SectionHeader } from "@mrmeg/expo-ui/components";
+
+<SectionHeader title="Recent orders" description="Orders from the last 30 days." />
+```
 
 ---
 
@@ -2871,6 +2907,18 @@ Backed by `@expo/ui`; prefer over custom pan gesture tracks.
 - Instead of: Hand-rolled dashboard tiles
 
 Props: `label`, `value`, `unit`, `change` (`{ value, direction }`), `icon`, `onPress`. A Card, so the same rule applies.
+
+- `change` only for a real, measured comparison; never invent a delta to fill the tile. Without one, a tile is just a label and a value.
+- `icon` only when it encodes a category (a currency, a channel). Not decoration on every tile.
+- The label follows the `eyebrow` treatment: sentence case by default, uppercase under `eyebrow: "uppercase"`.
+
+## Minimal Examples
+
+```tsx
+import { StatCard } from "@mrmeg/expo-ui/components";
+
+<StatCard label="Open orders" value="14" unit="to ship" onPress={openOrders} />
+```
 
 ---
 

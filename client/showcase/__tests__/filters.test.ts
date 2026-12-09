@@ -326,7 +326,7 @@ describe("searchRegistries", () => {
     const tool = hits.find((h) => h.kind === "tool");
     expect(tool).toMatchObject({
       id: "surface-lab",
-      label: "Surface Lab",
+      label: "Surface lab",
       categoryLabel: "Tool",
       route: "/(main)/(demos)/looks/surface-lab",
     });

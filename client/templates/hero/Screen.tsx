@@ -23,7 +23,7 @@ export interface HeroAction {
 export interface HeroScreenProps {
   /** Layout variant. @default "centered" */
   layout?: HeroLayout;
-  /** Small uppercase label rendered above the title. */
+  /** Optional label rendered above the title. */
   eyebrow?: string;
   /** Hero title, rendered at display size. */
   title: string;
@@ -60,11 +60,10 @@ export interface HeroScreenProps {
  * ```tsx
  * <HeroScreen
  *   layout="centered"
- *   eyebrow="New"
- *   title="Ship your app faster"
- *   description="A production-ready Expo template with auth, theming, and a component library included."
- *   primaryAction={{ label: "Get Started", onPress: () => {} }}
- *   secondaryAction={{ label: "Learn More", onPress: () => {} }}
+ *   title="A starting point for your app"
+ *   description="Sign-in, billing and media uploads are wired up, and a library of components covers the rest."
+ *   primaryAction={{ label: "Get started", onPress: () => {} }}
+ *   secondaryAction={{ label: "Read the docs", onPress: () => {} }}
  * />
  * ```
  */

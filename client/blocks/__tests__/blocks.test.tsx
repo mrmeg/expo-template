@@ -63,9 +63,9 @@ describe.each(SCHEMES)("blocks render with shipped defaults (%s)", (scheme) => {
 
   it("HeroBlock", async () => {
     await render(<HeroBlock />);
-    expect(screen.getByText("Ship your next screen in an afternoon")).toBeTruthy();
+    expect(screen.getByText("A starting point for your app")).toBeTruthy();
     expect(screen.getByText("Get started")).toBeTruthy();
-    expect(screen.getByText("See the docs")).toBeTruthy();
+    expect(screen.getByText("Read the docs")).toBeTruthy();
   });
 
   it("FeatureGridBlock", async () => {
@@ -76,9 +76,9 @@ describe.each(SCHEMES)("blocks render with shipped defaults (%s)", (scheme) => {
 
   it("StatRowBlock", async () => {
     await render(<StatRowBlock />);
-    expect(screen.getByText("This month")).toBeTruthy();
+    expect(screen.getByText("Sample figures")).toBeTruthy();
     expect(screen.getByText("Revenue")).toBeTruthy();
-    expect(screen.getByText("NPS")).toBeTruthy();
+    expect(screen.getByText("Active users")).toBeTruthy();
   });
 
   it("CtaBannerBlock", async () => {

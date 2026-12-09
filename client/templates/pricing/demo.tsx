@@ -69,7 +69,7 @@ const PLAN_DISPLAY: Record<string, Record<BillingInterval, PlanDisplay>> = {
     year: { price: "$0" },
   },
   pro: {
-    month: { price: "$19", highlighted: true, badge: "Popular" },
+    month: { price: "$19", highlighted: true },
     year: { price: "$15", highlighted: true, badge: "Save 20%" },
   },
   enterprise: {
@@ -182,7 +182,7 @@ export default function ScreenPricingDemo() {
       title="Choose your plan"
       subtitle={
         billingDisabled
-          ? "Billing is disabled in this environment — CTAs are preview-only."
+          ? "Billing is disabled in this environment, so the buttons are preview-only."
           : "Start free, upgrade when you need more."
       }
       plans={plans}
@@ -222,7 +222,7 @@ function announceResult(result: BillingActionResult): void {
   if (result.status === "cancel") {
     notify({
       type: "info",
-      messages: ["Checkout canceled — no charge was made."],
+      messages: ["Checkout canceled. No charge was made."],
       duration: 2500,
     });
   }
@@ -245,12 +245,12 @@ function messagesForProblem(problem: BillingProblem): string[] {
     return ["This plan isn't available right now."];
   case "billing-conflict":
     return [
-      "Your account is linked to multiple Stripe customers — contact support.",
+      "Your account is linked to multiple Stripe customers. Contact support.",
     ];
   case "bad-request":
     return [problem.message || "We couldn't process that request."];
   case "network-error":
-    return ["Connection interrupted — please try again."];
+    return ["Connection interrupted. Try again."];
   case "server-error":
   default:
     return [problem.message || "Something went wrong. Please try again."];

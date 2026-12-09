@@ -18,7 +18,7 @@ export default function DetailHeroDemo() {
       stats={[
         { icon: "star", value: "4.9", label: "Rating" },
         { icon: "download", value: "12K", label: "Downloads" },
-        { icon: "users", value: "2.3K", label: "Active Users" },
+        { icon: "users", value: "2.3K", label: "Active users" },
       ]}
       sections={[
         {
@@ -46,8 +46,8 @@ export default function DetailHeroDemo() {
         "Zustand state management",
         "TypeScript throughout",
       ]}
-      primaryAction={{ label: "Get Started", onPress: () => router.back() }}
-      secondaryAction={{ label: "Learn More", onPress: () => router.back() }}
+      primaryAction={{ label: "Get started", onPress: () => router.back() }}
+      secondaryAction={{ label: "Learn more", onPress: () => router.back() }}
     />
   );
 }

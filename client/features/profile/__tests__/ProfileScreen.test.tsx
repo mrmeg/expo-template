@@ -2,8 +2,8 @@
  * The Profile tab is what a fork ships to its users, so it must never show the
  * template's placeholders — no `example.com` address, no "coming soon" — and
  * every row that needs a backend flow appears only when the environment can
- * run it: password reset with a signed-in email, Connected Accounts with
- * configured providers, Delete Account with a client that implements it.
+ * run it: password reset with a signed-in email, Connected accounts with
+ * configured providers, Delete account with a client that implements it.
  *
  * The auth provider module is mocked at its boundary (env detection, client
  * loading, social providers) so each case sets the environment directly; the
@@ -107,21 +107,21 @@ describe("Profile tab", () => {
     expect(json).not.toMatch(/example\.com/);
     expect(json).not.toMatch(/coming soon/i);
     expect(screen.getByText("Your profile")).toBeTruthy();
-    expect(screen.queryByText("Change Password")).toBeNull();
-    expect(screen.queryByText("Connected Accounts")).toBeNull();
-    expect(screen.queryByText("Danger Zone")).toBeNull();
-    expect(screen.queryByText("Delete Account")).toBeNull();
-    expect(screen.queryByText("Sign Out")).toBeNull();
+    expect(screen.queryByText("Change password")).toBeNull();
+    expect(screen.queryByText("Connected accounts")).toBeNull();
+    expect(screen.queryByText("Danger zone")).toBeNull();
+    expect(screen.queryByText("Delete account")).toBeNull();
+    expect(screen.queryByText("Sign out")).toBeNull();
     // Notifications are real switches bound to the store.
     expect(screen.getAllByRole("switch")).toHaveLength(3);
   });
 
-  it("reveals the privacy switches from the Privacy Settings row", async () => {
+  it("reveals the privacy switches from the Privacy settings row", async () => {
     await render(<ProfileRoute />);
     await act(async () => {});
 
     expect(screen.queryByText("Public profile")).toBeNull();
-    await fireEvent.press(screen.getByText("Privacy Settings"));
+    await fireEvent.press(screen.getByText("Privacy settings"));
 
     expect(screen.getByText("Public profile")).toBeTruthy();
     expect(screen.getByText("Share analytics")).toBeTruthy();
@@ -158,9 +158,10 @@ describe("Profile tab", () => {
     signedInEnvironment({ social: ["google"] });
     await render(<ProfileRoute />);
 
-    expect(await screen.findByText("Delete Account")).toBeTruthy();
-    expect(screen.getByText("Change Password")).toBeTruthy();
-    expect(screen.getByText("Sign Out")).toBeTruthy();
+    expect(await screen.findByText("Delete account")).toBeTruthy();
+    // The settings row and the sheet it opens share the label.
+    expect(screen.getAllByText("Change password").length).toBeGreaterThan(0);
+    expect(screen.getByText("Sign out")).toBeTruthy();
     expect(screen.getByText("Google")).toBeTruthy();
     expect(screen.queryByText("Apple")).toBeNull();
     expect(screen.queryByText("Not connected")).toBeNull();
@@ -171,10 +172,10 @@ describe("Profile tab", () => {
     await render(<ProfileRoute />);
     await act(async () => {});
 
-    await waitFor(() => expect(screen.getByText("Sign Out")).toBeTruthy());
-    expect(screen.queryByText("Delete Account")).toBeNull();
-    expect(screen.queryByText("Change Password")).toBeNull();
-    expect(screen.queryByText("Connected Accounts")).toBeNull();
+    await waitFor(() => expect(screen.getByText("Sign out")).toBeTruthy());
+    expect(screen.queryByText("Delete account")).toBeNull();
+    expect(screen.queryByText("Change password")).toBeNull();
+    expect(screen.queryByText("Connected accounts")).toBeNull();
     expect(screen.getByText("grace")).toBeTruthy();
   });
 });

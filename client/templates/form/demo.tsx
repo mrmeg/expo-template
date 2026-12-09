@@ -26,13 +26,13 @@ const handleSubmit = (data: FormData) => {
   if (Platform.OS === "web") {
     window.alert(summary);
   } else {
-    Alert.alert("Form Submitted", summary);
+    Alert.alert("Form submitted", summary);
   }
 };
 
 const STEPS: FormStep[] = [
   {
-    title: "Personal Info",
+    title: "Personal info",
     description: "Let's start with your name and email address.",
     fields: ["name", "email"],
     content: (form) => (
@@ -40,7 +40,7 @@ const STEPS: FormStep[] = [
         <FormTextInput
           name="name"
           control={form.control}
-          label="Full Name"
+          label="Full name"
           placeholder="Jane Doe"
           autoCapitalize="words"
         />

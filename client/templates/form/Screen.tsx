@@ -5,13 +5,11 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
-  Animated,
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { useScreenBackdrop, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
-import { useStaggeredEntrance, STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
@@ -138,12 +136,6 @@ export function FormScreen({
   const isLastStep = isReviewStep || (!showReview && isLastFormStep);
   const step = isReviewStep ? null : steps[currentStep];
 
-  // Staggered entrance animations
-  const indicatorEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: 0 });
-  const titleEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY });
-  const contentEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY * 2 });
-  const navEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY * 3 });
-
   const handleNext = async () => {
     // Buttons keep the keyboard open (see keyboardDismiss.ts); advancing hides it.
     dismissKeyboard();
@@ -205,28 +197,26 @@ export function FormScreen({
         {header}
 
         {/* Step indicator */}
-        <Animated.View style={indicatorEntrance}>
-          <StepIndicator steps={steps} currentStep={currentStep} theme={theme} />
-        </Animated.View>
+        <StepIndicator steps={steps} currentStep={currentStep} theme={theme} />
 
         {/* Step title + description */}
-        <Animated.View style={[styles.titleContainer, titleEntrance]}>
+        <View style={styles.titleContainer}>
           <SectionHeader
             title={isReviewStep ? "Review" : step?.title ?? ""}
             description={!isReviewStep ? step?.description : undefined}
           />
-        </Animated.View>
+        </View>
 
         {/* Step content */}
-        <Animated.View style={[styles.contentContainer, contentEntrance]}>
+        <View style={styles.contentContainer}>
           {isReviewStep && renderReview
             ? renderReview(form.getValues())
             : step?.content(form)}
-        </Animated.View>
+        </View>
       </ScrollView>
 
       {/* Bottom navigation */}
-      <Animated.View style={[styles.nav, navEntrance]}>
+      <View style={styles.nav}>
         {currentStep > 0 ? (
           <Button
             preset="outline"
@@ -247,7 +237,7 @@ export function FormScreen({
           style={styles.navButton}
           text={nextButtonLabel}
         />
-      </Animated.View>
+      </View>
     </View>
   );
 }

@@ -52,7 +52,7 @@ const catalog: TemplateServerCatalog = {
   examples: [
     {
       id: "dynamic-loader",
-      label: "Dynamic Route",
+      label: "Dynamic route",
       route: "/server-alpha/dynamic-loader",
       apiPath: "/api/template/examples",
       loaderPath: null,
@@ -94,7 +94,7 @@ describe("ServerAlphaExampleScreen", () => {
 
     await render(<ServerAlphaExampleScreen />);
 
-    expect(await screen.findByText("Dynamic Route")).toBeTruthy();
+    expect(await screen.findByText("Dynamic route")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith("/api/template/examples");
     expect(screen.getByText("Route params drive a client fetch.")).toBeTruthy();
     // The API route runs per request, so the rendered status is the fetched one,
@@ -110,7 +110,7 @@ describe("ServerAlphaExampleScreen", () => {
 
     await render(<ServerAlphaExampleScreen />);
 
-    expect(await screen.findByText("Dynamic Route")).toBeTruthy();
+    expect(await screen.findByText("Dynamic route")).toBeTruthy();
   });
 
   it("reports an unknown pattern instead of rendering an empty card", async () => {
@@ -120,8 +120,8 @@ describe("ServerAlphaExampleScreen", () => {
 
     await render(<ServerAlphaExampleScreen />);
 
-    expect(await screen.findByText("Unknown Server Pattern")).toBeTruthy();
-    expect(screen.getByText("Not Found")).toBeTruthy();
+    expect(await screen.findByText("Unknown server pattern")).toBeTruthy();
+    expect(screen.getByText("Not found")).toBeTruthy();
     expect(screen.getAllByText("nope").length).toBeGreaterThan(0);
   });
 

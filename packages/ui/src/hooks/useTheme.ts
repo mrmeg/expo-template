@@ -228,7 +228,8 @@ const SHADOW_CONFIGS: Record<ShadowType, ShadowConfig> = {
     light: [{ x: 0, y: 1, blur: 1, opacity: 0.15 }],
     dark: [{ x: 0, y: 1, blur: 1, opacity: 0.45 }],
   },
-  // Single layer — already a deliberate, vivid accent glow.
+  // Single layer, a vivid primary-tinted glow. Kept for API compatibility; not
+  // for CTAs or primary buttons, and not in the recommended preset list.
   glow: {
     light: [{ x: 0, y: 4, blur: 20, opacity: 0.4 }],
     dark: [{ x: 0, y: 4, blur: 20, opacity: 0.4 }],

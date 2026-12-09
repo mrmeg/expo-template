@@ -101,7 +101,7 @@ const PRESET_LABELS: Record<ImagePreset, { label: string; description: string }>
   thumbnail: { label: "Thumbnail", description: "Small previews" },
   product: { label: "Product", description: "Product images" },
   gallery: { label: "Gallery", description: "High-quality photos" },
-  highQuality: { label: "High Quality", description: "Maximum detail" },
+  highQuality: { label: "High quality", description: "Maximum detail" },
   none: { label: "Original", description: "No compression" },
 };
 

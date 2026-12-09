@@ -1,6 +1,6 @@
 # Stats template
 
-Metric grid with change indicators.
+Metric grid with change indicators. `change` is optional; pass it only when you have real data.
 
 ## Files
 
@@ -14,11 +14,10 @@ Metric grid with change indicators.
 import { StatsScreen } from "@/client/templates/stats/Screen";
 
 <StatsScreen
-  eyebrow="By the numbers"
-  title="Trusted at scale"
+  title="Sample figures"
   stats={[
-    { label: "Revenue", value: "48.2", unit: "k", change: { value: "+12.5%", direction: "up" } },
-    { label: "Active Users", value: "9,842", change: { value: "+4.1%", direction: "up" } },
+    { label: "Revenue", value: "48.2", unit: "k" },
+    { label: "Active users", value: "9,842" },
   ]}
 />
 ```

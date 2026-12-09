@@ -9,10 +9,8 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
@@ -197,13 +195,9 @@ export function SearchResultsScreen<T>({
     ({ item, index }: { item: T; index: number }) => {
       const renderForMode = isGrid && renderGridItem ? renderGridItem : renderItem;
       return (
-        <AnimatedView
-          type="fadeSlideUp"
-          delay={Math.min(index, 10) * STAGGER_DELAY}
-          style={isGrid ? styles.gridItemWrapper : undefined}
-        >
+        <View style={isGrid ? styles.gridItemWrapper : undefined}>
           {renderForMode(item, index)}
-        </AnimatedView>
+        </View>
       );
     },
     [isGrid, renderGridItem, renderItem, styles]

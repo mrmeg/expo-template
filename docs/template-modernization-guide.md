@@ -125,7 +125,7 @@ first-render download — see `docs/bundle-analysis.md`.
 ### Media Lab and fixtures
 
 `/media-lab` (`client/showcase/MediaLabScreen.tsx`, listed in Explore under
-Demos & Tools) checks `Image`, `Video`, `AudioPlayer` and `MediaViewer` against
+Demos & tools) checks `Image`, `Video`, `AudioPlayer` and `MediaViewer` against
 every case a real app meets. It lists every fixture in
 `client/showcase/mediaFixtures.ts` with its availability and what each surface
 was observed to do (a chip per tested surface; untested ones collapse into one
@@ -223,7 +223,7 @@ Start with `packages/ui/src/components/index.ts` and
 | Lists, settings, grouped rows | `ItemGroup` + `Item` |
 | Collection items (feed or grid tiles, carousel slides), a single tappable object | `Card` |
 | Section breaks | `ItemGroup` titles, `SectionHeader`, `Separator`, `spacing.sectionSpacing` |
-| Entrance animation for repeated items | `AnimatedView` |
+| One-off reveal of a whole view, not per row | `AnimatedView` |
 | Icons | `Icon`, with names typed by `IconName` |
 | App shell infrastructure | `UIProvider`, `ErrorBoundary`, `StatusBar`, `Notification` |
 

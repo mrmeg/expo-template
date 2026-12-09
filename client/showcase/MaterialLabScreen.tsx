@@ -169,7 +169,7 @@ export default function MaterialLabScreen() {
         <View style={styles.floatingRow}>
           <GlassButton icon="arrow-left" label="Back" blur={blur} onPress={() => router.back()} />
           <Glass material={material} blur={blur} style={styles.capsule}>
-            <StyledText semantic="label" numberOfLines={1}>Material Lab</StyledText>
+            <StyledText semantic="label" numberOfLines={1}>Material lab</StyledText>
           </Glass>
           <GlassButton icon="share" label="Share" blur={blur} />
         </View>

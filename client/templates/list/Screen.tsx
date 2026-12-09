@@ -7,11 +7,9 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
@@ -87,14 +85,7 @@ export function ListScreen<T>({
 
   // Stable list plumbing (declared before any early return for Rules of Hooks).
   const renderRow = useCallback(
-    ({ item, index }: { item: T; index: number }) => (
-      <AnimatedView
-        type="fadeSlideUp"
-        delay={Math.min(index, 10) * STAGGER_DELAY}
-      >
-        {renderItem(item, index)}
-      </AnimatedView>
-    ),
+    ({ item, index }: { item: T; index: number }) => <>{renderItem(item, index)}</>,
     [renderItem]
   );
 

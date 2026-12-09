@@ -11,7 +11,7 @@ const en = {
   auth: {
     email: "Email",
     password: "Password",
-    confirmPassword: "Confirm Password",
+    confirmPassword: "Confirm password",
     name: "Name",
     emailPlaceholder: "you@example.com",
     passwordPlaceholder: "Enter your password",
@@ -46,7 +46,7 @@ const en = {
     createAccountButton: "Create account",
     signUpWithoutPassword: "Create account without a password",
     signUpWithoutPasswordDescription:
-      "Enter your email and we'll send you a code to confirm it — no password needed",
+      "Enter your email and we'll send you a code to confirm it. No password needed.",
     signUpWithoutPasswordInstead: "Sign up without a password instead",
     addAPassword: "Add a password",
     forgotPasswordTitle: "Forgot your password?",

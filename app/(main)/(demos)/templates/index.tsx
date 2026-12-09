@@ -16,12 +16,11 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Link } from "expo-router";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { STAGGER_DELAY, useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
+import { useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
@@ -87,7 +86,7 @@ export default function TemplatesGalleryScreen() {
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
-        <AnimatedView type="fadeSlideUp" delay={0}>
+        <View>
           <SansSerifText semantic="eyebrow" style={styles.eyebrow}>
             Scale 03 · complete screens
           </SansSerifText>
@@ -100,9 +99,9 @@ export default function TemplatesGalleryScreen() {
             , run <MonoText size="sm" style={styles.mono}>bun run gen:templates</MonoText>
             , and it&apos;s registered.
           </SansSerifText>
-        </AnimatedView>
+        </View>
 
-        <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY} style={styles.chipRow}>
+        <View style={styles.chipRow}>
           <GalleryChips
             chips={chips}
             selected={category}
@@ -110,7 +109,7 @@ export default function TemplatesGalleryScreen() {
             label="Filter templates by category"
             testID="templates-chips"
           />
-        </AnimatedView>
+        </View>
 
         {templates.length === 0 ? (
           <EmptyState
@@ -119,7 +118,7 @@ export default function TemplatesGalleryScreen() {
             description={`Nothing is filed under ${TEMPLATE_CATEGORY_LABELS[category as ScreenTemplateCategory]}.`}
           />
         ) : (
-          <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY * 2} style={styles.grid}>
+          <View style={styles.grid}>
             {templates.map((entry) => (
               <TemplateCard
                 key={entry.id}
@@ -129,7 +128,7 @@ export default function TemplatesGalleryScreen() {
                 iconColor={theme.colors.accent}
               />
             ))}
-          </AnimatedView>
+          </View>
         )}
       </Screen>
     </>

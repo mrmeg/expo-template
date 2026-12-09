@@ -1,5 +1,4 @@
 import { StyleSheet } from "react-native";
-import { withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -30,38 +29,42 @@ const createStyles = (theme: Theme) =>
     scrollContent: {
       flexGrow: 1,
       justifyContent: "center",
-      padding: spacing.md,
+      paddingVertical: spacing.md,
     },
+    // The form lies flat on the screen gutter: the wrapper owns the one
+    // horizontal inset and caps the column at 400 pt of content.
     formWrapper: {
       width: "100%",
-      maxWidth: 400,
+      maxWidth: 400 + spacing.screenPadding * 2,
       alignSelf: "center",
+      paddingHorizontal: spacing.screenPadding,
     },
     logoContainer: {
       alignItems: "center",
       marginBottom: spacing.lg,
     },
-    card: {
-      width: "100%",
+    header: {
+      gap: spacing.xs,
+      marginBottom: spacing.md,
+    },
+    title: {
+      color: theme.colors.text,
+    },
+    description: {
+      color: theme.colors.textDim,
     },
     content: {
       gap: spacing.md,
     },
-    errorContainer: {
-      backgroundColor: withAlpha(theme.colors.destructive, 0.08),
-      borderRadius: spacing.radiusSm,
-      padding: spacing.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.destructive,
-    },
     errorText: {
       color: theme.colors.destructive,
-      textAlign: "center",
     },
     footer: {
+      flexDirection: "row",
       justifyContent: "center",
       // The link owns a 44 pt row; centre the sentence beside it on that row.
       alignItems: "center",
+      marginTop: spacing.md,
     },
 
     // --- Form bodies ---

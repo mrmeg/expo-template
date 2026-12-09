@@ -20,8 +20,8 @@ export default function ScreenSettingsDemo() {
     {
       title: "Account",
       items: [
-        { type: "navigate", icon: "user", label: "Edit Profile", onPress: () => showAlert("Edit Profile") },
-        { type: "navigate", icon: "lock", label: "Change Password", onPress: () => showAlert("Change Password") },
+        { type: "navigate", icon: "user", label: "Edit profile", onPress: () => showAlert("Edit profile") },
+        { type: "navigate", icon: "lock", label: "Change password", onPress: () => showAlert("Change password") },
         { type: "navigate", icon: "shield", label: "Privacy", value: "Public", onPress: () => showAlert("Privacy") },
       ],
     },
@@ -30,13 +30,13 @@ export default function ScreenSettingsDemo() {
       items: [
         { type: "appearance", icon: "sun", label: "Theme" },
         { type: "toggle", icon: "bell", label: "Notifications", value: notifications, onValueChange: setNotifications },
-        { type: "toggle", icon: "lock", label: "Biometric Login", value: biometrics, onValueChange: setBiometrics },
+        { type: "toggle", icon: "lock", label: "Biometric login", value: biometrics, onValueChange: setBiometrics },
         { type: "toggle", icon: "refresh-cw", label: "Auto-Update", value: autoUpdate, onValueChange: setAutoUpdate },
       ],
       footer: "Receive push notifications for important updates.",
     },
     {
-      title: "Streaming Quality",
+      title: "Streaming quality",
       items: [
         {
           type: "select",
@@ -60,9 +60,9 @@ export default function ScreenSettingsDemo() {
       ],
     },
     {
-      title: "Danger Zone",
+      title: "Danger zone",
       items: [
-        { type: "destructive", icon: "trash", label: "Delete Account", onPress: () => showAlert("Delete Account?") },
+        { type: "destructive", icon: "trash", label: "Delete account", onPress: () => showAlert("Delete account?") },
       ],
     },
   ];

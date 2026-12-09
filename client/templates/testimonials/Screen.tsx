@@ -59,10 +59,9 @@ function getInitials(name: string): string {
  * @example
  * ```tsx
  * <TestimonialsScreen
- *   eyebrow="Testimonials"
- *   title="Loved by teams everywhere"
+ *   title="What customers say"
  *   testimonials={[
- *     { quote: "This cut our setup time from days to hours.", name: "Jamie Lee", role: "CTO, Acme", rating: 5 },
+ *     { quote: "A short quote.", name: "Sample quote", role: "A customer" },
  *   ]}
  * />
  * ```

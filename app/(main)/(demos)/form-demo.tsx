@@ -305,7 +305,7 @@ function ValidationForm({
     <View>
       <View style={styles.field}>
         <TextInput
-          label="Full Name"
+          label="Full name"
           placeholder="John Doe"
           value={formData.name}
           onChangeText={(value) => onUpdateField("name", value)}
@@ -373,7 +373,7 @@ function ValidationForm({
 
       <View style={styles.field}>
         <TextInput
-          label="Confirm Password"
+          label="Confirm password"
           placeholder="Re-enter your password"
           value={formData.confirmPassword}
           onChangeText={(value) => onUpdateField("confirmPassword", value)}

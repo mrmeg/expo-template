@@ -20,21 +20,9 @@ afterEach(() => {
 });
 
 describe("appStyleStore", () => {
-  it("defaults the template app to Lumen (chrome: glass) when nothing is saved", async () => {
-    expect(DEFAULT_APP_STYLE).toBe("lumen");
-    expect(currentAppLook().id).toBe("lumen");
-
-    await renderHook(() => useAppStyle());
-    await act(async () => {
-      await useAppStyleStore.getState().loadStyle();
-    });
-
-    expect(useAppStyleStore.getState().style).toBe("lumen");
-    expect(useThemeStore.getState().treatmentOverrides.chrome).toBe("glass");
-  });
-
-  it("honours a saved Refined preference and lets users toggle back to Lumen", async () => {
-    await AsyncStorage.setItem(APP_STYLE_STORAGE_KEY, "refined");
+  it("defaults the template app to Refined (no glass chrome) when nothing is saved", async () => {
+    expect(DEFAULT_APP_STYLE).toBe("refined");
+    expect(currentAppLook().id).toBe("refined");
 
     await renderHook(() => useAppStyle());
     await act(async () => {
@@ -43,11 +31,23 @@ describe("appStyleStore", () => {
 
     expect(useAppStyleStore.getState().style).toBe("refined");
     expect(useThemeStore.getState().treatmentOverrides.chrome).toBeUndefined();
+  });
 
-    await act(() => {
-      useAppStyleStore.getState().setStyle("lumen");
+  it("honours a saved Lumen preference and lets users toggle back to Refined", async () => {
+    await AsyncStorage.setItem(APP_STYLE_STORAGE_KEY, "lumen");
+
+    await renderHook(() => useAppStyle());
+    await act(async () => {
+      await useAppStyleStore.getState().loadStyle();
     });
 
+    expect(useAppStyleStore.getState().style).toBe("lumen");
     expect(useThemeStore.getState().treatmentOverrides.chrome).toBe("glass");
+
+    await act(() => {
+      useAppStyleStore.getState().setStyle("refined");
+    });
+
+    expect(useThemeStore.getState().treatmentOverrides.chrome).toBeUndefined();
   });
 });

@@ -11,12 +11,11 @@ the optional peers `expo-blur` and `expo-glass-effect`): a translucent material 
 flat on the ground; only floating chrome is glass.
 
 ```tsx
-import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
+import { Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
 
 <GlassScene style={{ flex: 1 }}>
   <GlassBackdrop style={{ flex: 1 }}>
     <ScrollView>
-      <AmbientGlow colors={["#FF8A4C", "#FFC857", "#FF5E8A"]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 760 }} />
       {/* photos, titles, rows */}
     </ScrollView>
   </GlassBackdrop>
@@ -51,6 +50,18 @@ import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/co
   The rules are `resolveGlassRender`, a pure function.
 - **`AmbientGlow`** paints up to three soft radial glows (`backgroundImage`,
   native since React Native 0.80 and CSS on web): the light floating glass picks
-  color up from. Position it absolutely behind the top of the content.
+  color up from. Use it only behind real media or content (a cover photo, an
+  artwork), positioned absolutely behind that block, with theme colors
+  (`theme.colors.accent`) or colors sampled from the media. Never raw hex, and
+  never a screen backdrop: with nothing behind it to color, it is decoration.
+
+```tsx
+import { AmbientGlow } from "@mrmeg/expo-ui/components/Glass";
+
+<View>
+  <AmbientGlow colors={[theme.colors.accent]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: 320 }} />
+  <Image source={cover} style={{ width: "100%", aspectRatio: 1 }} />
+</View>
+```
 
 The Material Lab (`looks/material-lab`) shows it all on one screen.

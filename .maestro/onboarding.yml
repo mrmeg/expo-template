@@ -5,7 +5,7 @@
 # Completing the pager flips that flag, which swaps the shell over to the Stack
 # and lands on the Explore tab. This flow exercises both exits from the gate:
 #
-#   1. Paging all the way through (Next, Next, Get Started).
+#   1. Paging all the way through (Next, Next, Get started).
 #   2. Skip from page 1 (`onSkip` and `onComplete` are the same handler).
 #
 # Each pass re-launches with `clearState: true` so the second pass starts from a
@@ -19,18 +19,18 @@ env:
     clearState: true
 - assertVisible:
     id: "onboarding-gate"
-- assertVisible: "Explore Templates"
+- assertVisible: "A component library"
 
 # Page 1 -> 2
 - tapOn:
     id: "onboarding-next-button"
-- assertVisible: "Built-In Components"
+- assertVisible: "Screens to start from"
 
-# Page 2 -> 3. The last page swaps the button label to "Get Started".
+# Page 2 -> 3. The last page swaps the button label to "Get started".
 - tapOn:
     id: "onboarding-next-button"
-- assertVisible: "Ship Faster"
-- assertVisible: "Get Started"
+- assertVisible: "Auth, billing and media wired in"
+- assertVisible: "Get started"
 
 # Complete -> the shell swaps to the (main) Stack and the Explore tab renders.
 - tapOn:
@@ -46,7 +46,7 @@ env:
     clearState: true
 - assertVisible:
     id: "onboarding-gate"
-- assertVisible: "Explore Templates"
+- assertVisible: "A component library"
 
 - tapOn:
     id: "onboarding-skip-button"

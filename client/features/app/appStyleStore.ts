@@ -8,14 +8,14 @@ import { applyLook, lumenLook, refinedLook, type Look } from "@mrmeg/expo-ui/sta
 export const APP_STYLE_STORAGE_KEY = "app-style";
 
 /**
- * The app's base look, chosen under Settings → Style: Lumen (default — Refined
- * with glass chrome and a whisper-subtle ambient glow) or Refined (the kit's
- * flat defaults). A look previewed from the Looks section sits on top of it
- * and hands back to it (`client/showcase/looks/lookSession.ts`).
+ * The app's base look, chosen under Settings → Style: Refined (default, the
+ * kit's flat defaults) or Lumen (Refined with glass chrome and a faint ambient
+ * glow in the accent color). A look previewed from the Looks section sits on
+ * top of it and hands back to it (`client/showcase/looks/lookSession.ts`).
  */
 export type AppStyle = "refined" | "lumen";
 
-export const DEFAULT_APP_STYLE: AppStyle = "lumen";
+export const DEFAULT_APP_STYLE: AppStyle = "refined";
 
 export const APP_STYLES: readonly { value: AppStyle; look: Look }[] = [
   { value: "refined", look: refinedLook },
@@ -86,8 +86,8 @@ export function currentAppLook(): Look {
 /**
  * Load the saved style and keep the theme store on it. Call once, from the
  * root layout. On web the read waits for an effect, so the first render is
- * Refined on the server and the client alike and hydration matches; Lumen
- * then applies (its glass and glow draw only on the client).
+ * Refined on the server and the client alike and hydration matches; a saved
+ * Lumen then applies (its glass and glow draw only on the client).
  */
 export function useAppStyle(): void {
   const style = useAppStyleStore((s) => s.style);

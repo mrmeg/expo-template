@@ -244,7 +244,7 @@ export default function ThemedShowcaseScreen() {
             <ThemeToggle />
           </View>
 
-          <Section title="Injected Palette">
+          <Section title="Injected palette">
             <SubSection label="Choose a brand palette (applied via setColors)">
               <ToggleGroup
                 type="single"
@@ -258,7 +258,7 @@ export default function ThemedShowcaseScreen() {
                 {PALETTE_ORDER.map((key) => (
                   <ToggleGroupItem key={key} value={key}>
                     <StyledText>
-                      {PALETTES[key]?.label ?? "Package Default"}
+                      {PALETTES[key]?.label ?? "Package default"}
                     </StyledText>
                   </ToggleGroupItem>
                 ))}
@@ -277,13 +277,13 @@ export default function ThemedShowcaseScreen() {
               >
                 {SHAPE_ORDER.map((key) => (
                   <ToggleGroupItem key={key} value={key}>
-                    <StyledText>{SHAPES[key]?.label ?? "Package Default"}</StyledText>
+                    <StyledText>{SHAPES[key]?.label ?? "Package default"}</StyledText>
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
             </SubSection>
 
-            <SubSection label={`Active tokens — ${scheme} scheme`}>
+            <SubSection label={`Active tokens (${scheme} scheme)`}>
               <View style={styles.swatchRow}>
                 {SWATCH_KEYS.map((key) => (
                   <View key={key} style={styles.swatch}>
@@ -331,7 +331,7 @@ export default function ThemedShowcaseScreen() {
             </SubSection>
           </Section>
 
-          <Section title="Form Controls">
+          <Section title="Form controls">
             <SubSection label="Text Input (border + focus ring follow the palette)">
               <TextInput
                 label="Display name"

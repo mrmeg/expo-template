@@ -232,11 +232,13 @@ const GLOW_FALLOFF = [
 ] as const;
 
 /**
- * Ambient light behind a screen's top: wide, subtle radial glows in the colors
- * given, the ground floating glass picks color up from. Draws with a
+ * Soft colored light behind real media or content (a cover photo, an artwork),
+ * the ground floating glass picks color up from. Not a screen backdrop: with
+ * nothing behind it to color, it is decoration. Pass theme colors (`theme.colors.*`,
+ * or colors sampled from the media), not literals. Draws with a
  * `backgroundImage` of multi-stop radial gradients, which React Native (0.80+)
  * paints natively and the web paints as CSS, so it looks the same everywhere
- * with no image or package. Position it absolutely behind the content; it
+ * with no image or package. Position it absolutely behind that content; it
  * ignores touches.
  */
 export function AmbientGlow({ colors, intensity = 1, style }: AmbientGlowProps) {

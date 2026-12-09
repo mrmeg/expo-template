@@ -15,11 +15,10 @@ import { HeroScreen } from "@/client/templates/hero/Screen";
 
 <HeroScreen
   layout="centered"
-  eyebrow="New"
-  title="Ship your app faster"
-  description="A production-ready Expo template with authentication, theming, and a full component library included."
-  primaryAction={{ label: "Get Started", onPress: () => {} }}
-  secondaryAction={{ label: "Learn More", onPress: () => {} }}
+  title="A starting point for your app"
+  description="Sign-in, billing and media uploads are wired up, and a library of components covers the rest of the screens."
+  primaryAction={{ label: "Get started", onPress: () => {} }}
+  secondaryAction={{ label: "Read the docs", onPress: () => {} }}
 />
 ```
 

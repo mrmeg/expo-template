@@ -5,11 +5,9 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
-  Animated,
 } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
-import { useStaggeredEntrance, STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
@@ -88,12 +86,6 @@ export function ProfileScreen({
   const { theme } = useTheme();
   const styles = themedStyles(theme);
 
-  // Staggered entrance animations
-  const avatarEntrance = useStaggeredEntrance({ type: "scale", delay: 0 });
-  const nameEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY });
-  const statsEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY * 2 });
-  const actionsEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY * 3 });
-
   return (
     <Screen
       edges={edges}
@@ -106,17 +98,15 @@ export function ProfileScreen({
     >
         {/* Avatar + Name */}
         <View style={styles.hero}>
-          <Animated.View style={avatarEntrance}>
-            <View style={styles.avatar}>
-              {avatarContent || (
-                <SansSerifBoldText size="display" style={styles.avatarFallback}>
-                  {name.charAt(0).toUpperCase()}
-                </SansSerifBoldText>
-              )}
-            </View>
-          </Animated.View>
+          <View style={styles.avatar}>
+            {avatarContent || (
+              <SansSerifBoldText size="display" style={styles.avatarFallback}>
+                {name.charAt(0).toUpperCase()}
+              </SansSerifBoldText>
+            )}
+          </View>
 
-          <Animated.View style={nameEntrance}>
+          <View>
             <SectionHeader align="center" title={name} description={subtitle} />
 
             {badge && (
@@ -124,12 +114,12 @@ export function ProfileScreen({
                 {badge}
               </Badge>
             )}
-          </Animated.View>
+          </View>
         </View>
 
         {/* Stats Row: flat, on the screen gutter; no panel around it */}
         {stats && stats.length > 0 && (
-          <Animated.View style={[statsEntrance, styles.statsRow]}>
+          <View style={styles.statsRow}>
             {stats.map((stat) => (
               <View key={stat.label} style={styles.statItem}>
                 <Icon name={stat.icon} size={20} color={theme.colors.accent} />
@@ -137,12 +127,12 @@ export function ProfileScreen({
                 <SansSerifText size="sm" style={styles.statLabel}>{stat.label}</SansSerifText>
               </View>
             ))}
-          </Animated.View>
+          </View>
         )}
 
         {/* Action Buttons */}
         {actions && actions.length > 0 && (
-          <Animated.View style={[styles.actions, actionsEntrance]}>
+          <View style={styles.actions}>
             {actions.map((action) => (
               <Button
                 key={action.label}
@@ -176,7 +166,7 @@ export function ProfileScreen({
                 </SansSerifText>
               </Button>
             ))}
-          </Animated.View>
+          </View>
         )}
 
         {/* Info Sections: full-width rows that carry their own 16pt inset */}

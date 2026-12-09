@@ -15,6 +15,17 @@ Component rules live in `docs/components/<Family>.md`; open only the families yo
 Do not recreate primitives this package already provides. Import from
 `@mrmeg/expo-ui` and compose the exported components.
 
+## Make The Decisions
+
+The neutral Refined defaults are a placeholder, not a design. Each app decides:
+
+- **Color:** a brand `accent` and `primary` through `setColors`; keep the neutral ground.
+- **Shape:** a deliberate radius per slot through `setShape`, never one radius everywhere.
+- **One distinctive move:** a typeface, an accent surface, an illustration. Spend it once.
+- **Copy:** sentence case for every button, title and row; no em dashes in UI strings; no hype words (seamless, powerful, unlock).
+- **Motion:** static by default. Animate one moment per screen that earns it; never stagger rows or sections.
+- **Icons:** on a row or empty state only when it adds information; `ItemMedia` and `EmptyState` draw a bare glyph unless given `tile`.
+
 ## Stable Import Paths
 
 ```tsx
@@ -163,11 +174,11 @@ use `rawThemeColors.light/.dark` or `resolveRawColor(color, scheme)`;
 `+html.tsx`. All three come from `@mrmeg/expo-ui/constants`.
 
 Use `getShadowStyle(type)` for elevation — `base`, `soft`, `sharp`, `subtle`,
-`elevated`, `glow`, `glass`, `card`, `cardHover`, `cardSubtle` — returning a
+`elevated`, `glass`, `card`, `cardHover`, `cardSubtle` — returning a
 cross-platform `boxShadow` (RN 0.85 + react-native-web 0.21 deprecate the legacy
-`shadow*` props). Use `getFocusRingStyle(offset?)` for web focus styling. Keep
-web controls compact; package controls already provide native hit slop or 44px
-touch rows.
+`shadow*` props). `glow` exists but is not for CTAs or primary buttons. Use
+`getFocusRingStyle(offset?)` for web focus styling. Keep web controls compact;
+package controls already provide native hit slop or 44px touch rows.
 
 Use `useStyles()` for memoized theme-aware local styles. Its factory receives
 `{ theme, spacing, withAlpha }`:
@@ -211,38 +222,25 @@ its subtree in one look (default `refinedLook`) whatever the app applied; a
 
 Fonts and shape have matching global injection points. `setFonts({ families: {
 sansSerif?, serif?, mono? }, webWeightStrategy? })` replaces the bundled faces
-(Allo / Georgia / system-mono) everywhere text renders; groups and weights are
-partial, missing weights fall back to that group's `regular`, and an overridden
+(Allo / Georgia / system-mono) everywhere text renders; partial groups and
+weights are fine (missing weights fall back to `regular`), and an overridden
 `sansSerif` makes `useResources` skip downloading Allo (call `setFonts` before
-mount for the skip). Each group also takes `italic: { weight: face }`; `<StyledText
-italic>` (or `useFontStyle(weight, variant, { italic: true })`) uses that face,
-else the group's italic `regular`, else `fontStyle: "italic"` on the upright face.
-`useResources({ serif: "newsreader", serifFonts })` swaps Georgia for the
-Newsreader preset (four weights + a 400 italic): the app depends on
-`@expo-google-fonts/newsreader` and passes the five per-weight faces on native;
-web gets one stylesheet (`id="mrmeg-expo-ui-newsreader"`). A `setFonts` serif
-override still wins. `useResources({ sans: "inter", sansFonts })` opts into Inter. Use
-`webWeightStrategy: "family"` when loading per-weight
-faces through `expo-font` / `@expo-google-fonts`, `"numeric"` (default) for one
-multi-weight CSS family. `setShape({ button?, input?, card?, sheet?, badge?,
-dialog? })` re-shapes a slot globally (`{ borderRadius }`; `button` also takes
-`withShadow`): `input` reaches TextInput, Select and InputOTP; `card` reaches
-Card, StatCard, bordered EmptyState and SkeletonCard; `sheet` the BottomSheet's
-top corners; `dialog` Dialog and AlertDialog. Per-instance props and caller
-`style` always win. Extra color tokens are declared once by augmenting
-`ThemeColorExtensions` (`declare module "@mrmeg/expo-ui/constants" { interface
-ThemeColorExtensions { brandGold: string } }`); they then type through
-`setColors`, `ThemeColorScope`, `theme.colors`, and `getThemeCssVariables`
-emits `--c-brand-gold` when the overrides name it. Provide every extension key
-in both schemes.
+mount). Each group takes `italic: { weight: face }`. `webWeightStrategy:
+"family"` fits per-weight `expo-font` faces, `"numeric"` (default) one
+multi-weight CSS family. `useResources({ serif: "newsreader", serifFonts })`
+and `{ sans: "inter", sansFonts }` opt into the presets (README "Typography").
+`setShape({ button?, input?, card?, sheet?, badge?, dialog? })` re-shapes a
+slot globally (`{ borderRadius }`; `button` also takes `withShadow`): `input`
+reaches TextInput, Select and InputOTP; `card` Card, StatCard, bordered
+EmptyState and SkeletonCard; `sheet` the BottomSheet's top corners; `dialog`
+Dialog and AlertDialog. Per-instance props and caller `style` always win. Extra
+color tokens are declared by augmenting `ThemeColorExtensions` (README
+"Extending the palette"); provide every key in both schemes.
 
-Enforce these rules mechanically with `@mrmeg/eslint-plugin-expo-ui`
-(`bun add -d @mrmeg/eslint-plugin-expo-ui`), which reports raw colors, off-scale
-spacing and radius, appearance overrides on package components, and raw
-primitives as ESLint diagnostics. It reads this package's
-`design-system.json` manifest out of `node_modules`, so the messages quote the
-tokens, presets and sizes of the installed release. The plugin's first npm release is
-still pending. Config block and settings:
+`@mrmeg/eslint-plugin-expo-ui` (`bun add -d`) enforces these rules as ESLint
+diagnostics (raw colors, off-scale spacing and radius, appearance overrides on
+package components, raw primitives), quoting this package's `design-system.json`.
+Its first npm release is pending. Config:
 https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/lint/README.md
 
 ## Screen Layout
