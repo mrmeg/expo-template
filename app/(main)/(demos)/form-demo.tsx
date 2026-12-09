@@ -390,17 +390,18 @@ function ValidationForm({
         )}
       </View>
 
+      {/* The Checkbox's own label: tapping the text toggles it, and it names
+          the control for screen readers. */}
       <View style={styles.checkboxField}>
         <Checkbox
+          label="I agree to the Terms of Service and Privacy Policy"
           checked={formData.agreeToTerms}
+          error={Boolean(touched.agreeToTerms && errors.agreeToTerms)}
           onCheckedChange={(checked) => {
             onUpdateField("agreeToTerms", checked);
             onAgreeTouched();
           }}
         />
-        <SansSerifText size="base" style={styles.checkboxLabel}>
-          I agree to the Terms of Service and Privacy Policy
-        </SansSerifText>
       </View>
       {touched.agreeToTerms && errors.agreeToTerms && (
         <SansSerifText size="sm" style={styles.errorText}>
@@ -516,15 +517,8 @@ const createStyles = (theme: Theme) =>
       minWidth: 50,
     },
     checkboxField: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: spacing.sm,
       marginTop: spacing.sm,
       marginBottom: spacing.xs,
-    },
-    checkboxLabel: {
-      flex: 1,
-      color: theme.colors.foreground,
     },
     buttonRow: {
       flexDirection: "row",

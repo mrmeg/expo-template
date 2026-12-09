@@ -1,24 +1,30 @@
-import { useReducer, useCallback } from "react";
+import { useReducer, useCallback, useState } from "react";
 import {
   View,
   StyleSheet,
   Platform,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import {
   SansSerifText,
   SansSerifBoldText,
   MonoText,
 } from "@mrmeg/expo-ui/components/StyledText";
-import { Button } from "@mrmeg/expo-ui/components/Button";
+import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@mrmeg/expo-ui/components/Dialog";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import {
   Item,
   ItemGroup,
-  ItemMedia,
   ItemContent,
   ItemTitle,
   ItemDescription,
@@ -26,11 +32,14 @@ import {
 } from "@mrmeg/expo-ui/components/Item";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import Config from "@/client/config";
+import { getAuthProvider } from "@/client/features/auth/provider";
 import { getAllKeys, load, clear } from "@/client/lib/storage";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import Constants from "expo-constants";
+
+const PROVIDER_LABELS = { clerk: "Clerk", cognito: "Cognito" } as const;
 
 type StorageState = {
   keys: string[];
@@ -79,8 +88,10 @@ function storageReducer(state: StorageState, action: StorageAction): StorageStat
  */
 export default function DeveloperScreen() {
   const { theme, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
   const styles = themedStyles(theme);
+  const authProvider = getAuthProvider();
+  // Clearing storage can't be undone, so it asks first.
+  const [confirmClear, setConfirmClear] = useState(false);
 
   // Storage state
   const [storage, dispatchStorage] = useReducer(
@@ -127,16 +138,15 @@ export default function DeveloperScreen() {
     throw new Error("Test error triggered from Developer screen");
   }
 
+  // Under the Stack header: the header owns the top edge, the screen the
+  // bottom (`paddingBottom` adds to the home-indicator inset).
   return (
     <Screen
-      edges={[]}
+      edges={["bottom"]}
       padded={false}
       scroll
       scrollComponent={NativeHeaderScrollView}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: spacing.lg + insets.bottom },
-      ]}
+      contentContainerStyle={styles.content}
       scrollProps={{ contentInsetAdjustmentBehavior: "automatic", showsVerticalScrollIndicator: false }}
     >
       {/* Flat grouped lists: the rows carry the screen's 16pt inset, so the
@@ -168,7 +178,7 @@ export default function DeveloperScreen() {
         footer={
           storageKeys.length === 0
             ? storageLoading
-              ? "Loading..."
+              ? "Loading…"
               : "No data in storage. Tap Refresh to scan."
             : undefined
         }
@@ -181,18 +191,19 @@ export default function DeveloperScreen() {
             disabled={storageLoading}
             style={styles.flex1}
           >
-            <Icon name="refresh-cw" color={theme.colors.primary} size={14} />
-            <SansSerifText size="base" style={styles.buttonText}> Refresh</SansSerifText>
+            <ButtonIcon name="refresh-cw" size={14} style={styles.buttonIcon} />
+            <ButtonText>Refresh</ButtonText>
           </Button>
           <Button
             preset="destructive"
             size="sm"
-            onPress={clearStorage}
+            onPress={() => setConfirmClear(true)}
             disabled={storageLoading || storageKeys.length === 0}
             style={styles.flex1}
+            testID="developer-clear-storage"
           >
-            <Icon name="trash" color={theme.colors.destructiveForeground} size={14} />
-            <SansSerifText size="base" style={styles.buttonTextLight}> Clear all</SansSerifText>
+            <ButtonIcon name="trash" size={14} style={styles.buttonIcon} />
+            <ButtonText>Clear all</ButtonText>
           </Button>
         </View>
         {storageKeys.map((key) => (
@@ -207,7 +218,7 @@ export default function DeveloperScreen() {
                   color={theme.colors.mutedForeground}
                   size={16}
                 />
-                <MonoText size="sm" style={styles.storageKey} numberOfLines={1}>
+                <MonoText size="sm" style={styles.storageKey}>
                   {key}
                 </MonoText>
               </View>
@@ -223,11 +234,12 @@ export default function DeveloperScreen() {
 
       <ItemGroup title="Auth demo">
         <Item onPress={() => router.push("/(main)/(demos)/auth-demo")}>
-          <ItemMedia size={36} icon="lock" iconColor={theme.colors.primary} />
           <ItemContent>
             <ItemTitle>Open auth demo</ItemTitle>
             <ItemDescription>
-              Test the authentication flow with Cognito integration.
+              {authProvider
+                ? `Sign in, sign out and watch the auth state with ${PROVIDER_LABELS[authProvider]}.`
+                : "Auth is off. Add Clerk or Cognito keys to .env to try it."}
             </ItemDescription>
           </ItemContent>
           <ItemActions>
@@ -241,12 +253,6 @@ export default function DeveloperScreen() {
         footer={"The ErrorBoundary will catch this and show the error screen. Use the \"Try again\" button to reset."}
       >
         <Item onPress={triggerError}>
-          <ItemMedia
-            size={36}
-            icon="triangle-exclamation-point"
-            iconColor={theme.colors.destructive}
-            style={styles.destructiveTile}
-          />
           <ItemContent>
             <ItemTitle style={styles.destructiveLabel}>Trigger test error</ItemTitle>
             <ItemDescription>
@@ -255,6 +261,31 @@ export default function DeveloperScreen() {
           </ItemContent>
         </Item>
       </ItemGroup>
+
+      <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>
+        <AlertDialogContent>
+          <AlertDialog.Header>
+            <AlertDialogTitle>Clear all storage?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This deletes every key this app has saved on this device. It can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialog.Header>
+          <AlertDialog.Footer>
+            <AlertDialogCancel asChild>
+              <Button preset="ghost" size="sm" text="Cancel" />
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button
+                preset="destructive"
+                size="sm"
+                text="Clear storage"
+                onPress={() => void clearStorage()}
+                testID="developer-confirm-clear"
+              />
+            </AlertDialogAction>
+          </AlertDialog.Footer>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {__DEV__ && (
         <View style={styles.reactotronNote}>
@@ -281,7 +312,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
         <ItemTitle>{label}</ItemTitle>
       </ItemContent>
       <ItemActions>
-        <SansSerifText size="base" style={styles.infoValue} numberOfLines={1}>
+        <SansSerifText size="base" style={styles.infoValue}>
           {value}
         </SansSerifText>
       </ItemActions>
@@ -300,11 +331,14 @@ const createStyles = (theme: Theme) =>
       maxWidth: MAX_CONTENT_WIDTH,
       alignSelf: "center",
       paddingTop: spacing.md,
+      paddingBottom: spacing.lg,
       gap: spacing.sectionSpacing,
     },
+    // Values wrap rather than truncate: a URL cut at 180 pt is no use.
     infoValue: {
       color: theme.colors.mutedForeground,
       maxWidth: 180,
+      textAlign: "right",
     },
     buttonRow: {
       flexDirection: "row",
@@ -315,11 +349,8 @@ const createStyles = (theme: Theme) =>
     flex1: {
       flex: 1,
     },
-    buttonText: {
-      color: theme.colors.primary,
-    },
-    buttonTextLight: {
-      color: theme.colors.destructiveForeground,
+    buttonIcon: {
+      marginRight: spacing.xs,
     },
     storageKeyRow: {
       flexDirection: "row",
@@ -332,10 +363,6 @@ const createStyles = (theme: Theme) =>
     },
     storageValueText: {
       color: theme.colors.mutedForeground,
-    },
-    destructiveTile: {
-      // eslint-disable-next-line expo-ui/no-restyle -- destructive icon tile tint; ItemMedia has no tint variant
-      backgroundColor: withAlpha(theme.colors.destructive, 0.12),
     },
     destructiveLabel: {
       color: theme.colors.destructive,
