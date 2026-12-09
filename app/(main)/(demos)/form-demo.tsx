@@ -267,7 +267,7 @@ function FormDemoHeader({ styles }: { styles: FormDemoStyles }) {
   return (
     <View style={styles.header}>
       <SansSerifBoldText size="xl" style={styles.title}>
-        Form Validation Demo
+        Form validation demo
       </SansSerifBoldText>
       <SansSerifText size="base" style={styles.subtitle}>
         Demonstrates client-side validation patterns
@@ -419,7 +419,7 @@ function ValidationForm({
           style={styles.submitButton}
         >
           <SansSerifBoldText style={styles.submitButtonText}>
-            Create Account
+            Create account
           </SansSerifBoldText>
         </Button>
       </View>
@@ -431,7 +431,7 @@ function ValidationFeatures({ styles }: { styles: FormDemoStyles }) {
   return (
     <View style={styles.infoSection}>
       <SansSerifBoldText size="lg" style={styles.infoTitle}>
-        Validation Features
+        Validation features
       </SansSerifBoldText>
       <View style={styles.infoList}>
         <SansSerifText size="base" style={styles.infoItem}>

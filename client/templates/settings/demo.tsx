@@ -31,7 +31,7 @@ export default function ScreenSettingsDemo() {
         { type: "appearance", icon: "sun", label: "Theme" },
         { type: "toggle", icon: "bell", label: "Notifications", value: notifications, onValueChange: setNotifications },
         { type: "toggle", icon: "lock", label: "Biometric login", value: biometrics, onValueChange: setBiometrics },
-        { type: "toggle", icon: "refresh-cw", label: "Auto-Update", value: autoUpdate, onValueChange: setAutoUpdate },
+        { type: "toggle", icon: "refresh-cw", label: "Auto-update", value: autoUpdate, onValueChange: setAutoUpdate },
       ],
       footer: "Receive push notifications for important updates.",
     },

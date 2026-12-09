@@ -192,7 +192,7 @@ export default function DeveloperScreen() {
             style={styles.flex1}
           >
             <Icon name="trash" color={theme.colors.destructiveForeground} size={14} />
-            <SansSerifText size="base" style={styles.buttonTextLight}> Clear All</SansSerifText>
+            <SansSerifText size="base" style={styles.buttonTextLight}> Clear all</SansSerifText>
           </Button>
         </View>
         {storageKeys.map((key) => (

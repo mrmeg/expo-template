@@ -74,15 +74,13 @@ function isSameDay(a: Date, b: Date): boolean {
 
 function formatSectionTitle(date: Date): string {
   const now = new Date();
-  if (isSameDay(date, now)) return "TODAY";
+  if (isSameDay(date, now)) return "Today";
 
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
-  if (isSameDay(date, yesterday)) return "YESTERDAY";
+  if (isSameDay(date, yesterday)) return "Yesterday";
 
-  return date
-    .toLocaleDateString("en-US", { month: "long", day: "numeric" })
-    .toUpperCase();
+  return date.toLocaleDateString("en-US", { month: "long", day: "numeric" });
 }
 
 function formatRelativeTime(date: Date): string {
