@@ -320,6 +320,11 @@ wants the same split keeps its Reanimated imports in `.native` files too. Press
 feedback, `AnimatedView`, `useStaggeredEntrance` and the other older components
 still animate with core `Animated`.
 
+A screen is static by default. Animate the one moment per screen that earns it
+(a result arriving, a first-run reveal) with `AnimatedView` or
+`useStaggeredEntrance`, whose default is a plain fade; never stagger rows or
+sections, and never animate every block on mount.
+
 `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip`
 animate out as well as in (on web `Select` and `DropdownMenuSubContent` leave
 at once), and `Accordion` and `Collapsible` content animates
@@ -487,9 +492,11 @@ bordered, shadowed panel; see [Screen layout](#screen-layout).
 `currentContrast` and `setContrast` (see [Contrast](#contrast)), `getShadowStyle`,
 `getFocusRingStyle(offset = 2)`, `getContrastingColor`, `getContrastRatio`,
 `getTextColorForBackground`, and `withAlpha`. `getShadowStyle(type)` takes
-`base`, `soft`, `sharp`, `subtle`, `elevated`, `glow`, `glass`, `card`,
-`cardHover`, or `cardSubtle` and returns a cross-platform `boxShadow` (RN 0.85
-and react-native-web 0.21 deprecate the legacy `shadow*` props). The layers
+`base`, `soft`, `sharp`, `subtle`, `elevated`, `glass`, `card`, `cardHover`, or
+`cardSubtle` and returns a cross-platform `boxShadow` (RN 0.85 and
+react-native-web 0.21 deprecate the legacy `shadow*` props). A `glow` preset
+also exists, a primary-tinted halo kept for compatibility; it is not for CTAs
+or primary buttons. The layers
 follow the scheme: in dark the raised presets add a 1px inset white top
 highlight to black shadows at real alpha (a faint drop shadow is invisible on a
 near-black base); in light it is the shadow alone, at about twice the original
@@ -680,6 +687,24 @@ it 16 pt in and leaves 358 pt. [`LLM_USAGE.md`](LLM_USAGE.md#screen-layout) has
 the rules and [`docs/components/Item.md`](docs/components/Item.md#minimal-examples)
 a complete screen.
 
+### Make the decisions
+
+The neutral Refined defaults are a placeholder, not a design. Each app decides,
+before it builds screens:
+
+- **Color.** A brand `accent` and `primary` through `setColors`, with the
+  neutral ground kept (see [Color overrides](#color-overrides)).
+- **Shape.** A deliberate radius per slot through `setShape`: a button radius
+  that suits the brand, a card radius to match, a badge as pill or square. Not
+  one radius on everything (see [Shape overrides](#shape-overrides)).
+- **One distinctive move.** A typeface through `setFonts`, a strong accent
+  surface, or a single illustration. Spend it once.
+- **Copy.** Sentence case for every button, title and row ("Add item", "Account
+  settings"). No em dashes in UI strings. No hype words (seamless, powerful,
+  unlock, supercharge).
+- **Motion.** Static by default; one earned moment per screen, never per row.
+- **Icons.** On a row or empty state only when the icon adds information.
+
 ### Color overrides
 
 Colors resolve in three layers, last wins: package defaults (neutral greys/teal) →
@@ -750,13 +775,13 @@ an extension token in an HTML shell.
 `borderRadius`; `button` also takes `withShadow`:
 
 ```tsx
+// Crisp controls, softer containers, a squarer badge; nothing is a pill.
 useThemeStore.getState().setShape({
-  button: { borderRadius: 9999, withShadow: false }, // pills, flat `default` preset
-  input: { borderRadius: spacing.radiusXl },          // TextInput, Select, InputOTP
-  card: { borderRadius: spacing.radius2xl },          // Card, StatCard, EmptyState, SkeletonCard
-  sheet: { borderRadius: spacing.radius2xl },         // BottomSheet top corners
-  badge: { borderRadius: spacing.radiusSm },          // squarer badges
-  dialog: { borderRadius: spacing.radius2xl },        // Dialog and AlertDialog
+  button: { borderRadius: spacing.radiusXs, withShadow: false }, // flat, near-square `default` preset
+  input: { borderRadius: spacing.radiusXs },                      // TextInput, Select, InputOTP
+  card: { borderRadius: spacing.radiusMd },                       // Card, StatCard, bordered EmptyState, SkeletonCard
+  dialog: { borderRadius: spacing.radiusMd },                     // Dialog and AlertDialog
+  badge: { borderRadius: spacing.radiusSm },                      // squarer badges
 });
 ```
 
@@ -800,7 +825,7 @@ exported from `state`:
 | `eyebrow` | `"sentence"`, `"uppercase"` | The `eyebrow` role: 13 medium as written, or 12 semibold uppercase with +0.08em tracking |
 | `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, or a 2px `background` gap plus a 2px `ring` |
 | `elevation` | `"hairline"`, `"layered"` | Only the `subtle` shadow: a 1px light shadow (none in dark), or the dual-layer shadow with the dark top highlight |
-| `chrome` | `"solid"`, `"glass"` | Read by the host app, not the kit: its tab bar, top bar and headers as `Glass`, and an `AmbientGlow` behind its screens' tops |
+| `chrome` | `"solid"`, `"glass"` | Read by the host app, not the kit: its tab bar, top bar and headers as `Glass`; a host that adds an `AmbientGlow` keeps it faint and in its accent color |
 
 ```tsx
 import { applyLook, refinedLook, useThemeStore } from "@mrmeg/expo-ui/state";
@@ -1107,7 +1132,7 @@ bun add @expo-google-fonts/newsreader
 ```
 
 ```ts
-// lib/newsreaderFonts.native.ts — per-weight subpaths, so the native bundle
+// lib/newsreaderFonts.native.ts: per-weight subpaths, so the native bundle
 // carries exactly these five files. The web twin exports `null`.
 import { Newsreader_400Regular } from "@expo-google-fonts/newsreader/400Regular";
 import { Newsreader_400Regular_Italic } from "@expo-google-fonts/newsreader/400Regular_Italic";
@@ -1223,7 +1248,7 @@ before building a new primitive.
 |-----------|---------|----------|
 | `Accordion` | Multi-section disclosure | FAQ lists, grouped settings, help sections |
 | `Alert` | Cross-platform imperative alerts | Destructive confirms, blocking messages |
-| `AnimatedView` | Entrance and visibility animation | Staggered rows, revealed panels |
+| `AnimatedView` | Entrance and visibility animation; static by default | One earned moment per screen, not per row; a revealed panel |
 | `Avatar`, `AvatarGroup` | Profile images with initials/icon fallback | Account menu, comment authors, overlapping team stacks |
 | `Badge` | Short status labels; `variant="tinted"` with a `tone` (`success`, `warning`, `info`, `destructive`, `neutral`) for a soft fill with text at 4.5:1 or better | Draft/active state, counts, plan and role tags, order status |
 | `BottomSheet` | Mobile-first modal sheets | Action pickers, mobile filters, quick edit forms |
@@ -1236,14 +1261,14 @@ before building a new primitive.
 | `DismissKeyboard` | Tap-away keyboard dismissal | Forms, search and sign-in screens |
 | `Drawer` | Side panels and drawer navigation | Filter drawer, app navigation, inspector panel |
 | `DropdownMenu` | Menus and command lists | Row actions, account menu, sort menu, checkbox/radio groups |
-| `EmptyState` | No-data or recoverable error regions | Empty inbox, no results, failed list load |
+| `EmptyState` | No-data or recoverable error regions; the icon is a bare glyph, `tile` opts into the muted square; `bordered` never inside a `Card` or `ItemGroup` | Empty inbox, no results, failed list load |
 | `ErrorBoundary` | React render error fallback | Route-level and feature-level fallbacks |
 | `Icon` | Registered Lucide glyphs or custom art on theme tokens | Button accessories, menu icons, status glyphs |
 | `IconButton` | Icon-only command: required `accessibilityLabel`, `Button` presets and states, `square` or `circle`, 44 pt hit area on every platform | Refresh, close, camera and toolbar buttons |
 | `AudioPlayer` | Themed audio player: `compact` row or `full` layout with artwork, title, scrubber, times and speed; `Live`, error and buffering states, web keyboard; subpath-only (`components/AudioPlayer`), needs `expo-audio` and `expo-image` | Voice notes, podcast episodes, track lists |
 | `Image` | Picture sized from an aspect ratio, with `fit` and focal `position`, placeholder, error state and required `alt`; subpath-only (`components/Image`), needs `expo-image` | Feed photos, grid thumbnails, covers and heroes |
 | `InputOTP` | Verification code entry | Email/SMS codes, MFA, invite codes |
-| `Item` | List and settings rows on the density tokens | Settings lists, inbox rows, pickers, detail rows |
+| `Item` | List and settings rows on the density tokens; `ItemMedia` is a bare icon or `children`, `tile` adds the muted square; an icon only where it adds information | Settings lists, inbox rows, pickers, detail rows |
 | `ItemGroup` | Flat grouped list: title, full-width `Item` rows with inset hairlines, footer | Settings sections, profile details, activity feeds |
 | `KeyboardAvoidingView` | Native keyboard-aware layout | Screen roots, composer footers, form-heavy subtrees |
 | `Label` | Accessible form labels | Required, disabled, and group labels |
@@ -1258,13 +1283,13 @@ before building a new primitive.
 | `Popover` | Anchored contextual content | Inline help, quick previews, small forms |
 | `Progress` | Determinate or indeterminate progress | Upload progress, onboarding completion |
 | `RadioGroup` | Mutually exclusive choices | Plan interval, visibility choice, survey answer |
-| `SectionHeader` | Eyebrow / title / description section intro | Landing sections, report headers, empty-screen intros |
+| `SectionHeader` | Title / description section intro; `eyebrow` is optional | Report headers, an account or orders section, empty-screen intros |
 | `SegmentedControl` | Segmented picker: native `@expo/ui` control at `md` on iOS/Android; the kit draws it on web and at `size="lg"` (44 pt on every platform); a `value` not in `values` selects none | View switchers, filters; `size="lg"` where segments need 44 pt targets |
 | `Select` | Option menus | Country, category, status pickers; `label` drives default item text |
 | `Separator` | Horizontal or vertical dividers | Section, menu, and toolbar dividers |
 | `Skeleton` | Loading placeholders | List, profile card, dashboard loading |
 | `Slider` | Numeric value selection (`@expo/ui`) | Volume, percentage, rating, threshold |
-| `StatCard` | Metric tile: `label`, `value`, `unit`, `change`, `icon`, `onPress` | A scrolling KPI rail, one tappable metric |
+| `StatCard` | Metric tile: `label`, `value`, `unit`, `change` (only for a measured comparison), `icon` (only when it encodes a category), `onPress` | A scrolling KPI rail, one tappable metric |
 | `StatusBar` | Theme-aware native status bar | Root layout status styling |
 | `StyledText` and aliases | Theme-aware typography | Titles, labels, body copy, captions, translated text |
 | `Switch` | Binary settings | Notification, privacy, and feature toggles |
@@ -1423,7 +1448,7 @@ are named exports only.
 | `useReducedMotion()` | `true` when the OS asks for reduced motion |
 | `useFocusVisible(options?)` | `{ focused, onFocus, onBlur }` for a `Pressable`; on web `focused` follows `:focus-visible` (keyboard only), so layer `getFocusRingStyle()` while it is true — the gate every kit control uses |
 | `useScalePress(options?)` | Animated style plus `onPressIn`/`onPressOut` for a `Pressable` (`scaleTo`, `haptic`, `disabled`) |
-| `useStaggeredEntrance(options?)` | Entrance animated style for list rows (`delay`; `STAGGER_DELAY` is 30) |
+| `useStaggeredEntrance(options?)` | One-off entrance animated style, a plain `fade` by default (`type`, `delay`; `STAGGER_DELAY` is 30). For one earned moment per screen, never per row; call it at a component's top level |
 | `usePresence(present, exitMs)` | Keeps a subtree mounted through its exit transition: `{ mounted, shown, onTransitionEnd }` (see Motion) |
 | `useCollapse(open, ms, options?)` | Height animation for collapsible content: clip and content styles plus layout and transition-end handlers (see Motion) |
 | `useKeySelection(visibleKeys)` | `{ selected, count, isSelected, toggle, toggleAll, clear, remove, allSelected, someSelected }`: multi-select over string keys that prunes keys no longer visible; `toggle`, `toggleAll`, `clear` and `remove` are stable |
@@ -1612,10 +1637,11 @@ render from) is written once per page view and then once resizing settles.
   children.
 ```tsx
 import { Drawer, Icon } from "@mrmeg/expo-ui/components";
+import { Image } from "@mrmeg/expo-ui/components/Image";
 
 <Drawer.Header
-  icon={<Icon name="hexagon" color="accent" />}
-  title="Acme"
+  icon={<Image source={appLogo} alt="" style={{ width: 24, height: 24 }} />}
+  title={appName}
   action={
     <Drawer.ToggleCollapse>
       <Icon name="panel-left" decorative />
@@ -1628,30 +1654,23 @@ import { Drawer, Icon } from "@mrmeg/expo-ui/components";
 
 ```tsx
 import {
-  Badge,
   Icon,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemGroup,
-  ItemMedia,
   ItemTitle,
 } from "@mrmeg/expo-ui/components";
 
 <ItemGroup title="Subscription" footer="Renews on the 1st of each month.">
   <Item>
-    <ItemMedia icon="award" />
     <ItemContent>
       <ItemTitle>Pro plan</ItemTitle>
       <ItemDescription>$12 / month</ItemDescription>
     </ItemContent>
-    <ItemActions>
-      <Badge variant="secondary">Active</Badge>
-    </ItemActions>
   </Item>
   <Item onPress={openBillingPortal}>
-    <ItemMedia icon="credit-card" />
     <ItemContent>
       <ItemTitle>Manage billing</ItemTitle>
     </ItemContent>

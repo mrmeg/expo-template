@@ -114,6 +114,21 @@ Forks replace faces with `setFonts` — never by patching `node_modules`.
   column; wide screens cap and centre it. A card is one item in a collection
   or one tappable object, never a layout box.
 
+## Copy and motion
+
+- **Case:** sentence case for titles, buttons, tabs, and row labels ("Edit
+  profile", "Get started"), proper nouns aside. Uppercase and tracked labels
+  are not a style; an eyebrow is sentence case.
+- **Punctuation:** no em dashes in UI strings; use a period or a comma. A lone
+  `"—"` stays as the placeholder for an empty value.
+- **Honesty:** demos and blocks carry plain, specific copy. No invented
+  testimonials, star ratings, uptime figures, or percentage deltas; sample
+  data says it is sample data. A "Popular" badge needs a real recommendation
+  behind it.
+- **Motion:** static by default. A single reveal for a whole view is fine;
+  staggered entrance per row or card is not. Motion that confirms an action
+  (press, toggle, sheet) stays.
+
 ## The mark
 
 A component frame with the wordmark's dot on its corner: a rounded-square

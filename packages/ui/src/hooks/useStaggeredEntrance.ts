@@ -11,12 +11,12 @@ type EntranceType = "fade" | "fadeSlideUp" | "fadeSlideDown" | "scale";
 interface StaggeredEntranceOptions {
   /**
    * Type of entrance animation
-   * @default "fadeSlideUp"
+   * @default "fade"
    */
   type?: EntranceType;
   /**
-   * Delay before this item starts animating (ms).
-   * Use index * staggerMs for staggered lists.
+   * Delay before this view starts animating (ms). Use it to order a few
+   * distinct pieces of one reveal, never to stagger rows of a list.
    * @default 0
    */
   delay?: number;
@@ -38,10 +38,12 @@ interface StaggeredEntranceOptions {
 }
 
 /**
- * Hook for entrance animations with stagger support using React Native Animated.
+ * Hook for a one-off entrance animation using React Native Animated.
  *
- * Returns an animated style to apply to an Animated.View.
- * Respects reduced motion preferences.
+ * Returns an animated style to apply to an Animated.View. A screen is static
+ * by default: spend this on the one moment that earns it (a result arriving,
+ * a first-run reveal), not on every section or row. Respects reduced motion
+ * preferences.
  *
  * A view first rendered on the server or in the hydration pass starts and
  * stays at its final state, so server markup is never shipped hidden and
@@ -50,20 +52,14 @@ interface StaggeredEntranceOptions {
  *
  * @example
  * ```tsx
- * // Single entrance
- * const entranceStyle = useStaggeredEntrance({ type: "fadeSlideUp" });
+ * // One reveal: a fade (the default), or { type: "fadeSlideUp" } to add a slide
+ * const entranceStyle = useStaggeredEntrance();
  * <Animated.View style={entranceStyle}>...</Animated.View>
- *
- * // Staggered list
- * {items.map((item, i) => {
- *   const style = useStaggeredEntrance({ delay: i * 50 });
- *   return <Animated.View key={item.id} style={style}>...</Animated.View>;
- * })}
  * ```
  */
 export function useStaggeredEntrance(options: StaggeredEntranceOptions = {}) {
   const {
-    type = "fadeSlideUp",
+    type = "fade",
     delay = 0,
     duration = durations.normal,
     slideDistance = 8,
@@ -173,6 +169,7 @@ export function useStaggeredEntrance(options: StaggeredEntranceOptions = {}) {
 }
 
 /**
- * Convenience constant: default stagger delay between items (ms)
+ * Delay step (ms) between the pieces of one reveal, for `delay: STAGGER_DELAY * n`.
+ * Not a list-row stagger.
  */
 export const STAGGER_DELAY = 30;

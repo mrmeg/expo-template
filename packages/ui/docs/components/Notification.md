@@ -52,7 +52,7 @@ notify.error("Upload failed");
 notify.warning("Connection slow");
 notify.info("Copied to clipboard");
 
-// Loading spinner — no auto-dismiss; stays until replaced or hidden
+// Loading spinner: no auto-dismiss; stays until replaced or hidden
 notify.loading("Uploading…");
 notify.hide();
 

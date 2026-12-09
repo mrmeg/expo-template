@@ -5,7 +5,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.43.0]
 
-No app code has to change to upgrade from 0.42.
+No app code has to change to upgrade from 0.42. Two defaults changed what an
+app shows, and each has a prop to keep the old look: an `ItemMedia` or
+`EmptyState` icon loses its muted tile (pass `tile`), and a
+`useStaggeredEntrance` call that omits `type` fades without sliding (pass
+`type: "fadeSlideUp"`).
 
 ### Added
 
@@ -20,6 +24,33 @@ No app code has to change to upgrade from 0.42.
 
 ### Changed
 
+- **`ItemMedia` and `EmptyState` draw a bare icon by default.** The muted
+  rounded square behind the glyph is now opt-in with a new `tile` prop on
+  each; pass `tile` to keep the old look. The slot keeps its size, so a row's
+  title and its separator inset do not move, and a `style` background passed to
+  `ItemMedia` still wins. `UploadQueue`'s file-kind thumbnail passes `tile`, so
+  it is unchanged. Give a row or empty state an icon only when it adds
+  information.
+- **`useStaggeredEntrance` defaults to `type: "fade"`** (was `"fadeSlideUp"`).
+  A call that omits `type` now fades in place; pass `{ type: "fadeSlideUp" }`
+  for the old slide. `AnimatedView` already defaulted to `"fade"`. The JSDoc
+  example that called the hook inside `.map` (a rules-of-hooks violation) is
+  gone: the hook is for one earned moment per screen, not for staggering rows.
+- **`StatCard`'s label is one `EyebrowText`** under every `eyebrow` treatment;
+  the duplicated inline uppercase branch is removed. Sentence case is
+  unchanged. Under `eyebrow: "uppercase"` (the Classic look) the label is now
+  semibold like every other eyebrow, where it was regular weight.
+- **Docs.** `LLM_USAGE.md`, `llms.txt` and the README gain "Make the
+  decisions": the neutral defaults are a placeholder, so an app sets a brand
+  `accent`/`primary` (`setColors`), a deliberate radius per slot (`setShape`)
+  and one distinctive move, writes sentence-case copy with no em dashes or hype
+  words, and keeps motion static apart from one earned moment per screen. The
+  `SectionHeader` and `StatCard` examples are real app content (no eyebrow, no
+  invented delta); `AmbientGlow` is documented as light behind real media, with
+  theme colors; the `glow` shadow is out of the recommended list and not for
+  CTAs; the README `setShape`, `Item` and `Drawer` examples drop the pills,
+  duplicate badge and placeholder logo; `EmptyState bordered` is never inside a
+  `Card` or `ItemGroup`.
 - **Dark-mode control contrast.** The unchecked `Switch` under the default
   `switchTrack: "primary"` treatment drew a near-black thumb on a dim track;
   its thumb is now `textDim` and the unchecked track is 16% white with a 24%

@@ -23,12 +23,11 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
-import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { EyebrowText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { STAGGER_DELAY, useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
+import { useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
@@ -162,7 +161,7 @@ export default function ComponentsGalleryScreen() {
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
-        <AnimatedView type="fadeSlideUp" delay={0}>
+        <View>
           <SansSerifText size="base" style={styles.intro}>
             Every primitive in the library, rendered live in the current theme.
             Tap a card for variants and a copyable snippet.
@@ -171,9 +170,9 @@ export default function ComponentsGalleryScreen() {
           <SansSerifText size="sm" style={styles.count}>
             {COMPONENTS.length} components
           </SansSerifText>
-        </AnimatedView>
+        </View>
 
-        <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY}>
+        <View>
           <GalleryChips
             chips={chips}
             selected={category}
@@ -181,13 +180,11 @@ export default function ComponentsGalleryScreen() {
             label="Filter components by category"
             testID="components-chips"
           />
-        </AnimatedView>
+        </View>
 
         {sections.map((section, index) => (
-          <AnimatedView
+          <View
             key={section.category}
-            type="fadeSlideUp"
-            delay={STAGGER_DELAY * (index + 2)}
             style={styles.section}
           >
             <View style={styles.sectionHead}>
@@ -212,7 +209,7 @@ export default function ComponentsGalleryScreen() {
                 />
               ))}
             </View>
-          </AnimatedView>
+          </View>
         ))}
       </Screen>
     </>
@@ -284,9 +281,9 @@ function ComponentCard({
           <SansSerifText size="base" fontWeight="medium" style={styles.cardName} numberOfLines={1}>
             {entry.id}
           </SansSerifText>
-          <SansSerifText size="xs" style={styles.cardCategory}>
+          <EyebrowText style={styles.cardCategory}>
             {COMPONENT_CATEGORY_SHORT_LABELS[entry.category]}
-          </SansSerifText>
+          </EyebrowText>
         </View>
       </Pressable>
     </Link>
@@ -386,8 +383,6 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.foreground,
     },
     cardCategory: {
-      textTransform: "uppercase",
-      letterSpacing: 0.6,
       color: theme.colors.mutedForeground,
     },
   });

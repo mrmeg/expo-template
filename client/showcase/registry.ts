@@ -72,16 +72,16 @@ export { SCREEN_TEMPLATES } from "@/client/templates/registry.generated";
 export { BLOCKS };
 
 // ---------------------------------------------------------------------------
-// Demos & tools — drive the Explore "Demos & Tools" section
+// Demos & tools — drive the Explore "Demos & tools" section
 // ---------------------------------------------------------------------------
 
 export const DEMOS: DemoEntry[] = [
-  { id: "media-lab", route: "/(main)/(demos)/media-lab", icon: "film", label: "Media Lab" },
-  { id: "form-validation", route: "/(main)/(demos)/form-demo", icon: "pencil", label: "Form Validation" },
-  { id: "auth", route: "/(main)/(demos)/auth-demo", icon: "shield", label: "Auth Demo" },
-  { id: "server-alpha", route: "/(main)/(demos)/server-alpha", icon: "server", label: "Server Alpha" },
+  { id: "media-lab", route: "/(main)/(demos)/media-lab", icon: "film", label: "Media lab" },
+  { id: "form-validation", route: "/(main)/(demos)/form-demo", icon: "pencil", label: "Form validation" },
+  { id: "auth", route: "/(main)/(demos)/auth-demo", icon: "shield", label: "Auth demo" },
+  { id: "server-alpha", route: "/(main)/(demos)/server-alpha", icon: "server", label: "Server alpha" },
   { id: "tasks", route: "/(main)/(demos)/tasks", icon: "circle-check-big", label: "Tasks" },
-  { id: "developer", route: "/(main)/(demos)/developer", icon: "terminal", label: "Developer Tools" },
+  { id: "developer", route: "/(main)/(demos)/developer", icon: "terminal", label: "Developer tools" },
   { id: "onboarding", route: "/(main)/(demos)/onboarding", icon: "navigation", label: "Onboarding" },
 ];
 

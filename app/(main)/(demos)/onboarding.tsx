@@ -10,22 +10,22 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 
 const PAGES: OnboardingPage[] = [
   {
-    icon: "compass",
-    title: "Explore Templates",
-    description:
-      "Start with a solid foundation. This template includes navigation, theming, and authentication — all ready to go.",
-  },
-  {
     icon: "layers",
-    title: "Built-In Components",
+    title: "A component library",
     description:
-      "Buttons, forms, modals, and more. Every component follows a consistent design system and supports light & dark mode.",
+      "Buttons, forms, lists, dialogs and navigation, built on one set of design tokens, with light and dark themes.",
   },
   {
-    icon: "zap",
-    title: "Ship Faster",
+    icon: "panels-top-left",
+    title: "Screens to start from",
     description:
-      "Stop rebuilding the basics. Focus on what makes your app unique and get to market faster.",
+      "Templates for sign-in, settings, pricing, dashboards and lists. Copy one into your app and change its content.",
+  },
+  {
+    icon: "server",
+    title: "Auth, billing and media wired in",
+    description:
+      "Sign-in, Stripe checkout and file uploads work once you add your keys. Without keys, each one stays off.",
   },
 ];
 
@@ -47,7 +47,7 @@ export default function OnboardingScreen() {
         pages={PAGES}
         onComplete={handleComplete}
         onSkip={handleComplete}
-        doneLabel="Get Started"
+        doneLabel="Get started"
       />
     </View>
   );

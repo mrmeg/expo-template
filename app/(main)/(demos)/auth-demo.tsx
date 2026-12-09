@@ -80,13 +80,13 @@ function ProtectedSection() {
 
   return (
     <ItemGroup
-      title="Protected Content"
+      title="Protected content"
       description="This section is only visible when authenticated."
     >
       <Item>
         <ItemMedia size={36} icon="circle-check-big" iconColor={theme.colors.success} />
         <ItemContent>
-          <ItemTitle style={{ color: theme.colors.success }}>Access Granted</ItemTitle>
+          <ItemTitle style={{ color: theme.colors.success }}>Access granted</ItemTitle>
           <ItemDescription>
             The AuthWrapper successfully validated your authentication state
             and is rendering this protected content.
@@ -121,7 +121,7 @@ function UserInfoSection() {
       {/* Values stack under their labels: ids and emails are too long to
           share a row with them on a phone. */}
       <ItemGroup
-        title="User Details"
+        title="User details"
         description="Current authenticated user information from Cognito."
       >
         <Item>
@@ -166,7 +166,7 @@ function UserInfoSection() {
         >
           <Icon name="log-out" size={16} color={theme.colors.destructiveForeground} />
           <SansSerifBoldText style={{ color: theme.colors.destructiveForeground, marginLeft: spacing.xs }}>
-            {signingOut ? "Signing Out..." : "Sign Out"}
+            {signingOut ? "Signing Out..." : "Sign out"}
           </SansSerifBoldText>
         </Button>
       </View>
@@ -208,12 +208,12 @@ function AuthStateMonitor() {
   return (
     <View style={dynamicStyles.section}>
       <ItemGroup
-        title="Auth State Monitor"
+        title="Auth state monitor"
         description="Real-time authentication state tracking and diagnostics."
       >
         <Item>
           <ItemContent>
-            <ItemTitle>Current State</ItemTitle>
+            <ItemTitle>Current state</ItemTitle>
           </ItemContent>
           <ItemActions>
             <AuthStateBadge state={state} />
@@ -224,7 +224,7 @@ function AuthStateMonitor() {
           <Item>
             <ItemMedia size={36} icon="clock" iconColor={theme.colors.warning} />
             <ItemContent>
-              <ItemTitle style={{ color: theme.colors.warning }}>Pending Verification</ItemTitle>
+              <ItemTitle style={{ color: theme.colors.warning }}>Pending verification</ItemTitle>
               <ItemDescription>{pendingVerificationEmail}</ItemDescription>
             </ItemContent>
           </Item>
@@ -242,7 +242,7 @@ function AuthStateMonitor() {
       </ItemGroup>
 
       <ItemGroup
-        title="State History"
+        title="State history"
         footer={stateHistory.length === 0 ? "No state changes yet" : undefined}
       >
         {stateHistory.map((entry) => (
@@ -270,7 +270,7 @@ function AuthStateMonitor() {
         >
           <Icon name="refresh-cw" size={16} color={theme.colors.primary} />
           <SansSerifText style={{ color: theme.colors.primary, marginLeft: spacing.xs }}>
-            {refreshing ? "Refreshing..." : "Refresh Auth State"}
+            {refreshing ? "Refreshing..." : "Refresh auth state"}
           </SansSerifText>
         </Button>
       </View>

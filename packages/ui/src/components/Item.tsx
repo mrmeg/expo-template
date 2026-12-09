@@ -200,7 +200,6 @@ export interface ItemProps {
  * @example
  * ```tsx
  * <Item onPress={() => {}} separator>
- *   <ItemMedia icon="bell" />
  *   <ItemContent>
  *     <ItemTitle>Notifications</ItemTitle>
  *     <ItemDescription>Push, email, and SMS alerts</ItemDescription>
@@ -347,7 +346,6 @@ export interface ItemGroupProps {
  * ```tsx
  * <ItemGroup title="Account" footer="Signed in as jane@example.com">
  *   <Item onPress={openProfile}>
- *     <ItemMedia icon="user" />
  *     <ItemContent>
  *       <ItemTitle>Edit profile</ItemTitle>
  *     </ItemContent>
@@ -356,7 +354,6 @@ export interface ItemGroupProps {
  *     </ItemActions>
  *   </Item>
  *   <Item>
- *     <ItemMedia icon="bell" />
  *     <ItemContent>
  *       <ItemTitle>Notifications</ItemTitle>
  *     </ItemContent>
@@ -421,6 +418,13 @@ export interface ItemMediaProps {
   iconColor?: string | ThemeColorName;
   /** Icon size in pixels. @default 20 */
   iconSize?: number;
+  /**
+   * Fills the slot with the muted rounded square behind the content. Off by
+   * default, so an icon is a bare glyph. Turn it on only where the tile earns
+   * its place: a thumbnail placeholder, or a ground for a status color.
+   * @default false
+   */
+  tile?: boolean;
   /** Arbitrary content (e.g. an avatar image) rendered instead of the icon. */
   children?: React.ReactNode;
   /** Custom style override. */
@@ -430,10 +434,12 @@ export interface ItemMediaProps {
 /**
  * ItemMedia
  *
- * Fixed-size leading slot for an `Item` row — an icon centered in a rounded
- * square by default, or arbitrary content (e.g. an avatar) via `children`.
+ * Fixed-size leading slot for an `Item` row: a bare icon centered in the
+ * slot, or arbitrary content (e.g. an avatar) via `children`. Pass `tile` for
+ * the muted rounded square behind it. Add an icon only to a row whose icon
+ * adds information; rows that differ by their text need none.
  */
-export function ItemMedia({ size = DEFAULT_MEDIA_SIZE, icon, iconColor = "mutedForeground", iconSize = 20, children, style }: ItemMediaProps) {
+export function ItemMedia({ size = DEFAULT_MEDIA_SIZE, icon, iconColor = "mutedForeground", iconSize = 20, tile = false, children, style }: ItemMediaProps) {
   const { theme } = useTheme();
 
   return (
@@ -443,7 +449,7 @@ export function ItemMedia({ size = DEFAULT_MEDIA_SIZE, icon, iconColor = "mutedF
           width: size,
           height: size,
           borderRadius: spacing.radiusMd,
-          backgroundColor: theme.colors.muted,
+          ...(tile && { backgroundColor: theme.colors.muted }),
           alignItems: "center",
           justifyContent: "center",
         },

@@ -643,7 +643,7 @@ function useMediaScreenContent() {
           <SansSerifBoldText size="lg" style={styles.statValue}>
             {formatBytes(mediaItems.reduce((sum, i) => sum + i.size, 0))}
           </SansSerifBoldText>
-          <SansSerifText size="sm" style={styles.statLabel}>Total Size</SansSerifText>
+          <SansSerifText size="sm" style={styles.statLabel}>Total size</SansSerifText>
         </View>
         <View style={styles.summaryActions}>
           <IconButton

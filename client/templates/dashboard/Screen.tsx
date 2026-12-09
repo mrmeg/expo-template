@@ -10,10 +10,8 @@ import {
   ViewStyle,
   DimensionValue,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import type { IconName } from "@mrmeg/expo-ui/components/Icon";
@@ -38,7 +36,8 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 export interface MetricCard {
   label: string;
   value: string;
-  trend: "up" | "down" | "flat";
+  /** Direction of the change, with `trendValue`. Leave both out without a real comparison. */
+  trend?: "up" | "down" | "flat";
   trendValue?: string;
   icon?: IconName;
 }
@@ -93,7 +92,7 @@ export interface DashboardScreenProps {
 
 // StatCard's "up"/"down" map straight across; "flat" (this template's
 // no-change state) maps to StatCard's "neutral" (text-only, no trend icon).
-const TREND_DIRECTION: Record<MetricCard["trend"], StatChangeDirection> = {
+const TREND_DIRECTION: Record<NonNullable<MetricCard["trend"]>, StatChangeDirection> = {
   up: "up",
   down: "down",
   flat: "neutral",
@@ -158,7 +157,7 @@ function SkeletonSection({ theme, styles }: { theme: Theme; styles: ReturnType<t
 function SkeletonActivityRow({ theme }: { theme: Theme }) {
   return (
     <Item>
-      <ItemMedia size={32} />
+      <ItemMedia size={32} tile />
       <ItemContent>
         <SkeletonBox width={140} height={14} theme={theme} />
         <SkeletonBox width={200} height={12} theme={theme} />
@@ -179,7 +178,7 @@ export function DashboardScreen({
   metrics,
   sections,
   activityFeed,
-  activityTitle = "Recent Activity",
+  activityTitle = "Recent activity",
   onActivityPress,
   dateRange,
   chartSections,
@@ -203,9 +202,6 @@ export function DashboardScreen({
     [onRefresh, refreshing]
   );
 
-  // Track stagger index across all animated groups
-  let staggerIndex = 0;
-
   return (
     <Screen
       edges={edges}
@@ -221,9 +217,7 @@ export function DashboardScreen({
 
         {/* Title */}
         {title && (
-          <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY * staggerIndex++}>
-            <SansSerifBoldText size="xxl" style={styles.title}>{title}</SansSerifBoldText>
-          </AnimatedView>
+          <SansSerifBoldText size="xxl" style={styles.title}>{title}</SansSerifBoldText>
         )}
 
         {/* Metric cards — horizontal scroll */}
@@ -243,73 +237,61 @@ export function DashboardScreen({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.metricsRow}
           >
-            {metrics.map((metric) => {
-              const delay = STAGGER_DELAY * staggerIndex++;
-              return (
-                <AnimatedView key={metric.label} type="fadeSlideUp" delay={delay}>
-                  <StatCard
-                    label={metric.label}
-                    value={metric.value}
-                    icon={metric.icon}
-                    change={
-                      metric.trendValue
-                        ? { value: metric.trendValue, direction: TREND_DIRECTION[metric.trend] }
-                        : undefined
-                    }
-                    style={styles.metricCard}
-                  />
-                </AnimatedView>
-              );
-            })}
+            {metrics.map((metric) => (
+              <StatCard
+                key={metric.label}
+                label={metric.label}
+                value={metric.value}
+                icon={metric.icon}
+                change={
+                  metric.trendValue
+                    ? { value: metric.trendValue, direction: TREND_DIRECTION[metric.trend ?? "flat"] }
+                    : undefined
+                }
+                style={styles.metricCard}
+              />
+            ))}
           </ScrollView>
         ) : null}
 
         {/* Date range toggle */}
         {dateRange && (
-          <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY * staggerIndex++}>
-            <View style={styles.dateRangeContainer}>
-              <ToggleGroup
-                type="single"
-                value={dateRange.selected}
-                onValueChange={(value) => {
-                  if (value) dateRange.onSelect(value);
-                }}
-                variant="outline"
-              >
-                {dateRange.options.map((option) => (
-                  <ToggleGroupItem key={option.value} value={option.value}>
-                    <SansSerifText size="sm" fontWeight="medium">
-                      {option.label}
-                    </SansSerifText>
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </View>
-          </AnimatedView>
+          <View style={styles.dateRangeContainer}>
+            <ToggleGroup
+              type="single"
+              value={dateRange.selected}
+              onValueChange={(value) => {
+                if (value) dateRange.onSelect(value);
+              }}
+              variant="outline"
+            >
+              {dateRange.options.map((option) => (
+                <ToggleGroupItem key={option.value} value={option.value}>
+                  <SansSerifText size="sm" fontWeight="medium">
+                    {option.label}
+                  </SansSerifText>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </View>
         )}
 
         {/* Chart sections */}
         {chartSections && chartSections.length > 0 && (
           <View style={styles.chartSectionsContainer}>
             {chartSections.map((chart, index) => (
-              <AnimatedView
-                key={chart.title ?? `chart-${index}`}
-                type="fadeSlideUp"
-                delay={STAGGER_DELAY * staggerIndex++}
-              >
-                <View style={styles.section}>
-                  {chart.title && (
-                    <View style={styles.sectionHeader}>
-                      <SansSerifBoldText size="lg" style={styles.sectionTitle}>
-                        {chart.title}
-                      </SansSerifBoldText>
-                    </View>
-                  )}
-                  <View style={[styles.chartPlaceholder, { height: chart.height ?? 180 }]}>
-                    <SansSerifText size="base" style={styles.chartPlaceholderText}>Chart</SansSerifText>
+              <View key={chart.title ?? `chart-${index}`} style={styles.section}>
+                {chart.title && (
+                  <View style={styles.sectionHeader}>
+                    <SansSerifBoldText size="lg" style={styles.sectionTitle}>
+                      {chart.title}
+                    </SansSerifBoldText>
                   </View>
+                )}
+                <View style={[styles.chartPlaceholder, { height: chart.height ?? 180 }]}>
+                  <SansSerifText size="base" style={styles.chartPlaceholderText}>Chart</SansSerifText>
                 </View>
-              </AnimatedView>
+              </View>
             ))}
           </View>
         )}
@@ -323,31 +305,26 @@ export function DashboardScreen({
           </View>
         ) : sections && sections.length > 0 ? (
           <View style={styles.sectionsContainer}>
-            {sections.map((section) => {
-              const delay = STAGGER_DELAY * staggerIndex++;
-              return (
-                <AnimatedView key={section.title} type="fadeSlideUp" delay={delay}>
-                  <View style={styles.section}>
-                    <View style={styles.sectionHeader}>
-                      <SansSerifBoldText size="lg" style={styles.sectionTitle}>
-                        {section.title}
-                      </SansSerifBoldText>
-                      {section.viewAllLabel && section.onViewAll && (
-                        <Pressable
-                          onPress={section.onViewAll}
-                          style={Platform.OS === "web" ? { cursor: "pointer" as const } : undefined}
-                        >
-                          <SansSerifText size="base" fontWeight="medium" style={styles.viewAllText}>
-                            {section.viewAllLabel}
-                          </SansSerifText>
-                        </Pressable>
-                      )}
-                    </View>
-                    {section.content}
-                  </View>
-                </AnimatedView>
-              );
-            })}
+            {sections.map((section) => (
+              <View key={section.title} style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <SansSerifBoldText size="lg" style={styles.sectionTitle}>
+                    {section.title}
+                  </SansSerifBoldText>
+                  {section.viewAllLabel && section.onViewAll && (
+                    <Pressable
+                      onPress={section.onViewAll}
+                      style={Platform.OS === "web" ? { cursor: "pointer" as const } : undefined}
+                    >
+                      <SansSerifText size="base" fontWeight="medium" style={styles.viewAllText}>
+                        {section.viewAllLabel}
+                      </SansSerifText>
+                    </Pressable>
+                  )}
+                </View>
+                {section.content}
+              </View>
+            ))}
           </View>
         ) : null}
 
@@ -365,30 +342,28 @@ export function DashboardScreen({
             </ItemGroup>
           </View>
         ) : activityFeed && activityFeed.length > 0 ? (
-          <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY * staggerIndex++}>
-            <View style={styles.activityContainer}>
-              <View style={styles.activityHeader}>
-                <SansSerifBoldText size="lg" style={styles.sectionTitle}>{activityTitle}</SansSerifBoldText>
-              </View>
-              <ItemGroup>
-                {activityFeed.map((item) => (
-                  <Item
-                    key={item.id}
-                    onPress={onActivityPress ? () => onActivityPress(item) : undefined}
-                  >
-                    <ItemMedia size={32} icon={item.icon} iconSize={16} iconColor="foreground" />
-                    <ItemContent>
-                      <ItemTitle>{item.title}</ItemTitle>
-                      {item.description && <ItemDescription>{item.description}</ItemDescription>}
-                    </ItemContent>
-                    <ItemActions>
-                      <ItemDescription>{item.timestamp}</ItemDescription>
-                    </ItemActions>
-                  </Item>
-                ))}
-              </ItemGroup>
+          <View style={styles.activityContainer}>
+            <View style={styles.activityHeader}>
+              <SansSerifBoldText size="lg" style={styles.sectionTitle}>{activityTitle}</SansSerifBoldText>
             </View>
-          </AnimatedView>
+            <ItemGroup>
+              {activityFeed.map((item) => (
+                <Item
+                  key={item.id}
+                  onPress={onActivityPress ? () => onActivityPress(item) : undefined}
+                >
+                  <ItemMedia size={32} icon={item.icon} iconSize={16} iconColor="foreground" />
+                  <ItemContent>
+                    <ItemTitle>{item.title}</ItemTitle>
+                    {item.description && <ItemDescription>{item.description}</ItemDescription>}
+                  </ItemContent>
+                  <ItemActions>
+                    <ItemDescription>{item.timestamp}</ItemDescription>
+                  </ItemActions>
+                </Item>
+              ))}
+            </ItemGroup>
+          </View>
         ) : null}
     </Screen>
   );

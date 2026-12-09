@@ -13,11 +13,10 @@ Marketing hero section: eyebrow, headline, copy, and paired CTAs, centered.
 import { HeroBlock } from "@/client/blocks/hero/Block";
 
 <HeroBlock
-  eyebrow="Launch week"
-  title="Ship your next screen in an afternoon"
-  description="Eyebrow, headline, supporting copy, and paired actions."
+  title="A starting point for your app"
+  description="Sign-in, billing and media uploads are wired up."
   primaryAction={{ label: "Get started", onPress: () => {} }}
-  secondaryAction={{ label: "See the docs", onPress: () => {} }}
+  secondaryAction={{ label: "Read the docs", onPress: () => {} }}
 />
 ```
 

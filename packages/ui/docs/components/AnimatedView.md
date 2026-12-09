@@ -6,7 +6,7 @@ instead-of: "Hand-rolled one-off Animated wrappers"
 
 # AnimatedView
 
-Keep simple reveal effects in this wrapper.
+Keep simple reveal effects in this wrapper. A screen is static by default: use `AnimatedView` for the one moment per screen that earns an entrance (a result arriving, a first-run reveal), never per row or per section, and never to stagger a list. `delay` orders the pieces of one reveal.
 
 `AnimatedView` runs an entrance with core `Animated` through
 `useStaggeredEntrance` (from `hooks`): `type` is `fade` (default),

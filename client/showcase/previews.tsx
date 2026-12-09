@@ -677,7 +677,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
           <SansSerifText>Can I cancel anytime?</SansSerifText>
         </AccordionTrigger>
         <AccordionContent>
-          <SansSerifText>Yes — from settings.</SansSerifText>
+          <SansSerifText>Yes, from settings.</SansSerifText>
         </AccordionContent>
       </AccordionItem>
     </Accordion>

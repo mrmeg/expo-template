@@ -28,4 +28,16 @@ describe("AnimatedView", () => {
 
     expect(StyleSheet.flatten(screen.getByTestId("layer").props.style)).not.toHaveProperty("pointerEvents");
   });
+
+  it("fades by default, with no slide", async () => {
+    await render(
+      <AnimatedView testID="layer">
+        <Text>content</Text>
+      </AnimatedView>,
+    );
+
+    const style = StyleSheet.flatten(screen.getByTestId("layer").props.style);
+    expect(style).toHaveProperty("opacity");
+    expect(style).not.toHaveProperty("transform");
+  });
 });

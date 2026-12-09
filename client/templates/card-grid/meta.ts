@@ -3,7 +3,7 @@ import type { ScreenTemplateEntry } from "../types";
 export const meta: ScreenTemplateEntry = {
   id: "card-grid",
   route: "/(main)/(demos)/screen-card-grid",
-  label: "Card Grid",
+  label: "Card grid",
   description: "Filterable card layout",
   icon: "layout-grid",
   order: 60,

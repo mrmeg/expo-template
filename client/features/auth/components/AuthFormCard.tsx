@@ -5,21 +5,14 @@ import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
-import {
-  Card,
-  CardHeader,
-  CardContent,
-  CardFooter,
-  CardTitle,
-  CardDescription,
-} from "@mrmeg/expo-ui/components/Card";
-import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { authFormStyles } from "./authFormStyles";
 
 /**
- * The card shell every auth form renders: optional logo, `Card` +
- * `CardHeader` (title/description), an error banner above the fields, the
- * fields themselves, and an optional footer row.
+ * The shell every auth form renders, laid flat on the screen gutter (no card,
+ * border or tint): optional logo, a title and description, an inline error line
+ * above the fields, the fields themselves, and an optional footer row. The
+ * name is kept for the forms and callers that import it.
  *
  * Also owns the "embedded vs standalone" wrapper. Standalone (a form owning the
  * screen) gets a `DismissKeyboard` boundary + centering `ScrollView`; `embedded`
@@ -35,13 +28,13 @@ import { authFormStyles } from "./authFormStyles";
  * this folder may import it, and only statically. See ./index.ts.
  */
 export interface AuthFormCardProps {
-  /** Card heading. Forms resolve their own i18n fallback before passing it. */
+  /** Form heading. Forms resolve their own i18n fallback before passing it. */
   title: React.ReactNode;
   /** Sub-heading under the title. Omitted entirely when nullish. */
   description?: React.ReactNode;
-  /** Error banner text rendered above `children`. Blank/undefined hides it. */
+  /** Error line rendered above `children`, in the destructive color. Blank/undefined hides it. */
   error?: string;
-  /** Logo element rendered centered above the card. */
+  /** Logo element rendered centered above the form. */
   logo?: React.ReactNode;
   /** Set to true when the form is embedded in a parent scroll view. */
   embedded?: boolean;
@@ -65,32 +58,34 @@ export function AuthFormCard({
   const handleScroll = useScreenScrollHandler();
   const styles = authFormStyles(theme);
 
-  const card = (
+  const form = (
     <View style={styles.formWrapper}>
       {logo && <View style={styles.logoContainer}>{logo}</View>}
-      <Card style={styles.card}>
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-          {!!description && <CardDescription>{description}</CardDescription>}
-        </CardHeader>
+      <View style={styles.header}>
+        <StyledText semantic="heading" accessibilityRole="header" style={styles.title}>
+          {title}
+        </StyledText>
+        {!!description && (
+          <SansSerifText size="base" style={styles.description}>{description}</SansSerifText>
+        )}
+      </View>
 
-        <CardContent style={styles.content}>
-          {!!error && (
-            <View style={styles.errorContainer}>
-              <SansSerifText size="base" style={styles.errorText}>{error}</SansSerifText>
-            </View>
-          )}
+      <View style={styles.content}>
+        {!!error && (
+          <SansSerifText size="base" accessibilityRole="alert" style={styles.errorText}>
+            {error}
+          </SansSerifText>
+        )}
 
-          {children}
-        </CardContent>
+        {children}
+      </View>
 
-        {!!footer && <CardFooter style={styles.footer}>{footer}</CardFooter>}
-      </Card>
+      {!!footer && <View style={styles.footer}>{footer}</View>}
     </View>
   );
 
   if (embedded) {
-    return <View style={styles.embeddedContainer}>{card}</View>;
+    return <View style={styles.embeddedContainer}>{form}</View>;
   }
 
   return (
@@ -108,7 +103,7 @@ export function AuthFormCard({
         onScrollBeginDrag={Platform.OS === "android" ? dismissKeyboard : undefined}
         showsVerticalScrollIndicator={false}
       >
-        {card}
+        {form}
       </ScrollView>
     </DismissKeyboard>
   );

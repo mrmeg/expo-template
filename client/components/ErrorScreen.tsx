@@ -77,7 +77,7 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
             fullWidth
           >
             <SansSerifBoldText style={styles.buttonText}>
-              Try Again
+              Try again
             </SansSerifBoldText>
           </Button>
 
@@ -89,7 +89,7 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
               style={styles.detailsToggle}
             >
               <SansSerifText size="base" style={styles.detailsToggleText}>
-                {showDetails ? "Hide Details" : "Show Details"}
+                {showDetails ? "Hide details" : "Show details"}
               </SansSerifText>
             </Button>
           )}
@@ -109,7 +109,7 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
               {error.stack && (
                 <>
                   <SansSerifBoldText size="sm" style={[styles.errorLabel, styles.stackLabel]}>
-                    Stack Trace:
+                    Stack trace:
                   </SansSerifBoldText>
                   <MonoText size="xs" style={styles.errorText}>
                     {error.stack}
@@ -120,7 +120,7 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
               {errorInfo?.componentStack && (
                 <>
                   <SansSerifBoldText size="sm" style={[styles.errorLabel, styles.stackLabel]}>
-                    Component Stack:
+                    Component stack:
                   </SansSerifBoldText>
                   <MonoText size="xs" style={styles.errorText}>
                     {errorInfo.componentStack}

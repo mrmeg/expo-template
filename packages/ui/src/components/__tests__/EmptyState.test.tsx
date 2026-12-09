@@ -11,6 +11,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 
 import { EmptyState } from "../EmptyState";
+import { spacing } from "../../constants/spacing";
 
 describe("EmptyState", () => {
   it("renders the title", async () => {
@@ -88,6 +89,26 @@ describe("EmptyState", () => {
     expect(wrapperStyle).toMatchObject({
       width: 56,
       height: 56,
+    });
+  });
+
+  it("draws a bare glyph by default, with no muted tile behind the icon", async () => {
+    await render(<EmptyState title="No inbox" icon="info" />);
+    const icon = screen.getByTestId("icon-info", { includeHiddenElements: true });
+    const wrapperStyle = StyleSheet.flatten(icon.parent?.props.style) as Record<string, unknown>;
+    expect(wrapperStyle.backgroundColor).toBeUndefined();
+    expect(wrapperStyle.borderRadius).toBeUndefined();
+  });
+
+  it("fills the icon slot with the muted rounded square when tile is set", async () => {
+    await render(<EmptyState title="No inbox" icon="info" tile />);
+    const icon = screen.getByTestId("icon-info", { includeHiddenElements: true });
+    const wrapperStyle = StyleSheet.flatten(icon.parent?.props.style) as Record<string, unknown>;
+    expect(wrapperStyle).toMatchObject({
+      width: 56,
+      height: 56,
+      backgroundColor: "#F5F5F5",
+      borderRadius: spacing.radiusMd,
     });
   });
 });

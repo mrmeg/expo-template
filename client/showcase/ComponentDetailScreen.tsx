@@ -17,11 +17,10 @@
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { STAGGER_DELAY, useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
@@ -104,7 +103,7 @@ export default function ComponentDetailScreen() {
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
-        <AnimatedView type="fadeSlideUp" delay={0}>
+        <View>
           <SansSerifBoldText size="xl" style={styles.title}>{entry.id}</SansSerifBoldText>
           <SansSerifText size="sm" style={styles.sub}>
             {categoryLabel} · iOS / Android / web
@@ -112,14 +111,12 @@ export default function ComponentDetailScreen() {
           {detail?.summary && (
             <SansSerifText size="base" style={styles.summary}>{detail.summary}</SansSerifText>
           )}
-        </AnimatedView>
+        </View>
 
         {/* Seeded components show a labelled variant row; everything else shows
             the gallery preview, which is the same live instance one size up. */}
         {detail ? (
-          <AnimatedView
-            type="fadeSlideUp"
-            delay={STAGGER_DELAY}
+          <View
             style={styles.section}
           >
             <SansSerifText semantic="eyebrow" style={styles.sectionLabel}>Variants</SansSerifText>
@@ -133,23 +130,19 @@ export default function ComponentDetailScreen() {
                 </View>
               ))}
             </View>
-          </AnimatedView>
+          </View>
         ) : preview ? (
-          <AnimatedView
-            type="fadeSlideUp"
-            delay={STAGGER_DELAY}
+          <View
             style={styles.section}
           >
             <SansSerifText semantic="eyebrow" style={styles.sectionLabel}>Preview</SansSerifText>
             <View style={styles.previewStage} testID="component-detail-preview">
               {preview}
             </View>
-          </AnimatedView>
+          </View>
         ) : null}
 
-        <AnimatedView
-          type="fadeSlideUp"
-          delay={STAGGER_DELAY * 2}
+        <View
           style={styles.section}
         >
           <CodeSnippet
@@ -157,12 +150,10 @@ export default function ComponentDetailScreen() {
             code={importSnippet(entry.id, entry.importPath)}
             testID="component-detail-import"
           />
-        </AnimatedView>
+        </View>
 
         {detail && (
-          <AnimatedView
-            type="fadeSlideUp"
-            delay={STAGGER_DELAY * 3}
+          <View
             style={styles.section}
           >
             <CodeSnippet
@@ -170,7 +161,7 @@ export default function ComponentDetailScreen() {
               code={detail.usage}
               testID="component-detail-usage"
             />
-          </AnimatedView>
+          </View>
         )}
       </Screen>
     </>

@@ -5,9 +5,7 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
@@ -32,7 +30,7 @@ export interface PricingFeature {
 /**
  * The action a plan's CTA represents. Billing-aware callers derive this
  * from the user's live subscription state; purely decorative callers can
- * omit it and fall back to the highlight-based default ("Get Started" /
+ * omit it and fall back to the highlight-based default ("Get started" /
  * "Select").
  */
 export type PricingPlanActionState =
@@ -109,11 +107,9 @@ export function PricingScreen({
       testID={testID}
     >
         {/* Header */}
-        <AnimatedView type="fadeSlideUp" delay={0}>
-          <View style={styles.header}>
-            <SectionHeader align="center" title={title} description={subtitle} />
-          </View>
-        </AnimatedView>
+        <View style={styles.header}>
+          <SectionHeader align="center" title={title} description={subtitle} />
+        </View>
 
         {/* Period Toggle */}
         {periodToggle && (
@@ -142,12 +138,7 @@ export function PricingScreen({
             needs no box of its own. */}
         <View style={styles.plansContainer}>
           {plans.map((plan, index) => (
-            <AnimatedView
-              key={plan.name}
-              type="fadeSlideUp"
-              delay={STAGGER_DELAY * (3 + index)}
-              style={styles.planSection}
-            >
+            <View key={plan.name} style={styles.planSection}>
               {index > 0 && <Separator margin={0} />}
               <View>
                 {/* Plan header */}
@@ -214,7 +205,7 @@ export function PricingScreen({
                     (plan.isCurrent
                       ? "Current plan"
                       : plan.highlighted
-                        ? "Get Started"
+                        ? "Get started"
                         : "Select")
                   }
                 />
@@ -224,7 +215,7 @@ export function PricingScreen({
                   </SansSerifText>
                 )}
               </View>
-            </AnimatedView>
+            </View>
           ))}
         </View>
 

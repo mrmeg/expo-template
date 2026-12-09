@@ -53,5 +53,9 @@ Do not add app-local Appearance or matchMedia listeners for theme sync. On web
 theme colors are CSS variables: use withAlpha(color, alpha), never hex-suffix
 concatenation.
 
+Neutral defaults are a placeholder: set a brand accent (setColors) and a
+deliberate radius (setShape). Sentence-case copy, no em dashes, no hype words.
+Static by default; one earned animation per screen, not per row.
+
 i18n is optional. Plain children and text props work without app i18n. Use
 configureExpoUiI18n() only to translate package tx props.

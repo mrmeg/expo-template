@@ -17,7 +17,7 @@ export interface HeroBlockAction {
 }
 
 export interface HeroBlockProps {
-  /** Small uppercase label rendered above the headline. */
+  /** Optional label rendered above the headline. */
   eyebrow?: string;
   /** Headline, rendered at title size. */
   title?: string;
@@ -38,8 +38,8 @@ export interface HeroBlockProps {
 /**
  * HeroBlock
  *
- * Marketing hero *section*: eyebrow -> headline -> width-constrained copy ->
- * paired CTAs, centered. Extracted from the hero template's `centered`
+ * Marketing hero *section*: optional eyebrow -> headline -> width-constrained
+ * copy -> paired CTAs, centered. Extracted from the hero template's `centered`
  * variant, minus the screen-level concerns (no `flex: 1`, no safe-area
  * insets) — a block is one section of a screen, so it sizes to its content
  * and lets the host screen own the scroll container and edge insets.
@@ -49,20 +49,19 @@ export interface HeroBlockProps {
  * @example
  * ```tsx
  * <HeroBlock
- *   eyebrow="Launch week"
- *   title="Ship your next screen in an afternoon"
- *   description="Eyebrow, headline, supporting copy, and paired actions."
+ *   title="A starting point for your app"
+ *   description="Sign-in, billing and media uploads are wired up."
  *   primaryAction={{ label: "Get started", onPress: () => router.push("/signup") }}
- *   secondaryAction={{ label: "See the docs", onPress: () => openDocs() }}
+ *   secondaryAction={{ label: "Read the docs", onPress: () => openDocs() }}
  * />
  * ```
  */
 export function HeroBlock({
-  eyebrow = "Launch week",
-  title = "Ship your next screen in an afternoon",
-  description = "Eyebrow, headline, supporting copy, and paired actions — the marketing hero, reduced to a section you can drop into any screen.",
+  eyebrow,
+  title = "A starting point for your app",
+  description = "A headline, supporting copy and up to two actions. Replace this text with your own.",
   primaryAction = { label: "Get started" },
-  secondaryAction = { label: "See the docs" },
+  secondaryAction = { label: "Read the docs" },
   style: styleOverride,
 }: HeroBlockProps) {
   const { theme } = useTheme();

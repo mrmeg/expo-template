@@ -54,20 +54,20 @@ export const COMPONENT_CATEGORY_LABELS: Record<ComponentCategory, string> = {
 
 /** Compact labels for the two-up card meta row, where width is tight. */
 export const COMPONENT_CATEGORY_SHORT_LABELS: Record<ComponentCategory, string> = {
-  form: "form",
-  feedback: "fdbk",
-  navigation: "nav",
-  overlay: "overlay",
-  layout: "layout",
-  media: "media",
-  typography: "type",
+  form: "Form",
+  feedback: "Feedback",
+  navigation: "Nav",
+  overlay: "Overlay",
+  layout: "Layout",
+  media: "Media",
+  typography: "Type",
 };
 
 export const COMPONENT_CATEGORY_DESCRIPTIONS: Record<ComponentCategory, string> = {
   form: "Inputs, choices, and actions. All controlled, all keyboard-aware.",
   feedback: "Status, progress, and loading states.",
   navigation: "Disclosure and view switching.",
-  overlay: "Sheets, dialogs, and floating surfaces — native-feeling on every platform.",
+  overlay: "Sheets, dialogs, and floating surfaces that feel native on every platform.",
   layout: "Structure for lists, cards, and metrics.",
   media: "Images, video and audio that size and behave the same on iOS, Android and web, with loading and error states, and a full-screen viewer to swipe and zoom through them. Each needs an optional peer, so import by subpath.",
   typography: "Text and iconography, themed and font-overridable per host app.",
@@ -280,21 +280,21 @@ export interface ShowcaseTool {
 export const LOOK_TOOLS: ShowcaseTool[] = [
   {
     id: "themed-showcase",
-    label: "Themed Showcase",
+    label: "Themed showcase",
     description: "Brand palettes and shape presets on live components",
     icon: "droplet",
     route: SHOWCASE_ROUTES.themedShowcase,
   },
   {
     id: "surface-lab",
-    label: "Surface Lab",
+    label: "Surface lab",
     description: "Surface tiers, alternate ramps and shadow treatments",
     icon: "layers",
     route: SHOWCASE_ROUTES.surfaceLab,
   },
   {
     id: "material-lab",
-    label: "Material Lab",
+    label: "Material lab",
     description: "Blurred chrome over moving content and an ambient glow, per platform",
     icon: "sparkles",
     route: SHOWCASE_ROUTES.materialLab,

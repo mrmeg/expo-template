@@ -85,8 +85,8 @@ describe("LooksScreen (index)", () => {
     await render(<LooksScreen />);
 
     const tools = within(screen.getByTestId("looks-tools"));
-    expect(tools.getByText("Themed Showcase")).toBeTruthy();
-    expect(tools.getByText("Surface Lab")).toBeTruthy();
+    expect(tools.getByText("Themed showcase")).toBeTruthy();
+    expect(tools.getByText("Surface lab")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("looks-tool-surface-lab"));
     expect(mockPush).toHaveBeenCalledWith("/(main)/(demos)/looks/surface-lab");
@@ -117,7 +117,7 @@ describe("LookDetailScreen", () => {
     await view.unmount();
     expect(store().colorOverrides).toEqual({});
     expect(store().shapeOverrides).toEqual({});
-    expect(store().treatmentOverrides).toEqual({ chrome: "glass" });
+    expect(store().treatmentOverrides).toEqual({});
   });
 
   it("shows Refined's reference values although it applies no overrides", async () => {

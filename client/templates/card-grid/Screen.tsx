@@ -9,10 +9,8 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -201,23 +199,15 @@ export function CardGridScreen<T>({
 
   const renderItem = useCallback(
     ({ item, index }: { item: T; index: number }) => {
-      const delay = Math.min(index, 10) * STAGGER_DELAY;
-
       if (onCardPress) {
         return (
           <Pressable onPress={() => onCardPress(item)} style={columnFlexStyle}>
-            <AnimatedView type="fadeSlideUp" delay={delay} style={fullFlexStyle}>
-              {renderCard(item, index)}
-            </AnimatedView>
+            <View style={fullFlexStyle}>{renderCard(item, index)}</View>
           </Pressable>
         );
       }
 
-      return (
-        <AnimatedView type="fadeSlideUp" delay={delay} style={columnFlexStyle}>
-          {renderCard(item, index)}
-        </AnimatedView>
-      );
+      return <View style={columnFlexStyle}>{renderCard(item, index)}</View>;
     },
     [onCardPress, renderCard, columnFlexStyle, fullFlexStyle]
   );

@@ -88,11 +88,32 @@ describe("useStaggeredEntrance", () => {
     expect(result.current).toHaveProperty("transform");
   });
 
-  it("uses default type fadeSlideUp when no options given", async () => {
+  it("defaults to a plain fade: opacity only, no slide or scale", async () => {
     const { result } = await renderHook(() => useStaggeredEntrance());
 
     expect(result.current).toHaveProperty("opacity");
-    expect(result.current).toHaveProperty("transform");
+    expect(result.current).not.toHaveProperty("transform");
+  });
+
+  it("starts the default entrance invisible and fades it in without a translate", async () => {
+    const timing = jest.spyOn(Animated, "timing");
+    const firstRender: number[] = [];
+
+    const { result } = await renderHook(() => {
+      const style = useStaggeredEntrance();
+      if (firstRender.length === 0) firstRender.push(read(style.opacity));
+      return style;
+    });
+
+    expect(firstRender).toEqual([0]);
+    expect(timing).toHaveBeenCalledTimes(1);
+    expect(timing).toHaveBeenCalledWith(result.current.opacity, expect.objectContaining({ toValue: 1 }));
+  });
+
+  it("still slides when fadeSlideUp is asked for", async () => {
+    const { result } = await renderHook(() => useStaggeredEntrance({ type: "fadeSlideUp" }));
+
+    expect(readTranslateY(result.current)).toBe(8);
   });
 });
 

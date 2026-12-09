@@ -9,7 +9,7 @@ type TextPassthroughProps = Omit<TextProps, "style" | "children"> & {
 };
 
 export interface SectionHeaderProps {
-  /** Small label above the title; sentence case by default, uppercase under the `eyebrow` treatment. */
+  /** Optional small label above the title; sentence case by default, uppercase under the `eyebrow` treatment. Omit it unless it adds information. */
   eyebrow?: string;
   /** Section title. */
   title: string;
@@ -30,18 +30,16 @@ export interface SectionHeaderProps {
 /**
  * SectionHeader
  *
- * Composed eyebrow -> title -> description block used to introduce a page
- * section. Supports a leading (default) or centered alignment; centered
- * descriptions are width-constrained so long copy doesn't stretch edge to
- * edge.
+ * Composed title -> description block (with an optional eyebrow above) that
+ * introduces a section of an app screen. Leading-aligned by default; `center`
+ * is for the rare single-message screen, and centered descriptions are
+ * width-constrained so long copy doesn't stretch edge to edge.
  *
  * @example
  * ```tsx
  * <SectionHeader
- *   eyebrow="Pricing"
- *   title="Simple, transparent plans"
- *   description="Pick the plan that fits your team. Upgrade or cancel anytime."
- *   align="center"
+ *   title="Recent orders"
+ *   description="Orders from the last 30 days."
  * />
  * ```
  */
