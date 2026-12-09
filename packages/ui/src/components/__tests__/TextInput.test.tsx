@@ -7,7 +7,9 @@ import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { TextInput } from "../TextInput";
 import { Icon } from "../Icon";
+import { StyledText } from "../StyledText";
 import { spacing } from "../../constants/spacing";
+import { useThemeStore } from "../../state/themeStore";
 
 // Mock useTheme hook
 jest.mock("../../hooks/useTheme", () => ({
@@ -20,6 +22,8 @@ jest.mock("../../hooks/useTheme", () => ({
         cardForeground: "#0F172A",
         popover: "#FFFFFF",
         popoverForeground: "#0F172A",
+        text: "#0F172A",
+        textDim: "#64748B",
         primary: "#14B8A6",
         primaryForeground: "#FFFFFF",
         secondary: "#6366F1",
@@ -869,6 +873,135 @@ describe("TextInput", () => {
 
       await fireEvent(screen.getByPlaceholderText("Focus styled"), "blur");
       expect(StyleSheet.flatten(screen.getByPlaceholderText("Focus styled").parent!.parent!.props.style).borderColor).toBe("#111111");
+    });
+  });
+
+  describe("iOS PostScript font names (setFonts / bundled presets)", () => {
+    afterEach(async () => {
+      await act(async () => {
+        useThemeStore.getState().setFonts({});
+        useThemeStore.getState().setSansPreset("allo");
+      });
+    });
+
+    it("resolves bundled Allo presets to PostScript names on iOS TextInput while StyledText keeps expo-font keys", async () => {
+      for (const [preset, expectedInput, expectedText] of [
+        ["allo", "AlloSharp-Regular", "AlloSharp_400Regular"],
+        ["allo-friendly", "AlloFriendly-Regular", "AlloFriendly_400Regular"],
+        ["allo-round", "AlloRound-Regular", "AlloRound_400Regular"],
+      ] as const) {
+        await act(async () => {
+          useThemeStore.getState().setSansPreset(preset);
+        });
+        const { unmount } = await render(
+          <>
+            <StyledText>Surrounding copy</StyledText>
+            <TextInput placeholder="Field" />
+          </>
+        );
+        const [, textStyle] = screen.getByPlaceholderText("Field").props.style;
+        expect(textStyle.fontFamily).toBe(expectedInput);
+        expect(StyleSheet.flatten(screen.getByText("Surrounding copy").props.style).fontFamily).toBe(expectedText);
+        await unmount();
+      }
+    });
+
+    it("uses an app postScript override on iOS TextInput while StyledText keeps the expo-font key", async () => {
+      await act(async () => {
+        useThemeStore.getState().setFonts({
+          families: {
+            sansSerif: {
+              regular: "RunsaSans_400Regular",
+              postScript: { regular: "RunsaSans-Regular" },
+            },
+          },
+        });
+      });
+
+      await render(
+        <>
+          <StyledText>Brand copy</StyledText>
+          <TextInput placeholder="Email" />
+        </>
+      );
+
+      const [, textStyle] = screen.getByPlaceholderText("Email").props.style;
+      expect(textStyle.fontFamily).toBe("RunsaSans-Regular");
+      expect(StyleSheet.flatten(screen.getByText("Brand copy").props.style).fontFamily).toBe("RunsaSans_400Regular");
+    });
+
+    it("keeps the app's family name unchanged when setFonts has no postScript override and keeps non-bundled presets unchanged", async () => {
+      await act(async () => {
+        useThemeStore.getState().setFonts({
+          families: { sansSerif: { regular: "RunsaSans_400Regular" } },
+        });
+      });
+      const { rerender } = await render(<TextInput placeholder="Custom" />);
+      expect(screen.getByPlaceholderText("Custom").props.style[1].fontFamily).toBe("RunsaSans_400Regular");
+
+      await act(async () => {
+        useThemeStore.getState().setFonts({});
+        useThemeStore.getState().setSansPreset("inter");
+      });
+      await rerender(<TextInput placeholder="Custom" />);
+      expect(screen.getByPlaceholderText("Custom").props.style[1].fontFamily).toBe("Inter_400Regular");
+    });
+
+    it("uses an explicit style.fontFamily as given and still omits System", async () => {
+      await act(async () => {
+        useThemeStore.getState().setFonts({
+          families: {
+            sansSerif: {
+              regular: "RunsaSans_400Regular",
+              postScript: { regular: "RunsaSans-Regular" },
+            },
+          },
+        });
+      });
+      const { rerender } = await render(
+        <TextInput placeholder="Explicit" style={{ fontFamily: "CustomMono-Regular" }} />
+      );
+      expect(screen.getByPlaceholderText("Explicit").props.style[1].fontFamily).toBe("CustomMono-Regular");
+
+      await rerender(<TextInput placeholder="Explicit" style={{ fontFamily: "System" }} />);
+      expect(screen.getByPlaceholderText("Explicit").props.style[1].fontFamily).toBeUndefined();
+    });
+  });
+
+  describe("Variants on native (underlined / filled bottom border)", () => {
+    it("draws a 2 pt bottom border on variant='underlined' with square corners and honours error color", async () => {
+      const { rerender } = await render(<TextInput variant="underlined" placeholder="Underlined" />);
+      let surface = StyleSheet.flatten(screen.getByPlaceholderText("Underlined").parent!.parent!.props.style);
+      expect(surface).toMatchObject({
+        borderRadius: 0,
+        borderWidth: 0,
+        borderBottomWidth: 2,
+        borderColor: "#E2E8F0",
+      });
+
+      await rerender(<TextInput variant="underlined" placeholder="Underlined" error />);
+      surface = StyleSheet.flatten(screen.getByPlaceholderText("Underlined").parent!.parent!.props.style);
+      expect(surface).toMatchObject({
+        borderWidth: 0,
+        borderBottomWidth: 2,
+        borderColor: "#EF4444",
+      });
+    });
+
+    it("draws a 2 pt bottom border on variant='filled' and keeps 1 pt full border on variant='outline'", async () => {
+      const { rerender } = await render(<TextInput variant="filled" placeholder="Field" />);
+      let surface = StyleSheet.flatten(screen.getByPlaceholderText("Field").parent!.parent!.props.style);
+      expect(surface).toMatchObject({
+        backgroundColor: "#F8FAFC",
+        borderWidth: 0,
+        borderBottomWidth: 2,
+        borderColor: "#E2E8F0",
+      });
+
+      await rerender(<TextInput variant="outline" placeholder="Field" />);
+      surface = StyleSheet.flatten(screen.getByPlaceholderText("Field").parent!.parent!.props.style);
+      expect(surface.borderWidth).toBe(1);
+      expect(surface.borderBottomWidth).toBeUndefined();
     });
   });
 });

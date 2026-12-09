@@ -71,4 +71,15 @@ describe("IconButton (web)", () => {
 
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  it("minTouchTarget reserves a 44×44 root on web without stacking WebHitTarget", async () => {
+    await render(<IconButton icon="x" size="sm" minTouchTarget accessibilityLabel="Close" />);
+
+    const rootStyle = flat(screen.getByRole("button"));
+    expect(rootStyle.minHeight).toBe(44);
+    expect(rootStyle.minWidth).toBe(44);
+    expect(rootStyle.justifyContent).toBe("center");
+    expect(rootStyle.alignItems).toBe("center");
+    expect(screen.queryByTestId(HIT, { includeHiddenElements: true })).toBeNull();
+  });
 });

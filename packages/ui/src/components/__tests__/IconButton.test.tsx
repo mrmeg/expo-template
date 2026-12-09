@@ -90,6 +90,27 @@ describe("IconButton", () => {
     expect(screen.getByRole("button").props.hitSlop).toBe(0);
   });
 
+  it.each<[ButtonSize, number]>([
+    ["sm", 28],
+    ["md", 32],
+    ["lg", 40],
+  ])("minTouchTarget on size %s reserves a 44×44 root, centres the %d pt drawn square, and omits stacked hitSlop", async (size, drawnSize) => {
+    await render(<IconButton icon="x" size={size} minTouchTarget accessibilityLabel="Close" />);
+
+    const root = screen.getByRole("button");
+    const rootStyle = flat(root);
+    expect(rootStyle.minHeight).toBe(44);
+    expect(rootStyle.minWidth).toBe(44);
+    expect(rootStyle.justifyContent).toBe("center");
+    expect(rootStyle.alignItems).toBe("center");
+    expect(root.props.hitSlop).toBeUndefined();
+
+    // Inner drawn surface keeps its square size.
+    const innerBox = root.queryAll(() => true).find((node) => flat(node).width === drawnSize);
+    expect(innerBox).toBeDefined();
+    expect(flat(innerBox!).minHeight).toBe(drawnSize);
+  });
+
   it("takes its heights from Button", () => {
     expect(buttonHeights).toEqual({ sm: 28, md: 32, lg: 40 });
   });

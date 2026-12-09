@@ -9,13 +9,68 @@ No app code has to change to upgrade from 0.43.0, but phone screens can look
 different, which is why this is a minor version and not a patch: props that
 iOS and Android used to drop now take effect there. After upgrading, look on
 a phone at every `TextInput` that passes `style`, `focusedStyle`,
-`leftElement`, `rightElement` or `clearable` (an app that draws its own
-leading icon beside a `TextInput` and also passes `leftElement` will now show
-two), and at every default-size `SegmentedControl` on iOS, whose selected pill
-is now the system's own and no longer the accent.
+`leftElement`, `rightElement`, `clearable`, or `variant="underlined"` /
+`variant="filled"` (an app that draws its own leading icon beside a `TextInput`
+and also passes `leftElement` will now show two, and underlined/filled native
+fields now draw their 2 pt bottom border matching web), at iPhone `TextInput`s
+in a bundled Allo preset (which now render in Allo rather than falling back to
+the iOS system font), at native `Button` rows (default `hitSlop` is now
+vertical-only so adjacent buttons no longer overlap sideways), and at every
+default-size `SegmentedControl` on iOS, whose selected pill is now the system's
+own and no longer the accent. Every new prop and override field below is off by
+default and changes nothing in an existing app until it is used.
+
+### Added
+
+- **`FontFamilyOverride.postScript` on `setFonts` and `resolvePostScriptFont` (`constants`).**
+  Optional per-weight OpenType PostScript name map (`postScript?: Partial<Record<FontFamilyWeight, string>>`)
+  beside `italic` on each `setFonts` family group, read only by iOS native
+  `TextInput` (SwiftUI `Font.custom` resolves by PostScript name, not an
+  `expo-font` alias). Android, web, `StyledText`, and every other component
+  ignore it, and an explicit `style={{ fontFamily }}` on a field is still used
+  as given. Optional and off by default: custom-font apps see no change until
+  they add `postScript` to their `setFonts` call.
+- **`minTouchTarget` prop on `Button` (and `IconButton`).**
+  Opt-in boolean prop (default `false`) that reserves a real 44 pt
+  (`spacing.touchTarget`) of height on the root `Pressable` — and 44 pt of
+  width on icon-only buttons unless `fullWidth` — centring the drawn 28, 32, or
+  40 pt surface inside with no negative margins so small buttons stay tappable
+  in tight rows under React Native Fabric. Suppresses default native `hitSlop`
+  and the default web `WebHitTarget` extender when enabled so the two do not
+  stack; `asChild` triggers still forward and anchor to the 44 pt root box.
+  Off by default: changes nothing in an existing app until `minTouchTarget` is
+  passed.
 
 ### Fixed
 
+- **iOS `TextInput` renders bundled Allo presets in Allo instead of the system font.**
+  `sansPresetFamilies` now carries the verified OpenType PostScript names
+  (`AlloSharp-*`, `AlloFriendly-*`, `AlloRound-*`) for every font the package
+  bundles, and iOS `NativeTextInput` resolves through `resolvePostScriptFont`
+  so iPhone fields match surrounding Allo text automatically while Android,
+  web, and `StyledText` keep their existing font names. Apps with their own
+  fonts can add `postScript` to `setFonts` to fix every iOS field in one place;
+  without it, nothing changes for custom-font apps.
+- **`TextInput` `variant="underlined"` and `variant="filled"` draw their 2 pt bottom border on iOS and Android.**
+  `NativeTextInput` previously set `borderWidth: variant === "outline" ? 1 : 0`
+  without `borderBottomWidth`, leaving `underlined` and `filled` fields
+  borderless on phones while web drew `borderBottomWidth: 2`. Native now sets
+  `borderBottomWidth: 2` on both variants (using `borderColor`, with error
+  `destructive` colour still winning), matching web. No app code has to change.
+- **Native `Button` default `hitSlop` extends vertically only.**
+  `Button` previously passed `verticalSlopFor(height)` as a single number to
+  the native `Pressable`, expanding the hit zone sideways by 2–8 pt and causing
+  adjacent buttons in an 8 pt gap row to overlap (whereas web already extended
+  vertically only). Native `Button` now passes `{ top: slop, bottom: slop,
+  left: 0, right: 0 }`; `IconButton` keeps its four-sided slop when
+  `minTouchTarget` is off, and caller `hitSlop` props still win. No app code
+  has to change.
+- **`Checkbox` pins its inner surface with `stateSurfaceProps()` on Android.**
+  `Checkbox` toggled `opacity` between `1` and `0.5` on its plain rounded box
+  `View` when `disabled` changed without `collapsable={false}` on Android,
+  risking the Android Fabric view re-parenting crash. It now spreads
+  `stateSurfaceProps()` on that `View`, matching `Button`, `TextInput`,
+  `InputOTP`, `Slider`, and `Switch`. No app code has to change.
 - **`TextInput` renders `leftElement`, `rightElement`, and `clearable` on iOS and Android.**
   Native `TextInput` previously destructured and discarded all three slot props,
   so fields with a leading icon, trailing element, or clear button drew without

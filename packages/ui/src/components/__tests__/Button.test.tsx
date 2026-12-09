@@ -12,10 +12,11 @@ import React from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
-import { Button, type ButtonAccessoryProps } from "../Button";
+import { Button, buttonHeights, type ButtonAccessoryProps, type ButtonSize } from "../Button";
 import { Icon, type IconComponent } from "../Icon";
 import { StyledText } from "../StyledText";
 import { useThemeStore } from "../../state/themeStore";
+import * as Slot from "@rn-primitives/slot";
 
 const mockScalePressIn = jest.fn();
 const mockScalePressOut = jest.fn();
@@ -707,12 +708,118 @@ describe("Button", () => {
   });
 
   describe("Hit target (native)", () => {
-    it("keeps the computed hitSlop on the Pressable and renders no web hit extender", async () => {
-      await render(<Button text="Go" />);
+    it.each<[ButtonSize, number]>([
+      ["sm", 8],
+      ["md", 6],
+      ["lg", 2],
+    ])("size %s applies vertical-only hitSlop so neighbours in a row do not overlap sideways", async (size, slop) => {
+      await render(<Button size={size} text="Go" />);
 
-      // md draws 32pt; native reaches spacing.touchTarget (44) through hitSlop.
-      expect(screen.getByRole("button").props.hitSlop).toBe(6);
+      expect(screen.getByRole("button").props.hitSlop).toEqual({ top: slop, bottom: slop, left: 0, right: 0 });
       expect(screen.queryByTestId("button-hit-target", { includeHiddenElements: true })).toBeNull();
+    });
+
+    it("lets a caller hitSlop override the vertical-only default", async () => {
+      await render(<Button hitSlop={10} text="Go" />);
+
+      expect(screen.getByRole("button").props.hitSlop).toBe(10);
+    });
+  });
+
+  describe("minTouchTarget", () => {
+    it("is off by default and leaves the root Pressable style and tree unchanged", async () => {
+      await render(<Button size="sm" text="Compact" />);
+
+      const root = screen.getByRole("button");
+      const rootStyle = StyleSheet.flatten(root.props.style) as Record<string, unknown>;
+      expect(rootStyle).toEqual({ alignSelf: "flex-start" });
+      expect(rootStyle.minHeight).toBeUndefined();
+      expect(rootStyle.minWidth).toBeUndefined();
+      expect(rootStyle.marginVertical).toBeUndefined();
+      expect(rootStyle.marginTop).toBeUndefined();
+      expect(rootStyle.marginBottom).toBeUndefined();
+      expect(root.props.hitSlop).toEqual({ top: 8, bottom: 8, left: 0, right: 0 });
+    });
+
+    it.each<[ButtonSize, number]>([
+      ["sm", buttonHeights.sm],
+      ["md", buttonHeights.md],
+      ["lg", buttonHeights.lg],
+    ])("size %s reserves 44 pt of root height with no negative margins while the drawn surface keeps %d pt", async (size, drawnHeight) => {
+      await render(<Button size={size} minTouchTarget text="Save" />);
+
+      const root = screen.getByRole("button");
+      const rootStyle = StyleSheet.flatten(root.props.style) as Record<string, unknown>;
+      expect(rootStyle.minHeight).toBe(44);
+      expect(rootStyle.justifyContent).toBe("center");
+      expect(rootStyle.minWidth).toBeUndefined();
+      expect(rootStyle.margin).toBeUndefined();
+      expect(rootStyle.marginVertical).toBeUndefined();
+      expect(rootStyle.marginTop).toBeUndefined();
+      expect(rootStyle.marginBottom).toBeUndefined();
+      // Default hitSlop is suppressed so it does not stack on top of the 44 pt root.
+      expect(root.props.hitSlop).toBeUndefined();
+
+      const surface = findFlattenedStyleByBackground(getAllHostNodes(), "#18181B");
+      expect(surface?.minHeight).toBe(drawnHeight);
+    });
+
+    it("reserves 44 pt of width as well as height for an icon-only Button and centres the drawn surface", async () => {
+      await render(
+        <Button size="sm" minTouchTarget accessibilityLabel="Like">
+          <Button.Icon name="check" />
+        </Button>
+      );
+
+      const rootStyle = StyleSheet.flatten(screen.getByRole("button").props.style) as Record<string, unknown>;
+      expect(rootStyle.minHeight).toBe(44);
+      expect(rootStyle.minWidth).toBe(44);
+      expect(rootStyle.justifyContent).toBe("center");
+      expect(rootStyle.alignItems).toBe("center");
+
+      const surface = findFlattenedStyleByBackground(getAllHostNodes(), "#18181B");
+      expect(surface?.minHeight).toBe(28);
+    });
+
+    it("works with fullWidth without shrinking width or centering horizontally", async () => {
+      await render(<Button size="sm" minTouchTarget fullWidth text="Continue" />);
+
+      const rootStyle = StyleSheet.flatten(screen.getByRole("button").props.style) as Record<string, unknown>;
+      expect(rootStyle.alignSelf).toBe("stretch");
+      expect(rootStyle.minHeight).toBe(44);
+      expect(rootStyle.justifyContent).toBe("center");
+      expect(rootStyle.alignItems).toBeUndefined();
+
+      const surface = findFlattenedStyleByBackground(getAllHostNodes(), "#18181B");
+      expect(surface?.width).toBe("100%");
+      expect(surface?.minHeight).toBe(28);
+    });
+
+    it("still forwards press, ref, and accessibility props through an asChild Slot trigger", async () => {
+      const triggerPress = jest.fn();
+      const buttonPress = jest.fn();
+      const triggerRef = React.createRef<unknown>();
+
+      await render(
+        <Slot.Pressable
+          ref={triggerRef as never}
+          onPress={triggerPress}
+          accessibilityState={{ expanded: true }}
+          accessibilityLabel="Open menu"
+        >
+          <Button size="sm" minTouchTarget text="Menu" onPress={buttonPress} />
+        </Slot.Pressable>
+      );
+
+      const root = screen.getByRole("button", { name: "Open menu" });
+      const rootStyle = StyleSheet.flatten(root.props.style) as Record<string, unknown>;
+      expect(rootStyle.minHeight).toBe(44);
+      expect(root.props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }));
+      expect(triggerRef.current).toBeTruthy();
+
+      await fireEvent.press(root);
+      expect(buttonPress).toHaveBeenCalledTimes(1);
+      expect(triggerPress).toHaveBeenCalledTimes(1);
     });
   });
 });

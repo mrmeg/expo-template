@@ -119,4 +119,42 @@ describe("Button pointer target (web)", () => {
     expect(box!.queryAll((node) => node.props.testID === HIT).length).toBeGreaterThan(0);
     expect(flat(box!).position).toBe("relative");
   });
+
+  it.each<[ButtonSize, number]>([
+    ["sm", 28],
+    ["md", 32],
+    ["lg", 40],
+  ])("minTouchTarget on size %s reserves 44px on the root, keeps the %dpx drawn box, and omits WebHitTarget so they do not stack", async (size, drawnHeight) => {
+    await render(<Button size={size} minTouchTarget text="Go" />);
+
+    const rootStyle = flat(screen.getByRole("button"));
+    expect(rootStyle.minHeight).toBe(44);
+    expect(rootStyle.justifyContent).toBe("center");
+    expect(rootStyle.marginVertical).toBeUndefined();
+    expect(screen.queryByTestId(HIT, { includeHiddenElements: true })).toBeNull();
+
+    const box = hostNodes().find((node) => flat(node)?.minHeight === drawnHeight);
+    expect(box).toBeDefined();
+  });
+
+  it("minTouchTarget on an icon-only Button reserves 44×44 on web without stacking WebHitTarget", async () => {
+    await render(
+      <Button size="sm" minTouchTarget accessibilityLabel="Like">
+        <Button.Icon name="check" />
+      </Button>
+    );
+
+    const rootStyle = flat(screen.getByRole("button"));
+    expect(rootStyle.minHeight).toBe(44);
+    expect(rootStyle.minWidth).toBe(44);
+    expect(rootStyle.alignItems).toBe("center");
+    expect(rootStyle.justifyContent).toBe("center");
+    expect(screen.queryByTestId(HIT, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("minTouchTarget still honours an explicit caller hitSlop on web", async () => {
+    await render(<Button size="sm" minTouchTarget hitSlop={{ top: 4 }} text="Go" />);
+
+    expect(insets()).toEqual({ top: -4, bottom: 0, left: 0, right: 0 });
+  });
 });
