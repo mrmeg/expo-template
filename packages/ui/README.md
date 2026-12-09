@@ -5,50 +5,35 @@ a universal component library for iOS, Android, and web. MIT licensed.
 
 ## For LLMs And Coding Agents
 
-Read `node_modules/@mrmeg/expo-ui/llms.txt` first, then `LLM_USAGE.md`
-(cross-cutting rules and the component index), then only the component docs you
-use, from `docs/components/index.md` (one file per family), before creating
-app-local UI primitives. `llms-full.md` is all of them in one file. Everything
-ships in the npm tarball.
+Agent docs ship in the tarball: `llms.txt` (the few cross-cutting rules, which
+`expo-ui-agents` inlines into the app's `AGENTS.md`), `LLM_USAGE.md` (app setup,
+theme, screen layout and the component index), `docs/components/<Family>.md`
+(one file per family), and `llms-full.md` (all of them in one file).
 
-The same rules are available as an ESLint plugin: `@mrmeg/eslint-plugin-expo-ui`
-turns the theme and text rules into diagnostics at the call site — raw colors,
-off-scale spacing and radius, appearance overrides on package components, and raw
-primitives that have a wrapper here. See [`../lint/README.md`](../lint/README.md)
-for the config block. It reads the design-system facts from
-`@mrmeg/expo-ui/design-system.json`, the manifest this package's build ships, so
-the diagnostics quote the tokens, presets and sizes of the installed release. The
-plugin's first npm release is still pending, and only `@mrmeg/expo-ui` releases
-built after the manifest was added ship it: the installed release has one when
-`node_modules/@mrmeg/expo-ui/dist/design-system.json` exists.
+`@mrmeg/eslint-plugin-expo-ui` turns the theme and text rules into diagnostics
+at the call site: raw colors, off-scale spacing and radius, appearance overrides
+on package components, and raw primitives that have a wrapper here. It reads
+`@mrmeg/expo-ui/design-system.json` from the installed release, so its messages
+quote that release's tokens, presets and sizes. Its first npm release is
+pending, so until then nothing checks these rules in an app. Config:
+[`../lint/README.md`](../lint/README.md).
 
 ## Agent Setup
 
 An agent follows the rules already in its context far more reliably than rules
 it has to decide to go and read. `expo-ui-agents` puts them there: it writes a
-marked section into the app's root `AGENTS.md` holding the version of each
-installed `@mrmeg` package (`@mrmeg/expo-ui`, `@mrmeg/expo-media`,
-`@mrmeg/expo-purchases`, `@mrmeg/eslint-plugin-expo-ui`), the compact `llms.txt`
-of each, and the version-matched doc files in `node_modules`.
+marked section into the app's root `AGENTS.md` with the version of each
+installed `@mrmeg` package, its `llms.txt`, and the paths of its
+version-matched docs in `node_modules`.
 
 ```sh
 bunx expo-ui-agents           # write or refresh the section (creates AGENTS.md if absent)
-bunx expo-ui-agents --check   # exit 1 when the section is missing or stale; writes nothing
+bunx expo-ui-agents --check   # CI, after install: exit 1 when the section is missing or stale
 ```
 
-Run it from the app root after installing, and again after upgrading a package.
-Packages come from `package.json` (`dependencies` and `devDependencies`) and are
-read from `node_modules`; one that is listed but not installed is skipped with a
-warning. `--file <path>` writes a different file. The section sits between
-`<!-- @mrmeg/packages:start -->` and `<!-- @mrmeg/packages:end -->`: a first run
-inserts it just before `## Agent Workflow` (or appends it), a later run replaces
-it in place, and every byte outside the markers, such as a Convex block or the
-workflow section, stays as it was. The output is deterministic, so CI can fail a
-package bump that left it stale:
-
-```sh
-bunx expo-ui-agents --check   # after the install step in CI
-```
+Rerun it after upgrading a package. A first run inserts the section before
+`## Agent Workflow` (or appends it), a rerun replaces it in place, and the rest
+of the file stays as it was; `--help` lists the options.
 
 ## Install
 
@@ -56,7 +41,7 @@ bunx expo-ui-agents --check   # after the install step in CI
 bun add @mrmeg/expo-ui
 ```
 
-Tested hosts: Expo SDK 56–58 (58 in beta), React 19.2, React Native 0.85–0.88, React Native
+Tested hosts: Expo SDK 56–58, React 19.2, React Native 0.85–0.88, React Native
 Web 0.21. Install these peers at the versions your Expo SDK recommends: `expo`,
 `@expo/ui`, `expo-font`, `expo-haptics`, `react`, `react-native`,
 `react-native-web`, `react-native-gesture-handler`,

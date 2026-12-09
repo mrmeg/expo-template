@@ -36,8 +36,9 @@ runCheckCli(import.meta.url, (app, report) => {
     "signOut() from @/client/auth is never used",
   );
 
-  // The docs disagree: LLM_USAGE.md says every screen root is Screen, while the
-  // Item.md example it calls the complete flat screen roots at a ScrollView.
+  // Advisory: before expo-ui 0.45 the docs disagreed (LLM_USAGE.md said every
+  // screen root is Screen while Item.md's example rooted at a ScrollView), so
+  // earlier runs were not failed on it.
   report.check("screen-root", app.jsxCount(UI_PACKAGE, ["Screen"]) > 0, "no Screen root", { advisory: true });
 
   commonChecks(app, report);

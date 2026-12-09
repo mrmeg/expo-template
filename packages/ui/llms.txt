@@ -1,61 +1,17 @@
 # @mrmeg/expo-ui
 
-Docs, in `node_modules/@mrmeg/expo-ui/`:
+Before building UI, read `LLM_USAGE.md` (app setup, theme, screen layout, the component index), then only the `docs/components/<Family>.md` files for the components you use. `llms-full.md` is all of them in one file, too large to read whole.
 
-- README.md — install, setup, theme, component guide, release.
-- LLM_USAGE.md — cross-cutting rules (imports, app setup, theme, screen layout)
-  and the component index.
-- docs/components/index.md — one line per component family. Open only the
-  docs/components/<Family>.md files for the components you use.
-- llms-full.md — LLM_USAGE.md plus every component doc in one file; large, so
-  prefer the files above.
+Compose this package's components instead of writing app-local buttons, fields, rows or sheets. The kit already carries the accessibility, platform differences and theme wiring that a copy misses.
 
-`bunx expo-ui-agents` copies this index into the app's AGENTS.md; rerun it after upgrading.
+Mount `UIProvider` once near the root, with react-native-keyboard-controller's `KeyboardProvider` above it, and call `useResources()` once. UIProvider hosts the portal, toasts and keyboard avoidance, so Dialog, AlertDialog, BottomSheet, Drawer, DropdownMenu, Popover, SelectContent, Tooltip and `notify` do not work without it.
 
-Public entrypoints (nothing else is importable):
+Take colors from `useTheme()` tokens and text from `StyledText`. On web every theme color is a CSS variable, so a raw hex skips the theme and hex-suffix alpha (`color + "15"`) is an invalid color; use `withAlpha(color, alpha)`. The theme store owns the OS color-scheme and contrast subscription, and an app-level Appearance or matchMedia listener races it. The design-system lint plugin is not on npm yet, so unless the app installed it another way, nothing checks these rules.
 
-- @mrmeg/expo-ui
-- @mrmeg/expo-ui/components, /components/*
-- @mrmeg/expo-ui/constants, /constants/*
-- @mrmeg/expo-ui/hooks, /hooks/*
-- @mrmeg/expo-ui/state, /state/*
-- @mrmeg/expo-ui/lib
-- @mrmeg/expo-ui/jest-setup (Jest setupFiles only)
+Screens are flat: one 16 pt horizontal inset (`spacing.screenPadding`), on the container or on its children but not both; lists and settings as `ItemGroup` + `Item`; no bordered, shadowed or tinted panel around a section; `Card` only for one item in a collection or one tappable object. Every nested inset comes out of a phone's width. LLM_USAGE.md "Screen Layout" has the rules and their reasons.
 
-Never import from /dist/*, a source checkout, or an app-local copy.
+The neutral defaults are a placeholder, and an app that ships them untouched reads as a template: set a brand accent (`setColors`) and a radius per slot (`setShape`). Write copy in sentence case with no em dashes or hype words, and keep screens static apart from at most one reveal per view. Title case, hype and staggered entrances are what make a screen read as generated, and no check catches them.
 
-Do not recreate primitives this package provides; compose the exports.
+After a BottomSheet closes, open the next modal from its `onDismissed`, not from `onOpenChange(false)`: iOS rejects a modal presented while the sheet is still animating out.
 
-Call useResources() once near the Expo app root. Mount UIProvider once near the
-root: it owns Notification, StatusBar, the @rn-primitives portal host, and the
-native keyboard-avoiding root. Required before Dialog, AlertDialog, BottomSheet,
-Drawer, DropdownMenu, Popover, SelectContent, Tooltip, and notify. On native,
-mount react-native-keyboard-controller's KeyboardProvider above UIProvider.
-
-BottomSheet renders the platform's native sheet via @expo/ui, which owns
-gestures and keyboard avoidance; swipeEnabled, avoidKeyboard, and
-dismissKeyboardOnDrag are accepted but ignored. On iOS the sheet presentation
-lifts or shrinks the hosted content so Footer and Body end at the keyboard's
-top (device-verified); Android avoidance is Material3's. Do not nest a
-KeyboardAvoidingView inside a sheet. Open the next modal from the sheet's
-onDismissed callback (fires once the sheet is fully gone), not from
-onOpenChange(false).
-
-Screens are flat: one 16 pt horizontal inset (spacing.screenPadding), either
-on the container or on its children, never both. Lists and settings are
-ItemGroup + Item (full-width rows, inset hairlines), never rows inside a
-bordered, shadowed, or tinted panel. Card is for one item in a collection or one
-tappable object; never nest Cards. Media and charts fill the column width; wide
-screens cap and centre the column. LLM_USAGE.md "Screen Layout" has the rules.
-
-Use useTheme(), useStyles(), semantic tokens, StyledText, and package controls.
-Do not add app-local Appearance or matchMedia listeners for theme sync. On web
-theme colors are CSS variables: use withAlpha(color, alpha), never hex-suffix
-concatenation.
-
-Neutral defaults are a placeholder: set a brand accent (setColors) and a
-deliberate radius (setShape). Sentence-case copy, no em dashes, no hype words.
-Static by default; one earned animation per screen, not per row.
-
-i18n is optional. Plain children and text props work without app i18n. Use
-configureExpoUiI18n() only to translate package tx props.
+i18n is optional. Plain children and `text` props work without it; `configureExpoUiI18n()` only translates the package's own `tx` strings.
