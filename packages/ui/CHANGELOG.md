@@ -3,9 +3,16 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.43.1]
+## [0.44.0]
 
-No app code has to change to upgrade from 0.43.0.
+No app code has to change to upgrade from 0.43.0, but phone screens can look
+different, which is why this is a minor version and not a patch: props that
+iOS and Android used to drop now take effect there. After upgrading, look on
+a phone at every `TextInput` that passes `style`, `focusedStyle`,
+`leftElement`, `rightElement` or `clearable` (an app that draws its own
+leading icon beside a `TextInput` and also passes `leftElement` will now show
+two), and at every default-size `SegmentedControl` on iOS, whose selected pill
+is now the system's own and no longer the accent.
 
 ### Fixed
 
