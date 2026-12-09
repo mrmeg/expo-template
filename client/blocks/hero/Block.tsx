@@ -21,9 +21,12 @@ export interface HeroBlockProps {
   title?: string;
   /** Supporting copy below the headline. */
   description?: string;
-  /** Primary CTA, rendered as the filled button. */
+  /** The one action, rendered as the filled button. */
   primaryAction?: HeroBlockAction | null;
-  /** Secondary CTA, rendered as an outline button beside the primary one. */
+  /**
+   * A second action, rendered as an outline button beside the first. None by
+   * default: pass one only when the section offers two real, different choices.
+   */
   secondaryAction?: HeroBlockAction | null;
   /** Container style override. */
   style?: StyleProp<ViewStyle>;
@@ -37,28 +40,29 @@ export interface HeroBlockProps {
  * HeroBlock
  *
  * Marketing hero *section*: headline -> width-constrained
- * copy -> paired CTAs, centered. Extracted from the hero template's `centered`
+ * copy -> one action, centered (a second only when passed). Extracted from the hero template's `centered`
  * variant, minus the screen-level concerns (no `flex: 1`, no safe-area
  * insets) — a block is one section of a screen, so it sizes to its content
  * and lets the host screen own the scroll container and edge insets.
  *
- * Every prop has a default so the block previews with no configuration.
+ * Every prop has a default so the block previews with no configuration; the
+ * default copy says it is placeholder text, so replace it with the product's
+ * own words.
  *
  * @example
  * ```tsx
  * <HeroBlock
  *   title="A starting point for your app"
  *   description="Sign-in, billing and media uploads are wired up."
- *   primaryAction={{ label: "Get started", onPress: () => router.push("/signup") }}
- *   secondaryAction={{ label: "Read the docs", onPress: () => openDocs() }}
+ *   primaryAction={{ label: "Create an account", onPress: () => router.push("/signup") }}
  * />
  * ```
  */
 export function HeroBlock({
   title = "A starting point for your app",
-  description = "A headline, supporting copy and up to two actions. Replace this text with your own.",
+  description = "A headline, supporting copy and one action. Replace this text with your own.",
   primaryAction = { label: "Get started" },
-  secondaryAction = { label: "Read the docs" },
+  secondaryAction = null,
   style: styleOverride,
 }: HeroBlockProps) {
   const { theme } = useTheme();
