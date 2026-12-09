@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,7 +22,7 @@ import {
   type SocialAuthProviderName,
 } from "../provider";
 import { useAuthStore } from "../stores/authStore";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -661,6 +661,7 @@ function AuthScreenFrame({
   appName: string;
   children: React.ReactNode;
 }) {
+  const glassChrome = useTreatment("chrome") === "glass";
   // The app root does not avoid the keyboard, so DismissKeyboard wraps its own
   // keyboard-avoiding view here: its scroll view shrinks to the space above the
   // keyboard, which keeps the focused field in view.
@@ -669,7 +670,14 @@ function AuthScreenFrame({
       <ScreenGlow />
       <DismissKeyboard style={styles.content}>
         <View style={styles.logoContainer}>
-          <View style={styles.logoFrame}>
+          <View
+            style={[
+              styles.logoFrame,
+              glassChrome
+                ? ({ boxShadow: `0px 14px 110px -18px ${withAlpha(theme.colors.accent, 0.16)}` } as ViewStyle)
+                : null,
+            ]}
+          >
             <Image
               source={require("@/assets/images/icon.png")}
               style={styles.logo}

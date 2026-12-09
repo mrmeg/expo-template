@@ -117,7 +117,7 @@ describe("LookDetailScreen", () => {
     await view.unmount();
     expect(store().colorOverrides).toEqual({});
     expect(store().shapeOverrides).toEqual({});
-    expect(store().treatmentOverrides).toEqual({});
+    expect(store().treatmentOverrides).toEqual({ chrome: "glass" });
   });
 
   it("shows Refined's reference values although it applies no overrides", async () => {

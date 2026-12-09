@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { View, StyleSheet, Pressable } from "react-native";
+import { View, StyleSheet, Pressable, type ViewStyle } from "react-native";
 import { router } from "expo-router";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -62,7 +62,8 @@ export default function ProfileRoute() {
 
 function ProfileScreen() {
   const tabScrollProps = useTabScrollProps();
-  const { theme } = useTheme();
+  const { theme, getShadowStyle } = useTheme();
+  const glassChrome = useTreatment("chrome") === "glass";
   const styles = themedStyles(theme);
   const { signOut } = useAuth();
   const { user, state: authState } = useAuthStore();
@@ -213,7 +214,14 @@ function ProfileScreen() {
             carry the screen's 16pt inset, so the scroll view adds none. */}
           <View style={styles.headerSection}>
             <Pressable onPress={handleEditProfile}>
-              <View style={styles.avatar}>
+              <View
+                style={[
+                  styles.avatar,
+                  glassChrome
+                    ? ({ boxShadow: `0px 14px 120px -18px ${withAlpha(theme.colors.accent, 0.18)}` } as ViewStyle)
+                    : getShadowStyle("soft"),
+                ]}
+              >
                 <Icon name="user" color={palette.white} size={48} />
               </View>
             </Pressable>
