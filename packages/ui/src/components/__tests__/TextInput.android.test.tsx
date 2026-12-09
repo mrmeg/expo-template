@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-
 import { TextInput } from "../TextInput";
 import { Icon } from "../Icon";
 import { dismissKeyboardFocusedInput, hasKeyboardFocusedInput } from "../keyboardFocusRegistry";
+import { useThemeStore } from "../../state/themeStore";
 
 type NativeProps = {
   value: { value: string };
@@ -479,5 +480,46 @@ describe("TextInput Android slots and style", () => {
     expect(StyleSheet.flatten(screen.getByTestId("compose-host").parent!.props.style).minHeight).toBeUndefined();
     expect(lifecycle.inputs[0].props.rows).toBe(3);
     expect(lifecycle.inputs[0].props.textAlign).toBe("left");
+  });
+
+  it("keeps expo-font keys on Android regardless of bundled PostScript names or setFonts postScript overrides", async () => {
+    try {
+      const { rerender } = await render(<TextInput placeholder="Email" />);
+      expect(lifecycle.inputs[0].props.textStyle?.fontFamily).toBe("AlloSharp_400Regular");
+
+      await act(async () => {
+        useThemeStore.getState().setSansPreset("allo-round");
+      });
+      await rerender(<TextInput placeholder="Email" />);
+      expect(lifecycle.inputs[0].props.textStyle?.fontFamily).toBe("AlloRound_400Regular");
+
+      await act(async () => {
+        useThemeStore.getState().setFonts({
+          families: {
+            sansSerif: {
+              regular: "RunsaSans_400Regular",
+              postScript: { regular: "RunsaSans-Regular" },
+            },
+          },
+        });
+      });
+      await rerender(<TextInput placeholder="Email" />);
+      expect(lifecycle.inputs[0].props.textStyle?.fontFamily).toBe("RunsaSans_400Regular");
+    } finally {
+      await act(async () => {
+        useThemeStore.getState().setFonts({});
+        useThemeStore.getState().setSansPreset("allo");
+      });
+    }
+  });
+
+  it("draws a 2 pt bottom border on variant='underlined' and variant='filled' on Android", async () => {
+    const { rerender } = await render(<TextInput variant="underlined" placeholder="Line" />);
+    let surface = StyleSheet.flatten(screen.getByTestId("compose-host").parent!.props.style);
+    expect(surface).toMatchObject({ borderRadius: 0, borderWidth: 0, borderBottomWidth: 2 });
+
+    await rerender(<TextInput variant="filled" placeholder="Line" />);
+    surface = StyleSheet.flatten(screen.getByTestId("compose-host").parent!.props.style);
+    expect(surface).toMatchObject({ borderWidth: 0, borderBottomWidth: 2 });
   });
 });

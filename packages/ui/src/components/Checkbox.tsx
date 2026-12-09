@@ -11,6 +11,7 @@ import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
+import { stateSurfaceProps } from "../lib/stateSurface";
 import * as CheckboxPrimitive from "@rn-primitives/checkbox";
 import { useItemControlLabel } from "./Item";
 
@@ -167,6 +168,8 @@ function Checkbox({
         }}
       >
         <View
+          // Android: fixed native tree across disabled opacity flips (see `stateSurfaceProps`).
+          {...stateSurfaceProps()}
           style={{
             ...styles.box,
             borderColor,

@@ -97,6 +97,50 @@ function AriaDisabledButton() {
   );
 }
 
+/**
+ * Three compact buttons in a row with no vertical padding or minHeight: the
+ * row is exactly as tall as its buttons' roots (28 pt by default, 44 pt with
+ * `minTouchTarget`). Used on phones to compare tight-row Fabric touch targets
+ * and confirm vertical-only hitSlop does not cross the 8 pt gap sideways.
+ */
+function TightRowButtonsVariant({ minTouchTarget }: { minTouchTarget?: boolean }) {
+  const [last, setLast] = React.useState<{ label: string; count: number } | null>(null);
+  const record = (label: string) =>
+    setLast((prev) => ({ label, count: prev && prev.label === label ? prev.count + 1 : 1 }));
+
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+        <Button preset="outline" size="sm" minTouchTarget={minTouchTarget} text="One" onPress={() => record("One")} />
+        <Button preset="outline" size="sm" minTouchTarget={minTouchTarget} text="Two" onPress={() => record("Two")} />
+        <Button preset="outline" size="sm" minTouchTarget={minTouchTarget} text="Three" onPress={() => record("Three")} />
+      </View>
+      <CaptionText>{last ? `Tapped ${last.label} (${last.count})` : "Tap a button or its edge"}</CaptionText>
+    </View>
+  );
+}
+
+/**
+ * Field in the bundled Allo font beside plain text in the same font and size
+ * (14 pt regular) so a phone check can compare glyphs side by side on iOS and
+ * Android.
+ */
+function BundledFontFieldVariant() {
+  const [value, setValue] = React.useState("Allo Sharp a g Q 0123");
+  return (
+    <View style={{ minWidth: 220, gap: spacing.xs }}>
+      <SansSerifText size="base">Allo Sharp a g Q 0123</SansSerifText>
+      <TextInput
+        size="md"
+        label="Bundled font"
+        placeholder="Allo Sharp a g Q 0123"
+        value={value}
+        onChangeText={setValue}
+      />
+    </View>
+  );
+}
+
 /** `Switch` has no uncontrolled mode; a dead switch would read as broken. */
 function SwitchVariant({ initial, disabled, label }: { initial: boolean; disabled?: boolean; label?: string }) {
   const [checked, setChecked] = React.useState(initial);
@@ -243,6 +287,8 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
       { label: "loading", render: () => <Button preset="default" size="sm" text="Saving" loading /> },
       { label: "disabled", render: () => <Button preset="default" size="sm" text="Save" disabled /> },
       { label: "aria-disabled", render: () => <AriaDisabledButton /> },
+      { label: "tight row", render: () => <TightRowButtonsVariant /> },
+      { label: "tight row (minTouchTarget)", render: () => <TightRowButtonsVariant minTouchTarget /> },
     ],
     usage: `<Button
   preset="default"
@@ -258,8 +304,23 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
     summary: "Labelled field with helper and error text, three variants, three sizes.",
     variants: [
       { label: "outline", render: () => <TextInput size="sm" variant="outline" placeholder="Outline" /> },
-      { label: "filled", render: () => <TextInput size="sm" variant="filled" placeholder="Filled" /> },
-      { label: "underlined", render: () => <TextInput size="sm" variant="underlined" placeholder="Underlined" /> },
+      {
+        label: "filled",
+        render: () => (
+          <View style={{ minWidth: 200 }}>
+            <TextInput size="sm" variant="filled" placeholder="Filled" />
+          </View>
+        ),
+      },
+      {
+        label: "underlined",
+        render: () => (
+          <View style={{ minWidth: 200 }}>
+            <TextInput size="sm" variant="underlined" label="Underlined" placeholder="Type here" />
+          </View>
+        ),
+      },
+      { label: "bundled font", render: () => <BundledFontFieldVariant /> },
       {
         label: "with label",
         render: () => <TextInput size="sm" label="Email" placeholder="you@example.com" />,

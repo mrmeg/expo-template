@@ -32,6 +32,7 @@ import { NativeTextField, type NativeTextFieldProps } from "./nativeTextField";
 import { ANDROID_NATIVE_FIELD_IS_NAMED } from "./nativeFieldLabelSupport";
 import { useTheme } from "../hooks/useTheme";
 import { shapeRadius, useShape } from "../hooks/useShape";
+import { resolveFontStyle, resolvePostScriptFont } from "../constants/fonts";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
 import { useFontStyle } from "../hooks/useFontStyle";
@@ -39,6 +40,7 @@ import { useHydrated } from "../hooks/useHydrated";
 import { StyledText } from "./StyledText";
 import { Icon } from "./Icon";
 import { hapticLight } from "../lib/haptics";
+import { useFontSettings } from "../lib/scopeContexts";
 import { createThemedStyles } from "../lib/themedStyles";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import type { Theme } from "../constants/colors";
@@ -296,14 +298,16 @@ interface TextInputCustomProps extends TextInputProps {
    * On web this passes straight to `RNTextInput`. On native (iOS and Android),
    * the subset that maps onto the rounded RN surface and the native text field
    * is honoured:
-   * - Typography and alignment: `color`, `fontSize`, `fontFamily` (on iOS,
-   *   SwiftUI's `Font.custom` resolves by PostScript name such as
-   *   `"Inter-Regular"`, not an `expo-font` alias such as `"Inter_400Regular"`;
-   *   unrecognized names fall back to the system font, and `"System"` is
-   *   omitted so the platform keeps `fontSize`), `fontWeight` (`"normal"`,
-   *   `"bold"`, `"100"`-`"900"`, or numeric `100`-`900`), `lineHeight`,
-   *   `letterSpacing`, and `textAlign` (the `textAlign` prop wins when both are
-   *   given; `"justify"` is unsupported on iOS SwiftUI).
+   * - Typography and alignment: `color`, `fontSize`, `fontFamily` (used as
+   *   given when passed in `style`; on iOS SwiftUI's `Font.custom` resolves by
+   *   PostScript name such as `"Inter-Regular"`, not an `expo-font` alias —
+   *   bundled Allo presets resolve their PostScript names automatically and
+   *   custom-font apps supply them once via `setFonts` `postScript`, e.g.
+   *   `setFonts({ families: { sansSerif: { regular: "Brand_400Regular", postScript: { regular: "Brand-Regular" } } } })`;
+   *   `"System"` is omitted so the platform keeps `fontSize`), `fontWeight`
+   *   (`"normal"`, `"bold"`, `"100"`-`"900"`, or numeric `100`-`900`),
+   *   `lineHeight`, `letterSpacing`, and `textAlign` (the `textAlign` prop wins
+   *   when both are given; `"justify"` is unsupported on iOS SwiftUI).
    * - Box sizing and layout: `minHeight`, `height` (both ignored when
    *   `multiline` also passes a positive `rows` or `numberOfLines`, which win),
    *   `maxHeight`, `width`, `minWidth`, `maxWidth`, `margin*`, `alignSelf`, and
@@ -757,7 +761,11 @@ function NativeTextInput({
   const { theme, getContrastingColor } = useTheme();
   const inputShape = useShape("input");
   const styles = themedStyles(theme)[variant][size];
-  const inputFont = useFontStyle("regular");
+  const { fontOverrides, serifPreset, sansPreset } = useFontSettings();
+  const defaultNativeFontFamily =
+    Platform.OS === "ios"
+      ? resolvePostScriptFont(fontOverrides, "sansSerif", "regular", { serifPreset, sansPreset })
+      : resolveFontStyle(fontOverrides, "sansSerif", "regular", { serifPreset, sansPreset }).fontFamily;
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const [uncontrolledHasValue, setUncontrolledHasValue] = useState(
@@ -1123,6 +1131,7 @@ function NativeTextInput({
     borderColor,
     borderRadius: variant === "underlined" ? 0 : inputShape?.borderRadius ?? spacing.radiusSm,
     borderWidth: variant === "outline" ? 1 : 0,
+    ...(variant === "underlined" || variant === "filled" ? { borderBottomWidth: 2 } : null),
     opacity: isDisabled ? interaction.disabledOpacity : 1,
     overflow: "hidden",
     ...(surfaceOverrides as ViewStyle),
@@ -1171,11 +1180,11 @@ function NativeTextInput({
   // @expo/ui passes the family verbatim to SwiftUI's Font.custom / Compose,
   // where no such font exists — the fallback ignores fontSize and renders at
   // the 17pt default, blowing up text and secure-entry dots. Omit the family
-  // so the native side uses the system font at our requested size. The family
-  // itself resolves through the theme store (`useFontStyle` above) so
-  // `setFonts` overrides reach the native field too (note: iOS SwiftUI
-  // `Font.custom` resolves by PostScript name, not expo-font alias).
-  const resolvedFontFamily = flatStyle?.fontFamily ?? inputFont.fontFamily;
+  // so the native side uses the system font at our requested size. On iOS,
+  // `resolvePostScriptFont` supplies bundled Allo PostScript names and any
+  // `setFonts` `postScript` override; Android keeps the `resolveFontStyle` key;
+  // an explicit `style.fontFamily` is always used as given.
+  const resolvedFontFamily = flatStyle?.fontFamily ?? defaultNativeFontFamily;
   const nativeFontFamily = resolvedFontFamily === "System" ? undefined : resolvedFontFamily;
   const nativeFontWeight = normalizeNativeFontWeight(flatStyle?.fontWeight);
   const resolvedTextAlign = normalizeNativeTextAlign(textAlign ?? flatStyle?.textAlign);

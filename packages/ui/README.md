@@ -1235,15 +1235,25 @@ as native, so emitting a numeric weight on top makes the browser synthesise a
 
 **iOS `TextInput` font names.** Native iOS `TextInput` passes `fontFamily` to
 SwiftUI's `Font.custom(_:size:)`, which resolves fonts through CoreText by
-their OpenType PostScript name (for example `"Inter-Regular"` or
-`"AlloSharp-Regular"`), bypassing `expo-font`'s UIKit family alias map. An
-`expo-font` registration key that differs from the font's PostScript name (such
-as `"Inter_400Regular"` or `"RunsaSans_400Regular"`) works everywhere in
-`StyledText` and on Android `TextInput`, but silently falls back to the iOS
-system font inside iOS `TextInput`. Expo provides no JS API to read a loaded
-font's PostScript name from its alias; register faces under their PostScript
-name (or pass the PostScript name in `TextInput`'s `style={{ fontFamily }}`)
-when iOS fields must use the custom face.
+their OpenType PostScript name (nameID 6, for example `"HankenGrotesk-Regular"`
+or `"AlloSharp-Regular"`), bypassing `expo-font`'s UIKit family alias map. The
+three bundled Allo presets (`"allo"`, `"allo-friendly"`, `"allo-round"`) supply
+their own PostScript names automatically (`sansPresetFamilies[preset].postScript`),
+so iPhone text fields render in Allo out of the box. For your own fonts (or an
+opt-in preset such as Inter or Geist), add `postScript` inside the family
+override — Android, web, `StyledText`, and every other component ignore it, and
+missing weights fall back to `postScript.regular` (without `postScript`, iOS
+fields keep the family name as given; an explicit `style={{ fontFamily }}` on a
+field is always used as given):
+
+```tsx
+useThemeStore.getState().setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } });
+```
+
+To find a font file's PostScript name on macOS, open the `.ttf`/`.otf` in Font
+Book, press `⌘I` (Show Font Info), and read **PostScript name** — or run
+`fc-scan --format '%{postscriptname}\n' path/to/font.ttf` (OpenType `name`
+table nameID 6).
 
 > Prefer `setFonts` over patching `node_modules`. Bun keys
 > `patchedDependencies` to an exact `name@version`, so a font patch silently
@@ -1478,19 +1488,32 @@ render from) is written once per page view and then once resizing settles.
 - Use `Button.preset`, not `variant`: `default` is the neutral primary action,
   `secondary` a neutral secondary surface, `outline` lower emphasis, `ghost`
   compact toolbars, `link` text-like commands, `destructive` dangerous actions.
-  Every platform gives a Button a 44pt vertical target: native through computed
-  `hitSlop`, web through a transparent hit extender inside the drawn 28/32/40pt
-  box, so the visual size, layout and popover anchoring do not change; a caller
-  `hitSlop` replaces both (on web it is honoured too). Nested `StyledText`
-  inherits the Button size, so use `size="sm"` for popover, tooltip, and toolbar
-  triggers.
+  By default every platform extends a compact Button's vertical target to 44 pt
+  without changing its layout: native through vertical-only `hitSlop` (`top`
+  and `bottom`, `left: 0, right: 0`, so neighbours in an 8 pt gap row never
+  overlap sideways), web through a transparent vertical hit extender inside the
+  drawn 28/32/40 pt box, so visual size, layout and popover anchoring do not
+  change; a caller `hitSlop` replaces both (on web it is honoured too). Under
+  React Native's New Architecture (Fabric), however, hit-testing clips to each
+  ancestor's layout frame before reaching descendants, so `hitSlop` on a 28,
+  32 or 40 pt button is lost whenever its enclosing row is no taller than the
+  button itself. Two ways out: pass `minTouchTarget` (default `false`) on
+  `Button` or `IconButton` so its root `Pressable` reserves a real 44 pt of
+  height (and 44 pt of width for icon-only buttons) with no negative margins
+  and centres the drawn surface inside it — suppressing default native
+  `hitSlop` and the default web hit extender so the two do not stack, with
+  `asChild` popovers/menus anchoring to that 44 pt root box — or give the
+  enclosing row at least `minHeight: spacing.touchTarget` (44 pt) so the
+  default `hitSlop` stays inside the row's bounds and `asChild` triggers keep
+  anchoring to the drawn surface edge. Nested `StyledText` inherits the Button
+  size, so use `size="sm"` for popover, tooltip, and toolbar triggers.
 - A plain `View` whose `opacity` or `pointerEvents` follows state (`disabled`,
   `loading`, `checked`, `editable`) must be `collapsable={false}` on Android.
   Fabric hoists the children of a filled or bordered View into its parent while
   the opacity is 1 and pulls them back when it changes, and a flip racing a
   navigation pop crashes with `addViewAt: … View already has a parent`. The
-  package pins its own surfaces (`Button`, `TextInput`, `Slider`, `InputOTP`,
-  `Switch` labels); spread `stateSurfaceProps()` from `@mrmeg/expo-ui/lib` on
+  package pins its own surfaces (`Button`, `Checkbox`, `TextInput`, `Slider`,
+  `InputOTP`, `Switch` labels); spread `stateSurfaceProps()` from `@mrmeg/expo-ui/lib` on
   app-owned surfaces (`<View {...stateSurfaceProps()} style={{ opacity:
   disabled ? 0.5 : 1 }} />`). `Pressable` already pins itself. iOS and web get
   no prop.

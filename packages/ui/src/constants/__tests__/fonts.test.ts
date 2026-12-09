@@ -13,6 +13,7 @@ import {
   interFamilies,
   newsreaderFamilies,
   resolveFontStyle,
+  resolvePostScriptFont,
   sansPresetFamilies,
   type SansPreset,
 } from "../fonts";
@@ -158,4 +159,88 @@ describe("resolveFontStyle (native)", () => {
       expect(resolveFontStyle(overrides, "sansSerif", "bold", { sansPreset })).toEqual({ fontFamily: "Brand_Regular" });
     },
   );
+
+  it("ignores postScript overrides in resolveFontStyle so StyledText and Android keep expo-font keys", () => {
+    const overrides = {
+      families: {
+        sansSerif: {
+          regular: "RunsaSans_400Regular",
+          bold: "RunsaSans_700Bold",
+          postScript: { regular: "RunsaSans-Regular", bold: "RunsaSans-Bold" },
+        },
+      },
+    };
+    expect(resolveFontStyle(overrides, "sansSerif", "regular")).toEqual({ fontFamily: "RunsaSans_400Regular" });
+    expect(resolveFontStyle(overrides, "sansSerif", "bold")).toEqual({ fontFamily: "RunsaSans_700Bold" });
+
+    // A postScript-only override does not displace the active preset's upright face.
+    const postScriptOnly = { families: { sansSerif: { postScript: { regular: "Inter-Regular" } } } };
+    expect(resolveFontStyle(postScriptOnly, "sansSerif", "regular", { sansPreset: "inter" })).toEqual({
+      fontFamily: "Inter_400Regular",
+    });
+  });
+});
+
+describe("resolvePostScriptFont (iOS text fields)", () => {
+  it.each<[SansPreset, string]>([
+    ["allo", "AlloSharp"],
+    ["allo-friendly", "AlloFriendly"],
+    ["allo-round", "AlloRound"],
+  ])("resolves bundled %s preset weights to their verified PostScript names", (sansPreset, prefix) => {
+    const preset = { sansPreset };
+    expect(resolvePostScriptFont({}, "sansSerif", "light", preset)).toBe(`${prefix}-Regular`);
+    expect(resolvePostScriptFont({}, "sansSerif", "regular", preset)).toBe(`${prefix}-Regular`);
+    expect(resolvePostScriptFont({}, "sansSerif", "medium", preset)).toBe(`${prefix}-Medium`);
+    expect(resolvePostScriptFont({}, "sansSerif", "semibold", preset)).toBe(`${prefix}-SemiBold`);
+    expect(resolvePostScriptFont({}, "sansSerif", "bold", preset)).toBe(`${prefix}-Bold`);
+    // resolveFontStyle keeps the unchanged expo-font keys.
+    expect(resolveFontStyle({}, "sansSerif", "regular", preset)).toEqual({ fontFamily: `${prefix}_400Regular` });
+  });
+
+  it("leaves non-bundled presets and system faces on their existing family names when no postScript override is set", () => {
+    expect(resolvePostScriptFont({}, "sansSerif", "regular", { sansPreset: "inter" })).toBe("Inter_400Regular");
+    expect(resolvePostScriptFont({}, "sansSerif", "regular", { sansPreset: "geist" })).toBe("Geist_400Regular");
+    expect(resolvePostScriptFont({}, "serif", "regular")).toBe("Georgia");
+    expect(resolvePostScriptFont({}, "serif", "regular", { serifPreset: "newsreader" })).toBe("Newsreader_400Regular");
+  });
+
+  it("lets an app postScript override win and fall back to postScript.regular for missing weights", () => {
+    const overrides = {
+      families: {
+        sansSerif: {
+          regular: "RunsaSans_400Regular",
+          medium: "RunsaSans_500Medium",
+          bold: "RunsaSans_700Bold",
+          postScript: { regular: "RunsaSans-Regular", bold: "RunsaSans-Bold" },
+        },
+      },
+    };
+    expect(resolvePostScriptFont(overrides, "sansSerif", "regular")).toBe("RunsaSans-Regular");
+    expect(resolvePostScriptFont(overrides, "sansSerif", "medium")).toBe("RunsaSans-Regular");
+    expect(resolvePostScriptFont(overrides, "sansSerif", "bold")).toBe("RunsaSans-Bold");
+  });
+
+  it("keeps the app's family name without leaking bundled Allo when upright weights are overridden with no postScript map", () => {
+    const overrides = {
+      families: {
+        sansSerif: { regular: "RunsaSans_400Regular", bold: "RunsaSans_700Bold" },
+      },
+    };
+    expect(resolvePostScriptFont(overrides, "sansSerif", "regular")).toBe("RunsaSans_400Regular");
+    expect(resolvePostScriptFont(overrides, "sansSerif", "bold")).toBe("RunsaSans_700Bold");
+  });
+
+  it("supports a postScript-only override on top of an opt-in preset and per-variant overrides", () => {
+    const interPs = { families: { sansSerif: { postScript: { regular: "Inter-Regular" } } } };
+    expect(resolvePostScriptFont(interPs, "sansSerif", "regular", { sansPreset: "inter" })).toBe("Inter-Regular");
+
+    const serifOnly = {
+      families: {
+        serif: { regular: "BrandSerif_400Regular", postScript: { regular: "BrandSerif-Regular" } },
+      },
+    };
+    expect(resolvePostScriptFont(serifOnly, "serif", "regular")).toBe("BrandSerif-Regular");
+    // Unrelated sansSerif keeps the bundled Allo PostScript name.
+    expect(resolvePostScriptFont(serifOnly, "sansSerif", "regular")).toBe("AlloSharp-Regular");
+  });
 });
