@@ -17,6 +17,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme, ThemeColors } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Section, SubSection, ThemeToggle } from "@/client/showcase";
 
 /**
@@ -237,6 +238,7 @@ export default function ThemedShowcaseScreen() {
         edges={[]}
         padded={false}
         scroll
+        scrollComponent={NativeHeaderScrollView}
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.content}>

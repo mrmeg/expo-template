@@ -1,7 +1,6 @@
 import React, { useMemo, ReactNode, useState, useCallback } from "react";
 import {
   View,
-  FlatList,
   RefreshControl,
   ScrollView,
   Pressable,
@@ -11,6 +10,7 @@ import {
 } from "react-native";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
+import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
@@ -306,7 +306,7 @@ export function SearchResultsScreen<T>({
 
   return (
     <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
-      <FlatList
+      <NativeHeaderFlatList
         testID="search-list"
         key={viewMode}
         data={data}

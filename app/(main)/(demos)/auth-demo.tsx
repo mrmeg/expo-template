@@ -21,6 +21,7 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import type { IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
 /**
  * AuthWrapper comes from a lazy `import()` of the auth components barrel so this
@@ -348,6 +349,7 @@ function AuthenticatedContent() {
       edges={[]}
       padded={false}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       contentContainerStyle={[
         dynamicStyles.scrollContent,
         { paddingBottom: spacing.xxxl + insets.bottom },

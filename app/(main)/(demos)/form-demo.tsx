@@ -20,6 +20,7 @@ import { notify } from "@mrmeg/expo-ui/state";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
 // Form field types
 interface FormData {
@@ -232,6 +233,7 @@ export default function FormDemoScreen() {
           edges={[]}
           padded={false}
           scroll
+          scrollComponent={NativeHeaderScrollView}
           style={styles.scroll}
           contentContainerStyle={styles.content}
           scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}

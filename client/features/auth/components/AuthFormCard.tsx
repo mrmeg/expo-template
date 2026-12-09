@@ -1,8 +1,9 @@
 import React from "react";
-import { View, ScrollView, Platform } from "react-native";
+import { View, Platform } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
 import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
@@ -90,7 +91,7 @@ export function AuthFormCard({
 
   return (
     <DismissKeyboard style={styles.keyboardAvoid} scrollable={false}>
-      <ScrollView
+      <NativeHeaderScrollView
         contentContainerStyle={[
           styles.scrollContent,
           headerInset > 0 ? { paddingTop: spacing.xl + headerInset } : null,
@@ -104,7 +105,7 @@ export function AuthFormCard({
         showsVerticalScrollIndicator={false}
       >
         {form}
-      </ScrollView>
+      </NativeHeaderScrollView>
     </DismissKeyboard>
   );
 }

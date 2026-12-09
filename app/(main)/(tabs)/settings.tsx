@@ -23,6 +23,7 @@ import { setLanguage } from "@/client/features/i18n";
 import Config from "@/client/config";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 
@@ -71,6 +72,7 @@ export default function SettingsRoute() {
         edges={[]}
         padded={false}
         scroll
+        scrollComponent={NativeHeaderScrollView}
         testID="settings-screen"
         contentContainerStyle={styles.content}
         scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}

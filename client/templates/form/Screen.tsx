@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   View,
-  ScrollView,
   StyleSheet,
   StyleProp,
   ViewStyle,
@@ -10,6 +9,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { useScreenBackdrop, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
@@ -180,7 +180,8 @@ export function FormScreen({
 
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom }, styleOverride]}>
-      <ScrollView
+      {backdrop}
+      <NativeHeaderScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
@@ -193,7 +194,6 @@ export function FormScreen({
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
         onScrollBeginDrag={Platform.OS === "android" ? dismissKeyboard : undefined}
       >
-        {backdrop}
         {header}
 
         {/* Step indicator */}
@@ -213,7 +213,7 @@ export function FormScreen({
             ? renderReview(form.getValues())
             : step?.content(form)}
         </View>
-      </ScrollView>
+      </NativeHeaderScrollView>
 
       {/* Bottom navigation */}
       <View style={styles.nav}>

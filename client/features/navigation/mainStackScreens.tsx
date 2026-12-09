@@ -117,3 +117,12 @@ export const WEB_SHELL_RAIL_HEADERLESS = new Set<string>([
 ]);
 
 export const WEB_SHELL_ALWAYS_HEADERLESS = new Set<string>(["(tabs)"]);
+
+/**
+ * Native stack routes whose primary content sits behind the header at rest
+ * (inverted lists, bottom-anchored or pre-scrolled feeds). They keep the
+ * header's full-strength backdrop on from frame 0 and never auto-hide.
+ */
+export const NATIVE_HEADER_PINNED_BACKDROP_ROUTES = new Set<string>([
+  "(demos)/screen-chat",
+]);

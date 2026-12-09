@@ -1,7 +1,6 @@
 import React, { useMemo, ReactNode, useCallback } from "react";
 import {
   View,
-  FlatList,
   ScrollView,
   Pressable,
   RefreshControl,
@@ -11,6 +10,7 @@ import {
 } from "react-native";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
+import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -297,7 +297,7 @@ export function CardGridScreen<T>({
 
   return (
     <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
-      <FlatList
+      <NativeHeaderFlatList
         testID="card-grid-list"
         data={data}
         keyExtractor={keyExtractor}

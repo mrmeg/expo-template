@@ -1,10 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Platform, Pressable, StyleSheet, View, type ColorValue, type ViewStyle } from "react-native";
 import Animated, {
-  Easing,
   useAnimatedStyle,
-  useSharedValue,
-  withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import { Glass } from "@mrmeg/expo-ui/components/Glass";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
@@ -12,14 +10,20 @@ import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { glassEdges, glassMaterials, spacing, type Theme } from "@mrmeg/expo-ui/constants";
 import { useReducedMotion, useTheme, useTreatment, useWindowInsets, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { resolveNativeHeaderVisuals } from "@/client/logic/navigation/topBarAutoHide";
 import type { NativeHeaderRegistry } from "./nativeHeaderStore";
 
 /** Standard native navigation bar height below the status bar / safe-area inset. */
 export const NATIVE_HEADER_BAR_HEIGHT = Platform.OS === "ios" ? 44 : 56;
 
-const SLIDE_DURATION_MS = 220;
-const BACKDROP_DURATION_MS = 180;
-const SLIDE_EASING = Easing.bezier(0.2, 0, 0, 1);
+/** Soft lower fade height (pt) under the status-bar veil so it has no hard edge (8–12 pt). */
+export const STATUS_BAR_VEIL_FADE_HEIGHT = 10;
+
+/** Status-bar veil surface fill alpha under glass looks (kept >= 0.90 so text cannot read through). */
+export const STATUS_BAR_VEIL_GLASS_BLUR_ALPHA = 0.95;
+export const STATUS_BAR_VEIL_GLASS_SOLID_ALPHA = 0.96;
+
+const SLIDE_SETTLE_DELAY_MS = 220;
 
 type ExpoBlur = typeof import("expo-blur");
 let cachedExpoBlur: ExpoBlur | null | undefined;
@@ -32,6 +36,54 @@ function loadExpoBlur(): ExpoBlur | null {
     }
   }
   return cachedExpoBlur;
+}
+
+export interface StatusBarVeilSpec {
+  topAlpha: number;
+  topColor: string;
+  fadeHeight: number;
+  fadeBackgroundImage: string;
+  useBlur: boolean;
+}
+
+/**
+ * Compute the status-bar veil appearance shown while the header is hidden
+ * mid-scroll:
+ * - Over `insets.top`: >= 90% of the page's surface colour (with blur under iOS
+ *   glass looks; solid 100% under Refined) so scrolled text cannot be read
+ *   behind the clock or system icons.
+ * - Over the final 10 pt below `insets.top`: smooth multi-stop fade to 0 so
+ *   there is no hard lower edge.
+ */
+export function resolveStatusBarVeilSpec({
+  backgroundColor,
+  glassChrome,
+  hasBlur,
+}: {
+  backgroundColor: string;
+  glassChrome: boolean;
+  hasBlur: boolean;
+}): StatusBarVeilSpec {
+  const useBlur = glassChrome && hasBlur;
+  const topAlpha = !glassChrome
+    ? 1
+    : useBlur
+      ? STATUS_BAR_VEIL_GLASS_BLUR_ALPHA
+      : STATUS_BAR_VEIL_GLASS_SOLID_ALPHA;
+  const topColor = !glassChrome ? backgroundColor : withAlpha(backgroundColor, topAlpha);
+  const midColor = withAlpha(backgroundColor, Number((topAlpha * 0.55).toFixed(3)));
+  const lowColor = withAlpha(backgroundColor, Number((topAlpha * 0.16).toFixed(3)));
+  const clearColor = withAlpha(backgroundColor, 0);
+  const fadeBackgroundImage =
+    `linear-gradient(to bottom, ${topColor} 0%, ${midColor} 45%, ${lowColor} 80%, ${clearColor} 100%)`;
+
+  return {
+    topAlpha,
+    topColor,
+    fadeHeight: STATUS_BAR_VEIL_FADE_HEIGHT,
+    fadeBackgroundImage,
+    useBlur,
+  };
 }
 
 export interface NativeAutoHideHeaderProps {
@@ -56,6 +108,8 @@ export interface NativeAutoHideHeaderProps {
   route: { key: string; name: string };
   navigation: { goBack: () => void };
   registry: NativeHeaderRegistry;
+  /** True on routes whose content sits behind the header at rest (e.g. inverted Chat). */
+  pinnedBackdrop?: boolean;
 }
 
 /**
@@ -68,16 +122,18 @@ export function nativeHeaderHeightFor(topInset: number): number {
 }
 
 /**
- * Transparent, scroll-hiding native stack header for iOS and Android.
+ * Transparent, UI-thread scroll-driven native stack header for iOS and Android.
  *
- * - At the top of a screen (`elevated === false`), its background is fully
- *   transparent so the ambient glow washes cleanly behind the status bar and
- *   title on both platforms with no seam.
- * - Scrolling down slides the header smoothly up out of view and turns off
- *   pointer events so touches hit the page underneath.
- * - Scrolling back up reveals the header with a frosted/translucent backdrop
- *   (or solid bar under Refined) so the title and back button stay legible over
- *   mid-page content.
+ * - At rest at the top of a page, its background is fully transparent so the
+ *   ambient glow washes behind the status bar and title with no seam.
+ * - Scrolling down from the top moves the header 1:1 with the page content on
+ *   the UI thread so content never crosses behind the title or controls, then
+ *   latches hidden behind an opaque/frosted status-bar veil.
+ * - Scrolling up reveals the header with its backdrop already at full strength
+ *   on the very first visible frame; returning to the top fades the backdrop
+ *   back to transparent.
+ * - Pinned routes (inverted lists) keep the full-strength backdrop covering the
+ *   status bar and header bar at all times and never auto-hide.
  */
 export function NativeAutoHideHeader({
   back,
@@ -85,6 +141,7 @@ export function NativeAutoHideHeader({
   route,
   navigation,
   registry,
+  pinnedBackdrop = false,
 }: NativeAutoHideHeaderProps) {
   const insets = useWindowInsets();
   const { theme, scheme } = useTheme();
@@ -92,75 +149,93 @@ export function NativeAutoHideHeader({
   const reducedMotion = useReducedMotion();
   const styles = themedStyles(theme);
 
-  const totalHeight = nativeHeaderHeightFor(insets.top);
-  const [headerState, setHeaderState] = useState(() => registry.getState(route.key));
-  const [settledHidden, setSettledHidden] = useState(headerState.hidden);
+  const topInset = insets.top;
+  const totalHeight = nativeHeaderHeightFor(topInset);
+  const motion = useMemo(
+    () => registry.getMotion(route.key, { pinnedBackdrop }),
+    [registry, route.key, pinnedBackdrop],
+  );
+  const subscribeHeader = useCallback(
+    (onStoreChange: () => void) => registry.subscribe(route.key, onStoreChange, { pinnedBackdrop }),
+    [registry, route.key, pinnedBackdrop],
+  );
+  const getHeaderSnapshot = useCallback(
+    () => registry.getState(route.key, { pinnedBackdrop }),
+    [registry, route.key, pinnedBackdrop],
+  );
+  const headerState = useSyncExternalStore(subscribeHeader, getHeaderSnapshot, getHeaderSnapshot);
+  const [hiddenTimerDone, setHiddenTimerDone] = useState(false);
 
   useEffect(() => {
-    setHeaderState(registry.getState(route.key));
-    return registry.subscribe(route.key, setHeaderState);
-  }, [registry, route.key]);
+    motion.syncLayoutMetrics(NATIVE_HEADER_BAR_HEIGHT, topInset, reducedMotion);
+  }, [motion, topInset, reducedMotion]);
 
   useEffect(() => {
-    if (!headerState.hidden) {
-      setSettledHidden(false);
-      return;
-    }
-    if (reducedMotion) {
-      setSettledHidden(true);
-      return;
-    }
-    const timer = setTimeout(() => setSettledHidden(true), SLIDE_DURATION_MS);
-    return () => clearTimeout(timer);
+    if (!headerState.hidden || reducedMotion) return;
+    const timer = setTimeout(() => setHiddenTimerDone(true), SLIDE_SETTLE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setHiddenTimerDone(false);
+    };
   }, [headerState.hidden, reducedMotion]);
 
-  const translateY = useSharedValue(headerState.hidden ? -totalHeight : 0);
-  const contentOpacity = useSharedValue(headerState.hidden ? 0 : 1);
-  const backdropOpacity = useSharedValue(!headerState.hidden && headerState.elevated ? 1 : 0);
-  const statusBarVeilOpacity = useSharedValue(headerState.hidden ? 1 : 0);
+  const settledHidden = headerState.hidden && (reducedMotion || hiddenTimerDone);
 
-  useEffect(() => {
-    const slideDuration = reducedMotion ? 0 : SLIDE_DURATION_MS;
-    const fadeDuration = reducedMotion ? 0 : BACKDROP_DURATION_MS;
-    translateY.value = withTiming(headerState.hidden ? -totalHeight : 0, {
-      duration: slideDuration,
-      easing: SLIDE_EASING,
-    });
-    contentOpacity.value = withTiming(headerState.hidden ? 0 : 1, {
-      duration: slideDuration,
-      easing: SLIDE_EASING,
-    });
-    backdropOpacity.value = withTiming(!headerState.hidden && headerState.elevated ? 1 : 0, {
-      duration: fadeDuration,
-      easing: SLIDE_EASING,
-    });
-    statusBarVeilOpacity.value = withTiming(headerState.hidden ? 1 : 0, {
-      duration: fadeDuration,
-      easing: SLIDE_EASING,
-    });
-  }, [
-    headerState.hidden,
-    headerState.elevated,
-    totalHeight,
-    reducedMotion,
-    translateY,
-    contentOpacity,
-    backdropOpacity,
-    statusBarVeilOpacity,
-  ]);
+  // Destructure only UI-shareable mutables before entering Reanimated worklets.
+  const translateYSV = motion.translateY as SharedValue<number>;
+  const backdropOpacitySV = motion.backdropOpacity as SharedValue<number>;
+  const scrollYSV = motion.scrollY as SharedValue<number>;
+  const hiddenSV = motion.hidden as SharedValue<boolean>;
+  const pinnedBackdropSV = motion.pinnedBackdrop as SharedValue<boolean>;
 
-  const containerAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
-    opacity: contentOpacity.value,
-  }));
+  const containerAnimatedStyle = useAnimatedStyle(() => {
+    const visuals = resolveNativeHeaderVisuals({
+      translateY: translateYSV.value,
+      backdropOpacity: backdropOpacitySV.value,
+      scrollY: scrollYSV.value,
+      hidden: hiddenSV.value,
+      barHeight: NATIVE_HEADER_BAR_HEIGHT,
+      topInset,
+      pinnedBackdrop: pinnedBackdropSV.value,
+      reducedMotion,
+    });
+    return {
+      transform: [{ translateY: visuals.translateY }],
+      opacity: visuals.wrapperOpacity,
+    };
+  }, [translateYSV, backdropOpacitySV, scrollYSV, hiddenSV, pinnedBackdropSV, topInset, reducedMotion]);
 
-  const backdropAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: backdropOpacity.value,
-  }));
+  const backdropAnimatedStyle = useAnimatedStyle(() => {
+    const visuals = resolveNativeHeaderVisuals({
+      translateY: translateYSV.value,
+      backdropOpacity: backdropOpacitySV.value,
+      scrollY: scrollYSV.value,
+      hidden: hiddenSV.value,
+      barHeight: NATIVE_HEADER_BAR_HEIGHT,
+      topInset,
+      pinnedBackdrop: pinnedBackdropSV.value,
+      reducedMotion,
+    });
+    return {
+      opacity: visuals.backdropOpacity,
+    };
+  }, [translateYSV, backdropOpacitySV, scrollYSV, hiddenSV, pinnedBackdropSV, topInset, reducedMotion]);
 
-  const statusBarVeilAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: statusBarVeilOpacity.value,
-  }));
+  const statusBarVeilAnimatedStyle = useAnimatedStyle(() => {
+    const visuals = resolveNativeHeaderVisuals({
+      translateY: translateYSV.value,
+      backdropOpacity: backdropOpacitySV.value,
+      scrollY: scrollYSV.value,
+      hidden: hiddenSV.value,
+      barHeight: NATIVE_HEADER_BAR_HEIGHT,
+      topInset,
+      pinnedBackdrop: pinnedBackdropSV.value,
+      reducedMotion,
+    });
+    return {
+      opacity: visuals.statusBarVeilOpacity,
+    };
+  }, [translateYSV, backdropOpacitySV, scrollYSV, hiddenSV, pinnedBackdropSV, topInset, reducedMotion]);
 
   const tintColor =
     typeof options.headerTintColor === "string" ? options.headerTintColor : theme.colors.foreground;
@@ -228,33 +303,56 @@ export function NativeAutoHideHeader({
     );
 
   const slotPointerEvents = headerState.hidden ? ("none" as const) : ("box-none" as const);
-  const statusBarVeilStyle =
-    insets.top > 0
-      ? ({
-        height: insets.top + spacing.sm,
-        backgroundImage: `linear-gradient(to bottom, ${withAlpha(theme.colors.background, 0.94)} 0%, ${withAlpha(theme.colors.background, 0.72)} 68%, ${withAlpha(theme.colors.background, 0)} 100%)`,
-      } as ViewStyle)
-      : null;
+  const veil = topInset > 0
+    ? resolveStatusBarVeilSpec({
+      backgroundColor: theme.colors.background,
+      glassChrome,
+      hasBlur: Boolean(BlurView),
+    })
+    : null;
 
   return (
     <View
       style={[
-        settledHidden ? { height: insets.top } : { height: totalHeight },
+        settledHidden ? { height: topInset } : { height: totalHeight },
         { pointerEvents: slotPointerEvents },
       ]}
     >
-      {statusBarVeilStyle ? (
+      {veil ? (
         <Animated.View
           testID="native-header-status-veil"
-          style={[styles.statusBarVeil, statusBarVeilStyle, statusBarVeilAnimatedStyle]}
-        />
+          style={[
+            styles.statusBarVeil,
+            { height: topInset + veil.fadeHeight },
+            statusBarVeilAnimatedStyle,
+          ]}
+        >
+          <View testID="native-header-status-veil-bar" style={[styles.statusBarVeilBar, { height: topInset }]}>
+            {veil.useBlur && BlurView ? (
+              <BlurView
+                testID="native-header-status-veil-blur"
+                intensity={material.blur}
+                tint={scheme === "dark" ? "dark" : "light"}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
+            <View
+              testID="native-header-status-veil-fill"
+              style={[StyleSheet.absoluteFill, { backgroundColor: veil.topColor }]}
+            />
+          </View>
+          <View
+            testID="native-header-status-veil-fade"
+            style={{ height: veil.fadeHeight, backgroundImage: veil.fadeBackgroundImage } as ViewStyle}
+          />
+        </Animated.View>
       ) : null}
 
       <Animated.View
         testID="native-auto-hide-header"
         style={[
           styles.wrapper,
-          { height: totalHeight, paddingTop: insets.top, pointerEvents: slotPointerEvents },
+          { height: totalHeight, paddingTop: topInset, pointerEvents: slotPointerEvents },
           !headerState.hidden && styles.elevatedLayer,
           containerAnimatedStyle,
         ]}
@@ -310,6 +408,9 @@ const createStyles = (theme: Theme) =>
       zIndex: 11,
       elevation: 7,
       pointerEvents: "none",
+    },
+    statusBarVeilBar: {
+      overflow: "hidden",
     },
     wrapper: {
       position: "absolute",

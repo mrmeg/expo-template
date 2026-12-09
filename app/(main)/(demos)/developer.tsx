@@ -29,6 +29,7 @@ import Config from "@/client/config";
 import { getAllKeys, load, clear } from "@/client/lib/storage";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import Constants from "expo-constants";
 
 type StorageState = {
@@ -131,6 +132,7 @@ export default function DeveloperScreen() {
       edges={[]}
       padded={false}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       contentContainerStyle={[
         styles.content,
         { paddingBottom: spacing.lg + insets.bottom },
