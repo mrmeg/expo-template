@@ -108,13 +108,21 @@ is plain CSS and the web bundle carries no animation library. Jest needs
   element on a filled surface, where `border` disappears; `surfaceSunken` is
   app chrome one tier below `background`. Elevation is that ladder
   (`surfaceSunken` < `background` < `card`/`popover` < `muted`) plus a hairline.
+  A floating surface draws one edge, a shadow in light and the hairline in
+  dark: `useOverlayEdge()` returns it for a custom overlay.
 - `getShadowStyle(type)` returns a cross-platform `boxShadow`, since React
   Native deprecates the `shadow*` props. `glow` is not for CTAs or primary
   buttons.
 - `spacing.cardPadding` is a tile's inner padding, not a layout inset.
 - Button and field heights differ at the same size name: Button `md` is 32,
   TextInput and Select `md` is 36. Match a row by height (Button `lg` and field
-  `lg` are both 40). Tabs triggers are 32/36 on web and 44 on native.
+  `lg` are both 40). Tabs triggers are 32/36 on web and `spacing.touchTarget`
+  (44; 48 on Android) on native.
+- Text follows Dynamic Type and the Android font scale, and kit controls grow
+  with it. Size your own rows and controls with `minHeight`, not `height`, let
+  titles wrap, and look at the largest text size before calling a screen done.
+  `maxFontSizeMultiplier` is for a layout that cannot grow (a tab bar label, a
+  value inside a fixed track).
 - Call `setFonts` before mount: an overridden `sansSerif` is what tells
   `useResources` to skip the Allo download. `setShape` slots reach several
   components: `input` is TextInput, Select and InputOTP; `card` is Card,
