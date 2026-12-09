@@ -168,7 +168,11 @@ function SelectValue({
       style={{
         fontSize: sizeConfig.fontSize,
         color: theme.colors.text,
-        flex: 1,
+        // Grows to fill a stretched trigger, and keeps its own width in a
+        // content-sized one (a toolbar): `flex: 1` has a zero basis, which
+        // collapsed the label there and left a bare chevron.
+        flexGrow: 1,
+        flexShrink: 1,
         userSelect: "none",
         ...(styleOverride && typeof styleOverride !== "function"
           ? StyleSheet.flatten(styleOverride)

@@ -106,6 +106,10 @@ version. After upgrading from 0.44.0, look at:
   `Checkbox`, radio, `Switch`, `Tabs`, `Select`, `Accordion`, `Collapsible`
   and `Popover` triggers and the sheet close button dim while pressed when the
   scale does not run. The drawn segment, which had no pressed state, dims too.
+- **A `Select` trigger with no width shows its value.** `SelectValue` grew
+  from a zero basis (`flex: 1`), so in a content-sized trigger, such as a sort
+  menu in a toolbar row, the label collapsed and only the chevron showed. It
+  now keeps its own width and still fills a stretched trigger.
 - **A control disabled mid-press resets:** press-out always clears the press
   look, so a toggle that starts loading no longer stays scaled or dimmed.
 

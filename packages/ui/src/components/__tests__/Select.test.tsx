@@ -107,6 +107,25 @@ describe("Select", () => {
     expect(screen.getByText("Choose a fruit")).toBeTruthy();
   });
 
+  it("keeps the value's own width, so a content-sized trigger still shows it", async () => {
+    await render(
+      <Select>
+        <SelectTrigger>
+          <SelectValue placeholder="Sort" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="relevance" label="Relevance" />
+        </SelectContent>
+      </Select>
+    );
+
+    // `flex: 1` has a zero basis: in a trigger with no width of its own (a
+    // toolbar) the label collapsed and only the chevron showed.
+    const style = StyleSheet.flatten(screen.getByText("Sort").props.style);
+    expect(style.flex).toBeUndefined();
+    expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1 });
+  });
+
   it("renders with selected value", async () => {
     await render(
       <Select value={{ value: "apple", label: "Apple" }}>
