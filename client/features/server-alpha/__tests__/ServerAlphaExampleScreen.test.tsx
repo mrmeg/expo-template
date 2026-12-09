@@ -12,7 +12,7 @@
 
 import React from "react";
 import { Platform } from "react-native";
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import ServerAlphaExampleScreen from "../ServerAlphaExampleScreen";
 import type { TemplateServerCatalog } from "@/server/api/template/examples";
@@ -133,6 +133,25 @@ describe("ServerAlphaExampleScreen", () => {
     await render(<ServerAlphaExampleScreen />);
 
     expect(await screen.findByText(/503/)).toBeTruthy();
+    expect(screen.getByText("Couldn't load the catalog")).toBeTruthy();
+  });
+
+  it("fetches again from the failed state's retry", async () => {
+    setPlatform("web");
+    routeParams.example = "dynamic-loader";
+    const fetchMock = mockFetch(() =>
+      Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) }),
+    );
+
+    await render(<ServerAlphaExampleScreen />);
+    await screen.findByText("Couldn't load the catalog");
+
+    fetchMock.mockImplementation(okResponse);
+    await fireEvent.press(screen.getByText("Try again"));
+
+    expect(await screen.findByText("Dynamic route")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Couldn't load the catalog")).toBeNull();
   });
 
   it("skips the relative fetch on native, where it cannot resolve", async () => {

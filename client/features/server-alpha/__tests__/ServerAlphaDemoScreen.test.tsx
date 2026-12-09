@@ -8,7 +8,7 @@
 
 import React from "react";
 import { Platform } from "react-native";
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import ServerAlphaDemoScreen from "../ServerAlphaDemoScreen";
 import type { TemplateServerCatalog } from "@/server/api/template/examples";
@@ -79,6 +79,35 @@ describe("ServerAlphaDemoScreen", () => {
     expect(mockUseLoaderData).toHaveBeenCalled();
     expect(screen.getByText("Loader overview")).toBeTruthy();
     expect(screen.getByText("/server-alpha")).toBeTruthy();
+  });
+
+  it("shows a failed request with a retry instead of throwing", async () => {
+    setPlatform("web");
+    mockUseLoaderData.mockReturnValue(catalog);
+    const originalFetch = globalThis.fetch;
+    const fetchMock = jest.fn(() =>
+      Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) }),
+    );
+    (globalThis as { fetch: unknown }).fetch = fetchMock;
+
+    try {
+      await render(<ServerAlphaDemoScreen />);
+      await fireEvent.press(screen.getByText("Refresh status"));
+
+      expect(await screen.findByText("Refresh status failed")).toBeTruthy();
+      expect(screen.getByText(/responded 500/)).toBeTruthy();
+
+      fetchMock.mockImplementation(() =>
+        Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(catalog.status) }),
+      );
+      await fireEvent.press(screen.getByText("Try again"));
+
+      expect(await screen.findByText("Client fetched")).toBeTruthy();
+      expect(screen.queryByText("Refresh status failed")).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      (globalThis as { fetch: unknown }).fetch = originalFetch;
+    }
   });
 
   it("shows a notice on native without reading loader data", async () => {
