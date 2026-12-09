@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback } from "react";
+import React, { useRef, useState, useCallback, useEffect } from "react";
 import {
   View,
   FlatList,
@@ -13,7 +13,7 @@ import {
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
-import { useTheme, useDimensions } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useDimensions, useReducedMotion } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -115,6 +115,15 @@ export function OnboardingFlow({
   const flatListRef = useRef<FlatList>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
+  // Reduce Motion: the active dot jumps to its width and the pages snap. The
+  // viewability callback must keep one identity (FlatList rejects a new one),
+  // so it reads the setting through a ref that an effect keeps current.
+  const reduceMotion = useReducedMotion();
+  const reduceMotionRef = useRef(reduceMotion);
+  useEffect(() => {
+    reduceMotionRef.current = reduceMotion;
+  }, [reduceMotion]);
+
   // Lazy state keeps the Animated.Value array stable without reading a ref
   // during render, which lets React Compiler optimize this component.
   const [dotWidths] = useState(() =>
@@ -129,10 +138,16 @@ export function OnboardingFlow({
         const newIndex = viewableItems[0].index;
         setCurrentIndex(newIndex);
 
-        // Animate dot widths
+        // Grow the active dot, shrink the rest; set them outright under
+        // Reduce Motion.
         dotWidths.forEach((dotWidth, i) => {
+          const toValue = i === newIndex ? 24 : 8;
+          if (reduceMotionRef.current) {
+            dotWidth.setValue(toValue);
+            return;
+          }
           Animated.timing(dotWidth, {
-            toValue: i === newIndex ? 24 : 8,
+            toValue,
             duration: 200,
             useNativeDriver: false,
           }).start();
@@ -148,7 +163,7 @@ export function OnboardingFlow({
     } else {
       flatListRef.current?.scrollToIndex({
         index: currentIndex + 1,
-        animated: true,
+        animated: !reduceMotion,
       });
     }
   };
@@ -162,7 +177,7 @@ export function OnboardingFlow({
   };
 
   const handleStepPress = (index: number) => {
-    flatListRef.current?.scrollToIndex({ index, animated: true });
+    flatListRef.current?.scrollToIndex({ index, animated: !reduceMotion });
   };
 
   const renderPage = ({ item }: { item: OnboardingPage }) => (
