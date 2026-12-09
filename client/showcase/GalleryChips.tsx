@@ -6,6 +6,11 @@
  * it's one component rather than three near-copies. Counts are optional: the
  * templates gallery labels its "All" chip "All 17" per mockup 04, while the
  * blocks gallery uses bare labels per mockup 03.
+ *
+ * Each chip is drawn at its compact size inside a pressable that is a full
+ * 44 pt tall (`spacing.touchTarget`). The extra height is transparent, so the
+ * chips look the same; it is real layout rather than `hitSlop` because the
+ * scroll view clips touches outside its own bounds on Fabric and the web.
  */
 
 import React from "react";
@@ -67,28 +72,29 @@ export function GalleryChips<C extends string>({
             accessibilityState={{ selected: active }}
             testID={testID ? `${testID}-${chip.value}` : undefined}
             style={[
-              styles.chip,
-              active ? styles.chipActive : styles.chipInactive,
+              styles.target,
               Platform.OS === "web" ? { cursor: "pointer" as never } : null,
             ]}
           >
-            <SansSerifText
-              size="base"
-              fontWeight={active ? "medium" : "regular"}
-              style={active ? styles.chipTextActive : styles.chipTextInactive}
-            >
-              {chip.label}
-            </SansSerifText>
-            {chip.count !== undefined && (
-              <View style={active ? styles.countActive : styles.countInactive}>
-                <SansSerifText
-                  size="xs"
-                  style={active ? styles.countTextActive : styles.countTextInactive}
-                >
-                  {chip.count}
-                </SansSerifText>
-              </View>
-            )}
+            <View style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}>
+              <SansSerifText
+                size="base"
+                fontWeight={active ? "medium" : "regular"}
+                style={active ? styles.chipTextActive : styles.chipTextInactive}
+              >
+                {chip.label}
+              </SansSerifText>
+              {chip.count !== undefined && (
+                <View style={active ? styles.countActive : styles.countInactive}>
+                  <SansSerifText
+                    size="xs"
+                    style={active ? styles.countTextActive : styles.countTextInactive}
+                  >
+                    {chip.count}
+                  </SansSerifText>
+                </View>
+              )}
+            </View>
           </Pressable>
         );
       })}
@@ -127,7 +133,11 @@ const createStyles = (theme: Theme) =>
     row: {
       flexDirection: "row",
       gap: spacing.sm,
-      paddingVertical: spacing.xxs,
+    },
+    // The touch target: 44 pt tall, the drawn chip centred in it.
+    target: {
+      minHeight: spacing.touchTarget,
+      justifyContent: "center",
     },
     chip: {
       flexDirection: "row",

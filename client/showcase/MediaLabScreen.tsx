@@ -708,8 +708,11 @@ function Playground({
       <ChoiceRow title="Container width" choices={WIDTH_CHOICES} value={state.width} onChange={(v) => set("width", v)} testID="playground-width" />
       <Item testID="playground-theme">
         <ItemContent>
-          <ThemeToggle />
+          <ItemTitle>Theme</ItemTitle>
         </ItemContent>
+        <ItemActions>
+          <ThemeToggle />
+        </ItemActions>
       </Item>
     </ItemGroup>
   );

@@ -280,7 +280,7 @@ function ComponentCard({
           )}
         </View>
         <View style={styles.cardMeta}>
-          <SansSerifText size="base" fontWeight="medium" style={styles.cardName} numberOfLines={1}>
+          <SansSerifText size="base" fontWeight="medium" style={styles.cardName}>
             {entry.id}
           </SansSerifText>
           <EyebrowText style={styles.cardCategory}>

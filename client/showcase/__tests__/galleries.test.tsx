@@ -659,7 +659,8 @@ describe("Link asChild style flattening", () => {
     ["Explore", () => <ExploreScreen />],
     ["components gallery", () => <ComponentsGalleryScreen />],
     ["blocks gallery", () => <BlocksGalleryScreen />],
-    ["templates gallery", () => <TemplatesGalleryScreen />],
+    // The templates gallery has no `Link asChild`: its rows are `Item`s that
+    // navigate with the router, like Explore's template and search rows.
   ];
 
   describe.each(SCREENS)("%s", (_name, mount) => {
@@ -712,7 +713,6 @@ describe("Link asChild style flattening", () => {
   it.each([
     ["explore-rail-Button", () => <ExploreScreen />, undefined],
     ["component-card-Button", () => <ComponentsGalleryScreen />, undefined],
-    ["template-card-hero", () => <TemplatesGalleryScreen />, undefined],
     // Recipes overlap (Button is in three blocks), so this one needs a card scope.
     ["recipe-chip-Button", () => <BlocksGalleryScreen />, "block-card-hero"],
   ] as [string, () => React.ReactElement, string | undefined][])(
@@ -765,7 +765,6 @@ describe("Link asChild style flattening", () => {
       "client/showcase/ComponentsGalleryScreen.tsx",
       "client/showcase/ComponentDetailScreen.tsx",
       "client/showcase/BlocksGalleryScreen.tsx",
-      "app/(main)/(demos)/templates/index.tsx",
     ]) {
       expect(readFileSync(join(root, file), "utf8")).toContain("linkPressableStyle");
     }
