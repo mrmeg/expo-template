@@ -5,6 +5,16 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme, useTreatment } from "@mrmeg/expo-ui/hooks";
 import { useScreenGlowOverscrollStyle } from "@/client/lib/navigation/nativeHeaderScroll";
 
+/**
+ * Lumen's companions to the accent: a violet and a peach, per scheme. Raw
+ * colors are this file's data; the strongest source is the theme's accent.
+ * Keep in step with `ScreenGlow.tsx`.
+ */
+const COMPANIONS = {
+  light: ["#A78BFA", "#FDBA74"],
+  dark: ["#7C6CF0", "#F59E6B"],
+} as const;
+
 /** How far the glow reaches down the screen, matching Material Lab. */
 const GLOW_HEIGHT = 860;
 
@@ -22,12 +32,12 @@ const WEB_LIFT = spacing.xxl;
 
 export function ScreenGlow() {
   const chrome = useTreatment("chrome");
-  const { theme } = useTheme();
+  const { theme, scheme } = useTheme();
   const overscrollStyle = useScreenGlowOverscrollStyle();
 
   if (chrome !== "glass") return null;
 
-  const accent = theme.colors.accent;
+  const colors = [theme.colors.accent, ...COMPANIONS[scheme]];
   const isIos = Platform.OS === "ios";
   const isAndroid = Platform.OS === "android";
   const lift = isIos ? IOS_UNDER_HEADER : isAndroid ? 0 : WEB_LIFT;
@@ -40,14 +50,14 @@ export function ScreenGlow() {
   if (isIos && overscrollStyle) {
     return (
       <Animated.View testID="screen-glow" style={[...boxStyle, overscrollStyle]} aria-hidden>
-        <AmbientGlow colors={[accent, accent, accent]} style={StyleSheet.absoluteFill} />
+        <AmbientGlow colors={colors} style={StyleSheet.absoluteFill} />
       </Animated.View>
     );
   }
 
   return (
     <View testID="screen-glow" style={boxStyle} aria-hidden>
-      <AmbientGlow colors={[accent, accent, accent]} style={StyleSheet.absoluteFill} />
+      <AmbientGlow colors={colors} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
