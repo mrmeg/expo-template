@@ -1,6 +1,6 @@
 import React from "react";
 import { Alert, Platform } from "react-native";
-import { ProfileScreen, type ProfileStat, type ProfileAction, type ProfileSection } from "./Screen";
+import { ProfileScreen, type ProfileAction, type ProfileSection } from "./Screen";
 
 function showAlert(msg: string) {
   if (Platform.OS === "web") {
@@ -10,33 +10,27 @@ function showAlert(msg: string) {
   }
 }
 
-const profileStats: ProfileStat[] = [
-  { icon: "star", value: "4.9", label: "Rating" },
-  { icon: "briefcase", value: "142", label: "Projects" },
-  { icon: "users", value: "1.2K", label: "Followers" },
-];
-
 export default function ScreenProfileDemo() {
   const actions: ProfileAction[] = [
-    { label: "Edit profile", icon: "pen", preset: "default", onPress: () => showAlert("Edit profile") },
-    { label: "Share", icon: "share", preset: "outline", onPress: () => showAlert("Share") },
+    { label: "Edit profile", preset: "default", onPress: () => showAlert("Edit profile") },
+    { label: "Share", preset: "outline", onPress: () => showAlert("Share") },
   ];
 
   const sections: ProfileSection[] = [
     {
       title: "Contact",
       items: [
-        { icon: "mail", label: "Email", value: "alex@example.com" },
-        { icon: "phone", label: "Phone", value: "+1 (555) 123-4567" },
-        { icon: "map-pin", label: "Location", value: "San Francisco, CA" },
+        { label: "Email", value: "alex@example.com" },
+        { label: "Phone", value: "+1 (555) 123-4567" },
+        { label: "Location", value: "San Francisco, CA" },
       ],
     },
     {
       title: "Settings",
       items: [
-        { icon: "bell", label: "Notifications", onPress: () => showAlert("Notifications") },
-        { icon: "shield", label: "Privacy", onPress: () => showAlert("Privacy") },
-        { icon: "circle-question-mark", label: "Help & Support", onPress: () => showAlert("Help") },
+        { label: "Notifications", onPress: () => showAlert("Notifications") },
+        { label: "Privacy", onPress: () => showAlert("Privacy") },
+        { label: "Help and support", onPress: () => showAlert("Help") },
       ],
     },
   ];
@@ -46,7 +40,6 @@ export default function ScreenProfileDemo() {
       name="Alex Rivera"
       subtitle="Senior Product Designer"
       badge="Pro member"
-      stats={profileStats}
       actions={actions}
       sections={sections}
     />
