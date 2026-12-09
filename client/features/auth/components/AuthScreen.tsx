@@ -684,7 +684,7 @@ function AuthScreenFrame({
               contentFit="contain"
             />
           </View>
-          <SerifText size="xl" style={{ color: theme.colors.accent }}>
+          <SerifText size="xl" style={{ color: theme.colors.link }}>
             {appName}
           </SerifText>
         </View>
