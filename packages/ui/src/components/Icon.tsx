@@ -166,8 +166,8 @@ function warnUnknownIconName(name: string) {
  * Usage:
  * ```tsx
  * <Icon name="check" color="primary" size={16} />
- * <Icon name="calendar" color="#FF0000" size={24} />
- * <Icon name="terminal" style={{ marginRight: 8 }} />
+ * <Icon name="calendar" color="mutedForeground" size={24} />
+ * <Icon name="terminal" style={{ marginRight: spacing.sm }} />
  * <Icon component={BrandMark} color="accent" /> // non-Lucide art
  * ```
  */

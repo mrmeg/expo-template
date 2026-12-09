@@ -38,14 +38,14 @@ import type { Theme } from "../constants/colors";
  * ```tsx
  * <Card>
  *   <CardHeader>
- *     <CardTitle>Card Title</CardTitle>
- *     <CardDescription>Card description text</CardDescription>
+ *     <CardTitle>Lisbon in May</CardTitle>
+ *     <CardDescription>May 12 to 19, 4 travelers</CardDescription>
  *   </CardHeader>
  *   <CardContent>
- *     <Text>Main content goes here</Text>
+ *     <BodyText>Flights and the hotel are booked. Two days still have no plans.</BodyText>
  *   </CardContent>
  *   <CardFooter>
- *     <Button>Action</Button>
+ *     <Button preset="outline" onPress={() => openTrip(trip.id)} text="Open trip" />
  *   </CardFooter>
  * </Card>
  * ```

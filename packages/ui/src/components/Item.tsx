@@ -199,15 +199,17 @@ export interface ItemProps {
  *
  * @example
  * ```tsx
- * <Item onPress={() => {}} separator>
- *   <ItemContent>
- *     <ItemTitle>Notifications</ItemTitle>
- *     <ItemDescription>Push, email, and SMS alerts</ItemDescription>
- *   </ItemContent>
- *   <ItemActions>
- *     <Icon name="chevron-right" size={18} color="mutedForeground" />
- *   </ItemActions>
- * </Item>
+ * <ItemGroup title="Account">
+ *   <Item onPress={() => router.push("/settings/notifications")}>
+ *     <ItemContent>
+ *       <ItemTitle>Notifications</ItemTitle>
+ *       <ItemDescription>Push, email, and SMS alerts</ItemDescription>
+ *     </ItemContent>
+ *     <ItemActions>
+ *       <Icon name="chevron-right" size={18} color="mutedForeground" />
+ *     </ItemActions>
+ *   </Item>
+ * </ItemGroup>
  *
  * <Item
  *   onPress={() => openContact(id)}
