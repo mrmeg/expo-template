@@ -366,6 +366,68 @@ describe("NativeTextField (Android) field parity", () => {
     expect(field().props.textStyle).toEqual({ textAlign: "center" });
   });
 
+  it("passes textStyle typography (fontFamily, fontSize, fontWeight, spacing) to the placeholder while keeping placeholderTextColor", async () => {
+    await render(
+      <NativeTextField
+        placeholder="Email"
+        placeholderTextColor="#737373"
+        textAlign="center"
+        textStyle={{
+          color: "#0A0A0A",
+          fontFamily: "RunsaSans_400Regular",
+          fontSize: 15,
+          fontWeight: "500",
+          letterSpacing: 0.4,
+          lineHeight: 22,
+        }}
+      />
+    );
+
+    const text = screen.getByTestId("compose-text");
+    expect(text.props.color).toBe("#737373");
+    expect(text.props.style).toEqual({
+      fontFamily: "RunsaSans_400Regular",
+      fontSize: 15,
+      fontWeight: "500",
+      letterSpacing: 0.4,
+      lineHeight: 22,
+      textAlign: "center",
+    });
+    expect(text.props.style).not.toHaveProperty("color");
+  });
+
+  it("falls back to textStyle.textAlign when the textAlign prop is omitted or auto, and lets textAlign win when both are set", async () => {
+    const { rerender } = await render(
+      <NativeTextField
+        placeholder="Code"
+        placeholderTextColor="#737373"
+        textStyle={{ fontFamily: "AlloSharp_400Regular", fontSize: 14, textAlign: "center" }}
+      />
+    );
+
+    expect(screen.getByTestId("box").props.contentAlignment).toBe("topCenter");
+    expect(screen.getByTestId("compose-text").props.style).toEqual({
+      fontFamily: "AlloSharp_400Regular",
+      fontSize: 14,
+      textAlign: "center",
+    });
+
+    await rerender(
+      <NativeTextField
+        placeholder="Code"
+        placeholderTextColor="#737373"
+        textAlign="right"
+        textStyle={{ fontFamily: "AlloSharp_400Regular", fontSize: 14, textAlign: "center" }}
+      />
+    );
+    expect(screen.getByTestId("box").props.contentAlignment).toBe("topEnd");
+    expect(screen.getByTestId("compose-text").props.style).toEqual({
+      fontFamily: "AlloSharp_400Regular",
+      fontSize: 14,
+      textAlign: "right",
+    });
+  });
+
   it("omits the placeholder slot when there is no placeholder", async () => {
     await render(<NativeTextField />);
 

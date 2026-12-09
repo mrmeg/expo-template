@@ -31,6 +31,8 @@ interface CollapseState {
   open: boolean;
   ms: number;
   mounted: boolean;
+  /** True only while an initially-open item is still in normal flow awaiting UI-thread height sync. */
+  inFlow: boolean;
 }
 
 /**
@@ -43,10 +45,14 @@ interface CollapseState {
  *   closing and an item opening in one commit start on the same frame.
  * - Nothing is staged. A first-time open has no measurement for a frame or
  *   two; the height is 0 until the layout event arrives, then joins the curve.
- * - Content that reflows while open resizes the clip at once.
+ * - Content that reflows while open (including a child such as an Android
+ *   Compose field that measures a frame after mount, or a validation error
+ *   line appearing later) resizes the clip at once without re-running `withTiming`.
  * - An item open on its first render is in flow until measured, so nothing
  *   animates at mount. It turns absolute two frames after the UI thread has
- *   its height (in flow, Yoga caps a text child at its parent's height).
+ *   its height (in flow, Yoga caps a text child at its parent's height when
+ *   the clip shrinks), or immediately if a close begins before those two
+ *   frames elapse.
  *
  * This is the one kit file with worklets, marked with explicit `"worklet"`
  * directives. They run because the app's Babel worklets plugin (added by
@@ -57,17 +63,44 @@ interface CollapseState {
 export function useCollapse(open: boolean, ms: number, options: CollapseOptions = {}): Collapse {
   const keepMounted = options.keepMounted ?? false;
   const [startsOpen] = useState(open);
-  const [state, setState] = useState<CollapseState>({ open, ms, mounted: open });
-  const [inFlow, setInFlow] = useState(open);
-  const measuredRef = useRef(false);
+  const [state, setState] = useState<CollapseState>({ open, ms, mounted: open, inFlow: open });
+  const outOfFlowRafRef = useRef<{ first: number | null; second: number | null }>({
+    first: null,
+    second: null,
+  });
   const progress = useSharedValue(open ? 1 : 0);
   const contentHeight = useSharedValue(-1);
 
   // `open` or `ms` changed: an open mounts now; a close with no duration
-  // unmounts now; a timed close stays mounted until its animation finishes.
+  // unmounts now; a timed close stays mounted until its animation finishes
+  // and immediately takes content out of flow so the shrinking clip cannot
+  // squash its children.
   if (state.open !== open || state.ms !== ms) {
-    setState({ open, ms, mounted: open || (ms > 0 && state.mounted) });
+    setState({
+      open,
+      ms,
+      mounted: open || (ms > 0 && state.mounted),
+      inFlow: open ? state.inFlow : false,
+    });
   }
+
+  const cancelOutOfFlowRaf = useCallback(() => {
+    const raf = outOfFlowRafRef.current;
+    if (raf.first !== null) {
+      cancelAnimationFrame(raf.first);
+      raf.first = null;
+    }
+    if (raf.second !== null) {
+      cancelAnimationFrame(raf.second);
+      raf.second = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!state.inFlow) cancelOutOfFlowRaf();
+  }, [state.inFlow, cancelOutOfFlowRaf]);
+
+  useEffect(() => cancelOutOfFlowRaf, [cancelOutOfFlowRaf]);
 
   // A finished close unmounts, unless the item was reopened since: the
   // updater reads the latest `open`, so a late callback cannot unmount it.
@@ -99,15 +132,26 @@ export function useCollapse(open: boolean, ms: number, options: CollapseOptions 
 
   const onContentLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      // In flow, only the first measurement is the content's own height.
-      if (inFlow && measuredRef.current) return;
-      measuredRef.current = true;
+      // If a close started while still in flow, ignore measurements from the
+      // shrinking parent clip. While open, keep accepting layout updates (such
+      // as an Android Compose field reporting its height a frame after mount).
+      if (state.inFlow && !open) return;
       contentHeight.set(event.nativeEvent.layout.height);
-      if (inFlow) {
-        requestAnimationFrame(() => requestAnimationFrame(() => setInFlow(false)));
+      if (
+        state.inFlow &&
+        outOfFlowRafRef.current.first === null &&
+        outOfFlowRafRef.current.second === null
+      ) {
+        outOfFlowRafRef.current.first = requestAnimationFrame(() => {
+          outOfFlowRafRef.current.first = null;
+          outOfFlowRafRef.current.second = requestAnimationFrame(() => {
+            outOfFlowRafRef.current.second = null;
+            setState((current) => (current.inFlow ? { ...current, inFlow: false } : current));
+          });
+        });
       }
     },
-    [inFlow, contentHeight],
+    [state.inFlow, open, contentHeight],
   );
 
   return {
@@ -115,7 +159,7 @@ export function useCollapse(open: boolean, ms: number, options: CollapseOptions 
     // Reanimated's handle is opaque to shared code (`NativeAnimatedStyle`);
     // `MotionView.native` hands it to `Animated.View` untouched.
     clipStyle: [CLIP, animatedStyle as unknown as NativeAnimatedStyle],
-    contentStyle: inFlow ? null : OUT_OF_FLOW,
+    contentStyle: state.inFlow ? null : OUT_OF_FLOW,
     onContentLayout,
     // Nothing to wait for: `progress` finishing is the end signal here.
     onClipTransitionEnd: noop,

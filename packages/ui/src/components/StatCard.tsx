@@ -83,7 +83,7 @@ export function StatCard({ label, value, unit, change, icon, onPress, style }: S
           {!!icon && <Icon name={icon} size={spacing.iconSm} color={theme.colors.mutedForeground} decorative />}
         </View>
 
-        <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: spacing.sm }}>
           <StyledText
             selectable={false}
             size="xxl"
@@ -96,7 +96,7 @@ export function StatCard({ label, value, unit, change, icon, onPress, style }: S
             <StyledText
               selectable={false}
               size="base"
-              style={{ color: theme.colors.textDim, marginLeft: spacing.xxs, marginBottom: 2 }}
+              style={{ color: theme.colors.textDim }}
             >
               {unit}
             </StyledText>

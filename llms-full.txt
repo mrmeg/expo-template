@@ -1865,7 +1865,10 @@ package's `Collapsible` and throws otherwise.
 shared values on the UI thread on native). Closed content unmounts once the
 close has run; pass `forceMount` to keep it mounted while closed, clipped to
 height 0 and `aria-hidden`. Content open on the first render does not animate,
-and server markup has it at full height. The first open can join the curve with
+and server markup has it at full height. An open section keeps following its
+content's height when children measure a frame after mount (such as an Android
+Compose `TextInput`) or grow and shrink later (such as a validation error line
+appearing) without re-running the open animation. The first open can join the curve with
 a step of a few px while the content is measured. Under reduce motion it opens
 and closes at once. A `style` on `CollapsibleContent` applies to the content
 view inside the clip.
@@ -2828,7 +2831,7 @@ import { SectionHeader } from "@mrmeg/expo-ui/components";
 - Use for: Native segmented picker (`@expo/ui`); `size="lg"` = 44 pt drawn control; a value not in `values` selects none
 - Instead of: Custom segmented views
 
-`md` (default) is the native `@expo/ui` control on iOS/Android (about 32 pt on iOS, the 40 dp Material 3 segmented button on Android; the platform owns its look). Web, and `size="lg"` on every platform, draw the kit control from theme tokens (`lg` is 44 pt; `appearance` is ignored). A `value` (or `defaultValue`) not in `values` selects no segment. The drawn control marks the selection with a raised `background` segment on the `muted` track; the `segmentedSelection: "accent"` treatment (`useThemeStore.getState().setTreatments`) restores the teal fill.
+`md` (default) is the native `@expo/ui` control on iOS/Android (about 32 pt on iOS, the 40 dp Material 3 segmented button on Android). iOS leaves the native control untinted so UIKit pairs its own pill and label colors cleanly in light and dark (`appearance` forces light/dark); Android pairs `tintColor` (`activeContainerColor`) with a contrasting `activeContentColor`. Web, and `size="lg"` on every platform, draw the kit control from theme tokens (`lg` is 44 pt; `appearance` is ignored). A `value` (or `defaultValue`) not in `values` selects no segment. The drawn control marks the selection with a raised surface segment (`background` in light, `borderStrong` in dark) on the `muted` track; the `segmentedSelection: "accent"` treatment (`useThemeStore.getState().setTreatments`) restores the accent fill with a contrasting label.
 
 ---
 
@@ -2911,6 +2914,7 @@ Props: `label`, `value`, `unit`, `change` (`{ value, direction }`), `icon`, `onP
 - `change` only for a real, measured comparison; never invent a delta to fill the tile. Without one, a tile is just a label and a value.
 - `icon` only when it encodes a category (a currency, a channel). Not decoration on every tile.
 - The label follows the `eyebrow` treatment: sentence case by default, uppercase under `eyebrow: "uppercase"`.
+- When `unit` is set, it sits on the value's baseline with a word space (`spacing.sm`) and wraps cleanly below the value on narrow cards.
 
 ## Minimal Examples
 
@@ -3011,6 +3015,9 @@ On a server-rendered web route it logs a `useId` hydration mismatch: see [Hydrat
 
 Owns label, helper/error text, clear button, password reveal, numeric filtering, left/right elements.
 
+- `TextInput` renders `leftElement`, `rightElement`, `clearable`, and `showSecureEntryToggle` inside the field's surface as siblings of the native host on iOS and Android, as well as on web; only the automatic error icon remains web-only.
+- Native `TextInput` honours the mappable subset of `style` and `focusedStyle`: typography (`color`, `fontSize`, `fontFamily`, `fontWeight`, `lineHeight`, `letterSpacing`, `textAlign`), sizing/layout (`minHeight`, `height`, `maxHeight`, `width`, `minWidth`, `maxWidth`, `margin*`, `alignSelf`, `flex*`), numeric padding (`padding*`), and surface properties (`backgroundColor`, `border*`, `opacity`, with error `borderColor` and disabled `opacity` still winning). Positive `rows` / `numberOfLines` win over `style.minHeight` and `style.height` on multiline fields, and the `textAlign` prop wins over `style.textAlign`. Unsupported keys (`fontStyle`, `textTransform`, `textDecoration*`, `fontVariant`, `textShadow*`, `textAlignVertical`, `writingDirection`, `includeFontPadding`, `transform`, shadows, non-numeric padding, and `textAlign: "justify"` on iOS) are ignored on native.
+- On iOS, SwiftUI's `Font.custom` resolves `fontFamily` by PostScript name (such as `"Inter-Regular"`), not an `expo-font` alias (such as `"Inter_400Regular"`). Unrecognized aliases silently fall back to the iOS system font; register the font under its PostScript name or pass the PostScript name in `style={{ fontFamily }}`. On Android, both typed text and the placeholder inherit `textStyle` typography while keeping `placeholderTextColor`.
 - `TextInput` on iOS/Android hides its visible label and `helperText` from assistive tech (the native field's name and hint carry them), keeps `errorText` as its own element and announces it when it appears or changes, and speaks `required` as `requiredHint` in the hint: pass a translated `requiredHint` (default `"required"`) on required fields. Native tests that `getByText` a hidden `helperText` or label need `{ includeHiddenElements: true }`; `errorText` queries are unchanged. Web uses `aria-label`, `aria-describedby` and `aria-required`.
 - `TextInput` `onBlur` fires only after a real focus on Android (the native field's first-composition blur is dropped in the package); validate on blur directly and do not add a touched-fields guard in app code.
 

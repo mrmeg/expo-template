@@ -20,6 +20,7 @@ import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { BottomSheet } from "@mrmeg/expo-ui/components/BottomSheet";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@mrmeg/expo-ui/components/Card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@mrmeg/expo-ui/components/Collapsible";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,6 +48,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@mrmeg/expo-ui/components/Item";
+import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@mrmeg/expo-ui/components/Select";
 import { StatCard } from "@mrmeg/expo-ui/components/StatCard";
 import { CaptionText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
@@ -54,7 +56,7 @@ import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@mrmeg/expo-ui/components/Tabs";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
-import { spacing } from "@mrmeg/expo-ui/constants";
+import { colors, spacing } from "@mrmeg/expo-ui/constants";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -196,6 +198,34 @@ function SegmentedVariant() {
   );
 }
 
+/** Open section ending with a native TextInput so late Compose height measurement is visible. */
+function CollapsibleWithFieldVariant() {
+  const [open, setOpen] = React.useState(true);
+  const [gateCode, setGateCode] = React.useState("");
+  return (
+    <View style={{ minWidth: 240 }}>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger>
+          <SansSerifText>Delivery details</SansSerifText>
+          <Icon name={open ? "chevron-up" : "chevron-down"} size={spacing.iconSm} color="mutedForeground" decorative />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <View style={{ gap: spacing.sm, paddingTop: spacing.xs }}>
+            <CaptionText>Leave instructions for the courier.</CaptionText>
+            <TextInput
+              size="sm"
+              label="Gate code"
+              placeholder="Optional"
+              value={gateCode}
+              onChangeText={setGateCode}
+            />
+          </View>
+        </CollapsibleContent>
+      </Collapsible>
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Seeded details
 // ---------------------------------------------------------------------------
@@ -233,6 +263,35 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
       {
         label: "with label",
         render: () => <TextInput size="sm" label="Email" placeholder="you@example.com" />,
+      },
+      {
+        label: "leading icon",
+        render: () => (
+          <View style={{ minWidth: 220 }}>
+            <TextInput
+              size="sm"
+              placeholder="Search orders"
+              leftElement={<Icon name="search" size={spacing.iconSm} color="mutedForeground" decorative />}
+            />
+          </View>
+        ),
+      },
+      {
+        label: "multiline",
+        render: () => (
+          <View style={{ minWidth: 220 }}>
+            {/* eslint-disable-next-line expo-ui/no-restyle -- gallery demo for multiline height via style.minHeight instead of rows */}
+            <TextInput size="sm" multiline placeholder="Notes for the team" style={{ minHeight: 88 }} />
+          </View>
+        ),
+      },
+      {
+        label: "centered",
+        render: () => (
+          <View style={{ minWidth: 180 }}>
+            <TextInput size="sm" placeholder="000000" style={{ textAlign: "center" }} />
+          </View>
+        ),
       },
       {
         label: "error",
@@ -646,10 +705,90 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
 </ItemGroup>`,
   },
 
+  Collapsible: {
+    summary: "One-off disclosure with animated height on every platform.",
+    variants: [
+      { label: "open with field", render: () => <CollapsibleWithFieldVariant /> },
+    ],
+    usage: `<Collapsible defaultOpen>
+  <CollapsibleTrigger>
+    <SansSerifText>Delivery details</SansSerifText>
+  </CollapsibleTrigger>
+  <CollapsibleContent>
+    <TextInput label="Gate code" placeholder="Optional" />
+  </CollapsibleContent>
+</Collapsible>`,
+  },
+
+  SegmentedControl: {
+    summary: "Platform segmented control at md; kit-drawn 44 pt control at lg and on web.",
+    variants: [
+      {
+        label: "md (light)",
+        render: () => (
+          <View
+            style={{
+              minWidth: 220,
+              padding: spacing.xs,
+              borderRadius: spacing.radiusMd,
+              backgroundColor: colors.light.colors.background,
+            }}
+          >
+            <SegmentedControl values={["Day", "Week", "Month"]} defaultValue="Day" appearance="light" />
+          </View>
+        ),
+      },
+      {
+        label: "md (dark)",
+        render: () => (
+          <View
+            style={{
+              minWidth: 220,
+              padding: spacing.xs,
+              borderRadius: spacing.radiusMd,
+              backgroundColor: colors.dark.colors.background,
+            }}
+          >
+            <SegmentedControl values={["Day", "Week", "Month"]} defaultValue="Day" appearance="dark" />
+          </View>
+        ),
+      },
+      {
+        label: "lg (44 pt)",
+        render: () => (
+          <View style={{ minWidth: 220 }}>
+            <SegmentedControl size="lg" values={["Day", "Week", "Month"]} defaultValue="Day" />
+          </View>
+        ),
+      },
+    ],
+    usage: `<SegmentedControl
+  values={["Day", "Week", "Month"]}
+  value={range}
+  onValueChange={setRange}
+/>`,
+  },
+
   StatCard: {
     summary:
       "Metric tile: label, large value, optional unit and change line. A Card, so use it for tiles in a scrolling metrics rail or one tappable metric.",
     variants: [
+      {
+        label: "with unit",
+        render: () => (
+          <View style={{ minWidth: 150 }}>
+            <StatCard label="Open orders" value="14" unit="to ship" />
+          </View>
+        ),
+      },
+      {
+        label: "narrow wrap",
+        render: () => (
+          <View style={{ width: 108 }}>
+            <StatCard label="Open orders" value="14" unit="to ship" />
+          </View>
+        ),
+      },
       {
         label: "up",
         render: () => (

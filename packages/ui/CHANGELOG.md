@@ -3,6 +3,83 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.44.0]
+
+No app code has to change to upgrade from 0.43.0, but phone screens can look
+different, which is why this is a minor version and not a patch: props that
+iOS and Android used to drop now take effect there. After upgrading, look on
+a phone at every `TextInput` that passes `style`, `focusedStyle`,
+`leftElement`, `rightElement` or `clearable` (an app that draws its own
+leading icon beside a `TextInput` and also passes `leftElement` will now show
+two), and at every default-size `SegmentedControl` on iOS, whose selected pill
+is now the system's own and no longer the accent.
+
+### Fixed
+
+- **`TextInput` renders `leftElement`, `rightElement`, and `clearable` on iOS and Android.**
+  Native `TextInput` previously destructured and discarded all three slot props,
+  so fields with a leading icon, trailing element, or clear button drew without
+  them on phones. They now render as sibling RN views inside the rounded surface
+  beside the flexed native host so text never runs under them (controlled and
+  uncontrolled `clearable` both work; only the automatic error icon stays
+  web-only). No app code has to change; apps that wrapped `TextInput` in a
+  local outlined row just to draw `leftElement` or `rightElement` can remove
+  that wrapper and pass the prop straight to `@mrmeg/expo-ui`'s `TextInput`.
+- **`TextInput` Android placeholder now matches the typed text font.**
+  `nativeTextField.android` previously passed only `color` and `textAlign` to
+  the Compose placeholder `Text`, so Android placeholders always drew in Roboto
+  at the system size regardless of `setFonts` or `textStyle`. The placeholder
+  now inherits `textStyle`'s `fontFamily`, `fontSize`, `fontWeight`,
+  `lineHeight`, `letterSpacing`, and resolved `textAlign` while keeping
+  `placeholderTextColor`. No app code has to change.
+- **`TextInput` honours `style` and `focusedStyle` on iOS and Android.**
+  Native `TextInput` previously dropped `style` and `focusedStyle`, causing
+  `minHeight`-sized multiline fields to collapse to one line and
+  `style={{ textAlign: "center" }}` fields to render left-aligned. Native now
+  maps typography (`color`, `fontSize`, `fontFamily`, `fontWeight`,
+  `lineHeight`, `letterSpacing`, `textAlign`), sizing/layout (`minHeight`,
+  `height`, `maxHeight`, `width`, `minWidth`, `maxWidth`, `margin*`,
+  `alignSelf`, `flex*`), numeric padding (`padding*`), and surface properties
+  (`backgroundColor`, `border*`, `opacity`, with error `borderColor` and
+  disabled `opacity` still winning). Positive `rows` / `numberOfLines` still
+  win over `style.minHeight` and `style.height` on multiline fields, and the
+  `textAlign` prop still wins over `style.textAlign`; the prop JSDoc and README
+  list the honoured and ignored keys, along with iOS SwiftUI's PostScript-name
+  requirement for `fontFamily`. No app code has to change; apps that passed
+  `rows` or the `textAlign` prop solely to work around native dropping `style`
+  can keep those props or return to `style`.
+- **Native `Collapsible` (`useCollapse.native`) tracks late and dynamic height changes.**
+  An initially-open native section previously dropped every `onLayout` event
+  after the first while it was still in flow, so an Android Compose `TextInput`
+  that measured a frame later left the last field clipped. Open sections now
+  keep tracking content height changes both during initial mount and after
+  settling (such as a validation error line appearing or clearing) without
+  re-running the open animation, while closed `forceMount` sections stay at
+  height 0 and a close that starts before the 2-frame settle moves out of flow
+  immediately. No app code has to change; apps that bypassed
+  `CollapsibleContent` on Android to avoid clipping open forms can render
+  `CollapsibleContent` on Android again.
+- **iOS default-size `SegmentedControl` no longer draws the system label over a custom tint.**
+  `nativeSegmentedControl` previously forwarded `tintColor` to `@expo/ui`'s
+  SwiftUI segmented `Picker`, which tinted `UISegmentedControl.selectedSegmentTintColor`
+  without setting `titleTextAttributes`. UIKit then drew its fixed system label
+  (`#000000` light, `#FFFFFF` dark) over the accent fill — dropping contrast to
+  1.86:1 in dark mode (`#FFFFFF` on `#2dd4bf`), 3.84:1 in light more-contrast
+  (`#000000` on `#0F766E`), and dark-on-dark on dark brand accents. iOS now
+  omits `tintColor` on `size="md"` so UIKit pairs its own system pill and label
+  in both appearances (matching the documented iOS behaviour); Android `md`,
+  native `size="lg"`, and web remain >= 4.5:1 across every shipped look and
+  scheme. No app code has to change; apps that switched to `size="lg"` solely
+  to avoid unreadable iOS `size="md"` labels can return to `size="md"` unless
+  they also want the 44 pt touch target or themed pill.
+- **`StatCard` separates `unit` from `value` on the shared baseline and wraps on narrow cards.**
+  `StatCard` previously placed `unit` 2 px from `value` with a hard-coded
+  `marginBottom: 2` and no wrapping, producing cramped text like `"14to ship"`
+  on both native and web. The value/unit row now uses `alignItems: "baseline"`,
+  `columnGap: spacing.sm` (8 px), and `flexWrap: "wrap"`, so the unit sits one
+  word space from the value in every look and wraps cleanly underneath on
+  narrow cards. No app code has to change.
+
 ## [0.43.0]
 
 No app code has to change to upgrade from 0.42. Two defaults changed what an
