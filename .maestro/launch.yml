@@ -23,6 +23,6 @@ env:
     id: "onboarding-flow"
 
 # First page of the three-page pager.
-- assertVisible: "Explore Templates"
+- assertVisible: "A component library"
 - assertVisible:
     id: "onboarding-next-button"

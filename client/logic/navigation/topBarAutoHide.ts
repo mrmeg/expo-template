@@ -52,3 +52,44 @@ export function nextTopBarState(
 export function revealTopBar(scrollY: number, maxScrollY: number): TopBarScrollState {
   return { hidden: false, lastY: clampScrollY(scrollY, maxScrollY) };
 }
+
+export interface NativeHeaderScrollState extends TopBarScrollState {
+  /** True once scrolled past the top zone so a revealed header shows its backdrop. */
+  elevated: boolean;
+}
+
+export interface NativeHeaderScrollInput extends TopBarScrollInput {
+  /** Vertical offset after which a revealed header shows its translucent backdrop. @default 12 */
+  elevateThreshold?: number;
+}
+
+export const INITIAL_NATIVE_HEADER_STATE: NativeHeaderScrollState = {
+  hidden: false,
+  elevated: false,
+  lastY: 0,
+};
+
+/**
+ * Scroll-linked visibility and backdrop elevation for native transparent stack
+ * headers: transparent at the top of the screen, hidden when scrolling down,
+ * and revealed with a translucent/solid backdrop when scrolling back up.
+ */
+export function nextNativeHeaderState(
+  previous: NativeHeaderScrollState,
+  input: NativeHeaderScrollInput,
+): NativeHeaderScrollState {
+  const y = clampScrollY(input.scrollY, input.maxScrollY);
+  const elevated = y > (input.elevateThreshold ?? 12);
+  const next = nextTopBarState(previous, input);
+  return { hidden: next.hidden, elevated, lastY: next.lastY };
+}
+
+/** Shown and anchored at the given scroll offset (defaulting to the top of the screen). */
+export function revealNativeHeader(
+  scrollY = 0,
+  maxScrollY = 0,
+  elevateThreshold = 12,
+): NativeHeaderScrollState {
+  const y = clampScrollY(scrollY, maxScrollY);
+  return { hidden: false, elevated: y > elevateThreshold, lastY: y };
+}

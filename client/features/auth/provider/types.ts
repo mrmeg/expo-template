@@ -132,7 +132,7 @@ export interface AuthClient {
   /**
    * Delete the signed-in user's account at the provider. Optional: a provider
    * that cannot do this from the app leaves it undefined, and the profile
-   * screen hides its Delete Account row. The session is gone afterwards either
+   * screen hides its Delete account row. The session is gone afterwards either
    * way; callers still sign out to clear local state.
    */
   deleteAccount?(): Promise<void>;

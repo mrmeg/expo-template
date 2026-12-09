@@ -13,16 +13,15 @@ function showAlert(msg: string) {
 export default function ScreenWelcomeDemo() {
   return (
     <WelcomeScreen
-      title="Welcome to Acme"
-      subtitle="The easiest way to build, ship, and grow your mobile app."
-      logoIcon="hexagon"
+      title="Welcome"
+      subtitle="Sign in or create an account to continue."
       primaryAction={{
-        label: "Create an Account",
-        onPress: () => showAlert("Sign Up"),
+        label: "Create an account",
+        onPress: () => showAlert("Sign up"),
       }}
       secondaryAction={{
         label: "I already have an account",
-        onPress: () => showAlert("Sign In"),
+        onPress: () => showAlert("Sign in"),
       }}
       socialProviders={[
         { label: "Continue with Google", icon: "globe", onPress: () => showAlert("Google") },

@@ -6,10 +6,8 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
@@ -220,12 +218,10 @@ export function SettingsScreen({ sections, header, edges = ["bottom"], style: st
             free-form header gets horizontal padding. */}
         {header ? <View style={styles.header}>{header}</View> : null}
 
-        {sections.map((section, sectionIndex) => (
-          <AnimatedView key={section.title} type="fadeSlideUp" delay={STAGGER_DELAY * (sectionIndex + 1)}>
-            <ItemGroup title={section.title} footer={section.footer}>
-              {section.items.flatMap(renderRows)}
-            </ItemGroup>
-          </AnimatedView>
+        {sections.map((section) => (
+          <ItemGroup key={section.title} title={section.title} footer={section.footer}>
+            {section.items.flatMap(renderRows)}
+          </ItemGroup>
         ))}
     </Screen>
   );

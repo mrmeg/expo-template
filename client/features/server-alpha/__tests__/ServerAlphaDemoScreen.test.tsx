@@ -47,7 +47,7 @@ const catalog: TemplateServerCatalog = {
   examples: [
     {
       id: "loader-overview",
-      label: "Loader Overview",
+      label: "Loader overview",
       route: "/server-alpha/loader-overview",
       apiPath: "/api/template/examples",
       loaderPath: "/_expo/loaders/server-alpha",
@@ -77,7 +77,7 @@ describe("ServerAlphaDemoScreen", () => {
     await render(<ServerAlphaDemoScreen />);
 
     expect(mockUseLoaderData).toHaveBeenCalled();
-    expect(screen.getByText("Loader Overview")).toBeTruthy();
+    expect(screen.getByText("Loader overview")).toBeTruthy();
     expect(screen.getByText("/server-alpha")).toBeTruthy();
   });
 

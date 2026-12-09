@@ -18,6 +18,7 @@ import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
 import { durations, easings } from "../constants/motion";
 import { StyledText } from "./StyledText";
+import { raisedSelectionFill } from "../lib/selectionFill";
 
 /**
  * SegmentedControl — a horizontal single-select control backed by the
@@ -226,7 +227,7 @@ function DrawnSegmentedControl({
   // "surface" raises a `background` pill carrying `text`; an explicit
   // `tintColor` or the "accent" treatment fills it instead.
   const raised = selection === "surface" && tintColor === undefined;
-  const pillColor = raised ? theme.colors.background : tintColor ?? theme.colors.accent;
+  const pillColor = raised ? raisedSelectionFill(theme) : tintColor ?? theme.colors.accent;
   const pillRadius = raised ? SURFACE_PILL_RADIUS : spacing.radiusSm;
   // White on the light teal is 2.4:1, and a custom tint may not pair with
   // `accentForeground` either, so pick the readable label.

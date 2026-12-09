@@ -4,8 +4,8 @@
  * Structure follows mockups/01-home.html §Scale 01–03 and mockups/05-mobile.html
  * frame 1: a search field over the registries and the looks, then one section per scale
  * (component rail → block spotlight → template grid → look rail), each with its
- * count and a link to its gallery. "Demos & Tools" stays at the bottom — it's app plumbing,
- * not part of the library story.
+ * count and a link to its gallery. "Demos & tools" stays at the bottom as a
+ * plain `ItemGroup` — it's app plumbing, not part of the library story.
  *
  * The search field is plain client-side filtering over the registries, not a
  * command palette: typing shows hits *instead of* the scale sections, and
@@ -15,16 +15,15 @@
 import { useMemo, useState } from "react";
 import { View, StyleSheet, Pressable, ScrollView } from "react-native";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText, MonoText } from "@mrmeg/expo-ui/components/StyledText";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@mrmeg/expo-ui/components/Item";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -60,6 +59,7 @@ export default function ExploreScreen() {
   const tabScrollProps = useTabScrollProps();
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  const router = useRouter();
   const [query, setQuery] = useState("");
 
   // Blank query → `[]`, which is how "not searching" is expressed: the scale
@@ -73,6 +73,12 @@ export default function ExploreScreen() {
     () => SCREEN_TEMPLATES.slice(0, EXPLORE_TEMPLATE_PREVIEW_COUNT),
     [],
   );
+
+  // Rows are `Item`s, which press rather than link: navigate by route.
+  const openRoute = (route: string) => {
+    blurActiveElementOnWeb();
+    router.push(route as never);
+  };
 
   // Pair the previewed templates into rows of 2 for the grid.
   const templateRows: ScreenTemplateEntry[][] = [];
@@ -102,7 +108,7 @@ export default function ExploreScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         {/* Search — mockup 05 frame 1 `.m-search` */}
-        <AnimatedView type="fadeSlideUp" delay={0} style={styles.searchWrapper}>
+        <View style={styles.searchWrapper}>
           <TextInput
             testID="explore-search"
             value={query}
@@ -118,14 +124,14 @@ export default function ExploreScreen() {
               <Icon name="search" size={18} color={theme.colors.mutedForeground} />
             }
           />
-        </AnimatedView>
+        </View>
 
         {searching ? (
-          <SearchResults hits={hits} query={query} styles={styles} theme={theme} />
+          <SearchResults hits={hits} query={query} styles={styles} onOpen={openRoute} />
         ) : (
           <>
             {/* ── Scale 01 · Components ───────────────────────────── */}
-            <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY} style={styles.section}>
+            <View style={styles.section}>
               <SectionHead
                 title="Components"
                 count={COMPONENTS.length}
@@ -144,15 +150,11 @@ export default function ExploreScreen() {
                   <RailCard key={entry.id} entry={entry} styles={styles} />
                 ))}
               </ScrollView>
-            </AnimatedView>
+            </View>
 
             {/* ── Scale 02 · Blocks ───────────────────────────────── */}
             {spotlight && (
-              <AnimatedView
-                type="fadeSlideUp"
-                delay={STAGGER_DELAY * 2}
-                style={styles.section}
-              >
+              <View style={styles.section}>
                 <SectionHead
                   title="Blocks"
                   count={BLOCKS.length}
@@ -184,15 +186,11 @@ export default function ExploreScreen() {
                     </MonoText>
                   </Pressable>
                 </Link>
-              </AnimatedView>
+              </View>
             )}
 
             {/* ── Scale 03 · Templates ────────────────────────────── */}
-            <AnimatedView
-              type="fadeSlideUp"
-              delay={STAGGER_DELAY * 3}
-              style={styles.section}
-            >
+            <View style={styles.section}>
               <SectionHead
                 title="Templates"
                 count={SCREEN_TEMPLATES.length}
@@ -213,9 +211,12 @@ export default function ExploreScreen() {
                           onPressIn={blurActiveElementOnWeb}
                           style={linkPressableStyle(styles.gridCard)}
                         >
-                          <View style={styles.gridIcon}>
-                            <Icon name={item.icon} color={theme.colors.primary} size={22} />
-                          </View>
+                          <Icon
+                            name={item.icon}
+                            color={theme.colors.primary}
+                            size={22}
+                            style={styles.gridIcon}
+                          />
                           <SansSerifBoldText size="body" style={styles.gridName}>
                             {item.label}
                           </SansSerifBoldText>
@@ -231,14 +232,10 @@ export default function ExploreScreen() {
                   </View>
                 ))}
               </View>
-            </AnimatedView>
+            </View>
 
             {/* ── Looks — style references for the base design system ── */}
-            <AnimatedView
-              type="fadeSlideUp"
-              delay={STAGGER_DELAY * 4}
-              style={styles.section}
-            >
+            <View style={styles.section}>
               <SectionHead
                 title="Looks"
                 count={DEMO_LOOKS.length}
@@ -257,33 +254,25 @@ export default function ExploreScreen() {
                   <LookRailCard key={demo.look.id} demo={demo} styles={styles} />
                 ))}
               </ScrollView>
-            </AnimatedView>
+            </View>
 
-            {/* ── Demos & Tools — compact list ─────────────────────── */}
-            <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY * 5} style={styles.section}>
-              <SansSerifText semantic="eyebrow" style={styles.sectionLabel}>Demos & Tools</SansSerifText>
-              <View style={styles.demoCard}>
-                {DEMOS.map((item, index) => (
-                  <View key={item.id}>
-                    <Link href={item.route as never} asChild>
-                      <Pressable
-                        onPressIn={blurActiveElementOnWeb}
-                        style={linkPressableStyle(styles.demoRow)}
-                      >
-                        <View style={styles.demoLeft}>
-                          <View style={styles.demoIcon}>
-                            <Icon name={item.icon} color={theme.colors.mutedForeground} size={16} />
-                          </View>
-                          <SansSerifText size="body" style={styles.demoLabel}>{item.label}</SansSerifText>
-                        </View>
-                        <Icon name="chevron-right" color={theme.colors.border} size={16} />
-                      </Pressable>
-                    </Link>
-                    {index < DEMOS.length - 1 && <View style={styles.demoDivider} />}
-                  </View>
-                ))}
-              </View>
-            </AnimatedView>
+            {/* ── Demos & tools — flat rows ─────────────────────────── */}
+            <ItemGroup title="Demos & tools" style={styles.section}>
+              {DEMOS.map((item) => (
+                <Item
+                  key={item.id}
+                  onPress={() => openRoute(item.route)}
+                  testID={`explore-demo-${item.id}`}
+                >
+                  <ItemContent>
+                    <ItemTitle>{item.label}</ItemTitle>
+                  </ItemContent>
+                  <ItemActions>
+                    <Icon name="chevron-right" size={18} color="mutedForeground" />
+                  </ItemActions>
+                </Item>
+              ))}
+            </ItemGroup>
           </>
         )}
       </Screen>
@@ -390,25 +379,33 @@ function LookRailCard({ demo, styles }: { demo: DemoLook; styles: ExploreStyles 
   );
 }
 
+const HIT_KIND_LABELS: Record<SearchHit["kind"], string> = {
+  component: "Component",
+  block: "Block",
+  template: "Template",
+  look: "Look",
+  tool: "Tool",
+};
+
 /**
  * Search results across the registries and the looks. Each row carries the tier it came
- * from, because "Hero" exists as both a block and a template and the badge is
+ * from, because "Hero" exists as both a block and a template and the kind is
  * what disambiguates them.
  */
 function SearchResults({
   hits,
   query,
   styles,
-  theme,
+  onOpen,
 }: {
   hits: SearchHit[];
   query: string;
   styles: ExploreStyles;
-  theme: Theme;
+  onOpen: (route: string) => void;
 }) {
   if (hits.length === 0) {
     return (
-      <View testID="explore-search-empty" style={styles.section}>
+      <View testID="explore-search-empty" style={styles.insetSection}>
         <EmptyState
           icon="search"
           title="No matches"
@@ -419,48 +416,38 @@ function SearchResults({
   }
 
   return (
-    <View style={styles.section} testID="explore-search-results">
-      <SansSerifText semantic="eyebrow" style={styles.sectionLabel}>
-        {hits.length} {hits.length === 1 ? "result" : "results"}
-      </SansSerifText>
-      <View style={styles.demoCard}>
-        {hits.map((hit, index) => (
-          <View key={`${hit.kind}:${hit.id}`}>
-            <Link href={hit.route as never} asChild>
-              <Pressable
-                onPressIn={blurActiveElementOnWeb}
-                accessibilityRole="link"
-                testID={`explore-hit-${hit.kind}-${hit.id}`}
-                style={linkPressableStyle(styles.hitRow)}
-              >
-                <View style={styles.hitBody}>
-                  <SansSerifText size="body" style={styles.hitLabel} numberOfLines={1}>
-                    {hit.label}
-                  </SansSerifText>
-                  {hit.description && (
-                    <SansSerifText size="sm" style={styles.hitDesc} numberOfLines={1}>
-                      {hit.description}
-                    </SansSerifText>
-                  )}
-                </View>
-                <View style={styles.hitKind}>
-                  <SansSerifText size="xs" style={styles.hitKindText}>{hit.kind}</SansSerifText>
-                </View>
-                <Icon name="chevron-right" color={theme.colors.border} size={16} />
-              </Pressable>
-            </Link>
-            {index < hits.length - 1 && <View style={styles.demoDivider} />}
-          </View>
-        ))}
-      </View>
-    </View>
+    <ItemGroup
+      title={`${hits.length} ${hits.length === 1 ? "result" : "results"}`}
+      style={styles.section}
+      testID="explore-search-results"
+    >
+      {hits.map((hit) => (
+        <Item
+          key={`${hit.kind}:${hit.id}`}
+          onPress={() => onOpen(hit.route)}
+          testID={`explore-hit-${hit.kind}-${hit.id}`}
+        >
+          <ItemContent>
+            <ItemTitle numberOfLines={1}>{hit.label}</ItemTitle>
+            {hit.description && (
+              <ItemDescription numberOfLines={1}>{hit.description}</ItemDescription>
+            )}
+          </ItemContent>
+          <ItemActions>
+            <ItemDescription>{HIT_KIND_LABELS[hit.kind]}</ItemDescription>
+            <Icon name="chevron-right" size={18} color="mutedForeground" />
+          </ItemActions>
+        </Item>
+      ))}
+    </ItemGroup>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // No horizontal padding: the `ItemGroup` rows carry the screen's 16 pt
+    // inset themselves, so the free-form sections below pad themselves.
     scrollContent: {
-      paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },
@@ -473,6 +460,7 @@ const createStyles = (theme: Theme) =>
     // `background`. No `overflow: "hidden"`: on web the field's focus ring is a
     // `boxShadow` on the view inside this one, which clipping would swallow.
     searchWrapper: {
+      marginHorizontal: spacing.screenPadding,
       marginBottom: spacing.xs,
       backgroundColor: theme.colors.card,
       borderRadius: spacing.radiusMd,
@@ -482,11 +470,16 @@ const createStyles = (theme: Theme) =>
     section: {
       marginTop: spacing.lg,
     },
+    insetSection: {
+      marginTop: spacing.lg,
+      paddingHorizontal: spacing.screenPadding,
+    },
     // Mockup 05 `.m-sec`
     sectionHead: {
       flexDirection: "row",
       alignItems: "baseline",
       justifyContent: "space-between",
+      paddingHorizontal: spacing.screenPadding,
       marginBottom: spacing.sm + 2,
     },
     sectionTitle: {
@@ -503,17 +496,12 @@ const createStyles = (theme: Theme) =>
     sectionLinkText: {
       color: theme.colors.link,
     },
-    sectionLabel: {
-      color: theme.colors.mutedForeground,
-      marginBottom: spacing.sm + 2,
-      marginLeft: spacing.xxs,
-    },
 
     // ── Component rail (mockup 05 `.hscroll` / `.mini-card`) ─
     railContent: {
       flexDirection: "row",
       gap: spacing.sm + 2,
-      paddingRight: spacing.lg,
+      paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.xxs,
     },
     railCard: {
@@ -562,6 +550,7 @@ const createStyles = (theme: Theme) =>
 
     // ── Block spotlight (mockup 05 `.m-block`) ──────────────
     spotlight: {
+      marginHorizontal: spacing.screenPadding,
       backgroundColor: theme.colors.card,
       borderRadius: spacing.radiusLg,
       borderWidth: 1,
@@ -584,6 +573,7 @@ const createStyles = (theme: Theme) =>
     // ── Template grid ──────────────────────────────────────
     grid: {
       gap: 12,
+      marginHorizontal: spacing.screenPadding,
     },
     gridRow: {
       flexDirection: "row",
@@ -596,19 +586,13 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.border,
       paddingVertical: spacing.md,
-      paddingHorizontal: spacing.sm,
-      alignItems: "center",
+      paddingHorizontal: spacing.md,
+      alignItems: "flex-start",
     },
     gridSpacer: {
       flex: 1,
     },
     gridIcon: {
-      width: 44,
-      height: 44,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.muted,
-      alignItems: "center",
-      justifyContent: "center",
       marginBottom: spacing.sm,
     },
     gridName: {
@@ -616,73 +600,6 @@ const createStyles = (theme: Theme) =>
       marginBottom: 2,
     },
     gridDesc: {
-      color: theme.colors.mutedForeground,
-      textAlign: "center",
-    },
-
-    // ── Demo list / search results ─────────────────────────
-    demoCard: {
-      backgroundColor: theme.colors.card,
-      borderRadius: spacing.radiusMd,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      overflow: "hidden",
-    },
-    demoRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingVertical: 12,
-      paddingHorizontal: spacing.md,
-    },
-    demoLeft: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.sm + 2,
-    },
-    demoIcon: {
-      width: 30,
-      height: 30,
-      borderRadius: spacing.radiusSm,
-      backgroundColor: theme.colors.muted,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    demoLabel: {
-      color: theme.colors.foreground,
-    },
-    demoDivider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: theme.colors.border,
-      marginLeft: spacing.md,
-    },
-
-    hitRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.sm,
-      paddingVertical: 12,
-      paddingHorizontal: spacing.md,
-    },
-    hitBody: {
-      flex: 1,
-      minWidth: 0,
-    },
-    hitLabel: {
-      color: theme.colors.foreground,
-    },
-    hitDesc: {
-      color: theme.colors.mutedForeground,
-    },
-    hitKind: {
-      paddingVertical: spacing.xxs,
-      paddingHorizontal: spacing.sm,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.muted,
-    },
-    hitKindText: {
-      textTransform: "uppercase",
-      letterSpacing: 0.6,
       color: theme.colors.mutedForeground,
     },
   });

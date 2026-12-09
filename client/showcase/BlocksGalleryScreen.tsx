@@ -22,12 +22,11 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Link } from "expo-router";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
-import { MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { EyebrowText, MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { STAGGER_DELAY, useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
@@ -91,7 +90,7 @@ export default function BlocksGalleryScreen() {
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
-        <AnimatedView type="fadeSlideUp" delay={0}>
+        <View>
           <SansSerifText size="base" style={styles.intro}>
             Composed sections you drop into any screen. Each block lives in{" "}
             <MonoText size="sm" style={styles.mono}>client/blocks/&lt;id&gt;/</MonoText>,
@@ -99,9 +98,9 @@ export default function BlocksGalleryScreen() {
             <MonoText size="sm" style={styles.mono}>bun run gen:blocks</MonoText>, and
             lists its component recipe below the preview.
           </SansSerifText>
-        </AnimatedView>
+        </View>
 
-        <AnimatedView type="fadeSlideUp" delay={STAGGER_DELAY} style={styles.chipRow}>
+        <View style={styles.chipRow}>
           <GalleryChips
             chips={chips}
             selected={category}
@@ -109,7 +108,7 @@ export default function BlocksGalleryScreen() {
             label="Filter blocks by category"
             testID="blocks-chips"
           />
-        </AnimatedView>
+        </View>
 
         {blocks.length === 0 ? (
           <EmptyState
@@ -119,13 +118,9 @@ export default function BlocksGalleryScreen() {
           />
         ) : (
           blocks.map((entry, index) => (
-            <AnimatedView
-              key={entry.id}
-              type="fadeSlideUp"
-              delay={STAGGER_DELAY * (index + 2)}
-            >
+            <View key={entry.id}>
               <BlockCard entry={entry} styles={styles} live={index < liveStages} />
-            </AnimatedView>
+            </View>
           ))
         )}
       </Screen>
@@ -163,11 +158,9 @@ function BlockCard({
     <View style={styles.block} testID={`block-card-${entry.id}`}>
       <View style={styles.blockHead}>
         <SansSerifBoldText size="base" style={styles.blockLabel}>{entry.label}</SansSerifBoldText>
-        <View style={styles.blockCategory}>
-          <SansSerifText size="xs" style={styles.blockCategoryText}>
-            {BLOCK_CATEGORY_LABELS[entry.category]}
-          </SansSerifText>
-        </View>
+        <EyebrowText style={styles.blockCategory}>
+          {BLOCK_CATEGORY_LABELS[entry.category]}
+        </EyebrowText>
       </View>
 
       <View style={styles.stage}>
@@ -186,7 +179,7 @@ function BlockCard({
       </View>
 
       <View style={styles.recipe}>
-        <SansSerifText size="xs" style={styles.recipeLabel}>Recipe</SansSerifText>
+        <EyebrowText style={styles.recipeLabel}>Recipe</EyebrowText>
         {entry.recipe.map((componentId) => (
           <RecipeChip key={componentId} componentId={componentId} styles={styles} />
         ))}
@@ -278,14 +271,6 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.foreground,
     },
     blockCategory: {
-      paddingVertical: spacing.xxs,
-      paddingHorizontal: spacing.sm + 2,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.muted,
-    },
-    blockCategoryText: {
-      textTransform: "uppercase",
-      letterSpacing: 0.9,
       color: theme.colors.mutedForeground,
     },
     // `.stage` — the block paints its own background, so this only bounds it.
@@ -315,8 +300,6 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.colors.border,
     },
     recipeLabel: {
-      textTransform: "uppercase",
-      letterSpacing: 0.8,
       color: theme.colors.mutedForeground,
     },
     recipeChip: {

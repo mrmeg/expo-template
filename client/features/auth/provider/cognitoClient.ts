@@ -111,7 +111,7 @@ const PASSWORDLESS_REJECTION_NAMES = new Set([
 ]);
 
 const PASSWORDLESS_POOL_REQUIREMENT =
-  "This user pool requires a password to sign up. Signing up without one needs a pool whose sign-in policy allows EMAIL_OTP as a first auth factor (see scripts/create-cognito-pool.sh) — add a password instead, or update the pool.";
+  "This user pool requires a password to sign up. Signing up without one needs a pool whose sign-in policy allows EMAIL_OTP as a first auth factor (see scripts/create-cognito-pool.sh). Add a password instead, or update the pool.";
 
 function toPasswordlessSignUpError(error: unknown): AuthError {
   const name = error instanceof Error ? error.name : "";

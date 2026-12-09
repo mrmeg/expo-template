@@ -220,7 +220,7 @@ describe("blocks gallery after a navigation", () => {
     }
     // Strings owned by the block components themselves — the live content that
     // `galleries.test.tsx` asserts on the arrival path.
-    expect(screen.getByText("Ship your next screen in an afternoon")).toBeTruthy();
+    expect(screen.getByText("A starting point for your app")).toBeTruthy();
     expect(screen.getByText("Common questions")).toBeTruthy();
     expect(screen.getByText("Welcome back")).toBeTruthy();
   });

@@ -28,7 +28,7 @@ interface UseClipboardReturn {
  * const { copy, copied } = useClipboard();
  *
  * <Button onPress={() => copy(referralCode)}>
- *   {copied ? "Copied!" : "Copy Code"}
+ *   {copied ? "Copied!" : "Copy code"}
  * </Button>
  * ```
  */

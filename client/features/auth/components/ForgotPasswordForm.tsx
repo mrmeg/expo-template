@@ -1,9 +1,8 @@
 import React, { useCallback, useRef, useState } from "react";
 import { View, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
-import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
-import { spacing } from "@mrmeg/expo-ui/constants";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -67,11 +66,9 @@ export function ForgotPasswordForm({
         title={t("auth.checkYourEmail")}
         description={t("auth.resetCodeSentDescription", { email: submittedEmail })}
       >
-        <View style={styles.successContainer}>
-          <SansSerifText size="base" style={styles.successText}>
-            {t("auth.didntReceiveEmail")}
-          </SansSerifText>
-        </View>
+        <SansSerifText size="base" style={styles.successText}>
+          {t("auth.didntReceiveEmail")}
+        </SansSerifText>
 
         <Button
           preset="outline"
@@ -139,16 +136,8 @@ export function ForgotPasswordForm({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    successContainer: {
-      backgroundColor: withAlpha(theme.colors.success, 0.08),
-      borderRadius: spacing.radiusSm,
-      padding: spacing.md,
-      borderWidth: 1,
-      borderColor: theme.colors.success,
-    },
     successText: {
-      color: theme.colors.foreground,
-      textAlign: "center",
+      color: theme.colors.textDim,
     },
   });
 

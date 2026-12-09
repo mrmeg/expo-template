@@ -106,11 +106,10 @@ function Stat({ label, value, unit, change }: StatsMetric) {
  * @example
  * ```tsx
  * <StatsScreen
- *   eyebrow="By the numbers"
- *   title="Trusted at scale"
+ *   title="Sample figures"
  *   stats={[
- *     { label: "Active users", value: "48.2", unit: "k", change: { value: "+12.5%", direction: "up" } },
- *     { label: "Uptime", value: "99.98", unit: "%" },
+ *     { label: "Active users", value: "9,842" },
+ *     { label: "Churn rate", value: "2.3", unit: "%" },
  *   ]}
  * />
  * ```

@@ -23,7 +23,7 @@ export interface FaqSectionItem {
 }
 
 export interface FaqSectionBlockProps {
-  /** Small uppercase label above the heading. */
+  /** Optional label above the heading. */
   eyebrow?: string;
   /** Section heading. */
   title?: string;
@@ -39,7 +39,7 @@ const DEFAULT_ITEMS: FaqSectionItem[] = [
   {
     question: "What's the difference between a block and a template?",
     answer:
-      "A template is a full screen with routing and state. A block is one section of a screen — a template is mostly blocks in a column.",
+      "A template is a full screen with routing and state. A block is one section of a screen. A template is mostly blocks in a column.",
   },
   {
     question: "Can I use blocks outside the template app?",
@@ -69,7 +69,7 @@ const DEFAULT_ITEMS: FaqSectionItem[] = [
  * ```tsx
  * <FaqSectionBlock
  *   title="Common questions"
- *   items={[{ question: "Is there a free plan?", answer: "Yes — up to 3 projects." }]}
+ *   items={[{ question: "Is there a free plan?", answer: "Yes, up to 3 projects." }]}
  * />
  * ```
  */

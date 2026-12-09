@@ -28,7 +28,7 @@ const DEFAULT_ITEMS: FeatureGridItem[] = [
   {
     icon: "droplet",
     title: "Themed by default",
-    description: "Every block reads the active theme — swap palettes without touching a block.",
+    description: "Every block reads the active theme. Swap palettes without touching a block.",
   },
   {
     icon: "smartphone",
@@ -43,7 +43,7 @@ const DEFAULT_ITEMS: FeatureGridItem[] = [
   {
     icon: "copy",
     title: "Copy, don't import",
-    description: "Blocks are open code — copy the folder and make it yours.",
+    description: "Blocks are open code. Copy the folder and make it yours.",
   },
   {
     icon: "layout-grid",
@@ -75,7 +75,7 @@ const DEFAULT_ITEMS: FeatureGridItem[] = [
  * @example
  * ```tsx
  * <FeatureGridBlock
- *   items={[{ icon: "zap", title: "Fast", description: "Ships in an afternoon." }]}
+ *   items={[{ icon: "droplet", title: "Themed", description: "Reads the active theme." }]}
  * />
  * ```
  */

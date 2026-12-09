@@ -18,7 +18,7 @@ const profileStats: ProfileStat[] = [
 
 export default function ScreenProfileDemo() {
   const actions: ProfileAction[] = [
-    { label: "Edit Profile", icon: "pen", preset: "default", onPress: () => showAlert("Edit Profile") },
+    { label: "Edit profile", icon: "pen", preset: "default", onPress: () => showAlert("Edit profile") },
     { label: "Share", icon: "share", preset: "outline", onPress: () => showAlert("Share") },
   ];
 
@@ -45,7 +45,7 @@ export default function ScreenProfileDemo() {
     <ProfileScreen
       name="Alex Rivera"
       subtitle="Senior Product Designer"
-      badge="Pro Member"
+      badge="Pro member"
       stats={profileStats}
       actions={actions}
       sections={sections}

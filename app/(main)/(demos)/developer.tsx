@@ -149,20 +149,20 @@ export default function DeveloperScreen() {
           value={Constants.expoConfig?.sdkVersion ?? "N/A"}
         />
         <InfoRow
-          label="App Version"
+          label="App version"
           value={Constants.expoConfig?.version ?? "N/A"}
         />
       </ItemGroup>
 
       <ItemGroup title="Configuration">
         <InfoRow label="API URL" value={Config.apiUrl || "(not set)"} />
-        <InfoRow label="Catch Errors" value={Config.catchErrors} />
+        <InfoRow label="Catch errors" value={Config.catchErrors} />
       </ItemGroup>
 
       {/* The button row sits in the group's first row slot; it is not an Item,
           so no hairline is drawn under it. */}
       <ItemGroup
-        title="Storage Inspector"
+        title="Storage inspector"
         footer={
           storageKeys.length === 0
             ? storageLoading
@@ -219,11 +219,11 @@ export default function DeveloperScreen() {
         ))}
       </ItemGroup>
 
-      <ItemGroup title="Auth Demo">
+      <ItemGroup title="Auth demo">
         <Item onPress={() => router.push("/(main)/(demos)/auth-demo")}>
           <ItemMedia size={36} icon="lock" iconColor={theme.colors.primary} />
           <ItemContent>
-            <ItemTitle>Open Auth Demo</ItemTitle>
+            <ItemTitle>Open auth demo</ItemTitle>
             <ItemDescription>
               Test the authentication flow with Cognito integration.
             </ItemDescription>
@@ -235,8 +235,8 @@ export default function DeveloperScreen() {
       </ItemGroup>
 
       <ItemGroup
-        title="Debug Tools"
-        footer={"The ErrorBoundary will catch this and show the error screen. Use the \"Try Again\" button to reset."}
+        title="Debug tools"
+        footer={"The ErrorBoundary will catch this and show the error screen. Use the \"Try again\" button to reset."}
       >
         <Item onPress={triggerError}>
           <ItemMedia
@@ -246,7 +246,7 @@ export default function DeveloperScreen() {
             style={styles.destructiveTile}
           />
           <ItemContent>
-            <ItemTitle style={styles.destructiveLabel}>Trigger Test Error</ItemTitle>
+            <ItemTitle style={styles.destructiveLabel}>Trigger test error</ItemTitle>
             <ItemDescription>
               Test the ErrorBoundary by triggering a controlled error.
             </ItemDescription>

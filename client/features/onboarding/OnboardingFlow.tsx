@@ -86,9 +86,9 @@ export interface OnboardingFlowProps {
  * ```tsx
  * <OnboardingFlow
  *   pages={[
- *     { icon: "compass", title: "Explore", description: "Discover new features" },
- *     { icon: "layers", title: "Components", description: "Ready-made UI" },
- *     { icon: "zap", title: "Ship Fast", description: "Launch in days" },
+ *     { icon: "compass", title: "Find your way around", description: "Browse the app's main sections" },
+ *     { icon: "layers", title: "Components", description: "Buttons, forms and lists" },
+ *     { icon: "check", title: "You're set", description: "Start with a first task" },
  *   ]}
  *   onComplete={() => router.back()}
  *   onSkip={() => router.back()}
@@ -99,7 +99,7 @@ export function OnboardingFlow({
   pages,
   onComplete,
   onSkip,
-  doneLabel = "Get Started",
+  doneLabel = "Get started",
   nextLabel = "Next",
   skipLabel = "Skip",
 }: OnboardingFlowProps) {

@@ -12,10 +12,11 @@ instead-of: "Custom sliding panels"
 
 ```tsx
 import { Drawer, Icon } from "@mrmeg/expo-ui/components";
+import { Image } from "@mrmeg/expo-ui/components/Image";
 
 <Drawer.Header
-  icon={<Icon name="hexagon" color="accent" />}
-  title="Acme"
+  icon={<Image source={appLogo} alt="" style={{ width: 24, height: 24 }} />}
+  title={appName}
   action={
     <Drawer.ToggleCollapse>
       <Icon name="panel-left" decorative />

@@ -211,7 +211,7 @@ function UploadQueueRow({
     <Item testID={testID}>
       {/* A static `Item` is not an accessible element, so the label sits on the wrapper around the name and status. */}
       <View accessible accessibilityLabel={`${fileName}, ${statusText}`} style={styles.info}>
-        <ItemMedia size={PREVIEW_SIZE} icon={kindIcons?.[kind] ?? DEFAULT_KIND_ICONS[kind]}>
+        <ItemMedia size={PREVIEW_SIZE} tile icon={kindIcons?.[kind] ?? DEFAULT_KIND_ICONS[kind]}>
           {previewUri ? <Image source={{ uri: previewUri }} alt="" fit="cover" radius="md" style={styles.preview} /> : undefined}
         </ItemMedia>
         <ItemContent>

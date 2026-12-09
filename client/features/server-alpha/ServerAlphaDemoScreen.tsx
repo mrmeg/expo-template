@@ -1,14 +1,20 @@
 import { useCallback, useReducer } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { router, useLoaderData } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { Button } from "@mrmeg/expo-ui/components/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@mrmeg/expo-ui/components/Card";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@mrmeg/expo-ui/components/Item";
 import {
   SansSerifBoldText,
   SansSerifText,
@@ -168,155 +174,117 @@ function ServerAlphaWebDemo() {
       contentContainerStyle={styles.content}
     >
       <Seo
-        title="Expo Router Server Alpha - Expo Template"
+        title="Expo Router server alpha - Expo Template"
         description="A template baseline for Expo Router API routes, middleware, and data loaders."
       />
 
-      <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <Icon name="server" color={theme.colors.primaryForeground} size={24} />
-        </View>
-        <View style={styles.heroText}>
-          <SansSerifBoldText semantic="heading" style={styles.title}>
-            Expo Router Server Alpha
-          </SansSerifBoldText>
-          <SansSerifText size="base" style={styles.subtitle}>
-            API routes, data loaders, and middleware are enabled for new projects.
+      <View style={styles.header}>
+        <SansSerifBoldText semantic="heading" style={styles.title}>
+          Expo Router server alpha
+        </SansSerifBoldText>
+        <SansSerifText size="base" style={styles.subtitle}>
+          API routes, data loaders, and middleware are enabled for new projects.
+        </SansSerifText>
+      </View>
+
+      <ItemGroup title="Overview loader">
+        <InfoRow label="Served at" value={status.servedAt} />
+        <InfoRow label="Mode" value={status.runtime.mode} />
+        <InfoRow label="Request path" value={status.request.path ?? "(static export)"} />
+        <InfoRow label="Runtime origin" value={status.runtime.origin ?? "(not provided)"} />
+        <InfoRow label="Environment" value={status.runtime.environment ?? "(default)"} />
+      </ItemGroup>
+
+      <ItemGroup title="Patterns">
+        {examples.map((example) => (
+          <Item key={example.id} onPress={() => router.push(example.route as never)}>
+            <ItemContent>
+              <ItemTitle>{example.label}</ItemTitle>
+              <ItemDescription>{example.pattern}</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Icon name="chevron-right" size={18} color="mutedForeground" />
+            </ItemActions>
+          </Item>
+        ))}
+      </ItemGroup>
+
+      <ItemGroup title="Matching API routes">
+        <InfoRow label="Endpoint" value="/api/template/status" />
+        <InfoRow label="Catalog endpoint" value="/api/template/examples" />
+        <InfoRow label="POST endpoint" value="/api/template/echo" />
+        <InfoRow label="Middleware header" value="X-Expo-Router-Middleware: 1" />
+        <InfoRow label="Caching" value="Cache-Control: no-store" />
+      </ItemGroup>
+
+      <View style={styles.apiActions}>
+        <Button
+          preset="outline"
+          size="sm"
+          onPress={refreshApiStatus}
+          disabled={apiLoading}
+          style={styles.actionButton}
+        >
+          <Icon name="refresh-cw" color={theme.colors.primary} size={14} />
+          <SansSerifText size="sm" style={styles.actionText}>
+            {apiLoading ? " Refreshing" : " Refresh status"}
           </SansSerifText>
-        </View>
+        </Button>
+        <Button
+          preset="outline"
+          size="sm"
+          onPress={refreshApiCatalog}
+          disabled={catalogLoading}
+          style={styles.actionButton}
+        >
+          <Icon name="list" color={theme.colors.primary} size={14} />
+          <SansSerifText size="sm" style={styles.actionText}>
+            {catalogLoading ? " Loading" : " Load catalog"}
+          </SansSerifText>
+        </Button>
+        <Button
+          preset="outline"
+          size="sm"
+          onPress={postEchoSample}
+          disabled={echoLoading}
+          style={styles.actionButton}
+        >
+          <Icon name="send" color={theme.colors.primary} size={14} />
+          <SansSerifText size="sm" style={styles.actionText}>
+            {echoLoading ? " Posting" : " POST echo"}
+          </SansSerifText>
+        </Button>
       </View>
 
-      <View style={styles.badges}>
-        <Badge variant="outline" text="server output" />
-        <Badge variant="outline" text="loader data" />
-        <Badge variant="outline" text="API middleware" />
-        <Badge variant="outline" text="dynamic routes" />
-      </View>
-
-      <View style={styles.card}>
-        <Card variant="outline">
-          <CardHeader>
-            <CardTitle>Overview Loader</CardTitle>
-          </CardHeader>
-          <CardContent style={styles.rows}>
-            <InfoRow label="Served at" value={status.servedAt} />
-            <InfoRow label="Mode" value={status.runtime.mode} />
-            <InfoRow label="Request path" value={status.request.path ?? "(static export)"} />
-            <InfoRow label="Runtime origin" value={status.runtime.origin ?? "(not provided)"} />
-            <InfoRow label="Environment" value={status.runtime.environment ?? "(default)"} />
-          </CardContent>
-        </Card>
-      </View>
-
-      <View style={styles.card}>
-        <Card variant="outline">
-          <CardHeader>
-            <CardTitle>Patterns</CardTitle>
-          </CardHeader>
-          <CardContent style={styles.patternList}>
-            {examples.map((example) => (
-              <Pressable
-                key={example.id}
-                onPress={() => router.push(example.route as never)}
-                style={styles.patternRow}
-              >
-                <View style={styles.patternIcon}>
-                  <Icon name="arrow-right" color={theme.colors.primary} size={16} />
-                </View>
-                <View style={styles.patternText}>
-                  <SansSerifBoldText size="base" style={styles.patternTitle}>
-                    {example.label}
-                  </SansSerifBoldText>
-                  <SansSerifText size="sm" style={styles.patternDescription}>
-                    {example.pattern}
-                  </SansSerifText>
-                </View>
-              </Pressable>
-            ))}
-          </CardContent>
-        </Card>
-      </View>
-
-      <View style={styles.card}>
-        <Card variant="outline">
-          <CardHeader>
-            <CardTitle>Matching API Routes</CardTitle>
-          </CardHeader>
-          <CardContent style={styles.rows}>
-            <InfoRow label="Endpoint" value="/api/template/status" />
-            <InfoRow label="Catalog endpoint" value="/api/template/examples" />
-            <InfoRow label="POST endpoint" value="/api/template/echo" />
-            <InfoRow label="Middleware header" value="X-Expo-Router-Middleware: 1" />
-            <InfoRow label="Caching" value="Cache-Control: no-store" />
-            <View style={styles.apiActions}>
-              <Button
-                preset="outline"
-                size="sm"
-                onPress={refreshApiStatus}
-                disabled={apiLoading}
-                style={styles.actionButton}
-              >
-                <Icon name="refresh-cw" color={theme.colors.primary} size={14} />
-                <SansSerifText size="sm" style={styles.actionText}>
-                  {apiLoading ? " Refreshing" : " Refresh status"}
-                </SansSerifText>
-              </Button>
-              <Button
-                preset="outline"
-                size="sm"
-                onPress={refreshApiCatalog}
-                disabled={catalogLoading}
-                style={styles.actionButton}
-              >
-                <Icon name="list" color={theme.colors.primary} size={14} />
-                <SansSerifText size="sm" style={styles.actionText}>
-                  {catalogLoading ? " Loading" : " Load catalog"}
-                </SansSerifText>
-              </Button>
-              <Button
-                preset="outline"
-                size="sm"
-                onPress={postEchoSample}
-                disabled={echoLoading}
-                style={styles.actionButton}
-              >
-                <Icon name="send" color={theme.colors.primary} size={14} />
-                <SansSerifText size="sm" style={styles.actionText}>
-                  {echoLoading ? " Posting" : " POST echo"}
-                </SansSerifText>
-              </Button>
-            </View>
-            {apiStatus ? (
-              <InfoRow label="Client fetched" value={apiStatus.servedAt} />
-            ) : null}
-            {apiCatalog ? (
-              <InfoRow
-                label="Catalog fetched"
-                value={`${apiCatalog.examples.length} patterns at ${apiCatalog.generatedAt}`}
-              />
-            ) : null}
-            {echoResult ? (
-              <InfoRow
-                label="Echo response"
-                value={`${echoResult.echoedAt}: ${JSON.stringify(echoResult.body)}`}
-              />
-            ) : null}
-          </CardContent>
-        </Card>
-      </View>
+      {apiStatus || apiCatalog || echoResult ? (
+        <ItemGroup title="Responses">
+          {apiStatus ? <InfoRow label="Client fetched" value={apiStatus.servedAt} /> : null}
+          {apiCatalog ? (
+            <InfoRow
+              label="Catalog fetched"
+              value={`${apiCatalog.examples.length} patterns at ${apiCatalog.generatedAt}`}
+            />
+          ) : null}
+          {echoResult ? (
+            <InfoRow
+              label="Echo response"
+              value={`${echoResult.echoedAt}: ${JSON.stringify(echoResult.body)}`}
+            />
+          ) : null}
+        </ItemGroup>
+      ) : null}
     </Screen>
   );
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
-  const { theme } = useTheme();
-  const styles = themedStyles(theme);
-
   return (
-    <View style={styles.row}>
-      <SansSerifText semantic="eyebrow" style={styles.rowLabel}>{label}</SansSerifText>
-      <SansSerifText size="base" style={styles.rowValue}>{value}</SansSerifText>
-    </View>
+    <Item>
+      <ItemContent>
+        <ItemTitle>{label}</ItemTitle>
+        <ItemDescription>{value}</ItemDescription>
+      </ItemContent>
+    </Item>
   );
 }
 
@@ -328,27 +296,16 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.background,
       paddingHorizontal: spacing.screenPadding,
     },
+    // No horizontal padding: the `ItemGroup` rows carry the screen's 16 pt
+    // inset, so the header and the action row pad themselves.
     content: {
-      gap: spacing.md,
-      padding: spacing.screenPadding,
+      gap: spacing.sectionSpacing,
+      paddingVertical: spacing.md,
       paddingBottom: spacing.xxl,
     },
-    hero: {
-      alignItems: "center",
-      flexDirection: "row",
-      gap: spacing.md,
-    },
-    heroIcon: {
-      alignItems: "center",
-      backgroundColor: theme.colors.primary,
-      borderRadius: spacing.radiusMd,
-      height: 52,
-      justifyContent: "center",
-      width: 52,
-    },
-    heroText: {
-      flex: 1,
+    header: {
       gap: spacing.xxs,
+      paddingHorizontal: spacing.screenPadding,
     },
     title: {
       color: theme.colors.foreground,
@@ -356,73 +313,17 @@ const createStyles = (theme: Theme) =>
     subtitle: {
       color: theme.colors.mutedForeground,
     },
-    badges: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: spacing.xs,
-    },
-    // Card owns its surface colors through `variant`, so the card fill lives on
-    // a wrapper around an `outline` card and matches the Card's own radius.
-    card: {
-      backgroundColor: theme.colors.card,
-      borderRadius: spacing.radiusLg,
-    },
-    rows: {
-      gap: spacing.sm,
-    },
-    patternList: {
-      gap: spacing.xs,
-    },
-    patternRow: {
-      alignItems: "center",
-      borderColor: theme.colors.border,
-      borderRadius: spacing.radiusMd,
-      borderWidth: 1,
-      flexDirection: "row",
-      gap: spacing.sm,
-      padding: spacing.sm,
-    },
-    patternIcon: {
-      alignItems: "center",
-      backgroundColor: theme.colors.muted,
-      borderRadius: spacing.radiusFull,
-      height: 32,
-      justifyContent: "center",
-      width: 32,
-    },
-    patternText: {
-      flex: 1,
-      gap: spacing.xxs,
-    },
-    patternTitle: {
-      color: theme.colors.foreground,
-    },
-    patternDescription: {
-      color: theme.colors.mutedForeground,
-    },
     apiActions: {
       flexDirection: "row",
       flexWrap: "wrap",
       gap: spacing.xs,
-      marginTop: spacing.xs,
+      paddingHorizontal: spacing.screenPadding,
     },
     actionButton: {
       alignSelf: "flex-start",
     },
     actionText: {
       color: theme.colors.primary,
-    },
-    row: {
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      gap: spacing.xxs,
-      paddingBottom: spacing.sm,
-    },
-    rowLabel: {
-      color: theme.colors.mutedForeground,
-    },
-    rowValue: {
-      color: theme.colors.foreground,
     },
   });
 

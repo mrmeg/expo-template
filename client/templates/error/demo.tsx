@@ -8,7 +8,7 @@ import { ErrorScreen, type ErrorVariant } from "./Screen";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
 const VARIANTS: { key: ErrorVariant; label: string }[] = [
-  { key: "not-found", label: "Not Found" },
+  { key: "not-found", label: "Not found" },
   { key: "offline", label: "Offline" },
   { key: "maintenance", label: "Maintenance" },
   { key: "permission-denied", label: "Permission" },
@@ -60,11 +60,11 @@ export default function ScreenErrorDemo() {
         variant={variant}
         estimatedReturn={variant === "maintenance" ? "Back by 3:00 PM EST" : undefined}
         primaryAction={{
-          label: "Try Again",
+          label: "Try again",
           onPress: () => showAlert(`Retry action for "${variant}"`),
         }}
         secondaryAction={{
-          label: "Go Home",
+          label: "Go home",
           onPress: () => showAlert("Navigate home"),
         }}
         style={styles.screen}

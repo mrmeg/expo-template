@@ -1,10 +1,9 @@
 import React from "react";
 import { View, StyleProp, ViewStyle } from "react-native";
 import { Card } from "./Card";
-import { CaptionText, EyebrowText, StyledText } from "./StyledText";
+import { EyebrowText, StyledText } from "./StyledText";
 import { Icon, type IconName } from "./Icon";
 import { useTheme } from "../hooks/useTheme";
-import { useTreatment } from "../hooks/useTreatment";
 import { spacing } from "../constants/spacing";
 
 export type StatChangeDirection = "up" | "down" | "neutral";
@@ -25,7 +24,11 @@ export interface StatCardProps {
   unit?: string;
   /** Optional signed change line below the value. */
   change?: StatCardChange;
-  /** Optional leading icon name (Lucide), rendered beside the label. */
+  /**
+   * Optional icon (Lucide), rendered beside the label. Pass one only when it
+   * encodes a category (a currency, a channel); a decorative icon on every
+   * tile adds noise.
+   */
   icon?: IconName;
   /** Makes the card pressable with scale feedback (delegates to Card). */
   onPress?: () => void;
@@ -49,19 +52,16 @@ const DIRECTION_ICON: Record<"up" | "down", IconName> = {
  * Card's rule: a tile in a collection (a scrolling metrics rail) or one
  * tappable metric, not a box around every number on a summary screen.
  *
+ * Pass `change` only for a real, measured comparison; never invent a delta
+ * to fill the tile.
+ *
  * @example
  * ```tsx
- * <StatCard
- *   label="Revenue"
- *   value="48.2"
- *   unit="k"
- *   change={{ value: "+12.5%", direction: "up" }}
- * />
+ * <StatCard label="Open orders" value="14" unit="to ship" />
  * ```
  */
 export function StatCard({ label, value, unit, change, icon, onPress, style }: StatCardProps) {
   const { theme } = useTheme();
-  const eyebrow = useTreatment("eyebrow");
 
   const changeColor = !change
     ? undefined
@@ -75,20 +75,11 @@ export function StatCard({ label, value, unit, change, icon, onPress, style }: S
     <Card onPress={onPress} style={style}>
       <View style={{ padding: spacing.cardPadding, gap: spacing.xs }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          {/* Follows the `eyebrow` treatment: sentence case as written, or the
+          {/* The `eyebrow` role owns the case: sentence as written, or the
               classic UPPERCASE overline (+0.08em @ 12px). */}
-          {eyebrow === "uppercase" ? (
-            <CaptionText
-              selectable={false}
-              style={{ color: theme.colors.textDim, textTransform: "uppercase", letterSpacing: 0.96 }}
-            >
-              {label}
-            </CaptionText>
-          ) : (
-            <EyebrowText selectable={false} style={{ color: theme.colors.textDim }}>
-              {label}
-            </EyebrowText>
-          )}
+          <EyebrowText selectable={false} style={{ color: theme.colors.textDim }}>
+            {label}
+          </EyebrowText>
           {!!icon && <Icon name={icon} size={spacing.iconSm} color={theme.colors.mutedForeground} decorative />}
         </View>
 

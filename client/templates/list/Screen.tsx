@@ -7,10 +7,9 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
+import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
@@ -86,14 +85,7 @@ export function ListScreen<T>({
 
   // Stable list plumbing (declared before any early return for Rules of Hooks).
   const renderRow = useCallback(
-    ({ item, index }: { item: T; index: number }) => (
-      <AnimatedView
-        type="fadeSlideUp"
-        delay={Math.min(index, 10) * STAGGER_DELAY}
-      >
-        {renderItem(item, index)}
-      </AnimatedView>
-    ),
+    ({ item, index }: { item: T; index: number }) => <>{renderItem(item, index)}</>,
     [renderItem]
   );
 
@@ -135,6 +127,9 @@ export function ListScreen<T>({
   // last row scrolls up out from under the home indicator); Screen takes the
   // other edges and paints the background.
   const insets = useWindowInsets();
+  const { headerInset } = useScreenChrome();
+  const handleScroll = useScreenScrollHandler();
+  const topHeaderInset = !edges.includes("top") && headerInset > 0 ? headerInset : 0;
   const bottomInset = edges.includes("bottom") ? insets.bottom : 0;
   const screenEdges = edges.filter((edge) => edge !== "bottom");
 
@@ -182,7 +177,7 @@ export function ListScreen<T>({
   );
 
   return (
-    <Screen edges={screenEdges} padded={false} style={styleOverride} testID="list-screen">
+    <Screen edges={screenEdges} padded={false} headerInset="none" style={styleOverride} testID="list-screen">
       <FlatList
         data={data}
         keyExtractor={keyExtractor}
@@ -191,8 +186,11 @@ export function ListScreen<T>({
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
           data.length === 0 ? styles.emptyFlatList : styles.listContent,
+          topHeaderInset > 0 ? { paddingTop: topHeaderInset } : null,
           { paddingBottom: (data.length === 0 ? 0 : spacing.xxl) + bottomInset },
         ]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         refreshControl={refreshControl}
         testID="list-screen-list"

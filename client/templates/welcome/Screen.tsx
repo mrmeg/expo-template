@@ -5,11 +5,9 @@ import {
   Platform,
   StyleProp,
   ViewStyle,
-  Animated,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { useStaggeredEntrance, STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
@@ -65,11 +63,6 @@ export function WelcomeScreen({
   const { theme } = useTheme();
   const styles = themedStyles(theme);
 
-  // Staggered entrance animations
-  const logoEntrance = useStaggeredEntrance({ type: "scale", delay: 0 });
-  const titleEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY });
-  const actionsEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY * 3 });
-
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }, styleOverride]}>
       {/* Top spacer */}
@@ -78,24 +71,20 @@ export function WelcomeScreen({
       {/* Logo + Title */}
       <View style={styles.hero}>
         {logo ? (
-          <Animated.View style={logoEntrance}>{logo}</Animated.View>
+          <View>{logo}</View>
         ) : (
           logoIcon && (
-            <Animated.View style={logoEntrance}>
-              <View style={styles.logoContainer}>
-                <Icon name={logoIcon} size={48} color={theme.colors.accentForeground} />
-              </View>
-            </Animated.View>
+            <View style={styles.logoContainer}>
+              <Icon name={logoIcon} size={48} color={theme.colors.accentForeground} />
+            </View>
           )
         )}
 
-        <Animated.View style={titleEntrance}>
-          <SectionHeader align="center" title={title} description={subtitle} />
-        </Animated.View>
+        <SectionHeader align="center" title={title} description={subtitle} />
       </View>
 
       {/* Bottom actions */}
-      <Animated.View style={[styles.actions, actionsEntrance]}>
+      <View style={styles.actions}>
         {/* Social providers */}
         {socialProviders && socialProviders.length > 0 && (
           <>
@@ -154,7 +143,7 @@ export function WelcomeScreen({
         {footerText && (
           <SansSerifText size="xs" style={styles.footerText}>{footerText}</SansSerifText>
         )}
-      </Animated.View>
+      </View>
     </View>
   );
 }

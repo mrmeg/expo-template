@@ -28,11 +28,10 @@ export default function ScreenHeroDemo() {
       <View style={styles.centeredWrapper}>
         <HeroScreen
           layout="centered"
-          eyebrow="New"
-          title="Ship your app faster"
-          description="A production-ready Expo template with authentication, theming, and a full component library included."
-          primaryAction={{ label: "Get Started", onPress: () => showAlert("Get Started") }}
-          secondaryAction={{ label: "Learn More", onPress: () => showAlert("Learn More") }}
+          title="A starting point for your app"
+          description="Sign-in, billing and media uploads are wired up, and a library of components covers the rest of the screens."
+          primaryAction={{ label: "Get started", onPress: () => showAlert("Get started") }}
+          secondaryAction={{ label: "Read the docs", onPress: () => showAlert("Read the docs") }}
           style={styles.centeredScreen}
         />
       </View>
@@ -43,12 +42,11 @@ export default function ScreenHeroDemo() {
       <View style={styles.fullBleedWrapper}>
         <HeroScreen
           layout="fullBleed"
-          eyebrow="Featured"
-          title="Built for teams that ship"
-          description="Everything you need to go from idea to production, wrapped in a design system that feels great out of the box."
+          title="Hero with an image"
+          description="The image fills the screen behind a flat scrim, so the text stays readable. Pass your own image."
           image={require("@/assets/images/splash-icon.png")}
-          primaryAction={{ label: "Start free", onPress: () => showAlert("Start free") }}
-          secondaryAction={{ label: "View demo", onPress: () => showAlert("View demo") }}
+          primaryAction={{ label: "Get started", onPress: () => showAlert("Get started") }}
+          secondaryAction={{ label: "Read the docs", onPress: () => showAlert("Read the docs") }}
           style={styles.fullBleedScreen}
         />
       </View>

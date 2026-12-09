@@ -9,9 +9,8 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
+import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText, EyebrowText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -154,6 +153,9 @@ export function NotificationListScreen({
   // last row scrolls up out from under the home indicator); Screen takes the
   // other edges and paints the background.
   const insets = useWindowInsets();
+  const { headerInset } = useScreenChrome();
+  const handleScroll = useScreenScrollHandler();
+  const topHeaderInset = !edges.includes("top") && headerInset > 0 ? headerInset : 0;
   const bottomInset = edges.includes("bottom") ? insets.bottom : 0;
   const listEdges = edges.filter((edge) => edge !== "bottom");
 
@@ -249,53 +251,42 @@ export function NotificationListScreen({
     </View>
   );
 
-  const renderItem = ({
-    item,
-    index,
-  }: {
-    item: NotificationItem;
-    index: number;
-  }) => (
-    <AnimatedView
-      type="fadeSlideUp"
-      delay={Math.min(index, 10) * STAGGER_DELAY}
+  const renderItem = ({ item }: { item: NotificationItem }) => (
+    <Pressable
+      onPress={() => handlePress(item)}
+      onLongPress={() => handleLongPress(item)}
+      style={
+        Platform.OS === "web"
+          ? {
+            ...StyleSheet.flatten([
+              styles.row,
+              !item.read && styles.rowUnread,
+            ]),
+            cursor: "pointer" as any,
+          }
+          : StyleSheet.flatten([styles.row, !item.read && styles.rowUnread])
+      }
     >
-      <Pressable
-        onPress={() => handlePress(item)}
-        onLongPress={() => handleLongPress(item)}
-        style={
-          Platform.OS === "web"
-            ? {
-              ...StyleSheet.flatten([
-                styles.row,
-                !item.read && styles.rowUnread,
-              ]),
-              cursor: "pointer" as any,
-            }
-            : StyleSheet.flatten([styles.row, !item.read && styles.rowUnread])
-        }
-      >
-        <ItemMedia icon={item.icon} iconColor="foreground" />
+      <ItemMedia icon={item.icon} iconColor="foreground" />
 
-        <ItemContent style={styles.rowContent}>
-          <View style={styles.rowTitleLine}>
-            <ItemTitle
-              fontWeight={item.read ? "medium" : "semibold"}
-              style={styles.rowTitle}
-              numberOfLines={1}
-            >
-              {item.title}
-            </ItemTitle>
-            <SansSerifText size="sm" style={styles.rowTime}>
-              {formatRelativeTime(item.timestamp)}
-            </SansSerifText>
-          </View>
-          <ItemDescription numberOfLines={2}>{item.body}</ItemDescription>
-        </ItemContent>
+      <ItemContent style={styles.rowContent}>
+        <View style={styles.rowTitleLine}>
+          <ItemTitle
+            fontWeight={item.read ? "medium" : "semibold"}
+            style={styles.rowTitle}
+            numberOfLines={1}
+          >
+            {item.title}
+          </ItemTitle>
+          <SansSerifText size="sm" style={styles.rowTime}>
+            {formatRelativeTime(item.timestamp)}
+          </SansSerifText>
+        </View>
+        <ItemDescription numberOfLines={2}>{item.body}</ItemDescription>
+      </ItemContent>
 
-        {!item.read && <View style={styles.unreadDot} />}
-      </Pressable>
-    </AnimatedView>
+      {!item.read && <View style={styles.unreadDot} />}
+    </Pressable>
   );
 
   // -----------------------------------------------------------------------
@@ -314,7 +305,7 @@ export function NotificationListScreen({
   );
 
   return (
-    <Screen edges={listEdges} padded={false} style={styleOverride} testID={testID}>
+    <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
       <SectionList
         testID="notifications-list"
         sections={sections}
@@ -325,8 +316,11 @@ export function NotificationListScreen({
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
           notifications.length === 0 ? styles.emptyList : styles.listContent,
+          topHeaderInset > 0 ? { paddingTop: topHeaderInset } : null,
           { paddingBottom: (notifications.length === 0 ? 0 : spacing.xxl) + bottomInset },
         ]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         stickySectionHeadersEnabled={false}
         refreshControl={refreshControl}

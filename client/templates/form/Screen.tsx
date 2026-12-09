@@ -5,12 +5,11 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
-  Animated,
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { useStaggeredEntrance, STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
+import { useScreenBackdrop, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
@@ -123,6 +122,9 @@ export function FormScreen({
 }: FormScreenProps) {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const { headerInset } = useScreenChrome();
+  const handleScroll = useScreenScrollHandler();
+  const backdrop = useScreenBackdrop();
   const styles = themedStyles(theme);
 
   const [currentStep, setCurrentStep] = useState(0);
@@ -133,12 +135,6 @@ export function FormScreen({
   const isLastFormStep = currentStep === totalSteps - 1;
   const isLastStep = isReviewStep || (!showReview && isLastFormStep);
   const step = isReviewStep ? null : steps[currentStep];
-
-  // Staggered entrance animations
-  const indicatorEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: 0 });
-  const titleEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY });
-  const contentEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY * 2 });
-  const navEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY * 3 });
 
   const handleNext = async () => {
     // Buttons keep the keyboard open (see keyboardDismiss.ts); advancing hides it.
@@ -186,37 +182,41 @@ export function FormScreen({
     <View style={[styles.container, { paddingBottom: insets.bottom }, styleOverride]}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          headerInset > 0 ? { paddingTop: spacing.md + headerInset } : null,
+        ]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
         onScrollBeginDrag={Platform.OS === "android" ? dismissKeyboard : undefined}
       >
+        {backdrop}
         {header}
 
         {/* Step indicator */}
-        <Animated.View style={indicatorEntrance}>
-          <StepIndicator steps={steps} currentStep={currentStep} theme={theme} />
-        </Animated.View>
+        <StepIndicator steps={steps} currentStep={currentStep} theme={theme} />
 
         {/* Step title + description */}
-        <Animated.View style={[styles.titleContainer, titleEntrance]}>
+        <View style={styles.titleContainer}>
           <SectionHeader
             title={isReviewStep ? "Review" : step?.title ?? ""}
             description={!isReviewStep ? step?.description : undefined}
           />
-        </Animated.View>
+        </View>
 
         {/* Step content */}
-        <Animated.View style={[styles.contentContainer, contentEntrance]}>
+        <View style={styles.contentContainer}>
           {isReviewStep && renderReview
             ? renderReview(form.getValues())
             : step?.content(form)}
-        </Animated.View>
+        </View>
       </ScrollView>
 
       {/* Bottom navigation */}
-      <Animated.View style={[styles.nav, navEntrance]}>
+      <View style={styles.nav}>
         {currentStep > 0 ? (
           <Button
             preset="outline"
@@ -237,7 +237,7 @@ export function FormScreen({
           style={styles.navButton}
           text={nextButtonLabel}
         />
-      </Animated.View>
+      </View>
     </View>
   );
 }

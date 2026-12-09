@@ -24,7 +24,7 @@ export type TemplateServerCatalog = {
 const EXAMPLES: TemplateServerExample[] = [
   {
     id: "loader-overview",
-    label: "Overview Loader",
+    label: "Overview loader",
     route: "/server-alpha",
     apiPath: "/api/template/examples",
     loaderPath: "/_expo/loaders/server-alpha",
@@ -38,7 +38,7 @@ const EXAMPLES: TemplateServerExample[] = [
   },
   {
     id: "dynamic-loader",
-    label: "Dynamic Route",
+    label: "Dynamic route",
     route: "/server-alpha/dynamic-loader",
     apiPath: "/api/template/examples",
     loaderPath: null,
@@ -52,7 +52,7 @@ const EXAMPLES: TemplateServerExample[] = [
   },
   {
     id: "api-route",
-    label: "API Route",
+    label: "API route",
     route: "/server-alpha/api-route",
     apiPath: "/api/template/echo",
     loaderPath: "/_expo/loaders/server-alpha/api-route",

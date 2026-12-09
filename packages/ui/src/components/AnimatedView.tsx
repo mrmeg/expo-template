@@ -20,8 +20,8 @@ interface AnimatedViewProps extends ViewProps {
    */
   enterDuration?: number;
   /**
-   * Delay before starting the enter animation (in milliseconds)
-   * Useful for staggered animations
+   * Delay before starting the enter animation (in milliseconds).
+   * Orders the pieces of one reveal; do not stagger list rows with it.
    * @default 0
    */
   delay?: number;
@@ -31,10 +31,14 @@ interface AnimatedViewProps extends ViewProps {
  * Cross-Platform Animated View Component
  * Uses React Native Animated for lightweight cross-platform animations
  *
+ * Screens are static by default. Use this for the one moment per screen that
+ * earns an entrance (a result arriving, a first-run reveal), not for every
+ * section and never per row.
+ *
  * Features:
  * - Multiple animation types (fade, fadeSlideUp, fadeSlideDown, scale)
  * - Configurable enter duration
- * - Optional delay for staggered animations
+ * - Optional delay to order the pieces of one reveal
  * - Respects reduced motion accessibility preference
  *
  * Usage:
@@ -46,11 +50,6 @@ interface AnimatedViewProps extends ViewProps {
  *
  * // Fade with slide up
  * <AnimatedView type="fadeSlideUp">
- *   {children}
- * </AnimatedView>
- *
- * // With delay (for staggered lists)
- * <AnimatedView type="fadeSlideUp" delay={100}>
  *   {children}
  * </AnimatedView>
  * ```

@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { View, StyleSheet, Pressable } from "react-native";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
+import { View, StyleSheet, Pressable, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -11,7 +10,6 @@ import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import {
   Item,
   ItemGroup,
-  ItemMedia,
   ItemContent,
   ItemTitle,
   ItemDescription,
@@ -122,7 +120,7 @@ function ProfileScreen() {
         messages: [
           isAuthError(err) && err.message
             ? err.message
-            : `We couldn't start ${PROVIDER_META[provider].label} sign-in.`,
+            : `We couldn't start ${PROVIDER_LABELS[provider]} sign-in.`,
         ],
         duration: 3000,
       });
@@ -131,7 +129,7 @@ function ProfileScreen() {
 
   const handleDeleteAccount = () => {
     Alert.show({
-      title: "Delete Account",
+      title: "Delete account",
       message: "This action cannot be undone. Your account and its data will be permanently deleted.",
       buttons: [
         { text: "Cancel", style: "cancel" },
@@ -168,12 +166,12 @@ function ProfileScreen() {
 
   const handleSignOut = async () => {
     Alert.show({
-      title: "Sign Out",
+      title: "Sign out",
       message: "Are you sure you want to sign out?",
       buttons: [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Sign Out",
+          text: "Sign out",
           style: "destructive",
           onPress: async () => {
             try {
@@ -242,7 +240,7 @@ function ProfileScreen() {
               onPress={handleEditProfile}
             >
               <Icon name="pencil" size={14} color={theme.colors.primary} />
-              <SansSerifText size="base" style={styles.editButtonText}> Edit Profile</SansSerifText>
+              <SansSerifText size="base" style={styles.editButtonText}> Edit profile</SansSerifText>
             </Button>
           </View>
 
@@ -250,7 +248,6 @@ function ProfileScreen() {
             theme={theme}
             userId={user?.userId}
             billing={billing}
-            entitled={entitled}
             statusColor={statusColor}
             statusLabel={statusLabel}
             billingAction={billingAction}
@@ -260,12 +257,11 @@ function ProfileScreen() {
           />
 
           <View>
-            <ItemGroup title="Account Settings">
+            <ItemGroup title="Account settings">
               {capabilities.canResetPassword && (
                 <Item onPress={changePassword.start}>
-                  <ItemMedia size={36} icon="key" />
                   <ItemContent>
-                    <ItemTitle>Change Password</ItemTitle>
+                    <ItemTitle>Change password</ItemTitle>
                     <ItemDescription>We email a code to {user?.email}</ItemDescription>
                   </ItemContent>
                   <ItemActions>
@@ -274,9 +270,8 @@ function ProfileScreen() {
                 </Item>
               )}
               <Item onPress={() => setPrivacyOpen((open) => !open)}>
-                <ItemMedia size={36} icon="shield" />
                 <ItemContent>
-                  <ItemTitle>Privacy Settings</ItemTitle>
+                  <ItemTitle>Privacy settings</ItemTitle>
                 </ItemContent>
                 <ItemActions>
                   <Icon
@@ -291,7 +286,6 @@ function ProfileScreen() {
               <CollapsibleContent>
                 <ItemGroup testID="profile-privacy-settings">
                   <Item>
-                    <ItemMedia size={36} icon="eye" />
                     <ItemContent>
                       <ItemTitle>Public profile</ItemTitle>
                       <ItemDescription>Let others find your profile</ItemDescription>
@@ -304,7 +298,6 @@ function ProfileScreen() {
                     </ItemActions>
                   </Item>
                   <Item>
-                    <ItemMedia size={36} icon="chart-no-axes-column" />
                     <ItemContent>
                       <ItemTitle>Share analytics</ItemTitle>
                       <ItemDescription>Anonymous usage data helps improve the app</ItemDescription>
@@ -323,9 +316,8 @@ function ProfileScreen() {
 
           <ItemGroup title="Notifications">
             <Item>
-              <ItemMedia size={36} icon="mail" />
               <ItemContent>
-                <ItemTitle>Email Notifications</ItemTitle>
+                <ItemTitle>Email notifications</ItemTitle>
               </ItemContent>
               <ItemActions>
                 <Switch
@@ -335,9 +327,8 @@ function ProfileScreen() {
               </ItemActions>
             </Item>
             <Item>
-              <ItemMedia size={36} icon="bell" />
               <ItemContent>
-                <ItemTitle>Push Notifications</ItemTitle>
+                <ItemTitle>Push notifications</ItemTitle>
               </ItemContent>
               <ItemActions>
                 <Switch
@@ -347,9 +338,8 @@ function ProfileScreen() {
               </ItemActions>
             </Item>
             <Item>
-              <ItemMedia size={36} icon="send" />
               <ItemContent>
-                <ItemTitle>Marketing Emails</ItemTitle>
+                <ItemTitle>Marketing emails</ItemTitle>
               </ItemContent>
               <ItemActions>
                 <Switch
@@ -362,21 +352,16 @@ function ProfileScreen() {
 
           {capabilities.socialProviders.length > 0 && (
             <ItemGroup
-              title="Connected Accounts"
+              title="Connected accounts"
               footer="Signing in with a provider links it to this account."
             >
               {capabilities.socialProviders.map((provider) => {
-                const meta = PROVIDER_META[provider];
+                const label = PROVIDER_LABELS[provider];
                 return (
                   <Item key={provider} onPress={() => handleConnect(provider)}>
-                    <ItemMedia size={36} style={meta.tile(styles)}>
-                      <SansSerifBoldText size="body" style={meta.letter(styles)}>
-                        {meta.initial}
-                      </SansSerifBoldText>
-                    </ItemMedia>
                     <ItemContent>
-                      <ItemTitle>{meta.label}</ItemTitle>
-                      <ItemDescription>Connect with {meta.label} sign-in</ItemDescription>
+                      <ItemTitle>{label}</ItemTitle>
+                      <ItemDescription>Connect with {label} sign-in</ItemDescription>
                     </ItemContent>
                     <ItemActions>
                       <Icon name="link-2" size={18} color={theme.colors.primary} />
@@ -388,30 +373,20 @@ function ProfileScreen() {
           )}
 
           {showDangerZone && (
-            <ItemGroup title="Danger Zone">
+            <ItemGroup title="Danger zone">
               {isAuthenticated && (
                 <Item onPress={handleSignOut}>
-                  <ItemMedia
-                    size={36}
-                    icon="log-out"
-                    iconColor={theme.colors.destructive}
-                    style={styles.destructiveTile}
-                  />
+                  <Icon name="log-out" size={20} color={theme.colors.destructive} />
                   <ItemContent>
-                    <ItemTitle style={styles.destructiveLabel}>Sign Out</ItemTitle>
+                    <ItemTitle style={styles.destructiveLabel}>Sign out</ItemTitle>
                   </ItemContent>
                 </Item>
               )}
               {capabilities.canDeleteAccount && (
                 <Item onPress={handleDeleteAccount}>
-                  <ItemMedia
-                    size={36}
-                    icon="trash"
-                    iconColor={theme.colors.destructive}
-                    style={styles.destructiveTile}
-                  />
+                  <Icon name="trash" size={20} color={theme.colors.destructive} />
                   <ItemContent>
-                    <ItemTitle style={styles.destructiveLabel}>Delete Account</ItemTitle>
+                    <ItemTitle style={styles.destructiveLabel}>Delete account</ItemTitle>
                   </ItemContent>
                 </Item>
               )}
@@ -432,37 +407,16 @@ function ProfileScreen() {
   );
 }
 
-type ProfileStyles = ReturnType<typeof createStyles>;
-
-/** Brand tiles for the federated providers the env can list. */
-const PROVIDER_META: Record<
-  SocialAuthProviderName,
-  {
-    label: string;
-    initial: string;
-    tile: (styles: ProfileStyles) => StyleProp<ViewStyle>;
-    letter: (styles: ProfileStyles) => StyleProp<TextStyle>;
-  }
-> = {
-  google: {
-    label: "Google",
-    initial: "G",
-    tile: (styles) => styles.googleTile,
-    letter: (styles) => styles.providerLetter,
-  },
-  apple: {
-    label: "Apple",
-    initial: "A",
-    tile: (styles) => styles.appleTile,
-    letter: (styles) => styles.appleLetter,
-  },
+/** Names of the federated providers the env can list. */
+const PROVIDER_LABELS: Record<SocialAuthProviderName, string> = {
+  google: "Google",
+  apple: "Apple",
 };
 
 function AccountInfoSection({
   theme,
   userId,
   billing,
-  entitled,
   statusColor,
   statusLabel,
   billingAction,
@@ -473,7 +427,6 @@ function AccountInfoSection({
   theme: Theme;
   userId?: string;
   billing?: BillingSummary;
-  entitled: boolean;
   statusColor: string;
   statusLabel: string;
   billingAction: "manage" | "upgrade" | null;
@@ -482,9 +435,8 @@ function AccountInfoSection({
   onUpgrade: () => void;
 }) {
   return (
-    <ItemGroup title="Account Info">
+    <ItemGroup title="Account info">
       <Item>
-        <ItemMedia size={36} icon="user" />
         <ItemContent>
           <ItemTitle>User ID</ItemTitle>
         </ItemContent>
@@ -493,11 +445,6 @@ function AccountInfoSection({
         </ItemActions>
       </Item>
       <Item>
-        <ItemMedia
-          size={36}
-          icon="award"
-          iconColor={entitled ? theme.colors.success : theme.colors.mutedForeground}
-        />
         <ItemContent>
           <ItemTitle>Plan</ItemTitle>
         </ItemContent>
@@ -506,7 +453,6 @@ function AccountInfoSection({
         </ItemActions>
       </Item>
       <Item>
-        <ItemMedia size={36} icon="calendar" />
         <ItemContent>
           <ItemTitle>Renews</ItemTitle>
         </ItemContent>
@@ -517,7 +463,6 @@ function AccountInfoSection({
         </ItemActions>
       </Item>
       <Item>
-        <ItemMedia size={36} icon="shield" iconColor={statusColor} />
         <ItemContent>
           <ItemTitle>Status</ItemTitle>
         </ItemContent>
@@ -527,7 +472,7 @@ function AccountInfoSection({
       </Item>
       {billing?.cancelAtPeriodEnd && (
         <Item>
-          <ItemMedia size={36} icon="triangle-exclamation-point" iconColor={theme.colors.warning} />
+          <Icon name="triangle-exclamation-point" size={20} color={theme.colors.warning} />
           <ItemContent>
             <ItemDescription>
               Your plan is scheduled to end. Re-enable from Manage
@@ -538,7 +483,7 @@ function AccountInfoSection({
       )}
       {billing?.status === "past_due" && (
         <Item>
-          <ItemMedia size={36} icon="triangle-exclamation-point" iconColor={theme.colors.warning} />
+          <Icon name="triangle-exclamation-point" size={20} color={theme.colors.warning} />
           <ItemContent>
             <ItemDescription>
               Your last payment failed. Update your payment method in Manage
@@ -552,17 +497,12 @@ function AccountInfoSection({
           onPress={billingAction === "manage" ? onManageBilling : onUpgrade}
           disabled={isCreatingPortal}
         >
-          <ItemMedia
-            size={36}
-            icon={billingAction === "manage" ? "credit-card" : "zap"}
-            iconColor={theme.colors.accent}
-          />
           <ItemContent>
             <ItemTitle style={{ color: theme.colors.link }}>
               {billingAction === "manage"
                 ? isCreatingPortal
                   ? "Opening…"
-                  : "Manage Subscription"
+                  : "Manage subscription"
                 : "Upgrade"}
             </ItemTitle>
           </ItemContent>
@@ -660,25 +600,6 @@ const createStyles = (theme: Theme) =>
     editButtonText: {
       color: theme.colors.primary,
     },
-    // Brand tiles for the provider rows; ItemMedia has no tint variant. They
-    // reach ItemMedia through PROVIDER_META, which no-restyle cannot follow.
-    googleTile: {
-      // eslint-disable-next-line expo-ui/no-raw-colors -- Google brand red; must not follow the theme
-      backgroundColor: "#DB4437",
-    },
-    appleTile: {
-      backgroundColor: theme.colors.foreground,
-    },
-    providerLetter: {
-      color: palette.white,
-    },
-    appleLetter: {
-      color: theme.colors.background,
-    },
-    destructiveTile: {
-      // eslint-disable-next-line expo-ui/no-restyle -- destructive icon tile tint; ItemMedia has no tint variant
-      backgroundColor: withAlpha(theme.colors.destructive, 0.12),
-    },
     destructiveLabel: {
       color: theme.colors.destructive,
     },
@@ -693,9 +614,9 @@ function messagesForProblem(problem: BillingProblem): string[] {
   case "billing-disabled":
     return ["Billing isn't enabled in this environment."];
   case "no-customer":
-    return ["You don't have a Stripe customer yet — subscribe first."];
+    return ["You don't have a Stripe customer yet. Subscribe first."];
   case "billing-conflict":
-    return ["Your account is linked to multiple Stripe customers — contact support."];
+    return ["Your account is linked to multiple Stripe customers. Contact support."];
   case "configuration-missing":
     return [problem.message || "Billing configuration is incomplete."];
   case "unknown-plan":
@@ -703,7 +624,7 @@ function messagesForProblem(problem: BillingProblem): string[] {
   case "bad-request":
     return [problem.message || "We couldn't process that request."];
   case "network-error":
-    return ["Connection interrupted — please try again."];
+    return ["Connection interrupted. Try again."];
   case "server-error":
   default:
     return [problem.message || "Something went wrong. Please try again."];

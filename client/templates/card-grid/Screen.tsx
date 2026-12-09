@@ -9,9 +9,8 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
-import { STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
+import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -105,6 +104,9 @@ export function CardGridScreen<T>({
   // last row scrolls up out from under the home indicator); Screen takes the
   // other edges and paints the background.
   const insets = useWindowInsets();
+  const { headerInset } = useScreenChrome();
+  const handleScroll = useScreenScrollHandler();
+  const topHeaderInset = !edges.includes("top") && headerInset > 0 ? headerInset : 0;
   const bottomInset = edges.includes("bottom") ? insets.bottom : 0;
   const listEdges = edges.filter((edge) => edge !== "bottom");
 
@@ -197,23 +199,15 @@ export function CardGridScreen<T>({
 
   const renderItem = useCallback(
     ({ item, index }: { item: T; index: number }) => {
-      const delay = Math.min(index, 10) * STAGGER_DELAY;
-
       if (onCardPress) {
         return (
           <Pressable onPress={() => onCardPress(item)} style={columnFlexStyle}>
-            <AnimatedView type="fadeSlideUp" delay={delay} style={fullFlexStyle}>
-              {renderCard(item, index)}
-            </AnimatedView>
+            <View style={fullFlexStyle}>{renderCard(item, index)}</View>
           </Pressable>
         );
       }
 
-      return (
-        <AnimatedView type="fadeSlideUp" delay={delay} style={columnFlexStyle}>
-          {renderCard(item, index)}
-        </AnimatedView>
-      );
+      return <View style={columnFlexStyle}>{renderCard(item, index)}</View>;
     },
     [onCardPress, renderCard, columnFlexStyle, fullFlexStyle]
   );
@@ -302,7 +296,7 @@ export function CardGridScreen<T>({
   // -------------------------------------------------------------------------
 
   return (
-    <Screen edges={listEdges} padded={false} style={styleOverride} testID={testID}>
+    <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
       <FlatList
         testID="card-grid-list"
         data={data}
@@ -314,8 +308,11 @@ export function CardGridScreen<T>({
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
           data.length === 0 ? styles.emptyFlatList : [styles.gridContent, cardGapStyle],
+          topHeaderInset > 0 ? { paddingTop: topHeaderInset } : null,
           { paddingBottom: (data.length === 0 ? 0 : spacing.xxl) + bottomInset },
         ]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         refreshControl={refreshControl}
       />

@@ -3,7 +3,7 @@ import type { ScreenTemplateEntry } from "../types";
 export const meta: ScreenTemplateEntry = {
   id: "detail-hero",
   route: "/(main)/(demos)/detail-hero",
-  label: "Detail / Hero",
+  label: "Detail / hero",
   description: "Hero image detail view",
   icon: "panels-top-left",
   order: 130,

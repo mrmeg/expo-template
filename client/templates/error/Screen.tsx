@@ -4,11 +4,9 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
-  Animated,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { useStaggeredEntrance, STAGGER_DELAY } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -102,42 +100,35 @@ export function ErrorScreen({
   const resolvedTitle = title ?? defaults.title;
   const resolvedDescription = description ?? defaults.description;
 
-  // Staggered entrance animations — one for the icon/title/description block
-  // (rendered together via EmptyState) and one for the actions that follow.
-  const contentEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: 0 });
-  const actionsEntrance = useStaggeredEntrance({ type: "fadeSlideUp", delay: STAGGER_DELAY * 2 });
-
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }, styleOverride]}>
       {/* Top spacer */}
       <View style={styles.spacer} />
 
-      <Animated.View style={contentEntrance}>
-        <EmptyState
-          icon={resolvedIcon}
-          iconSize={48}
-          title={resolvedTitle}
-          description={resolvedDescription}
-        >
-          {variant === "maintenance" && estimatedReturn && (
-            <SansSerifText size="sm" style={styles.estimatedReturn}>
-              {estimatedReturn}
-            </SansSerifText>
-          )}
+      <EmptyState
+        icon={resolvedIcon}
+        iconSize={48}
+        title={resolvedTitle}
+        description={resolvedDescription}
+      >
+        {variant === "maintenance" && estimatedReturn && (
+          <SansSerifText size="sm" style={styles.estimatedReturn}>
+            {estimatedReturn}
+          </SansSerifText>
+        )}
 
-          {/* Actions */}
-          {(primaryAction || secondaryAction) && (
-            <Animated.View style={[styles.actions, actionsEntrance]}>
-              {primaryAction && (
-                <Button onPress={primaryAction.onPress} text={primaryAction.label} style={styles.actionButton} />
-              )}
-              {secondaryAction && (
-                <Button preset="ghost" onPress={secondaryAction.onPress} text={secondaryAction.label} style={styles.actionButton} />
-              )}
-            </Animated.View>
-          )}
-        </EmptyState>
-      </Animated.View>
+        {/* Actions */}
+        {(primaryAction || secondaryAction) && (
+          <View style={styles.actions}>
+            {primaryAction && (
+              <Button onPress={primaryAction.onPress} text={primaryAction.label} style={styles.actionButton} />
+            )}
+            {secondaryAction && (
+              <Button preset="ghost" onPress={secondaryAction.onPress} text={secondaryAction.label} style={styles.actionButton} />
+            )}
+          </View>
+        )}
+      </EmptyState>
 
       {/* Bottom spacer */}
       <View style={styles.spacer} />

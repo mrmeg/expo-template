@@ -85,8 +85,8 @@ describe("LooksScreen (index)", () => {
     await render(<LooksScreen />);
 
     const tools = within(screen.getByTestId("looks-tools"));
-    expect(tools.getByText("Themed Showcase")).toBeTruthy();
-    expect(tools.getByText("Surface Lab")).toBeTruthy();
+    expect(tools.getByText("Themed showcase")).toBeTruthy();
+    expect(tools.getByText("Surface lab")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("looks-tool-surface-lab"));
     expect(mockPush).toHaveBeenCalledWith("/(main)/(demos)/looks/surface-lab");

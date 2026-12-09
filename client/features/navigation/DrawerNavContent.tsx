@@ -57,7 +57,7 @@ interface NavItemProps {
   onNavigate?: () => void;
 }
 
-/** One drawer row: accent left edge + raised background when active. */
+/** One drawer row: muted background and foreground text when active. */
 function DrawerNavItem({ label, href, active, count, testID, onNavigate }: NavItemProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
@@ -155,8 +155,8 @@ export function DrawerNavContent({
           )}
         </View>
 
-        {/* Search affordance. The real search field lives on Explore (the ⌘K
-            palette is explicitly out of scope), so this navigates there. */}
+        {/* Search affordance. The real search field lives on Explore, so this
+            navigates there. */}
         <Link href={"/(main)/(tabs)" as never} asChild>
           <Pressable
             accessibilityRole="link"
@@ -166,7 +166,6 @@ export function DrawerNavContent({
             style={linkPressableStyle(styles.search)}
           >
             <SansSerifText size="base" style={styles.searchText}>Search…</SansSerifText>
-            <SansSerifText size="xs" style={styles.searchHint}>⌘K</SansSerifText>
           </Pressable>
         </Link>
 
@@ -333,9 +332,6 @@ const createStyles = (theme: Theme) =>
     searchText: {
       color: theme.colors.textDim,
     },
-    searchHint: {
-      color: theme.colors.textDim,
-    },
     // Margin, not padding: StyledText owns its box spacing, and the outer
     // margins reproduce the previous padding exactly (no background or border
     // sits on this label).
@@ -355,14 +351,9 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.base,
       paddingHorizontal: 10,
       borderRadius: spacing.radiusSm,
-      borderLeftWidth: 2,
-      borderLeftColor: "transparent",
     },
     itemActive: {
       backgroundColor: theme.colors.muted,
-      borderLeftColor: theme.colors.accent,
-      borderTopLeftRadius: 0,
-      borderBottomLeftRadius: 0,
     },
     itemLabel: {
       color: theme.colors.textDim,

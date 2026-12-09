@@ -7,7 +7,7 @@
 import "@/test/mockTheme";
 
 import React from "react";
-import type { View } from "react-native";
+import { StyleSheet, type View } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "../Item";
@@ -85,6 +85,43 @@ describe("Item", () => {
 
     expect(toJSON()).not.toBeNull();
     expect(screen.getByText("Row with separator")).toBeTruthy();
+  });
+});
+
+describe("ItemMedia tile", () => {
+  const slotStyle = () => {
+    const icon = screen.getByTestId("icon-info", { includeHiddenElements: true });
+    return StyleSheet.flatten(icon.parent?.props.style) as Record<string, unknown>;
+  };
+
+  it("is a bare glyph by default: the slot keeps its size but has no muted fill", async () => {
+    await render(<ItemMedia icon="info" />);
+
+    expect(slotStyle()).toMatchObject({ width: 40, height: 40 });
+    expect(slotStyle().backgroundColor).toBeUndefined();
+  });
+
+  it("fills the slot with the muted rounded square when tile is set", async () => {
+    await render(<ItemMedia icon="info" tile />);
+
+    expect(slotStyle()).toMatchObject({ width: 40, height: 40, backgroundColor: "#F5F5F5" });
+  });
+
+  it("keeps a caller's own slot background without tile", async () => {
+    await render(<ItemMedia icon="info" style={{ backgroundColor: "#123456" }} />);
+
+    expect(slotStyle().backgroundColor).toBe("#123456");
+  });
+
+  it("applies tile to arbitrary children too", async () => {
+    await render(
+      <ItemMedia size={32} tile>
+        <ItemTitle>JD</ItemTitle>
+      </ItemMedia>,
+    );
+
+    const slot = StyleSheet.flatten(screen.getByText("JD").parent?.props.style) as Record<string, unknown>;
+    expect(slot).toMatchObject({ width: 32, height: 32, backgroundColor: "#F5F5F5" });
   });
 });
 

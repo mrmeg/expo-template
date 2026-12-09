@@ -16,7 +16,7 @@ import { FeatureGridBlock } from "@/client/blocks/feature-grid/Block";
 
 <FeatureGridBlock
   items={[
-    { icon: "zap", title: "Fast", description: "Ships in an afternoon." },
+    { icon: "droplet", title: "Themed", description: "Reads the active theme." },
     { icon: "droplet", title: "Themed", description: "Reads the active theme." },
   ]}
 />

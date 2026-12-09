@@ -4,14 +4,13 @@ import { useLocalSearchParams } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@mrmeg/expo-ui/components/Card";
-import { Icon } from "@mrmeg/expo-ui/components/Icon";
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@mrmeg/expo-ui/components/Item";
 import {
   SansSerifBoldText,
   SansSerifText,
@@ -86,7 +85,7 @@ export default function ServerAlphaExampleScreen() {
       ? state.catalog.examples.find((entry) => entry.id === requestedExample) ?? null
       : null;
   const title =
-    example?.label ?? (state.phase === "ready" ? "Unknown Server Pattern" : "Server Pattern");
+    example?.label ?? (state.phase === "ready" ? "Unknown server pattern" : "Server pattern");
 
   return (
     <Screen
@@ -100,179 +99,98 @@ export default function ServerAlphaExampleScreen() {
         description="Dynamic Expo Router route param example for the server-alpha template demo."
       />
 
-      <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <Icon
-            name={state.phase === "ready" && !example ? "triangle-exclamation-point" : "server"}
-            color={theme.colors.primaryForeground}
-            size={24}
-          />
-        </View>
-        <View style={styles.heroText}>
-          <SansSerifBoldText semantic="heading" style={styles.title}>{title}</SansSerifBoldText>
-          <SansSerifText size="base" style={styles.subtitle}>
-            Route params, a client fetch of the matching API route, and copyable code pointers.
-          </SansSerifText>
-        </View>
+      <View style={styles.header}>
+        <SansSerifBoldText semantic="heading" style={styles.title}>{title}</SansSerifBoldText>
+        <SansSerifText size="base" style={styles.subtitle}>
+          Route params, a client fetch of the matching API route, and copyable code pointers.
+        </SansSerifText>
       </View>
 
       {example ? (
         <>
-          <View style={styles.badges}>
-            <Badge variant="outline" text="dynamic route" />
-            <Badge variant="outline" text="route params" />
-            {example.apiPath ? <Badge variant="outline" text="matching API" /> : null}
-          </View>
+          <ItemGroup title="Pattern">
+            <InfoRow label="Route" value={example.route} />
+            <InfoRow label="Loader endpoint" value={example.loaderPath ?? "(none)"} />
+            <InfoRow label="API endpoint" value={example.apiPath ?? "(none)"} />
+            <InfoRow label="Pattern" value={example.pattern} />
+            <InfoRow label="Use case" value={example.useCase} />
+          </ItemGroup>
 
-          <View style={styles.card}>
-            <Card variant="outline">
-              <CardHeader>
-                <CardTitle>Pattern</CardTitle>
-              </CardHeader>
-              <CardContent style={styles.rows}>
-                <InfoRow label="Route" value={example.route} />
-                <InfoRow label="Loader endpoint" value={example.loaderPath ?? "(none)"} />
-                <InfoRow label="API endpoint" value={example.apiPath ?? "(none)"} />
-                <InfoRow label="Pattern" value={example.pattern} />
-                <InfoRow label="Use case" value={example.useCase} />
-              </CardContent>
-            </Card>
-          </View>
-
-          <View style={styles.card}>
-            <Card variant="outline">
-              <CardHeader>
-                <CardTitle>Code Pointers</CardTitle>
-              </CardHeader>
-              <CardContent style={styles.rows}>
-                {example.codePointers.map((pointer) => (
-                  <InfoRow key={pointer} label="File" value={pointer} />
-                ))}
-              </CardContent>
-            </Card>
-          </View>
+          <ItemGroup title="Code pointers">
+            {example.codePointers.map((pointer) => (
+              <InfoRow key={pointer} label="File" value={pointer} />
+            ))}
+          </ItemGroup>
         </>
       ) : state.phase === "ready" ? (
-        <View style={styles.card}>
-          <Card variant="outline">
-            <CardHeader>
-              <CardTitle>Not Found</CardTitle>
-            </CardHeader>
-            <CardContent style={styles.rows}>
-              <InfoRow label="Requested" value={String(requestedExample ?? "(missing)")} />
-            </CardContent>
-          </Card>
-        </View>
+        <ItemGroup title="Not found">
+          <InfoRow label="Requested" value={String(requestedExample ?? "(missing)")} />
+        </ItemGroup>
       ) : null}
 
-      <View style={styles.card}>
-        <Card variant="outline">
-          <CardHeader>
-            <CardTitle>Where This Data Comes From</CardTitle>
-          </CardHeader>
-          <CardContent style={styles.rows}>
-            <InfoRow label="Route param" value={String(requestedExample ?? "(missing)")} />
-            <InfoRow label="Fetched from" value={CATALOG_ENDPOINT} />
+      <ItemGroup title="Where this data comes from">
+        <InfoRow label="Route param" value={String(requestedExample ?? "(missing)")} />
+        <InfoRow label="Fetched from" value={CATALOG_ENDPOINT} />
+        <InfoRow
+          label="Why not a loader"
+          value="A loader payload is a build-time snapshot keyed by the route file, so a param'd route would 404. Params read an API route instead."
+        />
+        {state.phase === "ready" ? (
+          <>
+            <InfoRow label="Served at" value={state.catalog.status.servedAt} />
             <InfoRow
-              label="Why not a loader"
-              value="A loader payload is a build-time snapshot keyed by the route file, so a param'd route would 404. Params read an API route instead."
+              label="Request path"
+              value={state.catalog.status.request.path ?? "(no request)"}
             />
-            {state.phase === "ready" ? (
-              <>
-                <InfoRow label="Served at" value={state.catalog.status.servedAt} />
-                <InfoRow
-                  label="Request path"
-                  value={state.catalog.status.request.path ?? "(no request)"}
-                />
-                <InfoRow label="Mode" value={state.catalog.status.runtime.mode} />
-              </>
-            ) : null}
-            {state.phase === "loading" ? (
-              <InfoRow label="Status" value="Fetching the catalog…" />
-            ) : null}
-            {state.phase === "failed" ? (
-              <InfoRow label="Fetch failed" value={state.message} />
-            ) : null}
-            {state.phase === "native" ? (
-              <InfoRow
-                label="Status"
-                value="The catalog endpoint is relative, so this card only fills in on the web build."
-              />
-            ) : null}
-          </CardContent>
-        </Card>
-      </View>
+            <InfoRow label="Mode" value={state.catalog.status.runtime.mode} />
+          </>
+        ) : null}
+        {state.phase === "loading" ? (
+          <InfoRow label="Status" value="Fetching the catalog…" />
+        ) : null}
+        {state.phase === "failed" ? (
+          <InfoRow label="Fetch failed" value={state.message} />
+        ) : null}
+        {state.phase === "native" ? (
+          <InfoRow
+            label="Status"
+            value="The catalog endpoint is relative, so this section only fills in on the web build."
+          />
+        ) : null}
+      </ItemGroup>
     </Screen>
   );
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
-  const { theme } = useTheme();
-  const styles = themedStyles(theme);
-
   return (
-    <View style={styles.row}>
-      <SansSerifText semantic="eyebrow" style={styles.rowLabel}>{label}</SansSerifText>
-      <SansSerifText size="base" style={styles.rowValue}>{value}</SansSerifText>
-    </View>
+    <Item>
+      <ItemContent>
+        <ItemTitle>{label}</ItemTitle>
+        <ItemDescription>{value}</ItemDescription>
+      </ItemContent>
+    </Item>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // No horizontal padding: the `ItemGroup` rows carry the screen's 16 pt
+    // inset, so the header pads itself.
     content: {
-      gap: spacing.md,
-      padding: spacing.screenPadding,
+      gap: spacing.sectionSpacing,
+      paddingVertical: spacing.md,
       paddingBottom: spacing.xxl,
     },
-    hero: {
-      alignItems: "center",
-      flexDirection: "row",
-      gap: spacing.md,
-    },
-    heroIcon: {
-      alignItems: "center",
-      backgroundColor: theme.colors.primary,
-      borderRadius: spacing.radiusMd,
-      height: 52,
-      justifyContent: "center",
-      width: 52,
-    },
-    heroText: {
-      flex: 1,
+    header: {
       gap: spacing.xxs,
+      paddingHorizontal: spacing.screenPadding,
     },
     title: {
       color: theme.colors.foreground,
     },
     subtitle: {
       color: theme.colors.mutedForeground,
-    },
-    badges: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: spacing.xs,
-    },
-    // Card owns its surface colors through `variant`, so the card fill lives on
-    // a wrapper around an `outline` card and matches the Card's own radius.
-    card: {
-      backgroundColor: theme.colors.card,
-      borderRadius: spacing.radiusLg,
-    },
-    rows: {
-      gap: spacing.sm,
-    },
-    row: {
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      gap: spacing.xxs,
-      paddingBottom: spacing.sm,
-    },
-    rowLabel: {
-      color: theme.colors.mutedForeground,
-    },
-    rowValue: {
-      color: theme.colors.foreground,
     },
   });
 

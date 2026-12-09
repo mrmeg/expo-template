@@ -5,7 +5,7 @@ import { FaqScreen, type FaqItem } from "./Screen";
 const ITEMS: FaqItem[] = [
   {
     question: "Is there a free plan?",
-    answer: "Yes — the free plan covers up to 3 projects with core features included, no credit card required.",
+    answer: "Yes. The free plan covers up to 3 projects with core features included, and needs no credit card.",
   },
   {
     question: "Can I cancel anytime?",
@@ -13,7 +13,7 @@ const ITEMS: FaqItem[] = [
   },
   {
     question: "Do you offer a discount for annual billing?",
-    answer: "Yes — switching to annual billing saves 20% compared to paying monthly, applied automatically at checkout.",
+    answer: "Yes. Switching to annual billing saves 20% compared to paying monthly, applied automatically at checkout.",
   },
   {
     question: "What platforms are supported?",
@@ -21,7 +21,7 @@ const ITEMS: FaqItem[] = [
   },
   {
     question: "How do I migrate an existing project?",
-    answer: "Follow the migration guide in the docs — it walks through a tiered assessment and a recommended order for adopting each piece.",
+    answer: "Follow the migration guide in the docs. It walks through a tiered assessment and a recommended order for adopting each piece.",
   },
   {
     question: "Where can I get support?",

@@ -203,7 +203,7 @@ describe.each(SCHEMES)("galleries render (%s)", (scheme) => {
     expect(screen.getByText("Components")).toBeTruthy();
     expect(screen.getByText("Blocks")).toBeTruthy();
     expect(screen.getByText("Templates")).toBeTruthy();
-    expect(screen.getByText("Demos & Tools")).toBeTruthy();
+    expect(screen.getByText("Demos & tools")).toBeTruthy();
   });
 
   it("components gallery renders one card per registered component", async () => {
@@ -334,7 +334,7 @@ describe("Explore", () => {
     expect(screen.getByTestId("explore-hit-component-Switch")).toBeTruthy();
     // The scale sections stand down while a query is active.
     expect(screen.queryByTestId("explore-component-rail")).toBeNull();
-    expect(screen.queryByText("Demos & Tools")).toBeNull();
+    expect(screen.queryByText("Demos & tools")).toBeNull();
   });
 
   it("restores the scale sections when the query is cleared", async () => {
@@ -421,7 +421,7 @@ describe("blocks gallery", () => {
     await render(<BlocksGalleryScreen />);
 
     // Strings owned by the block components themselves.
-    expect(screen.getByText("Ship your next screen in an afternoon")).toBeTruthy();
+    expect(screen.getByText("A starting point for your app")).toBeTruthy();
     expect(screen.getByText("Common questions")).toBeTruthy();
     expect(screen.getByText("Welcome back")).toBeTruthy();
   });
@@ -698,7 +698,10 @@ describe("Link asChild style flattening", () => {
 
     await fireEvent.changeText(screen.getByTestId("explore-search"), "hero");
 
-    expect(linkAsChildStyles.length).toBeGreaterThan(0);
+    // The rows are `Item`s that navigate with the router, so they pass no style
+    // through a Slot; any `Link asChild` still rendered must stay flat.
+    expect(screen.getByTestId("explore-search-results")).toBeTruthy();
+    expect(screen.getByTestId("explore-hit-block-hero")).toBeTruthy();
     for (const entry of linkAsChildStyles) {
       expect(Array.isArray(entry.style)).toBe(false);
     }
