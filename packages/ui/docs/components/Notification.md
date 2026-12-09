@@ -10,6 +10,7 @@ Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws 
 
 - Placement is the global stack's job, so do not position a toast yourself. Bottom toasts still need to clear a tab bar: the layout that owns the bar calls `useNotificationOffset({ bottom })` (`@mrmeg/expo-ui/hooks`) with the bar's distance from the window edge, inset included (`useBottomTabBarHeight()` for a JS `<Tabs>` layout, the bar height plus `useWindowInsets().bottom` for `NativeTabs`), and `null` while the bar is hidden.
 - To read the store in a component, use zustand's `useStore(globalUIStore, selector)`, not `globalUIStore()`. The React Compiler treats only `use*` calls as hooks, caches the bare call, and the next render crashes with React error #311.
+- `notify.loading` never dismisses itself: it stays until another toast replaces it or `notify.hide()` runs, so pair it with one of those on every path, failure included (`notify.promise` does this for you).
 - Write the title as the whole message ("Profile updated", not "Success"); `messages` are for a detail line under it.
 
 ```tsx
