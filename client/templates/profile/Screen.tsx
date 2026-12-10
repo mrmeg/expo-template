@@ -5,6 +5,7 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
+  useWindowDimensions,
 } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
@@ -77,6 +78,9 @@ export interface ProfileScreenProps {
 // Component
 // ---------------------------------------------------------------------------
 
+/** iOS's largest standard text size; every accessibility size is past it. */
+const LARGE_TEXT_SCALE = 1.35;
+
 export function ProfileScreen({
   name,
   subtitle,
@@ -91,6 +95,9 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // Two labels side by side do not fit a phone past iOS's largest standard
+  // text size (1.35): the actions stack, each on its own line.
+  const largeText = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
 
   return (
     <Screen
@@ -134,14 +141,14 @@ export function ProfileScreen({
 
         {/* Action Buttons */}
         {actions && actions.length > 0 && (
-          <View style={styles.actions}>
+          <View style={[styles.actions, largeText && styles.actionsStacked]}>
             {actions.map((action) => (
               <Button
                 key={action.label}
                 preset={action.preset || "default"}
                 onPress={action.onPress}
                 size="lg"
-                style={styles.actionButton}
+                style={largeText ? undefined : styles.actionButton}
                 text={action.label}
               />
             ))}
@@ -221,6 +228,9 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       gap: spacing.sm,
       paddingHorizontal: spacing.screenPadding,
+    },
+    actionsStacked: {
+      flexDirection: "column",
     },
     actionButton: {
       flex: 1,

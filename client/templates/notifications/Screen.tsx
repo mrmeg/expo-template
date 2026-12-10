@@ -316,7 +316,7 @@ export function NotificationListScreen({
           <View style={[styles.rowTitleLine, largeText && styles.rowTitleLineWrap]}>
             <ItemTitle
               fontWeight={item.read ? "medium" : "semibold"}
-              style={largeText ? styles.rowTitleWrap : styles.rowTitle}
+              style={largeText ? undefined : styles.rowTitle}
             >
               {item.title}
             </ItemTitle>
@@ -429,15 +429,13 @@ const createStyles = (theme: Theme) =>
     rowTitle: {
       flex: 1,
     },
+    // At an accessibility text size the title takes the line and the
+    // timestamp sits under it. A wrapping row is not enough: beside a
+    // timestamp that cannot shrink, the title is squeezed to a letter a line.
     rowTitleLineWrap: {
-      flexWrap: "wrap",
-    },
-    // Its own width first (no `flex: 1`, whose basis is 0), so a title that
-    // does not fit beside the timestamp takes the line and the timestamp
-    // wraps under it.
-    rowTitleWrap: {
-      flexGrow: 1,
-      flexShrink: 1,
+      flexDirection: "column",
+      alignItems: "flex-start",
+      gap: spacing.xxs,
     },
     // `link` rather than `accent`: the dot is a status mark and needs 3:1
     // against the row, which the light accent does not reach.
