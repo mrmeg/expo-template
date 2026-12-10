@@ -3,6 +3,7 @@ import {
   View,
   StyleSheet,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { router } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
@@ -189,7 +190,6 @@ export default function DeveloperScreen() {
             size="sm"
             onPress={refreshStorage}
             disabled={storageLoading}
-            style={styles.flex1}
           >
             <ButtonIcon name="refresh-cw" size={14} style={styles.buttonIcon} />
             <ButtonText>Refresh</ButtonText>
@@ -199,7 +199,6 @@ export default function DeveloperScreen() {
             size="sm"
             onPress={() => setConfirmClear(true)}
             disabled={storageLoading || storageKeys.length === 0}
-            style={styles.flex1}
             testID="developer-clear-storage"
           >
             <ButtonIcon name="trash" size={14} style={styles.buttonIcon} />
@@ -303,16 +302,23 @@ export default function DeveloperScreen() {
 }
 
 // Helper component for label/value rows
+// iOS's largest standard text size; past it the kit's `Item` moves a value
+// that does not fit beside its label onto the line under it.
+const LARGE_TEXT_SCALE = 1.35;
+
 function InfoRow({ label, value }: { label: string; value: string }) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // At an accessibility text size the value may sit under its label, where it
+  // gets the full width instead of the 180 pt column beside it.
+  const largeText = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
   return (
     <Item>
       <ItemContent>
         <ItemTitle>{label}</ItemTitle>
       </ItemContent>
       <ItemActions>
-        <SansSerifText size="base" style={styles.infoValue}>
+        <SansSerifText size="base" style={[styles.infoValue, largeText && styles.infoValueLarge]}>
           {value}
         </SansSerifText>
       </ItemActions>
@@ -340,14 +346,20 @@ const createStyles = (theme: Theme) =>
       maxWidth: 180,
       textAlign: "right",
     },
+    infoValueLarge: {
+      maxWidth: "100%",
+      flexShrink: 1,
+      textAlign: "left",
+    },
+    // Wraps, so at a large text size the second button moves under the first.
+    // (A Button's `style` lands on its surface, not its slot in this row, so
+    // `flex: 1` there pinned its height and cut the label off.)
     buttonRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: spacing.sm,
       paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.xs,
-    },
-    flex1: {
-      flex: 1,
     },
     buttonIcon: {
       marginRight: spacing.xs,

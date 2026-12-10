@@ -63,8 +63,9 @@ import { logDev } from "@/client/lib/devtools";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Seo } from "@/client/components/Seo";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
-import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
-import { useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
+import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { NativeHeaderScrollView, useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
 
 /** Thumbnails are not a filter: they show on their videos' tiles. */
@@ -183,6 +184,7 @@ function useMediaScreenContent() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   const { headerInset } = useScreenChrome();
+  const tabScrollProps = useTabScrollProps();
   const handleGridScroll = useScreenScrollHandler();
   const gridScrollRef = useNativeHeaderScrollRef<FlatList<MediaItem>>();
   const [filter, setFilter] = useState<FilterType>("all");
@@ -716,89 +718,104 @@ function useMediaScreenContent() {
     </View>
   ) : null;
 
-  return (
-    <View style={styles.container}>
-      <ScreenGlow />
-      <Seo title="Media - Expo Template" description="Upload, compress, and manage photos and videos with cloud storage." />
-      {!showGrid ? (
-        <View style={[styles.column, headerInset > 0 ? { paddingTop: headerInset } : null]}>
-          {controlsBlock}
-        </View>
-      ) : null}
+  // Every state but the grid: the controls, then the state centred in the
+  // space left under them. It scrolls, so a state that does not fit (at a
+  // large text size) scrolls instead of drawing over the controls.
+  const stateView = mediaDisabled ? (
+    <View style={styles.stateContainer} testID="media-disabled">
+      <EmptyState
+        icon="cloud-off"
+        title="Media storage not configured"
+        description="Set the R2/S3 env vars in .env to enable uploads, listing, and signed URLs."
+      >
+        {missingEnvVars && missingEnvVars.length > 0 ? (
+          <MonoText size="sm" style={styles.disabledMissing}>
+            Missing: {missingEnvVars.join(", ")}
+          </MonoText>
+        ) : null}
+      </EmptyState>
+    </View>
+  ) : mediaAccessError ? (
+    <View style={styles.stateContainer} testID="media-auth-required">
+      {mediaAccessError.problem.kind === "unauthorized" && isAuthEnabled() ? (
+        // Signing in is the only way past a 401, so that is the action.
+        <EmptyState
+          icon="lock"
+          title="Sign in to see your media"
+          description="Your photos and videos are stored with your account. Sign in to upload, view, and delete them."
+          actionLabel="Sign in"
+          onAction={() => router.navigate("/(main)/(tabs)/profile")}
+        />
+      ) : (
+        <EmptyState
+          icon="lock"
+          title="Media access denied"
+          description={mediaAccessError.message}
+          actionLabel="Try again"
+          onAction={() => refetch()}
+        />
+      )}
+    </View>
+  ) : fetchError ? (
+    <View style={styles.stateContainer} testID="media-error">
+      <EmptyState
+        icon="triangle-exclamation-point"
+        title="Couldn't load media"
+        description={fetchError instanceof Error ? fetchError.message : "Check your connection, then try again."}
+        actionLabel="Try again"
+        onAction={() => refetch()}
+      />
+    </View>
+  ) : isLoading ? (
+    <MediaGridSkeleton />
+  ) : (
+    <View style={styles.stateContainer} testID="media-empty">
+      <EmptyState
+        icon="folder"
+        title="No files yet"
+        description="Upload a photo or video and it will appear here."
+        actionLabel="Upload media"
+        onAction={handleUpload}
+      />
+    </View>
+  );
 
-      {/* File List */}
-      {mediaDisabled ? (
-        <View style={styles.stateContainer} testID="media-disabled">
-          <EmptyState
-            icon="cloud-off"
-            title="Media storage not configured"
-            description="Set the R2/S3 env vars in .env to enable uploads, listing, and signed URLs."
-          >
-            {missingEnvVars && missingEnvVars.length > 0 ? (
-              <MonoText size="sm" style={styles.disabledMissing}>
-                Missing: {missingEnvVars.join(", ")}
-              </MonoText>
-            ) : null}
-          </EmptyState>
-        </View>
-      ) : mediaAccessError ? (
-        <View style={styles.stateContainer} testID="media-auth-required">
-          {mediaAccessError.problem.kind === "unauthorized" && isAuthEnabled() ? (
-            // Signing in is the only way past a 401, so that is the action.
-            <EmptyState
-              icon="lock"
-              title="Sign in to see your media"
-              description="Your photos and videos are stored with your account. Sign in to upload, view, and delete them."
-              actionLabel="Sign in"
-              onAction={() => router.navigate("/(main)/(tabs)/profile")}
-            />
-          ) : (
-            <EmptyState
-              icon="lock"
-              title="Media access denied"
-              description={mediaAccessError.message}
-              actionLabel="Try again"
-              onAction={() => refetch()}
-            />
-          )}
-        </View>
-      ) : fetchError ? (
-        <View style={styles.stateContainer} testID="media-error">
-          <EmptyState
-            icon="triangle-exclamation-point"
-            title="Couldn't load media"
-            description={fetchError instanceof Error ? fetchError.message : "Check your connection, then try again."}
-            actionLabel="Try again"
-            onAction={() => refetch()}
-          />
-        </View>
-      ) : isLoading ? (
-        <MediaGridSkeleton />
-      ) : mediaItems.length === 0 ? (
-        <View style={styles.stateContainer} testID="media-empty">
-          <EmptyState
-            icon="folder"
-            title="No files yet"
-            description="Upload a photo or video and it will appear here."
-            actionLabel="Upload media"
-            onAction={handleUpload}
+  return (
+    <>
+      <Seo title="Media - Expo Template" description="Upload, compress, and manage photos and videos with cloud storage." />
+      {showGrid ? (
+        <View style={styles.container}>
+          <ScreenGlow />
+          <MediaGrid
+            ref={gridScrollRef}
+            data={mediaItems}
+            keyExtractor={(item) => item.key}
+            renderTile={renderMediaItem}
+            maxWidth={MAX_CONTENT_WIDTH}
+            ListHeaderComponent={gridHeader ?? undefined}
+            refreshControl={refreshControl}
+            extraData={selectedKeys}
+            onScroll={gridScrollRef ? undefined : handleGridScroll}
+            scrollEventThrottle={16}
+            contentContainerStyle={headerInset > 0 ? { paddingTop: headerInset } : undefined}
+            style={styles.list}
           />
         </View>
       ) : (
-        <MediaGrid
-          ref={gridScrollRef}
-          data={mediaItems}
-          keyExtractor={(item) => item.key}
-          renderTile={renderMediaItem}
-          maxWidth={MAX_CONTENT_WIDTH}
-          ListHeaderComponent={gridHeader ?? undefined}
-          refreshControl={refreshControl}
-          extraData={selectedKeys}
-          onScroll={gridScrollRef ? undefined : handleGridScroll}
-          scrollEventThrottle={16}
-          contentContainerStyle={headerInset > 0 ? { paddingTop: headerInset } : undefined}
-          style={styles.list}
-        />
+        // `Screen scroll` keeps the scroll view the screen's first native
+        // child (the native tab bar finds it that way) and adds the header
+        // inset; its backdrop is the app's screen glow.
+        <Screen
+          edges={[]}
+          padded={false}
+          scroll
+          scrollComponent={NativeHeaderScrollView}
+          contentContainerStyle={styles.stateScroll}
+          scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
+        >
+          <View style={styles.column}>{controlsBlock}</View>
+          {stateView}
+        </Screen>
       )}
 
       {/* One viewer over every image and video in the list. */}
@@ -809,7 +826,7 @@ function useMediaScreenContent() {
         onClose={handleCloseViewer}
         autoPlay
       />
-    </View>
+    </>
   );
 }
 
@@ -917,8 +934,14 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       gap: spacing.sm,
     },
+    // Fills at least the viewport, so a state centres under the controls
+    // when it fits and the page scrolls when it does not.
+    stateScroll: {
+      flexGrow: 1,
+      paddingBottom: spacing.lg,
+    },
     stateContainer: {
-      flex: 1,
+      flexGrow: 1,
       justifyContent: "center",
       paddingHorizontal: spacing.screenPadding,
     },

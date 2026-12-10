@@ -15,7 +15,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { View, StyleSheet, Pressable, ScrollView } from "react-native";
+import { View, StyleSheet, Pressable, ScrollView, useWindowDimensions } from "react-native";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 import { Link, useRouter } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
@@ -304,12 +304,29 @@ function SectionHead({
   );
 }
 
+const RAIL_CARD_WIDTH = 124;
+const LOOK_CARD_WIDTH = 148;
+/** How far a rail card widens with the system text size. */
+const MAX_RAIL_CARD_GROWTH = 2;
+
+/**
+ * A rail card's width at the current text size. The label grows with the
+ * system text size, so the card grows with it (up to 2x, where a one-word
+ * name still fits on a line) instead of breaking the name mid-word. The
+ * preview well keeps its height: it is a thumbnail.
+ */
+function useRailCardWidth(base: number): number {
+  const { fontScale } = useWindowDimensions();
+  return Math.round(base * Math.min(Math.max(fontScale, 1), MAX_RAIL_CARD_GROWTH));
+}
+
 /**
  * One card in the component rail. The preview is a live instance behind
  * `pointerEvents: "none"` (as a style) — a tap should open the component's detail screen, not
  * half-operate the preview inside it (same rule as the gallery cards).
  */
 function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreStyles }) {
+  const width = useRailCardWidth(RAIL_CARD_WIDTH);
   return (
     <Link href={componentDetailRoute(entry.id) as never} asChild>
       <Pressable
@@ -317,7 +334,7 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
         accessibilityRole="link"
         accessibilityLabel={entry.id}
         testID={`explore-rail-${entry.id}`}
-        style={linkPressableStyle(styles.railCard)}
+        style={linkPressableStyle(styles.railCard, { width })}
       >
         <View style={[styles.railPreview, styles.passThrough]}>
           {/* The well has a fixed height, so the client-only preview costs no layout. */}
@@ -341,6 +358,7 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
  */
 function LookRailCard({ demo, styles }: { demo: DemoLook; styles: ExploreStyles }) {
   const { look } = demo;
+  const width = useRailCardWidth(LOOK_CARD_WIDTH);
   return (
     <Link href={lookRoute(look.id) as never} asChild>
       <Pressable
@@ -348,7 +366,7 @@ function LookRailCard({ demo, styles }: { demo: DemoLook; styles: ExploreStyles 
         accessibilityRole="link"
         accessibilityLabel={`${look.name} look`}
         testID={`explore-look-${look.id}`}
-        style={linkPressableStyle(styles.lookCard)}
+        style={linkPressableStyle(styles.lookCard, { width })}
       >
         <View style={styles.lookSwatches}>
           <LookSwatchStrip look={look} scheme="light" height={22} />
@@ -458,15 +476,19 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.screenPadding,
     },
     // Centred, not baseline: the link Button reserves a 44 pt box around its
-    // text, which already supplies the space under the title.
+    // text, which already supplies the space under the title. It wraps: at a
+    // large text size the link drops under a title that fills the line.
     sectionHead: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
+      columnGap: spacing.sm,
       paddingHorizontal: spacing.screenPadding,
       marginBottom: spacing.xxs,
     },
     sectionTitle: {
+      flexShrink: 1,
       letterSpacing: -0.3,
       color: theme.colors.foreground,
     },
@@ -482,7 +504,6 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.xxs,
     },
     railCard: {
-      width: 124,
       backgroundColor: theme.colors.card,
       borderRadius: spacing.radiusMd,
       borderWidth: 1,
@@ -510,7 +531,6 @@ const createStyles = (theme: Theme) =>
 
     // ── Look rail ──────────────────────────────────────────
     lookCard: {
-      width: 148,
       backgroundColor: theme.colors.card,
       borderRadius: spacing.radiusMd,
       borderWidth: 1,

@@ -119,14 +119,21 @@ function ServerAlphaNativeNotice() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
 
+  // Centred under the header when it fits; scrolls when it does not (a
+  // large text size), instead of overflowing up under the header.
   return (
-    <View style={styles.nativeContainer}>
+    <Screen
+      edges={["bottom"]}
+      scroll
+      scrollComponent={NativeHeaderScrollView}
+      contentContainerStyle={styles.nativeContent}
+    >
       <EmptyState
         icon="server"
         title="Server features run on web"
         description="Data loaders, API routes, and middleware need the template's web server. Open this demo in the web build to see them."
       />
-    </View>
+    </Screen>
   );
 }
 
@@ -340,11 +347,9 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    nativeContainer: {
-      flex: 1,
+    nativeContent: {
+      flexGrow: 1,
       justifyContent: "center",
-      backgroundColor: theme.colors.background,
-      paddingHorizontal: spacing.screenPadding,
     },
     // No horizontal padding: the `ItemGroup` rows carry the screen's 16 pt
     // inset, so the header and the action row pad themselves.

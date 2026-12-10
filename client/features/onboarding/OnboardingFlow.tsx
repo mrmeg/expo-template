@@ -2,6 +2,7 @@ import React, { useRef, useState, useCallback, useEffect } from "react";
 import {
   View,
   FlatList,
+  ScrollView,
   Animated,
   StyleSheet,
   Platform,
@@ -19,7 +20,6 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 
-const CONTROL_ZONE_SPACE = 128;
 const MAX_CONTROLS_WIDTH = 420;
 
 // FlatList requires `viewabilityConfig` to keep one identity for the list's
@@ -180,16 +180,25 @@ export function OnboardingFlow({
     flatListRef.current?.scrollToIndex({ index, animated: !reduceMotion });
   };
 
+  // Each page scrolls on its own between the Skip row and the controls: it
+  // centres when it fits and scrolls when it does not (a large text size),
+  // so its text never runs under the dots or the button.
   const renderPage = ({ item }: { item: OnboardingPage }) => (
     <View
       testID="onboarding-page"
       style={[styles.page, Platform.OS === "web" ? styles.pageWeb : { width: screenWidth }]}
     >
-      <View testID="onboarding-icon" style={styles.iconContainer}>
-        <Icon name={item.icon} size={80} color={theme.colors.accent} />
-      </View>
-      <SansSerifBoldText semantic="title" testID="onboarding-title" style={styles.pageTitle}>{item.title}</SansSerifBoldText>
-      <SansSerifText testID="onboarding-description" style={styles.pageDescription}>{item.description}</SansSerifText>
+      <ScrollView
+        style={styles.pageScroll}
+        contentContainerStyle={styles.pageContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View testID="onboarding-icon" style={styles.iconContainer}>
+          <Icon name={item.icon} size={80} color={theme.colors.accent} />
+        </View>
+        <SansSerifBoldText semantic="title" testID="onboarding-title" style={styles.pageTitle}>{item.title}</SansSerifBoldText>
+        <SansSerifText testID="onboarding-description" style={styles.pageDescription}>{item.description}</SansSerifText>
+      </ScrollView>
     </View>
   );
 
@@ -294,12 +303,9 @@ const createStyles = (theme: Theme) =>
     pagesContent: {
       flexGrow: 1,
     },
+    // The Skip row, the pages and the controls stack: a page that does not
+    // fit scrolls between the two instead of drawing under either.
     skipContainer: {
-      position: "absolute",
-      top: 0,
-      left: 0,
-      right: 0,
-      zIndex: 1,
       alignItems: "flex-end",
       paddingHorizontal: spacing.md,
       paddingTop: spacing.sm,
@@ -310,10 +316,16 @@ const createStyles = (theme: Theme) =>
     },
     page: {
       flex: 1,
+    },
+    pageScroll: {
+      flex: 1,
+    },
+    pageContent: {
+      flexGrow: 1,
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: spacing.xl,
-      paddingVertical: CONTROL_ZONE_SPACE,
+      paddingVertical: spacing.xl,
     },
     pageWeb: {
       // Viewport units aren't in RN's style types, but react-native-web
@@ -336,10 +348,6 @@ const createStyles = (theme: Theme) =>
       maxWidth: 300,
     },
     bottomControls: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      bottom: 0,
       alignItems: "center",
       paddingHorizontal: spacing.screenPadding,
       paddingBottom: spacing.xxl,
