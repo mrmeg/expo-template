@@ -123,9 +123,15 @@ describe("ErrorScreen", () => {
       );
 
       expect(screen.getByText("Picker")).toBeTruthy();
-      const style = StyleSheet.flatten(screen.getByTestId("error-screen").props.style) as Record<string, number>;
-      expect(style.paddingBottom).toBeGreaterThanOrEqual(ISLAND_INSETS.bottom);
-      expect(style.paddingTop ?? 0).toBeLessThan(ISLAND_INSETS.top);
+      // It scrolls (so a message too tall for the screen at a large text size
+      // scrolls instead of drawing over the header slot): the insets pad the
+      // scroll content, which grows to the screen so the message centres.
+      const content = StyleSheet.flatten(
+        screen.getByTestId("error-screen").props.contentContainerStyle,
+      ) as Record<string, number>;
+      expect(content.flexGrow).toBe(1);
+      expect(content.paddingBottom).toBeGreaterThanOrEqual(ISLAND_INSETS.bottom);
+      expect(content.paddingTop ?? 0).toBeLessThan(ISLAND_INSETS.top);
     });
   });
 });

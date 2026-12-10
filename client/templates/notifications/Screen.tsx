@@ -5,6 +5,7 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
+  useWindowDimensions,
   type AccessibilityActionEvent,
 } from "react-native";
 import { useHydrated, useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
@@ -152,6 +153,9 @@ const ARCHIVE_ACTION = "archive";
 // Component
 // ---------------------------------------------------------------------------
 
+/** iOS's largest standard text size; every accessibility size is past it. */
+const LARGE_TEXT_SCALE = 1.35;
+
 export function NotificationListScreen({
   notifications,
   onNotificationPress,
@@ -173,6 +177,9 @@ export function NotificationListScreen({
 }: NotificationListScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // Past iOS's largest standard text size (1.35) a title beside its
+  // timestamp would break a letter per line: the timestamp moves under it.
+  const largeText = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
 
   // Day labels and "5m ago" depend on the clock, the time zone and the locale,
   // none of which the server shares with the browser. On a server-rendered web
@@ -306,10 +313,10 @@ export function NotificationListScreen({
         <ItemMedia icon={item.icon} iconColor="foreground" />
 
         <ItemContent style={styles.rowContent}>
-          <View style={styles.rowTitleLine}>
+          <View style={[styles.rowTitleLine, largeText && styles.rowTitleLineWrap]}>
             <ItemTitle
               fontWeight={item.read ? "medium" : "semibold"}
-              style={styles.rowTitle}
+              style={largeText ? styles.rowTitleWrap : styles.rowTitle}
             >
               {item.title}
             </ItemTitle>
@@ -421,6 +428,16 @@ const createStyles = (theme: Theme) =>
     },
     rowTitle: {
       flex: 1,
+    },
+    rowTitleLineWrap: {
+      flexWrap: "wrap",
+    },
+    // Its own width first (no `flex: 1`, whose basis is 0), so a title that
+    // does not fit beside the timestamp takes the line and the timestamp
+    // wraps under it.
+    rowTitleWrap: {
+      flexGrow: 1,
+      flexShrink: 1,
     },
     // `link` rather than `accent`: the dot is a status mark and needs 3:1
     // against the row, which the light accent does not reach.

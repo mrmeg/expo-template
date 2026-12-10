@@ -528,19 +528,26 @@ const createStyles = (theme: Theme) =>
 
     // Toolbar. Tall enough that the controls' 44 pt hit areas stay inside it
     // (a touch outside a parent's bounds never reaches the child on native).
+    // Wraps: at a large text size the sort menu and the layout toggle move
+    // under the count instead of running off the right edge.
     toolbar: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
+      gap: spacing.sm,
       minHeight: spacing.touchTarget + spacing.sm,
       paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.xs,
     },
     resultCountText: {
+      flexShrink: 1,
       color: theme.colors.mutedForeground,
     },
     toolbarRight: {
       flexDirection: "row",
+      flexWrap: "wrap",
+      flexShrink: 1,
       alignItems: "center",
       gap: spacing.sm,
     },

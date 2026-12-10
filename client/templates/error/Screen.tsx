@@ -11,6 +11,7 @@ import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { IconName } from "@mrmeg/expo-ui/components/Icon";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -109,7 +110,17 @@ export function ErrorScreen({
   const resolvedDescription = description ?? defaults.description;
 
   return (
-    <Screen edges={edges} style={styleOverride} testID="error-screen">
+    // It scrolls: the message centres between the header slot and the bottom
+    // when it fits, and the page scrolls when it does not (a large text size)
+    // instead of drawing the message over the header.
+    <Screen
+      edges={edges}
+      scroll
+      scrollComponent={NativeHeaderScrollView}
+      style={styleOverride}
+      contentContainerStyle={styles.content}
+      testID="error-screen"
+    >
       {header}
 
       {/* Top spacer */}
@@ -152,6 +163,9 @@ export function ErrorScreen({
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
+    content: {
+      flexGrow: 1,
+    },
     spacer: {
       flex: 1,
     },

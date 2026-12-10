@@ -7,6 +7,7 @@ import {
   StyleProp,
   ViewStyle,
   DimensionValue,
+  useWindowDimensions,
 } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
@@ -179,6 +180,9 @@ function SkeletonActivityRow({ theme }: { theme: Theme }) {
 // Component
 // ---------------------------------------------------------------------------
 
+/** iOS's largest standard text size; every accessibility size is past it. */
+const LARGE_TEXT_SCALE = 1.35;
+
 export function DashboardScreen({
   title,
   metrics,
@@ -198,6 +202,11 @@ export function DashboardScreen({
 }: DashboardScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // At an accessibility text size the joined date-range control and the
+  // metric rail no longer fit a phone's width: the ranges become chips that
+  // wrap, and the metric cards stack down the page instead of running off
+  // its edge.
+  const largeText = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
 
   // Memoize the refresh control so the ScrollView doesn't get a fresh element
   // every render.
@@ -237,7 +246,7 @@ export function DashboardScreen({
               onValueChange={(value) => {
                 if (value) dateRange.onSelect(value);
               }}
-              variant="outline"
+              variant={largeText ? "chip" : "outline"}
             >
               {dateRange.options.map((option) => (
                 <ToggleGroupItem key={option.value} value={option.value}>
@@ -252,21 +261,13 @@ export function DashboardScreen({
 
         {/* Metric cards: horizontal scroll */}
         {loading ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.metricsRow}
-          >
+          <MetricsRail stacked={largeText} styles={styles}>
             {[0, 1, 2].map((i) => (
               <SkeletonMetricCard key={i} theme={theme} styles={styles} />
             ))}
-          </ScrollView>
+          </MetricsRail>
         ) : metrics && metrics.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.metricsRow}
-          >
+          <MetricsRail stacked={largeText} styles={styles}>
             {metrics.map((metric) => (
               <StatCard
                 key={metric.label}
@@ -281,7 +282,7 @@ export function DashboardScreen({
                 style={styles.metricCard}
               />
             ))}
-          </ScrollView>
+          </MetricsRail>
         ) : null}
         {!loading && metricsNote && metrics && metrics.length > 0 && (
           <SansSerifText size="sm" style={styles.metricsNote}>{metricsNote}</SansSerifText>
@@ -380,6 +381,24 @@ export function DashboardScreen({
   );
 }
 
+/** The metric cards: a sideways rail, or one card per line when `stacked`. */
+function MetricsRail({
+  stacked,
+  styles,
+  children,
+}: {
+  stacked: boolean;
+  styles: ReturnType<typeof createStyles>;
+  children: ReactNode;
+}) {
+  if (stacked) return <View style={styles.metricsStack}>{children}</View>;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.metricsRow}>
+      {children}
+    </ScrollView>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
@@ -406,6 +425,11 @@ const createStyles = (theme: Theme) =>
 
     // Metric cards
     metricsRow: {
+      paddingHorizontal: spacing.screenPadding,
+      gap: spacing.sm,
+      paddingBottom: spacing.md,
+    },
+    metricsStack: {
       paddingHorizontal: spacing.screenPadding,
       gap: spacing.sm,
       paddingBottom: spacing.md,
@@ -461,12 +485,16 @@ const createStyles = (theme: Theme) =>
     section: {
       gap: spacing.sm,
     },
+    // Wraps, so at a large text size the link drops under a long title.
     sectionHeader: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
+      columnGap: spacing.sm,
     },
     sectionTitle: {
+      flexShrink: 1,
       color: theme.colors.foreground,
     },
 

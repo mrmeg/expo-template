@@ -130,9 +130,12 @@ export function HeroScreen({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // `flexGrow`, not `flex: 1`: the hero fills the space it is given and
+    // grows past it when its text needs more (a large text size), instead of
+    // squeezing to the space and drawing its text outside.
     // Centered layout
     centeredContainer: {
-      flex: 1,
+      flexGrow: 1,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.colors.background,
@@ -149,14 +152,14 @@ const createStyles = (theme: Theme) =>
 
     // Full-bleed layout
     fullBleedContainer: {
-      flex: 1,
+      flexGrow: 1,
       backgroundColor: theme.colors.background,
     },
     scrim: {
       ...StyleSheet.absoluteFill,
     },
     fullBleedContent: {
-      flex: 1,
+      flexGrow: 1,
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: spacing.screenPadding,
@@ -166,6 +169,7 @@ const createStyles = (theme: Theme) =>
     // Shared
     actions: {
       flexDirection: "row",
+      flexWrap: "wrap",
       justifyContent: "center",
       gap: spacing.sm,
       marginTop: spacing.md,

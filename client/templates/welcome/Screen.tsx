@@ -1,4 +1,4 @@
-import React, { ReactNode } from "react";
+import React, { ReactNode, useState } from "react";
 import {
   View,
   StyleSheet,
@@ -14,6 +14,7 @@ import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Separator } from "@mrmeg/expo-ui/components/Separator";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -69,25 +70,43 @@ export function WelcomeScreen({
 }: WelcomeScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // The hero takes two thirds of the free height and centres in it. Its
+  // content's own height is its floor, so when the screen is too short for
+  // it (a large text size) the page scrolls instead of the heading being
+  // pushed off the top.
+  const [heroContentHeight, setHeroContentHeight] = useState(0);
 
   return (
-    <Screen edges={edges} style={styleOverride} testID="welcome-screen">
+    <Screen
+      edges={edges}
+      scroll
+      scrollComponent={NativeHeaderScrollView}
+      style={styleOverride}
+      contentContainerStyle={styles.content}
+      scrollProps={{ showsVerticalScrollIndicator: false }}
+      testID="welcome-screen"
+    >
       {/* Top spacer */}
       <View style={styles.spacer} />
 
       {/* Logo + Title */}
-      <View style={styles.hero}>
-        {logo ? (
-          <View>{logo}</View>
-        ) : (
-          logoIcon && (
-            <View style={styles.logoContainer}>
-              <Icon name={logoIcon} size={48} color={theme.colors.primaryForeground} decorative />
-            </View>
-          )
-        )}
+      <View style={[styles.hero, { minHeight: heroContentHeight }]}>
+        <View
+          style={styles.heroContent}
+          onLayout={(event) => setHeroContentHeight(Math.ceil(event.nativeEvent.layout.height))}
+        >
+          {logo ? (
+            <View>{logo}</View>
+          ) : (
+            logoIcon && (
+              <View style={styles.logoContainer}>
+                <Icon name={logoIcon} size={48} color={theme.colors.primaryForeground} decorative />
+              </View>
+            )
+          )}
 
-        <SectionHeader align="center" title={title} description={subtitle} />
+          <SectionHeader align="center" title={title} description={subtitle} />
+        </View>
       </View>
 
       {/* Bottom actions */}
@@ -167,6 +186,9 @@ export function WelcomeScreen({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    content: {
+      flexGrow: 1,
+    },
     spacer: {
       flex: 1,
     },
@@ -174,6 +196,10 @@ const createStyles = (theme: Theme) =>
       alignItems: "center",
       flex: 2,
       justifyContent: "center",
+    },
+    heroContent: {
+      alignSelf: "stretch",
+      alignItems: "center",
     },
     logoContainer: {
       width: 80,

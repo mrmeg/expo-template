@@ -104,9 +104,13 @@ function StepIndicator({
               {isCompleted ? (
                 <Icon name="check" size={14} color={theme.colors.foreground} decorative />
               ) : (
+                // The number sits in a fixed 32 pt circle, so it stops growing
+                // at the largest standard text size; the indicator's
+                // accessibility label carries the step for a screen reader.
                 <SansSerifText
                   size="sm"
                   fontWeight="medium"
+                  maxFontSizeMultiplier={STEP_NUMBER_MAX_SCALE}
                   style={[
                     styles.stepNumber,
                     isCurrent && styles.stepNumberCurrent,
@@ -243,7 +247,6 @@ export function FormScreen({
             preset="outline"
             onPress={handleBack}
             disabled={isSubmitting}
-            style={styles.navButton}
             text="Back"
           />
         ) : (
@@ -255,7 +258,6 @@ export function FormScreen({
           onPress={handleNext}
           loading={isSubmitting}
           disabled={isSubmitting}
-          style={styles.navButton}
           text={nextButtonLabel}
         />
       </View>
@@ -269,6 +271,8 @@ export function FormScreen({
 // ---------------------------------------------------------------------------
 
 const STEP_CIRCLE_SIZE = 32;
+/** iOS's largest standard text size: a 13 pt number still fits the 32 pt circle. */
+const STEP_NUMBER_MAX_SCALE = 1.35;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
@@ -344,6 +348,9 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.colors.border,
       gap: spacing.sm,
     },
+    // Holds the Back slot on the first step. The buttons themselves take no
+    // `flex`: a Button's `style` lands on its surface, where `flex: 1` pins
+    // the height and cuts the label off at a large text size.
     navButton: {
       flex: 1,
     },

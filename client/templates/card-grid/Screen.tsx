@@ -6,6 +6,7 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
+  useWindowDimensions,
 } from "react-native";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
@@ -51,6 +52,7 @@ export interface CardGridScreenProps<T> {
   sortOptions?: SortOption[];
   selectedSort?: string;
   onSortChange?: (key: string) => void;
+  /** Columns at the standard text sizes; an accessibility text size shows one. @default 2 */
   columns?: number;
   cardSpacing?: number;
   onCardPress?: (item: T) => void;
@@ -75,6 +77,9 @@ export interface CardGridScreenProps<T> {
 // Component
 // ---------------------------------------------------------------------------
 
+/** iOS's largest standard text size; every accessibility size is past it. */
+const LARGE_TEXT_SCALE = 1.35;
+
 export function CardGridScreen<T>({
   data,
   renderCard,
@@ -85,7 +90,7 @@ export function CardGridScreen<T>({
   sortOptions,
   selectedSort,
   onSortChange,
-  columns = 2,
+  columns: standardColumns = 2,
   cardSpacing = spacing.md,
   onCardPress,
   cardAccessibilityLabel,
@@ -104,6 +109,10 @@ export function CardGridScreen<T>({
 }: CardGridScreenProps<T>) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // Past iOS's largest standard text size (1.35) a card's title and price no
+  // longer fit half the width, so the grid becomes one column.
+  const { fontScale } = useWindowDimensions();
+  const columns = fontScale > LARGE_TEXT_SCALE ? 1 : standardColumns;
 
   // The list owns the scroll, so the bottom inset goes on its content (the
   // last row scrolls up out from under the home indicator); Screen takes the
@@ -301,6 +310,8 @@ export function CardGridScreen<T>({
   return (
     <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
       <NativeHeaderFlatList
+        // FlatList cannot change `numColumns` once mounted; a new key remounts it.
+        key={`columns-${columns}`}
         testID="card-grid-list"
         data={data}
         keyExtractor={keyExtractor}

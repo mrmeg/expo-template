@@ -65,17 +65,19 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  // A minimum, not a fixed height: at a large text size a preview grows to
+  // hold its hero instead of letting the text run onto the next label.
   centeredWrapper: {
-    height: HERO_PREVIEW_HEIGHT,
+    minHeight: HERO_PREVIEW_HEIGHT,
   },
   centeredScreen: {
-    flex: 1,
+    flexGrow: 1,
   },
   fullBleedWrapper: {
-    height: HERO_PREVIEW_HEIGHT,
+    minHeight: HERO_PREVIEW_HEIGHT,
     marginBottom: spacing.sectionSpacing,
   },
   fullBleedScreen: {
-    flex: 1,
+    flexGrow: 1,
   },
 });
