@@ -71,7 +71,10 @@ version. After upgrading from 0.44.0, look at:
 ### Changed
 
 - **`spacing.touchTarget` is 48 on Android** and stays 44 on iOS and web. An
-  app that reads the token follows; a hard-coded 44 should switch to it.
+  app that reads the token follows; a hard-coded 44 should switch to it. The
+  platform comes from `process.env.EXPO_OS`, which Expo's Babel preset sets
+  per bundle, so `constants/spacing` still loads in plain Node, where it
+  reads 44.
 - **The standard `ring` token is `neutral900` in light and `neutral300` in
   dark,** the values more contrast used. The soft halo (3px at 50%) now clears
   3:1 as drawn on every surface tier (it measured 1.5:1 in light and 1.9:1 in

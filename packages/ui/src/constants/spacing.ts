@@ -5,8 +5,11 @@
  * density tokens that components reach for when composing rows, surfaces, and
  * screens. Tune the density tokens to shift the whole library's feel without
  * touching the base scale.
+ *
+ * This file imports nothing: `@mrmeg/expo-ui/constants/spacing` loads in plain
+ * Node (scripts, servers, the release smoke test), where `react-native` cannot
+ * be imported.
  */
-import { Platform } from "react-native";
 
 export const spacing = {
   // Base unit: 8px
@@ -40,8 +43,11 @@ export const spacing = {
   dialogPadding: 20,     // Default dialog / alert dialog padding
   // Minimum native touch target: 44 pt on iOS (Apple HIG), 48 dp on Android
   // (Material). `hitSlop` counts toward it. Web keeps 44 for its pointer
-  // extenders (`lib/webHitTarget`).
-  touchTarget: Platform.select({ android: 48, default: 44 }) as number,
+  // extenders (`lib/webHitTarget`). The platform comes from
+  // `process.env.EXPO_OS`, which Expo's Babel preset replaces with the bundle's
+  // platform at build time, and not from `Platform`, so that this file needs no
+  // `react-native`. Plain Node reads 44.
+  touchTarget: (typeof process !== "undefined" && process.env.EXPO_OS === "android" ? 48 : 44) as number,
   minTarget: 24,         // Smallest pointer target the kit draws on web (WCAG 2.5.8 minimum)
 
   // Component-specific
