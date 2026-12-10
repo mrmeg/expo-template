@@ -286,7 +286,17 @@ function SectionHead({
 }) {
   return (
     <View style={styles.sectionHead}>
-      <SansSerifBoldText size="lg" style={styles.sectionTitle}>{title}</SansSerifBoldText>
+      {/* One line: at a large text size a one-word title shrinks to the row
+          instead of breaking mid-word. */}
+      <SansSerifBoldText
+        size="lg"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={SECTION_TITLE_MIN_SCALE}
+        style={styles.sectionTitle}
+      >
+        {title}
+      </SansSerifBoldText>
       <Link href={href as never} asChild>
         <Button
           preset="link"
@@ -303,6 +313,9 @@ function SectionHead({
     </View>
   );
 }
+
+/** How far a section title shrinks to stay on one line. Native only. */
+const SECTION_TITLE_MIN_SCALE = 0.6;
 
 const RAIL_CARD_WIDTH = 124;
 const LOOK_CARD_WIDTH = 148;
@@ -327,6 +340,11 @@ function useRailCardWidth(base: number): number {
  */
 function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreStyles }) {
   const width = useRailCardWidth(RAIL_CARD_WIDTH);
+  // The preview is a picture of the component, not text to read (the name
+  // under it grows): it is drawn at the default text size's scale, so it
+  // stays inside its well at an accessibility size.
+  const { fontScale } = useWindowDimensions();
+  const previewScale = fontScale > 1 ? 1 / fontScale : 1;
   return (
     <Link href={componentDetailRoute(entry.id) as never} asChild>
       <Pressable
@@ -338,10 +356,12 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
       >
         <View style={[styles.railPreview, styles.passThrough]}>
           {/* The well has a fixed height, so the client-only preview costs no layout. */}
-          <LazyPreview
-            id={entry.id}
-            missing={<Icon name="box" size={20} color="mutedForeground" decorative />}
-          />
+          <View style={previewScale === 1 ? undefined : { transform: [{ scale: previewScale }] }}>
+            <LazyPreview
+              id={entry.id}
+              missing={<Icon name="box" size={20} color="mutedForeground" decorative />}
+            />
+          </View>
         </View>
         <SansSerifText size="sm" fontWeight="medium" style={styles.railName}>
           {entry.id}
@@ -516,6 +536,7 @@ const createStyles = (theme: Theme) =>
     passThrough: { pointerEvents: "none" },
     railPreview: {
       height: 68,
+      overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: spacing.sm,

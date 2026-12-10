@@ -33,6 +33,8 @@ import {
 const COLUMN_MAX_WIDTH = 560;
 const CONTROL_SIZE = 44;
 const BAR_HEIGHT = 60;
+/** The floating bars keep their height, as a navigation bar does, so their text stops at iOS's largest standard size. */
+const FLOATING_TEXT_MAX_SCALE = 1.35;
 const DOT_SIZE = 8;
 const SWATCH_SIZE = 32;
 const SWATCH_RING = 2;
@@ -175,7 +177,7 @@ export default function MaterialLabScreen() {
         <View style={styles.floatingRow}>
           <GlassButton icon="arrow-left" label="Back" blur={blur} onPress={() => router.back()} />
           <Glass material={material} blur={blur} style={styles.capsule}>
-            <StyledText semantic="label" numberOfLines={1}>Material lab</StyledText>
+            <StyledText semantic="label" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE}>Material lab</StyledText>
           </Glass>
           <GlassButton icon="share" label="Share" blur={blur} />
         </View>
@@ -185,14 +187,14 @@ export default function MaterialLabScreen() {
         <View style={styles.floatingRow}>
           <Glass material={material} blur={blur} style={styles.buyBar}>
             <View style={styles.fill}>
-              <StyledText size="lg" fontWeight="bold">Free to $15</StyledText>
-              <StyledText semantic="caption" style={styles.dim}>{`Fri & Sat · ${sky.time}`}</StyledText>
+              <StyledText size="lg" fontWeight="bold" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE}>Free to $15</StyledText>
+              <StyledText semantic="caption" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE} style={styles.dim}>{`Fri & Sat · ${sky.time}`}</StyledText>
             </View>
             <Pressable
               accessibilityRole="button"
               style={[styles.action, { backgroundColor: sky.color }]}
             >
-              <StyledText semantic="label" style={{ color: SKY_INK_ON_FILL }}>Get tickets</StyledText>
+              <StyledText semantic="label" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE} style={{ color: SKY_INK_ON_FILL }}>Get tickets</StyledText>
             </Pressable>
           </Glass>
         </View>
