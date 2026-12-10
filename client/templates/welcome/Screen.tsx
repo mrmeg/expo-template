@@ -184,6 +184,9 @@ export function WelcomeScreen({
 // Styles
 // ---------------------------------------------------------------------------
 
+/** The actions column's width on a wide window. */
+const MAX_ACTIONS_WIDTH = 400;
+
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     content: {
@@ -211,7 +214,12 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
       marginBottom: spacing.lg,
     },
+    // Capped and centred: full-width buttons on a desktop window are a
+    // thousand pixels wide.
     actions: {
+      alignSelf: "center",
+      width: "100%",
+      maxWidth: MAX_ACTIONS_WIDTH,
       gap: spacing.sm,
       paddingBottom: spacing.lg,
     },

@@ -318,6 +318,19 @@ function SectionHead({
 const SECTION_TITLE_MIN_SCALE = 0.6;
 
 const RAIL_CARD_WIDTH = 124;
+/** A rail well's inner width at the default text size: the card less its border and side padding. */
+const RAIL_WELL_WIDTH = RAIL_CARD_WIDTH - 2 - spacing.sm * 2;
+/**
+ * Previews wider than the well. Each is laid out at the width it needs and
+ * scaled down to fit, so the thumbnail shows the whole component instead of
+ * a crop of it.
+ */
+const RAIL_PREVIEW_WIDTH: Partial<Record<string, number>> = {
+  Badge: 150,
+  InputOTP: 212,
+  Skeleton: 136,
+  Tabs: 248,
+};
 const LOOK_CARD_WIDTH = 148;
 /** How far a rail card widens with the system text size. */
 const MAX_RAIL_CARD_GROWTH = 2;
@@ -344,7 +357,10 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
   // under it grows): it is drawn at the default text size's scale, so it
   // stays inside its well at an accessibility size.
   const { fontScale } = useWindowDimensions();
-  const previewScale = fontScale > 1 ? 1 / fontScale : 1;
+  const textScale = Math.max(fontScale, 1);
+  const needs = RAIL_PREVIEW_WIDTH[entry.id];
+  const previewWidth = needs ? needs * textScale : undefined;
+  const previewScale = needs ? RAIL_WELL_WIDTH / (needs * textScale) : 1 / textScale;
   return (
     <Link href={componentDetailRoute(entry.id) as never} asChild>
       <Pressable
@@ -356,7 +372,13 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
       >
         <View style={[styles.railPreview, styles.passThrough]}>
           {/* The well has a fixed height, so the client-only preview costs no layout. */}
-          <View style={previewScale === 1 ? undefined : { transform: [{ scale: previewScale }] }}>
+          <View
+            style={[
+              styles.railPreviewInner,
+              previewWidth ? { alignSelf: "center", width: previewWidth } : undefined,
+              previewScale === 1 ? undefined : { transform: [{ scale: previewScale }] },
+            ]}
+          >
             <LazyPreview
               id={entry.id}
               missing={<Icon name="box" size={20} color="mutedForeground" decorative />}
@@ -543,6 +565,12 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surfaceSunken,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border,
+    },
+    // The well's own width and centering, so a preview that stretches (a
+    // Progress bar) lays out as it would directly in the well.
+    railPreviewInner: {
+      alignSelf: "stretch",
+      alignItems: "center",
     },
     railName: {
       color: theme.colors.foreground,

@@ -303,7 +303,14 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   TextInput: {
     summary: "Labelled field with helper and error text, three variants, three sizes.",
     variants: [
-      { label: "outline", render: () => <TextInput size="sm" variant="outline" placeholder="Outline" /> },
+      {
+        label: "outline",
+        render: () => (
+          <View style={{ minWidth: 200 }}>
+            <TextInput size="sm" variant="outline" placeholder="Outline" />
+          </View>
+        ),
+      },
       {
         label: "filled",
         render: () => (
@@ -323,7 +330,11 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
       { label: "bundled font", render: () => <BundledFontFieldVariant /> },
       {
         label: "with label",
-        render: () => <TextInput size="sm" label="Email" placeholder="you@example.com" />,
+        render: () => (
+          <View style={{ minWidth: 200 }}>
+            <TextInput size="sm" label="Email" placeholder="you@example.com" />
+          </View>
+        ),
       },
       {
         label: "leading icon",
