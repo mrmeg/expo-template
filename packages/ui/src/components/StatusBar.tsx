@@ -2,16 +2,28 @@ import { useEffect } from "react";
 import { useTheme } from "../hooks/useTheme";
 import { StatusBar as RNStatusBar } from "react-native";
 
-export const StatusBar = () => {
-  const { scheme, theme } = useTheme();
-  const barStyle = scheme === "dark" ? "light-content" : "dark-content";
+export interface StatusBarProps {
+  /**
+   * The ink for a screen whose top sits on a fixed color, such as a photo or a
+   * brand block, where the theme's ink would not read. Mount it only while that
+   * surface is under the status bar: the theme's ink returns when it unmounts.
+   * Without it the bar follows the theme.
+   */
+  barStyle?: "light-content" | "dark-content";
+}
+
+export const StatusBar = ({ barStyle: override }: StatusBarProps = {}) => {
+  const { scheme } = useTheme();
+  const themed = scheme === "dark" ? "light-content" : "dark-content";
 
   /**
-   * Switching from system theme to light/dark would not properly update the status bar, so it is done imperatively
+   * Switching from system theme to light/dark would not properly update the status bar, so it is done imperatively.
+   * An override leaves that to the themed bar `UIProvider` mounts.
    */
   useEffect(() => {
-    RNStatusBar.setBarStyle(barStyle, true);
-  }, [barStyle]);
+    if (override) return;
+    RNStatusBar.setBarStyle(themed, true);
+  }, [themed, override]);
 
-  return <RNStatusBar barStyle={barStyle} />;
+  return <RNStatusBar barStyle={override ?? themed} animated={override != null} />;
 };

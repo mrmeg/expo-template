@@ -59,6 +59,10 @@ version. After upgrading from 0.44.0, look at:
   scaling. Off by default, because a control that already dims on press would
   dim twice.
 - **`EmptyState` takes a `testID`** for its root view.
+- **`StatusBar` takes a `barStyle`** for a screen whose top sits on a fixed
+  color, such as a photo or a brand block, where the theme's ink would not
+  read. Mount it while that surface is under the status bar; the theme's ink
+  returns when it unmounts.
 
 ### Changed
 
@@ -122,6 +126,10 @@ version. After upgrading from 0.44.0, look at:
   from a zero basis (`flex: 1`), so in a content-sized trigger, such as a sort
   menu in a toolbar row, the label collapsed and only the chevron showed. It
   now keeps its own width and still fills a stretched trigger.
+- **An `Item` row wraps at accessibility text sizes.** Above a 1.35 font
+  scale a trailing value, badge or button that cannot sit beside the title
+  moves under it, where it used to squeeze the title to a letter per line.
+  Native only; rows at standard sizes are unchanged.
 - **A control disabled mid-press resets:** press-out always clears the press
   look, so a toggle that starts loading no longer stays scaled or dimmed.
 
