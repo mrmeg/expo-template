@@ -206,20 +206,6 @@ export function SearchResultsScreen<T>({
     [isGrid, renderGridItem, renderItem, styles]
   );
 
-  // Pass a component (not an element) so FlatList builds the header JSX lazily —
-  // never during an early-return render. The helper closures read
-  // query/filter/sort/viewMode state; depend on those values, not the helper
-  // identities, so the callback identity is stable across unrelated renders.
-  const ListHeader = useCallback(
-    () => (
-      <>
-        {header}
-        {renderHeaderContent(true)}
-      </>
-    ),
-    [header, renderHeaderContent]
-  );
-
   const refreshControl = useMemo(
     () =>
       onRefresh ? (
@@ -309,6 +295,16 @@ export function SearchResultsScreen<T>({
   // Render
   // ---------------------------------------------------------------------------
 
+  // An element, not a component. A component defined here closes over the
+  // query, so it would be a new type on every keystroke: the list would remount
+  // its header and the search field would lose focus after each character.
+  const listHeader = (
+    <>
+      {header}
+      {renderHeaderContent(true)}
+    </>
+  );
+
   return (
     <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
       <NativeHeaderFlatList
@@ -318,7 +314,7 @@ export function SearchResultsScreen<T>({
         keyExtractor={keyExtractor}
         numColumns={isGrid ? gridColumns : 1}
         renderItem={renderRow}
-        ListHeaderComponent={ListHeader}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
           data.length === 0 ? styles.emptyFlatList : styles.listContent,
