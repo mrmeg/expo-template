@@ -40,7 +40,11 @@ src>` set out of the HTML, and sums the brotli siblings. Growth beyond 5% of
 is the check that catches a lazy graph moving into a chunk `/` loads (a
 `__shared-*` chunk `/` needs, or `entry`), which the total above cannot see. When
 it fails, find what moved with `bun run analyze`. The baseline was rewritten for
-[granular chunking](#granular-chunking) (357.2 kB brotli, 53 scripts).
+[granular chunking](#granular-chunking) (357.2 kB brotli, 53 scripts), and
+again at 376.2 kB brotli, 62 scripts, for expo-ui 0.45.0 and the template's
+floor pass: `dev` had reached 372.1 kB before it, and the pass added 4 kB
+(Explore's rows and section links, the crash screen's `EmptyState`, the kit's
+default error fallback and hit-target helpers).
 
 Run the check before merging changes to dependencies, asset loading, routing, or
 build output.
