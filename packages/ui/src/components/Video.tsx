@@ -128,6 +128,11 @@ const ACCESSIBILITY_SEEK_SECONDS = 10;
 const VOLUME_STEP = 0.1;
 /** A frame narrower than this puts the scrubber on its own row above the buttons. */
 const COMPACT_WIDTH = 420;
+/**
+ * A frame narrower than this (a portrait clip capped by height) has no room
+ * for the time beside the buttons; the scrubber above them carries it.
+ */
+const TIGHT_WIDTH = 240;
 /** Below this frame height the center play button drops to `md`, so it clears the bar. */
 const SHORT_HEIGHT = 240;
 /**
@@ -213,6 +218,8 @@ interface Stage {
   toggleChrome: () => void;
   setHovered: (hovered: boolean) => void;
   compact: boolean;
+  /** Too narrow for the time label in the compact bar. */
+  tight: boolean;
   /** Center play button size for the frame height; `null` hides it in a very short frame. */
   centerSize: "md" | "lg" | null;
   fullscreen: boolean;
@@ -595,6 +602,7 @@ function VideoStage({
     toggleChrome,
     setHovered: handleHover,
     compact: width > 0 && width < COMPACT_WIDTH,
+    tight: width > 0 && width < TIGHT_WIDTH,
     centerSize:
       height > 0 && height < (width > 0 && width < COMPACT_WIDTH ? TINY_HEIGHT_COMPACT : TINY_HEIGHT)
         ? null
@@ -894,7 +902,7 @@ function Chrome({ stage, insets }: ChromeProps) {
   );
 
   const timeLabel = (
-    <StyledText semantic="caption" selectable={false} style={geometry.time} testID={`${id}-time`}>
+    <StyledText semantic="caption" selectable={false} numberOfLines={1} style={geometry.time} testID={`${id}-time`}>
       {timeText}
     </StyledText>
   );
@@ -963,7 +971,7 @@ function Chrome({ stage, insets }: ChromeProps) {
             {scrubber}
             <View style={geometry.row}>
               {playButton}
-              {timeLabel}
+              {stage.tight ? null : timeLabel}
               <View style={geometry.spacer} />
               {buttons}
             </View>
