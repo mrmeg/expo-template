@@ -231,12 +231,12 @@ media components below.
 | [EmptyState](docs/components/EmptyState.md) | No-data or recoverable error regions |
 | [ErrorBoundary](docs/components/ErrorBoundary.md) | React render error fallback |
 | [Glass](docs/components/Glass.md) | Chrome floating over content: back button, chip, buy bar |
-| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree on a server-rendered web route until hydration, to avoid a `useId` mismatch |
+| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
 | [Icon](docs/components/Icon.md) | Registered Lucide glyphs or custom art with theme tokens |
-| [IconButton](docs/components/IconButton.md) | Icon-only command; `accessibilityLabel` required; ≥44 pt hit area; adjacent `sm` IconButtons need a ≥16 pt gap (hit slop extends 8 pt) |
+| [IconButton](docs/components/IconButton.md) | Icon-only command |
 | [Image](docs/components/Image.md) | Any picture |
 | [InputOTP](docs/components/InputOTP.md) | Verification code entry |
-| [Item](docs/components/Item.md), `ItemGroup` | List / settings rows with density tokens; a pressable row takes `accessibilityLabel` / `Hint` / `accessibilityActions`, `testID`, `ref`; `ItemGroup`: A titled group of full-width `Item` rows with inset hairlines and an optional footer |
+| [Item](docs/components/Item.md), `ItemGroup` | List and settings rows; `ItemGroup` groups them under a title |
 | [KeyboardAvoidingView](docs/components/KeyboardAvoidingView.md) | Native keyboard-aware layout root |
 | [Label](docs/components/Label.md) | Accessible form labels |
 | [MaxWidthContainer](docs/components/MaxWidthContainer.md) | Centered responsive width |
@@ -249,7 +249,7 @@ media components below.
 | [RadioGroup](docs/components/RadioGroup.md) | Mutually exclusive choices |
 | [Screen](docs/components/Screen.md) | Page container with required safe-area `edges`, one horizontal inset, optional scroll |
 | [SectionHeader](docs/components/SectionHeader.md) | Title and description that introduce a section |
-| [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`); `size="lg"` = 44 pt drawn control; a value not in `values` selects none |
+| [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`) |
 | [Select](docs/components/Select.md) | Option menus |
 | [Separator](docs/components/Separator.md) | Horizontal or vertical dividers |
 | [Skeleton](docs/components/Skeleton.md), `SkeletonText`, `SkeletonAvatar`, `SkeletonCard` | Loading placeholders |
@@ -260,8 +260,8 @@ media components below.
 | [Switch](docs/components/Switch.md) | Binary settings |
 | [Tabs](docs/components/Tabs.md) | In-page tabbed views |
 | [TextInput](docs/components/TextInput.md) | Text entry with label, helper/error text, clear, password reveal |
-| [ThemeSelector](docs/components/ThemeSelector.md) | System / Light / Dark switch wired to the theme store; icon-only fits an `ItemActions` slot, `showLabels` stretches |
-| [Toggle](docs/components/Toggle.md), `ToggleIcon` | Pressed/unpressed control; an `iconOnly` toggle needs `accessibilityLabel` (dev warns once) |
+| [ThemeSelector](docs/components/ThemeSelector.md) | System, light or dark switch wired to the theme store |
+| [Toggle](docs/components/Toggle.md), `ToggleIcon` | Pressed/unpressed control |
 | [ToggleGroup](docs/components/ToggleGroup.md) | Single or multi toggle groups |
 | [Tooltip](docs/components/Tooltip.md) | Short hover/focus help |
 | [Video](docs/components/Video.md) | Inline video |
