@@ -61,6 +61,10 @@ const createStyles = (theme: Theme) =>
     },
     footer: {
       flexDirection: "row",
+      // At a large text size the sentence and its link are wider than the
+      // screen together: the link moves to its own line instead of running
+      // off the edge.
+      flexWrap: "wrap",
       justifyContent: "center",
       // The link owns a 44 pt row; centre the sentence beside it on that row.
       alignItems: "center",
