@@ -212,7 +212,7 @@ function renderComponentIndex(families) {
     GENERATED,
     "",
     "One file per component family. Open only the files for the components you use;",
-    "the cross-cutting rules (imports, app setup, theme, screen layout) are in",
+    "the cross-cutting rules (app setup, theme, screen layout) are in",
     "[`LLM_USAGE.md`](../../LLM_USAGE.md).",
     "",
     ...lines,

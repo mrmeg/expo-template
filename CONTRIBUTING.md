@@ -84,6 +84,10 @@ CI does the same from `.github/workflows/publish-packages.yml` — see
 package's dependencies, peers, exports, or files means bumping its version:
 `packages:drift-check` fails otherwise once that version is on npm.
 
+A change to a package's code or shipped docs runs that package's gates
+(`bun run pkg <package> typecheck|test|build|pack|consumer-smoke`). A docs-only
+change needs at least `pack`, which shows the new docs land in the npm tarball.
+
 ## Testing
 
 ```bash

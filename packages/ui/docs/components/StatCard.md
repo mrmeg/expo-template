@@ -6,14 +6,10 @@ instead-of: "Hand-rolled dashboard tiles"
 
 # StatCard
 
-Props: `label`, `value`, `unit`, `change` (`{ value, direction }`), `icon`, `onPress`. A Card, so the same rule applies.
+A `Card`, so the same rule applies: one tile in a collection, not a box for layout.
 
-- `change` only for a real, measured comparison; never invent a delta to fill the tile. Without one, a tile is just a label and a value.
-- `icon` only when it encodes a category (a currency, a channel). Not decoration on every tile.
-- The label follows the `eyebrow` treatment: sentence case by default, uppercase under `eyebrow: "uppercase"`.
-- When `unit` is set, it sits on the value's baseline with a word space (`spacing.sm`) and wraps cleanly below the value on narrow cards.
-
-## Minimal Examples
+- `change` only for a real, measured comparison. An invented delta tells the reader something false; without one, a tile is a label and a value.
+- `icon` only when it encodes a category (a currency, a channel). On every tile it is decoration.
 
 ```tsx
 import { StatCard } from "@mrmeg/expo-ui/components";

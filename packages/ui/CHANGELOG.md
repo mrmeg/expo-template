@@ -132,6 +132,10 @@ version. After upgrading from 0.44.0, look at:
   scale a trailing value, badge or button that cannot sit beside the title
   moves under it, where it used to squeeze the title to a letter per line.
   Native only; rows at standard sizes are unchanged.
+- **A narrow `Video` keeps its time on one line.** In a frame under 240 pt
+  wide (a portrait clip capped by `maxHeight`) the custom bar drops the time
+  label, which had no room beside the buttons and stacked on three lines; the
+  scrubber still carries the position. Wider frames keep it, on one line.
 - **A control disabled mid-press resets:** press-out always clears the press
   look, so a toggle that starts loading no longer stays scaled or dimmed.
 

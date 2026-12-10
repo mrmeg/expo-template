@@ -6,19 +6,14 @@ instead-of: "Raw `TextInput` plus repeated label/error code"
 
 # TextInput
 
-Owns label, helper/error text, clear button, password reveal, numeric filtering, left/right elements.
+On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
-- `TextInput` renders `leftElement`, `rightElement`, `clearable`, and `showSecureEntryToggle` inside the field's surface as siblings of the native host on iOS and Android, as well as on web; only the automatic error icon remains web-only.
-- Native `TextInput` honours the mappable subset of `style` and `focusedStyle`: typography (`color`, `fontSize`, `fontFamily`, `fontWeight`, `lineHeight`, `letterSpacing`, `textAlign`), sizing/layout (`minHeight`, `height`, `maxHeight`, `width`, `minWidth`, `maxWidth`, `margin*`, `alignSelf`, `flex*`), numeric padding (`padding*`), and surface properties (`backgroundColor`, `border*`, `opacity`, with error `borderColor` and disabled `opacity` still winning). Positive `rows` / `numberOfLines` win over `style.minHeight` and `style.height` on multiline fields, and the `textAlign` prop wins over `style.textAlign`. Unsupported keys (`fontStyle`, `textTransform`, `textDecoration*`, `fontVariant`, `textShadow*`, `textAlignVertical`, `writingDirection`, `includeFontPadding`, `transform`, shadows, non-numeric padding, and `textAlign: "justify"` on iOS) are ignored on native.
-- On iOS, SwiftUI's `Font.custom` resolves `fontFamily` by OpenType PostScript name (nameID 6, such as `"AlloSharp-Regular"` or `"RunsaSans-Regular"`), not an `expo-font` alias. The bundled Allo presets supply their PostScript names automatically; custom-font apps supply them once in `setFonts`, e.g. `setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } })` (Android, web, and `StyledText` ignore `postScript`, and an explicit `style={{ fontFamily }}` on a field is used as given). Find a font's PostScript name in macOS Font Book (`⌘I` → PostScript name) or with `fc-scan --format '%{postscriptname}\n' path/to/font.ttf`. On Android, both typed text and the placeholder inherit `textStyle` typography while keeping `placeholderTextColor`.
-- `TextInput` on iOS/Android hides its visible label and `helperText` from assistive tech (the native field's name and hint carry them), keeps `errorText` as its own element and announces it when it appears or changes, and speaks `required` as `requiredHint` in the hint: pass a translated `requiredHint` (default `"required"`) on required fields. Native tests that `getByText` a hidden `helperText` or label need `{ includeHiddenElements: true }`; `errorText` queries are unchanged. Web uses `aria-label`, `aria-describedby` and `aria-required`.
-- `TextInput` `onBlur` fires only after a real focus on Android (the native field's first-composition blur is dropped in the package); validate on blur directly and do not add a touched-fields guard in app code.
-
-## Minimal Examples
+- `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours.
+- Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
+- Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. `required` is spoken as `requiredHint` (default `"required"`), so pass a translated one.
+- `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
 
 ```tsx
-import { Button, Switch, TextInput } from "@mrmeg/expo-ui/components";
-
 <TextInput
   label="Email"
   placeholder="you@example.com"
@@ -26,10 +21,4 @@ import { Button, Switch, TextInput } from "@mrmeg/expo-ui/components";
   keyboardType="email-address"
   errorText={emailError}
 />
-
-<Switch checked={enabled} onCheckedChange={setEnabled} variant="ios" />
-
-<Button preset="default" size="lg" fullWidth loading={isSubmitting}>
-  Continue
-</Button>
 ```

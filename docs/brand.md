@@ -120,7 +120,9 @@ Forks replace faces with `setFonts` — never by patching `node_modules`.
 
 - **Case:** sentence case for titles, buttons, tabs, and row labels ("Edit
   profile", "Get started"), proper nouns aside. Uppercase and tracked labels
-  are not a style; an eyebrow is sentence case.
+  are not a style. The small `eyebrow` text role is sentence case and labels
+  the data it names (a stat, a list group); it never sits above a title as a
+  kicker.
 - **Punctuation:** no em dashes in UI strings; use a period or a comma. A lone
   `"—"` stays as the placeholder for an empty value.
 - **Honesty:** demos and blocks carry plain, specific copy. No invented

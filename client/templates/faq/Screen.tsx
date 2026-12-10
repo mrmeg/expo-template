@@ -147,7 +147,9 @@ const createStyles = (theme: Theme) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
     },
+    // A Button sits at the start of its column unless told otherwise.
     footerButton: {
+      alignSelf: "center",
       marginTop: spacing.lg,
     },
   });

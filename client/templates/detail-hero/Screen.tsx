@@ -48,9 +48,12 @@ export interface DetailHeroScreenProps {
   heroContent?: ReactNode;
   /** The hero's height; it grows past it when its content needs more room (a large text size). @default 250 */
   heroHeight?: number;
-  /** Hero fill. Defaults to `primary`. Pass `heroForegroundColor` with it so the text keeps 4.5:1. */
+  /** Hero fill. Defaults to `accent`. */
   heroBackgroundColor?: string;
-  /** Text and icon color on the hero. Defaults to `primaryForeground`. */
+  /**
+   * Text and icon color on the hero. Defaults to the page's text color or the
+   * page's background, whichever has more contrast on the fill.
+   */
   heroForegroundColor?: string;
   stats?: DetailHeroStat[];
   sections?: DetailHeroSection[];
@@ -103,15 +106,19 @@ export function DetailHeroScreen({
   // Headerless and full-bleed: the hero runs under the status bar, so this
   // screen reads the insets itself instead of letting `Screen` pad them.
   const insets = useWindowInsets();
-  const { theme, getTextColorForBackground } = useTheme();
+  const { theme, getTextColorForBackground, getContrastingColor } = useTheme();
   const { height: windowHeight } = useDimensions();
   const reduceMotion = useReducedMotion();
   const styles = themedStyles(theme);
-  const heroBg = heroBackgroundColor ?? theme.colors.primary;
-  const heroFg = heroForegroundColor ?? theme.colors.primaryForeground;
-  // The hero runs under the status bar, so the clock and icons take the ink
-  // that reads on the hero fill while it is in view.
-  const heroBarStyle = getTextColorForBackground(heroBg) === "light" ? "light-content" : "dark-content";
+  const heroBg = heroBackgroundColor ?? theme.colors.accent;
+  // `accentForeground` is white in light, 2.5:1 on the teal fill, so the ink
+  // is picked by contrast instead of taken from the token pair.
+  const heroFg =
+    heroForegroundColor ??
+    getContrastingColor(heroBg, theme.colors.foreground, theme.colors.background);
+  // The hero runs under the status bar, so the clock and icons match the
+  // hero's own ink while it is in view: dark where that ink is dark.
+  const heroBarStyle = getTextColorForBackground(heroFg) === "light" ? "dark-content" : "light-content";
 
   // The hero is `heroHeight` tall unless its content needs more (a large text
   // size): then it grows to hold the content below the back button and above

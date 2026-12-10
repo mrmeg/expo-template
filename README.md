@@ -569,7 +569,7 @@ GitHub Actions CI to EAS Workflows are not configured here.
 
 ## Tech Stack
 
-- Expo SDK 58 (beta), React 19.3, React Native 0.88 (RC), React Native Web 0.21 (exact pins in `package.json`)
+- Expo SDK 58, React 19.3, React Native 0.88, React Native Web 0.21 (exact pins in `package.json`)
 - TypeScript 6 (strict), path alias `@/*` -> repo root
 - Expo Router 58 (typed routes, server-rendered web build)
 - Zustand 5, TanStack React Query 5

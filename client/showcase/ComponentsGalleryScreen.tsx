@@ -205,7 +205,7 @@ export default function ComponentsGalleryScreen() {
                 <ComponentCard
                   key={entry.id}
                   entry={entry}
-                  basis={basis}
+                  basis={isSmallScreen && FULL_ROW_ON_PHONE.has(entry.id) ? "100%" : basis}
                   styles={styles}
                   live={cardOffsets[index] + cardIndex < livePreviews}
                 />
@@ -221,6 +221,24 @@ export default function ComponentsGalleryScreen() {
 // ---------------------------------------------------------------------------
 // Card
 // ---------------------------------------------------------------------------
+
+/**
+ * Components that are a full-width row or field by nature. In half a phone's
+ * width their preview is cut or wraps letter by letter, so on a phone their
+ * card takes the whole row.
+ */
+const FULL_ROW_ON_PHONE = new Set([
+  "AudioPlayer",
+  "Image",
+  "InputOTP",
+  "Item",
+  "Label",
+  "SegmentedControl",
+  "Tabs",
+  "TextInput",
+  "ThemeSelector",
+  "UploadQueue",
+]);
 
 type GalleryStyles = ReturnType<typeof createStyles>;
 
@@ -372,8 +390,11 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
     },
     // `.meta`
+    // Wraps: a name that would crowd the category out of the card (a long
+    // name, a large text size) takes the first line and the category the next.
     cardMeta: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
       gap: spacing.xs,

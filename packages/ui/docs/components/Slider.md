@@ -6,4 +6,4 @@ instead-of: "Custom pan gesture track"
 
 # Slider
 
-Backed by `@expo/ui`; prefer over custom pan gesture tracks.
+The platform's own control through `@expo/ui`. A media seek bar is `MediaScrubber`, because `Slider` reports no drag start or end.

@@ -55,7 +55,7 @@ Check `package.json` and the app config:
 ## Phase 1 — Toolchain
 
 1. Adopt Bun: delete other lockfiles, run `bun install`.
-2. `bunx expo install expo@next --fix` (SDK 58 is in beta; use `expo@^58.0.0` once it is stable), then `bunx expo-doctor`; resolve every finding. (Tier 3: one major at a time.)
+2. `bunx expo install expo@^58.0.0 --fix`, then `bunx expo-doctor`; resolve every finding. (Tier 3: one major at a time.)
 3. TypeScript ~6.0, `"strict": true`, `"@/*"` path alias pointing at the repo root.
 4. ESLint 10 flat config (`eslint.config.mjs`); lint via `bunx expo lint`.
 

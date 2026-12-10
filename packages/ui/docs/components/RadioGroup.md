@@ -6,4 +6,4 @@ instead-of: "Custom radio rows"
 
 # RadioGroup
 
-Use `Select` for longer option sets.
+For a long option list, `Select` takes less room.

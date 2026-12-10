@@ -7,4 +7,4 @@ instead-of: "Blank space or generic spinners"
 
 # Skeleton
 
-Use stable dimensions to avoid layout shift.
+Size each placeholder like the content it stands for, so nothing shifts when that content arrives.

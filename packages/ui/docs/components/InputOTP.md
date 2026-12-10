@@ -6,4 +6,4 @@ instead-of: "Several manually managed text inputs"
 
 # InputOTP
 
-Prefer over manually managed text input groups.
+One component for the whole code, in place of a row of separate inputs.

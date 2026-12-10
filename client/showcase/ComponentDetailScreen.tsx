@@ -218,7 +218,10 @@ const createStyles = (theme: Theme) =>
       alignItems: "flex-end",
       gap: VARIANT_GAP,
     },
+    // Never wider than the row: a variant that wraps (filter chips) wraps
+    // inside its tile instead of running off the screen.
     variant: {
+      maxWidth: "100%",
       gap: spacing.xs,
     },
     variantStage: {

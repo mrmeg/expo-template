@@ -1,61 +1,31 @@
 # @mrmeg/expo-ui LLM Usage Guide
 
-Read from `node_modules/@mrmeg/expo-ui/LLM_USAGE.md` before building app UI.
-
-Run `bunx expo-ui-agents` in the app root so `AGENTS.md` carries these rules
-without a read: it writes a marked section with the compact index and
-version-matched doc paths of each installed `@mrmeg` package. Rerun it after
-upgrading a package; `bunx expo-ui-agents --check` in CI fails when the section
-is stale.
-
-Component rules live in `docs/components/<Family>.md`; open only the families you use.
-
-## First Rule
-
-Do not recreate primitives this package already provides. Import from
-`@mrmeg/expo-ui` and compose the exported components.
+The rules that cross components: app setup, theme, screen layout, and the
+component index. Each family's own gotchas are in
+`docs/components/<Family>.md`; open only the ones you use.
 
 ## Make The Decisions
 
-The neutral Refined defaults are a placeholder, not a design. Each app decides:
+The neutral Refined defaults are a placeholder. An app that ships them
+untouched, with title-case labels, hype words and rows that fade in one by one,
+reads as generated, and no lint rule catches any of that. Each app decides:
 
-- **Color:** a brand `accent` and `primary` through `setColors`; keep the neutral ground.
-- **Shape:** a deliberate radius per slot through `setShape`, never one radius everywhere.
-- **One distinctive move:** a typeface, an accent surface, an illustration. Spend it once.
-- **Copy:** sentence case for every button, title and row; no em dashes in UI strings; no hype words (seamless, powerful, unlock).
-- **Motion:** static by default. Animate one moment per screen that earns it; never stagger rows or sections.
-- **Icons:** on a row or empty state only when it adds information; `ItemMedia` and `EmptyState` draw a bare glyph unless given `tile`.
-
-## Stable Import Paths
-
-```tsx
-import { Button, StyledText, UIProvider } from "@mrmeg/expo-ui/components";
-import { Button as ButtonDirect } from "@mrmeg/expo-ui/components/Button";
-import { colors, spacing, typography } from "@mrmeg/expo-ui/constants";
-import { useResources, useStyles, useTheme } from "@mrmeg/expo-ui/hooks";
-import { globalUIStore, notify, ThemeColorScope, useThemeStore } from "@mrmeg/expo-ui/state";
-import { configureExpoUiI18n, hapticLight } from "@mrmeg/expo-ui/lib";
-// The root barrel re-exports the whole public surface:
-import { Button, colors, UIProvider, useTheme } from "@mrmeg/expo-ui";
-```
-
-Importable paths: root, `components`, `components/*`, `constants`,
-`constants/*`, `hooks`, `hooks/*`, `state`, `state/*`, `lib`, `fonts/allo-friendly`,
-`fonts/allo-round`. Never import from
-`@mrmeg/expo-ui/dist/*`, a source checkout path, or copied app-local component files.
-
-Hosts: Expo 56–58 (58 in beta), React 19.2, React Native 0.85–0.88, React
-Native Web 0.21.
-Install the peer versions recommended by the consuming app's Expo SDK.
+- Color: a brand `accent` and `primary` through `setColors`, on the neutral ground.
+- Shape: a radius per slot through `setShape`. One radius on everything is the untouched look.
+- One distinctive move (a typeface, an accent surface, an illustration), spent once.
+- Copy: sentence case for every button, title and row; no em dashes in UI strings; no hype words (seamless, powerful, unlock).
+- Motion: static by default, at most one reveal per screen. Staggered rows and sections are the most recognizable generated tell.
+- Icons: on a row or an empty state only when they add information. `ItemMedia` and `EmptyState` draw a bare glyph unless given `tile`.
 
 ## Required App Setup
 
-Call `useResources()` once near the Expo app root; it resolves `{ loaded, error }`
-and loads the Allo Sharp weights (web: one stylesheet). Mount `UIProvider` once near the root; it owns the package
-`Notification`, `StatusBar`, the default `@rn-primitives` portal host, and the
-native keyboard-avoiding root. It is required before `Dialog`, `AlertDialog`,
-`BottomSheet`, `Drawer`, `DropdownMenu`, `Popover`, `SelectContent`, `Tooltip`,
-or `notify`.
+Call `useResources()` once near the root; it resolves `{ loaded, error }` and
+loads the Allo weights. Mount `UIProvider` once near the root, inside
+react-native-keyboard-controller's `KeyboardProvider`, because UIProvider's
+native keyboard avoidance runs on that library. UIProvider also owns the toast
+surface, the status bar, and the portal host that every overlay renders into,
+so Dialog, AlertDialog, BottomSheet, Drawer, DropdownMenu, Popover,
+SelectContent, Tooltip and `notify` do not work without it.
 
 ```tsx
 import { ThemeProvider } from "expo-router";
@@ -67,181 +37,101 @@ import { useResources, useTheme } from "@mrmeg/expo-ui/hooks";
 export function RootLayout() {
   const { scheme } = useTheme();
   const { loaded } = useResources();
-
   if (!loaded) return null;
+  const theme = colors[scheme ?? "light"];
 
   return (
-    <ThemeProvider
-      value={{
-        dark: colors[scheme ?? "light"].dark,
-        colors: colors[scheme ?? "light"].navigation,
-        fonts: colors[scheme ?? "light"].fonts,
-      }}
-    >
+    <ThemeProvider value={{ dark: theme.dark, colors: theme.navigation, fonts: theme.fonts }}>
       <KeyboardProvider>
-        <UIProvider>
-          {/* App navigation goes here. */}
-        </UIProvider>
+        <UIProvider>{/* App navigation goes here. */}</UIProvider>
       </KeyboardProvider>
     </ThemeProvider>
   );
 }
 ```
 
-`UIProvider` props, all opt-out: `notification`, `portalHost`, `statusBar`
-(default `true`), `keyboardAvoiding` (default `true` on native, `false` on web),
-and `keyboardAvoidingProps` forwarded to the root wrapper. Native keyboard
-avoidance is `react-native-keyboard-controller`, so mount its `KeyboardProvider`
-above `UIProvider`; use `KeyboardAvoidingView` directly only for a subtree with
-custom behavior.
+UIProvider already mounts a `KeyboardAvoidingView` at the root; use one directly
+only for a subtree that needs different behavior. Haptics are one app setting,
+`<UIProvider haptics>`, so the user's choice reaches every control; calling
+`expo-haptics` per control bypasses it.
 
-Web setup, two more steps (every web theme color is a `var(--c-*)`, and the
-theme store boots at `"system"`/light so the first client render matches the
-server or exported HTML):
+On web every theme color is a CSS variable (`var(--c-*)`), and the theme store
+boots at `"system"`/light so the first client render matches the server HTML.
+Two pieces follow, and both are needed:
 
-1. `app/+html.tsx`: put `getThemeCssVariables()` (from `constants`) in the
-   global `<style>`, with the same overrides passed to `setColors` if the app
-   re-brands; without it every theme color is unset. Optionally add a blocking
-   inline script that sets `documentElement.dataset.theme` and `.contrast` from
-   `localStorage[THEME_STORAGE_KEY]` / `[CONTRAST_STORAGE_KEY]` (from `state`)
-   or the OS media queries, so the first frame paints right.
-2. Root layout: `useEffect(() => syncThemeFromEnvironment(), []);`
-   (`syncThemeFromEnvironment` from `state`). It reads the persisted preference
-   and follows the OS color scheme, and returns its cleanup. Never call it
-   during render or at module scope. Safe to call more than once: calls share
-   one OS listener and each cleanup releases only its own call. `UIProvider`
-   does not call it; without it a web app stays on the boot default until the
-   user picks a theme. Optional on native, which loads the preference at
-   startup.
+- `app/+html.tsx` puts `getThemeCssVariables()` (`constants`, with the same
+  overrides passed to `setColors`) in the global `<style>`. Without it every
+  color is unset. A blocking inline script that sets
+  `documentElement.dataset.theme` and `.contrast` from
+  `localStorage[THEME_STORAGE_KEY]` / `[CONTRAST_STORAGE_KEY]` (`state`) or the
+  OS media queries makes the first frame paint right.
+- The root layout runs `useEffect(() => syncThemeFromEnvironment(), [])`
+  (`state`). It reads the saved preference, subscribes to the OS scheme, and
+  returns the cleanup, so it belongs in an effect: the server has no window.
+  UIProvider does not call it, and without it a web app stays on the boot
+  default until the user picks a theme. Calling it more than once is safe.
+  Native loads the preference at startup and does not need it.
 
-i18n is optional. Do not add app-level i18n setup just to use this package;
-plain children and `text` props work without `i18next` or `react-i18next`. `tx`
-props render their fallback text when provided, otherwise the key.
+A server-rendered web route paints the visitor's scheme when the root is wrapped
+in `<InitialSchemeProvider scheme>` (`state`), with `"light"`/`"dark"` read from
+a cookie on both server and client; `useTheme()` uses it until the store has
+loaded. `localStorage` is not available to the server, so a first render that
+reads it fails hydration.
 
-```tsx
-import { configureExpoUiI18n } from "@mrmeg/expo-ui/lib";
-import { i18n } from "./i18n";
+On web, animate with `useNativeDriver: shouldUseNativeDriver` (`lib`) and put
+`pointerEvents` in `style`, not in a prop. react-native-web warns on both, and
+its lazily loaded warning module has overflowed the first server render of deep
+routes.
 
-configureExpoUiI18n((key, options) => i18n.t(key, options));
-```
+Import `react-native-reanimated` only in `.native` files: the kit's web motion
+is plain CSS and the web bundle carries no animation library. Jest needs
+`setupFiles: ["@mrmeg/expo-ui/jest-setup"]`.
 
-## Theme And Text Rules
+## Theme
 
-- Use `useTheme()` and semantic tokens instead of hardcoded colors.
-- Use `StyledText` or its semantic aliases instead of raw `Text` for app UI.
-- Use `Button.preset`, not `variant`.
-- Button visible heights: `sm` 28, `md` 32, `lg` 40. `TextInput`/`Select`: 32/36/40. `Toggle` sizes are `sm`/`default`/`lg` (32/36/40). `Tabs`: `sm`/`md` (32/36). `SegmentedControl` `md` ≈32 (iOS, web) / 40 (Android) / `lg` 44.
-- Web SSR paints the visitor's scheme: wrap the root layout in `<InitialSchemeProvider scheme>` (`@mrmeg/expo-ui/state`) with the `"light"`/`"dark"` value read from a cookie on both server and client (template: `shared/ssrColorScheme.ts`, written by `+html.tsx` and `client/features/app/colorSchemeCookie.ts`); `useTheme()` uses it until `hasLoadedTheme`. Never read `localStorage` for the first render.
-- Web console hygiene: animate with `useNativeDriver: shouldUseNativeDriver` (`@mrmeg/expo-ui/lib`), never `true`; set `pointerEvents` in `style`, never as a prop (react-native-web deprecates the prop, and its lazy warning module has overflowed the first SSR render of deep routes).
-- Motion: `durations` / `easings` (`constants`), `MotionView` (`lib`), `usePresence` / `useCollapse` (`hooks`); import `react-native-reanimated` only in `.native` files; Jest: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]`.
-- Haptics are one setting: `<UIProvider haptics="off" | "selection" | "all">` (default `"selection"`: Switch/Checkbox/Toggle/ToggleGroup/SegmentedControl/ThemeSelector tap on change; `"all"` adds a light tap on press for Button, pressable Card and Item). Do not call `expo-haptics` per control; force one Button with `haptic`. Pressed/disabled looks come from `interaction.pressedOpacity` / `interaction.disabledOpacity` in `@mrmeg/expo-ui/constants`.
-- Keep app monitoring, auth, API, and domain behavior outside this package.
-
-Semantic color tokens on `theme.colors`: `surfaceSunken`, `background`,
-`foreground`, `card`, `cardForeground`, `popover`, `popoverForeground`, `text`,
-`textDim`, `muted`, `mutedForeground`, `border`, `borderStrong`, `input`, `ring`,
-`overlay`, `primary`, `primaryForeground`, `secondary`, `secondaryForeground`,
-`accent`, `accentForeground`, `link`, `destructive`, `destructiveForeground`,
-`success`, `warning`.
-
-Token intent:
-
-- `primary`: neutral action color; `secondary`: neutral secondary surface
-- `accent`: teal dot and fills; `link`: link text
-- `input`: form-control border; `ring`: focus outline
-- `popover`: elevated overlay surface
-- `surfaceSunken`: app-chrome surface one tier below `background`
-- `borderStrong`: hairline for elements on filled surfaces, where `border` blends in
-
-Elevation is a surface-tier ladder plus a hairline `border`: `surfaceSunken`
-(chrome) < `background` < `card`/`popover` < `muted`. In dark, `getShadowStyle`
-presets other than `subtle` add a 1px inset top highlight; `subtle` (Button,
-Card) is a 1px light shadow and none in dark unless `elevation: "layered"`. A
-fork that overrides `background`, `card`, or `popover` should
-re-check against the template's `/looks/surface-lab`.
-
-Defaults are the Refined look; `applyLook(classicLook)` restores the pre-0.35 look. See README "Looks and treatments".
-
-On web every `theme.colors.*` value is a CSS custom property (`var(--c-*)`), so
-themes swap in CSS when `html[data-theme]` changes; native keeps literals. Both
-web schemes share one `colors` object (`colors.light.colors ===
-colors.dark.colors`); re-brand with `setColors`, never by mutating it. Hex
-alpha concatenation (`theme.colors.x + "15"`) does **not** work — use
-`withAlpha(theme.colors.x, 0.08)`, exported standalone from `hooks` and from
-`useTheme()`. For sinks that cannot take `var()` (e.g. `<meta name="theme-color">`)
-use `rawThemeColors.light/.dark` or `resolveRawColor(color, scheme)`;
-`getThemeCssVariables(overrides?)` emits the `--c-*` definitions for an app's
-`+html.tsx`. All three come from `@mrmeg/expo-ui/constants`.
-
-Use `getShadowStyle(type)` for elevation — `base`, `soft`, `sharp`, `subtle`,
-`elevated`, `glass`, `card`, `cardHover`, `cardSubtle` — returning a
-cross-platform `boxShadow` (RN 0.85 + react-native-web 0.21 deprecate the legacy
-`shadow*` props). `glow` exists but is not for CTAs or primary buttons. Use
-`getFocusRingStyle(offset?)` for web focus styling. Keep web controls compact;
-package controls already provide native hit slop or 44px touch rows.
-
-Use `useStyles()` for memoized theme-aware local styles. Its factory receives
-`{ theme, spacing, withAlpha }`:
-
-```tsx
-const { styles } = useStyles(({ theme, spacing, withAlpha }) => ({
-  content: {
-    paddingVertical: spacing.md,
-    gap: spacing.sectionSpacing,
-  },
-  selectedIcon: {
-    backgroundColor: withAlpha(theme.colors.primary, 0.12),
-  },
-}));
-```
-
-Layout spacing uses semantic density tokens, not raw scale steps:
-`spacing.screenPadding` (16) for the one horizontal inset of a screen or block,
-`spacing.sectionSpacing` (24) between sections and `ItemGroup`s,
-`spacing.dialogPadding` (20) for dialogs, and `spacing.rowPaddingY`/`rowPaddingX`
-(10/16) with `spacing.rowGap` (12) for list rows. `Item` already applies the row
-tokens and keeps a 44px hit area on native while rendering 40px on web.
-`spacing.cardPadding` (16) is the inner padding of `Card` and `StatCard` tiles,
-not a layout inset. See Screen Layout below.
-
-When the saved theme preference is `system`, the package theme store owns the OS
-color-scheme and contrast subscription (web included). Do not add app-local
-Appearance or `matchMedia` listeners. `THEME_STORAGE_KEY` (from
-`state`) is the persisted-preference key, for a pre-boot theme script.
-
-`useTheme()` resolves colors in three layers, last wins: package defaults →
-global brand (`useThemeStore.getState().setColors(overrides)`) → scoped override
-(`ThemeColorScope`). Each override is `{ light?, dark? }` of
-`Partial<ThemeColors>`; only the keys you pass are replaced. Wrap a subtree in
-`<ThemeColorScope colors={{ light, dark }}>` for colors that must not leak
-(previews, embeds): React context, its keys beat the global
-brand, nested scopes merge (inner wins). `<LookScope look?>` (`state`) renders
-its subtree in one look (default `refinedLook`) whatever the app applied; a
-`ThemeColorScope` inside it colors that subtree. With no override at either layer,
-`useTheme()` returns the base theme by reference.
-
-Fonts and shape have matching global injection points. `setFonts({ families: {
-sansSerif?, serif?, mono? }, webWeightStrategy? })` replaces the bundled faces
-(Allo / Georgia / system-mono) everywhere text renders; partial groups and
-weights are fine (missing weights fall back to `regular`), and an overridden
-`sansSerif` makes `useResources` skip downloading Allo (call `setFonts` before
-mount). Each group takes `italic: { weight: face }`. `webWeightStrategy:
-"family"` fits per-weight `expo-font` faces, `"numeric"` (default) one
-multi-weight CSS family. `useResources({ serif: "newsreader", serifFonts })`
-and `{ sans: "inter", sansFonts }` opt into the presets (README "Typography").
-`setShape({ button?, input?, card?, sheet?, badge?, dialog? })` re-shapes a
-slot globally (`{ borderRadius }`; `button` also takes `withShadow`): `input`
-reaches TextInput, Select and InputOTP; `card` Card, StatCard, bordered
-EmptyState and SkeletonCard; `sheet` the BottomSheet's top corners; `dialog`
-Dialog and AlertDialog. Per-instance props and caller `style` always win. Extra
-color tokens are declared by augmenting `ThemeColorExtensions` (README
-"Extending the palette"); provide every key in both schemes.
-
-`@mrmeg/eslint-plugin-expo-ui` (`bun add -d`) enforces these rules as ESLint
-diagnostics (raw colors, off-scale spacing and radius, appearance overrides on
-package components, raw primitives), quoting this package's `design-system.json`.
-Its first npm release is pending. Config:
-https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/lint/README.md
+- Hex-suffix alpha (`theme.colors.x + "15"`) is an invalid color on web, where
+  the value is a `var()`; use `withAlpha(color, alpha)` (`hooks`, or from
+  `useTheme()`). A sink that cannot take `var()`, such as
+  `<meta name="theme-color">`, takes `rawThemeColors.light/.dark` or
+  `resolveRawColor(color, scheme)` (`constants`).
+- Both web schemes share one object (`colors.light.colors ===
+  colors.dark.colors`), so mutating it changes both. Re-brand with `setColors`.
+- Colors resolve in three layers, last wins: package defaults, the global brand
+  (`useThemeStore.getState().setColors({ light?, dark? })`), and
+  `<ThemeColorScope colors>` for a subtree whose colors must not leak (previews,
+  embeds). Only the keys passed are replaced, and nested scopes merge with the
+  inner one winning. `<LookScope look>` renders a subtree in one look whatever
+  the app applied.
+- The theme store owns the OS color-scheme and contrast subscription, web
+  included. An app-level `Appearance` or `matchMedia` listener races it.
+- Two tokens whose names undersell them: `borderStrong` is the hairline for an
+  element on a filled surface, where `border` disappears; `surfaceSunken` is
+  app chrome one tier below `background`. Elevation is that ladder
+  (`surfaceSunken` < `background` < `card`/`popover` < `muted`) plus a hairline.
+  A floating surface draws one edge, a shadow in light and the hairline in
+  dark: `useOverlayEdge()` returns it for a custom overlay.
+- `getShadowStyle(type)` returns a cross-platform `boxShadow`, since React
+  Native deprecates the `shadow*` props. `glow` is not for CTAs or primary
+  buttons.
+- `spacing.cardPadding` is a tile's inner padding, not a layout inset.
+- Button and field heights differ at the same size name: Button `md` is 32,
+  TextInput and Select `md` is 36. Match a row by height (Button `lg` and field
+  `lg` are both 40). Tabs triggers are 32/36 on web and `spacing.touchTarget`
+  (44; 48 on Android) on native.
+- Text follows Dynamic Type and the Android font scale, and kit controls grow
+  with it. Size your own rows and controls with `minHeight`, not `height`, let
+  titles wrap, and look at the largest text size before calling a screen done.
+  `maxFontSizeMultiplier` is for a layout that cannot grow (a tab bar label, a
+  value inside a fixed track).
+- Call `setFonts` before mount: an overridden `sansSerif` is what tells
+  `useResources` to skip the Allo download. `setShape` slots reach several
+  components: `input` is TextInput, Select and InputOTP; `card` is Card,
+  StatCard, a bordered EmptyState and SkeletonCard; `sheet` is the BottomSheet's
+  top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
+  `style` still win.
+- An extra color token is declared by augmenting `ThemeColorExtensions`, with
+  every key in both schemes (README "Extending the palette").
+- The defaults are the Refined look; `applyLook(classicLook)` restores the older one.
 
 ## Screen Layout
 
@@ -250,58 +140,74 @@ content: a settings group boxed inside a padded screen puts its rows 33 pt from
 each edge (16 screen + 1 border + 16 row) and leaves 324 pt for them; the same
 rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 
-- **Every screen root is `Screen`, with explicit `edges`.** `<Screen
-  edges={["bottom"]} scroll>` under a Stack header; `edges={["top"]}` above a
-  tab bar; `["top", "bottom"]` for a headerless screen or a modal; `[]` when the
-  navigator insets both. Never pad `insets.top` under a header or
-  `insets.bottom` above a tab bar (double padding), and never leave a headerless
-  screen without `"top"` (content under the Dynamic Island). `scroll` puts the
-  insets on the content container; `padded={false}` for full-bleed `ItemGroup`
-  rows; `contentContainerStyle` padding adds to the insets. Read insets with
-  `useWindowInsets()` (works inside modals and native sheets too), not
-  `useSafeAreaInsets()`.
-- **One horizontal inset per screen: `spacing.screenPadding` (16).** Either a
-  container pads or its children do, never both. `Item` rows, and `ItemGroup`
-  titles and footers, carry the 16 themselves, so a scroll view of
-  `ItemGroup`s gets no horizontal padding; text, forms, and buttons between the
-  groups pad their own wrapper.
-- **No boxes as layout.** Never wrap a section, a form, or a group of rows in a
-  bordered, shadowed, or tinted rounded `View`, or in a `Card`. Separate
-  sections with a header (an `ItemGroup` title, `SectionHeader`),
-  `spacing.sectionSpacing`, or a hairline (`Separator`).
-- **Lists and settings: `ItemGroup` + `Item`.** Full-width rows and touch
-  targets, hairlines inset under the title, no card per row, no border around
-  the group. Pass the rows as direct children (a mapped array works; a
-  Fragment counts as one row) and leave `separator` off: the group draws the
-  line under every row but the last. A `Switch`, `Checkbox` or `Toggle` in
-  `ItemActions` is named by the row's `ItemTitle` automatically (its text as
-  `accessibilityLabel` / `aria-label`; a composed title links by id after
-  hydration); pass `accessibilityLabel` only when the title is not the right
-  name.
-- **Forms:** fields span the column, grouped under section headers, not cards.
-- **Primary content fills the width.** QR codes, photos, maps, media, and
-  charts size to the column (`width: "100%"` with `aspectRatio`, or a size
-  computed from the column width), never a fixed size floating in whitespace.
-  A photo library is a grid of width-sized tiles, not rows of 56 pt thumbnails.
-- **Wide screens:** cap and centre the column instead of boxing it: `width:
-  "100%", maxWidth: 640, alignSelf: "center"` on the scroll view's
+- The screen root is `Screen` with explicit `edges`, because the right edges
+  depend on the navigator: `["bottom"]` under a Stack header, `["top"]` above a
+  tab bar, `["top", "bottom"]` for a headerless screen or a modal, `[]` when the
+  navigator insets both. Padding `insets.top` under a header or `insets.bottom`
+  above a tab bar doubles the inset; a headerless screen without `"top"` puts
+  content under the Dynamic Island. `scroll` puts the insets on the content
+  container, and `contentContainerStyle` padding adds to them. Read insets with
+  `useWindowInsets()`: inside an iOS `Modal` or a native sheet
+  `useSafeAreaInsets()` reads zeros.
+- One horizontal inset per screen, `spacing.screenPadding` (16), on the
+  container or on its children. `Item` rows and `ItemGroup` titles and footers
+  carry the 16 themselves, so a screen of `ItemGroup`s sets `padded={false}`,
+  and text, forms and buttons between the groups pad their own wrapper.
+- Separate sections with a header (an `ItemGroup` title, `SectionHeader`),
+  `spacing.sectionSpacing`, or a `Separator`, not a bordered, shadowed or
+  tinted panel or a `Card`. A box around a section costs the inset above and
+  adds a second edge to every row in it. A small label belongs on the data it
+  names (`StatCard`'s `label`, `ItemGroup`'s `title`, a form `Label`), not
+  above a section title: a label stacked over a heading repeats it, and it is
+  one of the first things that makes a screen read as generated.
+- Lists and settings are `ItemGroup` + `Item`: full-width rows and touch
+  targets, inset hairlines, no card per row, no border around the group. Pass
+  rows as direct children (a mapped array works; a Fragment counts as one row)
+  and leave `separator` off, since the group already draws a line under every
+  row but the last. A `Switch`, `Checkbox` or `Toggle` in `ItemActions` takes
+  the row's `ItemTitle` as its accessible name; pass `accessibilityLabel` only
+  when the title is the wrong name.
+- Forms: fields span the column, grouped under section headers.
+- Primary content (photos, QR codes, maps, media, charts) sizes to the column
+  (`width: "100%"` with `aspectRatio`, or a size computed from the column)
+  rather than floating at a fixed size in whitespace. A photo library is a grid
+  of width-sized tiles.
+- On wide screens, cap and center the column instead of boxing it:
+  `width: "100%", maxWidth: 640, alignSelf: "center"` on the
   `contentContainerStyle` (960 for dense grids and dashboards).
-- **When a `Card` is right:** one item in a collection (a feed entry, a grid
-  tile, a carousel slide) or a single tappable object. Its parts pad
-  `spacing.cardPadding`, a tile's inner padding. Never nest Cards or put one in
-  a padded panel. `StatCard` follows the same rule (tiles in a scrolling
-  metrics rail, or one tappable metric); a summary of numbers is flat text on
-  the gutter.
-- Dialog, sheet, and popover chrome keep their own surfaces; these rules are
-  for screen content.
+- `Card` is right for one item in a collection (a feed entry, a grid tile, a
+  carousel slide) or a single tappable object, padded by `spacing.cardPadding`.
+  A Card inside a Card or a padded panel stacks the insets again. `StatCard`
+  follows the same rule; a summary of numbers is flat text on the gutter.
+- Dialog, sheet and popover chrome keep their own surfaces; these rules are for
+  screen content.
 
-The complete flat screen is the Minimal Example in
-[`docs/components/Item.md`](docs/components/Item.md#minimal-examples).
+```tsx
+<Screen edges={["bottom"]} scroll padded={false} contentContainerStyle={styles.column}>
+  <ItemGroup title="Notifications">
+    <Item>
+      <ItemContent>
+        <ItemTitle>Push notifications</ItemTitle>
+      </ItemContent>
+      <ItemActions>
+        <Switch checked={push} onCheckedChange={setPush} />
+      </ItemActions>
+    </Item>
+  </ItemGroup>
+  <View style={styles.gutter}>
+    <Button preset="destructive" fullWidth text="Sign out" onPress={onSignOut} />
+  </View>
+</Screen>
+
+// styles: column = { width: "100%", maxWidth: 640, alignSelf: "center", gap: spacing.sectionSpacing },
+//         gutter = { paddingHorizontal: spacing.screenPadding }
+```
 
 ## Component Use-Case Index
 
-Check this before creating a new app-local primitive. All components come from
-`@mrmeg/expo-ui/components`; `@mrmeg/expo-ui/components/<Name>` also works.
+Check this before writing an app-local primitive. Everything comes from
+`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except the
+media components below.
 
 <!-- component-index:start -->
 | Component | Use for |
@@ -325,12 +231,12 @@ Check this before creating a new app-local primitive. All components come from
 | [EmptyState](docs/components/EmptyState.md) | No-data or recoverable error regions |
 | [ErrorBoundary](docs/components/ErrorBoundary.md) | React render error fallback |
 | [Glass](docs/components/Glass.md) | Chrome floating over content: back button, chip, buy bar |
-| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree on a server-rendered web route until hydration, to avoid a `useId` mismatch |
+| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
 | [Icon](docs/components/Icon.md) | Registered Lucide glyphs or custom art with theme tokens |
-| [IconButton](docs/components/IconButton.md) | Icon-only command; `accessibilityLabel` required; ≥44 pt hit area; adjacent `sm` IconButtons need a ≥16 pt gap (hit slop extends 8 pt) |
+| [IconButton](docs/components/IconButton.md) | Icon-only command |
 | [Image](docs/components/Image.md) | Any picture |
 | [InputOTP](docs/components/InputOTP.md) | Verification code entry |
-| [Item](docs/components/Item.md), `ItemGroup` | List / settings rows with density tokens; a pressable row takes `accessibilityLabel` / `Hint` / `accessibilityActions`, `testID`, `ref`; `ItemGroup`: A titled group of full-width `Item` rows with inset hairlines and an optional footer |
+| [Item](docs/components/Item.md), `ItemGroup` | List and settings rows; `ItemGroup` groups them under a title |
 | [KeyboardAvoidingView](docs/components/KeyboardAvoidingView.md) | Native keyboard-aware layout root |
 | [Label](docs/components/Label.md) | Accessible form labels |
 | [MaxWidthContainer](docs/components/MaxWidthContainer.md) | Centered responsive width |
@@ -343,7 +249,7 @@ Check this before creating a new app-local primitive. All components come from
 | [RadioGroup](docs/components/RadioGroup.md) | Mutually exclusive choices |
 | [Screen](docs/components/Screen.md) | Page container with required safe-area `edges`, one horizontal inset, optional scroll |
 | [SectionHeader](docs/components/SectionHeader.md) | Title and description that introduce a section |
-| [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`); `size="lg"` = 44 pt drawn control; a value not in `values` selects none |
+| [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`) |
 | [Select](docs/components/Select.md) | Option menus |
 | [Separator](docs/components/Separator.md) | Horizontal or vertical dividers |
 | [Skeleton](docs/components/Skeleton.md), `SkeletonText`, `SkeletonAvatar`, `SkeletonCard` | Loading placeholders |
@@ -354,41 +260,21 @@ Check this before creating a new app-local primitive. All components come from
 | [Switch](docs/components/Switch.md) | Binary settings |
 | [Tabs](docs/components/Tabs.md) | In-page tabbed views |
 | [TextInput](docs/components/TextInput.md) | Text entry with label, helper/error text, clear, password reveal |
-| [ThemeSelector](docs/components/ThemeSelector.md) | System / Light / Dark switch wired to the theme store; icon-only fits an `ItemActions` slot, `showLabels` stretches |
-| [Toggle](docs/components/Toggle.md), `ToggleIcon` | Pressed/unpressed control; an `iconOnly` toggle needs `accessibilityLabel` (dev warns once) |
+| [ThemeSelector](docs/components/ThemeSelector.md) | System, light or dark switch wired to the theme store |
+| [Toggle](docs/components/Toggle.md), `ToggleIcon` | Pressed/unpressed control |
 | [ToggleGroup](docs/components/ToggleGroup.md) | Single or multi toggle groups |
 | [Tooltip](docs/components/Tooltip.md) | Short hover/focus help |
 | [Video](docs/components/Video.md) | Inline video |
 <!-- component-index:end -->
 
-## Component Selection Rules
+## Across Components
 
-- `Button` commands · `IconButton` an icon-only command · `Toggle` one pressed state · `ToggleGroup` a related set · `Switch` binary settings · `RadioGroup` few exclusive choices · `Select` longer option sets.
-- `Dialog` blocking decisions · `Popover` contextual controls · `Tooltip` short explanations · `DropdownMenu` action lists.
-- `ItemGroup` + `Item` lists and settings · `Card` one item in a collection or one tappable object, never a wrapper around a section, form, or row group, never nested · `EmptyState` no-data or recoverable errors · `Skeleton` loading content with stable layout · `Progress` real or indeterminate progress.
-- A plain `View` whose `opacity`/`pointerEvents` follows state must be `collapsable={false}` on Android (Fabric re-parents its children on the flip; a flip racing a navigation pop crashes). Package surfaces are pinned; spread `stateSurfaceProps()` from `@mrmeg/expo-ui/lib` on app-owned ones. `Pressable` already pins itself.
-
-Every compound part has a named export (`CardHeader`, `AccordionItem`,
-`SelectContent`, …). Dot notation exists only on `AlertDialog`, `BottomSheet`,
-`Button`, `Dialog`, `Drawer`, `Popover`, `RadioGroup`, `Select`, `Tabs`, and
-`Tooltip` — `Card`, `Accordion`, `Collapsible`, `DropdownMenu`, `Item`,
-`Skeleton`, `Toggle`, and `ToggleGroup` are named exports only.
-
-## Media
-
-Media components are subpath-only. Import `Image`, `Video`, `AudioPlayer` and
-`MediaViewer` from `@mrmeg/expo-ui/components/Image`, `components/Video`,
-`components/AudioPlayer` and `components/MediaViewer`, never from the
-`components` barrel or the root: the barrel stays free of media modules, so an
-app that never renders media installs nothing new. A test
-(`src/__tests__/mediaPeers.test.ts`) fails if anything reachable from the root
-barrel imports a media peer.
-
-Media peers and the iOS 26 swipe-back note: [`docs/components/Media.md`](docs/components/Media.md).
-
-## Validation
-
-Changing package code or shipped docs? Run the gates from the monorepo root:
-`typecheck`, `test`, `build`, `pack`, `consumer-smoke` (`bun run pkg ui <gate>`).
-Docs-only changes need at least `bun run pkg ui pack`, which proves the new docs
-land in the npm tarball.
+- On Android, a plain `View` whose `opacity` or `pointerEvents` follows state
+  needs `collapsable={false}`: Fabric re-parents its children on the flip, and
+  a flip that races a navigation pop crashes. Spread `stateSurfaceProps()`
+  (`lib`) on app-owned surfaces; the kit's own surfaces and `Pressable` are
+  already pinned.
+- `Image`, `Video`, `AudioPlayer` and `MediaViewer` import only from their own
+  subpaths (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves
+  them out so an app that never renders media installs no media peers. Peers
+  and the iOS 26 swipe-back trap: [`docs/components/Media.md`](docs/components/Media.md).

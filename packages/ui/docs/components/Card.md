@@ -6,6 +6,4 @@ instead-of: "Hand-rolled bordered tiles; never a box around a section, form, or 
 
 # Card
 
-Not a layout box: never around a section, form, or row group; never nested. Parts pad `spacing.cardPadding`.
-
-`testID` and the accessibility props (`accessibilityLabel`, `accessibilityHint`, `accessibilityRole`, `accessibilityState`, `aria-*`, `accessible`) land on the card's root, so a test or screen reader finds the card without a wrapping `View`. With `onPress` the role defaults to `button` and `disabled` is merged into `accessibilityState`.
+Not a layout box. Around a section, a form or a row group, and nested in another card, it spends the screen's width on borders and insets; see Screen layout in `LLM_USAGE.md`.
