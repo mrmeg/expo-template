@@ -58,8 +58,9 @@ describe("keyboard ownership", () => {
   });
 
   it("scrolls the gallery screens that draw input previews with the keyboard-aware scroll view", () => {
-    // Found on a Pixel 6a: a focused field near the bottom of a component's
-    // page stayed behind the keyboard, because nothing moved the content.
+    // Found on a Pixel 6a: with the keyboard up, the fields and the end of a
+    // component's page could not be scrolled clear of it, because nothing
+    // padded the content. This scroll view pads it by the keyboard's height.
     for (const name of [
       "ComponentDetailScreen.tsx",
       "BlocksGalleryScreen.tsx",
