@@ -36,6 +36,7 @@ import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScro
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
+import { decorativePreviewProps } from "@/client/showcase/decorativePreview";
 import { GalleryChips, buildCategoryChips } from "@/client/showcase/GalleryChips";
 import {
   ALL_CATEGORIES,
@@ -282,7 +283,7 @@ function ComponentCard({
         testID={`component-card-${entry.id}`}
         style={linkPressableStyle(styles.card, { flexBasis: basis })}
       >
-        <View style={styles.cardPreview}>
+        <View style={styles.cardPreview} {...decorativePreviewProps()}>
           {live ? (
             preview ?? <Icon name="box" size={22} color="mutedForeground" decorative />
           ) : (
