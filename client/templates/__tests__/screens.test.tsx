@@ -548,6 +548,27 @@ describe("SearchResultsScreen", () => {
     expect(onMount).toHaveBeenCalledTimes(1);
   });
 
+  it("counts one result in the singular", async () => {
+    const { rerender } = await render(
+      <SearchResultsScreen data={["a"]} renderItem={row} keyExtractor={(x) => x} />,
+    );
+    expect(screen.getByText("1 result")).toBeTruthy();
+
+    await rerender(<SearchResultsScreen data={["a", "b"]} renderItem={row} keyExtractor={(x) => x} />);
+    expect(screen.getByText("2 results")).toBeTruthy();
+
+    await rerender(
+      <SearchResultsScreen
+        data={["a"]}
+        renderItem={row}
+        keyExtractor={(x) => x}
+        resultLabel="matches"
+        resultLabelSingular="match"
+      />,
+    );
+    expect(screen.getByText("1 match")).toBeTruthy();
+  });
+
   it("puts the bottom inset on its content and leaves the top to the header by default", async () => {
     await expectBottomInsetOnContent(<SearchResultsScreen data={["a"]} renderItem={row} keyExtractor={(x) => x} />, "search-list");
   });

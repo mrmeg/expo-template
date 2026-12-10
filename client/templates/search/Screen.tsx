@@ -66,7 +66,10 @@ export interface SearchResultsScreenProps<T> {
   onViewModeChange?: (mode: "list" | "grid") => void;
   gridColumns?: number;
   resultCount?: number;
+  /** Noun after the count. @default "results" */
   resultLabel?: string;
+  /** Noun after a count of one. @default "result" */
+  resultLabelSingular?: string;
   loading?: boolean;
   skeletonCount?: number;
   emptyIcon?: IconName;
@@ -106,6 +109,7 @@ export function SearchResultsScreen<T>({
   gridColumns = 2,
   resultCount,
   resultLabel = "results",
+  resultLabelSingular = "result",
   loading = false,
   skeletonCount = 6,
   emptyIcon = "search",
@@ -166,7 +170,7 @@ export function SearchResultsScreen<T>({
         onSortChange={onSortChange}
         currentSort={currentSort}
         displayCount={displayCount}
-        resultLabel={resultLabel}
+        resultLabel={displayCount === 1 ? resultLabelSingular : resultLabel}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
       />
@@ -185,6 +189,7 @@ export function SearchResultsScreen<T>({
       currentSort,
       displayCount,
       resultLabel,
+      resultLabelSingular,
       viewMode,
       onViewModeChange,
     ]
