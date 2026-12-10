@@ -6,7 +6,6 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import {
@@ -223,41 +222,43 @@ export default function FormDemoScreen() {
     theme.colors.warning,
   ]);
 
+  // The scroll view runs to the bottom of the screen and pads its content by
+  // the home-indicator inset (`edges={["bottom"]}`), so rows scroll under the
+  // indicator. A safe-area wrapper around it would cut the page off above it.
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.keyboardView}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={styles.keyboardView}
+    >
+      <Screen
+        edges={["bottom"]}
+        padded={false}
+        scroll
+        scrollComponent={NativeHeaderScrollView}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
+        testID="form-demo-scroll"
       >
-        <Screen
-          edges={[]}
-          padded={false}
-          scroll
-          scrollComponent={NativeHeaderScrollView}
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
-        >
-          <FormDemoHeader styles={styles} />
-          <ValidationForm
-            styles={styles}
-            formData={formData}
-            errors={errors}
-            touched={touched}
-            passwordStrength={passwordStrength}
-            isSubmitting={isSubmitting}
-            onUpdateField={updateField}
-            onBlur={markFieldTouched}
-            onSubmit={handleSubmit}
-            onReset={handleReset}
-            onAgreeTouched={() =>
-              setTouched((prev) => ({ ...prev, agreeToTerms: true }))
-            }
-          />
-          <ValidationFeatures styles={styles} />
-        </Screen>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <FormDemoHeader styles={styles} />
+        <ValidationForm
+          styles={styles}
+          formData={formData}
+          errors={errors}
+          touched={touched}
+          passwordStrength={passwordStrength}
+          isSubmitting={isSubmitting}
+          onUpdateField={updateField}
+          onBlur={markFieldTouched}
+          onSubmit={handleSubmit}
+          onReset={handleReset}
+          onAgreeTouched={() =>
+            setTouched((prev) => ({ ...prev, agreeToTerms: true }))
+          }
+        />
+        <ValidationFeatures styles={styles} />
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -463,12 +464,9 @@ const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     keyboardView: {
       flex: 1,
+      backgroundColor: theme.colors.background,
     },
     scroll: {
       flex: 1,

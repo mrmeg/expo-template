@@ -149,6 +149,13 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   container, and `contentContainerStyle` padding adds to them. Read insets with
   `useWindowInsets()`: inside an iOS `Modal` or a native sheet
   `useSafeAreaInsets()` reads zeros.
+- The bottom inset belongs to whatever scrolls. When the screen has its own
+  scroller (a `FlatList`, or a scroll view inside a keyboard-avoiding view),
+  leave `"bottom"` off the frame and add `insets.bottom` to the scroller's
+  content padding, so rows pass under the home indicator. `"bottom"` on a
+  non-scrolling `Screen`, or a `SafeAreaView` around the scroller, cuts the page
+  off 34 pt above the screen edge. A footer pinned to the bottom (a composer,
+  Back and Next) is the exception: it sits above the inset.
 - One horizontal inset per screen, `spacing.screenPadding` (16), on the
   container or on its children. `Item` rows and `ItemGroup` titles and footers
   carry the 16 themselves, so a screen of `ItemGroup`s sets `padded={false}`,
