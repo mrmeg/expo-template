@@ -97,6 +97,8 @@ const SKELETON_ROWS = 3;
 // tiles to the column (2 up on a phone) and caps and centres it on wide screens.
 // The header rows sit in the same capped column.
 const MAX_CONTENT_WIDTH = 960;
+/** The folder filter stops growing here. */
+const FILTER_MAX_WIDTH = 480;
 
 /**
  * Upload rows drawn above the grid. A 20-file pick would otherwise push the
@@ -615,10 +617,11 @@ function useMediaScreenContent() {
 
   const controlsBlock = (
     <>
-      {/* Which folder the grid shows. The kit control carries the 44 pt
+      {/* Which folder the grid shows. The kit control carries the touch
           targets, the selected state and the roles. */}
       <View style={styles.filterRow}>
         <SegmentedControl
+          style={styles.filter}
           size="lg"
           values={MEDIA_FILTER_LABELS}
           value={MEDIA_FILTERS.find((f) => f.key === filter)?.label}
@@ -879,6 +882,12 @@ const createStyles = (theme: Theme) =>
     filterRow: {
       paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.sm,
+    },
+    // Fills a phone's width; on a wide window four segments stay a control,
+    // not a bar across the page.
+    filter: {
+      width: "100%",
+      maxWidth: FILTER_MAX_WIDTH,
     },
     // The header rows sit in the same capped column as the grid.
     column: {
