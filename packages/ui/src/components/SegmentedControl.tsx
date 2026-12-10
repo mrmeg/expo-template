@@ -198,6 +198,8 @@ const SEGMENT_LABEL_SIZE = { fontSize: 14, lineHeight: 18 };
  * four labels on a phone were cut to a letter each.
  */
 const SEGMENT_LABEL_MAX_SCALE = 1.35;
+/** How far a label too wide for its segment shrinks before it is cut to an ellipsis. Native only. */
+const SEGMENT_LABEL_MIN_SCALE = 0.75;
 
 /** The raised pill's shadow in the `"surface"` treatment. */
 const PILL_SHADOW = {
@@ -406,6 +408,10 @@ function DrawnSegment({ label, selected, disabled, radius, color, onPress }: Dra
           selectable={false}
           numberOfLines={1}
           maxFontSizeMultiplier={SEGMENT_LABEL_MAX_SCALE}
+          // A label wider than its segment (four segments on a phone at a
+          // large text size) shrinks before it is cut to an ellipsis.
+          adjustsFontSizeToFit
+          minimumFontScale={SEGMENT_LABEL_MIN_SCALE}
           fontWeight="medium"
           style={[SEGMENT_LABEL_SIZE, { color }]}
         >

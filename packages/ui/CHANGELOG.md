@@ -113,7 +113,9 @@ version. After upgrading from 0.44.0, look at:
 - **`Avatar` initials stay inside the circle** at large text sizes (the
   circle is a fixed size, so the initials are too), and the drawn
   `SegmentedControl` stops growing its labels at the largest standard size,
-  as the native iOS control does, instead of cutting each to a letter.
+  as the native iOS control does, instead of cutting each to a letter. A
+  label still wider than its segment shrinks (to 75%) before it is cut to an
+  ellipsis.
 - **Messages are not cut off.** `Notification`'s title and message,
   `UploadQueue`'s failure line and `AudioPlayer`'s unavailable message wrap at
   any text size. `Notification`'s action and close button sit 16 pt apart, so
