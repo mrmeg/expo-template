@@ -98,6 +98,10 @@ version. After upgrading from 0.44.0, look at:
 
 ### Fixed
 
+- **An open `Drawer` closes on Android Back and, on web, on Escape.** Back
+  used to leave the screen with the drawer still open, and a keyboard user had
+  no key that closed it. Both call `onOpenChange(false)`. The docked `rail`
+  variant is not a modal and ignores them.
 - **Small controls reach the touch target on native,** with no negative
   margins and no change to their drawn size: `Select` trigger and items, menu
   items, `Collapsible` and `Accordion` triggers, a standalone `Checkbox` or

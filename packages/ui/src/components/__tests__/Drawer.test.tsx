@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import { Animated, PanResponder, Platform, StyleSheet, Text } from "react-native";
+import { Animated, BackHandler, PanResponder, Platform, StyleSheet, Text } from "react-native";
 import type { GestureResponderEvent, PanResponderCallbacks, PanResponderGestureState } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { Drawer } from "../Drawer";
@@ -207,6 +207,138 @@ describe("Drawer overlay variant", () => {
       (style) => style?.backgroundColor === "#FAFAFA" && style?.position === "absolute"
     );
     expect(panel).toBeTruthy();
+  });
+});
+
+describe("Drawer dismiss keys", () => {
+  const overlay = (open: boolean, onOpenChange: (open: boolean) => void) => (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <Drawer.Content>
+        <Drawer.Body>
+          <Text>Menu body</Text>
+        </Drawer.Body>
+      </Drawer.Content>
+    </Drawer>
+  );
+
+  function withPlatform(os: typeof Platform.OS, run: () => Promise<void>) {
+    const originalOS = Platform.OS;
+    Platform.OS = os;
+    return run().finally(() => {
+      Platform.OS = originalOS;
+    });
+  }
+
+  it("closes on Android Back while open, and keeps Back from leaving the screen", async () => {
+    await withPlatform("android", async () => {
+      const remove = jest.fn();
+      type BackListener = Parameters<typeof BackHandler.addEventListener>[1];
+      const listeners: BackListener[] = [];
+      const addEventListener = jest
+        .spyOn(BackHandler, "addEventListener")
+        .mockImplementation((_event, handler) => {
+          listeners.push(handler);
+          return { remove };
+        });
+      const onOpenChange = jest.fn();
+
+      const { rerender } = await render(overlay(false, onOpenChange));
+      // A closed drawer leaves Back to the navigator.
+      expect(addEventListener).not.toHaveBeenCalled();
+
+      await rerender(overlay(true, onOpenChange));
+      expect(listeners).toHaveLength(1);
+
+      let handled: boolean | null | undefined;
+      await act(async () => {
+        handled = listeners[0]({} as Parameters<BackListener>[0]);
+      });
+      expect(handled).toBe(true);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+
+      await rerender(overlay(false, onOpenChange));
+      expect(remove).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("does not listen for Back on iOS", async () => {
+    const addEventListener = jest.spyOn(BackHandler, "addEventListener");
+    await render(overlay(true, jest.fn()));
+    expect(addEventListener).not.toHaveBeenCalled();
+  });
+
+  describe("on web", () => {
+    type KeyListener = (event: { key: string; defaultPrevented: boolean; preventDefault: () => void }) => void;
+    const keyListeners = new Set<KeyListener>();
+    const globalWithDocument = globalThis as { document?: unknown };
+    let originalDocument: unknown;
+
+    // Installed for the whole block, not per test: the library unmounts the
+    // tree after each test's own hooks, and that unmount removes the listener.
+    beforeAll(() => {
+      originalDocument = globalWithDocument.document;
+      globalWithDocument.document = {
+        addEventListener: (type: string, listener: KeyListener) => {
+          if (type === "keydown") keyListeners.add(listener);
+        },
+        removeEventListener: (type: string, listener: KeyListener) => {
+          if (type === "keydown") keyListeners.delete(listener);
+        },
+      };
+    });
+
+    afterAll(() => {
+      globalWithDocument.document = originalDocument;
+    });
+
+    const press = async (key: string, defaultPrevented = false) => {
+      const event = { key, defaultPrevented, preventDefault: jest.fn() };
+      await act(async () => {
+        for (const listener of keyListeners) listener(event);
+      });
+      return event;
+    };
+
+    it("closes on Escape while open and stops listening once closed", async () => {
+      await withPlatform("web", async () => {
+        const onOpenChange = jest.fn();
+        const { rerender } = await render(overlay(true, onOpenChange));
+        expect(keyListeners.size).toBe(1);
+
+        const event = await press("Escape");
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+        expect(event.preventDefault).toHaveBeenCalled();
+
+        await rerender(overlay(false, onOpenChange));
+        expect(keyListeners.size).toBe(0);
+      });
+    });
+
+    it("ignores other keys, and an Escape a layer inside the drawer already handled", async () => {
+      await withPlatform("web", async () => {
+        const onOpenChange = jest.fn();
+        await render(overlay(true, onOpenChange));
+
+        await press("Enter");
+        await press("Escape", true);
+        expect(onOpenChange).not.toHaveBeenCalled();
+      });
+    });
+
+    it("leaves the docked rail alone: it is not a modal", async () => {
+      await withPlatform("web", async () => {
+        await render(
+          <Drawer variant="rail" expanded>
+            <Drawer.Content>
+              <Drawer.Body>
+                <Text>Home</Text>
+              </Drawer.Body>
+            </Drawer.Content>
+          </Drawer>
+        );
+        expect(keyListeners.size).toBe(0);
+      });
+    });
   });
 });
 
