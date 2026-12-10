@@ -2,7 +2,6 @@ import React, { ReactNode, useRef, useState } from "react";
 import {
   View,
   Animated,
-  StatusBar,
   StyleSheet,
   StyleProp,
   ViewStyle,
@@ -11,6 +10,7 @@ import {
 } from "react-native";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
+import { StatusBar } from "@mrmeg/expo-ui/components/StatusBar";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
@@ -46,6 +46,7 @@ export interface DetailHeroScreenProps {
   heroIcon?: IconName;
   /** Replaces the hero's icon and title, for an image or illustration. */
   heroContent?: ReactNode;
+  /** The hero's height; it grows past it when its content needs more room (a large text size). @default 250 */
   heroHeight?: number;
   /** Hero fill. Defaults to `primary`. Pass `heroForegroundColor` with it so the text keeps 4.5:1. */
   heroBackgroundColor?: string;
@@ -70,13 +71,15 @@ export interface DetailHeroScreenProps {
 
 const OVERLAP = 30;
 const STICKY_BAR_HEIGHT = 48;
+/** The floating back button's box (an `lg` IconButton) plus the gap under it. */
+const BACK_BUTTON_ZONE = spacing.xs + 48 + spacing.sm;
 
 export function DetailHeroScreen({
   title,
   subtitle,
   heroIcon,
   heroContent,
-  heroHeight = 250,
+  heroHeight: minHeroHeight = 250,
   heroBackgroundColor,
   heroForegroundColor,
   stats,
@@ -100,6 +103,18 @@ export function DetailHeroScreen({
   // The hero runs under the status bar, so the clock and icons take the ink
   // that reads on the hero fill while it is in view.
   const heroBarStyle = getTextColorForBackground(heroBg) === "light" ? "light-content" : "dark-content";
+
+  // The hero is `heroHeight` tall unless its content needs more (a large text
+  // size): then it grows to hold the content below the back button and above
+  // the sheet's overlap, instead of drawing the title out of the hero and
+  // under the button.
+  const [heroContentHeight, setHeroContentHeight] = useState(0);
+  const heroRoom = minHeroHeight - insets.top - OVERLAP;
+  const heroGrown = heroContentHeight > heroRoom;
+  const heroTopClearance = insets.top + (heroGrown && onBack ? BACK_BUTTON_ZONE : 0);
+  const heroHeight = heroGrown
+    ? heroTopClearance + heroContentHeight + OVERLAP + spacing.lg
+    : minHeroHeight;
 
   // Lazy ref init: allocate the Animated.Value once, not on every render.
   const scrollYRef = useRef<Animated.Value | null>(null);
@@ -151,7 +166,7 @@ export function DetailHeroScreen({
     <View style={[styles.container, styleOverride]}>
       {/* Unmounting hands the status bar back to the app: once the hero has
           scrolled away, and when the screen closes. */}
-      {!pastHero && <StatusBar barStyle={heroBarStyle} animated />}
+      {!pastHero && <StatusBar barStyle={heroBarStyle} />}
       {/* Hero */}
       <Animated.View
         style={[
@@ -164,20 +179,31 @@ export function DetailHeroScreen({
           },
         ]}
       >
-        <View style={[styles.heroContent, { paddingTop: insets.top }]}>
-          {heroContent || (
-            <>
-              {heroIcon && <Icon name={heroIcon} size={48} color={heroFg} decorative />}
-              <SectionHeader
-                align="center"
-                title={title}
-                description={subtitle}
-                style={styles.heroSectionHeader}
-                titleProps={{ style: { color: heroFg } }}
-                descriptionProps={{ style: { color: heroFg, opacity: 0.85 } }}
-              />
-            </>
-          )}
+        <View
+          style={[
+            styles.heroContent,
+            { paddingTop: heroTopClearance },
+            heroGrown && { paddingBottom: OVERLAP + spacing.lg },
+          ]}
+        >
+          <View
+            style={styles.heroContentInner}
+            onLayout={(event) => setHeroContentHeight(Math.ceil(event.nativeEvent.layout.height))}
+          >
+            {heroContent || (
+              <>
+                {heroIcon && <Icon name={heroIcon} size={48} color={heroFg} decorative />}
+                <SectionHeader
+                  align="center"
+                  title={title}
+                  description={subtitle}
+                  style={styles.heroSectionHeader}
+                  titleProps={{ style: { color: heroFg } }}
+                  descriptionProps={{ style: { color: heroFg, opacity: 0.85 } }}
+                />
+              </>
+            )}
+          </View>
         </View>
       </Animated.View>
 
@@ -322,6 +348,11 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
+    },
+    // Its natural height is what the hero measures to decide whether to grow.
+    heroContentInner: {
+      alignSelf: "stretch",
+      alignItems: "center",
     },
     heroSectionHeader: {
       paddingHorizontal: spacing.screenPadding,
