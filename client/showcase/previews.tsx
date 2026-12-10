@@ -805,14 +805,15 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
   ),
 
   // ── Layout ──────────────────────────────────────────────────────────────
+  // One reveal for the whole group, never a per-item stagger.
   AnimatedView: () => (
-    <Row gap={spacing.xs}>
-      {[0, 1, 2].map((index) => (
-        <AnimatedView key={index} type="fadeSlideUp" delay={index * 120}>
-          <Skeleton width={28} height={28} />
-        </AnimatedView>
-      ))}
-    </Row>
+    <AnimatedView type="fadeSlideUp">
+      <Row gap={spacing.xs}>
+        {[0, 1, 2].map((index) => (
+          <Skeleton key={index} width={28} height={28} />
+        ))}
+      </Row>
+    </AnimatedView>
   ),
 
   Avatar: () => (

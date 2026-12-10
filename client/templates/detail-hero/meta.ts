@@ -4,7 +4,7 @@ export const meta: ScreenTemplateEntry = {
   id: "detail-hero",
   route: "/(main)/(demos)/detail-hero",
   label: "Detail / hero",
-  description: "Hero image detail view",
+  description: "Detail view with a hero and one action",
   icon: "panels-top-left",
   order: 130,
   category: "content",

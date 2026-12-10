@@ -9,7 +9,7 @@
  * there as routes.
  */
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import type { PickMediaResult } from "@mrmeg/expo-media/picker";
 import type { UploadQueueItem, UploadQueueOptions } from "@mrmeg/expo-media/upload-queue";
 
@@ -113,12 +113,18 @@ beforeEach(() => {
   mockQueueItems = [];
 });
 
+// With no files, the empty state offers its own "Upload media" next to the
+// header's; both call the same handler, so the tests press the empty state's.
+function emptyStateUpload() {
+  return within(screen.getByTestId("media-empty")).getByRole("button", { name: "Upload media" });
+}
+
 describe("media tab uploads", () => {
   it("queues what the picker returns", async () => {
     mockPick.mockResolvedValue({ status: "picked", assets: [photo, clip] });
     await render(<MediaScreen />);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Upload media" }));
+    await fireEvent.press(emptyStateUpload());
 
     expect(mockPick).toHaveBeenCalledWith(
       expect.objectContaining({ mediaTypes: ["images", "videos"], multiple: true }),
@@ -130,7 +136,7 @@ describe("media tab uploads", () => {
     mockPick.mockResolvedValue({ status: "denied", canAskAgain: false });
     await render(<MediaScreen />);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Upload media" }));
+    await fireEvent.press(emptyStateUpload());
 
     expect(mockAdd).not.toHaveBeenCalled();
     expect(mockAlertShow).toHaveBeenCalledWith(
@@ -142,7 +148,7 @@ describe("media tab uploads", () => {
     mockPick.mockResolvedValue({ status: "canceled" });
     await render(<MediaScreen />);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Upload media" }));
+    await fireEvent.press(emptyStateUpload());
 
     expect(mockAdd).not.toHaveBeenCalled();
     expect(mockAlertShow).not.toHaveBeenCalled();

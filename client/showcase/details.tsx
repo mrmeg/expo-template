@@ -782,7 +782,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   },
 
   SegmentedControl: {
-    summary: "Platform segmented control at md; kit-drawn 44 pt control at lg and on web.",
+    summary: "Platform segmented control at md; kit-drawn at lg, as tall as a touch target (44 pt, 48 dp on Android).",
     variants: [
       {
         label: "md (light)",
@@ -815,7 +815,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
         ),
       },
       {
-        label: "lg (44 pt)",
+        label: "lg (touch target)",
         render: () => (
           <View style={{ minWidth: 220 }}>
             <SegmentedControl size="lg" values={["Day", "Week", "Month"]} defaultValue="Day" />

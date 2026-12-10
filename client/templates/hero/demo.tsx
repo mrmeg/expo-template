@@ -32,8 +32,7 @@ export default function ScreenHeroDemo() {
           layout="centered"
           title="A starting point for your app"
           description="Sign-in, billing and media uploads are wired up, and a library of components covers the rest of the screens."
-          primaryAction={{ label: "Get started", onPress: () => showAlert("Get started") }}
-          secondaryAction={{ label: "Read the docs", onPress: () => showAlert("Read the docs") }}
+          primaryAction={{ label: "Browse the templates", onPress: () => showAlert("Browse the templates") }}
           style={styles.centeredScreen}
         />
       </View>
@@ -47,8 +46,7 @@ export default function ScreenHeroDemo() {
           title="Hero with an image"
           description="The image fills the screen behind a flat scrim, so the text stays readable. Pass your own image."
           image={require("@/assets/images/splash-icon.png")}
-          primaryAction={{ label: "Get started", onPress: () => showAlert("Get started") }}
-          secondaryAction={{ label: "Read the docs", onPress: () => showAlert("Read the docs") }}
+          primaryAction={{ label: "Choose an image", onPress: () => showAlert("Choose an image") }}
           style={styles.fullBleedScreen}
         />
       </View>
@@ -67,17 +65,19 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  // A minimum, not a fixed height: at a large text size a preview grows to
+  // hold its hero instead of letting the text run onto the next label.
   centeredWrapper: {
-    height: HERO_PREVIEW_HEIGHT,
+    minHeight: HERO_PREVIEW_HEIGHT,
   },
   centeredScreen: {
-    flex: 1,
+    flexGrow: 1,
   },
   fullBleedWrapper: {
-    height: HERO_PREVIEW_HEIGHT,
+    minHeight: HERO_PREVIEW_HEIGHT,
     marginBottom: spacing.sectionSpacing,
   },
   fullBleedScreen: {
-    flex: 1,
+    flexGrow: 1,
   },
 });

@@ -12,6 +12,7 @@ import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScro
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
+import { RadioGroup, RadioGroupItem } from "@mrmeg/expo-ui/components/RadioGroup";
 import { ThemeSelector, type ThemeSelectorLabels } from "@mrmeg/expo-ui/components/ThemeSelector";
 import {
   Item,
@@ -30,6 +31,10 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 // ---------------------------------------------------------------------------
 
 interface SettingsItemBase {
+  /**
+   * A leading glyph. Give one only when it tells rows apart at a glance (a
+   * category, a service); rows that differ by their label need none.
+   */
   icon?: IconName;
   label: string;
 }
@@ -100,17 +105,16 @@ export interface SettingsScreenProps {
 // ---------------------------------------------------------------------------
 
 export function SettingsScreen({ sections, header, edges = ["bottom"], style: styleOverride }: SettingsScreenProps) {
-  const { theme, withAlpha } = useTheme();
+  const { theme } = useTheme();
   const styles = themedStyles(theme);
 
-  // One element per row: a select item expands into one row per option, so
-  // the group can draw the hairline between options too.
+  // One element per row; a select item is one row holding its radio group.
   const renderRows = (item: SettingsItem): React.ReactElement[] => {
     switch (item.type) {
     case "navigate":
       return [
         <Item key={item.label} onPress={item.onPress}>
-          {item.icon && <ItemMedia icon={item.icon} iconColor="primary" />}
+          {item.icon && <ItemMedia icon={item.icon} iconColor="foreground" />}
           <ItemContent>
             <ItemTitle>{item.label}</ItemTitle>
           </ItemContent>
@@ -124,7 +128,7 @@ export function SettingsScreen({ sections, header, edges = ["bottom"], style: st
     case "toggle":
       return [
         <Item key={item.label}>
-          {item.icon && <ItemMedia icon={item.icon} iconColor="primary" />}
+          {item.icon && <ItemMedia icon={item.icon} iconColor="foreground" />}
           <ItemContent>
             <ItemTitle>{item.label}</ItemTitle>
           </ItemContent>
@@ -135,33 +139,30 @@ export function SettingsScreen({ sections, header, edges = ["bottom"], style: st
       ];
 
     case "select":
-      return item.options.map((option, optIndex) => {
-        const isSelected = option.value === item.selectedValue;
-        return (
-          <Item key={`${item.label}:${option.value}`} onPress={() => item.onSelect(option.value)}>
-            {item.icon && (
-              <ItemMedia
-                icon={optIndex === 0 ? item.icon : undefined}
-                iconColor="primary"
-                style={optIndex > 0 && styles.iconSpacer}
+      // The kit's radio group: radio roles, the checked state, arrow keys on
+      // web, and a 44 pt row per option with the label inside the target.
+      return [
+        <View key={item.label} style={styles.radioRow}>
+          <RadioGroup
+            value={item.selectedValue}
+            onValueChange={item.onSelect}
+            accessibilityLabel={item.label}
+          >
+            {item.options.map((option) => (
+              <RadioGroupItem
+                key={option.value}
+                value={option.value}
+                label={option.label}
               />
-            )}
-            <ItemContent>
-              <ItemTitle>{option.label}</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <View style={[styles.radio, isSelected && styles.radioSelected]}>
-                {isSelected && <View style={styles.radioInner} />}
-              </View>
-            </ItemActions>
-          </Item>
-        );
-      });
+            ))}
+          </RadioGroup>
+        </View>,
+      ];
 
     case "appearance":
       return [
         <Item key={item.label}>
-          {item.icon && <ItemMedia icon={item.icon} iconColor="primary" />}
+          {item.icon && <ItemMedia icon={item.icon} iconColor="foreground" />}
           <ItemContent>
             <ItemTitle>{item.label}</ItemTitle>
           </ItemContent>
@@ -174,7 +175,7 @@ export function SettingsScreen({ sections, header, edges = ["bottom"], style: st
     case "info":
       return [
         <Item key={item.label}>
-          {item.icon && <ItemMedia icon={item.icon} iconColor="primary" />}
+          {item.icon && <ItemMedia icon={item.icon} iconColor="foreground" />}
           <ItemContent>
             <ItemTitle>{item.label}</ItemTitle>
           </ItemContent>
@@ -187,16 +188,7 @@ export function SettingsScreen({ sections, header, edges = ["bottom"], style: st
     case "destructive":
       return [
         <Item key={item.label} onPress={item.onPress}>
-          {item.icon && (
-            <ItemMedia
-              icon={item.icon}
-              iconColor="destructive"
-              style={{
-                // eslint-disable-next-line expo-ui/no-restyle -- destructive icon tile tint; ItemMedia has no tinted variant
-                backgroundColor: withAlpha(theme.colors.destructive, 0.12),
-              }}
-            />
-          )}
+          {item.icon && <ItemMedia icon={item.icon} iconColor="destructive" />}
           <ItemContent>
             <ItemTitle style={{ color: theme.colors.destructive }}>{item.label}</ItemTitle>
           </ItemContent>
@@ -249,30 +241,9 @@ const createStyles = (theme: Theme) =>
     header: {
       paddingHorizontal: spacing.screenPadding,
     },
-    // Transparent placeholder matching ItemMedia's default footprint, so a
-    // select row with no icon still aligns its label under the first row's
-    // icon column instead of ItemMedia's muted background showing through.
-    iconSpacer: {
-      // eslint-disable-next-line expo-ui/no-restyle -- blank icon-column placeholder; ItemMedia has no untinted variant
-      backgroundColor: "transparent",
-    },
-    radio: {
-      width: 22,
-      height: 22,
-      borderRadius: spacing.radiusFull,
-      borderWidth: 2,
-      borderColor: theme.colors.border,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    radioSelected: {
-      borderColor: theme.colors.primary,
-    },
-    radioInner: {
-      width: 12,
-      height: 12,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.primary,
+    // A select is one row of the group: the radios sit on the row inset.
+    radioRow: {
+      paddingHorizontal: spacing.rowPaddingX,
     },
   });
 

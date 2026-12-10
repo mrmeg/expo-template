@@ -209,9 +209,9 @@ export default function SurfaceLabScreen() {
           description="Compare surface ramps and shadow treatments on one specimen. Picks re-skin the whole app while this screen is open."
         />
         <View style={styles.principles}>
-          {PRINCIPLES.map((principle, index) => (
+          {PRINCIPLES.map((principle) => (
             <View key={principle.title} style={styles.principle}>
-              <StyledText semantic="label">{`${index + 1}. ${principle.title}`}</StyledText>
+              <StyledText semantic="label">{principle.title}</StyledText>
               <StyledText semantic="caption" style={styles.dim}>{principle.body}</StyledText>
             </View>
           ))}

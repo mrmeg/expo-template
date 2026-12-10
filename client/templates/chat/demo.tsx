@@ -136,7 +136,6 @@ export default function ScreenChatDemo() {
       messages={messages}
       onSend={handleSend}
       isTyping={isTyping}
-      placeholder="Type a message..."
     />
   );
 }

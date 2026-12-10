@@ -2,19 +2,19 @@ import React, { useMemo, ReactNode } from "react";
 import {
   View,
   ScrollView,
-  Pressable,
   StyleSheet,
-  Platform,
   RefreshControl,
   StyleProp,
   ViewStyle,
   DimensionValue,
+  useWindowDimensions,
 } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
+import { Button } from "@mrmeg/expo-ui/components/Button";
 import type { IconName } from "@mrmeg/expo-ui/components/Icon";
 import { StatCard, type StatChangeDirection } from "@mrmeg/expo-ui/components/StatCard";
 import {
@@ -40,6 +40,7 @@ export interface MetricCard {
   /** Direction of the change, with `trendValue`. Leave both out without a real comparison. */
   trend?: "up" | "down" | "flat";
   trendValue?: string;
+  /** A glyph on the tile. Leave it out unless it tells the tiles apart better than their labels do. */
   icon?: IconName;
 }
 
@@ -72,6 +73,11 @@ export interface ChartSection {
 export interface DashboardScreenProps {
   title?: string;
   metrics?: MetricCard[];
+  /**
+   * A line under the metrics, such as where they come from or when they were
+   * updated. Placeholder numbers should say so here ("Sample figures").
+   */
+  metricsNote?: string;
   sections?: DashboardSection[];
   activityFeed?: ActivityItem[];
   activityTitle?: string;
@@ -174,9 +180,13 @@ function SkeletonActivityRow({ theme }: { theme: Theme }) {
 // Component
 // ---------------------------------------------------------------------------
 
+/** iOS's largest standard text size; every accessibility size is past it. */
+const LARGE_TEXT_SCALE = 1.35;
+
 export function DashboardScreen({
   title,
   metrics,
+  metricsNote,
   sections,
   activityFeed,
   activityTitle = "Recent activity",
@@ -192,6 +202,11 @@ export function DashboardScreen({
 }: DashboardScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // At an accessibility text size the joined date-range control and the
+  // metric rail no longer fit a phone's width: the ranges become chips that
+  // wrap, and the metric cards stack down the page instead of running off
+  // its edge.
+  const largeText = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
 
   // Memoize the refresh control so the ScrollView doesn't get a fresh element
   // every render.
@@ -222,23 +237,37 @@ export function DashboardScreen({
           <SansSerifBoldText size="xxl" style={styles.title}>{title}</SansSerifBoldText>
         )}
 
-        {/* Metric cards — horizontal scroll */}
+        {/* Date range: above the numbers it filters */}
+        {dateRange && (
+          <View style={styles.dateRangeContainer}>
+            <ToggleGroup
+              type="single"
+              value={dateRange.selected}
+              onValueChange={(value) => {
+                if (value) dateRange.onSelect(value);
+              }}
+              variant={largeText ? "chip" : "outline"}
+            >
+              {dateRange.options.map((option) => (
+                <ToggleGroupItem key={option.value} value={option.value}>
+                  <SansSerifText size="sm" fontWeight="medium">
+                    {option.label}
+                  </SansSerifText>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </View>
+        )}
+
+        {/* Metric cards: horizontal scroll */}
         {loading ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.metricsRow}
-          >
+          <MetricsRail stacked={largeText} styles={styles}>
             {[0, 1, 2].map((i) => (
               <SkeletonMetricCard key={i} theme={theme} styles={styles} />
             ))}
-          </ScrollView>
+          </MetricsRail>
         ) : metrics && metrics.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.metricsRow}
-          >
+          <MetricsRail stacked={largeText} styles={styles}>
             {metrics.map((metric) => (
               <StatCard
                 key={metric.label}
@@ -253,29 +282,10 @@ export function DashboardScreen({
                 style={styles.metricCard}
               />
             ))}
-          </ScrollView>
+          </MetricsRail>
         ) : null}
-
-        {/* Date range toggle */}
-        {dateRange && (
-          <View style={styles.dateRangeContainer}>
-            <ToggleGroup
-              type="single"
-              value={dateRange.selected}
-              onValueChange={(value) => {
-                if (value) dateRange.onSelect(value);
-              }}
-              variant="outline"
-            >
-              {dateRange.options.map((option) => (
-                <ToggleGroupItem key={option.value} value={option.value}>
-                  <SansSerifText size="sm" fontWeight="medium">
-                    {option.label}
-                  </SansSerifText>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </View>
+        {!loading && metricsNote && metrics && metrics.length > 0 && (
+          <SansSerifText size="sm" style={styles.metricsNote}>{metricsNote}</SansSerifText>
         )}
 
         {/* Chart sections */}
@@ -314,14 +324,14 @@ export function DashboardScreen({
                     {section.title}
                   </SansSerifBoldText>
                   {section.viewAllLabel && section.onViewAll && (
-                    <Pressable
+                    <Button
+                      preset="link"
+                      size="sm"
+                      minTouchTarget
                       onPress={section.onViewAll}
-                      style={Platform.OS === "web" ? { cursor: "pointer" as const } : undefined}
-                    >
-                      <SansSerifText size="base" fontWeight="medium" style={styles.viewAllText}>
-                        {section.viewAllLabel}
-                      </SansSerifText>
-                    </Pressable>
+                      text={section.viewAllLabel}
+                      accessibilityLabel={`${section.viewAllLabel}, ${section.title}`}
+                    />
                   )}
                 </View>
                 {section.content}
@@ -371,6 +381,24 @@ export function DashboardScreen({
   );
 }
 
+/** The metric cards: a sideways rail, or one card per line when `stacked`. */
+function MetricsRail({
+  stacked,
+  styles,
+  children,
+}: {
+  stacked: boolean;
+  styles: ReturnType<typeof createStyles>;
+  children: ReactNode;
+}) {
+  if (stacked) return <View style={styles.metricsStack}>{children}</View>;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.metricsRow}>
+      {children}
+    </ScrollView>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
@@ -401,6 +429,11 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       paddingBottom: spacing.md,
     },
+    metricsStack: {
+      paddingHorizontal: spacing.screenPadding,
+      gap: spacing.sm,
+      paddingBottom: spacing.md,
+    },
     metricCard: {
       minWidth: 140,
     },
@@ -414,10 +447,16 @@ const createStyles = (theme: Theme) =>
       padding: spacing.cardPadding,
     },
 
+    metricsNote: {
+      color: theme.colors.mutedForeground,
+      marginHorizontal: spacing.screenPadding,
+    },
+
     // Date range toggle
     dateRangeContainer: {
-      alignItems: "center",
-      paddingVertical: spacing.md,
+      alignItems: "flex-start",
+      paddingHorizontal: spacing.screenPadding,
+      paddingBottom: spacing.md,
     },
 
     // Chart sections
@@ -446,16 +485,17 @@ const createStyles = (theme: Theme) =>
     section: {
       gap: spacing.sm,
     },
+    // Wraps, so at a large text size the link drops under a long title.
     sectionHeader: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
+      columnGap: spacing.sm,
     },
     sectionTitle: {
+      flexShrink: 1,
       color: theme.colors.foreground,
-    },
-    viewAllText: {
-      color: theme.colors.link,
     },
 
     // Activity feed. No horizontal padding on the container: the rows carry

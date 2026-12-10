@@ -9,13 +9,15 @@ import {
   ViewStyle,
   Platform,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { useScreenBackdrop, useScreenChrome } from "@mrmeg/expo-ui/state";
+import { useReducedMotion, useTheme } from "@mrmeg/expo-ui/hooks";
+import { useScreenChrome } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
+import { KeyboardAvoidingView } from "@mrmeg/expo-ui/components/KeyboardAvoidingView";
+import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
 import { createThemedStyles, shouldUseNativeDriver } from "@mrmeg/expo-ui/lib";
 import { useNativeHeaderPinnedBackdrop } from "@/client/lib/navigation/nativeHeaderScroll";
@@ -44,6 +46,12 @@ export interface ChatScreenProps {
   maxInputLength?: number;
   isTyping?: boolean;
   loading?: boolean;
+  /**
+   * Safe-area edges this screen owns (see `Screen`); default bottom only, under
+   * a Stack header. The composer sits on the bottom inset, and the keyboard
+   * pushes it up from there.
+   */
+  edges?: ScreenEdges;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -55,7 +63,6 @@ const GROUP_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
 const BUBBLE_RADIUS = spacing.radiusLg;
 const BUBBLE_TAIL_RADIUS = 4;
 const MAX_BUBBLE_WIDTH = "80%";
-const SEND_BUTTON_SIZE = 36;
 const TYPING_DOT_SIZE = 6;
 
 // ---------------------------------------------------------------------------
@@ -128,12 +135,19 @@ function shouldShowDaySeparator(
 // ---------------------------------------------------------------------------
 
 function TypingDot({ delay, theme }: { delay: number; theme: Theme }) {
+  // The pulse is a live state, but Reduce Motion still holds it: the dots
+  // stay put at full strength and the bubble alone says someone is typing.
+  const reduceMotion = useReducedMotion();
   // Lazy ref init: allocate the Animated.Value once, not on every render.
   const opacityRef = useRef<Animated.Value | null>(null);
   if (opacityRef.current === null) opacityRef.current = new Animated.Value(0.3);
   const opacity = opacityRef.current;
 
   useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(1);
+      return;
+    }
     const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, {
@@ -151,7 +165,7 @@ function TypingDot({ delay, theme }: { delay: number; theme: Theme }) {
     );
     animation.start();
     return () => animation.stop();
-  }, [opacity, delay]);
+  }, [opacity, delay, reduceMotion]);
 
   return (
     <Animated.View
@@ -169,7 +183,7 @@ function TypingDot({ delay, theme }: { delay: number; theme: Theme }) {
 function TypingIndicator({ theme }: { theme: Theme }) {
   const styles = themedStyles(theme);
   return (
-    <View style={styles.receivedRow}>
+    <View style={styles.receivedRow} accessibilityLabel="Typing" accessible>
       <View style={[styles.bubble, styles.receivedBubble, styles.typingBubble]}>
         <TypingDot delay={0} theme={theme} />
         <TypingDot delay={150} theme={theme} />
@@ -212,11 +226,11 @@ function StatusText({ status, theme }: { status?: MessageStatus; theme: Theme })
   case "read":
     return (
       <View style={styles.statusRow}>
-        <Icon name="check" size={11} color={theme.colors.accent} decorative />
+        <Icon name="check" size={11} color={theme.colors.link} decorative />
         <Icon
           name="check"
           size={11}
-          color={theme.colors.accent}
+          color={theme.colors.link}
           style={{ marginLeft: -spacing.xs }}
           decorative
         />
@@ -272,17 +286,16 @@ export function ChatScreen({
   messages,
   onSend,
   onMessagePress,
-  placeholder = "Type a message...",
+  placeholder = "Message",
   maxInputLength,
   isTyping = false,
   loading = false,
+  edges = ["bottom"],
   style: styleOverride,
 }: ChatScreenProps) {
-  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { headerInset } = useScreenChrome();
   useNativeHeaderPinnedBackdrop();
-  const backdrop = useScreenBackdrop();
   const styles = themedStyles(theme);
   const [inputText, setInputText] = React.useState("");
   const canSend = inputText.trim().length > 0;
@@ -332,8 +345,9 @@ export function ChatScreen({
           {/* Bubble */}
           <Pressable
             onPress={onMessagePress ? () => onMessagePress(item) : undefined}
+            disabled={!onMessagePress}
             style={item.isMine ? styles.sentRow : styles.receivedRow}
-            accessibilityRole="text"
+            accessibilityRole={onMessagePress ? "button" : "text"}
             accessibilityLabel={`${item.isMine ? "You" : "Received"}: ${item.text}`}
           >
             <View
@@ -368,16 +382,20 @@ export function ChatScreen({
   // Loading state
   if (loading) {
     return (
-      <View style={[styles.container, headerInset > 0 ? { paddingTop: headerInset } : null, styleOverride]}>
-        {backdrop}
+      <Screen edges={edges} padded={false} style={styleOverride}>
         <LoadingSkeleton theme={theme} />
-      </View>
+      </Screen>
     );
   }
 
+  // Screen owns the safe-area edges and the backdrop; the inverted list pads
+  // its own end for the transparent header (`headerInset="none"`), so rows
+  // scroll under it. The keyboard-avoiding view sits inside the bottom inset:
+  // the kit measures how far its frame ends above the window bottom, so the
+  // composer lands right on the keyboard rather than an inset's height above.
   return (
-    <View style={[styles.container, styleOverride]}>
-      {backdrop}
+    <Screen edges={edges} padded={false} headerInset="none" style={styleOverride}>
+      <KeyboardAvoidingView style={styles.keyboardAvoider}>
       {/* Message list */}
       <FlatList
         data={sortedMessages}
@@ -386,20 +404,16 @@ export function ChatScreen({
         inverted
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: headerInset + (insets.top > 0 ? spacing.sm : spacing.md) },
+          { paddingBottom: headerInset + spacing.sm },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         ListHeaderComponent={isTyping ? <TypingIndicator theme={theme} /> : undefined}
       />
 
       {/* Input bar */}
-      <View
-        style={[
-          styles.inputBar,
-          { paddingBottom: Math.max(insets.bottom, spacing.sm) },
-        ]}
-      >
+      <View style={styles.inputBar}>
         <View style={styles.inputWrapper}>
           <TextInput
             placeholder={placeholder}
@@ -413,28 +427,24 @@ export function ChatScreen({
             wrapperStyle={styles.inputFlex}
             onSubmitEditing={Platform.OS === "web" ? handleSend : undefined}
             blurOnSubmit={false}
+            accessibilityLabel={placeholder}
           />
-          <Pressable
+          {/* A real 44 pt target: the composer row is no taller than the
+              field, so the kit's hit slop alone would be clipped on native. */}
+          <IconButton
+            icon="arrow-up"
+            preset="default"
+            shape="circle"
+            size="lg"
+            minTouchTarget
             onPress={handleSend}
             disabled={!canSend}
-            style={[
-              styles.sendButton,
-              { backgroundColor: canSend ? theme.colors.primary : theme.colors.muted },
-            ]}
             accessibilityLabel="Send message"
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canSend }}
-          >
-            <Icon
-              name="arrow-up"
-              size={20}
-              color={canSend ? theme.colors.primaryForeground : theme.colors.mutedForeground}
-              decorative
-            />
-          </Pressable>
+          />
         </View>
       </View>
-    </View>
+      </KeyboardAvoidingView>
+    </Screen>
   );
 }
 
@@ -444,9 +454,8 @@ export function ChatScreen({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
+    keyboardAvoider: {
       flex: 1,
-      backgroundColor: theme.colors.background,
     },
 
     // Message list
@@ -546,13 +555,13 @@ const createStyles = (theme: Theme) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
       paddingHorizontal: spacing.sm,
-      paddingTop: spacing.sm,
+      paddingVertical: spacing.sm,
       backgroundColor: theme.colors.background,
     },
     inputWrapper: {
       flexDirection: "row",
       alignItems: "flex-end",
-      gap: spacing.sm,
+      gap: spacing.xs,
     },
     inputFlex: {
       flex: 1,
@@ -563,15 +572,6 @@ const createStyles = (theme: Theme) =>
       // eslint-disable-next-line expo-ui/no-restyle -- composer pill radius; TextInput has no radius variant
       borderRadius: spacing.radiusXl,
     },
-    sendButton: {
-      width: SEND_BUTTON_SIZE,
-      height: SEND_BUTTON_SIZE,
-      borderRadius: SEND_BUTTON_SIZE / 2,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: Platform.OS === "ios" ? 1 : 0,
-    },
-
     // Skeleton loading
     skeletonContainer: {
       flex: 1,

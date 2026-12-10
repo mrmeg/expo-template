@@ -20,18 +20,18 @@ export default function ScreenSettingsDemo() {
     {
       title: "Account",
       items: [
-        { type: "navigate", icon: "user", label: "Edit profile", onPress: () => showAlert("Edit profile") },
-        { type: "navigate", icon: "lock", label: "Change password", onPress: () => showAlert("Change password") },
-        { type: "navigate", icon: "shield", label: "Privacy", value: "Public", onPress: () => showAlert("Privacy") },
+        { type: "navigate", label: "Edit profile", onPress: () => showAlert("Edit profile") },
+        { type: "navigate", label: "Change password", onPress: () => showAlert("Change password") },
+        { type: "navigate", label: "Privacy", value: "Public", onPress: () => showAlert("Privacy") },
       ],
     },
     {
       title: "Preferences",
       items: [
-        { type: "appearance", icon: "sun", label: "Theme" },
-        { type: "toggle", icon: "bell", label: "Notifications", value: notifications, onValueChange: setNotifications },
-        { type: "toggle", icon: "lock", label: "Biometric login", value: biometrics, onValueChange: setBiometrics },
-        { type: "toggle", icon: "refresh-cw", label: "Auto-Update", value: autoUpdate, onValueChange: setAutoUpdate },
+        { type: "appearance", label: "Theme" },
+        { type: "toggle", label: "Notifications", value: notifications, onValueChange: setNotifications },
+        { type: "toggle", label: "Biometric login", value: biometrics, onValueChange: setBiometrics },
+        { type: "toggle", label: "Auto-update", value: autoUpdate, onValueChange: setAutoUpdate },
       ],
       footer: "Receive push notifications for important updates.",
     },
@@ -40,7 +40,7 @@ export default function ScreenSettingsDemo() {
       items: [
         {
           type: "select",
-          icon: "sliders-horizontal",
+         
           label: "Quality",
           options: [
             { value: "low", label: "Low (360p)" },
@@ -55,14 +55,14 @@ export default function ScreenSettingsDemo() {
     {
       title: "About",
       items: [
-        { type: "info", icon: "info", label: "Version", value: "2.1.0" },
+        { type: "info", label: "Version", value: "2.1.0" },
         { type: "info", label: "Build", value: "2025.03.14" },
       ],
     },
     {
       title: "Danger zone",
       items: [
-        { type: "destructive", icon: "trash", label: "Delete account", onPress: () => showAlert("Delete account?") },
+        { type: "destructive", label: "Delete account", onPress: () => showAlert("Delete account?") },
       ],
     },
   ];

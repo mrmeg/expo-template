@@ -78,14 +78,14 @@ const STEPS: FormStep[] = [
   },
   {
     title: "Preferences",
-    description: "Almost done! Just one more thing.",
+    description: "One last choice.",
     fields: ["newsletter"],
     content: (form) => (
       <View style={styles.fieldGroup}>
         <FormCheckbox
           name="newsletter"
           control={form.control}
-          label="Subscribe to our newsletter"
+          label="Email me product updates"
         />
       </View>
     ),
@@ -109,7 +109,7 @@ export default function ScreenFormDemo() {
       steps={STEPS}
       form={form}
       onSubmit={handleSubmit}
-      submitLabel="Submit"
+      submitLabel="Create profile"
     />
   );
 }

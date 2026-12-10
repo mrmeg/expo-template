@@ -1,8 +1,7 @@
 import React from "react";
 import { View, StyleSheet, StyleProp, ViewStyle } from "react-native";
 import { Image, type ImageSource } from "expo-image";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -27,9 +26,12 @@ export interface HeroScreenProps {
   title: string;
   /** Supporting copy below the title. */
   description?: string;
-  /** Primary CTA, rendered as the filled button. */
+  /** The one action, rendered as the filled button. */
   primaryAction?: HeroAction;
-  /** Secondary CTA, rendered as an outline button beside the primary one. */
+  /**
+   * A second action, rendered as an outline button beside the first. Leave it
+   * out unless the screen offers two real, different choices.
+   */
   secondaryAction?: HeroAction;
   /**
    * Background/illustration image. Required for `layout="fullBleed"` (the
@@ -49,8 +51,8 @@ export interface HeroScreenProps {
  * HeroScreen
  *
  * Marketing/landing hero block, pitsi-ui block-anatomy style:
- * display title -> width-constrained description -> primary/secondary CTA
- * row. `layout="centered"` stacks an optional image above the text on a
+ * display title -> width-constrained description -> one action (a second
+ * only when passed). `layout="centered"` stacks an optional image above the text on a
  * plain background; `layout="fullBleed"` renders the image edge-to-edge with
  * a flat scrim behind the text for readability.
  *
@@ -60,8 +62,7 @@ export interface HeroScreenProps {
  *   layout="centered"
  *   title="A starting point for your app"
  *   description="Sign-in, billing and media uploads are wired up, and a library of components covers the rest."
- *   primaryAction={{ label: "Get started", onPress: () => {} }}
- *   secondaryAction={{ label: "Read the docs", onPress: () => {} }}
+ *   primaryAction={{ label: "Create an account", onPress: () => {} }}
  * />
  * ```
  */
@@ -74,7 +75,9 @@ export function HeroScreen({
   image,
   style: styleOverride,
 }: HeroScreenProps) {
-  const insets = useSafeAreaInsets();
+  // The full-bleed layout runs under the status bar and home indicator, so it
+  // reads the insets itself.
+  const insets = useWindowInsets();
   const { theme, withAlpha } = useTheme();
   const styles = themedStyles(theme);
 
@@ -127,9 +130,12 @@ export function HeroScreen({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // `flexGrow`, not `flex: 1`: the hero fills the space it is given and
+    // grows past it when its text needs more (a large text size), instead of
+    // squeezing to the space and drawing its text outside.
     // Centered layout
     centeredContainer: {
-      flex: 1,
+      flexGrow: 1,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.colors.background,
@@ -146,14 +152,14 @@ const createStyles = (theme: Theme) =>
 
     // Full-bleed layout
     fullBleedContainer: {
-      flex: 1,
+      flexGrow: 1,
       backgroundColor: theme.colors.background,
     },
     scrim: {
       ...StyleSheet.absoluteFill,
     },
     fullBleedContent: {
-      flex: 1,
+      flexGrow: 1,
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: spacing.screenPadding,
@@ -163,6 +169,7 @@ const createStyles = (theme: Theme) =>
     // Shared
     actions: {
       flexDirection: "row",
+      flexWrap: "wrap",
       justifyContent: "center",
       gap: spacing.sm,
       marginTop: spacing.md,

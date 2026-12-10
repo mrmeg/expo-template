@@ -57,7 +57,7 @@ export function ListScreen<T>({
   renderItem,
   keyExtractor,
   searchable = false,
-  searchPlaceholder = "Search...",
+  searchPlaceholder = "Search",
   onSearch,
   onRefresh,
   refreshing = false,

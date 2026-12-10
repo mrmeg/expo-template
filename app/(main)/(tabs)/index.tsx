@@ -1,11 +1,13 @@
 /**
  * Explore — the three-scale home.
  *
- * Structure follows mockups/01-home.html §Scale 01–03 and mockups/05-mobile.html
- * frame 1: a search field over the registries and the looks, then one section per scale
- * (component rail → block spotlight → template grid → look rail), each with its
- * count and a link to its gallery. "Demos & tools" stays at the bottom as a
- * plain `ItemGroup` — it's app plumbing, not part of the library story.
+ * Structure follows mockups/01-home.html and mockups/05-mobile.html frame 1: a
+ * search field over the registries and the looks, then one section per scale
+ * (component rail → block spotlight → template rows → look rail), each with its
+ * count and a link to its gallery. The component and look rails show live
+ * previews and palettes, so they stay cards; templates have no thumbnail, so
+ * they are plain `Item` rows. "Demos & tools" stays at the bottom as a plain
+ * `ItemGroup`: it's app plumbing, not part of the library story.
  *
  * The search field is plain client-side filtering over the registries, not a
  * command palette: typing shows hits *instead of* the scale sections, and
@@ -13,12 +15,13 @@
  */
 
 import { useMemo, useState } from "react";
-import { View, StyleSheet, Pressable, ScrollView } from "react-native";
+import { View, StyleSheet, Pressable, ScrollView, useWindowDimensions } from "react-native";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 import { Link, useRouter } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText, MonoText } from "@mrmeg/expo-ui/components/StyledText";
+import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@mrmeg/expo-ui/components/Item";
@@ -49,7 +52,6 @@ import {
   DEMOS,
   SCREEN_TEMPLATES,
   type ComponentEntry,
-  type ScreenTemplateEntry,
 } from "@/client/showcase/registry";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
@@ -79,12 +81,6 @@ export default function ExploreScreen() {
     blurActiveElementOnWeb();
     router.push(route as never);
   };
-
-  // Pair the previewed templates into rows of 2 for the grid.
-  const templateRows: ScreenTemplateEntry[][] = [];
-  for (let i = 0; i < templates.length; i += 2) {
-    templateRows.push(templates.slice(i, i + 2));
-  }
 
   return (
     <>
@@ -136,7 +132,6 @@ export default function ExploreScreen() {
                 title="Components"
                 count={COMPONENTS.length}
                 href={SHOWCASE_ROUTES.components}
-                accent={theme.colors.accent}
                 styles={styles}
                 testID="explore-components-link"
               />
@@ -159,7 +154,6 @@ export default function ExploreScreen() {
                   title="Blocks"
                   count={BLOCKS.length}
                   href={SHOWCASE_ROUTES.blocks}
-                  accent={theme.colors.accent}
                   styles={styles}
                   testID="explore-blocks-link"
                 />
@@ -195,43 +189,30 @@ export default function ExploreScreen() {
                 title="Templates"
                 count={SCREEN_TEMPLATES.length}
                 href={SHOWCASE_ROUTES.templates}
-                accent={theme.colors.accent}
                 styles={styles}
                 testID="explore-templates-link"
               />
-              <View style={styles.grid}>
-                {templateRows.map((row) => (
-                  <View key={row.map((item) => item.id).join("-")} style={styles.gridRow}>
-                    {row.map((item) => (
-                      // No accessibilityLabel on purpose: the children collapse
-                      // into ", <label>, <description>", which is the string
-                      // .maestro/templates.yml matches (see docs/e2e.md).
-                      <Link key={item.id} href={item.route as never} asChild>
-                        <Pressable
-                          onPressIn={blurActiveElementOnWeb}
-                          style={linkPressableStyle(styles.gridCard)}
-                        >
-                          <Icon
-                            name={item.icon}
-                            color={theme.colors.primary}
-                            size={22}
-                            style={styles.gridIcon}
-                          />
-                          <SansSerifBoldText size="body" style={styles.gridName}>
-                            {item.label}
-                          </SansSerifBoldText>
-                          {item.description && (
-                            <SansSerifText size="sm" style={styles.gridDesc}>
-                              {item.description}
-                            </SansSerifText>
-                          )}
-                        </Pressable>
-                      </Link>
-                    ))}
-                    {row.length === 1 && <View style={styles.gridSpacer} />}
-                  </View>
+              {/* Plain rows: a template has no thumbnail to show, so a card
+                  per template would be an icon-and-text grid. */}
+              <ItemGroup testID="explore-template-rows">
+                {templates.map((item) => (
+                  <Item
+                    key={item.id}
+                    onPress={() => openRoute(item.route)}
+                    testID={`explore-template-${item.id}`}
+                  >
+                    <ItemContent>
+                      <ItemTitle>{item.label}</ItemTitle>
+                      {item.description ? (
+                        <ItemDescription>{item.description}</ItemDescription>
+                      ) : null}
+                    </ItemContent>
+                    <ItemActions>
+                      <Icon name="chevron-right" size={18} color="mutedForeground" />
+                    </ItemActions>
+                  </Item>
                 ))}
-              </View>
+              </ItemGroup>
             </View>
 
             {/* ── Looks — style references for the base design system ── */}
@@ -240,7 +221,6 @@ export default function ExploreScreen() {
                 title="Looks"
                 count={DEMO_LOOKS.length}
                 href={SHOWCASE_ROUTES.looks}
-                accent={theme.colors.accent}
                 styles={styles}
                 testID="explore-looks-link"
               />
@@ -286,39 +266,71 @@ export default function ExploreScreen() {
 
 type ExploreStyles = ReturnType<typeof createStyles>;
 
-/** Mockup 05 `.m-sec`: section title on the left, "<count> →" link on the right. */
+/**
+ * Section title on the left, "<count> →" link to the full gallery on the
+ * right. The link is the kit's `link` Button, so it gets the `link` color, a
+ * real 44 pt target (`minTouchTarget`), a focus ring and a pressed state.
+ */
 function SectionHead({
   title,
   count,
   href,
-  accent,
   styles,
   testID,
 }: {
   title: string;
   count: number;
   href: string;
-  accent: string;
   styles: ExploreStyles;
   testID: string;
 }) {
   return (
     <View style={styles.sectionHead}>
-      <SansSerifBoldText size="lg" style={styles.sectionTitle}>{title}</SansSerifBoldText>
+      {/* One line: at a large text size a one-word title shrinks to the row
+          instead of breaking mid-word. */}
+      <SansSerifBoldText
+        size="lg"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={SECTION_TITLE_MIN_SCALE}
+        style={styles.sectionTitle}
+      >
+        {title}
+      </SansSerifBoldText>
       <Link href={href as never} asChild>
-        <Pressable
+        <Button
+          preset="link"
+          minTouchTarget
           onPressIn={blurActiveElementOnWeb}
           accessibilityRole="link"
           accessibilityLabel={`All ${count} ${title.toLowerCase()}`}
           testID={testID}
-          style={linkPressableStyle(styles.sectionLink)}
         >
-          <SansSerifText size="sm" fontWeight="medium" style={styles.sectionLinkText}>{count}</SansSerifText>
-          <Icon name="arrow-right" size={13} color={accent} />
-        </Pressable>
+          <ButtonText>{count}</ButtonText>
+          <ButtonIcon name="arrow-right" size={13} style={styles.sectionLinkIcon} />
+        </Button>
       </Link>
     </View>
   );
+}
+
+/** How far a section title shrinks to stay on one line. Native only. */
+const SECTION_TITLE_MIN_SCALE = 0.6;
+
+const RAIL_CARD_WIDTH = 124;
+const LOOK_CARD_WIDTH = 148;
+/** How far a rail card widens with the system text size. */
+const MAX_RAIL_CARD_GROWTH = 2;
+
+/**
+ * A rail card's width at the current text size. The label grows with the
+ * system text size, so the card grows with it (up to 2x, where a one-word
+ * name still fits on a line) instead of breaking the name mid-word. The
+ * preview well keeps its height: it is a thumbnail.
+ */
+function useRailCardWidth(base: number): number {
+  const { fontScale } = useWindowDimensions();
+  return Math.round(base * Math.min(Math.max(fontScale, 1), MAX_RAIL_CARD_GROWTH));
 }
 
 /**
@@ -327,6 +339,12 @@ function SectionHead({
  * half-operate the preview inside it (same rule as the gallery cards).
  */
 function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreStyles }) {
+  const width = useRailCardWidth(RAIL_CARD_WIDTH);
+  // The preview is a picture of the component, not text to read (the name
+  // under it grows): it is drawn at the default text size's scale, so it
+  // stays inside its well at an accessibility size.
+  const { fontScale } = useWindowDimensions();
+  const previewScale = fontScale > 1 ? 1 / fontScale : 1;
   return (
     <Link href={componentDetailRoute(entry.id) as never} asChild>
       <Pressable
@@ -334,16 +352,18 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
         accessibilityRole="link"
         accessibilityLabel={entry.id}
         testID={`explore-rail-${entry.id}`}
-        style={linkPressableStyle(styles.railCard)}
+        style={linkPressableStyle(styles.railCard, { width })}
       >
         <View style={[styles.railPreview, styles.passThrough]}>
           {/* The well has a fixed height, so the client-only preview costs no layout. */}
-          <LazyPreview
-            id={entry.id}
-            missing={<Icon name="box" size={20} color="mutedForeground" decorative />}
-          />
+          <View style={previewScale === 1 ? undefined : { transform: [{ scale: previewScale }] }}>
+            <LazyPreview
+              id={entry.id}
+              missing={<Icon name="box" size={20} color="mutedForeground" decorative />}
+            />
+          </View>
         </View>
-        <SansSerifText size="sm" fontWeight="medium" style={styles.railName} numberOfLines={1}>
+        <SansSerifText size="sm" fontWeight="medium" style={styles.railName}>
           {entry.id}
         </SansSerifText>
       </Pressable>
@@ -358,6 +378,7 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
  */
 function LookRailCard({ demo, styles }: { demo: DemoLook; styles: ExploreStyles }) {
   const { look } = demo;
+  const width = useRailCardWidth(LOOK_CARD_WIDTH);
   return (
     <Link href={lookRoute(look.id) as never} asChild>
       <Pressable
@@ -365,13 +386,13 @@ function LookRailCard({ demo, styles }: { demo: DemoLook; styles: ExploreStyles 
         accessibilityRole="link"
         accessibilityLabel={`${look.name} look`}
         testID={`explore-look-${look.id}`}
-        style={linkPressableStyle(styles.lookCard)}
+        style={linkPressableStyle(styles.lookCard, { width })}
       >
         <View style={styles.lookSwatches}>
           <LookSwatchStrip look={look} scheme="light" height={22} />
           <LookSwatchStrip look={look} scheme="dark" height={22} />
         </View>
-        <SansSerifText size="sm" fontWeight="medium" style={styles.railName} numberOfLines={1}>
+        <SansSerifText size="sm" fontWeight="medium" style={styles.railName}>
           {look.name}
         </SansSerifText>
       </Pressable>
@@ -428,9 +449,9 @@ function SearchResults({
           testID={`explore-hit-${hit.kind}-${hit.id}`}
         >
           <ItemContent>
-            <ItemTitle numberOfLines={1}>{hit.label}</ItemTitle>
+            <ItemTitle>{hit.label}</ItemTitle>
             {hit.description && (
-              <ItemDescription numberOfLines={1}>{hit.description}</ItemDescription>
+              <ItemDescription numberOfLines={2}>{hit.description}</ItemDescription>
             )}
           </ItemContent>
           <ItemActions>
@@ -474,27 +495,25 @@ const createStyles = (theme: Theme) =>
       marginTop: spacing.lg,
       paddingHorizontal: spacing.screenPadding,
     },
-    // Mockup 05 `.m-sec`
+    // Centred, not baseline: the link Button reserves a 44 pt box around its
+    // text, which already supplies the space under the title. It wraps: at a
+    // large text size the link drops under a title that fills the line.
     sectionHead: {
       flexDirection: "row",
-      alignItems: "baseline",
+      flexWrap: "wrap",
+      alignItems: "center",
       justifyContent: "space-between",
+      columnGap: spacing.sm,
       paddingHorizontal: spacing.screenPadding,
-      marginBottom: spacing.sm + 2,
+      marginBottom: spacing.xxs,
     },
     sectionTitle: {
+      flexShrink: 1,
       letterSpacing: -0.3,
       color: theme.colors.foreground,
     },
-    sectionLink: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.xs,
-      paddingVertical: spacing.xs,
-      paddingLeft: spacing.sm,
-    },
-    sectionLinkText: {
-      color: theme.colors.link,
+    sectionLinkIcon: {
+      marginLeft: spacing.xs,
     },
 
     // ── Component rail (mockup 05 `.hscroll` / `.mini-card`) ─
@@ -505,7 +524,6 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.xxs,
     },
     railCard: {
-      width: 124,
       backgroundColor: theme.colors.card,
       borderRadius: spacing.radiusMd,
       borderWidth: 1,
@@ -518,6 +536,7 @@ const createStyles = (theme: Theme) =>
     passThrough: { pointerEvents: "none" },
     railPreview: {
       height: 68,
+      overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: spacing.sm,
@@ -533,7 +552,6 @@ const createStyles = (theme: Theme) =>
 
     // ── Look rail ──────────────────────────────────────────
     lookCard: {
-      width: 148,
       backgroundColor: theme.colors.card,
       borderRadius: spacing.radiusMd,
       borderWidth: 1,
@@ -568,39 +586,6 @@ const createStyles = (theme: Theme) =>
     spotlightRecipe: {
       color: theme.colors.mutedForeground,
       marginHorizontal: spacing.md,
-    },
-
-    // ── Template grid ──────────────────────────────────────
-    grid: {
-      gap: 12,
-      marginHorizontal: spacing.screenPadding,
-    },
-    gridRow: {
-      flexDirection: "row",
-      gap: 12,
-    },
-    gridCard: {
-      flex: 1,
-      backgroundColor: theme.colors.card,
-      borderRadius: spacing.radiusLg,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.md,
-      alignItems: "flex-start",
-    },
-    gridSpacer: {
-      flex: 1,
-    },
-    gridIcon: {
-      marginBottom: spacing.sm,
-    },
-    gridName: {
-      color: theme.colors.foreground,
-      marginBottom: 2,
-    },
-    gridDesc: {
-      color: theme.colors.mutedForeground,
     },
   });
 

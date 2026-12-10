@@ -50,7 +50,7 @@ export interface FaqScreenProps {
  * <FaqScreen
  *   title="Frequently asked questions"
  *   items={[
- *     { question: "Is there a free plan?", answer: "Yes — the free plan covers up to 3 projects." },
+ *     { question: "Is there a free plan?", answer: "Yes. The free plan covers up to 3 projects." },
  *   ]}
  *   footerTitle="Still need help?"
  *   footerActionLabel="Contact support"

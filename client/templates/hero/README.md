@@ -1,6 +1,6 @@
 # Hero template
 
-Landing hero block: centered & full-bleed layouts.
+Landing hero: centered and full-bleed layouts, with one action by default (a second only when you pass `secondaryAction`).
 
 ## Files
 
@@ -17,8 +17,7 @@ import { HeroScreen } from "@/client/templates/hero/Screen";
   layout="centered"
   title="A starting point for your app"
   description="Sign-in, billing and media uploads are wired up, and a library of components covers the rest of the screens."
-  primaryAction={{ label: "Get started", onPress: () => {} }}
-  secondaryAction={{ label: "Read the docs", onPress: () => {} }}
+  primaryAction={{ label: "Create an account", onPress: () => {} }}
 />
 ```
 

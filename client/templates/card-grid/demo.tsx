@@ -54,7 +54,7 @@ export default function ScreenCardGridDemo() {
         <Icon name="package" size={28} color={theme.colors.mutedForeground} />
       </View>
       <View style={styles.cardBody}>
-        <SansSerifText size="base" style={styles.cardTitle} numberOfLines={1}>
+        <SansSerifText size="base" style={styles.cardTitle} numberOfLines={2}>
           {item.title}
         </SansSerifText>
         <SansSerifBoldText size="body" style={styles.cardPrice}>

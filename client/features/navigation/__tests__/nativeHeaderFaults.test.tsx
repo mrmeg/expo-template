@@ -70,6 +70,7 @@ function FormHarness() {
     <FormScreen
       form={form}
       onSubmit={jest.fn()}
+      submitLabel="Save"
       steps={[
         {
           title: "Personal Info",

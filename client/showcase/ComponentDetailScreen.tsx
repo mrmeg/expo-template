@@ -106,7 +106,11 @@ export default function ComponentDetailScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View>
-          <SansSerifBoldText size="xl" style={styles.title}>{entry.id}</SansSerifBoldText>
+          {/* A component name is one word: at a large text size it shrinks
+              to the line instead of breaking mid-word. */}
+          <SansSerifBoldText size="xl" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={styles.title}>
+            {entry.id}
+          </SansSerifBoldText>
           <SansSerifText size="sm" style={styles.sub}>
             {categoryLabel} · iOS / Android / web
           </SansSerifText>

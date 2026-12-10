@@ -334,7 +334,7 @@ export default function ThemedShowcaseScreen() {
           </Section>
 
           <Section title="Form controls">
-            <SubSection label="Text Input (border + focus ring follow the palette)">
+            <SubSection label="Text input (border and focus ring follow the palette)">
               <TextInput
                 label="Display name"
                 placeholder="Type to focus and see the ring color"

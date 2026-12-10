@@ -48,11 +48,13 @@ export default function TabLayout() {
 
   // On Android the selected icon is drawn on top of the accent indicator
   // pill, so it must use the accent's *contrast* color — accent-on-accent
-  // renders the icon invisible. iOS has no pill; accent is correct there.
+  // renders the icon invisible. iOS has no pill, so the icon sits on the bar
+  // itself: the accent fill is too light to read there (2.5:1 on white), and
+  // `link` is the theme's accent step for text and icons on a surface.
   const selectedIconColor =
     Platform.OS === "android"
       ? theme.colors.accentForeground
-      : theme.colors.accent;
+      : theme.colors.link;
 
   return (
     <NativeTabs
@@ -66,7 +68,9 @@ export default function TabLayout() {
       }}
       labelStyle={{
         default: { color: theme.colors.mutedForeground },
-        selected: { color: theme.colors.accent },
+        // The label sits on the bar on both platforms (under the pill on
+        // Android), so it takes `link`, not the accent fill.
+        selected: { color: theme.colors.link },
       }}
       // Lumen (`chrome: "glass"`): iOS keeps its own material, Liquid Glass on
       // iOS 26, which a solid color would flatten. Android has no blur here.

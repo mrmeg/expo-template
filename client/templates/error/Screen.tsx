@@ -1,16 +1,17 @@
-import React from "react";
+import React, { ReactNode } from "react";
 import {
   View,
   StyleSheet,
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
+import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { IconName } from "@mrmeg/expo-ui/components/Icon";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -41,6 +42,13 @@ export interface ErrorScreenProps {
   secondaryAction?: ErrorScreenAction;
   /** Shown below description for "maintenance" variant (e.g. "Back by 3:00 PM EST") */
   estimatedReturn?: string;
+  /** Content above the centered message, inside the screen's insets. */
+  header?: ReactNode;
+  /**
+   * Safe-area edges this screen owns (see `Screen`). Defaults to top and
+   * bottom, for a screen with no header; pass `["bottom"]` under a Stack header.
+   */
+  edges?: ScreenEdges;
   /** Container style override */
   style?: StyleProp<ViewStyle>;
 }
@@ -89,9 +97,10 @@ export function ErrorScreen({
   primaryAction,
   secondaryAction,
   estimatedReturn,
+  header,
+  edges = ["top", "bottom"],
   style: styleOverride,
 }: ErrorScreenProps) {
-  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const styles = themedStyles(theme);
 
@@ -101,7 +110,19 @@ export function ErrorScreen({
   const resolvedDescription = description ?? defaults.description;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }, styleOverride]}>
+    // It scrolls: the message centres between the header slot and the bottom
+    // when it fits, and the page scrolls when it does not (a large text size)
+    // instead of drawing the message over the header.
+    <Screen
+      edges={edges}
+      scroll
+      scrollComponent={NativeHeaderScrollView}
+      style={styleOverride}
+      contentContainerStyle={styles.content}
+      testID="error-screen"
+    >
+      {header}
+
       {/* Top spacer */}
       <View style={styles.spacer} />
 
@@ -132,7 +153,7 @@ export function ErrorScreen({
 
       {/* Bottom spacer */}
       <View style={styles.spacer} />
-    </View>
+    </Screen>
   );
 }
 
@@ -142,10 +163,8 @@ export function ErrorScreen({
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-      paddingHorizontal: spacing.screenPadding,
+    content: {
+      flexGrow: 1,
     },
     spacer: {
       flex: 1,

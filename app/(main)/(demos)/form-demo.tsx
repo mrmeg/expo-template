@@ -267,7 +267,7 @@ function FormDemoHeader({ styles }: { styles: FormDemoStyles }) {
   return (
     <View style={styles.header}>
       <SansSerifBoldText size="xl" style={styles.title}>
-        Form Validation Demo
+        Form validation demo
       </SansSerifBoldText>
       <SansSerifText size="base" style={styles.subtitle}>
         Demonstrates client-side validation patterns
@@ -390,17 +390,18 @@ function ValidationForm({
         )}
       </View>
 
+      {/* The Checkbox's own label: tapping the text toggles it, and it names
+          the control for screen readers. */}
       <View style={styles.checkboxField}>
         <Checkbox
+          label="I agree to the Terms of Service and Privacy Policy"
           checked={formData.agreeToTerms}
+          error={Boolean(touched.agreeToTerms && errors.agreeToTerms)}
           onCheckedChange={(checked) => {
             onUpdateField("agreeToTerms", checked);
             onAgreeTouched();
           }}
         />
-        <SansSerifText size="base" style={styles.checkboxLabel}>
-          I agree to the Terms of Service and Privacy Policy
-        </SansSerifText>
       </View>
       {touched.agreeToTerms && errors.agreeToTerms && (
         <SansSerifText size="sm" style={styles.errorText}>
@@ -419,7 +420,7 @@ function ValidationForm({
           style={styles.submitButton}
         >
           <SansSerifBoldText style={styles.submitButtonText}>
-            Create Account
+            Create account
           </SansSerifBoldText>
         </Button>
       </View>
@@ -431,7 +432,7 @@ function ValidationFeatures({ styles }: { styles: FormDemoStyles }) {
   return (
     <View style={styles.infoSection}>
       <SansSerifBoldText size="lg" style={styles.infoTitle}>
-        Validation Features
+        Validation features
       </SansSerifBoldText>
       <View style={styles.infoList}>
         <SansSerifText size="base" style={styles.infoItem}>
@@ -516,15 +517,8 @@ const createStyles = (theme: Theme) =>
       minWidth: 50,
     },
     checkboxField: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: spacing.sm,
       marginTop: spacing.sm,
       marginBottom: spacing.xs,
-    },
-    checkboxLabel: {
-      flex: 1,
-      color: theme.colors.foreground,
     },
     buttonRow: {
       flexDirection: "row",

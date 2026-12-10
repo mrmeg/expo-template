@@ -3,6 +3,7 @@
 import type { IconGlyph } from "@mrmeg/expo-ui/components/Icon";
 
 export const appIcons = {
+  "archive": [["rect", { width: "20", height: "5", x: "2", y: "3", rx: "1" }], ["path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" }], ["path", { d: "M10 12h4" }]],
   "arrow-left": [["path", { d: "m12 19-7-7 7-7" }], ["path", { d: "M19 12H5" }]],
   "arrow-right": [["path", { d: "M5 12h14" }], ["path", { d: "m12 5 7 7-7 7" }]],
   "arrow-up": [["path", { d: "m5 12 7-7 7 7" }], ["path", { d: "M12 19V5" }]],
@@ -102,6 +103,7 @@ export const appIcons = {
 
 declare module "@mrmeg/expo-ui/components/Icon" {
   interface IconRegistry {
+    "archive": true;
     "arrow-left": true;
     "arrow-right": true;
     "arrow-up": true;

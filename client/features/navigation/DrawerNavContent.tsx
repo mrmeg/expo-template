@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, View, type ViewStyle } from "react-native";
 import { Link, usePathname, useGlobalSearchParams } from "expo-router";
 import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
-import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { createThemedStyles, targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
@@ -23,6 +23,10 @@ import {
   getBlockCount,
   getComponentCount,
 } from "@/client/showcase/registry";
+
+/** Drawn squares of the sidebar toggle and the theme button; `WebHitTarget` grows their targets. */
+const SIDEBAR_TOGGLE_SIZE = 32;
+const THEME_BUTTON_SIZE = 30;
 
 /**
  * The drawer's navigation content — one component rendered by both shell
@@ -148,9 +152,11 @@ export function DrawerNavContent({
               accessibilityRole="button"
               accessibilityLabel={toggleSidebarLabel}
               testID="drawer-sidebar-toggle"
+              hitSlop={targetSlopFor(SIDEBAR_TOGGLE_SIZE)}
               style={styles.sidebarToggle}
             >
               <Icon name="panel-left" size={18} color={theme.colors.textDim} />
+              <WebHitTarget insets={targetSlopFor(SIDEBAR_TOGGLE_SIZE)} />
             </Pressable>
           )}
         </View>
@@ -268,9 +274,11 @@ export function DrawerNavContent({
           accessibilityRole="button"
           accessibilityLabel="Toggle theme"
           testID="drawer-theme-toggle"
+          hitSlop={targetSlopFor(THEME_BUTTON_SIZE)}
           style={styles.footerButton}
         >
           <Icon name={scheme === "dark" ? "moon" : "sun"} size={15} color={theme.colors.textDim} />
+          <WebHitTarget insets={targetSlopFor(THEME_BUTTON_SIZE)} />
         </Pressable>
       </View>
     </View>
@@ -295,8 +303,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: "space-between",
     },
     sidebarToggle: {
-      width: 32,
-      height: 32,
+      width: SIDEBAR_TOGGLE_SIZE,
+      height: SIDEBAR_TOGGLE_SIZE,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: spacing.radiusSm,
@@ -377,8 +385,8 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textDim,
     },
     footerButton: {
-      width: 30,
-      height: 30,
+      width: THEME_BUTTON_SIZE,
+      height: THEME_BUTTON_SIZE,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: spacing.radiusSm,

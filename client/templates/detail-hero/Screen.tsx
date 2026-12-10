@@ -1,29 +1,31 @@
-import React, { ReactNode, useRef } from "react";
+import React, { ReactNode, useRef, useState } from "react";
 import {
   View,
   Animated,
-  Pressable,
   StyleSheet,
-  Platform,
   StyleProp,
   ViewStyle,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
+import { StatusBar } from "@mrmeg/expo-ui/components/StatusBar";
 import { Button } from "@mrmeg/expo-ui/components/Button";
+import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
-import { useTheme, useDimensions, withAlpha } from "@mrmeg/expo-ui/hooks";
-import { createThemedStyles, shouldUseNativeDriver } from "@mrmeg/expo-ui/lib";
-import { palette, spacing } from "@mrmeg/expo-ui/constants";
+import { Item, ItemContent, ItemGroup, ItemTitle } from "@mrmeg/expo-ui/components/Item";
+import { useDimensions, useReducedMotion, useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
+import { createThemedStyles, shouldUseNativeDriver, stateSurfaceProps } from "@mrmeg/expo-ui/lib";
+import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
+/** A real fact about the subject (a count, a size, a date). Never a rating or a download count you made up. */
 export interface DetailHeroStat {
-  icon: IconName;
   value: string;
   label: string;
 }
@@ -42,15 +44,32 @@ export interface DetailHeroScreenProps {
   title: string;
   subtitle?: string;
   heroIcon?: IconName;
+  /** Replaces the hero's icon and title, for an image or illustration. */
   heroContent?: ReactNode;
+  /** The hero's height; it grows past it when its content needs more room (a large text size). @default 250 */
   heroHeight?: number;
+  /** Hero fill. Defaults to `primary`. Pass `heroForegroundColor` with it so the text keeps 4.5:1. */
   heroBackgroundColor?: string;
+  /** Text and icon color on the hero. Defaults to `primaryForeground`. */
+  heroForegroundColor?: string;
   stats?: DetailHeroStat[];
   sections?: DetailHeroSection[];
-  features?: string[];
+  /** Plain list rows under `listTitle`. */
+  listItems?: string[];
+  /** Heading above `listItems`. */
+  listTitle?: string;
   primaryAction?: DetailHeroAction;
+  /** A second action, only when the screen has two real choices. */
   secondaryAction?: DetailHeroAction;
   onBack?: () => void;
+  /**
+   * Whether this screen is the one on top. The hero sets the status bar ink
+   * that reads on its fill, and a screen pushed over this one would inherit
+   * that ink: pass the navigator's focus state (`useIsFocused()` from
+   * expo-router) and the ink is released while the hero is covered.
+   * @default true
+   */
+  focused?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -59,203 +78,259 @@ export interface DetailHeroScreenProps {
 // ---------------------------------------------------------------------------
 
 const OVERLAP = 30;
+const STICKY_BAR_HEIGHT = 48;
+/** The floating back button's box (an `lg` IconButton) plus the gap under it. */
+const BACK_BUTTON_ZONE = spacing.xs + 48 + spacing.sm;
 
 export function DetailHeroScreen({
   title,
   subtitle,
   heroIcon,
   heroContent,
-  heroHeight = 250,
+  heroHeight: minHeroHeight = 250,
   heroBackgroundColor,
+  heroForegroundColor,
   stats,
   sections,
-  features,
+  listItems,
+  listTitle,
   primaryAction,
   secondaryAction,
   onBack,
+  focused = true,
   style: styleOverride,
 }: DetailHeroScreenProps) {
-  const insets = useSafeAreaInsets();
-  const { theme } = useTheme();
+  // Headerless and full-bleed: the hero runs under the status bar, so this
+  // screen reads the insets itself instead of letting `Screen` pad them.
+  const insets = useWindowInsets();
+  const { theme, getTextColorForBackground } = useTheme();
   const { height: windowHeight } = useDimensions();
+  const reduceMotion = useReducedMotion();
   const styles = themedStyles(theme);
-  const heroBg = heroBackgroundColor || theme.colors.accent;
+  const heroBg = heroBackgroundColor ?? theme.colors.primary;
+  const heroFg = heroForegroundColor ?? theme.colors.primaryForeground;
+  // The hero runs under the status bar, so the clock and icons take the ink
+  // that reads on the hero fill while it is in view.
+  const heroBarStyle = getTextColorForBackground(heroBg) === "light" ? "light-content" : "dark-content";
+
+  // The hero is `heroHeight` tall unless its content needs more (a large text
+  // size): then it grows to hold the content below the back button and above
+  // the sheet's overlap, instead of drawing the title out of the hero and
+  // under the button.
+  const [heroContentHeight, setHeroContentHeight] = useState(0);
+  const heroRoom = minHeroHeight - insets.top - OVERLAP;
+  const heroGrown = heroContentHeight > heroRoom;
+  const heroTopClearance = insets.top + (heroGrown && onBack ? BACK_BUTTON_ZONE : 0);
+  const heroHeight = heroGrown
+    ? heroTopClearance + heroContentHeight + OVERLAP + spacing.lg
+    : minHeroHeight;
 
   // Lazy ref init: allocate the Animated.Value once, not on every render.
   const scrollYRef = useRef<Animated.Value | null>(null);
   if (scrollYRef.current === null) scrollYRef.current = new Animated.Value(0);
   const scrollY = scrollYRef.current;
 
-  const headerTranslateY = scrollY.interpolate({
-    inputRange: [0, heroHeight],
-    outputRange: [0, -heroHeight / 2],
-    extrapolate: "clamp",
-  });
+  // Which back button is live: the floating one over the hero, or the one in
+  // the sticky bar once the hero has scrolled away. Only the visible one takes
+  // touches and is read by a screen reader.
+  const barThreshold = heroHeight * 0.65;
+  const [pastHero, setPastHero] = useState(false);
+  const handleScrollJS = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = event.nativeEvent.contentOffset.y > barThreshold;
+    if (next !== pastHero) setPastHero(next);
+  };
 
-  const headerOpacity = scrollY.interpolate({
-    inputRange: [0, heroHeight * 0.6],
-    outputRange: [1, 0],
-    extrapolate: "clamp",
-  });
-
-  const navBarOpacity = scrollY.interpolate({
-    inputRange: [heroHeight * 0.5, heroHeight * 0.8],
-    outputRange: [0, 1],
-    extrapolate: "clamp",
-  });
-
-  const backButtonOpacity = scrollY.interpolate({
-    inputRange: [0, heroHeight * 0.5],
-    outputRange: [1, 0],
-    extrapolate: "clamp",
-  });
+  // Reduce Motion: no parallax and no cross-fades. The hero scrolls with the
+  // page and the sticky bar appears at once when the hero has gone.
+  const heroTranslateY = reduceMotion
+    ? 0
+    : scrollY.interpolate({
+      inputRange: [0, heroHeight],
+      outputRange: [0, -heroHeight / 2],
+      extrapolate: "clamp",
+    });
+  const heroOpacity = reduceMotion
+    ? 1
+    : scrollY.interpolate({
+      inputRange: [0, heroHeight * 0.6],
+      outputRange: [1, 0],
+      extrapolate: "clamp",
+    });
+  const navBarOpacity = reduceMotion
+    ? (pastHero ? 1 : 0)
+    : scrollY.interpolate({
+      inputRange: [heroHeight * 0.5, heroHeight * 0.8],
+      outputRange: [0, 1],
+      extrapolate: "clamp",
+    });
+  const backButtonOpacity = reduceMotion
+    ? (pastHero ? 0 : 1)
+    : scrollY.interpolate({
+      inputRange: [0, heroHeight * 0.5],
+      outputRange: [1, 0],
+      extrapolate: "clamp",
+    });
 
   return (
     <View style={[styles.container, styleOverride]}>
-      {/* Hero header */}
+      {/* Unmounting hands the status bar back to the app: once the hero has
+          scrolled away, when another screen covers this one (`focused`), and
+          when the screen closes. */}
+      {focused && !pastHero && <StatusBar barStyle={heroBarStyle} />}
+      {/* Hero */}
       <Animated.View
         style={[
           styles.hero,
           {
             height: heroHeight,
             backgroundColor: heroBg,
-            transform: [{ translateY: headerTranslateY }],
-            opacity: headerOpacity,
+            transform: [{ translateY: reduceMotion ? Animated.multiply(scrollY, -1) : heroTranslateY }],
+            opacity: heroOpacity,
           },
         ]}
       >
-        <View style={[styles.heroContent, { paddingTop: insets.top }]}>
-          {heroContent || (
-            <>
-              {heroIcon && (
-                <Icon name={heroIcon} size={56} color={theme.colors.accentForeground} />
-              )}
-              <SectionHeader
-                align="center"
-                title={title}
-                description={subtitle}
-                style={styles.heroSectionHeader}
-                titleProps={{ style: styles.heroTitle }}
-                descriptionProps={{ style: styles.heroSubtitle }}
-              />
-            </>
-          )}
+        <View
+          style={[
+            styles.heroContent,
+            { paddingTop: heroTopClearance },
+            heroGrown && { paddingBottom: OVERLAP + spacing.lg },
+          ]}
+        >
+          <View
+            style={styles.heroContentInner}
+            onLayout={(event) => setHeroContentHeight(Math.ceil(event.nativeEvent.layout.height))}
+          >
+            {heroContent || (
+              <>
+                {heroIcon && <Icon name={heroIcon} size={48} color={heroFg} decorative />}
+                <SectionHeader
+                  align="center"
+                  title={title}
+                  description={subtitle}
+                  style={styles.heroSectionHeader}
+                  titleProps={{ style: { color: heroFg } }}
+                  descriptionProps={{ style: { color: heroFg, opacity: 0.85 } }}
+                />
+              </>
+            )}
+          </View>
         </View>
       </Animated.View>
 
       {/* Scrollable content */}
       <Animated.ScrollView
         style={StyleSheet.absoluteFill}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: spacing.xxl + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: shouldUseNativeDriver }
+          { useNativeDriver: shouldUseNativeDriver, listener: handleScrollJS }
         )}
       >
         <View style={{ height: heroHeight - OVERLAP }} />
 
-        <View style={[styles.contentCard, { minHeight: windowHeight }]}>
-          {/* Stats row */}
+        <View style={[styles.contentSheet, { minHeight: windowHeight }]}>
+          {/* Facts: flat label and value pairs, no icons */}
           {stats && stats.length > 0 && (
-            <>
-              <View style={styles.statsRow}>
-                {stats.map((stat) => (
-                  <View key={stat.label} style={styles.statItem}>
-                    <Icon name={stat.icon} size={20} color={theme.colors.accent} />
-                    <SansSerifBoldText size="xl" style={styles.statValue}>{stat.value}</SansSerifBoldText>
-                    <SansSerifText size="sm" style={styles.statLabel}>{stat.label}</SansSerifText>
-                  </View>
-                ))}
-              </View>
-              <View style={styles.divider} />
-            </>
-          )}
-
-          {/* Sections */}
-          {sections?.map((section) => (
-            <View key={section.title} style={styles.section}>
-              <SansSerifBoldText size="lg" style={styles.sectionTitle}>{section.title}</SansSerifBoldText>
-              {section.content}
-            </View>
-          ))}
-
-          {/* Features checklist */}
-          {features && features.length > 0 && (
-            <View style={styles.section}>
-              <SansSerifBoldText size="lg" style={styles.sectionTitle}>Features</SansSerifBoldText>
-              {features.map((feature) => (
-                <View key={feature} style={styles.featureRow}>
-                  <Icon name="check" size={16} color={theme.colors.accent} />
-                  <SansSerifText size="base" style={styles.featureText}>{feature}</SansSerifText>
+            <View style={styles.statsRow}>
+              {stats.map((stat) => (
+                <View key={stat.label} style={styles.statItem} accessible accessibilityLabel={`${stat.value} ${stat.label}`}>
+                  <SansSerifBoldText size="xl" style={styles.statValue}>{stat.value}</SansSerifBoldText>
+                  <SansSerifText size="sm" style={styles.statLabel}>{stat.label}</SansSerifText>
                 </View>
               ))}
             </View>
           )}
 
-          {/* Action buttons */}
+          {/* Sections */}
+          {sections?.map((section) => (
+            <View key={section.title} style={styles.section}>
+              <SansSerifBoldText size="lg" style={styles.sectionTitle} accessibilityRole="header">
+                {section.title}
+              </SansSerifBoldText>
+              {section.content}
+            </View>
+          ))}
+
+          {/* Plain list: rows carry their own 16 pt inset */}
+          {listItems && listItems.length > 0 && (
+            <ItemGroup title={listTitle} style={styles.list}>
+              {listItems.map((entry) => (
+                <Item key={entry}>
+                  <ItemContent>
+                    <ItemTitle>{entry}</ItemTitle>
+                  </ItemContent>
+                </Item>
+              ))}
+            </ItemGroup>
+          )}
+
+          {/* Action */}
           {(primaryAction || secondaryAction) && (
-            <View style={styles.actionsRow}>
+            <View style={styles.actions}>
               {primaryAction && (
-                <Button preset="default" fullWidth onPress={primaryAction.onPress} text={primaryAction.label} />
+                <Button preset="default" size="lg" fullWidth onPress={primaryAction.onPress} text={primaryAction.label} />
               )}
               {secondaryAction && (
-                <Button preset="outline" fullWidth onPress={secondaryAction.onPress}>
-                  <SansSerifText style={{ color: theme.colors.foreground }}>
-                    {secondaryAction.label}
-                  </SansSerifText>
-                </Button>
+                <Button preset="outline" size="lg" fullWidth onPress={secondaryAction.onPress} text={secondaryAction.label} />
               )}
             </View>
           )}
         </View>
       </Animated.ScrollView>
 
-      {/* Sticky header overlay */}
+      {/* Sticky bar: appears once the hero has scrolled away */}
       <Animated.View
+        {...stateSurfaceProps()}
         style={[
           styles.stickyHeader,
-          { paddingTop: insets.top, opacity: navBarOpacity, pointerEvents: "box-none" },
+          { paddingTop: insets.top, opacity: navBarOpacity, pointerEvents: pastHero ? "box-none" : "none" },
         ]}
+        accessibilityElementsHidden={!pastHero}
+        importantForAccessibility={pastHero ? "auto" : "no-hide-descendants"}
       >
         <View style={styles.stickyHeaderInner}>
           {onBack ? (
-            <Pressable
+            <IconButton
+              icon="arrow-left"
+              size="lg"
+              accessibilityLabel="Go back"
               onPress={onBack}
-              style={Platform.OS === "web" ? { cursor: "pointer" as any } : undefined}
-            >
-              <Icon name="arrow-left" size={24} color={theme.colors.foreground} />
-            </Pressable>
+              disabled={!pastHero}
+            />
           ) : (
-            <View style={{ width: 24 }} />
+            <View style={styles.barSpacer} />
           )}
-          <SansSerifBoldText size="base" style={styles.stickyTitle}>{title}</SansSerifBoldText>
-          <View style={{ width: 24 }} />
+          <SansSerifBoldText size="base" style={styles.stickyTitle} numberOfLines={1}>{title}</SansSerifBoldText>
+          <View style={styles.barSpacer} />
         </View>
       </Animated.View>
 
-      {/* Floating back button */}
+      {/* Floating back button over the hero */}
       {onBack && (
         <Animated.View
+          {...stateSurfaceProps()}
           style={[
             styles.backButtonContainer,
             {
-              top: insets.top + spacing.sm,
+              top: insets.top + spacing.xs,
               opacity: backButtonOpacity,
-              pointerEvents: "box-none",
+              pointerEvents: pastHero ? "none" : "box-none",
             },
           ]}
+          accessibilityElementsHidden={pastHero}
+          importantForAccessibility={pastHero ? "no-hide-descendants" : "auto"}
         >
-          <Pressable
+          <IconButton
+            icon="arrow-left"
+            preset="secondary"
+            shape="circle"
+            size="lg"
+            accessibilityLabel="Go back"
             onPress={onBack}
-            style={[
-              styles.backButton,
-              Platform.OS === "web" && { cursor: "pointer" as any },
-            ]}
-          >
-            <Icon name="arrow-left" size={24} color={theme.colors.accentForeground} />
-          </Pressable>
+            disabled={pastHero}
+          />
         </Animated.View>
       )}
     </View>
@@ -284,31 +359,31 @@ const createStyles = (theme: Theme) =>
       alignItems: "center",
       justifyContent: "center",
     },
+    // Its natural height is what the hero measures to decide whether to grow.
+    heroContentInner: {
+      alignSelf: "stretch",
+      alignItems: "center",
+    },
     heroSectionHeader: {
       paddingHorizontal: spacing.screenPadding,
       marginTop: spacing.sm,
     },
-    heroTitle: {
-      color: theme.colors.accentForeground,
-    },
-    heroSubtitle: {
-      color: theme.colors.accentForeground,
-      opacity: 0.8,
-    },
     scrollContent: {
       paddingBottom: spacing.xxl,
     },
-    contentCard: {
+    // The sheet the page scrolls up over the hero. It owns no horizontal
+    // padding: text blocks pad themselves, list rows carry their own inset.
+    contentSheet: {
       backgroundColor: theme.colors.background,
       borderTopLeftRadius: spacing.radius2xl,
       borderTopRightRadius: spacing.radius2xl,
       paddingTop: spacing.lg,
-      paddingHorizontal: spacing.md,
+      gap: spacing.sectionSpacing,
     },
     statsRow: {
       flexDirection: "row",
       justifyContent: "space-around",
-      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.screenPadding,
     },
     statItem: {
       alignItems: "center",
@@ -320,30 +395,19 @@ const createStyles = (theme: Theme) =>
     statLabel: {
       color: theme.colors.mutedForeground,
     },
-    divider: {
-      height: 1,
-      backgroundColor: theme.colors.border,
-      marginVertical: spacing.md,
-    },
     section: {
-      marginBottom: spacing.lg,
+      paddingHorizontal: spacing.screenPadding,
     },
     sectionTitle: {
       color: theme.colors.foreground,
       marginBottom: spacing.sm,
     },
-    featureRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.sm,
-      paddingVertical: spacing.xs,
+    list: {
+      marginTop: -spacing.sm,
     },
-    featureText: {
-      color: theme.colors.foreground,
-    },
-    actionsRow: {
+    actions: {
       gap: spacing.sm,
-      marginTop: spacing.md,
+      paddingHorizontal: spacing.screenPadding,
     },
     stickyHeader: {
       position: "absolute",
@@ -351,7 +415,7 @@ const createStyles = (theme: Theme) =>
       left: 0,
       right: 0,
       backgroundColor: theme.colors.background,
-      borderBottomWidth: 1,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border,
       zIndex: 10,
     },
@@ -359,24 +423,22 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: spacing.md,
-      height: 48,
+      paddingHorizontal: spacing.xs,
+      minHeight: STICKY_BAR_HEIGHT,
+      gap: spacing.sm,
     },
     stickyTitle: {
+      flex: 1,
+      textAlign: "center",
       color: theme.colors.foreground,
+    },
+    barSpacer: {
+      width: 40,
     },
     backButtonContainer: {
       position: "absolute",
-      left: spacing.md,
+      left: spacing.sm,
       zIndex: 10,
-    },
-    backButton: {
-      width: 40,
-      height: 40,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: withAlpha(palette.black, 0.2),
-      alignItems: "center",
-      justifyContent: "center",
     },
   });
 

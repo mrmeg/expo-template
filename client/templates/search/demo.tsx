@@ -2,10 +2,13 @@ import React, { useState, useCallback } from "react";
 import { StyleSheet } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
+import { Card } from "@mrmeg/expo-ui/components/Card";
+import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { Item, ItemMedia, ItemContent, ItemTitle, ItemDescription, ItemActions } from "@mrmeg/expo-ui/components/Item";
 import {
   SearchResultsScreen,
   type SearchFilter,
+  type SearchSortOption,
 } from "./Screen";
 
 interface SearchItem {
@@ -35,15 +38,28 @@ const INITIAL_FILTERS: SearchFilter[] = [
   { key: "product", label: "Products", active: false },
 ];
 
+const SORT_OPTIONS: SearchSortOption[] = [
+  { key: "relevance", label: "Relevance" },
+  { key: "title", label: "Title, A to Z" },
+];
+
 const styles = StyleSheet.create({
   row: {
     paddingHorizontal: spacing.screenPadding,
+  },
+  tile: {
+    flex: 1,
+    padding: spacing.cardPadding,
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
   },
 });
 
 export default function ScreenSearchDemo() {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [sort, setSort] = useState("relevance");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
   const activeFilterKey = filters.find((f) => f.active)?.key ?? "all";
 
@@ -56,6 +72,10 @@ export default function ScreenSearchDemo() {
       activeFilterKey === "all" || item.type === activeFilterKey;
     return matchesQuery && matchesFilter;
   });
+  const sortedItems =
+    sort === "title"
+      ? [...filteredItems].sort((a, b) => a.title.localeCompare(b.title))
+      : filteredItems;
 
   const handleSearch = useCallback((text: string) => {
     setQuery(text);
@@ -71,7 +91,7 @@ export default function ScreenSearchDemo() {
     <Item style={styles.row} separator>
       <ItemMedia icon={item.type === "article" ? "file-text" : "package"} iconColor="foreground" />
       <ItemContent>
-        <ItemTitle numberOfLines={1}>{item.title}</ItemTitle>
+        <ItemTitle>{item.title}</ItemTitle>
         <ItemDescription numberOfLines={2}>{item.description}</ItemDescription>
       </ItemContent>
       <ItemActions>
@@ -82,15 +102,28 @@ export default function ScreenSearchDemo() {
     </Item>
   );
 
+  const renderGridItem = (item: SearchItem) => (
+    <Card style={styles.tile}>
+      <SansSerifText size="base" fontWeight="semibold">{item.title}</SansSerifText>
+      <Badge variant={item.type === "article" ? "secondary" : "outline"}>{item.tag}</Badge>
+    </Card>
+  );
+
   return (
     <SearchResultsScreen
-      data={filteredItems}
+      data={sortedItems}
       renderItem={renderItem}
+      renderGridItem={renderGridItem}
       keyExtractor={(item) => item.id}
-      searchPlaceholder="Search articles & products..."
+      searchPlaceholder="Search articles and products"
       onSearch={handleSearch}
       filters={filters}
       onFilterPress={handleFilterPress}
+      sortOptions={SORT_OPTIONS}
+      selectedSort={sort}
+      onSortChange={setSort}
+      viewMode={viewMode}
+      onViewModeChange={setViewMode}
       resultCount={filteredItems.length}
       resultLabel="results"
       emptyIcon="search"

@@ -1,11 +1,11 @@
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { View, StyleSheet } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/client/features/auth/hooks/useAuth";
+import { getAuthProvider, type AuthProviderName } from "@/client/features/auth/provider";
 import { useAuthStore, AuthState } from "@/client/features/auth/stores/authStore";
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
-import { Button } from "@mrmeg/expo-ui/components/Button";
-import { SansSerifText, SansSerifBoldText, MonoText, EyebrowText } from "@mrmeg/expo-ui/components/StyledText";
+import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
+import { SansSerifBoldText, MonoText } from "@mrmeg/expo-ui/components/StyledText";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import {
   Item,
@@ -37,6 +37,18 @@ import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScro
 const AuthWrapper = lazy(async () => ({
   default: (await import("@/client/features/auth/components")).AuthWrapper,
 }));
+
+/** The provider the env selected, by name, so the copy never says the other one. */
+const PROVIDER_LABELS: Record<AuthProviderName, string> = {
+  clerk: "Clerk",
+  cognito: "Cognito",
+};
+
+/** What does the work under the auth store, per provider. */
+const PROVIDER_LAYERS: Record<AuthProviderName, string> = {
+  clerk: "Clerk",
+  cognito: "AWS Amplify and Cognito",
+};
 
 // Auth state badge component
 function AuthStateBadge({ state }: { state: AuthState }) {
@@ -104,6 +116,7 @@ function UserInfoSection() {
   const dynamicStyles = themedStyles(theme);
   const { user } = useAuthStore();
   const { signOut } = useAuth();
+  const provider = getAuthProvider();
   const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -123,23 +136,25 @@ function UserInfoSection() {
           share a row with them on a phone. */}
       <ItemGroup
         title="User details"
-        description="Current authenticated user information from Cognito."
+        description={
+          provider
+            ? `The signed-in user, as ${PROVIDER_LABELS[provider]} reports it.`
+            : "The signed-in user, as the auth provider reports it."
+        }
       >
         <Item>
-          <ItemMedia size={36} icon="key" />
           <ItemContent>
             <ItemTitle>User ID</ItemTitle>
-            <MonoText size="sm" style={dynamicStyles.infoValue} numberOfLines={1}>
+            <MonoText size="sm" style={dynamicStyles.infoValue} selectable>
               {user.userId}
             </MonoText>
           </ItemContent>
         </Item>
 
         <Item>
-          <ItemMedia size={36} icon="user" />
           <ItemContent>
             <ItemTitle>Username</ItemTitle>
-            <MonoText size="sm" style={dynamicStyles.infoValue} numberOfLines={1}>
+            <MonoText size="sm" style={dynamicStyles.infoValue} selectable>
               {user.username}
             </MonoText>
           </ItemContent>
@@ -147,10 +162,9 @@ function UserInfoSection() {
 
         {!!user.email && (
           <Item>
-            <ItemMedia size={36} icon="mail" />
             <ItemContent>
               <ItemTitle>Email</ItemTitle>
-              <MonoText size="sm" style={dynamicStyles.infoValue} numberOfLines={1}>
+              <MonoText size="sm" style={dynamicStyles.infoValue} selectable>
                 {user.email}
               </MonoText>
             </ItemContent>
@@ -165,10 +179,8 @@ function UserInfoSection() {
           disabled={signingOut}
           fullWidth
         >
-          <Icon name="log-out" size={16} color={theme.colors.destructiveForeground} />
-          <SansSerifBoldText style={{ color: theme.colors.destructiveForeground, marginLeft: spacing.xs }}>
-            {signingOut ? "Signing Out..." : "Sign out"}
-          </SansSerifBoldText>
+          <ButtonIcon name="log-out" size={16} style={dynamicStyles.buttonIcon} />
+          <ButtonText>{signingOut ? "Signing out…" : "Sign out"}</ButtonText>
         </Button>
       </View>
     </View>
@@ -269,63 +281,49 @@ function AuthStateMonitor() {
           disabled={refreshing}
           fullWidth
         >
-          <Icon name="refresh-cw" size={16} color={theme.colors.primary} />
-          <SansSerifText style={{ color: theme.colors.primary, marginLeft: spacing.xs }}>
-            {refreshing ? "Refreshing..." : "Refresh auth state"}
-          </SansSerifText>
+          <ButtonIcon name="refresh-cw" size={16} style={dynamicStyles.buttonIcon} />
+          <ButtonText>{refreshing ? "Refreshing…" : "Refresh auth state"}</ButtonText>
         </Button>
       </View>
     </View>
   );
 }
 
-// How It Works section: explanatory copy, so a flat padded block under a
-// section header rather than rows.
+// How it works: three parts that work together, in no order, so plain rows
+// under a group title rather than numbered steps.
 function HowItWorksSection() {
   const { theme } = useTheme();
   const dynamicStyles = themedStyles(theme);
+  const provider = getAuthProvider();
 
   return (
-    <View style={dynamicStyles.flatSection}>
-      <EyebrowText accessibilityRole="header" style={{ color: theme.colors.mutedForeground }}>
-        How It Works
-      </EyebrowText>
-
-      <View style={dynamicStyles.stepItem}>
-        <View style={[dynamicStyles.stepNumber, { backgroundColor: theme.colors.primary }]}>
-          <SansSerifBoldText size="sm" style={{ color: theme.colors.primaryForeground }}>1</SansSerifBoldText>
-        </View>
-        <View style={dynamicStyles.stepContent}>
-          <SansSerifBoldText size="base" style={dynamicStyles.stepTitle}>AuthWrapper Component</SansSerifBoldText>
-          <SansSerifText size="sm" style={dynamicStyles.stepDescription}>
-            Wrap any content with AuthWrapper to protect it. Shows loading state, then auth screen or content.
-          </SansSerifText>
-        </View>
-      </View>
-
-      <View style={dynamicStyles.stepItem}>
-        <View style={[dynamicStyles.stepNumber, { backgroundColor: theme.colors.primary }]}>
-          <SansSerifBoldText size="sm" style={{ color: theme.colors.primaryForeground }}>2</SansSerifBoldText>
-        </View>
-        <View style={dynamicStyles.stepContent}>
-          <SansSerifBoldText size="base" style={dynamicStyles.stepTitle}>Auth Store (Zustand)</SansSerifBoldText>
-          <SansSerifText size="sm" style={dynamicStyles.stepDescription}>
-            Centralized state management. Tracks user, auth state, and pending verification.
-          </SansSerifText>
-        </View>
-      </View>
-
-      <View style={dynamicStyles.stepItem}>
-        <View style={[dynamicStyles.stepNumber, { backgroundColor: theme.colors.primary }]}>
-          <SansSerifBoldText size="sm" style={{ color: theme.colors.primaryForeground }}>3</SansSerifBoldText>
-        </View>
-        <View style={dynamicStyles.stepContent}>
-          <SansSerifBoldText size="base" style={dynamicStyles.stepTitle}>AWS Amplify + Cognito</SansSerifBoldText>
-          <SansSerifText size="sm" style={dynamicStyles.stepDescription}>
-            Handles sign in, sign up, email verification, password reset, and token management.
-          </SansSerifText>
-        </View>
-      </View>
+    <View style={dynamicStyles.section}>
+      <ItemGroup title="How it works">
+        <Item>
+          <ItemContent>
+            <ItemTitle>AuthWrapper component</ItemTitle>
+            <ItemDescription>
+              Wrap any content with AuthWrapper to protect it. It shows a loading state, then the sign-in screen or the content.
+            </ItemDescription>
+          </ItemContent>
+        </Item>
+        <Item>
+          <ItemContent>
+            <ItemTitle>Auth store (Zustand)</ItemTitle>
+            <ItemDescription>
+              Holds the user, the auth state, and any pending email verification.
+            </ItemDescription>
+          </ItemContent>
+        </Item>
+        <Item>
+          <ItemContent>
+            <ItemTitle>{provider ? PROVIDER_LAYERS[provider] : "Auth provider"}</ItemTitle>
+            <ItemDescription>
+              Handles sign-in, sign-up, email verification, password reset, and sessions.
+            </ItemDescription>
+          </ItemContent>
+        </Item>
+      </ItemGroup>
 
       <View style={dynamicStyles.codeBlock}>
         <MonoText size="sm" style={dynamicStyles.codeText}>
@@ -341,19 +339,17 @@ function HowItWorksSection() {
 // Main content when authenticated
 function AuthenticatedContent() {
   const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
   const dynamicStyles = themedStyles(theme);
 
+  // Under the Stack header: the header owns the top edge, the screen the
+  // bottom (`paddingBottom` adds to the home-indicator inset).
   return (
     <Screen
-      edges={[]}
+      edges={["bottom"]}
       padded={false}
       scroll
       scrollComponent={NativeHeaderScrollView}
-      contentContainerStyle={[
-        dynamicStyles.scrollContent,
-        { paddingBottom: spacing.xxxl + insets.bottom },
-      ]}
+      contentContainerStyle={dynamicStyles.scrollContent}
       scrollProps={{ contentInsetAdjustmentBehavior: "automatic", showsVerticalScrollIndicator: false }}
     >
       {/* The grouped rows carry the screen's 16pt inset, so the scroll view
@@ -417,33 +413,11 @@ const createStyles = (theme: Theme) =>
     historyState: {
       color: theme.colors.foreground,
     },
-    flatSection: {
-      paddingHorizontal: spacing.screenPadding,
-      gap: spacing.md,
-    },
-    stepItem: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-    },
-    stepNumber: {
-      width: 24,
-      height: 24,
-      borderRadius: spacing.radiusFull,
-      alignItems: "center",
-      justifyContent: "center",
-      marginRight: spacing.sm,
-    },
-    stepContent: {
-      flex: 1,
-    },
-    stepTitle: {
-      color: theme.colors.foreground,
-      marginBottom: spacing.xxs,
-    },
-    stepDescription: {
-      color: theme.colors.mutedForeground,
+    buttonIcon: {
+      marginRight: spacing.xs,
     },
     codeBlock: {
+      marginHorizontal: spacing.screenPadding,
       backgroundColor: theme.colors.muted,
       padding: spacing.md,
       borderRadius: spacing.radiusSm,

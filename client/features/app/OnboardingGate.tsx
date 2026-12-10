@@ -1,14 +1,10 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import {
   OnboardingFlow,
   type OnboardingPage,
 } from "@/client/features/onboarding/OnboardingFlow";
 import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { createThemedStyles } from "@mrmeg/expo-ui/lib";
-import type { Theme } from "@mrmeg/expo-ui/constants";
 
 const PAGES: OnboardingPage[] = [
   {
@@ -40,34 +36,21 @@ const PAGES: OnboardingPage[] = [
  * same OnboardingFlow primitive for showcase purposes.
  */
 export function OnboardingGate() {
-  const insets = useSafeAreaInsets();
-  const { theme } = useTheme();
-  const styles = themedStyles(theme);
   const setHasSeenOnboarding = useOnboardingStore((s) => s.setHasSeenOnboarding);
 
   const handleComplete = () => setHasSeenOnboarding(true);
 
+  // Headerless and full-bleed: the gate owns both safe-area edges, the pages
+  // span the width, and the flow draws its own glow (`backdrop={null}`, so
+  // the provider's screen backdrop does not stack a second one under it).
   return (
-    <View
-      testID="onboarding-gate"
-      style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
-    >
+    <Screen edges={["top", "bottom"]} padded={false} backdrop={null} testID="onboarding-gate">
       <OnboardingFlow
         pages={PAGES}
         onComplete={handleComplete}
         onSkip={handleComplete}
         doneLabel="Get started"
       />
-    </View>
+    </Screen>
   );
 }
-
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
-  });
-
-const themedStyles = createThemedStyles(createStyles);
