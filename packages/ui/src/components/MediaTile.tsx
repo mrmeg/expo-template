@@ -125,20 +125,35 @@ const createStyles = (theme: Theme) =>
       borderWidth: RING_WIDTH,
       borderColor: theme.colors.primary,
     },
+    // A chip's touch target: `spacing.touchTarget` tall, in the tile's corner,
+    // inside the tile (a `hitSlop` past the clipped thumbnail would not land on
+    // Fabric). The drawn chip sits `spacing.xs` in from the corner.
+    chipTarget: {
+      position: "absolute",
+      top: 0,
+      height: spacing.touchTarget,
+      padding: spacing.xs,
+    },
+    chipTargetStart: {
+      left: 0,
+      alignItems: "flex-start",
+    },
+    chipTargetEnd: {
+      right: 0,
+      alignItems: "flex-end",
+    },
     // Scrim chips behind the checkbox and delete control keep them legible on
     // any photo.
     chip: {
-      position: "absolute",
-      top: spacing.xs,
       padding: spacing.xs,
       borderRadius: spacing.radiusSm,
       backgroundColor: withAlpha(palette.black, 0.45),
     },
+    // The selection chip draws over its target, not inside it (see render).
     chipStart: {
+      position: "absolute",
+      top: spacing.xs,
       left: spacing.xs,
-    },
-    chipEnd: {
-      right: spacing.xs,
     },
     title: {
       color: theme.colors.foreground,
@@ -200,6 +215,9 @@ function MediaTileView({
   const name = accessibilityLabel ?? title ?? kind;
   const isVideo = kind === "video";
   const square = { width: size, height: size };
+  // Each chip's target is `spacing.touchTarget` wide, or half the tile when
+  // both chips would otherwise meet in a small tile.
+  const chipTargetWidth = { width: onToggleSelect && onDelete ? Math.min(spacing.touchTarget, Math.floor(size / 2)) : spacing.touchTarget };
 
   const picture = source ? (
     <Image
@@ -256,26 +274,45 @@ function MediaTileView({
         {selected ? <View style={styles.selectedRing} testID="media-tile-ring" /> : null}
 
         {onToggleSelect ? (
-          <View style={[styles.chip, styles.chipStart]}>
-            <Checkbox
-              checked={selected}
-              onCheckedChange={() => onToggleSelect(id)}
+          <>
+            {/* The Checkbox is the control screen readers and the keyboard
+                reach. This empty sibling under it only widens its touch target
+                to the corner square, so it is hidden from both, and a press on
+                the Checkbox never reaches it. */}
+            <Pressable
+              style={[styles.chipTarget, styles.chipTargetStart, chipTargetWidth]}
+              onPress={() => onToggleSelect(id)}
               disabled={disabled}
-              accessibilityLabel={selectLabel(name)}
+              accessible={false}
+              focusable={false}
+              aria-hidden
+              importantForAccessibility="no-hide-descendants"
+              testID="media-tile-select-target"
             />
-          </View>
+            <View style={[styles.chip, styles.chipStart]}>
+              <Checkbox
+                checked={selected}
+                onCheckedChange={() => onToggleSelect(id)}
+                disabled={disabled}
+                accessibilityLabel={selectLabel(name)}
+              />
+            </View>
+          </>
         ) : null}
 
         {onDelete ? (
           <Pressable
-            style={[styles.chip, styles.chipEnd]}
+            style={[styles.chipTarget, styles.chipTargetEnd, chipTargetWidth]}
             onPress={() => onDelete(id)}
             disabled={disabled}
-            hitSlop={spacing.sm}
             accessibilityRole="button"
             accessibilityLabel={deleteLabel(name)}
+            testID="media-tile-delete-target"
           >
-            <Icon name={deleteIcon} size={CHIP_ICON} color="destructive" decorative />
+            {/* White on the dark scrim reads on any photo; red on it does not. */}
+            <View style={styles.chip}>
+              <Icon name={deleteIcon} size={CHIP_ICON} color={palette.white} decorative />
+            </View>
           </Pressable>
         ) : null}
       </View>

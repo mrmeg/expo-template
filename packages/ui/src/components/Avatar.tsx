@@ -320,6 +320,9 @@ function AvatarLabel({
       accessible={false}
       selectable={false}
       fontWeight="semibold"
+      // The circle is a fixed size, so the initials are too: scaled with the
+      // system text size they outgrew it and were cut off.
+      maxFontSizeMultiplier={1}
       style={[geometry.labelText, { fontSize: contentSize(px).fontSize }, style]}
     >
       {children}

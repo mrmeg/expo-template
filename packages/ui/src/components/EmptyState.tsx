@@ -41,6 +41,8 @@ export interface EmptyStateProps {
    * @default false
    */
   bordered?: boolean;
+  /** Test ID on the root view. */
+  testID?: string;
 }
 
 /**
@@ -72,6 +74,7 @@ export function EmptyState({
   style,
   children,
   bordered = false,
+  testID,
 }: EmptyStateProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
@@ -79,7 +82,7 @@ export function EmptyState({
   const cardRadius = shapeRadius(useShape("card"));
 
   return (
-    <View style={[styles.container, bordered && styles.bordered, bordered && cardRadius, style]}>
+    <View testID={testID} style={[styles.container, bordered && styles.bordered, bordered && cardRadius, style]}>
       {!!icon && (
         <View style={[styles.iconWrapper, tile && styles.iconTile]}>
           <Icon name={icon} size={iconSize} color={theme.colors.mutedForeground} />

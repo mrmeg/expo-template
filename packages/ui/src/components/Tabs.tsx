@@ -156,6 +156,7 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
     disabled: isDisabled,
     scaleTo: 0.97,
     haptic: false,
+    reducedMotionOpacity: true,
   });
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible();
@@ -170,7 +171,10 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
     // labels are constrained to the trigger's flex share (and can ellipsize)
     // instead of overflowing and clipping at the screen edge.
     minWidth: 0,
-    height: Platform.OS === "web" ? sizeConfig.height : spacing.touchTarget,
+    // `minHeight`: a label scaled up by the system text size grows the
+    // trigger instead of clipping. Native triggers are the touch target (44 pt
+    // iOS, 48 dp Android); web keeps the compact 32/36.
+    minHeight: Platform.OS === "web" ? sizeConfig.height : spacing.touchTarget,
     paddingHorizontal: sizeConfig.paddingHorizontal,
     flexDirection: "row",
     alignItems: "center",

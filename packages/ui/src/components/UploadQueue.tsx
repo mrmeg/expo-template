@@ -216,7 +216,8 @@ function UploadQueueRow({
         </ItemMedia>
         <ItemContent>
           <ItemTitle numberOfLines={1}>{fileName}</ItemTitle>
-          <ItemDescription numberOfLines={1} style={status === "failed" ? styles.failedText : undefined}>
+          {/* No line cap: a failure says what went wrong, and it has to be read whole at any text size. */}
+          <ItemDescription style={status === "failed" ? styles.failedText : undefined}>
             {statusText}
           </ItemDescription>
           {active ? (

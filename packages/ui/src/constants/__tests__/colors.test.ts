@@ -111,6 +111,29 @@ describe.each(schemes)("%s theme readability", (scheme) => {
   });
 });
 
+describe("focus ring and destructive ink, standard contrast", () => {
+  // The default (soft) focus ring is a 3px `ring` halo at 50%: judge it as
+  // drawn, against every surface a focused control sits on.
+  it.each(schemes)("keeps the soft ring halo at >= 3:1 on the %s surfaces", (scheme) => {
+    const theme = rawThemeColors[scheme];
+    for (const surface of ["background", "surfaceSunken", "card", "popover", "muted", "secondary"] as const) {
+      expect(contrastRatio(blend(theme.ring, theme[surface], 0.5), theme[surface])).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it.each(schemes)("keeps destructiveForeground at >= 4.5:1 on destructive in %s", (scheme) => {
+    const theme = rawThemeColors[scheme];
+    expect(contrastRatio(theme.destructiveForeground, theme.destructive)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("uses the far ends of the neutral scale for ring, and near-black ink on dark red", () => {
+    expect(rawThemeColors.light.ring).toBe(palette.neutral900);
+    expect(rawThemeColors.dark.ring).toBe(palette.neutral300);
+    expect(rawThemeColors.light.destructiveForeground).toBe(palette.white);
+    expect(rawThemeColors.dark.destructiveForeground).toBe(palette.neutral900);
+  });
+});
+
 describe("labels on the accent", () => {
   // SegmentedControl picks between these two; `accentForeground` is not the
   // readable one in light (white on the teal is 2.4:1).
@@ -179,8 +202,8 @@ describe("semantic token values", () => {
 describe("more contrast", () => {
   it("overrides exactly the documented tokens, from palette entries", () => {
     expect(contrastColorOverrides).toEqual({
-      light: { accent: palette.teal700, warning: palette.amber700, ring: palette.neutral900 },
-      dark: { destructiveForeground: palette.neutral900, ring: palette.neutral300 },
+      light: { accent: palette.teal700, warning: palette.amber700 },
+      dark: {},
     });
     expect(palette.amber700).toBe("#B45309");
     expect(palette.teal700).toBe("#0F766E");
@@ -207,7 +230,7 @@ describe("more contrast", () => {
     expect(resolveRawColor("var(--c-accent)", "light", "more")).toBe(palette.teal700);
     expect(resolveRawColor("var(--c-warning)", "light", "more")).toBe(palette.amber700);
     expect(resolveRawColor("var(--c-destructive-foreground)", "dark", "more")).toBe(palette.neutral900);
-    expect(resolveRawColor("var(--c-destructive-foreground)", "dark")).toBe(palette.white);
+    expect(resolveRawColor("var(--c-destructive-foreground)", "dark")).toBe(palette.neutral900);
     // Un-overridden tokens and literals are unaffected.
     expect(resolveRawColor("var(--c-background)", "dark", "more")).toBe(palette.neutral950);
     expect(resolveRawColor("#123456", "light", "more")).toBe("#123456");
@@ -235,7 +258,7 @@ describe("more contrast", () => {
     expect(moreContrastColors.light.dark).toBe(false);
     expect(moreContrastColors.dark.dark).toBe(true);
     expect(colors.light.colors.accent).toBe(palette.teal500);
-    expect(colors.dark.colors.destructiveForeground).toBe(palette.white);
+    expect(colors.dark.colors.destructiveForeground).toBe(palette.neutral900);
   });
 });
 
@@ -262,39 +285,37 @@ describe("getThemeCssVariables more contrast", () => {
     ),
   ];
 
-  it("emits all eight selector and media combinations", () => {
-    for (const scheme of schemes) {
-      for (const body of combos(scheme)) expect(body).not.toBeNull();
-    }
+  it("emits the four light selector and media combinations, and no dark ones (dark overrides nothing)", () => {
+    for (const body of combos("light")) expect(body).not.toBeNull();
+    for (const body of combos("dark")) expect(body).toBeNull();
   });
 
   it("puts the light overrides only under light selectors and the dark ones only under dark", () => {
     for (const body of combos("light")) {
       expect(body).toContain(`--c-accent: ${palette.teal700};`);
       expect(body).toContain(`--c-warning: ${palette.amber700};`);
-      expect(body).toContain(`--c-ring: ${palette.neutral900};`);
+      expect(body).not.toContain("--c-ring");
       expect(body).not.toContain("--c-destructive-foreground");
-    }
-    for (const body of combos("dark")) {
-      expect(body).toContain(`--c-destructive-foreground: ${palette.neutral900};`);
-      expect(body).toContain(`--c-ring: ${palette.neutral300};`);
-      expect(body).not.toContain("--c-accent");
-      expect(body).not.toContain("--c-warning");
     }
     // No bare contrast selector that would leak light values into dark.
     expect(compact(css)).not.toMatch(/(^|[^\]\w])html\[data-contrast="more"\] \{/);
   });
 
-  it("overrides the rgb triplet too, so withAlpha(ring) follows", () => {
-    expect(combos("light")[0]).toContain("--c-ring-rgb: 23, 23, 23;");
-    expect(combos("dark")[0]).toContain("--c-ring-rgb: 212, 212, 212;");
+  it("overrides the rgb triplet too, so withAlpha(accent) follows", () => {
     expect(combos("light")[0]).toContain("--c-accent-rgb: 15, 118, 110;");
-    expect(combos("dark")[0]).toContain("--c-destructive-foreground-rgb: 23, 23, 23;");
+  });
+
+  it("carries the standard ring and destructive ink in the base blocks, rgb triplets included", () => {
+    const root = ruleBody(":root");
+    const dark = ruleBody(`html[data-theme="dark"]`);
+    expect(root).toContain("--c-ring-rgb: 23, 23, 23;");
+    expect(dark).toContain("--c-ring-rgb: 212, 212, 212;");
+    expect(dark).toContain("--c-destructive-foreground-rgb: 23, 23, 23;");
   });
 
   it("emits the contrast blocks after the base blocks", () => {
     const flat = compact(css);
-    expect(flat.indexOf(`html[data-theme="dark"][data-contrast="more"]`)).toBeGreaterThan(
+    expect(flat.indexOf(`html[data-theme="light"][data-contrast="more"]`)).toBeGreaterThan(
       flat.indexOf(`html[data-theme="dark"] {`)
     );
   });
@@ -312,11 +333,8 @@ describe("getThemeCssVariables more contrast", () => {
   });
 
   it("emits no block for a scheme whose contrast tokens are all overridden", () => {
-    const flat = compact(
-      getThemeCssVariables({ dark: { destructiveForeground: "#000000", ring: "#888888" } })
-    );
-    expect(flat).not.toContain(`html[data-theme="dark"][data-contrast="more"]`);
-    expect(flat).not.toContain("(prefers-color-scheme: dark) and (prefers-contrast: more)");
-    expect(flat).toContain(`html[data-theme="light"][data-contrast="more"]`);
+    const flat = compact(getThemeCssVariables({ light: { accent: "#000000", warning: "#888888" } }));
+    expect(flat).not.toContain(`html[data-theme="light"][data-contrast="more"]`);
+    expect(flat).not.toContain("(prefers-color-scheme: light) and (prefers-contrast: more)");
   });
 });

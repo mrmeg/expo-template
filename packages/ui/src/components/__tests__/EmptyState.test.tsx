@@ -111,4 +111,9 @@ describe("EmptyState", () => {
       borderRadius: spacing.radiusMd,
     });
   });
+
+  it("puts testID on the root view", async () => {
+    await render(<EmptyState title="No inbox" testID="inbox-empty" />);
+    expect(screen.getByTestId("inbox-empty")).toBeTruthy();
+  });
 });

@@ -60,7 +60,7 @@ jest.mock("@expo/ui/community/segmented-control", () => {
  * segment row, which is positioned inside the track.
  */
 const segmentHeights = () => {
-  const track = StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).height as number;
+  const track = StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).minHeight as number;
   const row = StyleSheet.flatten(screen.getByTestId("segmented-control-segments").props.style);
   return screen.getAllByRole("button").map((button) => {
     const style = StyleSheet.flatten(button.props.style);
@@ -125,7 +125,7 @@ describe("SegmentedControl", () => {
   describe('size="lg"', () => {
     it("draws a 44 pt kit control instead of the native one", async () => {
       await render(<SegmentedControl size="lg" values={["A", "B"]} value="A" />);
-      expect(StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).height).toBe(44);
+      expect(StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).minHeight).toBe(44);
       expect(screen.queryByTestId("segmented")).toBeNull();
     });
 
@@ -133,6 +133,18 @@ describe("SegmentedControl", () => {
       await render(<SegmentedControl size="lg" values={["A", "B"]} value="A" />);
       expect(segmentHeights()).toEqual([44, 44]);
     });
+
+    it("grows with its labels: an in-flow sizer pads one label line to exactly the track height", async () => {
+      await render(<SegmentedControl size="lg" values={["A", "B"]} value="A" />);
+      const track = StyleSheet.flatten(screen.getByTestId("segmented-control").props.style);
+      expect(track.height).toBeUndefined();
+      const sizer = screen.getByTestId("segmented-control-height-sizer", { includeHiddenElements: true });
+      // 13 + 18 (the label's line height) + 13 = 44 at the default text size;
+      // a scaled label makes the line, and so the track, taller.
+      expect(StyleSheet.flatten(sizer.props.style).paddingVertical).toBe(13);
+      expect(StyleSheet.flatten(sizer.props.style).position).toBeUndefined();
+    });
+
 
     it("reports a pressed segment by its label", async () => {
       const onValueChange = jest.fn();

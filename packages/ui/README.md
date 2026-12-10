@@ -556,9 +556,11 @@ resolves them. Under `more` a few tokens change and the rest inherit the scheme
 |---|---|---|
 | light | `accent` | `teal700` `#0F766E` |
 | light | `warning` | `amber700` `#B45309` |
-| light | `ring` | `neutral900` `#171717` |
-| dark | `destructiveForeground` | `neutral900` `#171717` |
-| dark | `ring` | `neutral300` `#D4D4D4` |
+
+Dark changes no token: its standard `ring` (`#D4D4D4`) and
+`destructiveForeground` (`#171717`) already clear the floors, as does the
+standard light `ring` (`#171717`). Under more contrast a floating surface keeps
+its border in light as well as its shadow (`useOverlayEdge`).
 
 Tokens the app overrides through `setColors`, `ThemeColorScope` or a look
 (`applyLook(classicLook)` sets full palettes) keep the app's value under more
@@ -637,7 +639,7 @@ everywhere at once:
 | `rowGap` | 12 | Gap between row media, content, actions |
 | `rowMinHeight` | 40 | Visual row height on web; native rows keep `touchTarget` |
 | `formRowMinHeight` | 32 | Checkbox and radio rows on web; native keeps `touchTarget` |
-| `touchTarget` | 44 | Minimum hit area for a control. `Button`, `Toggle` and `ToggleGroup` items reach it on every platform: native through computed `hitSlop`, web through a transparent hit extender inside the drawn box (react-native-web ignores `hitSlop`) |
+| `touchTarget` | 44 (48 on Android) | Minimum hit area for a control. Every kit control reaches it on native, by row height or by `hitSlop` computed from its drawn size. On web, `Button`, `IconButton`, `Toggle` and `ToggleGroup` items reach it through a transparent hit extender inside the drawn box (react-native-web ignores `hitSlop`). For your own small Pressable: `targetSlopFor`, `verticalSlopFor` and `WebHitTarget` from `@mrmeg/expo-ui/lib` |
 | `minTarget` | 24 | Smallest pointer target the kit draws on web (WCAG 2.5.8); `Checkbox`/`RadioGroup` grow their hit box to it around a smaller drawn box |
 
 Controls size themselves from their own `size` prop and ignore these tokens:
@@ -1286,7 +1288,7 @@ before building a new primitive.
 | `EmptyState` | No-data or recoverable error regions; the icon is a bare glyph, `tile` opts into the muted square; `bordered` never inside a `Card` or `ItemGroup` | Empty inbox, no results, failed list load |
 | `ErrorBoundary` | React render error fallback | Route-level and feature-level fallbacks |
 | `Icon` | Registered Lucide glyphs or custom art on theme tokens | Button accessories, menu icons, status glyphs |
-| `IconButton` | Icon-only command: required `accessibilityLabel`, `Button` presets and states, `square` or `circle`, 44 pt hit area on every platform | Refresh, close, camera and toolbar buttons |
+| `IconButton` | Icon-only command: required `accessibilityLabel`, `Button` presets and states, `square` or `circle`, a `spacing.touchTarget` hit area on every platform | Refresh, close, camera and toolbar buttons |
 | `AudioPlayer` | Themed audio player: `compact` row or `full` layout with artwork, title, scrubber, times and speed; `Live`, error and buffering states, web keyboard; subpath-only (`components/AudioPlayer`), needs `expo-audio` and `expo-image` | Voice notes, podcast episodes, track lists |
 | `Image` | Picture sized from an aspect ratio, with `fit` and focal `position`, placeholder, error state and required `alt`; subpath-only (`components/Image`), needs `expo-image` | Feed photos, grid thumbnails, covers and heroes |
 | `InputOTP` | Verification code entry | Email/SMS codes, MFA, invite codes |
@@ -1305,8 +1307,8 @@ before building a new primitive.
 | `Popover` | Anchored contextual content | Inline help, quick previews, small forms |
 | `Progress` | Determinate or indeterminate progress | Upload progress, onboarding completion |
 | `RadioGroup` | Mutually exclusive choices | Plan interval, visibility choice, survey answer |
-| `SectionHeader` | Title / description section intro; `eyebrow` is optional | Report headers, an account or orders section, empty-screen intros |
-| `SegmentedControl` | Segmented picker: native `@expo/ui` control at `md` on iOS/Android; the kit draws it on web and at `size="lg"` (44 pt on every platform); a `value` not in `values` selects none | View switchers, filters; `size="lg"` where segments need 44 pt targets |
+| `SectionHeader` | Title and description that introduce a section | Report headers, an account or orders section, empty-screen intros |
+| `SegmentedControl` | Segmented picker: native `@expo/ui` control at `md` on iOS/Android; the kit draws it on web and at `size="lg"` (`spacing.touchTarget` tall: 44 pt, 48 dp on Android); a `value` not in `values` selects none | View switchers, filters; `size="lg"` where segments need full-size targets |
 | `Select` | Option menus | Country, category, status pickers; `label` drives default item text |
 | `Separator` | Horizontal or vertical dividers | Section, menu, and toolbar dividers |
 | `Skeleton` | Loading placeholders | List, profile card, dashboard loading |
@@ -1469,7 +1471,8 @@ are named exports only.
 | `useFontStyle(weight?, variant?)` | `{ fontFamily, fontWeight? }` resolved through `setFonts` overrides |
 | `useReducedMotion()` | `true` when the OS asks for reduced motion |
 | `useFocusVisible(options?)` | `{ focused, onFocus, onBlur }` for a `Pressable`; on web `focused` follows `:focus-visible` (keyboard only), so layer `getFocusRingStyle()` while it is true — the gate every kit control uses |
-| `useScalePress(options?)` | Animated style plus `onPressIn`/`onPressOut` for a `Pressable` (`scaleTo`, `haptic`, `disabled`) |
+| `useScalePress(options?)` | Animated style plus `onPressIn`/`onPressOut` for a `Pressable` (`scaleTo`, `haptic`, `disabled`; `reducedMotionOpacity` dims while pressed under Reduce Motion, for a control with no other pressed state) |
+| `useOverlayEdge()` | `edge(shadow, borderColor?)`: the edge of a floating surface, a `soft` or `elevated` shadow with a transparent border in light, the `border` hairline in dark, both under more contrast. Keep the surface's `borderWidth` and spread the result before a caller's `style` |
 | `useStaggeredEntrance(options?)` | One-off entrance animated style, a plain `fade` by default (`type`, `delay`; `STAGGER_DELAY` is 30). For one earned moment per screen, never per row; call it at a component's top level |
 | `usePresence(present, exitMs)` | Keeps a subtree mounted through its exit transition: `{ mounted, shown, onTransitionEnd }` (see Motion) |
 | `useCollapse(open, ms, options?)` | Height animation for collapsible content: clip and content styles plus layout and transition-end handlers (see Motion) |
@@ -1488,8 +1491,8 @@ render from) is written once per page view and then once resizing settles.
 - Use `Button.preset`, not `variant`: `default` is the neutral primary action,
   `secondary` a neutral secondary surface, `outline` lower emphasis, `ghost`
   compact toolbars, `link` text-like commands, `destructive` dangerous actions.
-  By default every platform extends a compact Button's vertical target to 44 pt
-  without changing its layout: native through vertical-only `hitSlop` (`top`
+  By default every platform extends a compact Button's vertical target to
+  `spacing.touchTarget` (44 pt; 48 dp on Android) without changing its layout: native through vertical-only `hitSlop` (`top`
   and `bottom`, `left: 0, right: 0`, so neighbours in an 8 pt gap row never
   overlap sideways), web through a transparent vertical hit extender inside the
   drawn 28/32/40 pt box, so visual size, layout and popover anchoring do not
@@ -1498,12 +1501,12 @@ render from) is written once per page view and then once resizing settles.
   ancestor's layout frame before reaching descendants, so `hitSlop` on a 28,
   32 or 40 pt button is lost whenever its enclosing row is no taller than the
   button itself. Two ways out: pass `minTouchTarget` (default `false`) on
-  `Button` or `IconButton` so its root `Pressable` reserves a real 44 pt of
-  height (and 44 pt of width for icon-only buttons) with no negative margins
+  `Button` or `IconButton` so its root `Pressable` reserves the full target
+  height (and width, for icon-only buttons) with no negative margins
   and centres the drawn surface inside it — suppressing default native
   `hitSlop` and the default web hit extender so the two do not stack, with
-  `asChild` popovers/menus anchoring to that 44 pt root box — or give the
-  enclosing row at least `minHeight: spacing.touchTarget` (44 pt) so the
+  `asChild` popovers/menus anchoring to that root box — or give the
+  enclosing row at least `minHeight: spacing.touchTarget` so the
   default `hitSlop` stays inside the row's bounds and `asChild` triggers keep
   anchoring to the drawn surface edge. Nested `StyledText` inherits the Button
   size, so use `size="sm"` for popover, tooltip, and toolbar triggers.

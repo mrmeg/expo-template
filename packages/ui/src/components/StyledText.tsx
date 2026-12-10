@@ -38,6 +38,22 @@ const FONT_SIZES: Record<FontSize, number> = {
   display: 34,
 };
 
+/**
+ * How far text grows with the system text size (native; the web has no font
+ * scale here). Body and small text follow it all the way. Larger text stops at
+ * this many points, which is where the platforms' own titles stop: at the
+ * largest accessibility size iOS draws Large Title at 60 pt and Body at 53, so
+ * a title grows 1.8x where body text grows 3.1x. Without it a 34 pt heading
+ * reaches 105 pt and breaks mid-word on a phone.
+ */
+const MAX_SCALED_FONT_SIZE = 58;
+/** Sizes up to this one are never capped. */
+const UNCAPPED_FONT_SIZE = 18;
+
+function maxFontScaleFor(fontSize: number): number | undefined {
+  return fontSize > UNCAPPED_FONT_SIZE ? Math.max(1, MAX_SCALED_FONT_SIZE / fontSize) : undefined;
+}
+
 const LINE_HEIGHTS: Record<FontSize, number> = {
   xs: 16.5,
   sm: 18,
@@ -161,6 +177,10 @@ export type TextProps = RNTextProps & {
  *   bubbles); pass `selectable={false}` on every platform for control chrome
  *   such as button labels, tabs, badges, and field labels
  * - numberOfLines and ellipsizeMode support from RN TextProps
+ * - Follows the system text size. Text drawn above 18 pt grows less, stopping
+ *   at 58 pt as the platforms' own titles do, so a heading keeps whole words
+ *   on a line at the largest size; pass `maxFontSizeMultiplier` to choose
+ *   another limit (`0` removes it)
  */
 export function StyledText(props: TextProps) {
   const {
@@ -241,6 +261,13 @@ export function StyledText(props: TextProps) {
       ? { ...flattenedContextTextStyle, lineHeight: undefined }
       : contextTextStyle;
 
+  // The size actually drawn decides how far the text may grow: `style` wins
+  // over a parent's context style, which wins over the size preset.
+  const drawnFontSize =
+    (styleHasFontSize ? flatStyle.fontSize : flattenedContextTextStyle?.fontSize) ?? fontSize;
+  const maxFontScale =
+    Platform.OS !== "web" && typeof drawnFontSize === "number" ? maxFontScaleFor(drawnFontSize) : undefined;
+
   const i18nText = translateText(tx, text, txOptions);
   const content = i18nText || children;
 
@@ -264,6 +291,8 @@ export function StyledText(props: TextProps) {
         style,
       ]}
       selectable={resolvedSelectable}
+      // Before the spread: a caller's own `maxFontSizeMultiplier` wins (0 removes the cap).
+      {...(maxFontScale !== undefined && { maxFontSizeMultiplier: maxFontScale })}
       {...otherProps}
     >
       {content}
@@ -367,9 +396,11 @@ export function LabelText(props: TextProps) {
 }
 
 /**
- * Eyebrow Text - Small section label above a heading. The `eyebrow` treatment
- * picks the form: "sentence" (default) is 13 medium, as written, no tracking;
- * "uppercase" is 12 semibold, UPPERCASE, +0.08em. Consumed by SectionHeader.
+ * Eyebrow Text - Small label on the data it names: a stat's label, a list
+ * group's title. Not a kicker above a heading. The `eyebrow` treatment picks
+ * the form: "sentence" (default) is 13 medium, as written, no tracking;
+ * "uppercase" is 12 semibold, UPPERCASE, +0.08em. Consumed by StatCard,
+ * ItemGroup and UploadQueue.
  */
 export function EyebrowText(props: TextProps) {
   return <StyledText {...props} semantic="eyebrow" />;

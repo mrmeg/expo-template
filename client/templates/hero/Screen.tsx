@@ -23,8 +23,6 @@ export interface HeroAction {
 export interface HeroScreenProps {
   /** Layout variant. @default "centered" */
   layout?: HeroLayout;
-  /** Optional label rendered above the title. */
-  eyebrow?: string;
   /** Hero title, rendered at display size. */
   title: string;
   /** Supporting copy below the title. */
@@ -50,7 +48,7 @@ export interface HeroScreenProps {
 /**
  * HeroScreen
  *
- * Marketing/landing hero block, pitsi-ui block-anatomy style: eyebrow ->
+ * Marketing/landing hero block, pitsi-ui block-anatomy style:
  * display title -> width-constrained description -> primary/secondary CTA
  * row. `layout="centered"` stacks an optional image above the text on a
  * plain background; `layout="fullBleed"` renders the image edge-to-edge with
@@ -69,7 +67,6 @@ export interface HeroScreenProps {
  */
 export function HeroScreen({
   layout = "centered",
-  eyebrow,
   title,
   description,
   primaryAction,
@@ -108,7 +105,7 @@ export function HeroScreen({
             { paddingTop: insets.top + spacing.xxl, paddingBottom: insets.bottom + spacing.xl },
           ]}
         >
-          <SectionHeader align="center" eyebrow={eyebrow} title={title} description={description} />
+          <SectionHeader align="center" title={title} description={description} />
           {actions}
         </View>
       </View>
@@ -118,7 +115,7 @@ export function HeroScreen({
   return (
     <View style={[styles.centeredContainer, styleOverride]}>
       {!!image && <Image source={image} style={styles.centeredImage} contentFit="cover" />}
-      <SectionHeader align="center" eyebrow={eyebrow} title={title} description={description} />
+      <SectionHeader align="center" title={title} description={description} />
       {actions}
     </View>
   );

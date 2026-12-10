@@ -136,6 +136,9 @@ describe("TabsTrigger hit area", () => {
     const style = StyleSheet.flatten(screen.getAllByRole("tab")[0].props.style);
     expect(style.flex).toBeUndefined();
     expect(style.alignSelf).toBe("stretch");
-    expect(style.height).toBeGreaterThanOrEqual(36);
+    // `minHeight`, not `height`: a label scaled by the system text size grows
+    // the trigger instead of clipping.
+    expect(style.minHeight).toBeGreaterThanOrEqual(36);
+    expect(style.height).toBeUndefined();
   });
 });

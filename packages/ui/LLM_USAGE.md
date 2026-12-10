@@ -342,7 +342,7 @@ Check this before creating a new app-local primitive. All components come from
 | [Progress](docs/components/Progress.md) | Determinate or indeterminate progress |
 | [RadioGroup](docs/components/RadioGroup.md) | Mutually exclusive choices |
 | [Screen](docs/components/Screen.md) | Page container with required safe-area `edges`, one horizontal inset, optional scroll |
-| [SectionHeader](docs/components/SectionHeader.md) | Eyebrow / title / description section intro |
+| [SectionHeader](docs/components/SectionHeader.md) | Title and description that introduce a section |
 | [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`); `size="lg"` = 44 pt drawn control; a value not in `values` selects none |
 | [Select](docs/components/Select.md) | Option menus |
 | [Separator](docs/components/Separator.md) | Horizontal or vertical dividers |

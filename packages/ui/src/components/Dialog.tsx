@@ -13,6 +13,7 @@ import { useKeyboardDismissResponder } from "./keyboardDismiss";
 import { TextClassContext, TextColorContext } from "./StyledText.context";
 import { StyledText } from "./StyledText";
 import { useTheme } from "../hooks/useTheme";
+import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
@@ -256,7 +257,8 @@ function DialogContent({
   children,
   ...props
 }: DialogContentProps) {
-  const { theme, getShadowStyle, getContrastingColor } = useTheme();
+  const { theme, getContrastingColor } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
   const safeAreaPadding = useDialogSafeAreaPadding();
   const { open, onOpenChange } = DialogPrimitive.useRootContext();
@@ -318,13 +320,13 @@ function DialogContent({
                         style={StyleSheet.flatten([
                           {
                             backgroundColor: theme.colors.popover,
-                            borderColor: theme.colors.border,
                             borderWidth: 1,
                             borderRadius: dialogRadius,
                             padding: spacing.dialogPadding,
                             gap: spacing.md,
                             width: "100%",
-                            ...getShadowStyle("soft"),
+                            // Shadow in light, border in dark and more contrast.
+                            ...overlayEdge("soft"),
                           },
                           style,
                         ])}
@@ -471,7 +473,8 @@ function AlertDialogContent({
   children,
   ...props
 }: AlertDialogContentProps) {
-  const { theme, getShadowStyle, getContrastingColor } = useTheme();
+  const { theme, getContrastingColor } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
   const safeAreaPadding = useDialogSafeAreaPadding();
   const { open, onOpenChange } = AlertDialogPrimitive.useRootContext();
@@ -520,13 +523,13 @@ function AlertDialogContent({
                         style={StyleSheet.flatten([
                           {
                             backgroundColor: theme.colors.popover,
-                            borderColor: theme.colors.border,
                             borderWidth: 1,
                             borderRadius: dialogRadius,
                             padding: spacing.dialogPadding,
                             gap: spacing.md,
                             width: "100%",
-                            ...getShadowStyle("soft"),
+                            // Shadow in light, border in dark and more contrast.
+                            ...overlayEdge("soft"),
                           },
                           style,
                         ])}

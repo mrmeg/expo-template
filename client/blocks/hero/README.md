@@ -1,6 +1,6 @@
 # Hero block
 
-Marketing hero section: eyebrow, headline, copy, and paired CTAs, centered.
+Marketing hero section: headline, copy, and paired CTAs, centered.
 
 ## Files
 

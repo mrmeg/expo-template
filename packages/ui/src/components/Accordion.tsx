@@ -240,6 +240,7 @@ function AccordionTrigger({
     disabled: !!disabled,
     scaleTo: 0.97,
     haptic: false,
+    reducedMotionOpacity: true,
   });
   const focus = useFocusVisible();
 
@@ -282,6 +283,9 @@ function AccordionTrigger({
                     gap: spacing.md,
                     borderRadius: spacing.radiusMd,
                     paddingVertical: spacing.smd,
+                    // 12 + 20 + 12 is 44: enough on iOS, short of Android's
+                    // 48 dp, so native rows also take the touch target.
+                    ...(Platform.OS !== "web" && { minHeight: spacing.touchTarget }),
                     ...(Platform.OS === "web" && {
                       cursor: "pointer" as any,
                       userSelect: "none" as any,

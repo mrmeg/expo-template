@@ -94,7 +94,7 @@ describe("SegmentedControl (android)", () => {
   describe('size="lg"', () => {
     it("draws a 44 pt kit control instead of the native one", async () => {
       await render(<SegmentedControl size="lg" values={["A", "B"]} value="A" />);
-      expect(StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).height).toBe(44);
+      expect(StyleSheet.flatten(screen.getByTestId("segmented-control").props.style).minHeight).toBe(44);
       expect(screen.queryByTestId("segmented")).toBeNull();
     });
 

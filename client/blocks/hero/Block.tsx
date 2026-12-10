@@ -17,8 +17,6 @@ export interface HeroBlockAction {
 }
 
 export interface HeroBlockProps {
-  /** Optional label rendered above the headline. */
-  eyebrow?: string;
   /** Headline, rendered at title size. */
   title?: string;
   /** Supporting copy below the headline. */
@@ -38,7 +36,7 @@ export interface HeroBlockProps {
 /**
  * HeroBlock
  *
- * Marketing hero *section*: optional eyebrow -> headline -> width-constrained
+ * Marketing hero *section*: headline -> width-constrained
  * copy -> paired CTAs, centered. Extracted from the hero template's `centered`
  * variant, minus the screen-level concerns (no `flex: 1`, no safe-area
  * insets) — a block is one section of a screen, so it sizes to its content
@@ -57,7 +55,6 @@ export interface HeroBlockProps {
  * ```
  */
 export function HeroBlock({
-  eyebrow,
   title = "A starting point for your app",
   description = "A headline, supporting copy and up to two actions. Replace this text with your own.",
   primaryAction = { label: "Get started" },
@@ -71,7 +68,6 @@ export function HeroBlock({
     <View style={[styles.container, styleOverride]}>
       <SectionHeader
         align="center"
-        eyebrow={eyebrow}
         title={title}
         description={description}
         style={styles.header}

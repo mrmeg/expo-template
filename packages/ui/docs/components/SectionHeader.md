@@ -1,12 +1,14 @@
 ---
 components: [SectionHeader]
-use-for: "Eyebrow / title / description section intro"
+use-for: "Title and description that introduce a section"
 instead-of: "Stacked ad hoc heading text"
 ---
 
 # SectionHeader
 
-Prefer over stacked ad hoc heading text. Introduces a section of an app screen: `title` is required, `description` and `eyebrow` are optional. It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section. Add an `eyebrow` only when it carries information (a category or step), never as a reflex above every title. When present it follows the `eyebrow` treatment: sentence case by default, uppercase with the `eyebrow: "uppercase"` treatment (`useThemeStore.getState().setTreatments`). `testID` lands on the root.
+Introduces a section of an app screen: `title` is required, `description` is optional. It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section.
+
+There is no label slot above the title. A small label above a heading (a kicker) repeats or decorates the title, and it is the first thing that makes a screen read as generated. Put a small label on the data it names instead: `StatCard`'s `label`, `ItemGroup`'s `title`, or a form `Label`.
 
 ## Minimal Examples
 

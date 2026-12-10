@@ -333,6 +333,27 @@ describe("Drawer rail variant", () => {
     expect(screen.getByLabelText("Collapse sidebar")).toBeTruthy();
   });
 
+  it("keeps the border as the collapsed rail's edge, and floats the expanded rail on its shadow in light", async () => {
+    const rail = (expanded: boolean) => (
+      <Drawer variant="rail" collapsedWidth={72} expandedWidth={220} expanded={expanded}>
+        <Drawer.Content testID="rail-panel">
+          <Drawer.Body>
+            <Text>Home</Text>
+          </Drawer.Body>
+        </Drawer.Content>
+      </Drawer>
+    );
+    const edge = () =>
+      StyleSheet.flatten(screen.getByTestId("rail-panel").props.style) as { borderColor?: string; borderRightWidth?: number };
+
+    const { rerender } = await render(rail(false));
+    expect(edge()).toMatchObject({ borderColor: "#E2E8F0", borderRightWidth: 1 });
+
+    await rerender(rail(true));
+    // Light (the mock has no `dark`): one edge, the shadow; the border keeps its width.
+    expect(edge()).toMatchObject({ borderColor: "transparent", borderRightWidth: 1 });
+  });
+
   it("grows the panel to expandedWidth when expanded (web)", async () => {
     const originalOS = Platform.OS;
     // Force the web layout path so width resolves to a plain number we can assert
@@ -611,12 +632,12 @@ describe("Drawer reduced motion", () => {
         (StyleSheet.flatten(screen.getByTestId("rail-panel").props.style) as { transition?: string }).transition;
 
       const first = await render(rail(false));
-      expect(transition()).toBe("width 0.18s ease, box-shadow 0.18s ease");
+      expect(transition()).toBe("width 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease");
       await first.unmount();
 
       mockReduceMotion = true;
       await render(rail(false));
-      expect(transition()).toBe("box-shadow 0.18s ease");
+      expect(transition()).toBe("box-shadow 0.18s ease, border-color 0.18s ease");
     } finally {
       Platform.OS = originalOS;
     }

@@ -15,8 +15,10 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { durations, easings } from "../constants/motion";
 import { useItemControlLabel } from "./Item";
+import { verticalSlopFor } from "../lib/webHitTarget";
 
-const DEFAULT_HIT_SLOP = 8;
+/** Side slop: a switch usually ends a row, so a little reach past each end is safe. */
+const SIDE_HIT_SLOP = 8;
 
 /**
  * Switch variant styles
@@ -30,7 +32,9 @@ interface SwitchProps extends Omit<SwitchPrimitives.RootProps, "style"> {
    */
   variant?: SwitchVariant;
   /**
-   * Optional label to display when switch is ON (checked)
+   * Optional label to display when switch is ON (checked). Drawn inside the
+   * track at a third of its height and capped at the default text size (the
+   * track cannot grow); the on/off state is announced to assistive tech.
    */
   labelOn?: string;
   /**
@@ -77,6 +81,7 @@ function Switch({
     disabled: !!props.disabled,
     scaleTo: interaction.controlPressedScale,
     haptic: false,
+    reducedMotionOpacity: true,
   });
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible();
@@ -138,6 +143,11 @@ function Switch({
   );
 
   const labelFontSize = size.height / 3;
+  // The track is a fixed shape, so text scaling cannot grow it: the inline
+  // labels stay at their drawn size rather than spill under the thumb.
+  const labelMaxScale = 1;
+  // Vertical slop reaches `spacing.touchTarget` from the drawn track height.
+  const verticalSlop = verticalSlopFor(size.height);
 
   // Flatten style override for web compatibility
   const flattenedStyle = styleOverride ? StyleSheet.flatten(styleOverride) : undefined;
@@ -163,7 +173,7 @@ function Switch({
         ...(focused && !props.disabled ? focusRingStyle : null),
         ...(flattenedStyle || {}),
       }}
-      hitSlop={DEFAULT_HIT_SLOP}
+      hitSlop={props.hitSlop ?? { top: verticalSlop, bottom: verticalSlop, left: SIDE_HIT_SLOP, right: SIDE_HIT_SLOP }}
       accessibilityRole="switch"
       accessibilityState={{
         checked: props.checked,
@@ -197,6 +207,7 @@ function Switch({
           <StyledText
             selectable={false}
             fontWeight="bold"
+            maxFontSizeMultiplier={labelMaxScale}
             style={{
               fontSize: labelFontSize,
               color: labelOnColor,
@@ -251,6 +262,7 @@ function Switch({
           <StyledText
             selectable={false}
             fontWeight="bold"
+            maxFontSizeMultiplier={labelMaxScale}
             style={{
               fontSize: labelFontSize,
               color: theme.colors.text,

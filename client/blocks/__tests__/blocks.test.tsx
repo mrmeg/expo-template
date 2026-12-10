@@ -107,12 +107,11 @@ describe.each(SCHEMES)("blocks render with shipped defaults (%s)", (scheme) => {
 // ---------------------------------------------------------------------------
 
 describe("HeroBlock", () => {
-  it("renders eyebrow, title, description, and both actions", async () => {
+  it("renders title, description, and both actions", async () => {
     const onPrimary = jest.fn();
     const onSecondary = jest.fn();
     await render(
       <HeroBlock
-        eyebrow="Launch"
         title="Ship faster"
         description="Composed sections, ready to copy."
         primaryAction={{ label: "Start", onPress: onPrimary }}
@@ -120,7 +119,6 @@ describe("HeroBlock", () => {
       />,
     );
 
-    expect(screen.getByText("Launch")).toBeTruthy();
     expect(screen.getByText("Ship faster")).toBeTruthy();
     expect(screen.getByText("Composed sections, ready to copy.")).toBeTruthy();
 
@@ -216,7 +214,6 @@ describe("FaqSectionBlock", () => {
   it("renders questions collapsed and expands an answer on press", async () => {
     await render(
       <FaqSectionBlock
-        eyebrow="FAQ"
         title="Questions"
         items={[
           { question: "Is there a free plan?", answer: "Yes — up to 3 projects." },
@@ -225,7 +222,7 @@ describe("FaqSectionBlock", () => {
       />,
     );
 
-    expect(screen.getByText("FAQ")).toBeTruthy();
+    expect(screen.getByText("Questions")).toBeTruthy();
     expect(screen.getByText("Is there a free plan?")).toBeTruthy();
     expect(screen.queryByText("Yes — up to 3 projects.")).toBeNull();
 

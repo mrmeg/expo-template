@@ -251,28 +251,28 @@ export interface ButtonProps extends PressableProps {
  *
  * Usage:
  * ```tsx
- * // Simplest path — plain label via the `text` prop
- * <Button onPress={handler} text="Click Me" />
+ * // Simplest path: a sentence-case label that names the action, via `text`
+ * <Button onPress={save} text="Save changes" />
  *
  * // Different variants
- * <Button preset="outline" onPress={handler} text="Outline" />
- * <Button preset="ghost" onPress={handler} text="Ghost" />
- * <Button preset="destructive" onPress={handler} text="Delete" />
+ * <Button preset="outline" onPress={cancel} text="Cancel" />
+ * <Button preset="ghost" onPress={skip} text="Skip for now" />
+ * <Button preset="destructive" onPress={confirmDelete} text="Delete note" />
  *
  * // Different sizes
- * <Button size="sm" onPress={handler} text="Small" />
- * <Button size="lg" onPress={handler} text="Large" />
+ * <Button size="sm" onPress={edit} text="Edit" />
+ * <Button size="lg" onPress={next} text="Continue" />
  *
- * // Loading state
- * <Button loading onPress={handler} text="Processing..." />
+ * // Loading state: the spinner shows the wait, the label stays the action
+ * <Button loading onPress={save} text="Save changes" />
  *
  * // Full width
- * <Button fullWidth onPress={handler} text="Submit" />
+ * <Button fullWidth onPress={signIn} text="Sign in" />
  *
- * // Composed content — icon + label via subcomponents
- * <Button onPress={handler}>
- *   <Button.Icon name="heart" />
- *   <Button.Text>Like</Button.Text>
+ * // Composed content: icon + label via subcomponents
+ * <Button onPress={retry}>
+ *   <Button.Icon name="rotate-ccw" />
+ *   <Button.Text>Try again</Button.Text>
  * </Button>
  * ```
  */

@@ -4,7 +4,7 @@ import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./
 import { useTheme } from "../hooks/useTheme";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
-import { getWebHitInsets, WebHitTarget } from "../lib/webHitTarget";
+import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
 import { useScalePress } from "../hooks/useScalePress";
@@ -14,8 +14,6 @@ import * as TogglePrimitive from "@rn-primitives/toggle";
 import { Platform, StyleSheet, ViewStyle, ActivityIndicator, StyleProp, Animated } from "react-native";
 import type { IconProps } from "./Icon";
 import { palette } from "../constants/colors";
-
-const DEFAULT_HIT_SLOP = 8;
 
 // Size configurations
 const TOGGLE_SIZES = {
@@ -57,8 +55,11 @@ interface ToggleProps extends Omit<TogglePrimitive.RootProps, "style"> {
   /**
    * Size of the toggle button
    * - sm: 32px height
-   * - default: 40px height
-   * - lg: 48px height
+   * - default: 36px height
+   * - lg: 40px height
+   * The box grows taller with the label at large text sizes. Native targets
+   * reach `spacing.touchTarget` through vertical `hitSlop`; web through a
+   * transparent hit extender.
    * @default "default"
    */
   size?: ToggleSize;
@@ -103,7 +104,7 @@ interface ToggleProps extends Omit<TogglePrimitive.RootProps, "style"> {
  * // Basic
  * const [pressed, setPressed] = useState(false);
  * <Toggle pressed={pressed} onPressedChange={setPressed}>
- *   <SansSerifText>Toggle Me</SansSerifText>
+ *   <SansSerifText>Show archived</SansSerifText>
  * </Toggle>
  *
  * // With icon
@@ -180,6 +181,7 @@ function Toggle({
     disabled: !!isDisabled,
     scaleTo: interaction.controlPressedScale,
     haptic: false,
+    reducedMotionOpacity: true,
   });
   const reduceMotion = useReducedMotion();
 
@@ -210,8 +212,11 @@ function Toggle({
     );
   }
 
-  // Web pointer target: 44pt tall through a transparent child inside the drawn
-  // box (react-native-web ignores `hitSlop`); native keeps DEFAULT_HIT_SLOP.
+  // Touch target, vertical only (as Button), so toggles side by side never
+  // share one: native slop reaches `spacing.touchTarget`; web, where
+  // react-native-web ignores `hitSlop`, a transparent child inside the drawn
+  // box reaches 44pt.
+  const slop = verticalSlopFor(sizeConfig.height);
   const hitTarget = (
     <WebHitTarget
       insets={Platform.OS === "web" ? getWebHitInsets(undefined, sizeConfig.height) : null}
@@ -234,7 +239,9 @@ function Toggle({
           onBlur={hideFocusRing}
           style={{
             ...styles.root,
-            height: sizeConfig.height,
+            // `minHeight`, so a label scaled up by the system text size grows
+            // the box instead of clipping.
+            minHeight: sizeConfig.height,
             minWidth: sizeConfig.minWidth,
             paddingHorizontal: iconOnly ? sizeConfig.height / 2 - sizeConfig.iconSize / 2 : sizeConfig.paddingHorizontal,
             borderRadius: getBorderRadius(),
@@ -268,7 +275,7 @@ function Toggle({
             // Apply custom style override
             ...(flattenedStyle || {}),
           }}
-          hitSlop={DEFAULT_HIT_SLOP}
+          hitSlop={props.hitSlop ?? { top: slop, bottom: slop }}
           accessibilityRole="button"
           accessibilityState={{
             selected: props.pressed,

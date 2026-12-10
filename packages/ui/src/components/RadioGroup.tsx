@@ -11,8 +11,8 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
 import * as RadioGroupPrimitive from "@rn-primitives/radio-group";
+import { targetSlopFor } from "../lib/webHitTarget";
 
-const DEFAULT_HIT_SLOP = 8;
 
 /**
  * Size variants for RadioGroup items
@@ -156,6 +156,7 @@ function RadioGroupItem({
     disabled: !!disabled,
     scaleTo: 0.92,
     haptic: false,
+    reducedMotionOpacity: true,
   });
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible();
@@ -215,7 +216,9 @@ function RadioGroupItem({
           ...(hitOverflow > 0 && { margin: -hitOverflow }),
           ...(Platform.OS === "web" && { cursor: disabled ? "not-allowed" : ("pointer" as any) }),
         }}
-        hitSlop={DEFAULT_HIT_SLOP}
+        // Native: slop from the drawn circle reaches `spacing.touchTarget` on
+        // both axes, so an item with no label is a full target on its own.
+        hitSlop={props.hitSlop ?? targetSlopFor(sizeConfig.outer)}
       >
         <View
           style={{

@@ -123,11 +123,11 @@ function tintedColors(
  *
  * Usage:
  * ```tsx
- * <Badge>Default</Badge>
- * <Badge variant="secondary">Secondary</Badge>
- * <Badge variant="outline">Outline</Badge>
- * <Badge variant="destructive">Error</Badge>
- * <Badge variant="tinted" tone="success">Done</Badge>
+ * <Badge>New</Badge>
+ * <Badge variant="secondary">Draft</Badge>
+ * <Badge variant="outline">Beta</Badge>
+ * <Badge variant="destructive">Overdue</Badge>
+ * <Badge variant="tinted" tone="success">Paid</Badge>
  * ```
  */
 function Badge({ children, text, variant = "default", tone = "neutral", style: styleOverride, testID }: BadgeProps) {

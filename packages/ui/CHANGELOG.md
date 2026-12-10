@@ -3,6 +3,138 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.45.0]
+
+One prop is gone, `SectionHeader`'s `eyebrow`; nothing else needs an app
+change. Screens do look different in places, which is why this is a minor
+version. After upgrading from 0.44.0, look at:
+
+- **Android:** rows, tab and segment tracks, and every control that reads
+  `spacing.touchTarget` are 4 dp taller (48, not 44).
+- **Web:** the focus ring is dark in light mode and light in dark mode, where
+  it used to be a mid grey.
+- **Light mode:** popovers, menus, dialogs, tooltips, toasts and drawers have
+  no hairline border; the shadow is their edge.
+- **Dark mode:** text on a `destructive` fill that reads `destructiveForeground`
+  is near-black, not white.
+- **Largest text sizes:** headings above 18 pt grow less than body text
+  (they stop at 58 pt), so screens at accessibility sizes look different.
+- **Toasts** with a long title or message are taller, because the text is no
+  longer cut off.
+- **`ErrorBoundary` without a `FallbackComponent`** now draws a message and a
+  "Try again" button where it drew nothing.
+- **`DropdownMenuItem variant="destructive"`:** the text turns red; pass
+  `color="destructive"` to an `Icon` inside it.
+
+### Breaking
+
+- **`SectionHeader` has no `eyebrow` prop.** A small label above a section
+  title (a kicker) repeats or decorates the title, and it is the pattern the
+  template and every app copied from it. Delete the prop where you pass it. If
+  the label carried information, move it into the `title` or `description`, or
+  put it on the data it names: `StatCard`'s `label`, `ItemGroup`'s `title`, a
+  form `Label`. `EyebrowText` and the `eyebrow` treatment are unchanged; they
+  now serve only those data labels.
+
+### Added
+
+- **`ErrorBoundary` has a default fallback.** Without a `FallbackComponent` a
+  crash shows "Something went wrong", one line on what to do, and a "Try
+  again" button that calls `resetError`; the error text shows only in
+  `__DEV__`. If the kit pieces in that fallback throw too, a plain React
+  Native fallback with the same button takes over. `ErrorFallbackProps` is
+  exported for your own `FallbackComponent`.
+- **`useOverlayEdge` (`hooks`).** Returns `edge(shadow, borderColor?)`: the
+  edge style of a floating surface. A shadow and a transparent border in
+  light, the border in dark, both under more contrast. The border stays in
+  layout, so nothing shifts. Use it on a custom overlay in place of
+  `getShadowStyle` plus a `borderColor`.
+- **`targetSlopFor`, `verticalSlopFor`, `getWebHitInsets` and `WebHitTarget`
+  (`lib`).** The helpers the kit's own controls use to reach the touch target:
+  slop computed from a drawn size, and the transparent web hit extender
+  (react-native-web ignores `hitSlop`). For an app's own small `Pressable`;
+  `IconButton` already does this.
+- **`useScalePress({ reducedMotionOpacity: true })`.** Under Reduce Motion the
+  control dims to `interaction.pressedOpacity` while pressed instead of
+  scaling. Off by default, because a control that already dims on press would
+  dim twice.
+- **`EmptyState` takes a `testID`** for its root view.
+- **`StatusBar` takes a `barStyle`** for a screen whose top sits on a fixed
+  color, such as a photo or a brand block, where the theme's ink would not
+  read. Mount it while that surface is under the status bar; the theme's ink
+  returns when it unmounts.
+
+### Changed
+
+- **`spacing.touchTarget` is 48 on Android** and stays 44 on iOS and web. An
+  app that reads the token follows; a hard-coded 44 should switch to it.
+- **The standard `ring` token is `neutral900` in light and `neutral300` in
+  dark,** the values more contrast used. The soft halo (3px at 50%) now clears
+  3:1 as drawn on every surface tier (it measured 1.5:1 in light and 1.9:1 in
+  dark), and the focused web `TextInput` border is darker. An app that sets
+  its own `ring` keeps it.
+- **Dark `destructiveForeground` is `neutral900`:** 6.5:1 on `red400`, where
+  white was 2.8:1. More contrast no longer overrides `ring` or any dark token;
+  `contrastColorOverrides.dark` is empty.
+- **A floating surface draws one edge.** `Popover`, `DropdownMenu`, `Select`,
+  `Dialog`, `AlertDialog`, `Tooltip`, `Notification` and `Drawer` take their
+  edge from `useOverlayEdge`: no hairline under the shadow in light.
+- **Menu and select items highlight.** `DropdownMenu` items, sub-triggers,
+  checkbox and radio items and `SelectItem` show a `muted` fill under the
+  pointer and arrow-key focus on web and while pressed on native. A caller's
+  own `onFocus`, `onBlur`, `onPressIn` and `onPressOut` now reach the item; the
+  press-scale handlers used to replace them.
+- **`DropdownMenuItem variant="destructive"` colours its text** with
+  `destructive`. `Icon` does not read that context.
+- **`MediaTile`'s delete glyph is white** on its scrim (3.4:1 over a white
+  photo, where red was 1.4:1).
+
+### Fixed
+
+- **Small controls reach the touch target on native,** with no negative
+  margins and no change to their drawn size: `Select` trigger and items, menu
+  items, `Collapsible` and `Accordion` triggers, a standalone `Checkbox` or
+  radio, `Switch`, `ThemeSelector`, `InputOTP` cells, and `TextInput`'s clear
+  and reveal buttons. `Toggle` and `ToggleGroup` slop is vertical only, so
+  neighbours in a row no longer share a hit region. `MediaTile`'s select and
+  delete chips have full-size targets inside the tile that never overlap.
+- **Controls grow with large text instead of clipping it.** A fixed `height`
+  became `minHeight` on the `Select` trigger, `Toggle`, `ToggleGroup` items,
+  the `Tabs` trigger, `ThemeSelector` and `InputOTP` cells, and the drawn
+  `SegmentedControl` track grows with its labels. `Switch`'s inline
+  `labelOn` / `labelOff` are held at the default size, since the track cannot
+  grow and the state is announced.
+- **Display text grows like the platforms' own titles.** `StyledText` drawn
+  above 18 pt stops growing at 58 pt (iOS draws Large Title at 60 pt and Body
+  at 53 at the largest accessibility size), where it used to scale with body
+  text and a 34 pt heading reached 105 pt and broke mid-word. Body and small
+  text still follow the system size all the way. Native only; pass
+  `maxFontSizeMultiplier` to choose another limit (`0` removes it).
+- **`Avatar` initials stay inside the circle** at large text sizes (the
+  circle is a fixed size, so the initials are too), and the drawn
+  `SegmentedControl` stops growing its labels at the largest standard size,
+  as the native iOS control does, instead of cutting each to a letter. A
+  label still wider than its segment shrinks (to 75%) before it is cut to an
+  ellipsis.
+- **Messages are not cut off.** `Notification`'s title and message,
+  `UploadQueue`'s failure line and `AudioPlayer`'s unavailable message wrap at
+  any text size. `Notification`'s action and close button sit 16 pt apart, so
+  their targets no longer touch.
+- **A press shows under Reduce Motion.** `Toggle`, `ToggleGroup` items,
+  `Checkbox`, radio, `Switch`, `Tabs`, `Select`, `Accordion`, `Collapsible`
+  and `Popover` triggers and the sheet close button dim while pressed when the
+  scale does not run. The drawn segment, which had no pressed state, dims too.
+- **A `Select` trigger with no width shows its value.** `SelectValue` grew
+  from a zero basis (`flex: 1`), so in a content-sized trigger, such as a sort
+  menu in a toolbar row, the label collapsed and only the chevron showed. It
+  now keeps its own width and still fills a stretched trigger.
+- **An `Item` row wraps at accessibility text sizes.** Above a 1.35 font
+  scale a trailing value, badge or button that cannot sit beside the title
+  moves under it, where it used to squeeze the title to a letter per line.
+  Native only; rows at standard sizes are unchanged.
+- **A control disabled mid-press resets:** press-out always clears the press
+  look, so a toggle that starts loading no longer stays scaled or dimmed.
+
 ## [0.44.0]
 
 No app code has to change to upgrade from 0.43.0, but phone screens can look

@@ -21,7 +21,6 @@ export interface FaqItem {
 }
 
 export interface FaqScreenProps {
-  eyebrow?: string;
   title: string;
   description?: string;
   items: FaqItem[];
@@ -49,7 +48,6 @@ export interface FaqScreenProps {
  * @example
  * ```tsx
  * <FaqScreen
- *   eyebrow="FAQ"
  *   title="Frequently asked questions"
  *   items={[
  *     { question: "Is there a free plan?", answer: "Yes — the free plan covers up to 3 projects." },
@@ -61,7 +59,6 @@ export interface FaqScreenProps {
  * ```
  */
 export function FaqScreen({
-  eyebrow,
   title,
   description,
   items,
@@ -87,7 +84,7 @@ export function FaqScreen({
       scrollProps={{ showsVerticalScrollIndicator: false }}
       testID={testID}
     >
-        <SectionHeader eyebrow={eyebrow} title={title} description={description} style={styles.header} />
+        <SectionHeader title={title} description={description} style={styles.header} />
 
         {/* The list's top hairline lives on this wrapper: Accordion owns its
             own borders, so the frame is composed around it. */}

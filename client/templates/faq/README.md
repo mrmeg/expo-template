@@ -14,7 +14,6 @@ Accordion of questions & answers.
 import { FaqScreen } from "@/client/templates/faq/Screen";
 
 <FaqScreen
-  eyebrow="FAQ"
   title="Frequently asked questions"
   items={[
     { question: "Is there a free plan?", answer: "Yes — the free plan covers up to 3 projects." },
