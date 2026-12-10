@@ -1,6 +1,6 @@
 import React from "react";
 import { act, render } from "@testing-library/react-native";
-import { Keyboard, Platform, Pressable, ScrollView, View } from "react-native";
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { DismissKeyboard } from "../DismissKeyboard";
 import { clearKeyboardFocusedInput, setKeyboardFocusedInput } from "../keyboardFocusRegistry";
@@ -192,5 +192,23 @@ describe("DismissKeyboard ScrollView ownership", () => {
     expect(blur).not.toHaveBeenCalled();
     expect(rnBlur).not.toHaveBeenCalled();
     // UIKit's interactive keyboard animation itself needs device validation.
+  });
+});
+
+describe("DismissKeyboard content style", () => {
+  it("adds contentContainerStyle to the scroll content and keeps it centred", async () => {
+    const result = await render(
+      <DismissKeyboard avoidKeyboard={false} contentContainerStyle={{ paddingBottom: 34 }}>
+        <View testID="child" />
+      </DismissKeyboard>
+    );
+    // The real ScrollView puts the style on its content view; a mocked one
+    // forwards the prop. Either way one node carries the padding.
+    const styles = result.root!
+      .queryAll(() => true)
+      .map((node) => StyleSheet.flatten([node.props.contentContainerStyle, node.props.style]) as ViewStyle | undefined)
+      .filter((style) => style?.paddingBottom === 34);
+    expect(styles.length).toBeGreaterThan(0);
+    expect(styles[0]).toMatchObject({ flexGrow: 1, justifyContent: "center", paddingBottom: 34 });
   });
 });

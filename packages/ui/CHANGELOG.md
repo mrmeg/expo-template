@@ -63,6 +63,10 @@ version. After upgrading from 0.44.0, look at:
   color, such as a photo or a brand block, where the theme's ink would not
   read. Mount it while that surface is under the status bar; the theme's ink
   returns when it unmounts.
+- **`DismissKeyboard` takes a `contentContainerStyle`** for its scroll
+  content, added after the centring defaults. It is where a full-screen form
+  puts the bottom safe-area inset, so a form taller than the screen scrolls
+  under the home indicator instead of being cut off above it.
 
 ### Changed
 

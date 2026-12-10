@@ -156,7 +156,8 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 - The bottom inset belongs to whatever scrolls. When the screen has its own
   scroller (a `FlatList`, or a scroll view inside a keyboard-avoiding view),
   leave `"bottom"` off the frame and add `insets.bottom` to the scroller's
-  content padding, so rows pass under the home indicator. `"bottom"` on a
+  content padding, so rows pass under the home indicator. `DismissKeyboard`
+  takes that padding as `contentContainerStyle`. `"bottom"` on a
   non-scrolling `Screen`, or a `SafeAreaView` around the scroller, cuts the page
   off 34 pt above the screen edge. A footer pinned to the bottom (a composer,
   Back and Next) is the exception: it sits above the inset.
@@ -491,6 +492,8 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - Instead of: Screen-level keyboard handling
 
 It owns tap-away dismissal: a tap on dead space hides the keyboard on release, and a drag or a second finger cancels. A `ScrollView` of your own inside it needs `keyboardShouldPersistTaps="always"`, or React Native blurs a focused field on its own after a drag that does not scroll. Scrolling keeps the platform's dismissal, and a submit handler calls `dismissKeyboard()` itself.
+
+Its scroll view centres the content and scrolls when the content is taller than the screen. On a full-screen form, leave the bottom safe-area edge off the frame around it and pass the inset as `contentContainerStyle={{ paddingBottom: insets.bottom }}` (`useWindowInsets()`), so a tall form scrolls under the home indicator. A bottom edge on the frame cuts it off above the indicator.
 
 ---
 

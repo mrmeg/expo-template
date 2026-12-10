@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { View, StyleSheet, Platform, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Image } from "expo-image";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { SignInForm } from "./SignInForm";
 import { SignUpForm } from "./SignUpForm";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
@@ -22,7 +22,7 @@ import {
   type SocialAuthProviderName,
 } from "../provider";
 import { useAuthStore } from "../stores/authStore";
-import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useTreatment, useWindowInsets, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { useScreenChrome } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -672,17 +672,28 @@ function AuthScreenFrame({
   const { headerInset } = useScreenChrome();
   // On a tab (the Profile tab) the native tab bar overlays the bottom of the
   // screen, so the scroll area stops above it and the last row clears it.
+  // Anywhere else the scroll view runs to the bottom of the screen and pads its
+  // content by the home-indicator inset: a form taller than the screen then
+  // scrolls under the indicator, where a bottom edge on the frame would cut it
+  // off above it.
   const { isTabRoute } = useNativeHeaderScrollContext();
+  const insets = useWindowInsets();
+  const edges: Edge[] = [];
+  if (headerInset <= 0) edges.push("top");
+  if (isTabRoute) edges.push("bottom");
   // The app root does not avoid the keyboard, so DismissKeyboard wraps its own
   // keyboard-avoiding view here: its scroll view shrinks to the space above the
   // keyboard, which keeps the focused field in view.
   return (
     <SafeAreaView
       style={[styles.container, headerInset > 0 ? { paddingTop: headerInset } : null]}
-      edges={headerInset > 0 ? ["bottom"] : ["top", "bottom"]}
+      edges={edges}
     >
       <ScreenGlow />
-      <DismissKeyboard style={styles.content}>
+      <DismissKeyboard
+        style={styles.content}
+        contentContainerStyle={isTabRoute ? undefined : { paddingBottom: insets.bottom }}
+      >
         <View style={styles.logoContainer}>
           <View
             style={[
