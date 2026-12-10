@@ -153,6 +153,13 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   container, and `contentContainerStyle` padding adds to them. Read insets with
   `useWindowInsets()`: inside an iOS `Modal` or a native sheet
   `useSafeAreaInsets()` reads zeros.
+- The bottom inset belongs to whatever scrolls. When the screen has its own
+  scroller (a `FlatList`, or a scroll view inside a keyboard-avoiding view),
+  leave `"bottom"` off the frame and add `insets.bottom` to the scroller's
+  content padding, so rows pass under the home indicator. `"bottom"` on a
+  non-scrolling `Screen`, or a `SafeAreaView` around the scroller, cuts the page
+  off 34 pt above the screen edge. A footer pinned to the bottom (a composer,
+  Back and Next) is the exception: it sits above the inset.
 - One horizontal inset per screen, `spacing.screenPadding` (16), on the
   container or on its children. `Item` rows and `ItemGroup` titles and footers
   carry the 16 themselves, so a screen of `ItemGroup`s sets `padded={false}`,
@@ -954,6 +961,7 @@ For a long option list, `Select` takes less room.
 Every screen root is a `Screen`; the rules for `edges`, `scroll`, `padded` and the one 16 pt inset are under Screen layout in `LLM_USAGE.md`, and a complete screen is the example in [`Item.md`](Item.md#minimal-examples).
 
 - Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse. `scrollProps` and `scrollComponent` then apply on native only; listen on `window` for web scroll. Inside `WebDocumentScrollOff` (every kit overlay's content) it stays a `ScrollView`.
+- A screen with its own scroller (a `FlatList`, a scroll view inside a keyboard-avoiding view) leaves `"bottom"` out of `edges` and adds `useWindowInsets().bottom` to the scroller's `contentContainerStyle`. With `"bottom"` on the non-scrolling frame the list stops 34 pt above the screen edge and its rows are cut off there instead of passing under the home indicator.
 - Under a navigator with a transparent header (through `ScreenChromeContext`), `Screen` adds the header's height to its top padding when `"top"` is not in `edges`. Pass `headerInset="none"` when an inner `FlatList` applies that inset to its own content, so rows scroll under the header instead of starting below it.
 
 ---
