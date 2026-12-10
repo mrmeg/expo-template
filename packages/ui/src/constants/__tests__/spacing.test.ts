@@ -4,6 +4,9 @@
  * Locks in the radius scale (rebased to a 10px default) and its ordering.
  */
 
+import fs from "fs";
+import path from "path";
+import { transformSync } from "@babel/core";
 import {
   spacing,
   radiusNone,
@@ -57,30 +60,39 @@ describe("radius scale", () => {
 });
 
 describe("touch target", () => {
-  function touchTargetOn(os: "ios" | "android" | "web") {
-    let value = 0;
-    jest.isolateModules(() => {
-      // jest-expo's `Platform.select` answers for iOS whatever `OS` says, so
-      // stand in for the platform's own lookup while the module loads.
-      const { Platform } = require("react-native");
-      const realOS = Platform.OS;
-      const realSelect = Platform.select;
-      Platform.OS = os;
-      Platform.select = (specifics: Record<string, unknown>) =>
-        os in specifics ? specifics[os] : specifics.default;
-      try {
-        value = require("../spacing").spacing.touchTarget;
-      } finally {
-        Platform.OS = realOS;
-        Platform.select = realSelect;
-      }
+  const SOURCE = path.join(__dirname, "..", "spacing.ts");
+
+  /**
+   * `spacing.touchTarget` as a bundle for `platform` reads it: the file
+   * compiled by Expo's Babel preset the way Metro calls it, which replaces
+   * `process.env.EXPO_OS` with the platform. Jest compiles every file for iOS,
+   * so setting the variable inside a test changes nothing.
+   */
+  function touchTargetIn(platform: "ios" | "android" | "web") {
+    const result = transformSync(fs.readFileSync(SOURCE, "utf8"), {
+      filename: SOURCE,
+      babelrc: false,
+      configFile: false,
+      presets: [require.resolve("babel-preset-expo")],
+      caller: { name: "metro", bundler: "metro", platform } as never,
     });
-    return value;
+    const compiled = { exports: {} as { spacing: { touchTarget: number } } };
+    new Function("module", "exports", "require", result!.code!)(compiled, compiled.exports, require);
+    return compiled.exports.spacing.touchTarget;
   }
 
   it("is 44 pt on iOS and web and 48 dp on Android", () => {
-    expect(touchTargetOn("ios")).toBe(44);
-    expect(touchTargetOn("web")).toBe(44);
-    expect(touchTargetOn("android")).toBe(48);
+    expect(touchTargetIn("ios")).toBe(44);
+    expect(touchTargetIn("web")).toBe(44);
+    expect(touchTargetIn("android")).toBe(48);
+  });
+
+  it("loads without react-native, which plain Node cannot import", () => {
+    jest.isolateModules(() => {
+      jest.doMock("react-native", () => {
+        throw new Error("constants/spacing must not load react-native");
+      });
+      expect(require("../spacing").spacing.touchTarget).toBe(44);
+    });
   });
 });

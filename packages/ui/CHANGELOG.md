@@ -63,11 +63,18 @@ version. After upgrading from 0.44.0, look at:
   color, such as a photo or a brand block, where the theme's ink would not
   read. Mount it while that surface is under the status bar; the theme's ink
   returns when it unmounts.
+- **`DismissKeyboard` takes a `contentContainerStyle`** for its scroll
+  content, added after the centring defaults. It is where a full-screen form
+  puts the bottom safe-area inset, so a form taller than the screen scrolls
+  under the home indicator instead of being cut off above it.
 
 ### Changed
 
 - **`spacing.touchTarget` is 48 on Android** and stays 44 on iOS and web. An
-  app that reads the token follows; a hard-coded 44 should switch to it.
+  app that reads the token follows; a hard-coded 44 should switch to it. The
+  platform comes from `process.env.EXPO_OS`, which Expo's Babel preset sets
+  per bundle, so `constants/spacing` still loads in plain Node, where it
+  reads 44.
 - **The standard `ring` token is `neutral900` in light and `neutral300` in
   dark,** the values more contrast used. The soft halo (3px at 50%) now clears
   3:1 as drawn on every surface tier (it measured 1.5:1 in light and 1.9:1 in
@@ -91,6 +98,10 @@ version. After upgrading from 0.44.0, look at:
 
 ### Fixed
 
+- **An open `Drawer` closes on Android Back and, on web, on Escape.** Back
+  used to leave the screen with the drawer still open, and a keyboard user had
+  no key that closed it. Both call `onOpenChange(false)`. The docked `rail`
+  variant is not a modal and ignores them.
 - **Small controls reach the touch target on native,** with no negative
   margins and no change to their drawn size: `Select` trigger and items, menu
   items, `Collapsible` and `Accordion` triggers, a standalone `Checkbox` or

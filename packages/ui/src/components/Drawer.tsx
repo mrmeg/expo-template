@@ -1,5 +1,6 @@
-import React, { createContext, use, useEffectEvent, useLayoutEffect, useState, useReducer, useRef } from "react";
+import React, { createContext, use, useEffect, useEffectEvent, useLayoutEffect, useState, useReducer, useRef } from "react";
 import {
+  BackHandler,
   View,
   ViewProps,
   Pressable,
@@ -682,6 +683,32 @@ function DrawerOverlayContent({
       onOpenChange(false);
     }
   };
+
+  // The keys that dismiss a modal: Android's Back and, on web, Escape. Without
+  // them Back left the screen with the drawer still open, and a keyboard user
+  // had no way out. An Escape that a layer inside the drawer already handled
+  // (an open menu or select) is left alone.
+  const dismiss = useEffectEvent(() => onOpenChange(false));
+  useEffect(() => {
+    if (!open) return undefined;
+    if (Platform.OS === "android") {
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        dismiss();
+        return true;
+      });
+      return () => subscription.remove();
+    }
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        event.preventDefault();
+        dismiss();
+      };
+      document.addEventListener("keydown", onKeyDown);
+      return () => document.removeEventListener("keydown", onKeyDown);
+    }
+    return undefined;
+  }, [open]);
 
   // Don't render if not visible
   if (!isVisible && !open) {

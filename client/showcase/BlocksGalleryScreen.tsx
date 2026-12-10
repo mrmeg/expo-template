@@ -30,7 +30,7 @@ import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
-import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
+import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -87,7 +87,7 @@ export default function BlocksGalleryScreen() {
         edges={[]}
         padded={false}
         scroll
-        scrollComponent={NativeHeaderScrollView}
+        scrollComponent={KeyboardAwareScrollView}
         testID="blocks-gallery"
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}

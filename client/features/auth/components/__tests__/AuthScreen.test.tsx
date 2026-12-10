@@ -19,6 +19,8 @@ import "@/test/mockTheme";
 import fs from "fs";
 import path from "path";
 import React from "react";
+import { StyleSheet, type ViewStyle } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 const mockAuth = {
@@ -40,6 +42,7 @@ jest.mock("../../hooks/useAuth", () => ({
 }));
 
 import { AuthScreen } from "../AuthScreen";
+import { NativeHeaderScrollProvider } from "@/client/lib/navigation/nativeHeaderScroll";
 import { AuthError } from "../../provider";
 import { useAuthStore } from "../../stores/authStore";
 
@@ -111,6 +114,42 @@ describe("AuthScreen", () => {
     expect(screen.getByTestId("sign-in-email-code-button")).toBeTruthy();
     expect(screen.queryByTestId("sign-in-password-input")).toBeNull();
     expect(screen.queryByTestId("sign-up-passwordless-button")).toBeNull();
+  });
+
+  describe("bottom safe area", () => {
+    const INSETS = { top: 59, bottom: 34, left: 0, right: 0 };
+    const styles = () =>
+      screen.root!
+        .queryAll(() => true)
+        .map((node) => StyleSheet.flatten([node.props.contentContainerStyle, node.props.style]) as ViewStyle | undefined);
+    const paddedScrollContent = () =>
+      styles().filter((style) => style?.flexGrow === 1 && style?.paddingBottom === INSETS.bottom);
+    // The spacer that holds the scroll area above the native tab bar (49 pt on iOS).
+    const tabBarSpacers = () => styles().filter((style) => style?.height === 49);
+
+    it("pads the scroll content so a form taller than the screen scrolls under the home indicator", async () => {
+      await render(
+        <SafeAreaInsetsContext.Provider value={INSETS}>
+          <AuthScreen />
+        </SafeAreaInsetsContext.Provider>,
+      );
+
+      expect(paddedScrollContent()).toHaveLength(1);
+      expect(tabBarSpacers()).toHaveLength(0);
+    });
+
+    it("leaves the bottom to the frame on a tab, where the tab bar covers the bottom of the screen", async () => {
+      await render(
+        <SafeAreaInsetsContext.Provider value={INSETS}>
+          <NativeHeaderScrollProvider motion={null} isTabRoute>
+            <AuthScreen />
+          </NativeHeaderScrollProvider>
+        </SafeAreaInsetsContext.Provider>,
+      );
+
+      expect(paddedScrollContent()).toHaveLength(0);
+      expect(tabBarSpacers()).toHaveLength(1);
+    });
   });
 
   it("honors initialView", async () => {

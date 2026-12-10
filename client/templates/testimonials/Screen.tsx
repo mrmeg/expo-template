@@ -8,6 +8,7 @@ import { Card } from "@mrmeg/expo-ui/components/Card";
 import { Carousel } from "@mrmeg/expo-ui/components/Carousel";
 import { Avatar } from "@mrmeg/expo-ui/components/Avatar";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -68,17 +69,29 @@ export function TestimonialsScreen({
   const styles = themedStyles(theme);
 
   return (
-    <Screen edges={edges} padded={false} style={styleOverride} contentContainerStyle={styles.content} testID={testID}>
+    // The page scrolls: at an accessibility text size the title and intro
+    // alone can fill the screen, and a fixed frame left the quotes below them
+    // out of reach. The content still fills the screen when it is shorter.
+    <Screen
+      edges={edges}
+      scroll
+      scrollComponent={NativeHeaderScrollView}
+      padded={false}
+      style={styleOverride}
+      contentContainerStyle={styles.content}
+      scrollProps={{ showsVerticalScrollIndicator: false }}
+      testID={testID}
+    >
       <SectionHeader title={title} description={description} style={styles.header} />
 
       {/*
         itemWidth 0.8 + the default gap reproduce the hand-rolled snap row this
         template used to own; Carousel adds the dot indicators. contentPadding
         matches the header's 16pt gutter so the first card lines up with the
-        title instead of sitting on Carousel's wider default inset. `flex: 1` on
-        the carousel and the cards keeps the old full-height, uniform cards —
-        Carousel stretches each slide wrapper to the scroller height, so the
-        card only fills it if it opts in.
+        title instead of sitting on Carousel's wider default inset. `flexGrow`
+        on the carousel and `flex: 1` on the cards keep the full-height,
+        uniform cards when there is room: Carousel stretches each slide wrapper
+        to the scroller height, so the card only fills it if it opts in.
       */}
       <Carousel
         itemWidth={0.8}
@@ -114,16 +127,23 @@ const AVATAR_SIZE = 40;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Vertical rhythm; Screen adds the safe-area insets and the background. */
+    /**
+     * Vertical rhythm; Screen adds the safe-area insets and the background.
+     * `flexGrow` makes the content at least as tall as the screen, so the
+     * carousel below has room to grow into.
+     */
     content: {
+      flexGrow: 1,
       paddingVertical: spacing.xl,
     },
     header: {
       paddingHorizontal: spacing.screenPadding,
       marginBottom: spacing.lg,
     },
+    // Grows into spare room, and keeps its own height when the page is
+    // taller than the screen (`flex: 1` would collapse it there).
     carousel: {
-      flex: 1,
+      flexGrow: 1,
     },
     card: {
       flex: 1,

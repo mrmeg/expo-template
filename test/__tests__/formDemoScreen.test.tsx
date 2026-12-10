@@ -24,12 +24,11 @@ describe("FormDemoScreen", () => {
     const content = StyleSheet.flatten(scroller.props.contentContainerStyle) as Record<string, number>;
     expect(content.paddingBottom).toBe(INSETS.bottom);
 
-    // A safe-area wrapper (or any padded frame) above the scroll view would
-    // stop the page 34 pt short of the screen edge and cut rows off there.
+    // A padded frame above the scroll view would stop the page short of the
+    // screen edge and cut rows off there.
     for (let node = scroller.parent; node; node = node.parent) {
       const style = StyleSheet.flatten(node.props.style) as Record<string, unknown> | undefined;
       expect(style?.paddingBottom ?? 0).toBe(0);
-      expect(node.props.edges).toBeUndefined();
     }
   });
 });

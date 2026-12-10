@@ -32,6 +32,7 @@ import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import {
+  EXPLORE_BLOCK_SPOTLIGHT_HEIGHT,
   EXPLORE_BLOCK_SPOTLIGHT_ID,
   EXPLORE_RAIL_IDS,
   EXPLORE_TEMPLATE_PREVIEW_COUNT,
@@ -43,6 +44,7 @@ import {
   searchRegistries,
   type SearchHit,
 } from "@/client/showcase/filters";
+import { decorativePreviewProps } from "@/client/showcase/decorativePreview";
 import { LazyBlockStage, LazyPreview } from "@/client/showcase/lazyGallery";
 import { LookSwatchStrip } from "@/client/showcase/LookSwatches";
 import { DEMO_LOOKS, type DemoLook } from "@/client/showcase/looks";
@@ -167,7 +169,7 @@ export default function ExploreScreen() {
                   >
                     {/* The block owns its own screen-section padding; the
                         spotlight card supplies its own, so override it. */}
-                    <View style={styles.passThrough}>
+                    <View style={[styles.passThrough, styles.spotlightWell]} {...decorativePreviewProps()}>
                       <LazyBlockStage
                         id={spotlight.id}
                         style={styles.spotlightStage}
@@ -370,7 +372,7 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
         testID={`explore-rail-${entry.id}`}
         style={linkPressableStyle(styles.railCard, { width })}
       >
-        <View style={[styles.railPreview, styles.passThrough]}>
+        <View style={[styles.railPreview, styles.passThrough]} {...decorativePreviewProps()}>
           {/* The well has a fixed height, so the client-only preview costs no layout. */}
           <View
             style={[
@@ -603,6 +605,10 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
       overflow: "hidden",
       paddingBottom: spacing.sm + 2,
+    },
+    // Holds the block's height while it loads, so the page below stays put.
+    spotlightWell: {
+      minHeight: EXPLORE_BLOCK_SPOTLIGHT_HEIGHT,
     },
     // Overrides the block's own screen-section padding: inside a card it needs
     // card padding, and its `background` fill would fight the card surface.

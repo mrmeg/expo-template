@@ -238,22 +238,6 @@ export function CardGridScreen<T>({
   // never during an early-return render. renderCategoryTabs / renderSortRow are
   // memoized, so this callback identity is stable across unrelated renders.
   //
-  // The tabs and sort row pad the 16pt gutter themselves (the chip rail
-  // scrolls edge to edge), so inside the list they bleed out of the grid's
-  // padding instead of insetting a second time.
-  const ListHeader = useCallback(
-    () => (
-      <>
-        {header}
-        <View style={styles.headerBleed}>
-          {renderCategoryTabs()}
-          {renderSortRow()}
-        </View>
-      </>
-    ),
-    [header, renderCategoryTabs, renderSortRow, styles.headerBleed]
-  );
-
   const refreshControl = useMemo(
     () =>
       onRefresh ? (
@@ -307,6 +291,22 @@ export function CardGridScreen<T>({
   // Render
   // -------------------------------------------------------------------------
 
+  // The tabs and sort row pad the 16pt gutter themselves (the chip rail
+  // scrolls edge to edge), so inside the list they bleed out of the grid's
+  // padding instead of insetting a second time. An element, not a component: a
+  // component defined here would be a new type whenever the category or sort
+  // changed, and the list would remount the header and reset the chip rail's
+  // scroll.
+  const listHeader = (
+    <>
+      {header}
+      <View style={styles.headerBleed}>
+        {renderCategoryTabs()}
+        {renderSortRow()}
+      </View>
+    </>
+  );
+
   return (
     <Screen edges={listEdges} padded={false} headerInset="none" style={styleOverride} testID={testID}>
       <NativeHeaderFlatList
@@ -318,7 +318,7 @@ export function CardGridScreen<T>({
         numColumns={columns}
         columnWrapperStyle={columnWrapperStyle}
         renderItem={renderItem}
-        ListHeaderComponent={ListHeader}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
           data.length === 0 ? styles.emptyFlatList : [styles.gridContent, cardGapStyle],

@@ -29,6 +29,7 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
 import { Avatar, AvatarGroup } from "@mrmeg/expo-ui/components/Avatar";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { BottomSheet } from "@mrmeg/expo-ui/components/BottomSheet";
+import { Alert } from "@mrmeg/expo-ui/components/Alert";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@mrmeg/expo-ui/components/Card";
 import { Carousel } from "@mrmeg/expo-ui/components/Carousel";
@@ -630,7 +631,14 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
 
   // ── Feedback ────────────────────────────────────────────────────────────
   // Alert is an imperative API (`Alert.show`), so the preview is the trigger.
-  Alert: () => <Button preset="outline" size="sm" text="Show alert" />,
+  Alert: () => (
+    <Button
+      preset="outline"
+      size="sm"
+      text="Show alert"
+      onPress={() => Alert.show({ title: "Sample alert", message: "The platform draws this one." })}
+    />
+  ),
 
   Badge: () => (
     <Row gap={spacing.xs}>

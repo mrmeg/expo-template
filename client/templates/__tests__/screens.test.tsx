@@ -53,6 +53,20 @@ async function expectBottomInsetOnContent(element: React.ReactElement, testID: s
   expect(style.paddingTop ?? 0).toBeLessThan(ISLAND_INSETS.top);
 }
 
+/**
+ * Counts its mounts. Placed in a list screen's `header`, it remounts whenever
+ * the list rebuilds its header as a new component, which is what drops a
+ * search field's focus after one character and resets a chip rail's scroll.
+ */
+function MountProbe({ onMount }: { onMount: () => void }) {
+  React.useEffect(() => {
+    onMount();
+    // Once per mount is the point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- counts mounts, not renders
+  }, []);
+  return null;
+}
+
 async function expectTopInsetWhenHeaderless(element: React.ReactElement, testID: string) {
   await render(<SafeAreaInsetsContext.Provider value={ISLAND_INSETS}>{element}</SafeAreaInsetsContext.Provider>);
   expect(insetCarrier(testID).paddingTop).toBeGreaterThanOrEqual(ISLAND_INSETS.top);
@@ -183,6 +197,24 @@ describe("ListScreen", () => {
       />,
     );
     expect(screen.queryByText("Nothing yet")).toBeNull();
+  });
+
+  it("keeps its header mounted while the search field is typed in, so the field keeps focus", async () => {
+    const onMount = jest.fn();
+    await render(
+      <ListScreen
+        data={[{ id: "1", title: "One" }]}
+        keyExtractor={(item) => item.id}
+        renderItem={(item) => <Text>{item.title}</Text>}
+        searchable
+        searchPlaceholder="Search people"
+        header={<MountProbe onMount={onMount} />}
+      />,
+    );
+
+    await fireEvent.changeText(screen.getByPlaceholderText("Search people"), "o");
+    await fireEvent.changeText(screen.getByPlaceholderText("Search people"), "on");
+    expect(onMount).toHaveBeenCalledTimes(1);
   });
 
   it("pads the list content, not the list, for the home indicator", async () => {
@@ -448,6 +480,27 @@ describe("CardGridScreen", () => {
     await expectTopInsetWhenHeaderless(<CardGridScreen edges={["top", "bottom"]} data={["a"]} renderCard={row} keyExtractor={(x) => x} />, "card-grid-screen");
   });
 
+  it("keeps its header mounted when the category changes, so the chip rail keeps its place", async () => {
+    const onMount = jest.fn();
+    const grid = (selectedCategory: string) => (
+      <CardGridScreen
+        data={["a"]}
+        renderCard={row}
+        keyExtractor={(x) => x}
+        categories={[
+          { key: "all", label: "All" },
+          { key: "home", label: "Home" },
+        ]}
+        selectedCategory={selectedCategory}
+        onCategoryChange={jest.fn()}
+        header={<MountProbe onMount={onMount} />}
+      />
+    );
+    const view = await render(grid("all"));
+    await view.rerender(grid("home"));
+    expect(onMount).toHaveBeenCalledTimes(1);
+  });
+
   describe("controls", () => {
     it("renders categories as radio chips and pressable cards as buttons", async () => {
       const onCategoryChange = jest.fn();
@@ -477,6 +530,45 @@ describe("CardGridScreen", () => {
 
 describe("SearchResultsScreen", () => {
   const row = (label: string) => <Text>{label}</Text>;
+
+  it("keeps its header mounted while the search field is typed in, so the field keeps focus", async () => {
+    const onMount = jest.fn();
+    await render(
+      <SearchResultsScreen
+        data={["a"]}
+        renderItem={row}
+        keyExtractor={(x) => x}
+        searchPlaceholder="Search articles"
+        header={<MountProbe onMount={onMount} />}
+      />,
+    );
+
+    await fireEvent.changeText(screen.getByPlaceholderText("Search articles"), "k");
+    await fireEvent.changeText(screen.getByPlaceholderText("Search articles"), "ke");
+    expect(onMount).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts one result in the singular", async () => {
+    const { rerender } = await render(
+      <SearchResultsScreen data={["a"]} renderItem={row} keyExtractor={(x) => x} />,
+    );
+    expect(screen.getByText("1 result")).toBeTruthy();
+
+    await rerender(<SearchResultsScreen data={["a", "b"]} renderItem={row} keyExtractor={(x) => x} />);
+    expect(screen.getByText("2 results")).toBeTruthy();
+
+    await rerender(
+      <SearchResultsScreen
+        data={["a"]}
+        renderItem={row}
+        keyExtractor={(x) => x}
+        resultLabel="matches"
+        resultLabelSingular="match"
+      />,
+    );
+    expect(screen.getByText("1 match")).toBeTruthy();
+  });
+
   it("puts the bottom inset on its content and leaves the top to the header by default", async () => {
     await expectBottomInsetOnContent(<SearchResultsScreen data={["a"]} renderItem={row} keyExtractor={(x) => x} />, "search-list");
   });
