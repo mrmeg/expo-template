@@ -54,8 +54,12 @@ describe("keyboard ownership", () => {
   });
 
   it("keeps the auth screen's DismissKeyboard", () => {
-    expect(read("client/features/auth/components/AuthScreen.tsx")).toMatch(
-      /<DismissKeyboard\s+style=\{styles\.content\}>/,
-    );
+    // Its own avoiding view and scroll view, neither turned off. Other props
+    // (the bottom inset as content padding) are fine.
+    const [tag] = read("client/features/auth/components/AuthScreen.tsx").match(
+      /<DismissKeyboard\s+style=\{styles\.content\}[^>]*>/,
+    ) ?? [""];
+    expect(tag).not.toBe("");
+    expect(tag).not.toMatch(/avoidKeyboard|scrollable/);
   });
 });
