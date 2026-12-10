@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useReducer } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
-import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
+import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
 import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
@@ -202,7 +202,7 @@ export default function SurfaceLabScreen() {
   const toastShadow = surfaceShadow("elevated");
 
   return (
-    <Screen edges={["bottom"]} scroll scrollComponent={NativeHeaderScrollView} padded={false} backdrop={null} contentContainerStyle={styles.content}>
+    <Screen edges={["bottom"]} scroll scrollComponent={KeyboardAwareScrollView} padded={false} backdrop={null} contentContainerStyle={styles.content}>
       <View style={[styles.gutter, styles.stack]}>
         <SectionHeader
           title="Depth you can tune"

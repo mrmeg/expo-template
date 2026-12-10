@@ -11,7 +11,11 @@
  *     directly or as `Screen`'s `scrollComponent`) or the UI package's
  *     `DismissKeyboard`, which brings its own avoiding view;
  *   - the auth screen, which the profile tab shows while signed out, keeps its
- *     `DismissKeyboard` for the same reason.
+ *     `DismissKeyboard` for the same reason;
+ *   - the gallery screens that draw live input previews (a component's page,
+ *     Blocks, a look's page, the surface lab) scroll with
+ *     `KeyboardAwareScrollView`. Their inputs come from the preview registry,
+ *     so no `<TextInput` in the screen's own source says so.
  *
  * Dropping any of these is a silent regression: the field still focuses, it
  * just sits under the keyboard.
@@ -46,6 +50,23 @@ describe("keyboard ownership", () => {
     expect(withInputs).toContain("index.tsx");
     for (const name of withInputs) {
       const source = readFileSync(join(tabsDir, name), "utf8");
+      expect({ name, ownsKeyboard: KEYBOARD_OWNER.test(source) }).toEqual({
+        name,
+        ownsKeyboard: true,
+      });
+    }
+  });
+
+  it("scrolls the gallery screens that draw input previews with the keyboard-aware scroll view", () => {
+    // Found on a Pixel 6a: a focused field near the bottom of a component's
+    // page stayed behind the keyboard, because nothing moved the content.
+    for (const name of [
+      "ComponentDetailScreen.tsx",
+      "BlocksGalleryScreen.tsx",
+      "ThemedShowcaseScreen.tsx",
+      "SurfaceLabScreen.tsx",
+    ]) {
+      const source = read(`client/showcase/${name}`);
       expect({ name, ownsKeyboard: KEYBOARD_OWNER.test(source) }).toEqual({
         name,
         ownsKeyboard: true,
