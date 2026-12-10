@@ -1,5 +1,5 @@
 import React from "react";
-import { useRouter, type Href } from "expo-router";
+import { useIsFocused, useRouter, type Href } from "expo-router";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { DetailHeroScreen } from "./Screen";
@@ -14,6 +14,9 @@ const BLOCK_COUNT = BLOCKS.length;
 export default function DetailHeroDemo() {
   const router = useRouter();
   const { theme } = useTheme();
+  // "Browse templates" pushes a screen over this one: the hero lets go of the
+  // status bar ink while it is covered.
+  const focused = useIsFocused();
 
   return (
     <DetailHeroScreen
@@ -21,6 +24,7 @@ export default function DetailHeroDemo() {
       subtitle="Whole screens you copy into an app"
       heroIcon="panels-top-left"
       onBack={() => router.back()}
+      focused={focused}
       stats={[
         { value: String(TEMPLATE_COUNT), label: TEMPLATE_COUNT === 1 ? "Template" : "Templates" },
         { value: String(BLOCK_COUNT), label: BLOCK_COUNT === 1 ? "Block" : "Blocks" },

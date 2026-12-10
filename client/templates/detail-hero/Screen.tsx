@@ -62,6 +62,14 @@ export interface DetailHeroScreenProps {
   /** A second action, only when the screen has two real choices. */
   secondaryAction?: DetailHeroAction;
   onBack?: () => void;
+  /**
+   * Whether this screen is the one on top. The hero sets the status bar ink
+   * that reads on its fill, and a screen pushed over this one would inherit
+   * that ink: pass the navigator's focus state (`useIsFocused()` from
+   * expo-router) and the ink is released while the hero is covered.
+   * @default true
+   */
+  focused?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -89,6 +97,7 @@ export function DetailHeroScreen({
   primaryAction,
   secondaryAction,
   onBack,
+  focused = true,
   style: styleOverride,
 }: DetailHeroScreenProps) {
   // Headerless and full-bleed: the hero runs under the status bar, so this
@@ -165,8 +174,9 @@ export function DetailHeroScreen({
   return (
     <View style={[styles.container, styleOverride]}>
       {/* Unmounting hands the status bar back to the app: once the hero has
-          scrolled away, and when the screen closes. */}
-      {!pastHero && <StatusBar barStyle={heroBarStyle} />}
+          scrolled away, when another screen covers this one (`focused`), and
+          when the screen closes. */}
+      {focused && !pastHero && <StatusBar barStyle={heroBarStyle} />}
       {/* Hero */}
       <Animated.View
         style={[
