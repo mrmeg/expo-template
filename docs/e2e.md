@@ -87,7 +87,9 @@ Read before adding a flow.
   `onboarding-gate`, `onboarding-flow`, `onboarding-title`,
   `onboarding-next-button`, `onboarding-skip-button` and friends; showcase
   `explore-components-link`, `explore-template-<id>`, `components-gallery`,
-  `component-card-<id>`, `component-detail`.
+  `components-search`, `component-card-<id>`, `component-detail`,
+  `component-detail-playground-stage`, `component-detail-playground-<prop>`,
+  `component-detail-pager-next`, `block-open-<id>`, `block-detail`.
 
 - **Tab bar items match by visible label.** `(tabs)/_layout.tsx` uses `NativeTabs`
   (`expo-router/native-tabs`), so the bar is a real `UITabBar` /

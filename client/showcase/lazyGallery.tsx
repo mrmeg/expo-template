@@ -80,6 +80,7 @@ export type GalleryScreenName =
   | "ComponentsGalleryScreen"
   | "ComponentDetailScreen"
   | "BlocksGalleryScreen"
+  | "BlockDetailScreen"
   | "ThemedShowcaseScreen"
   | "LooksScreen"
   | "LookDetailScreen"
@@ -100,6 +101,7 @@ const SCREENS: Record<GalleryScreenName, React.LazyExoticComponent<GalleryScreen
   ComponentsGalleryScreen: lazyScreen("ComponentsGalleryScreen"),
   ComponentDetailScreen: lazyScreen("ComponentDetailScreen"),
   BlocksGalleryScreen: lazyScreen("BlocksGalleryScreen"),
+  BlockDetailScreen: lazyScreen("BlockDetailScreen"),
   ThemedShowcaseScreen: lazyScreen("ThemedShowcaseScreen"),
   LooksScreen: lazyScreen("LooksScreen"),
   LookDetailScreen: lazyScreen("LookDetailScreen"),

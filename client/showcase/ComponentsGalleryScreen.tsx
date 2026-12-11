@@ -1,66 +1,69 @@
 /**
- * Components gallery — scale 01 of the three-scale showcase.
+ * Components gallery: every component in the kit, live, findable and one tap
+ * from its own page.
  *
- * Layout follows mockups/02-components.html on wide viewports (category
- * sections, three-up cards) and mockups/05-mobile.html frame 2 on a phone
- * (category chips, two-up cards). Both are the same tree: the chip row filters,
- * and the card grid's column count comes from `useDimensions()`.
+ * The page is a filter field, a category chip row and a grid. Each card is a
+ * live instance of the real component (`client/showcase/previews.tsx`) over
+ * its name and what it is for, so a card answers "what is this" without
+ * opening it. A gallery of screenshots would go stale; a live one shows a
+ * regression the moment it lands. Counts and purposes come from the registry
+ * and the kit docs, so they cannot drift from what ships.
  *
- * Every card renders a live instance of the real component from
- * `client/showcase/previews.tsx` — a gallery of screenshots would go stale, and
- * a live one shows a regression the moment it lands. Counts come from the
- * registry so they can't drift from what's shipped.
+ * The grid is rows of equal cells (`packGalleryRows`): two across on a phone,
+ * three on a desktop. Cards in a row are the same height and the preview well
+ * takes up the difference, so names line up along the bottom of each row. A
+ * component that is a full-width row or field by nature takes a whole row on a
+ * phone, and the cards around it are packed so no row is left half empty.
  *
- * Those 36 live instances are most of `@mrmeg/expo-ui`, so on a client-side
+ * Those live instances are most of `@mrmeg/expo-ui`, so on a client-side
  * navigation they are mounted in per-frame batches
  * (`useProgressivePreviewCount`) with a `Skeleton` standing in until a card's
  * turn comes; mounting them all at once blanked the content pane for seconds.
- * A direct URL load still renders every preview in one pass: the route-identity
- * gate defers only on a client-side navigation, so nothing streams into a tree
- * that has to match the prerendered HTML shell.
+ * A direct URL load still renders every preview in one pass.
  */
 
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
 import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
-import { EyebrowText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
-import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
+import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { decorativePreviewProps } from "@/client/showcase/decorativePreview";
+import { COMPONENT_PURPOSE } from "@/client/showcase/docs.generated";
 import { GalleryChips, buildCategoryChips } from "@/client/showcase/GalleryChips";
 import {
   ALL_CATEGORIES,
   COMPONENT_CATEGORIES,
   COMPONENT_CATEGORY_DESCRIPTIONS,
   COMPONENT_CATEGORY_LABELS,
-  COMPONENT_CATEGORY_SHORT_LABELS,
   componentDetailRoute,
   countByCategory,
   filterComponents,
   groupComponentsByCategory,
+  packGalleryRows,
   type CategoryFilter,
+  type GalleryRow,
 } from "@/client/showcase/filters";
-import { renderPreview } from "@/client/showcase/previews";
+import { GALLERY_COLUMN_MAX_WIDTH, LARGE_TEXT_SCALE } from "@/client/showcase/layout";
+import { renderCardPreview } from "@/client/showcase/previews";
 import { COMPONENTS, type ComponentCategory, type ComponentEntry } from "@/client/showcase/registry";
 import {
   COMPONENT_PREVIEW_SCHEDULE,
   useProgressivePreviewCount,
 } from "@/client/showcase/useProgressivePreviewCount";
-
-/** Total cards across a run of category sections. */
-function countCards(sections: { entries: unknown[] }[]): number {
-  return sections.reduce((total, section) => total + section.entries.length, 0);
-}
 
 /** Narrows an arbitrary `?category=` value to a chip the gallery can select. */
 function parseCategoryParam(value: unknown): CategoryFilter<ComponentCategory> | null {
@@ -71,10 +74,55 @@ function parseCategoryParam(value: unknown): CategoryFilter<ComponentCategory> |
     : null;
 }
 
+/**
+ * Components whose name, category or purpose contains the query. The purpose
+ * is searched too, so "toast", "modal" or "avatar" find the component a reader
+ * does not know the name of.
+ */
+export function matchComponents(entries: ComponentEntry[], query: string): ComponentEntry[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return entries;
+  return entries.filter((entry) => {
+    const purpose = COMPONENT_PURPOSE[entry.id];
+    return [entry.id, COMPONENT_CATEGORY_LABELS[entry.category], purpose?.useFor, purpose?.insteadOf].some(
+      (field) => field?.toLowerCase().includes(needle),
+    );
+  });
+}
+
+/** Below this window width a card is too narrow for a field or a player. */
+const PHONE_MAX_WIDTH = 600;
+/** From this window width the grid is three across. */
+const THREE_COLUMN_MIN_WIDTH = 1200;
+
+/**
+ * Components that are a full-width row or field by nature. In half a phone's
+ * width their preview is cut or wraps letter by letter, so on a phone their
+ * card takes the whole row.
+ */
+const FULL_ROW_ON_PHONE = new Set([
+  "AudioPlayer",
+  "Image",
+  "InputOTP",
+  "Item",
+  "Label",
+  "SegmentedControl",
+  "Tabs",
+  "TextInput",
+  "ThemeSelector",
+  "UploadQueue",
+]);
+
+interface GallerySection {
+  category: ComponentCategory;
+  rows: GalleryRow<ComponentEntry>[];
+  count: number;
+}
+
 export default function ComponentsGalleryScreen() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
-  const { isSmallScreen } = useDimensions();
+  const { width } = useDimensions();
   const router = useRouter();
 
   // The selected chip is mirrored to the `category` search param so the
@@ -88,6 +136,7 @@ export default function ComponentsGalleryScreen() {
   const [category, setCategory] = useState<CategoryFilter<ComponentCategory>>(
     paramCategory ?? ALL_CATEGORIES,
   );
+  const [query, setQuery] = useState("");
 
   // Follow later drawer navigations (param changes) with the render-time
   // previous-value pattern rather than an effect — no post-commit re-render
@@ -120,31 +169,36 @@ export default function ComponentsGalleryScreen() {
     [counts],
   );
 
-  // One section per category under "All" (the desktop mockup's category rail
-  // is a set of headings on a phone), a single unlabelled section otherwise.
-  const sections = useMemo(() => {
-    if (category === ALL_CATEGORIES) return groupComponentsByCategory(COMPONENTS);
-    return [{ category, entries: filterComponents(category) }];
-  }, [category]);
+  const phone = width < PHONE_MAX_WIDTH;
+  // At the largest text sizes half a phone's width cannot hold a component's
+  // name on one line, so the cards go one to a row. (Always 1 on web.)
+  const largeText = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
+  const columns = width >= THREE_COLUMN_MIN_WIDTH ? 3 : phone && largeText ? 1 : 2;
+
+  // One section per category, whether the chip is "All" or a single category,
+  // so a filtered page keeps its heading and description.
+  const sections = useMemo<GallerySection[]>(() => {
+    const matched = matchComponents(filterComponents(category), query);
+    return groupComponentsByCategory(matched).map((group) => ({
+      category: group.category,
+      count: group.entries.length,
+      rows: packGalleryRows(group.entries, columns, (entry) => phone && FULL_ROW_ON_PHONE.has(entry.id)),
+    }));
+  }, [category, query, columns, phone]);
 
   // The mount budget is a per-SCREEN allowance, so the cards need one running
   // index across the category sections — a per-section index would let every
-  // section mount its own first N and put all 36 previews back on the first
+  // section mount its own first N and put all the previews back on the first
   // frame. `cardOffsets[i]` is how many cards precede section `i`; written as a
   // prefix sum rather than a `let` accumulator because the React Compiler
   // (correctly) rejects reassigning a captured variable during render.
   const cardOffsets = useMemo(
-    () => sections.map((_, index) => countCards(sections.slice(0, index))),
+    () => sections.map((_, index) => sections.slice(0, index).reduce((total, section) => total + section.count, 0)),
     [sections],
   );
-  const cardTotal = useMemo(() => countCards(sections), [sections]);
+  const cardTotal = useMemo(() => sections.reduce((total, section) => total + section.count, 0), [sections]);
 
   const livePreviews = useProgressivePreviewCount(cardTotal, COMPONENT_PREVIEW_SCHEDULE);
-
-  // Two-up on a phone (mockup 05 frame 2), three-up above that (mockup 02).
-  // `flexBasis` is a hair under 100/columns so the grid gutter fits without
-  // wrapping a row early; `flexGrow` takes the slack back.
-  const basis = isSmallScreen ? "47%" : "30%";
 
   return (
     <>
@@ -159,61 +213,101 @@ export default function ComponentsGalleryScreen() {
         edges={[]}
         padded={false}
         scroll
-        scrollComponent={NativeHeaderScrollView}
+        scrollComponent={KeyboardAwareScrollView}
         testID="components-gallery"
         contentContainerStyle={styles.scrollContent}
-        scrollProps={{ showsVerticalScrollIndicator: false }}
+        scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
       >
-        <View>
-          <SansSerifText size="base" style={styles.intro}>
-            Every primitive in the library, rendered live in the current theme.
-            Tap a card for variants and a copyable snippet.
-          </SansSerifText>
-
-          <SansSerifText size="sm" style={styles.count}>
-            {COMPONENTS.length} components
-          </SansSerifText>
-        </View>
-
-        <View>
-          <GalleryChips
-            chips={chips}
-            selected={category}
-            onSelect={selectCategory}
-            label="Filter components by category"
-            testID="components-chips"
-          />
-        </View>
-
-        {sections.map((section, index) => (
-          <View
-            key={section.category}
-            style={styles.section}
-          >
-            <View style={styles.sectionHead}>
-              <SansSerifBoldText size="body" style={styles.sectionTitle}>
-                {COMPONENT_CATEGORY_LABELS[section.category]}
-              </SansSerifBoldText>
-              <SansSerifText size="xs" style={styles.sectionCount}>
-                {section.entries.length}
-              </SansSerifText>
-            </View>
-            <SansSerifText size="sm" style={styles.sectionDesc}>
-              {COMPONENT_CATEGORY_DESCRIPTIONS[section.category]}
-            </SansSerifText>
-            <View style={styles.grid}>
-              {section.entries.map((entry, cardIndex) => (
-                <ComponentCard
-                  key={entry.id}
-                  entry={entry}
-                  basis={isSmallScreen && FULL_ROW_ON_PHONE.has(entry.id) ? "100%" : basis}
-                  styles={styles}
-                  live={cardOffsets[index] + cardIndex < livePreviews}
+        <View style={styles.column}>
+          <TextInput
+            testID="components-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Filter components"
+            variant="outline"
+            size="md"
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            accessibilityLabel="Filter components by name or purpose"
+            leftElement={<Icon name="search" size={18} color={theme.colors.mutedForeground} decorative />}
+            rightElement={
+              query ? (
+                <IconButton
+                  icon="x"
+                  size="sm"
+                  accessibilityLabel="Clear filter"
+                  testID="components-search-clear"
+                  onPress={() => setQuery("")}
                 />
-              ))}
-            </View>
+              ) : undefined
+            }
+          />
+
+          <View style={styles.chips}>
+            <GalleryChips
+              chips={chips}
+              selected={category}
+              onSelect={selectCategory}
+              label="Filter components by category"
+              testID="components-chips"
+            />
           </View>
-        ))}
+
+          {sections.length === 0 ? (
+            <View style={styles.empty} testID="components-empty">
+              <EmptyState
+                icon="search"
+                title="No components match"
+                description={
+                  category === ALL_CATEGORIES
+                    ? `Nothing matches "${query.trim()}".`
+                    : `Nothing in ${COMPONENT_CATEGORY_LABELS[category]} matches "${query.trim()}".`
+                }
+              />
+            </View>
+          ) : (
+            sections.map((section, sectionIndex) => (
+              <View key={section.category} style={styles.section}>
+                <View style={styles.sectionHead}>
+                  <SansSerifBoldText size="lg" style={styles.sectionTitle}>
+                    {COMPONENT_CATEGORY_LABELS[section.category]}
+                  </SansSerifBoldText>
+                  <SansSerifText size="sm" style={styles.sectionCount}>
+                    {section.count}
+                  </SansSerifText>
+                </View>
+                <SansSerifText size="sm" style={styles.sectionDesc}>
+                  {COMPONENT_CATEGORY_DESCRIPTIONS[section.category]}
+                </SansSerifText>
+                <View style={styles.grid}>
+                  {section.rows.map((row, rowIndex) => {
+                    const before = section.rows
+                      .slice(0, rowIndex)
+                      .reduce((total, earlier) => total + earlier.entries.length, 0);
+                    return (
+                      <View key={row.entries[0].id} style={styles.row}>
+                        {row.entries.map((entry, cellIndex) => (
+                          <ComponentCard
+                            key={entry.id}
+                            entry={entry}
+                            styles={styles}
+                            live={cardOffsets[sectionIndex] + before + cellIndex < livePreviews}
+                          />
+                        ))}
+                        {/* A short last row keeps its cells at column width. */}
+                        {!row.wide &&
+                          Array.from({ length: columns - row.entries.length }, (_, index) => (
+                            <View key={`spacer-${index}`} style={[styles.cell, styles.spacer]} />
+                          ))}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ))
+          )}
+        </View>
       </Screen>
     </>
   );
@@ -222,24 +316,6 @@ export default function ComponentsGalleryScreen() {
 // ---------------------------------------------------------------------------
 // Card
 // ---------------------------------------------------------------------------
-
-/**
- * Components that are a full-width row or field by nature. In half a phone's
- * width their preview is cut or wraps letter by letter, so on a phone their
- * card takes the whole row.
- */
-const FULL_ROW_ON_PHONE = new Set([
-  "AudioPlayer",
-  "Image",
-  "InputOTP",
-  "Item",
-  "Label",
-  "SegmentedControl",
-  "Tabs",
-  "TextInput",
-  "ThemeSelector",
-  "UploadQueue",
-]);
 
 type GalleryStyles = ReturnType<typeof createStyles>;
 
@@ -250,19 +326,16 @@ type GalleryStyles = ReturnType<typeof createStyles>;
  * screen rather than half-operate the preview. The detail screen is where the
  * instances are live.
  *
- * Card chrome — link, name, category — renders whether or not the preview does,
+ * Card chrome — link, name, purpose — renders whether or not the preview does,
  * so a deferred card is a complete, tappable card with a placeholder in the
  * preview well rather than a hole in the grid.
  */
 function ComponentCard({
   entry,
-  basis,
   styles,
   live,
 }: {
   entry: ComponentEntry;
-  /** Flex basis per card, derived from the viewport's column count. */
-  basis: `${number}%`;
   styles: GalleryStyles;
   /** Whether this card's turn in the mount schedule has come up yet. */
   live: boolean;
@@ -272,16 +345,17 @@ function ComponentCard({
   // already-live preview costs nothing on later frames. Without this, frame N
   // re-renders every preview mounted in frames 1..N-1 — the per-frame budget
   // this whole path exists to bound.
-  const preview = useMemo(() => (live ? renderPreview(entry.id) : null), [live, entry.id]);
+  const preview = useMemo(() => (live ? renderCardPreview(entry.id) : null), [live, entry.id]);
+  const purpose = COMPONENT_PURPOSE[entry.id]?.useFor;
 
   return (
     <Link href={componentDetailRoute(entry.id) as never} asChild>
       <Pressable
         onPressIn={blurActiveElementOnWeb}
         accessibilityRole="link"
-        accessibilityLabel={`${entry.id}, ${COMPONENT_CATEGORY_LABELS[entry.category]}`}
+        accessibilityLabel={purpose ? `${entry.id}. ${purpose}` : entry.id}
         testID={`component-card-${entry.id}`}
-        style={linkPressableStyle(styles.card, { flexBasis: basis })}
+        style={linkPressableStyle(styles.cell, styles.card)}
       >
         <View style={styles.cardPreview} {...decorativePreviewProps()}>
           {live ? (
@@ -302,9 +376,11 @@ function ComponentCard({
           <SansSerifText size="base" fontWeight="medium" style={styles.cardName}>
             {entry.id}
           </SansSerifText>
-          <EyebrowText style={styles.cardCategory}>
-            {COMPONENT_CATEGORY_SHORT_LABELS[entry.category]}
-          </EyebrowText>
+          {purpose ? (
+            <SansSerifText size="sm" style={styles.cardPurpose} numberOfLines={2}>
+              {purpose}
+            </SansSerifText>
+          ) : null}
         </View>
       </Pressable>
     </Link>
@@ -322,13 +398,15 @@ const createStyles = (theme: Theme) =>
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },
-
-    intro: {
-      color: theme.colors.mutedForeground,
+    column: {
+      width: "100%",
+      maxWidth: GALLERY_COLUMN_MAX_WIDTH,
     },
-    count: {
-      marginTop: spacing.md,
-      color: theme.colors.mutedForeground,
+    chips: {
+      marginTop: spacing.sm,
+    },
+    empty: {
+      marginTop: spacing.xl,
     },
 
     section: {
@@ -348,40 +426,50 @@ const createStyles = (theme: Theme) =>
     sectionDesc: {
       color: theme.colors.mutedForeground,
       marginTop: spacing.xxs,
-      marginBottom: spacing.sm + 2,
+      marginBottom: spacing.smd,
     },
 
-    // Mockup 02 `.grid`: 3 columns (2 on a phone), gutter snapped to the
-    // spacing scale. `flexBasis` is set per card from the column count; the
-    // negative-free gap keeps the row wrapping without a spacer element.
+    // Rows of equal cells. A row's cards stretch to its tallest, and each
+    // card's preview well takes the slack (`flexGrow`), so the names sit on
+    // one line along the bottom of the row.
     grid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: spacing.md,
+      gap: spacing.smd,
     },
-    // Mockup 02 `.card`
+    row: {
+      flexDirection: "row",
+      alignItems: "stretch",
+      gap: spacing.smd,
+    },
+    cell: {
+      flex: 1,
+      minWidth: 0,
+    },
+    // An empty cell carries the card's border width too: a flex item's border
+    // is added on top of its share of the row, so a borderless spacer would
+    // come out 2 px narrower than the cards and push them off the columns.
+    spacer: {
+      borderWidth: 1,
+      borderColor: "transparent",
+    },
     card: {
-      flexGrow: 1,
-      minWidth: 140,
       backgroundColor: theme.colors.card,
       borderRadius: spacing.radiusLg,
       borderWidth: 1,
       borderColor: theme.colors.border,
       overflow: "hidden",
     },
-    // `.pv` — the preview well sits on the sunken surface so the card's own
+    // The preview well sits on the sunken surface so the card's own
     // components (which use `card`) stay legible against it.
     cardPreview: {
       // Decorative preview: the card around it takes the tap (style, not the
       // deprecated `pointerEvents` prop).
       pointerEvents: "none",
-      minHeight: 110,
+      flexGrow: 1,
+      minHeight: 112,
       alignItems: "center",
       justifyContent: "center",
       padding: spacing.md,
       backgroundColor: theme.colors.surfaceSunken,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
     },
     // Placeholder well for a card whose preview hasn't been scheduled yet. Same
     // box the preview would occupy, so nothing reflows when it arrives.
@@ -390,23 +478,15 @@ const createStyles = (theme: Theme) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    // `.meta`
-    // Wraps: a name that would crowd the category out of the card (a long
-    // name, a large text size) takes the first line and the category the next.
     cardMeta: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: spacing.xs,
-      paddingVertical: spacing.sm + 2,
-      paddingHorizontal: spacing.md - 2,
+      gap: spacing.xxs,
+      paddingVertical: spacing.smd,
+      paddingHorizontal: spacing.smd,
     },
     cardName: {
-      flexShrink: 1,
       color: theme.colors.foreground,
     },
-    cardCategory: {
+    cardPurpose: {
       color: theme.colors.mutedForeground,
     },
   });

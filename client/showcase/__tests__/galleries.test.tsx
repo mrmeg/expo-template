@@ -34,6 +34,7 @@ import {
   COMPONENT_CATEGORY_DESCRIPTIONS,
   EXPLORE_RAIL_IDS,
   EXPLORE_TEMPLATE_PREVIEW_COUNT,
+  componentsInGalleryOrder,
   countByCategory,
 } from "../filters";
 import { buildCategoryChips } from "../GalleryChips";
@@ -161,10 +162,14 @@ jest.mock("@/client/showcase/lazyGallery", () => {
 import ExploreScreen from "@/app/(main)/(tabs)/index";
 import TemplatesGalleryScreen from "@/app/(main)/(demos)/templates/index";
 import {
+  BlockDetailScreen,
   BlocksGalleryScreen,
   ComponentDetailScreen,
   ComponentsGalleryScreen,
 } from "../gallery";
+import { groupVariants } from "../ComponentDetailScreen";
+import { BLOCK_USAGE, COMPONENT_PURPOSE } from "../docs.generated";
+import { PLAYGROUNDS } from "../playgrounds";
 
 // ---------------------------------------------------------------------------
 // Scheme matrix
@@ -406,9 +411,65 @@ describe("components gallery", () => {
     expect(screen.getByTestId("component-card-Button")).toBeTruthy();
   });
 
-  it("shows the registry count, not a hardcoded one", async () => {
+  it("shows the registry count on the All chip, not a hardcoded one", async () => {
     await render(<ComponentsGalleryScreen />);
-    expect(screen.getByText(`${COMPONENTS.length} components`)).toBeTruthy();
+    const all = within(screen.getByTestId("components-chips-all"));
+    expect(all.getByText(String(COMPONENTS.length))).toBeTruthy();
+  });
+
+  it("says what each component is for on its card, from the kit docs", async () => {
+    await render(<ComponentsGalleryScreen />);
+    const card = within(screen.getByTestId("component-card-Button"));
+    expect(card.getByText(COMPONENT_PURPOSE.Button.useFor)).toBeTruthy();
+  });
+
+  it("shows one sample on a media card, not the component's whole sample set", async () => {
+    await render(<ComponentsGalleryScreen />);
+    const card = within(screen.getByTestId("component-card-Image"));
+    expect(card.queryByText("scale-down")).toBeNull();
+    expect(within(screen.getByTestId("component-card-AudioPlayer")).queryByText("compact")).toBeNull();
+  });
+
+  it("filters by name as you type and keeps the section heading", async () => {
+    await render(<ComponentsGalleryScreen />);
+
+    await fireEvent.changeText(screen.getByTestId("components-search"), "switch");
+
+    expect(screen.getByTestId("component-card-Switch")).toBeTruthy();
+    expect(screen.queryByTestId("component-card-Button")).toBeNull();
+    expect(screen.getByText(COMPONENT_CATEGORY_DESCRIPTIONS.form)).toBeTruthy();
+    expect(screen.queryByText(COMPONENT_CATEGORY_DESCRIPTIONS.media)).toBeNull();
+  });
+
+  it("finds a component by what it is for, not only by its name", async () => {
+    await render(<ComponentsGalleryScreen />);
+
+    // "verification" is in InputOTP's purpose and in no component's name.
+    await fireEvent.changeText(screen.getByTestId("components-search"), "verification");
+
+    expect(screen.getByTestId("component-card-InputOTP")).toBeTruthy();
+    expect(screen.queryByTestId("component-card-Button")).toBeNull();
+  });
+
+  it("shows an empty state for a filter that matches nothing, and clears it", async () => {
+    await render(<ComponentsGalleryScreen />);
+
+    await fireEvent.changeText(screen.getByTestId("components-search"), "zzzz-not-a-component");
+    expect(screen.getByTestId("components-empty")).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("components-search-clear"));
+    expect(screen.queryByTestId("components-empty")).toBeNull();
+    expect(screen.getByTestId("component-card-Button")).toBeTruthy();
+  });
+
+  it("applies the category chip and the filter together", async () => {
+    await render(<ComponentsGalleryScreen />);
+
+    await fireEvent.press(screen.getByTestId("components-chips-overlay"));
+    await fireEvent.changeText(screen.getByTestId("components-search"), "dialog");
+
+    expect(screen.getByTestId("component-card-Dialog")).toBeTruthy();
+    expect(screen.queryByTestId("component-card-Drawer")).toBeNull();
   });
 });
 
@@ -437,6 +498,13 @@ describe("blocks gallery", () => {
     const card = within(screen.getByTestId("block-card-stat-row"));
     for (const componentId of statRow!.recipe) {
       expect(card.getByTestId(`recipe-chip-${componentId}`)).toBeTruthy();
+    }
+  });
+
+  it("opens a block's own page from its heading", async () => {
+    await render(<BlocksGalleryScreen />);
+    for (const block of BLOCKS) {
+      expect(screen.getByTestId(`block-open-${block.id}`)).toBeTruthy();
     }
   });
 
@@ -583,7 +651,7 @@ describe("component detail", () => {
     await render(<ComponentDetailScreen />);
 
     expect(
-      screen.getByText('import { Badge } from "@mrmeg/expo-ui/components/Badge";'),
+      screen.getByText("import { Badge } from \"@mrmeg/expo-ui/components/Badge\";"),
     ).toBeTruthy();
   });
 
@@ -595,7 +663,7 @@ describe("component detail", () => {
     await fireEvent.press(screen.getByTestId("component-detail-import-copy"));
 
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
-      'import { Badge } from "@mrmeg/expo-ui/components/Badge";',
+      "import { Badge } from \"@mrmeg/expo-ui/components/Badge\";",
     );
   });
 
@@ -610,6 +678,176 @@ describe("component detail", () => {
   it("renders an empty state when no id is supplied at all", async () => {
     await render(<ComponentDetailScreen />);
     expect(screen.getByTestId("component-detail-missing")).toBeTruthy();
+  });
+
+  it("opens with what the component is for and what it replaces", async () => {
+    routeParams.id = "Badge";
+    await render(<ComponentDetailScreen />);
+
+    const purpose = within(screen.getByTestId("component-detail-purpose"));
+    expect(purpose.getByText(COMPONENT_PURPOSE.Badge.useFor)).toBeTruthy();
+    expect(purpose.getByText(COMPONENT_PURPOSE.Badge.insteadOf!, { exact: false })).toBeTruthy();
+  });
+
+  it("gives a component with a playground its stage, controls and code", async () => {
+    routeParams.id = "Button";
+    await render(<ComponentDetailScreen />);
+
+    expect(screen.getByTestId("component-detail-playground-stage")).toBeTruthy();
+    expect(screen.getByTestId("component-detail-playground-controls")).toBeTruthy();
+    // No preview stage as well: the playground is the live instance.
+    expect(screen.queryByTestId("component-detail-preview")).toBeNull();
+  });
+
+  it("rewrites the code when a control changes, and resets", async () => {
+    routeParams.id = "Button";
+    await render(<ComponentDetailScreen />);
+
+    const code = () => within(screen.getByTestId("component-detail-playground-code"));
+    const start = ["<Button", "  text=\"Save changes\"", "  onPress={handleSave}", "/>"].join("\n");
+    expect(code().getByText(start)).toBeTruthy();
+    expect(screen.queryByTestId("component-detail-playground-reset")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("component-detail-playground-preset-outline"));
+    expect(
+      code().getByText(
+        ["<Button", "  preset=\"outline\"", "  text=\"Save changes\"", "  onPress={handleSave}", "/>"].join("\n"),
+      ),
+    ).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("component-detail-playground-reset"));
+    expect(code().getByText(start)).toBeTruthy();
+  });
+
+  it("shows the gallery preview on the stage for a component with neither playground nor examples", async () => {
+    const plain = COMPONENTS.find((entry) => !(entry.id in COMPONENT_DETAILS) && !(entry.id in PLAYGROUNDS));
+    expect(plain).toBeTruthy();
+    routeParams.id = plain!.id;
+    await render(<ComponentDetailScreen />);
+
+    expect(screen.getByTestId("component-detail-preview")).toBeTruthy();
+    expect(screen.queryByTestId("component-detail-playground")).toBeNull();
+  });
+
+  it("shows a sample set as examples beside the playground, when the card shows only one sample", async () => {
+    routeParams.id = "Image";
+    await render(<ComponentDetailScreen />);
+
+    expect(screen.getByTestId("component-detail-playground-stage")).toBeTruthy();
+    // The fits, positions and states that used to fill Image's gallery card.
+    const samples = within(screen.getByTestId("component-detail-samples"));
+    expect(samples.getByText("scale-down")).toBeTruthy();
+    expect(samples.getByText("error state")).toBeTruthy();
+  });
+
+  it("puts the sample set on the stage for a component with no playground", async () => {
+    routeParams.id = "AudioPlayer";
+    await render(<ComponentDetailScreen />);
+
+    const stage = within(screen.getByTestId("component-detail-preview"));
+    expect(stage.getByText("compact")).toBeTruthy();
+    expect(stage.getByText("full, source that fails to load")).toBeTruthy();
+    expect(screen.queryByTestId("component-detail-samples")).toBeNull();
+  });
+
+  it("links to the blocks that use the component", async () => {
+    routeParams.id = "Button";
+    await render(<ComponentDetailScreen />);
+
+    const usedIn = within(screen.getByTestId("component-detail-used-in"));
+    for (const block of BLOCKS.filter((entry) => entry.recipe.includes("Button"))) {
+      expect(usedIn.getByTestId(`component-detail-block-${block.id}`)).toBeTruthy();
+    }
+  });
+
+  it("has no Used in section for a component no block uses", async () => {
+    const unused = COMPONENTS.find((entry) => BLOCKS.every((block) => !block.recipe.includes(entry.id)));
+    expect(unused).toBeTruthy();
+    routeParams.id = unused!.id;
+    await render(<ComponentDetailScreen />);
+    expect(screen.queryByTestId("component-detail-used-in")).toBeNull();
+  });
+
+  it("pages to the components either side in gallery order", async () => {
+    const ordered = componentsInGalleryOrder();
+    routeParams.id = ordered[1].id;
+    await render(<ComponentDetailScreen />);
+
+    const pager = within(screen.getByTestId("component-detail-pager"));
+    expect(within(pager.getByTestId("component-detail-pager-previous")).getByText(ordered[0].id)).toBeTruthy();
+    expect(within(pager.getByTestId("component-detail-pager-next")).getByText(ordered[2].id)).toBeTruthy();
+  });
+
+  it("offers no Previous on the first component and no Next on the last", async () => {
+    const ordered = componentsInGalleryOrder();
+
+    routeParams.id = ordered[0].id;
+    const first = await render(<ComponentDetailScreen />);
+    expect(screen.queryByTestId("component-detail-pager-previous")).toBeNull();
+    expect(screen.getByTestId("component-detail-pager-next")).toBeTruthy();
+    await first.unmount();
+
+    routeParams.id = ordered[ordered.length - 1].id;
+    await render(<ComponentDetailScreen />);
+    expect(screen.getByTestId("component-detail-pager-previous")).toBeTruthy();
+    expect(screen.queryByTestId("component-detail-pager-next")).toBeNull();
+  });
+});
+
+describe("groupVariants", () => {
+  const variant = (label: string, group?: string) => ({ label, group, render: () => <></> });
+
+  it("keeps ungrouped variants first, named groups in order, and Checks last", () => {
+    const groups = groupVariants([
+      variant("tight row", "Checks"),
+      variant("default", "Presets"),
+      variant("plain"),
+      variant("loading", "States"),
+      variant("outline", "Presets"),
+    ]);
+    expect(groups.map((entry) => entry.group)).toEqual([null, "Presets", "States", "Checks"]);
+    expect(groups[1].variants.map((entry) => entry.label)).toEqual(["default", "outline"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Block detail
+// ---------------------------------------------------------------------------
+
+describe("block detail", () => {
+  it.each(BLOCKS.map((block) => block.id))("renders %s live with its code and recipe", async (id) => {
+    const block = BLOCKS.find((entry) => entry.id === id)!;
+    routeParams.id = id;
+    await render(<BlockDetailScreen />);
+
+    expect(screen.getByTestId("block-detail-stage")).toBeTruthy();
+    // The README's example, import line first.
+    expect(within(screen.getByTestId("block-detail-usage")).getByText(BLOCK_USAGE[id].code)).toBeTruthy();
+    expect(within(screen.getByTestId("block-detail-folder")).getByText(`client/blocks/${id}/`)).toBeTruthy();
+    for (const componentId of block.recipe) {
+      expect(screen.getByTestId(`block-detail-component-${componentId}`)).toBeTruthy();
+    }
+  });
+
+  it("says what each recipe component is for", async () => {
+    routeParams.id = "hero";
+    await render(<BlockDetailScreen />);
+    const recipe = within(screen.getByTestId("block-detail-recipe"));
+    expect(recipe.getByText(COMPONENT_PURPOSE.Button.useFor)).toBeTruthy();
+  });
+
+  it("pages to the blocks either side", async () => {
+    routeParams.id = BLOCKS[1].id;
+    await render(<BlockDetailScreen />);
+    expect(within(screen.getByTestId("block-detail-pager-previous")).getByText(BLOCKS[0].label)).toBeTruthy();
+    expect(within(screen.getByTestId("block-detail-pager-next")).getByText(BLOCKS[2].label)).toBeTruthy();
+  });
+
+  it("renders an empty state for an id that isn't in the registry", async () => {
+    routeParams.id = "not-a-block";
+    await render(<BlockDetailScreen />);
+    expect(screen.getByTestId("block-detail-missing")).toBeTruthy();
+    expect(screen.queryByTestId("block-detail")).toBeNull();
   });
 });
 

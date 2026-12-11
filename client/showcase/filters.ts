@@ -178,6 +178,82 @@ export function groupComponentsByCategory(
 }
 
 // ---------------------------------------------------------------------------
+// Browsing: gallery order, neighbours, back-links, grid rows
+// ---------------------------------------------------------------------------
+
+/**
+ * Every component in the order the gallery shows them: category by category
+ * (`COMPONENT_CATEGORIES`), registry order inside each. The detail page's
+ * previous and next links and the web sidebar's list walk this order, so
+ * "next" is always the card after the one you opened.
+ */
+export function componentsInGalleryOrder(entries: ComponentEntry[] = COMPONENTS): ComponentEntry[] {
+  return groupComponentsByCategory(entries).flatMap((group) => group.entries);
+}
+
+/** The entries before and after `id` in a list, `undefined` at either end or for an unknown id. */
+export function neighbours<T extends { id: string }>(
+  id: string,
+  entries: readonly T[],
+): { previous?: T; next?: T } {
+  const index = entries.findIndex((entry) => entry.id === id);
+  if (index < 0) return {};
+  return { previous: entries[index - 1], next: entries[index + 1] };
+}
+
+/** Blocks whose recipe names the component: where it is used, as links back. */
+export function blocksUsingComponent(componentId: string, entries: BlockEntry[] = BLOCKS): BlockEntry[] {
+  return entries.filter((entry) => entry.recipe.includes(componentId));
+}
+
+/** A grid row: one entry across the whole row, or up to `columns` side by side. */
+export interface GalleryRow<T> {
+  wide: boolean;
+  entries: T[];
+}
+
+/**
+ * Lays entries out in grid rows of `columns`, where some entries need a whole
+ * row to themselves (a field or a player does not fit half a phone).
+ *
+ * A row is never left part-filled in front of a wide entry: the next entries
+ * that fit are pulled up to fill it, and the wide one follows. Order is
+ * otherwise kept, so the grid reads in registry order with no holes. Only the
+ * last row can come up short.
+ */
+export function packGalleryRows<T>(
+  entries: readonly T[],
+  columns: number,
+  isWide: (entry: T) => boolean,
+): GalleryRow<T>[] {
+  const rows: GalleryRow<T>[] = [];
+  const waiting: T[] = [];
+  let open: T[] = [];
+
+  const closeOpen = () => {
+    if (open.length > 0) rows.push({ wide: false, entries: open });
+    open = [];
+  };
+
+  for (const entry of entries) {
+    if (isWide(entry) && columns > 1) {
+      // Hold it until the row in progress fills, so no gap opens above it.
+      if (open.length > 0) waiting.push(entry);
+      else rows.push({ wide: true, entries: [entry] });
+      continue;
+    }
+    open.push(entry);
+    if (open.length === columns) {
+      closeOpen();
+      for (const wide of waiting.splice(0)) rows.push({ wide: true, entries: [wide] });
+    }
+  }
+  closeOpen();
+  for (const wide of waiting) rows.push({ wide: true, entries: [wide] });
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
 // Explore previews
 // ---------------------------------------------------------------------------
 
@@ -316,6 +392,11 @@ export function componentDetailRoute(id: string): string {
   return `${SHOWCASE_ROUTES.components}/${id}`;
 }
 
+/** Detail route for one block id, e.g. `hero` → `.../blocks/hero`. */
+export function blockDetailRoute(id: string): string {
+  return `${SHOWCASE_ROUTES.blocks}/${id}`;
+}
+
 /** Detail route for one look id, e.g. `glass` → `.../looks/glass`. */
 export function lookRoute(id: string): string {
   return `${SHOWCASE_ROUTES.looks}/${id}`;
@@ -339,9 +420,8 @@ export interface SearchHit {
   /** Human-readable category label, when the entry has a category. */
   categoryLabel?: string;
   /**
-   * Where tapping the hit goes. Components get their detail route, blocks the
-   * blocks gallery, templates their own `meta.route`, and looks `lookRoute` —
-   * never a path assembled from the id.
+   * Where tapping the hit goes. Components and blocks get their detail route,
+   * templates their own `meta.route`, and looks `lookRoute`.
    */
   route: string;
 }
@@ -409,7 +489,7 @@ export function searchRegistries(
         label: entry.label,
         description: entry.description,
         categoryLabel: BLOCK_CATEGORY_LABELS[entry.category],
-        route: SHOWCASE_ROUTES.blocks,
+        route: blockDetailRoute(entry.id),
       });
     }
   }

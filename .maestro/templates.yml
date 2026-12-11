@@ -71,12 +71,23 @@ env:
 - assertNotVisible:
     id: "explore-screen"
 
-# A card opens that component's detail screen, seeded from
-# client/showcase/details.tsx (Button has variants + a usage snippet).
+# A card opens that component's page. Button has all three parts: a playground
+# (client/showcase/playgrounds/actions.tsx), examples and a usage snippet
+# (client/showcase/details.tsx). The playground is at the top; the rest is
+# below the fold on a phone, so scroll to each.
 - tapOn:
     id: "component-card-Button"
 - assertVisible:
     id: "component-detail"
-- assertVisible: "Variants"
-- assertVisible: "Import"
-- assertVisible: "Usage"
+- assertVisible:
+    id: "component-detail-playground-stage"
+- assertVisible: "Preset"
+- scrollUntilVisible:
+    element: "Examples"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Import"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Usage"
+    direction: DOWN

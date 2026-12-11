@@ -77,6 +77,12 @@ import { palette, spacing } from "@mrmeg/expo-ui/constants";
 // Small shared helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * A lone trigger button sits in the middle of its card. `Button` aligns itself
+ * to the start unless told otherwise, which overrides the card's centering.
+ */
+const CENTERED = { alignSelf: "center" } as const;
+
 /** A row of previews that should wrap rather than overflow a narrow card. */
 function Row({ children, gap = spacing.sm }: { children: React.ReactNode; gap?: number }) {
   return (
@@ -636,6 +642,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
       preset="outline"
       size="sm"
       text="Show alert"
+      style={CENTERED}
       onPress={() => Alert.show({ title: "Sample alert", message: "The platform draws this one." })}
     />
   ),
@@ -728,7 +735,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
   BottomSheet: () => (
     <BottomSheet>
       <BottomSheet.Trigger asChild>
-        <Button preset="outline" size="sm" text="Open sheet" />
+        <Button preset="outline" size="sm" text="Open sheet" style={CENTERED} />
       </BottomSheet.Trigger>
       <BottomSheet.Content>
         <BottomSheet.Handle />
@@ -756,7 +763,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
   Drawer: () => (
     <Drawer side="left" width={260}>
       <Drawer.Trigger asChild>
-        <Button preset="outline" size="sm" text="Open drawer" />
+        <Button preset="outline" size="sm" text="Open drawer" style={CENTERED} />
       </Drawer.Trigger>
       <Drawer.Content>
         <Drawer.Header>
@@ -932,8 +939,50 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
   ),
 };
 
+/**
+ * One sample for the gallery card of a component whose preview above is a
+ * whole set (every fit, every player variant, five videos). The set made its
+ * card several times the height of its neighbours and its row with it; the
+ * card shows one, and the component's own page shows the set.
+ */
+const CARD_PREVIEWS: Record<string, () => React.ReactElement> = {
+  AudioPlayer: () => (
+    <View style={{ alignSelf: "stretch" }}>
+      <AudioPlayer source={TONE} title="Tone" />
+    </View>
+  ),
+  Image: () => (
+    <View style={{ alignSelf: "stretch" }}>
+      <Image source={LANDSCAPE} alt="" aspectRatio="16:9" radius="md" />
+    </View>
+  ),
+  Video: () => (
+    <View style={{ alignSelf: "stretch" }}>
+      <LazyVideo
+        source={LANDSCAPE_VIDEO}
+        controls="custom"
+        aspectRatio={{ width: 640, height: 360 }}
+        poster={LANDSCAPE}
+        radius="md"
+        title="Color bars"
+      />
+    </View>
+  ),
+};
+
 /** The preview element for a component id, or `null` when it has none. */
 export function renderPreview(id: string): React.ReactElement | null {
   const factory = PREVIEWS[id];
   return factory ? factory() : null;
+}
+
+/** The preview for a gallery card: the compact one where a component has it. */
+export function renderCardPreview(id: string): React.ReactElement | null {
+  const factory = CARD_PREVIEWS[id] ?? PREVIEWS[id];
+  return factory ? factory() : null;
+}
+
+/** Whether `renderPreview` is a set of samples the card does not show. */
+export function hasSampleSet(id: string): boolean {
+  return id in CARD_PREVIEWS;
 }

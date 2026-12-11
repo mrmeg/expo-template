@@ -87,8 +87,19 @@ describe("bun run gen", () => {
       .map((line) => line.split("\t")[0]);
 
     // `docs:ui` writes the ui LLM_USAGE.md and component docs that `docs:llms`
-    // concatenates into the root bundle, so it has to run first.
-    expect(generators).toEqual(["ui:icons", "icons", "icons:tabs", "gen:templates", "gen:blocks", "docs:ui", "docs:llms"]);
+    // concatenates into the root bundle, so it has to run first. `gen:showcase`
+    // reads only hand-written sources (the component docs' frontmatter and the
+    // block READMEs), so its place in the order does not matter.
+    expect(generators).toEqual([
+      "ui:icons",
+      "icons",
+      "icons:tabs",
+      "gen:templates",
+      "gen:blocks",
+      "gen:showcase",
+      "docs:ui",
+      "docs:llms",
+    ]);
     for (const name of generators) {
       expect(scripts[name]).toBeDefined();
       expect(scripts[`${name}:check`]).toBeDefined();
