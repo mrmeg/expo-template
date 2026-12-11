@@ -120,9 +120,10 @@ export default function SettingsRoute() {
               <ItemContent>
                 <ItemTitle>{t("settings.styleTitle")}</ItemTitle>
                 {appStyle === "lumen" && <ItemDescription>{t("settings.styleLumen")}</ItemDescription>}
-              </ItemContent>
-              <ItemActions>
-                {/* Look names, not translated: Refined and Lumen are names. */}
+                {appStyle === "lumen-lit" && <ItemDescription>{t("settings.styleLumenLit")}</ItemDescription>}
+                {/* Look names, not translated: Refined, Lumen and Lumen lit are names.
+                    Three of them need the row's full width, so the control sits
+                    under the title rather than beside it. */}
                 <SegmentedControl
                   style={styles.styleControl}
                   values={APP_STYLES.map((option) => option.look.name)}
@@ -132,7 +133,7 @@ export default function SettingsRoute() {
                     if (next) setAppStyle(next.value);
                   }}
                 />
-              </ItemActions>
+              </ItemContent>
             </Item>
             <Item>
               <ItemContent>
@@ -209,9 +210,10 @@ const createStyles = (theme: Theme) =>
       alignSelf: "center",
       gap: spacing.sectionSpacing,
     },
-    // The native control takes no intrinsic width inside a row.
+    // The native control takes no intrinsic width: it stretches across the column.
     styleControl: {
-      width: 168,
+      alignSelf: "stretch",
+      marginTop: spacing.sm,
     },
     settingValue: {
       color: theme.colors.mutedForeground,

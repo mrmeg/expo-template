@@ -110,6 +110,7 @@ const es = {
     contrastMatchesDevice: "Igual que tu dispositivo",
     styleTitle: "Estilo",
     styleLumen: "Barras de cristal sobre un brillo suave",
+    styleLumenLit: "Lumen, con tarjetas y paneles iluminados",
     language: "Idioma",
     about: "Acerca de",
     version: "Versión",

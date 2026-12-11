@@ -32,7 +32,7 @@ import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
+import { useDimensions, useLitSurface, useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
@@ -347,6 +347,8 @@ function ComponentCard({
   // this whole path exists to bound.
   const preview = useMemo(() => (live ? renderCardPreview(entry.id) : null), [live, entry.id]);
   const purpose = COMPONENT_PURPOSE[entry.id]?.useFor;
+  // Lumen lit: the preview well, the card's top, catches the accent light.
+  const lit = useLitSurface("card");
 
   return (
     <Link href={componentDetailRoute(entry.id) as never} asChild>
@@ -357,7 +359,7 @@ function ComponentCard({
         testID={`component-card-${entry.id}`}
         style={linkPressableStyle(styles.cell, styles.card)}
       >
-        <View style={styles.cardPreview} {...decorativePreviewProps()}>
+        <View style={[styles.cardPreview, lit]} {...decorativePreviewProps()}>
           {live ? (
             preview ?? <Icon name="box" size={22} color="mutedForeground" decorative />
           ) : (

@@ -10,7 +10,7 @@
 import React from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useLitSurface, useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -33,10 +33,12 @@ interface StageProps {
 export function Stage({ children, layout = "center", minHeight = 176, style, testID }: StageProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // Lumen lit: the stage catches the accent light across its top.
+  const lit = useLitSurface("card");
 
   return (
     <View
-      style={[styles.stage, layout === "bleed" ? styles.bleed : styles.padded, { minHeight }, style]}
+      style={[styles.stage, lit, layout === "bleed" ? styles.bleed : styles.padded, { minHeight }, style]}
       testID={testID}
     >
       {layout === "fill" ? (

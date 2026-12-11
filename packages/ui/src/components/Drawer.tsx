@@ -18,6 +18,7 @@ import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { Pressable as SlotPressable } from "@rn-primitives/slot";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
+import { useLitSurface } from "../hooks/useLitSurface";
 import { useDimensions } from "../hooks/useDimensions";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { shouldUseNativeDriver } from "../lib/animations";
@@ -463,6 +464,8 @@ function DrawerOverlayContent({
   const { open, onOpenChange, side, width, closeOnBackdropPress } = drawerContext;
   const { theme } = useTheme();
   const overlayEdge = useOverlayEdge();
+  // `surface: "lit"`: a band of accent light across the panel's top.
+  const lit = useLitSurface("panel");
   const insets = useSafeAreaInsets();
   // Under reduce motion every open, close and swipe-release move takes 0 ms.
   const reduceMotion = useReducedMotion();
@@ -731,6 +734,7 @@ function DrawerOverlayContent({
       ? { borderRightWidth: 1 }
       : { borderLeftWidth: 1 }),
     ...edgeStyle,
+    ...lit,
     paddingTop: insets.top,
     paddingBottom: insets.bottom,
     ...(Platform.OS === "web" && { zIndex: 51 }),
@@ -845,6 +849,8 @@ function DrawerRailContent({
     useDrawerContext();
   const { theme } = useTheme();
   const overlayEdge = useOverlayEdge();
+  // `surface: "lit"`: a band of accent light across the panel's top.
+  const lit = useLitSurface("panel");
   const insets = useSafeAreaInsets();
 
   // Hover is a transient "peek" tracked locally; the pinned state comes from
@@ -920,6 +926,7 @@ function DrawerRailContent({
     backgroundColor: theme.colors.surfaceSunken,
     borderColor: theme.colors.border,
     ...(side === "left" ? { borderRightWidth: 1 } : { borderLeftWidth: 1 }),
+    ...lit,
     paddingTop: insets.top,
     paddingBottom: insets.bottom,
     ...(Platform.OS === "web" && {
