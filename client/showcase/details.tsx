@@ -65,6 +65,13 @@ import { colors, spacing } from "@mrmeg/expo-ui/constants";
 export interface ComponentVariant {
   /** Name of the variant, e.g. a preset or size value. */
   label: string;
+  /**
+   * Heading the variant is shown under, e.g. "Presets" or "States". Variants
+   * with no group share one unnamed stage. "Checks" holds the fixtures kept
+   * for device checks (tight rows, bundled fonts), after the examples a reader
+   * came for.
+   */
+  group?: string;
   /** A live instance configured for that variant. */
   render: () => React.ReactElement;
 }
@@ -278,17 +285,17 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   Button: {
     summary: "Six presets and three sizes, with loading, disabled and announced-disabled (aria-disabled) states.",
     variants: [
-      { label: "default", render: () => <Button preset="default" size="sm" text="Save" /> },
-      { label: "outline", render: () => <Button preset="outline" size="sm" text="Cancel" /> },
-      { label: "ghost", render: () => <Button preset="ghost" size="sm" text="Skip" /> },
-      { label: "secondary", render: () => <Button preset="secondary" size="sm" text="Later" /> },
-      { label: "destructive", render: () => <Button preset="destructive" size="sm" text="Delete" /> },
-      { label: "link", render: () => <Button preset="link" size="sm" text="Learn more" /> },
-      { label: "loading", render: () => <Button preset="default" size="sm" text="Saving" loading /> },
-      { label: "disabled", render: () => <Button preset="default" size="sm" text="Save" disabled /> },
-      { label: "aria-disabled", render: () => <AriaDisabledButton /> },
-      { label: "tight row", render: () => <TightRowButtonsVariant /> },
-      { label: "tight row (minTouchTarget)", render: () => <TightRowButtonsVariant minTouchTarget /> },
+      { label: "default", group: "Presets", render: () => <Button preset="default" size="sm" text="Save" /> },
+      { label: "outline", group: "Presets", render: () => <Button preset="outline" size="sm" text="Cancel" /> },
+      { label: "ghost", group: "Presets", render: () => <Button preset="ghost" size="sm" text="Skip" /> },
+      { label: "secondary", group: "Presets", render: () => <Button preset="secondary" size="sm" text="Later" /> },
+      { label: "destructive", group: "Presets", render: () => <Button preset="destructive" size="sm" text="Delete" /> },
+      { label: "link", group: "Presets", render: () => <Button preset="link" size="sm" text="Learn more" /> },
+      { label: "loading", group: "States", render: () => <Button preset="default" size="sm" text="Saving" loading /> },
+      { label: "disabled", group: "States", render: () => <Button preset="default" size="sm" text="Save" disabled /> },
+      { label: "aria-disabled", group: "States", render: () => <AriaDisabledButton /> },
+      { label: "tight row", group: "Checks", render: () => <TightRowButtonsVariant /> },
+      { label: "tight row (minTouchTarget)", group: "Checks", render: () => <TightRowButtonsVariant minTouchTarget /> },
     ],
     usage: `<Button
   preset="default"
@@ -327,7 +334,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
           </View>
         ),
       },
-      { label: "bundled font", render: () => <BundledFontFieldVariant /> },
+      { label: "bundled font", group: "Checks", render: () => <BundledFontFieldVariant /> },
       {
         label: "with label",
         render: () => (

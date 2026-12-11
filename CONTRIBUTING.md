@@ -135,8 +135,14 @@ Docs index: `AGENTS.md`. Modernization reference:
 
 1. Scaffold: `bun run generate component <Name>`.
 2. Implement in `packages/ui/src/components/<Name>.tsx`.
-3. Add a card preview to `client/showcase/previews.tsx` (the components gallery and detail screen render it). Optionally seed variants + a usage snippet in `client/showcase/details.tsx` — an id with no entry falls back to its live preview plus import path.
+3. Add a card preview to `client/showcase/previews.tsx` (the components gallery renders it).
 4. Export from `packages/ui/src/components/index.ts` and add an entry to `COMPONENTS` in `client/showcase/registry.ts`; the Explore tab's count and filtering read from there. `client/showcase/__tests__/registry.test.ts` verifies the import path resolves on disk.
+5. Write its doc in `packages/ui/docs/components/<Name>.md`. The `use-for` and `instead-of` lines in its frontmatter are the words on the gallery card and at the top of the component's page: `bun run gen:showcase` copies them into `client/showcase/docs.generated.ts` (`bun run gen` runs it with the rest), and the registry test fails for a component with no `use-for`.
+6. Give its page a playground in `client/showcase/playgrounds/` (`actions.tsx` is the reference): the props worth changing as `controls`, the real component in `render`, and `code` printing what the stage shows through `jsx()`. `playgrounds.test.tsx` renders every value of every control. Optionally add fixed examples and a usage snippet in `client/showcase/details.tsx`. A component with neither shows its card preview and its import line.
+
+## Adding a New Block
+
+`client/blocks/README.md` has the steps. A block's page in the gallery (`/blocks/<id>`) takes its summary from the first paragraph of the block's `README.md` and its code from the `tsx` fence under "## Use it", both copied by `bun run gen:showcase`.
 
 ## Adding a New Screen Template Or Demo
 

@@ -16,6 +16,8 @@
     "gen:templates:check": "bun scripts/generate-template-registry.ts --check",
     "gen:blocks": "bun scripts/generate-block-registry.ts",
     "gen:blocks:check": "bun scripts/generate-block-registry.ts --check",
+    "gen:showcase": "node scripts/generate-showcase-docs.mjs",
+    "gen:showcase:check": "node scripts/generate-showcase-docs.mjs --check",
     "brand:assets": "node scripts/build-brand-assets.mjs",
     "ui:icons": "node scripts/build-icon-registry.mjs",
     "ui:icons:check": "node scripts/build-icon-registry.mjs --check",

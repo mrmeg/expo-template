@@ -4511,6 +4511,7 @@ detail. Screen templates live in self-contained folders under
 Working in-app examples for every component and screen template; the best reference for real composition.
 
 - app/(main)/(demos)/auth-demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/auth-demo.tsx
+- app/(main)/(demos)/blocks/[id].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/blocks/%5Bid%5D.tsx
 - app/(main)/(demos)/blocks/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/blocks/index.tsx
 - app/(main)/(demos)/components/[id].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/components/%5Bid%5D.tsx
 - app/(main)/(demos)/components/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/components/index.tsx

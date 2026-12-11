@@ -22,8 +22,8 @@ a copied block has no dependency on this repo.
 1. `mkdir client/blocks/<id>` — kebab-case, matching `meta.id`.
 2. `Block.tsx` — a props-driven component named `<Name>Block`, with a default for **every** prop so `<XBlock />` previews without configuration.
 3. `meta.ts` — `export const meta: BlockEntry = { ... }` (see `types.ts`). `recipe` lists the `COMPONENTS` ids the block composes; the gallery renders it as the "built from" strip.
-4. `README.md` — what it is, the files, a usage snippet.
-5. `bun run gen:blocks` and commit `registry.generated.ts`.
+4. `README.md` — what it is, the files, a usage snippet. The first paragraph and the `tsx` fence under "## Use it" are what the block's gallery page (`/blocks/<id>`) shows.
+5. `bun run gen` and commit `registry.generated.ts` and `client/showcase/docs.generated.ts` (`gen:blocks` and `gen:showcase` are the two generators involved).
 
 `registry.generated.ts` is codegen — never hand-edit it. `gen:blocks:check` runs
 in CI and in `bun run verify`, so a new folder without a regenerate fails before

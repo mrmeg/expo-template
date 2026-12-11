@@ -1,24 +1,30 @@
 /**
- * Component detail — mockups/05-mobile.html frame 3.
+ * A component's own page: what it is for, the thing itself to try, and the
+ * code to take away.
  *
- * The mockup draws this as a bottom sheet over the gallery. It ships as a
- * pushed stack screen instead: the content is a variant row plus two code
- * blocks that can outgrow a sheet detent, and a route means a component is
- * linkable (Explore search results and every block recipe strip point here).
- * The sheet's read — dimmed gallery behind, one component in focus — is what a
- * pushed screen already gives on both platforms.
+ * Top to bottom:
  *
- * Content comes from `client/showcase/details.tsx` for the seeded components,
- * and falls back to the gallery's live preview plus the import line for the
- * rest. Unlike the gallery cards, the instances here are interactive: this is
- * where you tap the switch.
+ * 1. What it is for and what it replaces, from the kit docs
+ *    (`docs.generated.ts`), so every component has it, not only the ones with
+ *    hand-written content.
+ * 2. A playground (`playgrounds/`): the live component, a row per prop that
+ *    changes it, and the code for exactly what is showing. A component with no
+ *    playground shows its gallery preview on the stage instead, live.
+ * 3. Examples (`details.tsx`): named variants side by side on one stage per
+ *    group, for comparing presets and states at a glance.
+ * 4. The import line and a usage example, each with a copy button.
+ * 5. The blocks that use it, and previous / next through the gallery's order.
+ *
+ * The header already carries the component's name, so the page does not repeat
+ * it as a title.
  */
 
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Link, Stack, useLocalSearchParams } from "expo-router";
+import { Link, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
-import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@mrmeg/expo-ui/components/Item";
+import { MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
@@ -33,18 +39,48 @@ import { CodeSnippet } from "@/client/showcase/CodeSnippet";
 import {
   getComponentDetail,
   importSnippet,
-  VARIANT_GAP,
+  type ComponentVariant,
 } from "@/client/showcase/details";
+import { COMPONENT_PURPOSE } from "@/client/showcase/docs.generated";
 import {
-  COMPONENT_CATEGORY_LABELS,
+  blockDetailRoute,
+  blocksUsingComponent,
+  componentDetailRoute,
+  componentsInGalleryOrder,
+  neighbours,
   SHOWCASE_ROUTES,
 } from "@/client/showcase/filters";
-import { renderPreview } from "@/client/showcase/previews";
+import { DETAIL_COLUMN_MAX_WIDTH } from "@/client/showcase/layout";
+import { Pager } from "@/client/showcase/Pager";
+import { Playground } from "@/client/showcase/playground";
+import { getPlayground } from "@/client/showcase/playgrounds";
+import { hasSampleSet, renderPreview } from "@/client/showcase/previews";
 import { COMPONENTS } from "@/client/showcase/registry";
+import { Stage } from "@/client/showcase/Stage";
+
+/** Group name for the fixtures kept for device checks; always shown last. */
+const CHECKS_GROUP = "Checks";
+
+/**
+ * Variants under their group headings, in first-appearance order, with
+ * ungrouped ones first and "Checks" last.
+ */
+export function groupVariants(variants: ComponentVariant[]): { group: string | null; variants: ComponentVariant[] }[] {
+  const groups: { group: string | null; variants: ComponentVariant[] }[] = [];
+  for (const variant of variants) {
+    const name = variant.group ?? null;
+    const existing = groups.find((entry) => entry.group === name);
+    if (existing) existing.variants.push(variant);
+    else groups.push({ group: name, variants: [variant] });
+  }
+  const rank = (group: string | null) => (group === null ? 0 : group === CHECKS_GROUP ? 2 : 1);
+  return groups.sort((a, b) => rank(a.group) - rank(b.group));
+}
 
 export default function ComponentDetailScreen() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
 
   const entry = COMPONENTS.find((component) => component.id === id);
@@ -83,8 +119,15 @@ export default function ComponentDetailScreen() {
   }
 
   const detail = getComponentDetail(entry.id);
-  const preview = renderPreview(entry.id);
-  const categoryLabel = COMPONENT_CATEGORY_LABELS[entry.category];
+  const playground = getPlayground(entry.id);
+  const purpose = COMPONENT_PURPOSE[entry.id];
+  // With no playground and no examples, the page's one live thing is the
+  // preview. A component whose preview is a set of samples (Image's fits, the
+  // players' variants) shows the set as its examples beside a playground.
+  const preview = playground || detail ? null : renderPreview(entry.id);
+  const samples = playground && !detail && hasSampleSet(entry.id) ? renderPreview(entry.id) : null;
+  const usedIn = blocksUsingComponent(entry.id);
+  const { previous, next } = neighbours(entry.id, componentsInGalleryOrder());
 
   return (
     <>
@@ -93,6 +136,7 @@ export default function ComponentDetailScreen() {
         title={`${entry.id} - Expo Template`}
         description={
           detail?.summary ??
+          purpose?.useFor ??
           `${entry.id} from @mrmeg/expo-ui: live preview, variants, and a copyable import.`
         }
       />
@@ -103,72 +147,112 @@ export default function ComponentDetailScreen() {
         scrollComponent={KeyboardAwareScrollView}
         testID="component-detail"
         contentContainerStyle={styles.scrollContent}
-        scrollProps={{ showsVerticalScrollIndicator: false }}
+        scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
       >
-        <View>
-          {/* A component name is one word: at a large text size it shrinks
-              to the line instead of breaking mid-word. */}
-          <SansSerifBoldText size="xl" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={styles.title}>
-            {entry.id}
-          </SansSerifBoldText>
-          <SansSerifText size="sm" style={styles.sub}>
-            {categoryLabel} · iOS / Android / web
-          </SansSerifText>
-          {detail?.summary && (
-            <SansSerifText size="base" style={styles.summary}>{detail.summary}</SansSerifText>
-          )}
-        </View>
+        <View style={styles.column}>
+          <View testID="component-detail-purpose">
+            <SansSerifBoldText size="xl" style={styles.lede}>
+              {purpose?.useFor ?? entry.id}
+            </SansSerifBoldText>
+            {detail?.summary ? (
+              <SansSerifText size="base" style={styles.summary}>{detail.summary}</SansSerifText>
+            ) : null}
+            {purpose?.insteadOf ? (
+              <SansSerifText size="base" style={styles.replaces}>
+                <SansSerifText size="base" style={styles.replacesLabel}>Use it instead of: </SansSerifText>
+                {purpose.insteadOf}
+              </SansSerifText>
+            ) : null}
+          </View>
 
-        {/* Seeded components show a labelled variant row; everything else shows
-            the gallery preview, which is the same live instance one size up. */}
-        {detail ? (
-          <View
-            style={styles.section}
-          >
-            <SansSerifText semantic="eyebrow" style={styles.sectionLabel}>Variants</SansSerifText>
-            <View style={styles.variantRow} testID="component-detail-variants">
-              {detail.variants.map((variant) => (
-                <View key={variant.label} style={styles.variant}>
-                  <View style={styles.variantStage}>{variant.render()}</View>
-                  <SansSerifText size="xs" style={styles.variantLabel}>
-                    {variant.label}
-                  </SansSerifText>
+          {playground ? (
+            <View style={styles.section}>
+              <Playground spec={playground} name={entry.id} testID="component-detail-playground" />
+            </View>
+          ) : preview ? (
+            <View style={styles.section}>
+              <Stage testID="component-detail-preview">{preview}</Stage>
+            </View>
+          ) : null}
+
+          {detail ? (
+            <View style={styles.section} testID="component-detail-variants">
+              <SansSerifBoldText size="lg" style={styles.heading}>Examples</SansSerifBoldText>
+              {groupVariants(detail.variants).map(({ group, variants }) => (
+                <View key={group ?? "examples"} style={styles.group}>
+                  {group ? (
+                    <SansSerifText size="sm" fontWeight="medium" style={styles.groupLabel}>{group}</SansSerifText>
+                  ) : null}
+                  <Stage layout="start" minHeight={0}>
+                    <View style={styles.specimens}>
+                      {variants.map((variant) => (
+                        <View key={variant.label} style={styles.specimen}>
+                          {variant.render()}
+                          <SansSerifText size="xs" style={styles.specimenLabel}>
+                            {variant.label}
+                          </SansSerifText>
+                        </View>
+                      ))}
+                    </View>
+                  </Stage>
                 </View>
               ))}
             </View>
-          </View>
-        ) : preview ? (
-          <View
-            style={styles.section}
-          >
-            <SansSerifText semantic="eyebrow" style={styles.sectionLabel}>Preview</SansSerifText>
-            <View style={styles.previewStage} testID="component-detail-preview">
-              {preview}
-            </View>
-          </View>
-        ) : null}
+          ) : null}
 
-        <View
-          style={styles.section}
-        >
-          <CodeSnippet
-            label="Import"
-            code={importSnippet(entry.id, entry.importPath)}
-            testID="component-detail-import"
+          {samples ? (
+            <View style={styles.section} testID="component-detail-samples">
+              <SansSerifBoldText size="lg" style={styles.heading}>Examples</SansSerifBoldText>
+              <Stage minHeight={0}>{samples}</Stage>
+            </View>
+          ) : null}
+
+          <View style={styles.section}>
+            <SansSerifBoldText size="lg" style={styles.heading}>In your app</SansSerifBoldText>
+            <CodeSnippet
+              label="Import"
+              code={importSnippet(entry.id, entry.importPath)}
+              testID="component-detail-import"
+            />
+            {detail ? (
+              <View style={styles.snippetGap}>
+                <CodeSnippet label="Usage" code={detail.usage} testID="component-detail-usage" />
+              </View>
+            ) : null}
+            {purpose ? (
+              <SansSerifText size="sm" style={styles.docLine}>
+                Rules and edge cases:{" "}
+                <MonoText size="sm" style={styles.docPath} selectable>{purpose.doc}</MonoText>
+              </SansSerifText>
+            ) : null}
+          </View>
+
+          {usedIn.length > 0 ? (
+            <View style={styles.section} testID="component-detail-used-in">
+              <SansSerifBoldText size="lg" style={styles.rowsHeading}>Used in</SansSerifBoldText>
+              <ItemGroup style={styles.rows}>
+                {usedIn.map((block) => (
+                  <Item
+                    key={block.id}
+                    onPress={() => router.push(blockDetailRoute(block.id) as never)}
+                    testID={`component-detail-block-${block.id}`}
+                  >
+                    <ItemContent>
+                      <ItemTitle>{block.label}</ItemTitle>
+                      <ItemDescription>{block.description}</ItemDescription>
+                    </ItemContent>
+                  </Item>
+                ))}
+              </ItemGroup>
+            </View>
+          ) : null}
+
+          <Pager
+            testID="component-detail-pager"
+            previous={previous ? { label: previous.id, href: componentDetailRoute(previous.id) } : undefined}
+            next={next ? { label: next.id, href: componentDetailRoute(next.id) } : undefined}
           />
         </View>
-
-        {detail && (
-          <View
-            style={styles.section}
-          >
-            <CodeSnippet
-              label="Usage"
-              code={detail.usage}
-              testID="component-detail-usage"
-            />
-          </View>
-        )}
       </Screen>
     </>
   );
@@ -181,6 +265,10 @@ const createStyles = (theme: Theme) =>
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },
+    column: {
+      width: "100%",
+      maxWidth: DETAIL_COLUMN_MAX_WIDTH,
+    },
     missing: {
       flex: 1,
       justifyContent: "center",
@@ -189,64 +277,74 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.background,
     },
 
-    title: {
+    lede: {
       color: theme.colors.foreground,
-    },
-    sub: {
-      color: theme.colors.mutedForeground,
-      marginTop: spacing.xxs,
     },
     summary: {
       color: theme.colors.textDim,
-      marginTop: spacing.sm,
+      marginTop: spacing.xs,
     },
-
-    section: {
-      marginTop: spacing.lg,
+    replaces: {
+      color: theme.colors.textDim,
+      marginTop: spacing.xs,
     },
-    sectionLabel: {
+    replacesLabel: {
       color: theme.colors.mutedForeground,
-      marginBottom: spacing.sm,
     },
 
-    // A wrapping row of tiles rather than the mockup's single line: eight
-    // Button presets don't fit a phone's width, and wrapping keeps every
-    // variant labelled instead of clipping the tail off-screen.
-    variantRow: {
+    // More space above a heading than below it.
+    section: {
+      marginTop: spacing.xl,
+    },
+    heading: {
+      color: theme.colors.foreground,
+      marginBottom: spacing.smd,
+    },
+
+    // A list's rows carry the screen inset themselves, so the group runs to
+    // the column's edges and its text lines up with everything above it.
+    rowsHeading: {
+      color: theme.colors.foreground,
+      marginBottom: spacing.xs,
+    },
+    rows: {
+      marginHorizontal: -spacing.screenPadding,
+    },
+
+    group: {
+      marginBottom: spacing.md,
+    },
+    groupLabel: {
+      color: theme.colors.mutedForeground,
+      marginBottom: spacing.xs,
+    },
+    // Named variants side by side on one stage. They wrap, and each keeps to
+    // the stage's width, so a variant that is itself a row wraps inside its
+    // own cell instead of running off the screen.
+    specimens: {
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "flex-end",
-      gap: VARIANT_GAP,
+      columnGap: spacing.lg,
+      rowGap: spacing.lg,
     },
-    // Never wider than the row: a variant that wraps (filter chips) wraps
-    // inside its tile instead of running off the screen.
-    variant: {
+    specimen: {
       maxWidth: "100%",
-      gap: spacing.xs,
+      gap: spacing.sm,
     },
-    variantStage: {
-      alignItems: "flex-start",
-      justifyContent: "center",
-      padding: spacing.sm + 2,
-      borderRadius: spacing.radiusMd,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceSunken,
-    },
-    variantLabel: {
-      textAlign: "center",
+    specimenLabel: {
       color: theme.colors.mutedForeground,
     },
 
-    previewStage: {
-      alignItems: "center",
-      justifyContent: "center",
-      minHeight: 140,
-      padding: spacing.cardPadding,
-      borderRadius: spacing.radiusLg,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceSunken,
+    snippetGap: {
+      marginTop: spacing.md,
+    },
+    docLine: {
+      color: theme.colors.mutedForeground,
+      marginTop: spacing.smd,
+    },
+    docPath: {
+      color: theme.colors.textDim,
     },
 
     cta: {

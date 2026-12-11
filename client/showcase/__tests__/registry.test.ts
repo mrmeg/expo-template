@@ -13,8 +13,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
+import { BLOCK_USAGE, COMPONENT_PURPOSE } from "../docs.generated";
 import { TEMPLATE_CATEGORIES } from "../filters";
 import {
+  BLOCKS,
   COMPONENTS,
   DEMOS,
   SCREEN_TEMPLATES,
@@ -146,6 +148,34 @@ describe("template registry — components", () => {
   it("import paths use the package component namespace", () => {
     for (const entry of COMPONENTS) {
       expect(entry.importPath).toMatch(/^@mrmeg\/expo-ui\/components\/[A-Z][A-Za-z0-9]+$/);
+    }
+  });
+});
+
+/**
+ * `docs.generated.ts` is copied from the kit docs' frontmatter and the block
+ * READMEs (`bun run gen:showcase`). A component added to the registry with no
+ * `use-for` line would show a card with a name and nothing under it; a block
+ * with no "Use it" fence would show a page with no code.
+ */
+describe("showcase docs — every entry has its words", () => {
+  it("every component has a purpose line that reads as a sentence fragment", () => {
+    const missing = COMPONENTS.filter((entry) => !COMPONENT_PURPOSE[entry.id]?.useFor).map((entry) => entry.id);
+    expect(missing).toEqual([]);
+    for (const entry of COMPONENTS) {
+      const { useFor, doc } = COMPONENT_PURPOSE[entry.id];
+      expect({ id: entry.id, capitalized: /^[A-Z0-9]/.test(useFor) }).toEqual({ id: entry.id, capitalized: true });
+      expect({ id: entry.id, emDash: useFor.includes("—") }).toEqual({ id: entry.id, emDash: false });
+      expect(fs.existsSync(path.join(REPO_ROOT, doc))).toBe(true);
+    }
+  });
+
+  it("every block has a summary and usage that imports from its own folder", () => {
+    for (const block of BLOCKS) {
+      const usage = BLOCK_USAGE[block.id];
+      expect({ id: block.id, hasUsage: Boolean(usage?.code) }).toEqual({ id: block.id, hasUsage: true });
+      expect(usage.summary.length).toBeGreaterThan(0);
+      expect(usage.code).toContain(`@/client/blocks/${block.id}`);
     }
   });
 });

@@ -32,6 +32,7 @@ const GENERATORS = [
   { script: "icons:tabs", artifacts: "client/tabIcons.generated.ts, assets/icons/tabs/manifest.json" },
   { script: "gen:templates", artifacts: "client/templates/registry.generated.ts" },
   { script: "gen:blocks", artifacts: "client/blocks/registry.generated.ts" },
+  { script: "gen:showcase", artifacts: "client/showcase/docs.generated.ts" },
   {
     script: "docs:ui",
     artifacts:

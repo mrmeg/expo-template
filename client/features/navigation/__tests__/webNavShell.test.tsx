@@ -53,6 +53,8 @@ import {
   COMPONENT_CATEGORY_LABELS,
 } from "@/client/showcase/filters";
 import {
+  BLOCKS,
+  COMPONENTS,
   SCREEN_TEMPLATES,
   getBlockCount,
   getComponentCount,
@@ -160,7 +162,7 @@ jest.mock("expo-router", () => {
 });
 
 const linkAsChildStyles: { testID?: string; style: unknown }[] =
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+   
   (require("expo-router") as { __linkAsChildStyles: { testID?: string; style: unknown }[] })
     .__linkAsChildStyles;
 
@@ -249,8 +251,8 @@ describe("WebNavShell under web document scrolling", () => {
 
   it("keeps the chrome in place with app-set test IDs, never generated class names", () => {
     const css = getWebNavShellCss();
-    expect(css).toContain('#root [data-testid="web-nav-top-bar"]{position:sticky;top:0;z-index:20;transition:transform 200ms cubic-bezier(0.2,0,0,1)}');
-    expect(css).toContain('#root [data-testid="web-nav-rail"]{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh}');
+    expect(css).toContain("#root [data-testid=\"web-nav-top-bar\"]{position:sticky;top:0;z-index:20;transition:transform 200ms cubic-bezier(0.2,0,0,1)}");
+    expect(css).toContain("#root [data-testid=\"web-nav-rail\"]{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh}");
     // Stack headers stick under the top bar where there is one.
     expect(css).toContain(`top:${WEB_TOP_BAR_HEIGHT}px`);
     expect(css).not.toMatch(/\.css-|\.r-[a-z]/);
@@ -258,8 +260,8 @@ describe("WebNavShell under web document scrolling", () => {
 
   it("slides the top bar and sticky stack headers on scroll down, and not under reduced motion", () => {
     const css = getWebNavShellCss();
-    const rail = '#root [data-testid="web-nav-shell-rail"]';
-    const topBar = '[data-testid="web-nav-top-bar"]';
+    const rail = "#root [data-testid=\"web-nav-shell-rail\"]";
+    const topBar = "[data-testid=\"web-nav-top-bar\"]";
     const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
     expect(css).toContain(`html[data-web-top-bar="hidden"] #root ${topBar}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
     expect(css).toContain(`html[data-web-top-bar="hidden"] ${rail} ${header}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
@@ -268,11 +270,11 @@ describe("WebNavShell under web document scrolling", () => {
 
   it("keeps the top bar and a header with keyboard focus on screen, with no slide to scroll into view", () => {
     const css = getWebNavShellCss();
-    const overlay = '#root [data-testid="web-nav-shell-overlay"]';
-    const collapsed = '#root [data-testid="web-nav-shell-collapsed"]';
-    const topBar = '[data-testid="web-nav-top-bar"]';
+    const overlay = "#root [data-testid=\"web-nav-shell-overlay\"]";
+    const collapsed = "#root [data-testid=\"web-nav-shell-collapsed\"]";
+    const topBar = "[data-testid=\"web-nav-top-bar\"]";
     const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
-    const hidden = 'html[data-web-top-bar="hidden"]';
+    const hidden = "html[data-web-top-bar=\"hidden\"]";
     // Focus in the top bar: it does not slide, and nothing transitions.
     expect(css).toContain(`${hidden} #root ${topBar}:not(:has(:focus-visible)){transform:translateY(-100%)}`);
     expect(css).toContain(`#root ${topBar}:has(:focus-visible),#root ${header}:has(:focus-visible){transition:none}`);
@@ -287,7 +289,7 @@ describe("WebNavShell under web document scrolling", () => {
     // restyle all of it. Every compound is inspected: a :has() may sit only in
     // a selector's last compound, and that compound must be the top bar or a
     // stack header.
-    const topBar = '[data-testid="web-nav-top-bar"]';
+    const topBar = "[data-testid=\"web-nav-top-bar\"]";
     const header = `div:has(+ div > div > [${WEB_STACK_HEADER_ATTRIBUTE}="sticky"])`;
     const misplacedHas = (css: string) =>
       css
@@ -308,11 +310,11 @@ describe("WebNavShell under web document scrolling", () => {
 
     expect(misplacedHas(getWebNavShellCss())).toEqual([]);
     // The check itself catches a :has() on the shell or the overlay element, last compound or not.
-    const overlay = '#root [data-testid="web-nav-shell-overlay"]';
+    const overlay = "#root [data-testid=\"web-nav-shell-overlay\"]";
     expect(misplacedHas(`${overlay}:has(:focus-visible) ${topBar}{transition:none}`)).toHaveLength(1);
     expect(misplacedHas(`${overlay}:has(:focus-visible){transition:none}`)).toHaveLength(1);
     expect(misplacedHas(`#root [data-testid="web-nav-shell-rail"]:has(${topBar}){top:0}`)).toHaveLength(1);
-    expect(misplacedHas(`#root div:has([data-testid="web-nav-pane"]){top:0}`)).toHaveLength(1);
+    expect(misplacedHas("#root div:has([data-testid=\"web-nav-pane\"]){top:0}")).toHaveLength(1);
 
     // `:has()` is never nested: a browser drops a rule that nests it.
     const css = getWebNavShellCss();
@@ -451,6 +453,46 @@ describe("DrawerNavContent", () => {
     expect(
       screen.getByTestId("drawer-category-all").props.accessibilityState?.selected,
     ).toBe(false);
+  });
+
+  it("lists every component by category on a component's page, and marks the open one", async () => {
+    route.pathname = "/components/Switch";
+    await render(<DrawerNavContent />);
+
+    // The category filter belongs to the grid, not to one component's page.
+    expect(screen.queryByTestId("drawer-category-nav")).toBeNull();
+
+    for (const entry of COMPONENTS) {
+      const row = screen.getByTestId(`drawer-component-${entry.id}`);
+      expect(within(screen.getByTestId(`drawer-components-${entry.category}`)).getByTestId(row.props.testID)).toBeTruthy();
+      expect({ id: entry.id, selected: row.props.accessibilityState?.selected }).toEqual({
+        id: entry.id,
+        selected: entry.id === "Switch",
+      });
+    }
+    // Components itself stays the active library row.
+    expect(screen.getByTestId("drawer-nav-components").props.accessibilityState?.selected).toBe(true);
+  });
+
+  it("lists every block on a block's page, and marks the open one", async () => {
+    route.pathname = `/blocks/${BLOCKS[1].id}`;
+    await render(<DrawerNavContent />);
+
+    const nav = within(screen.getByTestId("drawer-block-nav"));
+    for (const block of BLOCKS) {
+      expect(nav.getByText(block.label)).toBeTruthy();
+      expect(screen.getByTestId(`drawer-block-${block.id}`).props.accessibilityState?.selected).toBe(
+        block.id === BLOCKS[1].id,
+      );
+    }
+    expect(screen.getByTestId("drawer-nav-blocks").props.accessibilityState?.selected).toBe(true);
+    expect(screen.queryByTestId("drawer-components-form")).toBeNull();
+  });
+
+  it("shows no sibling list on the blocks gallery itself", async () => {
+    route.pathname = "/blocks";
+    await render(<DrawerNavContent />);
+    expect(screen.queryByTestId("drawer-block-nav")).toBeNull();
   });
 
   it("passes every Link asChild child a flat style object (linkPressableStyle contract)", async () => {
