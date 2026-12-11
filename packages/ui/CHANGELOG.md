@@ -7,7 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 One prop is gone, `SectionHeader`'s `eyebrow`; nothing else needs an app
 change. Screens do look different in places, which is why this is a minor
-version. After upgrading from 0.44.0, look at:
+version. 0.44.0 was never published, so coming from 0.43.0, read its section
+below too. After upgrading, look at:
 
 - **Android:** rows, tab and segment tracks, and every control that reads
   `spacing.touchTarget` are 4 dp taller (48, not 44).
@@ -44,6 +45,15 @@ version. After upgrading from 0.44.0, look at:
   `__DEV__`. If the kit pieces in that fallback throw too, a plain React
   Native fallback with the same button takes over. `ErrorFallbackProps` is
   exported for your own `FallbackComponent`.
+- **A `surface` treatment, with `useLitSurface` and `litSurfaceStyle`
+  (`hooks`).** `surface: "lit"` gives `Card` (the `default` variant) and
+  `Drawer` panels a soft wash of `accent` light from their top: a card is lit
+  from the upper left, a drawer or rail gets a band behind its header only, so
+  a selected row lower down keeps its contrast. In dark a card also gets a 1px
+  top highlight. The default, `"flat"`, draws no light.
+  `useLitSurface("card" | "panel")` returns the style (or `null` when flat)
+  for an app's own surface, and `litSurfaceStyle(kind, color, dark)` is its
+  pure form. Drawn with `backgroundImage`, like `AmbientGlow`.
 - **`useOverlayEdge` (`hooks`).** Returns `edge(shadow, borderColor?)`: the
   edge style of a floating surface. A shadow and a transparent border in
   light, the border in dark, both under more contrast. The border stays in

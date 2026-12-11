@@ -24,6 +24,7 @@ describe("useTreatment", () => {
       focusRing: "soft",
       elevation: "hairline",
       chrome: "solid",
+      surface: "flat",
     });
   });
 

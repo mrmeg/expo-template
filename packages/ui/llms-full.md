@@ -428,6 +428,8 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 
 Not a layout box. Around a section, a form or a row group, and nested in another card, it spends the screen's width on borders and insets; see Screen layout in `LLM_USAGE.md`.
 
+The `surface: "lit"` treatment (`useThemeStore.getState().setTreatments`) lights the `default` variant with a soft `accent` wash from its top, plus a 1px top highlight in dark. An app's own tile matches it with `useLitSurface("card")` from `hooks`; never put an `AmbientGlow` behind a card.
+
 ---
 
 <!-- Source: docs/components/Carousel.md -->
@@ -508,6 +510,8 @@ Its scroll view centres the content and scrolls when the content is taller than 
 `Drawer.Content` owns the safe-area padding at the top and bottom; padding the children for it too doubles the gap.
 
 An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. The `rail` variant is docked, not modal, so none of them apply to it.
+
+Under the `surface: "lit"` treatment both variants get a band of `accent` light behind the header, short enough that a selected row lower down keeps its contrast. `useLitSurface("panel")` gives an app's own side panel the same band.
 
 ---
 
@@ -592,7 +596,7 @@ The back button is a `Pressable` inside `Glass`, not an `IconButton`, which woul
 - Android 12+ can blur only a target view: the `GlassBackdrop` of the enclosing `GlassScene`, which is why the scene exists. A `Glass` inside its own backdrop (a chip on a photo in the scroll) draws solid there.
 - Glass often draws without blur: Android 11 and older, Reduce Transparency, `blur={false}`, and an app without the optional peers `expo-blur` and `expo-glass-effect` (they load only when a `Glass` draws, so imports work without them). It then uses a more opaque tint with the same edge and shadow. Design text for that solid fill first, so it reads either way.
 - `variant="control"` is Liquid Glass on iOS 26 (`interactive` reacts to touch) and the regular material elsewhere.
-- `AmbientGlow` paints soft radial glows that floating glass picks color up from. Two uses fit: behind real media (a cover photo, an artwork), and behind each screen's top under a glass-chrome look such as `lumenLook`, where the glass bars float over it. Position it absolutely behind that content, with theme colors or colors sampled from the media. On a solid-chrome screen with no media behind it, it has nothing to color and is decoration.
+- `AmbientGlow` paints soft radial glows that floating glass picks color up from. Two uses fit: behind real media (a cover photo, an artwork), and behind each screen's top under a glass-chrome look such as `lumenLook`, where the glass bars float over it. Position it absolutely behind that content, with theme colors or colors sampled from the media. On a solid-chrome screen with no media behind it, it has nothing to color and is decoration. A card or drawer that should catch light takes the `surface: "lit"` treatment (`useLitSurface`), not a glow behind it.
 
 ---
 

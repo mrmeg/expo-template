@@ -8,26 +8,41 @@ import { applyLook, lumenLook, refinedLook, type Look } from "@mrmeg/expo-ui/sta
 export const APP_STYLE_STORAGE_KEY = "app-style";
 
 /**
- * The app's base look, chosen under Settings → Style: Lumen (default — Refined
- * with glass chrome and a whisper-subtle ambient glow) or Refined (the kit's
- * flat defaults). A look previewed from the Looks section sits on top of it
- * and hands back to it (`client/showcase/looks/lookSession.ts`).
+ * Lumen with lit surfaces (`surface: "lit"`): cards and drawers catch a soft
+ * accent light across their tops, and a card's top edge a 1px highlight in
+ * dark. An experiment to compare against Lumen, which stays the default.
  */
-export type AppStyle = "refined" | "lumen";
+export const lumenLitLook: Look = {
+  ...lumenLook,
+  id: "lumen-lit",
+  name: "Lumen lit",
+  description: "Lumen, with cards and drawers lit across their tops by the accent.",
+  treatments: { ...lumenLook.treatments, surface: "lit" },
+};
+
+/**
+ * The app's base look, chosen under Settings → Style: Lumen (default — Refined
+ * with glass chrome and a whisper-subtle ambient glow), Lumen lit (Lumen with
+ * lit cards and drawers) or Refined (the kit's flat defaults). A look
+ * previewed from the Looks section sits on top of it and hands back to it
+ * (`client/showcase/looks/lookSession.ts`).
+ */
+export type AppStyle = "refined" | "lumen" | "lumen-lit";
 
 export const DEFAULT_APP_STYLE: AppStyle = "lumen";
 
 export const APP_STYLES: readonly { value: AppStyle; look: Look }[] = [
   { value: "refined", look: refinedLook },
   { value: "lumen", look: lumenLook },
+  { value: "lumen-lit", look: lumenLitLook },
 ];
 
 export function lookForAppStyle(style: AppStyle): Look {
-  return style === "lumen" ? lumenLook : refinedLook;
+  return APP_STYLES.find((option) => option.value === style)?.look ?? refinedLook;
 }
 
 function parseStored(raw: string | null): AppStyle | null {
-  return raw === "refined" || raw === "lumen" ? raw : null;
+  return APP_STYLES.find((option) => option.value === raw)?.value ?? null;
 }
 
 function hasLocalStorage(): boolean {

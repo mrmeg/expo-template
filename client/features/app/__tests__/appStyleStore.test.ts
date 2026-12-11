@@ -50,4 +50,22 @@ describe("appStyleStore", () => {
 
     expect(useThemeStore.getState().treatmentOverrides.chrome).toBe("glass");
   });
+
+  it("applies a saved Lumen lit: glass chrome and lit surfaces, and Lumen turns the surfaces flat again", async () => {
+    await AsyncStorage.setItem(APP_STYLE_STORAGE_KEY, "lumen-lit");
+
+    await renderHook(() => useAppStyle());
+    await act(async () => {
+      await useAppStyleStore.getState().loadStyle();
+    });
+
+    expect(useAppStyleStore.getState().style).toBe("lumen-lit");
+    expect(useThemeStore.getState().treatmentOverrides).toEqual({ chrome: "glass", surface: "lit" });
+
+    await act(() => {
+      useAppStyleStore.getState().setStyle("lumen");
+    });
+
+    expect(useThemeStore.getState().treatmentOverrides).toEqual({ chrome: "glass" });
+  });
 });

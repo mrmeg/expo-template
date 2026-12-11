@@ -107,6 +107,7 @@ const en = {
     contrastMatchesDevice: "Matches your device",
     styleTitle: "Style",
     styleLumen: "Glass bars over a soft glow",
+    styleLumenLit: "Lumen, with lit cards and drawers",
     language: "Language",
     about: "About",
     version: "Version",

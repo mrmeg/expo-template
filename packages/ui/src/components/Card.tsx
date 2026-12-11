@@ -14,6 +14,7 @@ import {
 import { StyledText, TextProps } from "./StyledText";
 import { useTheme } from "../hooks/useTheme";
 import { useShape } from "../hooks/useShape";
+import { useLitSurface } from "../hooks/useLitSurface";
 import { useScalePress } from "../hooks/useScalePress";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
@@ -97,6 +98,13 @@ function Card({
   // light shadow and none in dark, so the `cardDefault` 1px `border` below is
   // what draws the card's edge there; "layered" is the dual-layer shadow.
   const shadowStyle = getShadowStyle("subtle");
+  // `surface: "lit"`: accent light across the top. Its dark top highlight joins
+  // a shadow the elevation treatment draws rather than replacing it.
+  const lit = useLitSurface("card");
+  const litStyle =
+    lit?.boxShadow && shadowStyle.boxShadow
+      ? { ...lit, boxShadow: `${lit.boxShadow as string}, ${shadowStyle.boxShadow as string}` }
+      : lit;
   // Host-app `setShape({ card })`, on the surface and on the pressable ring wrapper.
   const cardRadius = useShape("card")?.borderRadius ?? spacing.radiusLg;
   const ctx = { theme, styles };
@@ -116,6 +124,7 @@ function Card({
         { borderRadius: cardRadius },
         variant === "default" && styles.cardDefault,
         variant === "default" && shadowStyle,
+        variant === "default" && litStyle,
         variant === "outline" && styles.cardOutline,
         variant === "ghost" && styles.cardGhost,
         styleOverride,
