@@ -813,6 +813,7 @@ exported from `state`:
 | `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, or a 2px `background` gap plus a 2px `ring` |
 | `elevation` | `"hairline"`, `"layered"` | Only the `subtle` shadow: a 1px light shadow (none in dark), or the dual-layer shadow with the dark top highlight |
 | `chrome` | `"solid"`, `"glass"` | Read by the host app, not the kit: its tab bar, top bar and headers as `Glass`, and an `AmbientGlow` behind its screens' tops |
+| `surface` | `"flat"`, `"lit"` | `Card` (the `default` variant) and `Drawer` panels: flat fills, or a soft `accent` light from their top (a band behind a drawer's header), with a 1px top highlight on cards in dark. `useLitSurface` lights an app's own surface the same way |
 
 ```tsx
 import { applyLook, refinedLook, useThemeStore } from "@mrmeg/expo-ui/state";
@@ -1448,7 +1449,8 @@ are named exports only.
 | Hook | Returns |
 |------|---------|
 | `useResources(options?)` | `{ loaded, error }` — loads the Allo Sharp faces (icons are SVG drawn from glyph data, nothing to load); `{ serif, serifFonts, sans, sansFonts }` opt into the Newsreader serif and the other sans presets |
-| `useTreatment(name)` | The active value of one treatment (`segmentedSelection`, `switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`) |
+| `useTreatment(name)` | The active value of one treatment (`segmentedSelection`, `switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`, `surface`) |
+| `useLitSurface(kind)` | Under `surface: "lit"`, the style that lights a `"card"` or a `"panel"` (drawer, rail) from its top with `accent`; `null` when the treatment is `"flat"`. Spread it after the surface's own style. `litSurfaceStyle(kind, color, dark)` is the pure form |
 | `loadSansPreset(preset, nativeFonts?)` | Loads a sans preset and switches `sansSerif` to it |
 | `useTheme()` | Active theme, scheme helpers, shadow/contrast/alpha helpers |
 | `useStyles(factory)` | Memoized theme-aware styles plus the `useTheme()` helpers |

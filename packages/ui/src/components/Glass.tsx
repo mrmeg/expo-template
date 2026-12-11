@@ -237,8 +237,10 @@ const GLOW_FALLOFF = [
  * as the backdrop of a glass-chrome look (`lumenLook`), where the glass tab bar
  * and headers float over it. Without glass to color, and with no media behind
  * it, a glow is decoration: don't add one to a solid-chrome screen, a card or a
- * button. Pass theme colors (`theme.colors.*`, or colors sampled from the
- * media), not literals. Draws with a
+ * button. A card or drawer that should catch light takes the `surface: "lit"`
+ * treatment (`useLitSurface`), which lights its own fill, not a glow behind
+ * it. Pass theme colors (`theme.colors.*`, or colors sampled from the media),
+ * not literals. Draws with a
  * `backgroundImage` of multi-stop radial gradients, which React Native (0.80+)
  * paints natively and the web paints as CSS, so it looks the same everywhere
  * with no image or package. Position it absolutely behind that content; it
