@@ -6,10 +6,8 @@ instead-of: "Hand-rolled `useSafeAreaInsets` padding, `SafeAreaView` per screen"
 
 # Screen
 
-The `Screen` rules (explicit `edges`, `scroll`, `padded`, the one 16 pt horizontal inset) are in [`LLM_USAGE.md`](../../LLM_USAGE.md#screen-layout), Screen Layout. A complete screen is the Minimal Example in [`Item.md`](Item.md#minimal-examples).
+Every screen root is a `Screen`; the rules for `edges`, `scroll`, `padded` and the one 16 pt inset are under Screen layout in `LLM_USAGE.md`, and a complete screen is the example in [`Item.md`](Item.md#minimal-examples).
 
-`scrollComponent` swaps the `ScrollView` for another scroller with the same props (`KeyboardAwareScrollView`, `Animated.ScrollView`). Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse; `scrollProps` and `scrollComponent` then apply on native only. Inside `WebDocumentScrollOff` (every kit overlay's content) it stays a `ScrollView` ([README](../../README.md#web-document-scrolling)).
-
-`backdrop` renders an optional full-bleed layer behind the screen's content (inheriting `<UIProvider screenBackdrop={...}>` when omitted; pass `backdrop={null}` to opt out). Under web document scrolling, the backdrop sits in the outer frame so `maxWidth` content columns never clip it.
-
-`ScreenChromeContext` (`useScreenChrome`, `useScreenScrollHandler` in `@mrmeg/expo-ui/state`) lets a navigator with an overlaying transparent/auto-hiding header supply `headerInset` and an `onScroll` listener. `Screen` adds `headerInset` to top padding automatically when `"top"` is not in `edges` (pass `headerInset="none"` when an inner `FlatList` pads itself instead) and forwards vertical scroll metrics from `Screen scroll`.
+- Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse. `scrollProps` and `scrollComponent` then apply on native only; listen on `window` for web scroll. Inside `WebDocumentScrollOff` (every kit overlay's content) it stays a `ScrollView`.
+- A screen with its own scroller (a `FlatList`, a scroll view inside a keyboard-avoiding view) leaves `"bottom"` out of `edges` and adds `useWindowInsets().bottom` to the scroller's `contentContainerStyle`. With `"bottom"` on the non-scrolling frame the list stops 34 pt above the screen edge and its rows are cut off there instead of passing under the home indicator.
+- Under a navigator with a transparent header (through `ScreenChromeContext`), `Screen` adds the header's height to its top padding when `"top"` is not in `edges`. Pass `headerInset="none"` when an inner `FlatList` applies that inset to its own content, so rows scroll under the header instead of starting below it.

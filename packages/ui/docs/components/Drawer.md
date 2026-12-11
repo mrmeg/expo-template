@@ -6,21 +6,8 @@ instead-of: "Custom sliding panels"
 
 # Drawer
 
-- `Drawer.Header` takes `icon`, `title`, and `action` slots for a compact app-brand row; put `Drawer.ToggleCollapse` in `action` for a trailing rail control. `Drawer.Content` owns safe-area top/bottom padding — do not duplicate it in children.
+`Drawer.Content` owns the safe-area padding at the top and bottom; padding the children for it too doubles the gap.
 
-## Minimal Examples
+An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. The `rail` variant is docked, not modal, so none of them apply to it.
 
-```tsx
-import { Drawer, Icon } from "@mrmeg/expo-ui/components";
-import { Image } from "@mrmeg/expo-ui/components/Image";
-
-<Drawer.Header
-  icon={<Image source={appLogo} alt="" style={{ width: 24, height: 24 }} />}
-  title={appName}
-  action={
-    <Drawer.ToggleCollapse>
-      <Icon name="panel-left" decorative />
-    </Drawer.ToggleCollapse>
-  }
-/>
-```
+Under the `surface: "lit"` treatment both variants get a band of `accent` light behind the header, short enough that a selected row lower down keeps its contrast. `useLitSurface("panel")` gives an app's own side panel the same band.

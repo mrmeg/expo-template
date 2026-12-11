@@ -2,10 +2,23 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
 import { getAlloStylesheetUrl, sansStylesheetIds } from "../constants/alloWebFonts";
-import { defaultSansPreset, type SansPreset, type SerifPreset } from "../constants/fonts";
+import {
+  defaultSansPreset,
+  type FontFamilyOverride,
+  type FontFamilyWeight,
+  type SansPreset,
+  type SerifPreset,
+} from "../constants/fonts";
 import { alloFonts } from "../lib/alloFonts";
 import { loadNativeFonts } from "../lib/loadNativeFonts";
 import { useThemeStore } from "../state/themeStore";
+
+const FONT_WEIGHT_KEYS: readonly FontFamilyWeight[] = ["light", "regular", "medium", "semibold", "bold"];
+
+/** True when an override sets an upright weight; `italic` or `postScript` alone leaves the preset in place. */
+function hasFamilyWeights(group: FontFamilyOverride | undefined): boolean {
+  return group !== undefined && FONT_WEIGHT_KEYS.some((key) => group[key] !== undefined);
+}
 
 interface LoadResourcesResult {
   loaded: boolean;
@@ -147,7 +160,7 @@ export async function loadSansPreset(
   nativeFonts?: Record<string, number | string> | null,
 ): Promise<void> {
   const store = useThemeStore.getState();
-  if (store.fontOverrides.families?.sansSerif) return;
+  if (hasFamilyWeights(store.fontOverrides.families?.sansSerif)) return;
 
   if (Platform.OS === "web") {
     store.setSansPreset(preset);
@@ -183,7 +196,7 @@ let warnedMissingSerifFonts = false;
  */
 async function loadSerifPreset(options: UseResourcesOptions): Promise<void> {
   if (options.serif !== "newsreader") return;
-  if (useThemeStore.getState().fontOverrides.families?.serif) return;
+  if (hasFamilyWeights(useThemeStore.getState().fontOverrides.families?.serif)) return;
 
   if (Platform.OS === "web") {
     useThemeStore.getState().setSerifPreset("newsreader");
@@ -227,8 +240,9 @@ function startResourceLoad(
 ): () => void {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
-  const sansSerifOverridden =
-    !!useThemeStore.getState().fontOverrides.families?.sansSerif;
+  const sansSerifOverridden = hasFamilyWeights(
+    useThemeStore.getState().fontOverrides.families?.sansSerif,
+  );
 
   async function loadResourcesAndDataAsync() {
     try {

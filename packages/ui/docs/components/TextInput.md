@@ -6,16 +6,14 @@ instead-of: "Raw `TextInput` plus repeated label/error code"
 
 # TextInput
 
-Owns label, helper/error text, clear button, password reveal, numeric filtering, left/right elements.
+On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
-- `TextInput` on iOS/Android hides its visible label and `helperText` from assistive tech (the native field's name and hint carry them), keeps `errorText` as its own element and announces it when it appears or changes, and speaks `required` as `requiredHint` in the hint: pass a translated `requiredHint` (default `"required"`) on required fields. Native tests that `getByText` a hidden `helperText` or label need `{ includeHiddenElements: true }`; `errorText` queries are unchanged. Web uses `aria-label`, `aria-describedby` and `aria-required`.
-- `TextInput` `onBlur` fires only after a real focus on Android (the native field's first-composition blur is dropped in the package); validate on blur directly and do not add a touched-fields guard in app code.
-
-## Minimal Examples
+- `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours.
+- Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
+- Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. `required` is spoken as `requiredHint` (default `"required"`), so pass a translated one.
+- `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
 
 ```tsx
-import { Button, Switch, TextInput } from "@mrmeg/expo-ui/components";
-
 <TextInput
   label="Email"
   placeholder="you@example.com"
@@ -23,10 +21,4 @@ import { Button, Switch, TextInput } from "@mrmeg/expo-ui/components";
   keyboardType="email-address"
   errorText={emailError}
 />
-
-<Switch checked={enabled} onCheckedChange={setEnabled} variant="ios" />
-
-<Button preset="default" size="lg" fullWidth loading={isSubmitting}>
-  Continue
-</Button>
 ```

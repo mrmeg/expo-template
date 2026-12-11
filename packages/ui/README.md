@@ -5,50 +5,35 @@ a universal component library for iOS, Android, and web. MIT licensed.
 
 ## For LLMs And Coding Agents
 
-Read `node_modules/@mrmeg/expo-ui/llms.txt` first, then `LLM_USAGE.md`
-(cross-cutting rules and the component index), then only the component docs you
-use, from `docs/components/index.md` (one file per family), before creating
-app-local UI primitives. `llms-full.md` is all of them in one file. Everything
-ships in the npm tarball.
+Agent docs ship in the tarball: `llms.txt` (the few cross-cutting rules, which
+`expo-ui-agents` inlines into the app's `AGENTS.md`), `LLM_USAGE.md` (app setup,
+theme, screen layout and the component index), `docs/components/<Family>.md`
+(one file per family), and `llms-full.md` (all of them in one file).
 
-The same rules are available as an ESLint plugin: `@mrmeg/eslint-plugin-expo-ui`
-turns the theme and text rules into diagnostics at the call site — raw colors,
-off-scale spacing and radius, appearance overrides on package components, and raw
-primitives that have a wrapper here. See [`../lint/README.md`](../lint/README.md)
-for the config block. It reads the design-system facts from
-`@mrmeg/expo-ui/design-system.json`, the manifest this package's build ships, so
-the diagnostics quote the tokens, presets and sizes of the installed release. The
-plugin's first npm release is still pending, and only `@mrmeg/expo-ui` releases
-built after the manifest was added ship it: the installed release has one when
-`node_modules/@mrmeg/expo-ui/dist/design-system.json` exists.
+`@mrmeg/eslint-plugin-expo-ui` turns the theme and text rules into diagnostics
+at the call site: raw colors, off-scale spacing and radius, appearance overrides
+on package components, and raw primitives that have a wrapper here. It reads
+`@mrmeg/expo-ui/design-system.json` from the installed release, so its messages
+quote that release's tokens, presets and sizes. Its first npm release is
+pending, so until then nothing checks these rules in an app. Config:
+[`../lint/README.md`](../lint/README.md).
 
 ## Agent Setup
 
 An agent follows the rules already in its context far more reliably than rules
 it has to decide to go and read. `expo-ui-agents` puts them there: it writes a
-marked section into the app's root `AGENTS.md` holding the version of each
-installed `@mrmeg` package (`@mrmeg/expo-ui`, `@mrmeg/expo-media`,
-`@mrmeg/expo-purchases`, `@mrmeg/eslint-plugin-expo-ui`), the compact `llms.txt`
-of each, and the version-matched doc files in `node_modules`.
+marked section into the app's root `AGENTS.md` with the version of each
+installed `@mrmeg` package, its `llms.txt`, and the paths of its
+version-matched docs in `node_modules`.
 
 ```sh
 bunx expo-ui-agents           # write or refresh the section (creates AGENTS.md if absent)
-bunx expo-ui-agents --check   # exit 1 when the section is missing or stale; writes nothing
+bunx expo-ui-agents --check   # CI, after install: exit 1 when the section is missing or stale
 ```
 
-Run it from the app root after installing, and again after upgrading a package.
-Packages come from `package.json` (`dependencies` and `devDependencies`) and are
-read from `node_modules`; one that is listed but not installed is skipped with a
-warning. `--file <path>` writes a different file. The section sits between
-`<!-- @mrmeg/packages:start -->` and `<!-- @mrmeg/packages:end -->`: a first run
-inserts it just before `## Agent Workflow` (or appends it), a later run replaces
-it in place, and every byte outside the markers, such as a Convex block or the
-workflow section, stays as it was. The output is deterministic, so CI can fail a
-package bump that left it stale:
-
-```sh
-bunx expo-ui-agents --check   # after the install step in CI
-```
+Rerun it after upgrading a package. A first run inserts the section before
+`## Agent Workflow` (or appends it), a rerun replaces it in place, and the rest
+of the file stays as it was; `--help` lists the options.
 
 ## Install
 
@@ -56,7 +41,7 @@ bunx expo-ui-agents --check   # after the install step in CI
 bun add @mrmeg/expo-ui
 ```
 
-Tested hosts: Expo SDK 56–58 (58 in beta), React 19.2, React Native 0.85–0.88, React Native
+Tested hosts: Expo SDK 56–58, React 19.2, React Native 0.85–0.88, React Native
 Web 0.21. Install these peers at the versions your Expo SDK recommends: `expo`,
 `@expo/ui`, `expo-font`, `expo-haptics`, `react`, `react-native`,
 `react-native-web`, `react-native-gesture-handler`,
@@ -556,9 +541,11 @@ resolves them. Under `more` a few tokens change and the rest inherit the scheme
 |---|---|---|
 | light | `accent` | `teal700` `#0F766E` |
 | light | `warning` | `amber700` `#B45309` |
-| light | `ring` | `neutral900` `#171717` |
-| dark | `destructiveForeground` | `neutral900` `#171717` |
-| dark | `ring` | `neutral300` `#D4D4D4` |
+
+Dark changes no token: its standard `ring` (`#D4D4D4`) and
+`destructiveForeground` (`#171717`) already clear the floors, as does the
+standard light `ring` (`#171717`). Under more contrast a floating surface keeps
+its border in light as well as its shadow (`useOverlayEdge`).
 
 Tokens the app overrides through `setColors`, `ThemeColorScope` or a look
 (`applyLook(classicLook)` sets full palettes) keep the app's value under more
@@ -637,7 +624,7 @@ everywhere at once:
 | `rowGap` | 12 | Gap between row media, content, actions |
 | `rowMinHeight` | 40 | Visual row height on web; native rows keep `touchTarget` |
 | `formRowMinHeight` | 32 | Checkbox and radio rows on web; native keeps `touchTarget` |
-| `touchTarget` | 44 | Minimum hit area for a control. `Button`, `Toggle` and `ToggleGroup` items reach it on every platform: native through computed `hitSlop`, web through a transparent hit extender inside the drawn box (react-native-web ignores `hitSlop`) |
+| `touchTarget` | 44 (48 on Android) | Minimum hit area for a control. Every kit control reaches it on native, by row height or by `hitSlop` computed from its drawn size. On web, `Button`, `IconButton`, `Toggle` and `ToggleGroup` items reach it through a transparent hit extender inside the drawn box (react-native-web ignores `hitSlop`). For your own small Pressable: `targetSlopFor`, `verticalSlopFor` and `WebHitTarget` from `@mrmeg/expo-ui/lib` |
 | `minTarget` | 24 | Smallest pointer target the kit draws on web (WCAG 2.5.8); `Checkbox`/`RadioGroup` grow their hit box to it around a smaller drawn box |
 
 Controls size themselves from their own `size` prop and ignore these tokens:
@@ -826,6 +813,7 @@ exported from `state`:
 | `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, or a 2px `background` gap plus a 2px `ring` |
 | `elevation` | `"hairline"`, `"layered"` | Only the `subtle` shadow: a 1px light shadow (none in dark), or the dual-layer shadow with the dark top highlight |
 | `chrome` | `"solid"`, `"glass"` | Read by the host app, not the kit: its tab bar, top bar and headers as `Glass`, and an `AmbientGlow` behind its screens' tops |
+| `surface` | `"flat"`, `"lit"` | `Card` (the `default` variant) and `Drawer` panels: flat fills, or a soft `accent` light from their top (a band behind a drawer's header), with a 1px top highlight on cards in dark. `useLitSurface` lights an app's own surface the same way |
 
 ```tsx
 import { applyLook, refinedLook, useThemeStore } from "@mrmeg/expo-ui/state";
@@ -1233,6 +1221,28 @@ as native, so emitting a numeric weight on top makes the browser synthesise a
 *second* bold layer over an already-bold face. Native always behaves as
 `"family"`.
 
+**iOS `TextInput` font names.** Native iOS `TextInput` passes `fontFamily` to
+SwiftUI's `Font.custom(_:size:)`, which resolves fonts through CoreText by
+their OpenType PostScript name (nameID 6, for example `"HankenGrotesk-Regular"`
+or `"AlloSharp-Regular"`), bypassing `expo-font`'s UIKit family alias map. The
+three bundled Allo presets (`"allo"`, `"allo-friendly"`, `"allo-round"`) supply
+their own PostScript names automatically (`sansPresetFamilies[preset].postScript`),
+so iPhone text fields render in Allo out of the box. For your own fonts (or an
+opt-in preset such as Inter or Geist), add `postScript` inside the family
+override — Android, web, `StyledText`, and every other component ignore it, and
+missing weights fall back to `postScript.regular` (without `postScript`, iOS
+fields keep the family name as given; an explicit `style={{ fontFamily }}` on a
+field is always used as given):
+
+```tsx
+useThemeStore.getState().setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } });
+```
+
+To find a font file's PostScript name on macOS, open the `.ttf`/`.otf` in Font
+Book, press `⌘I` (Show Font Info), and read **PostScript name** — or run
+`fc-scan --format '%{postscriptname}\n' path/to/font.ttf` (OpenType `name`
+table nameID 6).
+
 > Prefer `setFonts` over patching `node_modules`. Bun keys
 > `patchedDependencies` to an exact `name@version`, so a font patch silently
 > stops applying the next time you bump the package.
@@ -1264,7 +1274,7 @@ before building a new primitive.
 | `EmptyState` | No-data or recoverable error regions; the icon is a bare glyph, `tile` opts into the muted square; `bordered` never inside a `Card` or `ItemGroup` | Empty inbox, no results, failed list load |
 | `ErrorBoundary` | React render error fallback | Route-level and feature-level fallbacks |
 | `Icon` | Registered Lucide glyphs or custom art on theme tokens | Button accessories, menu icons, status glyphs |
-| `IconButton` | Icon-only command: required `accessibilityLabel`, `Button` presets and states, `square` or `circle`, 44 pt hit area on every platform | Refresh, close, camera and toolbar buttons |
+| `IconButton` | Icon-only command: required `accessibilityLabel`, `Button` presets and states, `square` or `circle`, a `spacing.touchTarget` hit area on every platform | Refresh, close, camera and toolbar buttons |
 | `AudioPlayer` | Themed audio player: `compact` row or `full` layout with artwork, title, scrubber, times and speed; `Live`, error and buffering states, web keyboard; subpath-only (`components/AudioPlayer`), needs `expo-audio` and `expo-image` | Voice notes, podcast episodes, track lists |
 | `Image` | Picture sized from an aspect ratio, with `fit` and focal `position`, placeholder, error state and required `alt`; subpath-only (`components/Image`), needs `expo-image` | Feed photos, grid thumbnails, covers and heroes |
 | `InputOTP` | Verification code entry | Email/SMS codes, MFA, invite codes |
@@ -1283,8 +1293,8 @@ before building a new primitive.
 | `Popover` | Anchored contextual content | Inline help, quick previews, small forms |
 | `Progress` | Determinate or indeterminate progress | Upload progress, onboarding completion |
 | `RadioGroup` | Mutually exclusive choices | Plan interval, visibility choice, survey answer |
-| `SectionHeader` | Title / description section intro; `eyebrow` is optional | Report headers, an account or orders section, empty-screen intros |
-| `SegmentedControl` | Segmented picker: native `@expo/ui` control at `md` on iOS/Android; the kit draws it on web and at `size="lg"` (44 pt on every platform); a `value` not in `values` selects none | View switchers, filters; `size="lg"` where segments need 44 pt targets |
+| `SectionHeader` | Title and description that introduce a section | Report headers, an account or orders section, empty-screen intros |
+| `SegmentedControl` | Segmented picker: native `@expo/ui` control at `md` on iOS/Android; the kit draws it on web and at `size="lg"` (`spacing.touchTarget` tall: 44 pt, 48 dp on Android); a `value` not in `values` selects none | View switchers, filters; `size="lg"` where segments need full-size targets |
 | `Select` | Option menus | Country, category, status pickers; `label` drives default item text |
 | `Separator` | Horizontal or vertical dividers | Section, menu, and toolbar dividers |
 | `Skeleton` | Loading placeholders | List, profile card, dashboard loading |
@@ -1439,7 +1449,8 @@ are named exports only.
 | Hook | Returns |
 |------|---------|
 | `useResources(options?)` | `{ loaded, error }` — loads the Allo Sharp faces (icons are SVG drawn from glyph data, nothing to load); `{ serif, serifFonts, sans, sansFonts }` opt into the Newsreader serif and the other sans presets |
-| `useTreatment(name)` | The active value of one treatment (`segmentedSelection`, `switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`) |
+| `useTreatment(name)` | The active value of one treatment (`segmentedSelection`, `switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`, `surface`) |
+| `useLitSurface(kind)` | Under `surface: "lit"`, the style that lights a `"card"` or a `"panel"` (drawer, rail) from its top with `accent`; `null` when the treatment is `"flat"`. Spread it after the surface's own style. `litSurfaceStyle(kind, color, dark)` is the pure form |
 | `loadSansPreset(preset, nativeFonts?)` | Loads a sans preset and switches `sansSerif` to it |
 | `useTheme()` | Active theme, scheme helpers, shadow/contrast/alpha helpers |
 | `useStyles(factory)` | Memoized theme-aware styles plus the `useTheme()` helpers |
@@ -1447,7 +1458,8 @@ are named exports only.
 | `useFontStyle(weight?, variant?)` | `{ fontFamily, fontWeight? }` resolved through `setFonts` overrides |
 | `useReducedMotion()` | `true` when the OS asks for reduced motion |
 | `useFocusVisible(options?)` | `{ focused, onFocus, onBlur }` for a `Pressable`; on web `focused` follows `:focus-visible` (keyboard only), so layer `getFocusRingStyle()` while it is true — the gate every kit control uses |
-| `useScalePress(options?)` | Animated style plus `onPressIn`/`onPressOut` for a `Pressable` (`scaleTo`, `haptic`, `disabled`) |
+| `useScalePress(options?)` | Animated style plus `onPressIn`/`onPressOut` for a `Pressable` (`scaleTo`, `haptic`, `disabled`; `reducedMotionOpacity` dims while pressed under Reduce Motion, for a control with no other pressed state) |
+| `useOverlayEdge()` | `edge(shadow, borderColor?)`: the edge of a floating surface, a `soft` or `elevated` shadow with a transparent border in light, the `border` hairline in dark, both under more contrast. Keep the surface's `borderWidth` and spread the result before a caller's `style` |
 | `useStaggeredEntrance(options?)` | One-off entrance animated style, a plain `fade` by default (`type`, `delay`; `STAGGER_DELAY` is 30). For one earned moment per screen, never per row; call it at a component's top level |
 | `usePresence(present, exitMs)` | Keeps a subtree mounted through its exit transition: `{ mounted, shown, onTransitionEnd }` (see Motion) |
 | `useCollapse(open, ms, options?)` | Height animation for collapsible content: clip and content styles plus layout and transition-end handlers (see Motion) |
@@ -1466,19 +1478,32 @@ render from) is written once per page view and then once resizing settles.
 - Use `Button.preset`, not `variant`: `default` is the neutral primary action,
   `secondary` a neutral secondary surface, `outline` lower emphasis, `ghost`
   compact toolbars, `link` text-like commands, `destructive` dangerous actions.
-  Every platform gives a Button a 44pt vertical target: native through computed
-  `hitSlop`, web through a transparent hit extender inside the drawn 28/32/40pt
-  box, so the visual size, layout and popover anchoring do not change; a caller
-  `hitSlop` replaces both (on web it is honoured too). Nested `StyledText`
-  inherits the Button size, so use `size="sm"` for popover, tooltip, and toolbar
-  triggers.
+  By default every platform extends a compact Button's vertical target to
+  `spacing.touchTarget` (44 pt; 48 dp on Android) without changing its layout: native through vertical-only `hitSlop` (`top`
+  and `bottom`, `left: 0, right: 0`, so neighbours in an 8 pt gap row never
+  overlap sideways), web through a transparent vertical hit extender inside the
+  drawn 28/32/40 pt box, so visual size, layout and popover anchoring do not
+  change; a caller `hitSlop` replaces both (on web it is honoured too). Under
+  React Native's New Architecture (Fabric), however, hit-testing clips to each
+  ancestor's layout frame before reaching descendants, so `hitSlop` on a 28,
+  32 or 40 pt button is lost whenever its enclosing row is no taller than the
+  button itself. Two ways out: pass `minTouchTarget` (default `false`) on
+  `Button` or `IconButton` so its root `Pressable` reserves the full target
+  height (and width, for icon-only buttons) with no negative margins
+  and centres the drawn surface inside it — suppressing default native
+  `hitSlop` and the default web hit extender so the two do not stack, with
+  `asChild` popovers/menus anchoring to that root box — or give the
+  enclosing row at least `minHeight: spacing.touchTarget` so the
+  default `hitSlop` stays inside the row's bounds and `asChild` triggers keep
+  anchoring to the drawn surface edge. Nested `StyledText` inherits the Button
+  size, so use `size="sm"` for popover, tooltip, and toolbar triggers.
 - A plain `View` whose `opacity` or `pointerEvents` follows state (`disabled`,
   `loading`, `checked`, `editable`) must be `collapsable={false}` on Android.
   Fabric hoists the children of a filled or bordered View into its parent while
   the opacity is 1 and pulls them back when it changes, and a flip racing a
   navigation pop crashes with `addViewAt: … View already has a parent`. The
-  package pins its own surfaces (`Button`, `TextInput`, `Slider`, `InputOTP`,
-  `Switch` labels); spread `stateSurfaceProps()` from `@mrmeg/expo-ui/lib` on
+  package pins its own surfaces (`Button`, `Checkbox`, `TextInput`, `Slider`,
+  `InputOTP`, `Switch` labels); spread `stateSurfaceProps()` from `@mrmeg/expo-ui/lib` on
   app-owned surfaces (`<View {...stateSurfaceProps()} style={{ opacity:
   disabled ? 0.5 : 1 }} />`). `Pressable` already pins itself. iOS and web get
   no prop.
@@ -1488,10 +1513,29 @@ render from) is written once per page view and then once resizing settles.
   nativeID="email-input" />`). One id on both renders duplicate ids on web and
   associates nothing. Prefer `TextInput`'s own `label` prop when no separate
   label element is needed.
-- `TextInput` renders a native field on iOS and Android. On Android a
+- `TextInput` renders a native field on iOS and Android. Inline slots
+  (`leftElement`, `rightElement`, `clearable`, and `showSecureEntryToggle`) lay
+  out as RN siblings inside the rounded surface so text never runs under them;
+  only the automatic error icon remains web-only. Native honours the mappable
+  subset of `style` and `focusedStyle`: typography (`color`, `fontSize`,
+  `fontFamily`, `fontWeight`, `lineHeight`, `letterSpacing`, `textAlign`),
+  box sizing and layout (`minHeight`, `height`, `maxHeight`, `width`,
+  `minWidth`, `maxWidth`, `margin*`, `alignSelf`, `flex*`), numeric padding
+  (`padding*`), and surface properties (`backgroundColor`, `border*`, `opacity`,
+  with error `borderColor` and disabled `opacity` still winning). The `rows` /
+  `numberOfLines` props win over `style.minHeight` and `style.height` on
+  multiline fields, and the `textAlign` prop wins over `style.textAlign`;
+  `fontStyle`, `textTransform`, `textDecoration*`, `fontVariant`,
+  `textShadow*`, `textAlignVertical`, `writingDirection`, `includeFontPadding`,
+  `transform`, shadows, non-numeric padding, and iOS `textAlign: "justify"` are
+  ignored on native. On iOS, `fontFamily` is resolved by SwiftUI `Font.custom`
+  using the font's PostScript name rather than an `expo-font` alias (see
+  [Font overrides](#font-overrides)). On Android a
   `secureTextEntry` field declares a password keyboard (`textPassword`, or
   `numberPassword` for numeric keyboards) in both the masked and the revealed
-  eye-toggle state, with autocorrect off by default; that Android field is
+  eye-toggle state, with autocorrect off by default, and the placeholder
+  inherits the field's `textStyle` font family, size, weight, spacing and
+  alignment while keeping `placeholderTextColor`; that Android field is
   package-owned on top of `@expo/ui/jetpack-compose`'s `BasicTextField`, while
   iOS uses `@expo/ui`'s universal field (SwiftUI `SecureField`). On Android the
   native field reports a blur when it is first composed; the package forwards

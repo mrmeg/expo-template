@@ -6,7 +6,6 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import {
@@ -20,6 +19,7 @@ import { notify } from "@mrmeg/expo-ui/state";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
 // Form field types
 interface FormData {
@@ -222,40 +222,43 @@ export default function FormDemoScreen() {
     theme.colors.warning,
   ]);
 
+  // The scroll view runs to the bottom of the screen and pads its content by
+  // the home-indicator inset (`edges={["bottom"]}`), so rows scroll under the
+  // indicator. A safe-area wrapper around it would cut the page off above it.
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.keyboardView}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={styles.keyboardView}
+    >
+      <Screen
+        edges={["bottom"]}
+        padded={false}
+        scroll
+        scrollComponent={NativeHeaderScrollView}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
+        testID="form-demo-scroll"
       >
-        <Screen
-          edges={[]}
-          padded={false}
-          scroll
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
-        >
-          <FormDemoHeader styles={styles} />
-          <ValidationForm
-            styles={styles}
-            formData={formData}
-            errors={errors}
-            touched={touched}
-            passwordStrength={passwordStrength}
-            isSubmitting={isSubmitting}
-            onUpdateField={updateField}
-            onBlur={markFieldTouched}
-            onSubmit={handleSubmit}
-            onReset={handleReset}
-            onAgreeTouched={() =>
-              setTouched((prev) => ({ ...prev, agreeToTerms: true }))
-            }
-          />
-          <ValidationFeatures styles={styles} />
-        </Screen>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <FormDemoHeader styles={styles} />
+        <ValidationForm
+          styles={styles}
+          formData={formData}
+          errors={errors}
+          touched={touched}
+          passwordStrength={passwordStrength}
+          isSubmitting={isSubmitting}
+          onUpdateField={updateField}
+          onBlur={markFieldTouched}
+          onSubmit={handleSubmit}
+          onReset={handleReset}
+          onAgreeTouched={() =>
+            setTouched((prev) => ({ ...prev, agreeToTerms: true }))
+          }
+        />
+        <ValidationFeatures styles={styles} />
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -265,7 +268,7 @@ function FormDemoHeader({ styles }: { styles: FormDemoStyles }) {
   return (
     <View style={styles.header}>
       <SansSerifBoldText size="xl" style={styles.title}>
-        Form Validation Demo
+        Form validation demo
       </SansSerifBoldText>
       <SansSerifText size="base" style={styles.subtitle}>
         Demonstrates client-side validation patterns
@@ -388,17 +391,18 @@ function ValidationForm({
         )}
       </View>
 
+      {/* The Checkbox's own label: tapping the text toggles it, and it names
+          the control for screen readers. */}
       <View style={styles.checkboxField}>
         <Checkbox
+          label="I agree to the Terms of Service and Privacy Policy"
           checked={formData.agreeToTerms}
+          error={Boolean(touched.agreeToTerms && errors.agreeToTerms)}
           onCheckedChange={(checked) => {
             onUpdateField("agreeToTerms", checked);
             onAgreeTouched();
           }}
         />
-        <SansSerifText size="base" style={styles.checkboxLabel}>
-          I agree to the Terms of Service and Privacy Policy
-        </SansSerifText>
       </View>
       {touched.agreeToTerms && errors.agreeToTerms && (
         <SansSerifText size="sm" style={styles.errorText}>
@@ -417,7 +421,7 @@ function ValidationForm({
           style={styles.submitButton}
         >
           <SansSerifBoldText style={styles.submitButtonText}>
-            Create Account
+            Create account
           </SansSerifBoldText>
         </Button>
       </View>
@@ -429,7 +433,7 @@ function ValidationFeatures({ styles }: { styles: FormDemoStyles }) {
   return (
     <View style={styles.infoSection}>
       <SansSerifBoldText size="lg" style={styles.infoTitle}>
-        Validation Features
+        Validation features
       </SansSerifBoldText>
       <View style={styles.infoList}>
         <SansSerifText size="base" style={styles.infoItem}>
@@ -460,12 +464,9 @@ const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     keyboardView: {
       flex: 1,
+      backgroundColor: theme.colors.background,
     },
     scroll: {
       flex: 1,
@@ -514,29 +515,27 @@ const createStyles = (theme: Theme) =>
       minWidth: 50,
     },
     checkboxField: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: spacing.sm,
       marginTop: spacing.sm,
       marginBottom: spacing.xs,
     },
-    checkboxLabel: {
-      flex: 1,
-      color: theme.colors.foreground,
-    },
+    // The row wraps: at a large text size the two labels are wider than the
+    // screen together, so Create account takes its own line under Reset
+    // instead of running off the edge. Each button starts at its label's
+    // width and they share spare room one to two.
     buttonRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: spacing.sm,
       marginTop: spacing.lg,
     },
     resetButton: {
-      flex: 1,
+      flexGrow: 1,
     },
     resetButtonText: {
       color: theme.colors.mutedForeground,
     },
     submitButton: {
-      flex: 2,
+      flexGrow: 2,
     },
     submitButtonText: {
       color: theme.colors.primaryForeground,

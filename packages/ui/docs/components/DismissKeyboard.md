@@ -6,9 +6,6 @@ instead-of: "Screen-level keyboard handling"
 
 # DismissKeyboard
 
-`DismissKeyboard` owns tap dismissal; its ScrollView uses
-`keyboardShouldPersistTaps="always"` so RN cannot independently blur a hosted
-field after a non-scrolling drag. Use `always` for your own scroll view inside
-that boundary too. Dead-space taps dismiss on release; movement and multitouch
-cancel. Actual scrolling retains platform-specific dismissal. Submit handlers
-call `dismissKeyboard()` explicitly.
+It owns tap-away dismissal: a tap on dead space hides the keyboard on release, and a drag or a second finger cancels. A `ScrollView` of your own inside it needs `keyboardShouldPersistTaps="always"`, or React Native blurs a focused field on its own after a drag that does not scroll. Scrolling keeps the platform's dismissal, and a submit handler calls `dismissKeyboard()` itself.
+
+Its scroll view centres the content and scrolls when the content is taller than the screen. On a full-screen form, leave the bottom safe-area edge off the frame around it and pass the inset as `contentContainerStyle={{ paddingBottom: insets.bottom }}` (`useWindowInsets()`), so a tall form scrolls under the home indicator. A bottom edge on the frame cuts it off above the indicator.

@@ -6,6 +6,7 @@
 import "@/test/mockTheme";
 
 import React, { useState } from "react";
+import { StyleSheet } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 
 import { RadioGroup } from "../RadioGroup";
@@ -40,6 +41,15 @@ describe("RadioGroup", () => {
 
     await fireEvent.press(screen.getByText("Bravo"));
     expect(onValueChange).toHaveBeenCalledWith("b");
+  });
+
+  it("sizes each label by its text, so a centered group keeps its labels on native", async () => {
+    await render(<ControlledThree />);
+    const style = StyleSheet.flatten(screen.getByText("Alpha").parent!.props.style);
+    // `flex: 1` has a zero basis: in a row sized by its content the label got no width.
+    expect(style.flex).toBeUndefined();
+    expect(style.flexBasis).toBeUndefined();
+    expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1 });
   });
 
   it("throws when an item is rendered outside the root", async () => {

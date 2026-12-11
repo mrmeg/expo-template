@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useReducer } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
 import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
@@ -201,17 +202,16 @@ export default function SurfaceLabScreen() {
   const toastShadow = surfaceShadow("elevated");
 
   return (
-    <Screen edges={["bottom"]} scroll padded={false} backdrop={null} contentContainerStyle={styles.content}>
+    <Screen edges={["bottom"]} scroll scrollComponent={KeyboardAwareScrollView} padded={false} backdrop={null} contentContainerStyle={styles.content}>
       <View style={[styles.gutter, styles.stack]}>
         <SectionHeader
-          eyebrow="Surface lab"
           title="Depth you can tune"
           description="Compare surface ramps and shadow treatments on one specimen. Picks re-skin the whole app while this screen is open."
         />
         <View style={styles.principles}>
-          {PRINCIPLES.map((principle, index) => (
+          {PRINCIPLES.map((principle) => (
             <View key={principle.title} style={styles.principle}>
-              <StyledText semantic="label">{`${index + 1}. ${principle.title}`}</StyledText>
+              <StyledText semantic="label">{principle.title}</StyledText>
               <StyledText semantic="caption" style={styles.dim}>{principle.body}</StyledText>
             </View>
           ))}

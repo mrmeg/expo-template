@@ -4,6 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
+import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import {
   Item,
   ItemContent,
@@ -18,6 +19,7 @@ import {
 import { Seo } from "@/client/components/Seo";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import type { TemplateServerCatalog } from "@/server/api/template/examples";
 
 const CATALOG_ENDPOINT = "/api/template/examples";
@@ -43,16 +45,23 @@ export default function ServerAlphaExampleScreen() {
   const [state, setState] = useState<CatalogState>(() =>
     Platform.OS === "web" ? { phase: "loading" } : { phase: "native" },
   );
+  // Bumped by "Try again" to run the fetch once more.
+  const [attempt, setAttempt] = useState(0);
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+
+  const retry = () => {
+    setState({ phase: "loading" });
+    setAttempt((n) => n + 1);
+  };
 
   useEffect(() => {
     if (Platform.OS !== "web") {
       return;
     }
 
-    // No `setState({ phase: "loading" })` here: the lazy initial state already
-    // starts web in "loading", and this effect runs once.
+    // No `setState({ phase: "loading" })` here: the lazy initial state starts
+    // web in "loading", and `retry` sets it before bumping `attempt`.
     let cancelled = false;
 
     void (async () => {
@@ -78,7 +87,7 @@ export default function ServerAlphaExampleScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const example =
     state.phase === "ready"
@@ -92,6 +101,7 @@ export default function ServerAlphaExampleScreen() {
       edges={[]}
       padded={false}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       contentContainerStyle={styles.content}
     >
       <Seo
@@ -105,6 +115,18 @@ export default function ServerAlphaExampleScreen() {
           Route params, a client fetch of the matching API route, and copyable code pointers.
         </SansSerifText>
       </View>
+
+      {state.phase === "failed" ? (
+        <View style={styles.error} testID="server-alpha-example-error">
+          <EmptyState
+            icon="triangle-exclamation-point"
+            title="Couldn't load the catalog"
+            description={`${state.message}. Check that the web server is running, then try again.`}
+            actionLabel="Try again"
+            onAction={retry}
+          />
+        </View>
+      ) : null}
 
       {example ? (
         <>
@@ -148,9 +170,6 @@ export default function ServerAlphaExampleScreen() {
         {state.phase === "loading" ? (
           <InfoRow label="Status" value="Fetching the catalog…" />
         ) : null}
-        {state.phase === "failed" ? (
-          <InfoRow label="Fetch failed" value={state.message} />
-        ) : null}
         {state.phase === "native" ? (
           <InfoRow
             label="Status"
@@ -184,6 +203,9 @@ const createStyles = (theme: Theme) =>
     },
     header: {
       gap: spacing.xxs,
+      paddingHorizontal: spacing.screenPadding,
+    },
+    error: {
       paddingHorizontal: spacing.screenPadding,
     },
     title: {

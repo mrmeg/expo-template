@@ -78,6 +78,7 @@ export function IconButton({
   shape = "square",
   style,
   hitSlop,
+  minTouchTarget = false,
   ...rest
 }: IconButtonProps) {
   const unlabelled = typeof accessibilityLabel !== "string" || accessibilityLabel.trim() === "";
@@ -95,8 +96,11 @@ export function IconButton({
       {...rest}
       preset={preset}
       size={size}
+      minTouchTarget={minTouchTarget}
       accessibilityLabel={accessibilityLabel}
-      hitSlop={hitSlop ?? verticalSlopFor(buttonHeights[size])}
+      // When `minTouchTarget` is on, Button's root Pressable already reserves
+      // 44×44 in layout, so skip the default numeric hitSlop (avoid stacking).
+      hitSlop={hitSlop ?? (minTouchTarget ? undefined : verticalSlopFor(buttonHeights[size]))}
       // Spread array styles so `Button` never receives a nested array (web).
       style={[shapeStyle, ...(Array.isArray(style) ? style : [style])]}
     >

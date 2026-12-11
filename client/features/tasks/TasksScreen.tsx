@@ -8,8 +8,9 @@ import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Checkbox } from "@mrmeg/expo-ui/components/Checkbox";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
-import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@mrmeg/expo-ui/components/Item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@mrmeg/expo-ui/components/Item";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -56,7 +57,7 @@ function TasksBody({ loaded }: { loaded: Parameters<typeof useTasksBoard>[0] }) 
   const { view, refetch } = useTasksBoard(loaded);
 
   return (
-    <Screen edges={["bottom"]} scroll padded={false} contentContainerStyle={styles.content} scrollProps={{ keyboardShouldPersistTaps: "handled" }}>
+    <Screen edges={["bottom"]} scroll scrollComponent={NativeHeaderScrollView} padded={false} contentContainerStyle={styles.content} scrollProps={{ keyboardShouldPersistTaps: "handled" }}>
       <Stack.Screen options={{ title: t("tasks.title") }} />
       <Seo title={t("tasks.title")} description={t("tasks.seoDescription")} />
       <TasksState view={view} onRetry={refetch} />
@@ -201,6 +202,8 @@ function Board({ board }: { board: TasksBoard }) {
     <Item key={task.id} testID={`task-${task.id}`}>
       <ItemContent>
         <ItemTitle>{task.title}</ItemTitle>
+        {/* The controls below are disabled for this row: say why. */}
+        {task.canEdit ? null : <ItemDescription>{t("tasks.notYours")}</ItemDescription>}
       </ItemContent>
       <ItemActions>
         <Checkbox

@@ -7,6 +7,7 @@ import {
   Animated,
   StyleProp,
   ViewStyle,
+  useWindowDimensions,
   type PressableProps,
 } from "react-native";
 import { StyledText, CaptionText, EyebrowText, type TextProps } from "./StyledText";
@@ -20,6 +21,21 @@ import { interaction } from "../constants/interaction";
 
 // Default ItemMedia footprint (see ItemMedia's `size` prop).
 const DEFAULT_MEDIA_SIZE = 40;
+
+/**
+ * Above this system font scale a row lets its trailing content drop under the
+ * title. 1.35 is iOS's largest standard text size; every accessibility size
+ * (and Android's 1.5 and up) is past it. The web reports no font scale.
+ */
+const LARGE_TEXT_SCALE = 1.35;
+
+/**
+ * True inside a row drawn at an accessibility text size, where the row wraps:
+ * the title keeps at least half the row, and trailing content that cannot fit
+ * beside it (a value, a badge) moves to its own line under the title, as iOS
+ * lays out its own value rows. A chevron or a switch still fits and stays put.
+ */
+const ItemWrapContext = createContext(false);
 
 /**
  * What an `ItemGroup` tells each row it wraps: whether to draw the hairline
@@ -199,15 +215,17 @@ export interface ItemProps {
  *
  * @example
  * ```tsx
- * <Item onPress={() => {}} separator>
- *   <ItemContent>
- *     <ItemTitle>Notifications</ItemTitle>
- *     <ItemDescription>Push, email, and SMS alerts</ItemDescription>
- *   </ItemContent>
- *   <ItemActions>
- *     <Icon name="chevron-right" size={18} color="mutedForeground" />
- *   </ItemActions>
- * </Item>
+ * <ItemGroup title="Account">
+ *   <Item onPress={() => router.push("/settings/notifications")}>
+ *     <ItemContent>
+ *       <ItemTitle>Notifications</ItemTitle>
+ *       <ItemDescription>Push, email, and SMS alerts</ItemDescription>
+ *     </ItemContent>
+ *     <ItemActions>
+ *       <Icon name="chevron-right" size={18} color="mutedForeground" />
+ *     </ItemActions>
+ *   </Item>
+ * </ItemGroup>
  *
  * <Item
  *   onPress={() => openContact(id)}
@@ -252,6 +270,8 @@ export function Item({
     scaleTo: 0.98,
   });
   const focus = useFocusVisible();
+  const { fontScale } = useWindowDimensions();
+  const wrap = Platform.OS !== "web" && fontScale > LARGE_TEXT_SCALE;
 
   // A pressable row hands `testID` and `ref` to its Pressable. A static row puts
   // them on its outermost View — the wrapper when the separator shows, else the
@@ -259,8 +279,10 @@ export function Item({
   const outerProps = onPress ? undefined : { ref, testID };
 
   const row = (
-    <View {...(showSeparator ? undefined : outerProps)} style={[styles.row, style]}>
-      <ItemLabelContext.Provider value={label}>{children}</ItemLabelContext.Provider>
+    <View {...(showSeparator ? undefined : outerProps)} style={[styles.row, wrap && styles.rowWrap, style]}>
+      <ItemWrapContext.Provider value={wrap}>
+        <ItemLabelContext.Provider value={label}>{children}</ItemLabelContext.Provider>
+      </ItemWrapContext.Provider>
     </View>
   );
 
@@ -470,11 +492,14 @@ export interface ItemContentProps {
  * ItemContent
  *
  * Flex-1 vertical stack for an `Item` row's title/description (or any other
- * content). Sits between `ItemMedia` and `ItemActions`.
+ * content). Sits between `ItemMedia` and `ItemActions`. At an accessibility
+ * text size it keeps at least half the row, so trailing content too wide to
+ * sit beside it wraps under it instead of squeezing the title.
  */
 export function ItemContent({ children, style }: ItemContentProps) {
+  const wrap = use(ItemWrapContext);
   return (
-    <View style={[styles.content, style]}>
+    <View style={[styles.content, wrap && styles.contentWrap, style]}>
       <ItemContentContext.Provider value={true}>{children}</ItemContentContext.Provider>
     </View>
   );
@@ -523,10 +548,13 @@ export interface ItemActionsProps {
  * ItemActions
  *
  * Trailing row for an `Item` — centers and gaps its children (a chevron
- * icon, a `Switch`, value text, etc.).
+ * icon, a `Switch`, value text, etc.). At an accessibility text size, when it
+ * does not fit beside the title it moves to its own line under it and may
+ * shrink to the row's width (give long value text `flexShrink: 1` to wrap).
  */
 export function ItemActions({ children, style }: ItemActionsProps) {
-  return <View style={[styles.actions, style]}>{children}</View>;
+  const wrap = use(ItemWrapContext);
+  return <View style={[styles.actions, wrap && styles.actionsWrap, style]}>{children}</View>;
 }
 
 const styles = /*#__PURE__*/ StyleSheet.create({
@@ -538,15 +566,28 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     paddingHorizontal: spacing.rowPaddingX,
     gap: spacing.rowGap,
   },
+  rowWrap: {
+    flexWrap: "wrap",
+  },
   content: {
     flex: 1,
     justifyContent: "center",
     gap: spacing.xxs,
   },
+  // Half the row is the title's floor: what does not fit in the other half
+  // wraps to the next line, and the title then grows to the full width.
+  contentWrap: {
+    flexBasis: "50%",
+  },
   actions: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
+  },
+  actionsWrap: {
+    flexShrink: 1,
+    flexWrap: "wrap",
+    maxWidth: "100%",
   },
   separator: {
     height: StyleSheet.hairlineWidth,

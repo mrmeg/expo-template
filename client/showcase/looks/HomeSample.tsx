@@ -50,7 +50,6 @@ export function HomeSample({ framed, onNavigate }: { framed: boolean; onNavigate
     <SampleFrame screen="home" framed={framed}>
       <View style={framed ? styles.fill : undefined}>
         <ScreenHeader
-          eyebrow="This week"
           title="Overview"
           trailing={
             <View style={styles.trailing}>
@@ -98,6 +97,18 @@ export function HomeSample({ framed, onNavigate }: { framed: boolean; onNavigate
               )}
             </View>
           </View>
+          {/* The figures and their deltas are made up for the specimen, so it
+              says so, as an app would label demo data. */}
+          <View style={[styles.gutter, styles.sampleNote]}>
+            <StyledText
+              semantic="caption"
+              selectable={false}
+              style={{ color: theme.colors.mutedForeground }}
+              testID="home-sample-figures-note"
+            >
+              Sample figures, not live data
+            </StyledText>
+          </View>
 
           <View style={styles.section}>
             <View style={[styles.gutter, styles.sectionHeader]}>
@@ -144,6 +155,8 @@ const styles = StyleSheet.create({
   body: { gap: spacing.lg, paddingTop: spacing.md },
   gutter: { paddingHorizontal: spacing.screenPadding },
   stats: { flexDirection: "row", gap: spacing.smd },
+  // Sits under the stats it labels, closer to them than to the next section.
+  sampleNote: { marginTop: -spacing.md },
   stat: { flex: 1 },
   section: { gap: spacing.xs },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

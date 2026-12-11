@@ -7,6 +7,7 @@ import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import type { StatCardChange } from "@mrmeg/expo-ui/components/StatCard";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -22,7 +23,6 @@ export interface StatsMetric {
 }
 
 export interface StatsScreenProps {
-  eyebrow?: string;
   title: string;
   description?: string;
   stats: StatsMetric[];
@@ -115,7 +115,6 @@ function Stat({ label, value, unit, change }: StatsMetric) {
  * ```
  */
 export function StatsScreen({
-  eyebrow,
   title,
   description,
   stats,
@@ -131,13 +130,14 @@ export function StatsScreen({
     <Screen
       edges={edges}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       padded={false}
       style={styleOverride}
       contentContainerStyle={styles.scrollContent}
       scrollProps={{ showsVerticalScrollIndicator: false }}
       testID={testID}
     >
-        <SectionHeader eyebrow={eyebrow} title={title} description={description} style={styles.header} />
+        <SectionHeader title={title} description={description} style={styles.header} />
 
         <View style={styles.grid}>
           {stats.map((stat) => (

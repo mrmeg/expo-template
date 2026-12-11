@@ -175,6 +175,15 @@ describe("useResources sans preset", () => {
     expect(mockLoadAsync).not.toHaveBeenCalled();
     expect(useThemeStore.getState().sansPreset).toBe("allo");
   });
+
+  it("still loads the preset when setFonts supplies only postScript names for iOS inputs", async () => {
+    useThemeStore.getState().setFonts({ families: { sansSerif: { postScript: { regular: "Inter-Regular" } } } });
+    const { result } = await renderHook(() => useResources({ sans: "inter", sansFonts: INTER }));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    expect(mockLoadAsync).toHaveBeenCalledWith(INTER);
+    expect(useThemeStore.getState().sansPreset).toBe("inter");
+  });
 });
 
 describe("loadSansPreset on native", () => {

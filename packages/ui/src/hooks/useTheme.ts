@@ -274,7 +274,8 @@ interface ExtendedColorScheme {
  * - contrast: "standard" | "more" (resolved; `currentContrast` is the
  *   preference, `setContrast` changes it)
  * - getShadowStyle(type): returns cross-platform shadow style object (`subtle`
- *   follows the `elevation` treatment)
+ *   follows the `elevation` treatment). A floating surface takes its edge
+ *   (shadow or border) from `useOverlayEdge` instead.
  * - getFocusRingStyle(offset): returns web focus ring style object (follows the
  *   `focusRing` treatment; `offset` applies to "offset" only)
  * - getContrastingColor(bg, color1?, color2?): pick best contrast of two options
@@ -436,8 +437,10 @@ export function useTheme(): ExtendedColorScheme & {
   }, [theme, elevation]);
 
   // `focusRing: "soft"` (default) is a 3px `ring` halo at 50%, flush against
-  // the element; it ignores `offset`. "offset" is a `offset`px `background`
-  // gap (2 by default) plus a 2px `ring` band outside it.
+  // the element; it ignores `offset`. The `ring` token is dark enough in both
+  // schemes (neutral900 light, neutral300 dark) for the halo to clear 3:1 as
+  // drawn. "offset" is a `offset`px `background` gap (2 by default) plus a 2px
+  // `ring` band outside it.
   const getFocusRingStyle = useCallback((offset = 2): ViewStyle => {
     if (Platform.OS !== "web") {
       return {};

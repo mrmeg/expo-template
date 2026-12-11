@@ -3,9 +3,13 @@
  */
 
 import React from "react";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { TextInput } from "../TextInput";
+import { Icon } from "../Icon";
+import { StyledText } from "../StyledText";
+import { spacing } from "../../constants/spacing";
+import { useThemeStore } from "../../state/themeStore";
 
 // Mock useTheme hook
 jest.mock("../../hooks/useTheme", () => ({
@@ -18,6 +22,8 @@ jest.mock("../../hooks/useTheme", () => ({
         cardForeground: "#0F172A",
         popover: "#FFFFFF",
         popoverForeground: "#0F172A",
+        text: "#0F172A",
+        textDim: "#64748B",
         primary: "#14B8A6",
         primaryForeground: "#FFFFFF",
         secondary: "#6366F1",
@@ -624,6 +630,378 @@ describe("TextInput", () => {
           hintModifier("We never share it"),
         ]);
       });
+    });
+  });
+
+  describe("Inline slots on native (leftElement, rightElement, clearable)", () => {
+    it("renders leftElement inside the outlined surface before the field, flexing the host so text does not overlap", async () => {
+      await render(
+        <TextInput
+          placeholder="Search items"
+          leftElement={<Icon name="user" size={18} color="mutedForeground" />}
+        />
+      );
+
+      const input = screen.getByPlaceholderText("Search items");
+      const icon = screen.getByTestId("icon-user", { includeHiddenElements: true });
+      const host = input.parent!;
+      const surface = host.parent!;
+
+      expect(StyleSheet.flatten(surface.props.style)).toMatchObject({
+        flexDirection: "row",
+        alignItems: "center",
+        borderWidth: 1,
+        overflow: "hidden",
+      });
+      expect(StyleSheet.flatten(host.props.style)).toMatchObject({ flex: 1 });
+      // leftElement sits inside the same surface View, before the Host.
+      const children = surface.children as any[];
+      const hostIdx = children.indexOf(host);
+      expect(hostIdx).toBeGreaterThan(0);
+      expect(icon).toBeTruthy();
+    });
+
+    it("renders rightElement inside the surface after the field and suppresses it when the password toggle is shown", async () => {
+      const { rerender } = await render(
+        <TextInput placeholder="Amount" rightElement={<Text testID="unit-tag">USD</Text>} />
+      );
+
+      const input = screen.getByPlaceholderText("Amount");
+      const host = input.parent!;
+      const surface = host.parent!;
+      const tag = screen.getByTestId("unit-tag");
+      expect(tag).toBeTruthy();
+      expect(StyleSheet.flatten(surface.props.style)).toMatchObject({ flexDirection: "row" });
+      expect(StyleSheet.flatten(host.props.style)).toMatchObject({ flex: 1 });
+      const children = surface.children as any[];
+      expect(children.indexOf(host)).toBeLessThan(children.length - 1);
+
+      await rerender(
+        <TextInput
+          placeholder="Password"
+          secureTextEntry
+          showSecureEntryToggle
+          rightElement={<Text testID="unit-tag">USD</Text>}
+        />
+      );
+      expect(screen.queryByTestId("unit-tag")).toBeNull();
+      expect(screen.getByLabelText("Show password")).toBeTruthy();
+    });
+
+    it("renders clearable button when non-empty, clears the field on press, and hides when empty/disabled/multiline", async () => {
+      const onChangeText = jest.fn();
+      const { rerender } = await render(
+        <TextInput placeholder="Search" clearable value="shoes" onChangeText={onChangeText} />
+      );
+
+      const clearBtn = screen.getByLabelText("Clear input");
+      expect(clearBtn).toBeTruthy();
+      await fireEvent.press(clearBtn);
+      expect(onChangeText).toHaveBeenCalledWith("");
+
+      await rerender(<TextInput placeholder="Search" clearable value="" onChangeText={onChangeText} />);
+      expect(screen.queryByLabelText("Clear input")).toBeNull();
+
+      await rerender(<TextInput placeholder="Search" clearable value="shoes" editable={false} onChangeText={onChangeText} />);
+      expect(screen.queryByLabelText("Clear input")).toBeNull();
+
+      await rerender(<TextInput placeholder="Search" clearable value="shoes" multiline onChangeText={onChangeText} />);
+      expect(screen.queryByLabelText("Clear input")).toBeNull();
+    });
+
+    it("supports clearable on an uncontrolled native field as text is typed and cleared", async () => {
+      const onChangeText = jest.fn();
+      await render(<TextInput placeholder="Filter" clearable onChangeText={onChangeText} />);
+
+      expect(screen.queryByLabelText("Clear input")).toBeNull();
+
+      await fireEvent.changeText(screen.getByPlaceholderText("Filter"), "hats");
+      expect(screen.getByLabelText("Clear input")).toBeTruthy();
+
+      await fireEvent.press(screen.getByLabelText("Clear input"));
+      expect(onChangeText).toHaveBeenLastCalledWith("");
+      expect(screen.queryByLabelText("Clear input")).toBeNull();
+    });
+
+    it("shows both the clear button and rightElement together when clearable and non-empty", async () => {
+      await render(
+        <TextInput
+          placeholder="Query"
+          clearable
+          value="abc"
+          rightElement={<View testID="trailing-slot" />}
+        />
+      );
+
+      expect(screen.getByLabelText("Clear input")).toBeTruthy();
+      expect(screen.getByTestId("trailing-slot")).toBeTruthy();
+    });
+  });
+
+  describe("style and focusedStyle on native", () => {
+    it("honours minHeight on a multiline field so it does not collapse to one line", async () => {
+      await render(
+        <TextInput placeholder="Notes" multiline style={{ minHeight: 96 }} />
+      );
+
+      const input = screen.getByPlaceholderText("Notes");
+      const surfaceStyle = StyleSheet.flatten(input.parent!.parent!.props.style);
+      expect(surfaceStyle.minHeight).toBe(96);
+    });
+
+    it("honours height on a single-line field and keeps content vertically centered", async () => {
+      await render(
+        <TextInput placeholder="Code" style={{ height: 52 }} />
+      );
+
+      const input = screen.getByPlaceholderText("Code");
+      const surfaceStyle = StyleSheet.flatten(input.parent!.parent!.props.style);
+      expect(surfaceStyle.height).toBe(52);
+      expect(surfaceStyle.justifyContent).toBe("center");
+    });
+
+    it("lets rows and numberOfLines win over style.minHeight and style.height on multiline fields", async () => {
+      const { rerender } = await render(
+        <TextInput placeholder="Notes" multiline rows={4} style={{ minHeight: 120, height: 120 }} />
+      );
+
+      let input = screen.getByPlaceholderText("Notes");
+      let surfaceStyle = StyleSheet.flatten(input.parent!.parent!.props.style);
+      expect(input.props.rows).toBe(4);
+      expect(surfaceStyle.minHeight).toBeUndefined();
+      expect(surfaceStyle.height).toBeUndefined();
+
+      await rerender(
+        <TextInput placeholder="Notes" multiline numberOfLines={3} style={{ minHeight: 120, height: 120 }} />
+      );
+      input = screen.getByPlaceholderText("Notes");
+      surfaceStyle = StyleSheet.flatten(input.parent!.parent!.props.style);
+      expect(input.props.numberOfLines).toBe(3);
+      expect(surfaceStyle.minHeight).toBeUndefined();
+      expect(surfaceStyle.height).toBeUndefined();
+    });
+
+    it("honours style.textAlign and lets the textAlign prop win when both are given", async () => {
+      const { rerender } = await render(
+        <TextInput placeholder="Invite code" style={{ textAlign: "center" }} />
+      );
+      expect(screen.getByPlaceholderText("Invite code").props.textAlign).toBe("center");
+
+      await rerender(
+        <TextInput placeholder="Invite code" textAlign="right" style={{ textAlign: "center" }} />
+      );
+      expect(screen.getByPlaceholderText("Invite code").props.textAlign).toBe("right");
+    });
+
+    it("forwards typography, padding and surface overrides from style while error border and disabled opacity still win", async () => {
+      const { rerender } = await render(
+        <TextInput
+          placeholder="Custom"
+          style={{
+            fontSize: 18,
+            fontFamily: "BrandSans-Regular",
+            fontWeight: "600",
+            color: "#112233",
+            letterSpacing: 1.5,
+            lineHeight: 24,
+            paddingHorizontal: spacing.md,
+            paddingTop: 12,
+            backgroundColor: "#FAFAFA",
+            borderColor: "#123456",
+            borderWidth: 2,
+            borderRadius: 12,
+            width: 240,
+            marginTop: 8,
+            opacity: 0.9,
+          }}
+        />
+      );
+
+      let input = screen.getByPlaceholderText("Custom");
+      const [boxStyle, textStyle] = input.props.style;
+      expect(boxStyle).toMatchObject({
+        paddingHorizontal: spacing.md,
+        paddingTop: 12,
+      });
+      expect(textStyle).toMatchObject({
+        fontSize: 18,
+        fontFamily: "BrandSans-Regular",
+        fontWeight: "600",
+        color: "#112233",
+        letterSpacing: 1.5,
+        lineHeight: 24,
+      });
+      let surfaceStyle = StyleSheet.flatten(input.parent!.parent!.props.style);
+      expect(surfaceStyle).toMatchObject({
+        backgroundColor: "#FAFAFA",
+        borderColor: "#123456",
+        borderWidth: 2,
+        borderRadius: 12,
+        width: 240,
+        marginTop: 8,
+        opacity: 0.9,
+      });
+
+      await rerender(
+        <TextInput
+          placeholder="Custom"
+          error
+          editable={false}
+          style={{ borderColor: "#123456", opacity: 0.9 }}
+        />
+      );
+      input = screen.getByPlaceholderText("Custom");
+      surfaceStyle = StyleSheet.flatten(input.parent!.parent!.props.style);
+      expect(surfaceStyle.borderColor).toBe("#EF4444");
+      expect(surfaceStyle.opacity).toBe(0.5);
+    });
+
+    it("applies focusedStyle while focused and clears it on blur", async () => {
+      await render(
+        <TextInput
+          placeholder="Focus styled"
+          style={{ borderColor: "#111111" }}
+          focusedStyle={{ borderColor: "#0F766E" }}
+        />
+      );
+
+      const input = screen.getByPlaceholderText("Focus styled");
+      expect(StyleSheet.flatten(input.parent!.parent!.props.style).borderColor).toBe("#111111");
+
+      await fireEvent(input, "focus");
+      expect(StyleSheet.flatten(screen.getByPlaceholderText("Focus styled").parent!.parent!.props.style).borderColor).toBe("#0F766E");
+
+      await fireEvent(screen.getByPlaceholderText("Focus styled"), "blur");
+      expect(StyleSheet.flatten(screen.getByPlaceholderText("Focus styled").parent!.parent!.props.style).borderColor).toBe("#111111");
+    });
+  });
+
+  describe("iOS PostScript font names (setFonts / bundled presets)", () => {
+    afterEach(async () => {
+      await act(async () => {
+        useThemeStore.getState().setFonts({});
+        useThemeStore.getState().setSansPreset("allo");
+      });
+    });
+
+    it("resolves bundled Allo presets to PostScript names on iOS TextInput while StyledText keeps expo-font keys", async () => {
+      for (const [preset, expectedInput, expectedText] of [
+        ["allo", "AlloSharp-Regular", "AlloSharp_400Regular"],
+        ["allo-friendly", "AlloFriendly-Regular", "AlloFriendly_400Regular"],
+        ["allo-round", "AlloRound-Regular", "AlloRound_400Regular"],
+      ] as const) {
+        await act(async () => {
+          useThemeStore.getState().setSansPreset(preset);
+        });
+        const { unmount } = await render(
+          <>
+            <StyledText>Surrounding copy</StyledText>
+            <TextInput placeholder="Field" />
+          </>
+        );
+        const [, textStyle] = screen.getByPlaceholderText("Field").props.style;
+        expect(textStyle.fontFamily).toBe(expectedInput);
+        expect(StyleSheet.flatten(screen.getByText("Surrounding copy").props.style).fontFamily).toBe(expectedText);
+        await unmount();
+      }
+    });
+
+    it("uses an app postScript override on iOS TextInput while StyledText keeps the expo-font key", async () => {
+      await act(async () => {
+        useThemeStore.getState().setFonts({
+          families: {
+            sansSerif: {
+              regular: "RunsaSans_400Regular",
+              postScript: { regular: "RunsaSans-Regular" },
+            },
+          },
+        });
+      });
+
+      await render(
+        <>
+          <StyledText>Brand copy</StyledText>
+          <TextInput placeholder="Email" />
+        </>
+      );
+
+      const [, textStyle] = screen.getByPlaceholderText("Email").props.style;
+      expect(textStyle.fontFamily).toBe("RunsaSans-Regular");
+      expect(StyleSheet.flatten(screen.getByText("Brand copy").props.style).fontFamily).toBe("RunsaSans_400Regular");
+    });
+
+    it("keeps the app's family name unchanged when setFonts has no postScript override and keeps non-bundled presets unchanged", async () => {
+      await act(async () => {
+        useThemeStore.getState().setFonts({
+          families: { sansSerif: { regular: "RunsaSans_400Regular" } },
+        });
+      });
+      const { rerender } = await render(<TextInput placeholder="Custom" />);
+      expect(screen.getByPlaceholderText("Custom").props.style[1].fontFamily).toBe("RunsaSans_400Regular");
+
+      await act(async () => {
+        useThemeStore.getState().setFonts({});
+        useThemeStore.getState().setSansPreset("inter");
+      });
+      await rerender(<TextInput placeholder="Custom" />);
+      expect(screen.getByPlaceholderText("Custom").props.style[1].fontFamily).toBe("Inter_400Regular");
+    });
+
+    it("uses an explicit style.fontFamily as given and still omits System", async () => {
+      await act(async () => {
+        useThemeStore.getState().setFonts({
+          families: {
+            sansSerif: {
+              regular: "RunsaSans_400Regular",
+              postScript: { regular: "RunsaSans-Regular" },
+            },
+          },
+        });
+      });
+      const { rerender } = await render(
+        <TextInput placeholder="Explicit" style={{ fontFamily: "CustomMono-Regular" }} />
+      );
+      expect(screen.getByPlaceholderText("Explicit").props.style[1].fontFamily).toBe("CustomMono-Regular");
+
+      await rerender(<TextInput placeholder="Explicit" style={{ fontFamily: "System" }} />);
+      expect(screen.getByPlaceholderText("Explicit").props.style[1].fontFamily).toBeUndefined();
+    });
+  });
+
+  describe("Variants on native (underlined / filled bottom border)", () => {
+    it("draws a 2 pt bottom border on variant='underlined' with square corners and honours error color", async () => {
+      const { rerender } = await render(<TextInput variant="underlined" placeholder="Underlined" />);
+      let surface = StyleSheet.flatten(screen.getByPlaceholderText("Underlined").parent!.parent!.props.style);
+      expect(surface).toMatchObject({
+        borderRadius: 0,
+        borderWidth: 0,
+        borderBottomWidth: 2,
+        borderColor: "#E2E8F0",
+      });
+
+      await rerender(<TextInput variant="underlined" placeholder="Underlined" error />);
+      surface = StyleSheet.flatten(screen.getByPlaceholderText("Underlined").parent!.parent!.props.style);
+      expect(surface).toMatchObject({
+        borderWidth: 0,
+        borderBottomWidth: 2,
+        borderColor: "#EF4444",
+      });
+    });
+
+    it("draws a 2 pt bottom border on variant='filled' and keeps 1 pt full border on variant='outline'", async () => {
+      const { rerender } = await render(<TextInput variant="filled" placeholder="Field" />);
+      let surface = StyleSheet.flatten(screen.getByPlaceholderText("Field").parent!.parent!.props.style);
+      expect(surface).toMatchObject({
+        backgroundColor: "#F8FAFC",
+        borderWidth: 0,
+        borderBottomWidth: 2,
+        borderColor: "#E2E8F0",
+      });
+
+      await rerender(<TextInput variant="outline" placeholder="Field" />);
+      surface = StyleSheet.flatten(screen.getByPlaceholderText("Field").parent!.parent!.props.style);
+      expect(surface.borderWidth).toBe(1);
+      expect(surface.borderBottomWidth).toBeUndefined();
     });
   });
 });

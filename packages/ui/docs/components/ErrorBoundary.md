@@ -6,4 +6,7 @@ instead-of: "Unhandled screen crashes"
 
 # ErrorBoundary
 
-Use for route or feature boundaries.
+Wrap a route or a feature, so one failing subtree does not blank the whole app.
+
+- Without a `FallbackComponent` it draws "Something went wrong" with a "Try again" button that calls `resetError`. Pass your own (`ErrorFallbackProps`: `error`, `errorInfo`, `resetError`) when the way out is something else, such as going back or signing out.
+- `resetError` renders the children again, so it only helps when the cause can change. If the same state would throw again, clear or refetch it before calling it.

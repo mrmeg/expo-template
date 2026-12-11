@@ -18,13 +18,18 @@ import {
   SHOWCASE_ROUTES,
   TEMPLATE_CATEGORIES,
   TEMPLATE_CATEGORY_LABELS,
+  blockDetailRoute,
+  blocksUsingComponent,
   componentDetailRoute,
+  componentsInGalleryOrder,
   countByCategory,
   filterBlocks,
   filterComponents,
   filterTemplates,
   groupComponentsByCategory,
   lookRoute,
+  neighbours,
+  packGalleryRows,
   searchRegistries,
 } from "../filters";
 import { BLOCKS, COMPONENTS, SCREEN_TEMPLATES, type ComponentEntry } from "../registry";
@@ -286,9 +291,10 @@ describe("searchRegistries", () => {
     expect(hit.route).toBe(`${SHOWCASE_ROUTES.components}/Button`);
   });
 
-  it("routes a block hit to the blocks gallery", () => {
+  it("routes a block hit to the block's own page", () => {
     const [hit] = searchRegistries("hero", FIXTURE_REGISTRIES);
-    expect(hit.route).toBe(SHOWCASE_ROUTES.blocks);
+    expect(hit.kind).toBe("block");
+    expect(hit.route).toBe(`${SHOWCASE_ROUTES.blocks}/${hit.id}`);
   });
 
   it("routes a template hit through the entry's own route field", () => {
@@ -389,5 +395,90 @@ describe("lookRoute", () => {
   it("hangs the look id off the looks route", () => {
     expect(lookRoute("meridian")).toBe("/(main)/(demos)/looks/meridian");
     expect(SHOWCASE_ROUTES.looks).toBe("/(main)/(demos)/looks");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Browsing: order, neighbours, back-links, grid rows
+// ---------------------------------------------------------------------------
+
+describe("componentsInGalleryOrder", () => {
+  it("walks the categories in gallery order and keeps every component once", () => {
+    const ordered = componentsInGalleryOrder();
+    expect(ordered).toHaveLength(COMPONENTS.length);
+    expect(new Set(ordered.map((entry) => entry.id)).size).toBe(COMPONENTS.length);
+
+    const categoryRanks = ordered.map((entry) => COMPONENT_CATEGORIES.indexOf(entry.category));
+    expect(categoryRanks).toEqual([...categoryRanks].sort((a, b) => a - b));
+  });
+});
+
+describe("neighbours", () => {
+  const list = [{ id: "a" }, { id: "b" }, { id: "c" }];
+
+  it("returns the entries either side", () => {
+    expect(neighbours("b", list)).toEqual({ previous: { id: "a" }, next: { id: "c" } });
+  });
+
+  it("has no previous at the start and no next at the end", () => {
+    expect(neighbours("a", list)).toEqual({ previous: undefined, next: { id: "b" } });
+    expect(neighbours("c", list)).toEqual({ previous: { id: "b" }, next: undefined });
+  });
+
+  it("returns nothing for an id that is not in the list", () => {
+    expect(neighbours("z", list)).toEqual({});
+  });
+});
+
+describe("blocksUsingComponent", () => {
+  it("finds every block whose recipe names the component", () => {
+    const using = blocksUsingComponent("Button");
+    expect(using.length).toBeGreaterThan(0);
+    for (const block of using) expect(block.recipe).toContain("Button");
+    expect(using).toHaveLength(BLOCKS.filter((block) => block.recipe.includes("Button")).length);
+  });
+
+  it("is empty for a component no block uses", () => {
+    expect(blocksUsingComponent("NotAComponent")).toEqual([]);
+  });
+});
+
+describe("blockDetailRoute", () => {
+  it("is the blocks gallery route plus the id", () => {
+    expect(blockDetailRoute("hero")).toBe(`${SHOWCASE_ROUTES.blocks}/hero`);
+  });
+});
+
+describe("packGalleryRows", () => {
+  const wide = (entry: string) => entry.startsWith("W");
+  const shape = (rows: { wide: boolean; entries: string[] }[]) =>
+    rows.map((row) => (row.wide ? `[${row.entries[0]}]` : row.entries.join("+")));
+
+  it("fills rows of the column count in order", () => {
+    expect(shape(packGalleryRows(["a", "b", "c", "d", "e"], 2, wide))).toEqual(["a+b", "c+d", "e"]);
+    expect(shape(packGalleryRows(["a", "b", "c", "d"], 3, wide))).toEqual(["a+b+c", "d"]);
+  });
+
+  it("gives a wide entry a row of its own", () => {
+    expect(shape(packGalleryRows(["W1", "a", "b"], 2, wide))).toEqual(["[W1]", "a+b"]);
+  });
+
+  it("pulls the next entry up rather than leave a half row above a wide one", () => {
+    // Registry order a, W1, b: without packing, `a` sits alone above W1.
+    expect(shape(packGalleryRows(["a", "W1", "b", "c"], 2, wide))).toEqual(["a+b", "[W1]", "c"]);
+  });
+
+  it("keeps wide entries in order when several wait on one row", () => {
+    expect(shape(packGalleryRows(["a", "W1", "W2", "b"], 2, wide))).toEqual(["a+b", "[W1]", "[W2]"]);
+  });
+
+  it("places every entry exactly once", () => {
+    const entries = ["a", "W1", "b", "W2", "c", "d", "W3", "e"];
+    const placed = packGalleryRows(entries, 2, wide).flatMap((row) => row.entries);
+    expect([...placed].sort()).toEqual([...entries].sort());
+  });
+
+  it("treats nothing as wide in a single column", () => {
+    expect(shape(packGalleryRows(["a", "W1"], 1, wide))).toEqual(["a", "W1"]);
   });
 });

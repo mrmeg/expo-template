@@ -6,10 +6,16 @@
  * surface and puts the value in a copy button instead. The snippet is what an
  * adopter actually needs — an import line plus a usage example — so it's a
  * single string, copied verbatim.
+ *
+ * Code of more than one line scrolls sideways instead of wrapping. Wrapped
+ * code loses its indentation, and nested JSX on a phone turned into a ragged
+ * paragraph; a sideways scroll keeps every line where its nesting puts it. A
+ * single line (an import, a folder path) has no nesting to lose, so it wraps
+ * and stays in view whole.
  */
 
 import React from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { MonoText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -43,7 +49,6 @@ export function CodeSnippet({ label, code, testID }: CodeSnippetProps) {
           accessibilityRole="button"
           accessibilityLabel={`Copy ${label.toLowerCase()}`}
           testID={testID ? `${testID}-copy` : undefined}
-          hitSlop={spacing.xs}
           style={[styles.copy, Platform.OS === "web" ? { cursor: "pointer" as never } : null]}
         >
           <Icon
@@ -56,20 +61,32 @@ export function CodeSnippet({ label, code, testID }: CodeSnippetProps) {
           </SansSerifText>
         </Pressable>
       </View>
-      <View style={styles.block}>
-        <MonoText size="sm" style={styles.code} selectable>
-          {code}
-        </MonoText>
-      </View>
+      {code.includes("\n") ? (
+        <ScrollView
+          horizontal
+          style={styles.block}
+          contentContainerStyle={styles.blockContent}
+          // A region that scrolls has to be reachable without a pointer.
+          {...(Platform.OS === "web" ? { tabIndex: 0, role: "group", "aria-label": `${label} code` } : null)}
+        >
+          <MonoText size="sm" style={styles.code} selectable>
+            {code}
+          </MonoText>
+        </ScrollView>
+      ) : (
+        <View style={[styles.block, styles.blockContent]}>
+          <MonoText size="sm" style={styles.code} selectable>
+            {code}
+          </MonoText>
+        </View>
+      )}
     </View>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    wrapper: {
-      gap: spacing.xs,
-    },
+    wrapper: {},
     header: {
       flexDirection: "row",
       alignItems: "center",
@@ -83,19 +100,23 @@ const createStyles = (theme: Theme) =>
       alignItems: "center",
       justifyContent: "center",
       gap: spacing.xs,
-      // A text-height button is a 22px target; 32 clears the 24px WCAG 2.5.8
-      // minimum and matches the kit's form-row height.
-      minHeight: spacing.formRowMinHeight,
-      paddingHorizontal: spacing.sm,
+      // A full touch target in layout, not `hitSlop`: the header row is no
+      // taller than the button, and Android drops a touch outside the parent.
+      minHeight: spacing.touchTarget,
+      paddingLeft: spacing.sm,
     },
     copyText: {
       color: theme.colors.mutedForeground,
     },
     block: {
+      // Its own height only: a horizontal scroller would otherwise stretch.
+      flexGrow: 0,
       backgroundColor: theme.colors.muted,
       borderRadius: spacing.radiusSm,
       borderWidth: 1,
       borderColor: theme.colors.borderStrong,
+    },
+    blockContent: {
       padding: spacing.sm + 2,
     },
     code: {

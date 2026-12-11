@@ -20,6 +20,7 @@ import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { BottomSheet } from "@mrmeg/expo-ui/components/BottomSheet";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@mrmeg/expo-ui/components/Card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@mrmeg/expo-ui/components/Collapsible";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,6 +48,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@mrmeg/expo-ui/components/Item";
+import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@mrmeg/expo-ui/components/Select";
 import { StatCard } from "@mrmeg/expo-ui/components/StatCard";
 import { CaptionText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
@@ -54,7 +56,7 @@ import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@mrmeg/expo-ui/components/Tabs";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
-import { spacing } from "@mrmeg/expo-ui/constants";
+import { colors, spacing } from "@mrmeg/expo-ui/constants";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -63,6 +65,13 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 export interface ComponentVariant {
   /** Name of the variant, e.g. a preset or size value. */
   label: string;
+  /**
+   * Heading the variant is shown under, e.g. "Presets" or "States". Variants
+   * with no group share one unnamed stage. "Checks" holds the fixtures kept
+   * for device checks (tight rows, bundled fonts), after the examples a reader
+   * came for.
+   */
+  group?: string;
   /** A live instance configured for that variant. */
   render: () => React.ReactElement;
 }
@@ -91,6 +100,50 @@ function AriaDisabledButton() {
     <View style={{ alignItems: "flex-start", gap: spacing.xs }}>
       <Button preset="default" size="sm" text="Publish" aria-disabled onPress={() => setReason("Add a title first")} />
       {reason ? <CaptionText>{reason}</CaptionText> : null}
+    </View>
+  );
+}
+
+/**
+ * Three compact buttons in a row with no vertical padding or minHeight: the
+ * row is exactly as tall as its buttons' roots (28 pt by default, 44 pt with
+ * `minTouchTarget`). Used on phones to compare tight-row Fabric touch targets
+ * and confirm vertical-only hitSlop does not cross the 8 pt gap sideways.
+ */
+function TightRowButtonsVariant({ minTouchTarget }: { minTouchTarget?: boolean }) {
+  const [last, setLast] = React.useState<{ label: string; count: number } | null>(null);
+  const record = (label: string) =>
+    setLast((prev) => ({ label, count: prev && prev.label === label ? prev.count + 1 : 1 }));
+
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+        <Button preset="outline" size="sm" minTouchTarget={minTouchTarget} text="One" onPress={() => record("One")} />
+        <Button preset="outline" size="sm" minTouchTarget={minTouchTarget} text="Two" onPress={() => record("Two")} />
+        <Button preset="outline" size="sm" minTouchTarget={minTouchTarget} text="Three" onPress={() => record("Three")} />
+      </View>
+      <CaptionText>{last ? `Tapped ${last.label} (${last.count})` : "Tap a button or its edge"}</CaptionText>
+    </View>
+  );
+}
+
+/**
+ * Field in the bundled Allo font beside plain text in the same font and size
+ * (14 pt regular) so a phone check can compare glyphs side by side on iOS and
+ * Android.
+ */
+function BundledFontFieldVariant() {
+  const [value, setValue] = React.useState("Allo Sharp a g Q 0123");
+  return (
+    <View style={{ minWidth: 220, gap: spacing.xs }}>
+      <SansSerifText size="base">Allo Sharp a g Q 0123</SansSerifText>
+      <TextInput
+        size="md"
+        label="Bundled font"
+        placeholder="Allo Sharp a g Q 0123"
+        value={value}
+        onChangeText={setValue}
+      />
     </View>
   );
 }
@@ -196,6 +249,34 @@ function SegmentedVariant() {
   );
 }
 
+/** Open section ending with a native TextInput so late Compose height measurement is visible. */
+function CollapsibleWithFieldVariant() {
+  const [open, setOpen] = React.useState(true);
+  const [gateCode, setGateCode] = React.useState("");
+  return (
+    <View style={{ minWidth: 240 }}>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger>
+          <SansSerifText>Delivery details</SansSerifText>
+          <Icon name={open ? "chevron-up" : "chevron-down"} size={spacing.iconSm} color="mutedForeground" decorative />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <View style={{ gap: spacing.sm, paddingTop: spacing.xs }}>
+            <CaptionText>Leave instructions for the courier.</CaptionText>
+            <TextInput
+              size="sm"
+              label="Gate code"
+              placeholder="Optional"
+              value={gateCode}
+              onChangeText={setGateCode}
+            />
+          </View>
+        </CollapsibleContent>
+      </Collapsible>
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Seeded details
 // ---------------------------------------------------------------------------
@@ -204,15 +285,17 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   Button: {
     summary: "Six presets and three sizes, with loading, disabled and announced-disabled (aria-disabled) states.",
     variants: [
-      { label: "default", render: () => <Button preset="default" size="sm" text="Save" /> },
-      { label: "outline", render: () => <Button preset="outline" size="sm" text="Cancel" /> },
-      { label: "ghost", render: () => <Button preset="ghost" size="sm" text="Skip" /> },
-      { label: "secondary", render: () => <Button preset="secondary" size="sm" text="Later" /> },
-      { label: "destructive", render: () => <Button preset="destructive" size="sm" text="Delete" /> },
-      { label: "link", render: () => <Button preset="link" size="sm" text="Learn more" /> },
-      { label: "loading", render: () => <Button preset="default" size="sm" text="Saving" loading /> },
-      { label: "disabled", render: () => <Button preset="default" size="sm" text="Save" disabled /> },
-      { label: "aria-disabled", render: () => <AriaDisabledButton /> },
+      { label: "default", group: "Presets", render: () => <Button preset="default" size="sm" text="Save" /> },
+      { label: "outline", group: "Presets", render: () => <Button preset="outline" size="sm" text="Cancel" /> },
+      { label: "ghost", group: "Presets", render: () => <Button preset="ghost" size="sm" text="Skip" /> },
+      { label: "secondary", group: "Presets", render: () => <Button preset="secondary" size="sm" text="Later" /> },
+      { label: "destructive", group: "Presets", render: () => <Button preset="destructive" size="sm" text="Delete" /> },
+      { label: "link", group: "Presets", render: () => <Button preset="link" size="sm" text="Learn more" /> },
+      { label: "loading", group: "States", render: () => <Button preset="default" size="sm" text="Saving" loading /> },
+      { label: "disabled", group: "States", render: () => <Button preset="default" size="sm" text="Save" disabled /> },
+      { label: "aria-disabled", group: "States", render: () => <AriaDisabledButton /> },
+      { label: "tight row", group: "Checks", render: () => <TightRowButtonsVariant /> },
+      { label: "tight row (minTouchTarget)", group: "Checks", render: () => <TightRowButtonsVariant minTouchTarget /> },
     ],
     usage: `<Button
   preset="default"
@@ -227,12 +310,67 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   TextInput: {
     summary: "Labelled field with helper and error text, three variants, three sizes.",
     variants: [
-      { label: "outline", render: () => <TextInput size="sm" variant="outline" placeholder="Outline" /> },
-      { label: "filled", render: () => <TextInput size="sm" variant="filled" placeholder="Filled" /> },
-      { label: "underlined", render: () => <TextInput size="sm" variant="underlined" placeholder="Underlined" /> },
+      {
+        label: "outline",
+        render: () => (
+          <View style={{ minWidth: 200 }}>
+            <TextInput size="sm" variant="outline" placeholder="Outline" />
+          </View>
+        ),
+      },
+      {
+        label: "filled",
+        render: () => (
+          <View style={{ minWidth: 200 }}>
+            <TextInput size="sm" variant="filled" placeholder="Filled" />
+          </View>
+        ),
+      },
+      {
+        label: "underlined",
+        render: () => (
+          <View style={{ minWidth: 200 }}>
+            <TextInput size="sm" variant="underlined" label="Underlined" placeholder="Type here" />
+          </View>
+        ),
+      },
+      { label: "bundled font", group: "Checks", render: () => <BundledFontFieldVariant /> },
       {
         label: "with label",
-        render: () => <TextInput size="sm" label="Email" placeholder="you@example.com" />,
+        render: () => (
+          <View style={{ minWidth: 200 }}>
+            <TextInput size="sm" label="Email" placeholder="you@example.com" />
+          </View>
+        ),
+      },
+      {
+        label: "leading icon",
+        render: () => (
+          <View style={{ minWidth: 220 }}>
+            <TextInput
+              size="sm"
+              placeholder="Search orders"
+              leftElement={<Icon name="search" size={spacing.iconSm} color="mutedForeground" decorative />}
+            />
+          </View>
+        ),
+      },
+      {
+        label: "multiline",
+        render: () => (
+          <View style={{ minWidth: 220 }}>
+            {/* eslint-disable-next-line expo-ui/no-restyle -- gallery demo for multiline height via style.minHeight instead of rows */}
+            <TextInput size="sm" multiline placeholder="Notes for the team" style={{ minHeight: 88 }} />
+          </View>
+        ),
+      },
+      {
+        label: "centered",
+        render: () => (
+          <View style={{ minWidth: 180 }}>
+            <TextInput size="sm" placeholder="000000" style={{ textAlign: "center" }} />
+          </View>
+        ),
       },
       {
         label: "error",
@@ -646,10 +784,90 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
 </ItemGroup>`,
   },
 
+  Collapsible: {
+    summary: "One-off disclosure with animated height on every platform.",
+    variants: [
+      { label: "open with field", render: () => <CollapsibleWithFieldVariant /> },
+    ],
+    usage: `<Collapsible defaultOpen>
+  <CollapsibleTrigger>
+    <SansSerifText>Delivery details</SansSerifText>
+  </CollapsibleTrigger>
+  <CollapsibleContent>
+    <TextInput label="Gate code" placeholder="Optional" />
+  </CollapsibleContent>
+</Collapsible>`,
+  },
+
+  SegmentedControl: {
+    summary: "Platform segmented control at md; kit-drawn at lg, as tall as a touch target (44 pt, 48 dp on Android).",
+    variants: [
+      {
+        label: "md (light)",
+        render: () => (
+          <View
+            style={{
+              minWidth: 220,
+              padding: spacing.xs,
+              borderRadius: spacing.radiusMd,
+              backgroundColor: colors.light.colors.background,
+            }}
+          >
+            <SegmentedControl values={["Day", "Week", "Month"]} defaultValue="Day" appearance="light" />
+          </View>
+        ),
+      },
+      {
+        label: "md (dark)",
+        render: () => (
+          <View
+            style={{
+              minWidth: 220,
+              padding: spacing.xs,
+              borderRadius: spacing.radiusMd,
+              backgroundColor: colors.dark.colors.background,
+            }}
+          >
+            <SegmentedControl values={["Day", "Week", "Month"]} defaultValue="Day" appearance="dark" />
+          </View>
+        ),
+      },
+      {
+        label: "lg (touch target)",
+        render: () => (
+          <View style={{ minWidth: 220 }}>
+            <SegmentedControl size="lg" values={["Day", "Week", "Month"]} defaultValue="Day" />
+          </View>
+        ),
+      },
+    ],
+    usage: `<SegmentedControl
+  values={["Day", "Week", "Month"]}
+  value={range}
+  onValueChange={setRange}
+/>`,
+  },
+
   StatCard: {
     summary:
       "Metric tile: label, large value, optional unit and change line. A Card, so use it for tiles in a scrolling metrics rail or one tappable metric.",
     variants: [
+      {
+        label: "with unit",
+        render: () => (
+          <View style={{ minWidth: 150 }}>
+            <StatCard label="Open orders" value="14" unit="to ship" />
+          </View>
+        ),
+      },
+      {
+        label: "narrow wrap",
+        render: () => (
+          <View style={{ width: 108 }}>
+            <StatCard label="Open orders" value="14" unit="to ship" />
+          </View>
+        ),
+      },
       {
         label: "up",
         render: () => (

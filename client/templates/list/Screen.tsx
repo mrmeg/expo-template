@@ -1,7 +1,6 @@
 import React, { useMemo, ReactNode, useState, useCallback } from "react";
 import {
   View,
-  FlatList,
   RefreshControl,
   StyleSheet,
   StyleProp,
@@ -9,6 +8,7 @@ import {
 } from "react-native";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
+import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
@@ -57,7 +57,7 @@ export function ListScreen<T>({
   renderItem,
   keyExtractor,
   searchable = false,
-  searchPlaceholder = "Search...",
+  searchPlaceholder = "Search",
   onSearch,
   onRefresh,
   refreshing = false,
@@ -87,28 +87,6 @@ export function ListScreen<T>({
   const renderRow = useCallback(
     ({ item, index }: { item: T; index: number }) => <>{renderItem(item, index)}</>,
     [renderItem]
-  );
-
-  // Pass a component (not an element) to ListHeaderComponent so the JSX is
-  // built lazily by FlatList — never during an early-return render — and the
-  // callback identity stays stable across renders.
-  const ListHeader = useCallback(
-    () => (
-      <>
-        {header}
-        {searchable && (
-          <View style={styles.searchContainer}>
-            <TextInput
-              placeholder={searchPlaceholder}
-              value={searchQuery}
-              onChangeText={handleSearch}
-              leftElement={<Icon name="search" size={18} color={theme.colors.mutedForeground} />}
-            />
-          </View>
-        )}
-      </>
-    ),
-    [header, searchable, styles, searchPlaceholder, searchQuery, handleSearch, theme.colors.mutedForeground]
   );
 
   const refreshControl = useMemo(
@@ -176,13 +154,32 @@ export function ListScreen<T>({
     />
   );
 
+  // An element, not a component. A component defined here closes over the
+  // query, so it would be a new type on every keystroke: the list would remount
+  // its header and the search field would lose focus after each character.
+  const listHeader = (
+    <>
+      {header}
+      {searchable && (
+        <View style={styles.searchContainer}>
+          <TextInput
+            placeholder={searchPlaceholder}
+            value={searchQuery}
+            onChangeText={handleSearch}
+            leftElement={<Icon name="search" size={18} color={theme.colors.mutedForeground} />}
+          />
+        </View>
+      )}
+    </>
+  );
+
   return (
     <Screen edges={screenEdges} padded={false} headerInset="none" style={styleOverride} testID="list-screen">
-      <FlatList
+      <NativeHeaderFlatList
         data={data}
         keyExtractor={keyExtractor}
         renderItem={renderRow}
-        ListHeaderComponent={ListHeader}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
           data.length === 0 ? styles.emptyFlatList : styles.listContent,

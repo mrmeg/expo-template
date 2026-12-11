@@ -55,7 +55,7 @@ Check `package.json` and the app config:
 ## Phase 1 — Toolchain
 
 1. Adopt Bun: delete other lockfiles, run `bun install`.
-2. `bunx expo install expo@next --fix` (SDK 58 is in beta; use `expo@^58.0.0` once it is stable), then `bunx expo-doctor`; resolve every finding. (Tier 3: one major at a time.)
+2. `bunx expo install expo@^58.0.0 --fix`, then `bunx expo-doctor`; resolve every finding. (Tier 3: one major at a time.)
 3. TypeScript ~6.0, `"strict": true`, `"@/*"` path alias pointing at the repo root.
 4. ESLint 10 flat config (`eslint.config.mjs`); lint via `bunx expo lint`.
 
@@ -165,6 +165,8 @@ Upgrade to `@mrmeg/expo-ui@^0.41.0`; 0.41.0 makes `trash` a built-in icon and th
 - Call `const { loaded } = useResources()` once near the root and hold rendering until `loaded`.
 
 **Icons (`@mrmeg/expo-ui` 0.29.0+).** `Icon` draws Lucide glyph data the package ships; no icon library is a peer. Run `bunx expo-ui-icons init` once (it seeds `client/icons.json` from the `name="…"` / `icon="…"` literals in `app/`, `client/`, `shared/` and writes `client/icons.generated.ts`), typecheck, and `bunx expo-ui-icons add` every name it reports. Call `registerIcons(appIcons)` at module scope in the root layout (`registerIcons` from `@mrmeg/expo-ui/components/Icon`, `appIcons` from `@/client/icons.generated`) and in the Jest setup (in a `beforeAll`, so test-file mocks still reach `Icon`); delete the Lucide Jest module mapping and any `iconRegistry.generated` mock. Replace direct `lucide-react-native` imports with `<Icon name>` (or `component` for non-Lucide art), and `@expo/vector-icons` tab glyphs with template PNGs: list them as `tabIcons`, run `bunx expo-ui-icons tabs`, and pass `src={TAB_ICONS.<name>} renderingMode="template"` to `NativeTabs.Trigger.Icon`. Then drop both packages from `package.json` and add `bunx expo-ui-icons --check` and `bunx expo-ui-icons tabs --check` to CI. An app already on 0.27.x or 0.28.x follows [Consumer migration to 0.29.1](#consumer-migration-to-0291) step by step.
+
+**Android tab bar colors.** Expo Router fills every `NativeTabs` color a layout leaves unset from the phone's wallpaper palette (Material You), so the bar changes from phone to phone. Set all of them from the theme, as `app/(main)/(tabs)/_layout.native.tsx` does: `backgroundColor`, `iconColor`, `labelStyle`, `indicatorColor` and `rippleColor`. The ripple is the one that goes unnoticed: left unset, each tab switch flashes the wallpaper's primary color across the indicator pill. The template uses `withAlpha(theme.colors.foreground, 0.12)`.
 
 **Import only from public subpaths** (`.`, `/components`, `/hooks`, `/state`, `/constants`, `/lib`) — never `dist/` or a source checkout:
 

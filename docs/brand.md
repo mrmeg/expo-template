@@ -29,16 +29,16 @@ defaults.
 | `primary` / `primaryForeground` | `#171717` / `#FAFAFA` | `#E5E5E5` / `#171717` | Filled controls |
 | `accent` / `accentForeground` | `#14B8A6` / `#FFFFFF` | `#2DD4BF` / `#171717` | The one brand color: the selection dot and fills |
 | `link` | `#0F766E` | `#5EEAD4` | Link text (Button `link`, "See all"); the accent is too light to read as text on white |
-| `destructive` | `#DC2626` | `#F87171` | Danger |
+| `destructive` / `destructiveForeground` | `#DC2626` / `#FFFFFF` | `#F87171` / `#171717` | Danger |
 | `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status |
 | `border` / `borderStrong` | `#E5E5E5` / `#D4D4D4` | `#262626` / `#404040` | Hairlines; strong sits on filled surfaces |
-| `ring` | `#A1A1A1` | `#737373` | Web focus ring |
+| `ring` | `#171717` | `#D4D4D4` | Web focus ring; the soft halo draws it at 50% and clears 3:1 |
 
 **More contrast.** A second level on top of light/dark (`standard` / `more`,
 following the OS unless the user sets it) swaps a few tokens and inherits the
-rest: light `accent` `#0F766E`, `warning` `#B45309`, `ring` `#171717`; dark
-`destructiveForeground` `#171717`, `ring` `#D4D4D4`. An app's own overrides win. The template's
-Settings screen has the "Increase contrast" switch.
+rest: light `accent` `#0F766E` and `warning` `#B45309`; dark changes nothing,
+because its standard palette already clears the floors. An app's own overrides
+win. The template's Settings screen has the "Increase contrast" switch.
 
 Contrast is tested, not hoped for: `packages/ui/src/constants/__tests__/colors.test.ts`
 holds `text` at ≥ 12:1 and `textDim`/`mutedForeground` at ≥ 7:1 on
@@ -102,12 +102,14 @@ Forks replace faces with `setFonts` — never by patching `node_modules`.
   `classicLook`) restores the dual-layer `subtle` shadow with the dark top
   highlight.
   Overlays (`Popover`, `Dialog`, `DropdownMenu`, `Select`, `Tooltip`) use
-  `soft`, `Notification` uses `elevated`; screen content is flat. The Surface
+  `soft`, `Notification` uses `elevated`, and each draws one edge: the shadow
+  in light, a `border` hairline in dark (`useOverlayEdge`). Screen content is
+  flat. The Surface
   Lab (`/looks/surface-lab`) shows the tier ladder and alternate surface ramps for
   forks.
 - **Rhythm:** 8-pt base (`spacing.sm` 8, `md` 16, `lg` 24, `xl` 32) with 4 and
   12 as half steps; screen gutter 16; section spacing 24; rows 10 × 16 padding;
-  44-pt touch targets.
+  44-pt touch targets (48 dp on Android, `spacing.touchTarget`).
 - **Layout:** flat screens. One 16-pt gutter per screen; sections break on a
   header, spacing, or a hairline, never on a bordered or shadowed panel; lists
   are full-width rows with inset hairlines (`ItemGroup`); media fills the
@@ -118,7 +120,9 @@ Forks replace faces with `setFonts` — never by patching `node_modules`.
 
 - **Case:** sentence case for titles, buttons, tabs, and row labels ("Edit
   profile", "Get started"), proper nouns aside. Uppercase and tracked labels
-  are not a style; an eyebrow is sentence case.
+  are not a style. The small `eyebrow` text role is sentence case and labels
+  the data it names (a stat, a list group); it never sits above a title as a
+  kicker.
 - **Punctuation:** no em dashes in UI strings; use a period or a comma. A lone
   `"—"` stays as the placeholder for an empty value.
 - **Honesty:** demos and blocks carry plain, specific copy. No invented

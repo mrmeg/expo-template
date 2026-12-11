@@ -7,6 +7,7 @@ import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@mrmeg/expo-ui/components/Accordion";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -20,7 +21,6 @@ export interface FaqItem {
 }
 
 export interface FaqScreenProps {
-  eyebrow?: string;
   title: string;
   description?: string;
   items: FaqItem[];
@@ -48,10 +48,9 @@ export interface FaqScreenProps {
  * @example
  * ```tsx
  * <FaqScreen
- *   eyebrow="FAQ"
  *   title="Frequently asked questions"
  *   items={[
- *     { question: "Is there a free plan?", answer: "Yes — the free plan covers up to 3 projects." },
+ *     { question: "Is there a free plan?", answer: "Yes. The free plan covers up to 3 projects." },
  *   ]}
  *   footerTitle="Still need help?"
  *   footerActionLabel="Contact support"
@@ -60,7 +59,6 @@ export interface FaqScreenProps {
  * ```
  */
 export function FaqScreen({
-  eyebrow,
   title,
   description,
   items,
@@ -79,13 +77,14 @@ export function FaqScreen({
     <Screen
       edges={edges}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       padded={false}
       style={styleOverride}
       contentContainerStyle={styles.scrollContent}
       scrollProps={{ showsVerticalScrollIndicator: false }}
       testID={testID}
     >
-        <SectionHeader eyebrow={eyebrow} title={title} description={description} style={styles.header} />
+        <SectionHeader title={title} description={description} style={styles.header} />
 
         {/* The list's top hairline lives on this wrapper: Accordion owns its
             own borders, so the frame is composed around it. */}
@@ -148,7 +147,9 @@ const createStyles = (theme: Theme) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
     },
+    // A Button sits at the start of its column unless told otherwise.
     footerButton: {
+      alignSelf: "center",
       marginTop: spacing.lg,
     },
   });

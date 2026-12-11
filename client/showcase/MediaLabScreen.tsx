@@ -708,8 +708,11 @@ function Playground({
       <ChoiceRow title="Container width" choices={WIDTH_CHOICES} value={state.width} onChange={(v) => set("width", v)} testID="playground-width" />
       <Item testID="playground-theme">
         <ItemContent>
-          <ThemeToggle />
+          <ItemTitle>Theme</ItemTitle>
         </ItemContent>
+        <ItemActions>
+          <ThemeToggle />
+        </ItemActions>
       </Item>
     </ItemGroup>
   );
@@ -954,7 +957,6 @@ export default function MediaLabScreen() {
     <View style={styles.chrome}>
       <View style={[styles.gutter, styles.header]}>
         <SectionHeader
-          eyebrow="Media lab"
           title="Every media case on one screen"
           description="A test corpus for Image, Video, AudioPlayer and MediaViewer: aspect ratios, formats, codecs, rotation, long durations, broken files and list-scale sets. Generated fixtures need `bun run media:fixtures`."
         />

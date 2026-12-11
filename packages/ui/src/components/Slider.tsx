@@ -5,15 +5,15 @@ import { hapticLight } from "../lib/haptics";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import React, { useCallback, useRef } from "react";
 import { Platform, StyleProp, View, ViewStyle } from "react-native";
-import { Slider as NativeSlider } from "@expo/ui/community/slider";
+import { NativeSlider } from "./nativeSlider";
 import { StyledText } from "./StyledText";
 
 /**
  * Slider — a themed range input backed by the platform's native slider via
- * `@expo/ui/community/slider`:
+ * `@expo/ui` (through `./nativeSlider`, which has an Android variant):
  *
  *   - iOS:     SwiftUI `Slider`
- *   - Android: Material 3 `Slider`
+ *   - Android: Material 3 `Slider`, every color set from the theme
  *   - Web:     native `<input type="range">`, drawn by the kit's own
  *              stylesheet (see `SLIDER_WEB_CSS`)
  *
@@ -31,6 +31,10 @@ import { StyledText } from "./StyledText";
  * dedupes it by `href`). The stylesheet is scoped to `[data-expo-ui-slider]`,
  * so other range inputs on the page keep their look.
  *
+ * Android draws a dot per step. With more than `MAX_VISIBLE_STOPS` of them
+ * they run together into a dotted line, so they are hidden and the track
+ * reads as continuous; a coarser slider shows them, in theme colors.
+ *
  * Platform-owned behaviors (props accepted for ergonomics, but the platform
  * decides):
  *   - `size` is accepted for call-site compatibility but has no effect — the
@@ -38,6 +42,9 @@ import { StyledText } from "./StyledText";
  */
 
 export type SliderSize = "sm" | "md";
+
+/** Android: the most stops between the two ends that still read as separate dots. */
+const MAX_VISIBLE_STOPS = 10;
 
 export interface SliderProps {
   /** Current value */
@@ -88,6 +95,13 @@ function Slider({
       ? withAlpha(palette.white, 0.32)
       : theme.colors.mutedForeground
     : theme.colors.accent;
+
+  // Android step dots. Each takes the color of the other side of the track, as
+  // Material pairs them, so it shows against the side it sits on.
+  const stops = step > 0 && max > min ? Math.round((max - min) / step) - 1 : 0;
+  const showStops = stops > 0 && stops <= MAX_VISIBLE_STOPS;
+  const activeTickColor = showStops ? theme.colors.accentForeground : "transparent";
+  const inactiveTickColor = showStops ? activeTrackColor : "transparent";
 
   // Fire a light haptic whenever the slider crosses a step boundary, matching
   // the prior hand-rolled behavior. Native emits already-stepped values.
@@ -152,6 +166,9 @@ function Slider({
         // CSS variables above); system-drawn on iOS.
         maximumTrackTintColor={inactiveTrackColor}
         thumbTintColor={thumbTintColor}
+        // Step dots: Android only.
+        activeTickColor={activeTickColor}
+        inactiveTickColor={inactiveTickColor}
       />
     </View>
   );

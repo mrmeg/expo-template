@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { Stack } from "expo-router";
 import { WebBackButton } from "@/client/features/navigation/WebBackButton";
 import { getDemoLook } from "@/client/showcase/lookReference";
+import { BLOCKS } from "@/client/showcase/registry";
 
 const isWeb = Platform.OS === "web";
 const webHeaderLeft = isWeb
@@ -51,6 +52,16 @@ export const MAIN_STACK_SCREENS: readonly MainStackScreen[] = [
     }),
   },
   { name: "(demos)/blocks/index", options: { title: "Blocks", ...webHeaderLeft } },
+  /* `blocks/[id]` titles itself with the block's label, for the same reason as
+     `components/[id]`; an id the registry doesn't have falls back to "Block". */
+  {
+    name: "(demos)/blocks/[id]",
+    options: ({ route }) => ({
+      title:
+        BLOCKS.find((block) => block.id === (route.params as { id?: string } | undefined)?.id)?.label ?? "Block",
+      ...webHeaderLeft,
+    }),
+  },
   { name: "(demos)/templates/index", options: { title: "Screen templates", ...webHeaderLeft } },
   { name: "(demos)/looks/index", options: { title: "Looks", ...webHeaderLeft } },
   /* `looks/[id]` titles itself with the look's name for the same reason as
@@ -117,3 +128,12 @@ export const WEB_SHELL_RAIL_HEADERLESS = new Set<string>([
 ]);
 
 export const WEB_SHELL_ALWAYS_HEADERLESS = new Set<string>(["(tabs)"]);
+
+/**
+ * Native stack routes whose primary content sits behind the header at rest
+ * (inverted lists, bottom-anchored or pre-scrolled feeds). They keep the
+ * header's full-strength backdrop on from frame 0 and never auto-hide.
+ */
+export const NATIVE_HEADER_PINNED_BACKDROP_ROUTES = new Set<string>([
+  "(demos)/screen-chat",
+]);

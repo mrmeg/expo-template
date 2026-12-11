@@ -22,6 +22,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
@@ -54,8 +55,9 @@ export default function BillingReturnScreen() {
     }
   };
 
+  // Headerless (the root stack hides headers), so the screen owns both edges.
   return (
-    <View style={styles.container}>
+    <Screen edges={["top", "bottom"]} contentContainerStyle={styles.container}>
       <View style={styles.iconWrap}>
         <Icon
           name={copy.icon}
@@ -66,7 +68,7 @@ export default function BillingReturnScreen() {
       <SansSerifBoldText size="xl" style={styles.title}>{copy.title}</SansSerifBoldText>
       <SansSerifText size="base" style={styles.subtitle}>{copy.subtitle}</SansSerifText>
       <Button preset="default" onPress={handleDone} text={copy.cta} style={styles.cta} />
-    </View>
+    </Screen>
   );
 }
 
@@ -120,12 +122,10 @@ function statusToCopy(status: NormalizedStatus) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // `Screen` supplies the background and the 16 pt inset.
     container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: spacing.screenPadding,
       gap: spacing.md,
     },
     iconWrap: {

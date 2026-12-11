@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { useIsFocused } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useNotificationOffset, useTheme, useTreatment } from "@mrmeg/expo-ui/hooks";
+import { useNotificationOffset, useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { NAV_DESTINATIONS } from "@/client/features/navigation/navDestinations";
 import { TAB_ICONS } from "@/client/tabIcons.generated";
 import { useNativeTabBarOffset } from "@/client/features/navigation/tabBarMetrics";
@@ -48,11 +48,13 @@ export default function TabLayout() {
 
   // On Android the selected icon is drawn on top of the accent indicator
   // pill, so it must use the accent's *contrast* color — accent-on-accent
-  // renders the icon invisible. iOS has no pill; accent is correct there.
+  // renders the icon invisible. iOS has no pill, so the icon sits on the bar
+  // itself: the accent fill is too light to read there (2.5:1 on white), and
+  // `link` is the theme's accent step for text and icons on a surface.
   const selectedIconColor =
     Platform.OS === "android"
       ? theme.colors.accentForeground
-      : theme.colors.accent;
+      : theme.colors.link;
 
   return (
     <NativeTabs
@@ -66,17 +68,27 @@ export default function TabLayout() {
       }}
       labelStyle={{
         default: { color: theme.colors.mutedForeground },
-        selected: { color: theme.colors.accent },
+        // The label sits on the bar on both platforms (under the pill on
+        // Android), so it takes `link`, not the accent fill.
+        selected: { color: theme.colors.link },
       }}
       // Lumen (`chrome: "glass"`): iOS keeps its own material, Liquid Glass on
       // iOS 26, which a solid color would flatten. Android has no blur here.
       backgroundColor={glassChrome && Platform.OS === "ios" ? undefined : theme.colors.card}
       // Android: accent indicator pill + always-visible labels (Material's
       // default "auto" hides unselected labels at 4+ tabs, which reads as
-      // missing icons/uneven spacing). Both ignored on other platforms.
+      // missing icons/uneven spacing). All ignored on other platforms.
+      //
+      // `rippleColor` is the press ripple, which spreads over the pill on
+      // every tab switch. Expo Router fills any Android tab color left unset
+      // from the phone's wallpaper palette (Material You), so an unset ripple
+      // flashed the wallpaper's primary, brown on a tan wallpaper, across the
+      // accent pill. The foreground at 12% is Material's own pressed strength
+      // and reads on both the bar and the pill, in light and dark.
       {...(Platform.OS === "android"
         ? {
           indicatorColor: theme.colors.accent,
+          rippleColor: withAlpha(theme.colors.foreground, 0.12),
           labelVisibilityMode: "labeled" as const,
         }
         : null)}

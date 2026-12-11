@@ -86,8 +86,10 @@ Read before adding a flow.
   `media-disabled`, `media-auth-required`, `media-error`; onboarding
   `onboarding-gate`, `onboarding-flow`, `onboarding-title`,
   `onboarding-next-button`, `onboarding-skip-button` and friends; showcase
-  `explore-components-link`, `components-gallery`,
-  `component-card-<id>`, `component-detail`.
+  `explore-components-link`, `explore-template-<id>`, `components-gallery`,
+  `components-search`, `component-card-<id>`, `component-detail`,
+  `component-detail-playground-stage`, `component-detail-playground-<prop>`,
+  `component-detail-pager-next`, `block-open-<id>`, `block-detail`.
 
 - **Tab bar items match by visible label.** `(tabs)/_layout.tsx` uses `NativeTabs`
   (`expo-router/native-tabs`), so the bar is a real `UITabBar` /
@@ -101,13 +103,13 @@ Read before adding a flow.
   header back button is also labelled "Explore", the same trap from the other
   direction.
 
-- **Composite pressables need regex text selectors.** A Pressable whose children
-  are several `<Text>` nodes collapses into one accessibility string: the Explore
-  Pricing card reads `", Pricing, Plans & comparison"`, not `"Pricing"`, and
-  Maestro matches the whole string — so `.*Pricing, Plans & comparison.*` works
-  and a bare `"Pricing"` matches nothing. Pricing (order 40) is within
-  `EXPLORE_TEMPLATE_PREVIEW_COUNT` (4, in `client/showcase/filters.ts`), so the
-  tap needs no gallery detour.
+- **Composite pressables need regex text selectors, or a `testID`.** A
+  Pressable whose children are several `<Text>` nodes collapses into one
+  accessibility string, and Maestro matches the whole string, so a bare label
+  matches nothing. Explore's template rows carry `explore-template-<id>`
+  (`explore-template-pricing`), which is what `templates.yml` taps. Pricing
+  (order 40) is within `EXPLORE_TEMPLATE_PREVIEW_COUNT` (4, in
+  `client/showcase/filters.ts`), so the tap needs no gallery detour.
 
 - **Don't rely on `back` to pop a native stack.** On iOS Maestro's `back` is an
   edge-swipe and does not reliably pop an Expo Router stack. Give each navigation

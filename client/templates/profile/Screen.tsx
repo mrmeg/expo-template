@@ -5,15 +5,18 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
+  useWindowDimensions,
 } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
+import { Avatar } from "@mrmeg/expo-ui/components/Avatar";
 import {
   Item,
   ItemGroup,
@@ -30,20 +33,20 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 // Types
 // ---------------------------------------------------------------------------
 
+/** A real count about this person (projects, posts). Never a rating or a follower count you made up. */
 export interface ProfileStat {
-  icon: IconName;
   value: string;
   label: string;
 }
 
 export interface ProfileAction {
   label: string;
-  icon?: IconName;
   preset?: "default" | "outline" | "ghost" | "destructive" | "secondary";
   onPress: () => void;
 }
 
 export interface ProfileInfoItem {
+  /** A leading glyph, only when it tells rows apart better than their labels do. */
   icon?: IconName;
   label: string;
   value?: string;
@@ -59,6 +62,9 @@ export interface ProfileScreenProps {
   name: string;
   subtitle?: string;
   badge?: string;
+  /** Profile photo; the initials of `name` show while it loads or when it is missing. */
+  avatarSource?: React.ComponentProps<typeof Avatar>["source"];
+  /** Replaces the avatar entirely. */
   avatarContent?: ReactNode;
   stats?: ProfileStat[];
   actions?: ProfileAction[];
@@ -72,10 +78,14 @@ export interface ProfileScreenProps {
 // Component
 // ---------------------------------------------------------------------------
 
+/** iOS's largest standard text size; every accessibility size is past it. */
+const LARGE_TEXT_SCALE = 1.35;
+
 export function ProfileScreen({
   name,
   subtitle,
   badge,
+  avatarSource,
   avatarContent,
   stats,
   actions,
@@ -85,11 +95,15 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  // Two labels side by side do not fit a phone past iOS's largest standard
+  // text size (1.35): the actions stack, each on its own line.
+  const largeText = useWindowDimensions().fontScale > LARGE_TEXT_SCALE;
 
   return (
     <Screen
       edges={edges}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       padded={false}
       style={styleOverride}
       contentContainerStyle={styles.content}
@@ -99,11 +113,7 @@ export function ProfileScreen({
         {/* Avatar + Name */}
         <View style={styles.hero}>
           <View style={styles.avatar}>
-            {avatarContent || (
-              <SansSerifBoldText size="display" style={styles.avatarFallback}>
-                {name.charAt(0).toUpperCase()}
-              </SansSerifBoldText>
-            )}
+            {avatarContent || <Avatar name={name} source={avatarSource} size={AVATAR_SIZE} />}
           </View>
 
           <View>
@@ -122,7 +132,6 @@ export function ProfileScreen({
           <View style={styles.statsRow}>
             {stats.map((stat) => (
               <View key={stat.label} style={styles.statItem}>
-                <Icon name={stat.icon} size={20} color={theme.colors.accent} />
                 <SansSerifBoldText size="xl" style={styles.statValue}>{stat.value}</SansSerifBoldText>
                 <SansSerifText size="sm" style={styles.statLabel}>{stat.label}</SansSerifText>
               </View>
@@ -132,39 +141,16 @@ export function ProfileScreen({
 
         {/* Action Buttons */}
         {actions && actions.length > 0 && (
-          <View style={styles.actions}>
+          <View style={[styles.actions, largeText && styles.actionsStacked]}>
             {actions.map((action) => (
               <Button
                 key={action.label}
                 preset={action.preset || "default"}
                 onPress={action.onPress}
-                size="md"
-                style={styles.actionButton}
-              >
-                {action.icon && (
-                  <Icon
-                    name={action.icon}
-                    size={16}
-                    color={
-                      action.preset === "outline" || action.preset === "ghost"
-                        ? theme.colors.foreground
-                        : theme.colors.accentForeground
-                    }
-                    style={{ marginRight: spacing.xs }}
-                  />
-                )}
-                <SansSerifText
-                  fontWeight="medium"
-                  style={{
-                    color:
-                      action.preset === "outline" || action.preset === "ghost"
-                        ? theme.colors.foreground
-                        : theme.colors.accentForeground,
-                  }}
-                >
-                  {action.label}
-                </SansSerifText>
-              </Button>
+                size="lg"
+                style={largeText ? undefined : styles.actionButton}
+                text={action.label}
+              />
             ))}
           </View>
         )}
@@ -174,7 +160,7 @@ export function ProfileScreen({
           <ItemGroup key={section.title} title={section.title}>
             {section.items.map((item) => (
               <Item key={item.label} onPress={item.onPress}>
-                {item.icon && <ItemMedia icon={item.icon} iconColor="primary" />}
+                {item.icon && <ItemMedia icon={item.icon} iconColor="foreground" />}
                 <ItemContent>
                   <ItemTitle>{item.label}</ItemTitle>
                 </ItemContent>
@@ -198,6 +184,7 @@ export function ProfileScreen({
 
 // Wide screens cap and centre the column instead of boxing it.
 const MAX_CONTENT_WIDTH = 640;
+const AVATAR_SIZE = 88;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
@@ -216,16 +203,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.screenPadding,
     },
     avatar: {
-      width: 88,
-      height: 88,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.accent,
-      alignItems: "center",
-      justifyContent: "center",
       marginBottom: spacing.md,
-    },
-    avatarFallback: {
-      color: theme.colors.accentForeground,
     },
     badge: {
       marginTop: spacing.sm,
@@ -250,6 +228,9 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       gap: spacing.sm,
       paddingHorizontal: spacing.screenPadding,
+    },
+    actionsStacked: {
+      flexDirection: "column",
     },
     actionButton: {
       flex: 1,

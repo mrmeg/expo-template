@@ -2,10 +2,10 @@ import { useCallback, useMemo, useState } from "react";
 import {
   View,
   StyleSheet,
-  Pressable,
-  ActivityIndicator,
   RefreshControl,
+  type FlatList,
 } from "react-native";
+import { router } from "expo-router";
 import { useKeySelection, useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import {
@@ -15,9 +15,11 @@ import {
 } from "@mrmeg/expo-ui/components/StyledText";
 import { Alert } from "@mrmeg/expo-ui/components/Alert";
 import { Button } from "@mrmeg/expo-ui/components/Button";
-import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
-import { MediaGrid } from "@mrmeg/expo-ui/components/MediaGrid";
+import { MediaGrid, useMediaGridLayout } from "@mrmeg/expo-ui/components/MediaGrid";
+import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
+import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
 import { MediaSelectionBar } from "@mrmeg/expo-ui/components/MediaSelectionBar";
 import { MediaTile } from "@mrmeg/expo-ui/components/MediaTile";
 import { UploadQueue } from "@mrmeg/expo-ui/components/UploadQueue";
@@ -61,7 +63,10 @@ import { logDev } from "@/client/lib/devtools";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Seo } from "@/client/components/Seo";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
-import { useTabHeaderTitle } from "@/client/features/navigation/tabTitle";
+import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { NativeHeaderScrollView, useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
 
 /** Thumbnails are not a filter: they show on their videos' tiles. */
 type FilterType = "all" | Exclude<keyof typeof MEDIA_PATHS, "thumbnails">;
@@ -83,11 +88,17 @@ const MEDIA_FILTERS: { key: FilterType; label: string }[] = [
   { key: "videos", label: "Videos" },
   { key: "uploads", label: "Uploads" },
 ];
+const MEDIA_FILTER_LABELS = MEDIA_FILTERS.map((f) => f.label);
+
+/** Rows of placeholder tiles while the first list loads: enough to fill a phone. */
+const SKELETON_ROWS = 3;
 
 // Media is the content here, so it fills the width: `MediaGrid` sizes square
 // tiles to the column (2 up on a phone) and caps and centres it on wide screens.
 // The header rows sit in the same capped column.
 const MAX_CONTENT_WIDTH = 960;
+/** The folder filter stops growing here. */
+const FILTER_MAX_WIDTH = 480;
 
 /**
  * Upload rows drawn above the grid. A 20-file pick would otherwise push the
@@ -175,7 +186,9 @@ function useMediaScreenContent() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   const { headerInset } = useScreenChrome();
+  const tabScrollProps = useTabScrollProps();
   const handleGridScroll = useScreenScrollHandler();
+  const gridScrollRef = useNativeHeaderScrollRef<FlatList<MediaItem>>();
   const [filter, setFilter] = useState<FilterType>("all");
   // What the viewer was opened with: the items as they were at that moment, and the one tapped. Frozen for the
   // whole visit: every refetch re-signs the URLs, and a `Video` handed a new source restarts what it is playing.
@@ -380,8 +393,8 @@ function useMediaScreenContent() {
     notify.loading("Deleting", {
       messages: [
         selectedForDelete.length === 1
-          ? "Deleting selected file..."
-          : `Deleting ${selectedForDelete.length} selected files...`,
+          ? "Deleting selected file…"
+          : `Deleting ${selectedForDelete.length} selected files…`,
       ],
     });
 
@@ -604,31 +617,21 @@ function useMediaScreenContent() {
 
   const controlsBlock = (
     <>
-      {/* Filter Tabs */}
+      {/* Which folder the grid shows. The kit control carries the touch
+          targets, the selected state and the roles. */}
       <View style={styles.filterRow}>
-        {MEDIA_FILTERS.map((f) => (
-          <Pressable
-            key={f.key}
-            style={[
-              styles.filterTab,
-              filter === f.key && styles.filterTabActive,
-            ]}
-            onPress={() => {
-              setFilter(f.key);
-              clearSelection();
-            }}
-          >
-            <SansSerifText
-              size="sm"
-              style={[
-                styles.filterText,
-                filter === f.key && styles.filterTextActive,
-              ]}
-            >
-              {f.label}
-            </SansSerifText>
-          </Pressable>
-        ))}
+        <SegmentedControl
+          style={styles.filter}
+          size="lg"
+          values={MEDIA_FILTER_LABELS}
+          value={MEDIA_FILTERS.find((f) => f.key === filter)?.label}
+          onValueChange={(label) => {
+            const next = MEDIA_FILTERS.find((f) => f.label === label);
+            if (!next) return;
+            setFilter(next.key);
+            clearSelection();
+          }}
+        />
       </View>
 
       {/* Summary + actions: a flat row on the gutter, no panel around it */}
@@ -718,94 +721,104 @@ function useMediaScreenContent() {
     </View>
   ) : null;
 
-  return (
-    <View style={styles.container}>
-      <ScreenGlow />
-      <Seo title="Media - Expo Template" description="Upload, compress, and manage photos and videos with cloud storage." />
-      {!showGrid ? (
-        <View style={[styles.column, headerInset > 0 ? { paddingTop: headerInset } : null]}>
-          {controlsBlock}
-        </View>
-      ) : null}
+  // Every state but the grid: the controls, then the state centred in the
+  // space left under them. It scrolls, so a state that does not fit (at a
+  // large text size) scrolls instead of drawing over the controls.
+  const stateView = mediaDisabled ? (
+    <View style={styles.stateContainer} testID="media-disabled">
+      <EmptyState
+        icon="cloud-off"
+        title="Media storage not configured"
+        description="Set the R2/S3 env vars in .env to enable uploads, listing, and signed URLs."
+      >
+        {missingEnvVars && missingEnvVars.length > 0 ? (
+          <MonoText size="sm" style={styles.disabledMissing}>
+            Missing: {missingEnvVars.join(", ")}
+          </MonoText>
+        ) : null}
+      </EmptyState>
+    </View>
+  ) : mediaAccessError ? (
+    <View style={styles.stateContainer} testID="media-auth-required">
+      {mediaAccessError.problem.kind === "unauthorized" && isAuthEnabled() ? (
+        // Signing in is the only way past a 401, so that is the action.
+        <EmptyState
+          icon="lock"
+          title="Sign in to see your media"
+          description="Your photos and videos are stored with your account. Sign in to upload, view, and delete them."
+          actionLabel="Sign in"
+          onAction={() => router.navigate("/(main)/(tabs)/profile")}
+        />
+      ) : (
+        <EmptyState
+          icon="lock"
+          title="Media access denied"
+          description={mediaAccessError.message}
+          actionLabel="Try again"
+          onAction={() => refetch()}
+        />
+      )}
+    </View>
+  ) : fetchError ? (
+    <View style={styles.stateContainer} testID="media-error">
+      <EmptyState
+        icon="triangle-exclamation-point"
+        title="Couldn't load media"
+        description={fetchError instanceof Error ? fetchError.message : "Check your connection, then try again."}
+        actionLabel="Try again"
+        onAction={() => refetch()}
+      />
+    </View>
+  ) : isLoading ? (
+    <MediaGridSkeleton />
+  ) : (
+    <View style={styles.stateContainer} testID="media-empty">
+      <EmptyState
+        icon="folder"
+        title="No files yet"
+        description="Upload a photo or video and it will appear here."
+        actionLabel="Upload media"
+        onAction={handleUpload}
+      />
+    </View>
+  );
 
-      {/* File List */}
-      {mediaDisabled ? (
-        <View style={styles.emptyContainer} testID="media-disabled">
-          <Icon name="cloud-off" size={48} color={theme.colors.mutedForeground} />
-          <SansSerifText size="body" style={styles.emptyText}>Media storage not configured</SansSerifText>
-          <SansSerifText size="base" style={styles.emptySubtext}>
-            Set the R2/S3 env vars in .env to enable uploads, listing, and signed URLs.
-          </SansSerifText>
-          {missingEnvVars && missingEnvVars.length > 0 && (
-            <MonoText size="sm" style={styles.disabledMissing}>
-              Missing: {missingEnvVars.join(", ")}
-            </MonoText>
-          )}
-        </View>
-      ) : mediaAccessError ? (
-        <View style={styles.emptyContainer} testID="media-auth-required">
-          <Icon name="lock" size={48} color={theme.colors.mutedForeground} />
-          <SansSerifText size="body" style={styles.emptyText}>
-            {mediaAccessError.problem.kind === "unauthorized"
-              ? "Sign in to access media"
-              : "Media access denied"}
-          </SansSerifText>
-          <SansSerifText size="base" style={styles.emptySubtext}>
-            {mediaAccessError.message}
-          </SansSerifText>
-          <Button
-            preset="default"
-            size="sm"
-            text="Retry"
-            style={styles.retryButton}
-            onPress={() => refetch()}
+  return (
+    <>
+      <Seo title="Media - Expo Template" description="Upload, compress, and manage photos and videos with cloud storage." />
+      {showGrid ? (
+        <View style={styles.container}>
+          <ScreenGlow />
+          <MediaGrid
+            ref={gridScrollRef}
+            data={mediaItems}
+            keyExtractor={(item) => item.key}
+            renderTile={renderMediaItem}
+            maxWidth={MAX_CONTENT_WIDTH}
+            ListHeaderComponent={gridHeader ?? undefined}
+            refreshControl={refreshControl}
+            extraData={selectedKeys}
+            onScroll={gridScrollRef ? undefined : handleGridScroll}
+            scrollEventThrottle={16}
+            contentContainerStyle={headerInset > 0 ? { paddingTop: headerInset } : undefined}
+            style={styles.list}
           />
-        </View>
-      ) : fetchError ? (
-        <View style={styles.emptyContainer} testID="media-error">
-          <Icon name="triangle-exclamation-point" size={48} color={theme.colors.destructive} />
-          <SansSerifText size="body" style={styles.emptyText}>Couldn&apos;t load media</SansSerifText>
-          <SansSerifText size="base" style={styles.emptySubtext}>
-            {fetchError instanceof Error ? fetchError.message : "Try again in a moment."}
-          </SansSerifText>
-          <Button
-            preset="default"
-            size="sm"
-            text="Retry"
-            style={styles.retryButton}
-            onPress={() => refetch()}
-          />
-        </View>
-      ) : isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
-      ) : mediaItems.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Icon
-            name="folder"
-            size={48}
-            color={theme.colors.mutedForeground}
-          />
-          <SansSerifText size="body" style={styles.emptyText}>No files found</SansSerifText>
-          <SansSerifText size="base" style={styles.emptySubtext}>
-            Upload some media to see it here
-          </SansSerifText>
         </View>
       ) : (
-        <MediaGrid
-          data={mediaItems}
-          keyExtractor={(item) => item.key}
-          renderTile={renderMediaItem}
-          maxWidth={MAX_CONTENT_WIDTH}
-          ListHeaderComponent={gridHeader ?? undefined}
-          refreshControl={refreshControl}
-          extraData={selectedKeys}
-          onScroll={handleGridScroll}
-          scrollEventThrottle={16}
-          contentContainerStyle={headerInset > 0 ? { paddingTop: headerInset } : undefined}
-          style={styles.list}
-        />
+        // `Screen scroll` keeps the scroll view the screen's first native
+        // child (the native tab bar finds it that way) and adds the header
+        // inset; its backdrop is the app's screen glow.
+        <Screen
+          edges={[]}
+          padded={false}
+          scroll
+          scrollComponent={NativeHeaderScrollView}
+          contentContainerStyle={styles.stateScroll}
+          scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
+        >
+          <View style={styles.column}>{controlsBlock}</View>
+          {stateView}
+        </Screen>
       )}
 
       {/* One viewer over every image and video in the list. */}
@@ -816,6 +829,35 @@ function useMediaScreenContent() {
         onClose={handleCloseViewer}
         autoPlay
       />
+    </>
+  );
+}
+
+/**
+ * Loading placeholder shaped like the grid it stands in for: the same columns,
+ * tile size, gap and insets `MediaGrid` will use, so nothing moves when the
+ * files arrive. `Skeleton` holds still under Reduce Motion.
+ */
+function MediaGridSkeleton() {
+  const { columns, tileSize, onLayout } = useMediaGridLayout({ maxWidth: MAX_CONTENT_WIDTH });
+  const { theme } = useTheme();
+  const styles = themedStyles(theme);
+  return (
+    <View
+      style={styles.skeleton}
+      onLayout={onLayout}
+      testID="media-loading"
+      accessible
+      accessibilityLabel="Loading media"
+      accessibilityState={{ busy: true }}
+    >
+      {Array.from({ length: SKELETON_ROWS }, (_, row) => (
+        <View key={row} style={styles.skeletonRow}>
+          {Array.from({ length: columns }, (_, column) => (
+            <Skeleton key={column} width={tileSize} height={tileSize} />
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -838,25 +880,14 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.background,
     },
     filterRow: {
-      flexDirection: "row",
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.sm,
-      gap: spacing.xs,
     },
-    filterTab: {
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: spacing.radiusSm,
-      backgroundColor: theme.colors.muted,
-    },
-    filterTabActive: {
-      backgroundColor: theme.colors.primary,
-    },
-    filterText: {
-      color: theme.colors.mutedForeground,
-    },
-    filterTextActive: {
-      color: theme.colors.primaryForeground,
+    // Fills a phone's width; on a wide window four segments stay a control,
+    // not a bar across the page.
+    filter: {
+      width: "100%",
+      maxWidth: FILTER_MAX_WIDTH,
     },
     // The header rows sit in the same capped column as the grid.
     column: {
@@ -898,35 +929,34 @@ const createStyles = (theme: Theme) =>
     uploadQueue: {
       paddingTop: spacing.sm,
     },
-    loadingContainer: {
-      flex: 1,
+    // The same insets and gap as `MediaGrid`'s content, so the skeleton
+    // tiles sit where the real ones will.
+    skeleton: {
+      width: "100%",
+      maxWidth: MAX_CONTENT_WIDTH,
+      alignSelf: "center",
+      paddingHorizontal: spacing.screenPadding,
+      paddingTop: spacing.md,
+      gap: spacing.md,
+    },
+    skeletonRow: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    // Fills at least the viewport, so a state centres under the controls
+    // when it fits and the page scrolls when it does not.
+    stateScroll: {
+      flexGrow: 1,
+      paddingBottom: spacing.lg,
+    },
+    stateContainer: {
+      flexGrow: 1,
       justifyContent: "center",
-      alignItems: "center",
-    },
-    emptyContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      padding: spacing.xl,
-    },
-    emptyText: {
-      color: theme.colors.foreground,
-      marginTop: spacing.md,
-    },
-    emptySubtext: {
-      color: theme.colors.mutedForeground,
-      marginTop: spacing.xs,
-      textAlign: "center",
+      paddingHorizontal: spacing.screenPadding,
     },
     disabledMissing: {
       color: theme.colors.mutedForeground,
-      marginTop: spacing.sm,
       textAlign: "center",
-    },
-    // Button pins itself to flex-start unless the style override supplies
-    // alignSelf, so the parent's alignItems: "center" alone won't center it.
-    retryButton: {
-      alignSelf: "center",
     },
     list: {
       flex: 1,

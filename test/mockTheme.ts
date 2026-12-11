@@ -12,9 +12,14 @@
  * `setTheme`), and is a no-op for the side-effecty members.
  */
 
+import type { ThemeColorTokens } from "@mrmeg/expo-ui/constants";
+
 const theme = {
   scheme: "light",
   dark: false,
+  // Inline inside `theme` (not a separate top-level binding): babel-plugin-jest-hoist
+  // hoists `theme` beside `jest.mock`, which would leave a separate `colors` binding
+  // uninitialized above its declaration.
   colors: {
     surfaceSunken: "#F8F9FB",
     background: "#FFFFFF",
@@ -23,6 +28,8 @@ const theme = {
     cardForeground: "#0F172A",
     popover: "#FFFFFF",
     popoverForeground: "#0F172A",
+    text: "#0F172A",
+    textDim: "#64748B",
     primary: "#0F172A",
     primaryForeground: "#FFFFFF",
     secondary: "#6366F1",
@@ -31,6 +38,7 @@ const theme = {
     mutedForeground: "#64748B",
     accent: "#14B8A6",
     accentForeground: "#FFFFFF",
+    link: "#0F766E",
     destructive: "#EF4444",
     destructiveForeground: "#FFFFFF",
     success: "#22C55E",
@@ -40,7 +48,7 @@ const theme = {
     input: "#FFFFFF",
     ring: "#0F172A",
     overlay: "rgba(0, 0, 0, 0.5)",
-  },
+  } satisfies ThemeColorTokens,
   fonts: {},
   navigation: {},
 };

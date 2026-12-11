@@ -40,12 +40,11 @@ function showAlert(msg: string) {
 export default function ScreenFaqDemo() {
   return (
     <FaqScreen
-      eyebrow="FAQ"
       title="Frequently asked questions"
       description="Everything you need to know before you get started."
       items={ITEMS}
       footerTitle="Still need help?"
-      footerDescription="Our team typically responds within one business day."
+      footerDescription="Send us your question and we'll reply by email."
       footerActionLabel="Contact support"
       onFooterAction={() => showAlert("Contact support")}
     />

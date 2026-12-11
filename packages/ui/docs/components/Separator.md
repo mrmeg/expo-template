@@ -6,4 +6,4 @@ instead-of: "Border-only spacer views"
 
 # Separator
 
-Prefer over border-only spacer views.
+A themed hairline, horizontal or vertical.

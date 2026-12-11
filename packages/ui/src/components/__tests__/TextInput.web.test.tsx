@@ -7,8 +7,10 @@ import "./forceWebPlatform";
 import "@/test/mockTheme";
 
 import React from "react";
-import { render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { act, render, screen } from "@testing-library/react-native";
 import { TextInput } from "../TextInput";
+import { useThemeStore } from "../../state/themeStore";
 
 // The error icon is irrelevant here, and react-native-svg warns about the web
 // build's `var(--c-*)` stroke colors under Jest.
@@ -132,5 +134,30 @@ describe("TextInput on web", () => {
     await render(<TextInput label="Email" placeholder="Email address" />);
 
     expect(screen.getByPlaceholderText("Email address").props["aria-describedby"]).toBeUndefined();
+  });
+
+  it("keeps the web font stack and ignores setFonts postScript overrides on web", async () => {
+    try {
+      const { rerender } = await render(<TextInput placeholder="Email" />);
+      expect(StyleSheet.flatten(screen.getByPlaceholderText("Email").props.style).fontFamily).toContain("\"Allo Sharp\"");
+
+      await act(async () => {
+        useThemeStore.getState().setFonts({
+          families: {
+            sansSerif: {
+              regular: "RunsaSans_400Regular",
+              postScript: { regular: "RunsaSans-Regular" },
+            },
+          },
+          webWeightStrategy: "family",
+        });
+      });
+      await rerender(<TextInput placeholder="Email" />);
+      expect(StyleSheet.flatten(screen.getByPlaceholderText("Email").props.style).fontFamily).toBe("RunsaSans_400Regular");
+    } finally {
+      await act(async () => {
+        useThemeStore.getState().setFonts({});
+      });
+    }
   });
 });

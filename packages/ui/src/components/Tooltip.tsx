@@ -2,6 +2,7 @@ import * as React from "react";
 import { Platform, StyleSheet, View, ViewProps } from "react-native";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
+import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { spacing } from "../constants/spacing";
 import { durations, easings } from "../constants/motion";
 import { usePresence } from "../hooks/usePresence";
@@ -79,7 +80,8 @@ function TooltipContent({
   variant = "default",
   ...props
 }: TooltipContentProps) {
-  const { theme, getShadowStyle, getContrastingColor } = useTheme();
+  const { theme, getContrastingColor } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const open = React.useContext(TooltipOpenContext);
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.instant);
@@ -118,13 +120,13 @@ function TooltipContent({
   const contentStyle = StyleSheet.flatten([
     {
       backgroundColor: colors.background,
-      borderColor: colors.border,
       borderWidth: 1,
       borderRadius: spacing.radiusMd,
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
       maxWidth: 250,
-      ...getShadowStyle("soft"),
+      // Shadow in light, the variant's border in dark and more contrast.
+      ...overlayEdge("soft", colors.border),
     },
   ]) ?? undefined;
 
@@ -225,33 +227,33 @@ interface TooltipProps extends TooltipPrimitive.RootProps {
  *
  * Usage:
  * ```tsx
- * // Basic tooltip
+ * // Basic tooltip: a short hint on a control that already has a label
  * <Tooltip>
  *   <TooltipTrigger asChild>
- *     <Button><Text>Hover me</Text></Button>
+ *     <Button preset="outline" onPress={copyLink} text="Copy link" />
  *   </TooltipTrigger>
  *   <TooltipContent>
- *     <StyledText>Tooltip text</StyledText>
+ *     <StyledText size="sm">Anyone with the link can view</StyledText>
  *   </TooltipContent>
  * </Tooltip>
  *
- * // With positioning
+ * // With positioning, on a focusable icon control (a bare Icon gets no focus)
  * <Tooltip>
  *   <TooltipTrigger asChild>
- *     <Icon name="info" size={20} />
+ *     <IconButton icon="info" accessibilityLabel="About sync" onPress={openSyncHelp} />
  *   </TooltipTrigger>
  *   <TooltipContent side="bottom" align="start">
- *     <StyledText>Information tooltip</StyledText>
+ *     <StyledText size="sm">Syncs every 15 minutes on Wi-Fi</StyledText>
  *   </TooltipContent>
  * </Tooltip>
  *
  * // Dark variant
  * <Tooltip>
  *   <TooltipTrigger asChild>
- *     <Button><Text>Help</Text></Button>
+ *     <Button preset="ghost" onPress={openHelp} text="Help" />
  *   </TooltipTrigger>
  *   <TooltipContent variant="dark">
- *     <StyledText>Dark tooltip</StyledText>
+ *     <StyledText size="sm">Opens the help center</StyledText>
  *   </TooltipContent>
  * </Tooltip>
  * ```

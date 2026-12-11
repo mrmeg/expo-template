@@ -14,6 +14,7 @@ import { spacing } from "../constants/spacing";
 import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
 import { stateSurfaceProps } from "../lib/stateSurface";
+import { verticalSlopFor } from "../lib/webHitTarget";
 import type { Theme } from "../constants/colors";
 
 export interface InputOTPProps {
@@ -72,6 +73,19 @@ export interface InputOTPProps {
 
 const CELL_WIDTH = 36;
 const CELL_HEIGHT = 40;
+/** Gap between cells (`cellRow`). */
+const CELL_GAP = spacing.sm;
+/**
+ * Native touch target for a cell: vertical slop from the drawn 40 to
+ * `spacing.touchTarget`, and sideways half the gap, so neighbouring cells
+ * meet without overlapping (every cell focuses the same input anyway).
+ */
+const CELL_HIT_SLOP = {
+  top: verticalSlopFor(CELL_HEIGHT),
+  bottom: verticalSlopFor(CELL_HEIGHT),
+  left: Math.min(CELL_GAP / 2, verticalSlopFor(CELL_WIDTH)),
+  right: Math.min(CELL_GAP / 2, verticalSlopFor(CELL_WIDTH)),
+};
 const CELL_FONT_SIZE = 20;
 const BULLET = "\u2022";
 
@@ -263,13 +277,16 @@ function OTPCell({
       accessibilityRole="button"
       accessibilityLabel={`Digit ${index + 1} of ${total}`}
       accessibilityState={{ disabled }}
+      hitSlop={CELL_HIT_SLOP}
     >
       <View
         {...stateSurfaceProps()}
         style={[
           {
-            width: CELL_WIDTH,
-            height: CELL_HEIGHT,
+            // `min*`: a character scaled up by the system text size grows the
+            // cell instead of clipping; at the default size nothing moves.
+            minWidth: CELL_WIDTH,
+            minHeight: CELL_HEIGHT,
             borderRadius: inputShape?.borderRadius ?? spacing.radiusSm,
             borderWidth,
             justifyContent: "center",
@@ -311,7 +328,7 @@ const createStyles = (theme: Theme) =>
     },
     cellRow: {
       flexDirection: "row",
-      gap: spacing.sm,
+      gap: CELL_GAP,
     },
     errorText: {
       // Regular weight — StyledText's default resolves the family through the

@@ -11,10 +11,10 @@ import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
+import { stateSurfaceProps } from "../lib/stateSurface";
 import * as CheckboxPrimitive from "@rn-primitives/checkbox";
+import { targetSlopFor } from "../lib/webHitTarget";
 import { useItemControlLabel } from "./Item";
-
-const DEFAULT_HIT_SLOP = 8;
 
 /**
  * Size variants for Checkbox
@@ -80,6 +80,7 @@ function Checkbox({
     disabled: !!disabled,
     scaleTo: 0.92,
     haptic: false,
+    reducedMotionOpacity: true,
   });
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible();
@@ -155,7 +156,10 @@ function Checkbox({
           ...(hitOverflow > 0 && { margin: -hitOverflow }),
           ...(Platform.OS === "web" && { cursor: disabled ? "not-allowed" : ("pointer" as any) }),
         }}
-        hitSlop={DEFAULT_HIT_SLOP}
+        // Native: slop from the drawn box reaches `spacing.touchTarget` on both
+        // axes (44 pt iOS, 48 dp Android), so a checkbox with no label is a
+        // full target on its own. Web ignores `hitSlop` (see `hitSize`).
+        hitSlop={props.hitSlop ?? targetSlopFor(sizeConfig.size)}
         accessibilityRole="checkbox"
         // The primitive sets `aria-checked={checked}`, which outranks
         // `accessibilityState` on native and is the DOM attribute on web, so a
@@ -167,6 +171,8 @@ function Checkbox({
         }}
       >
         <View
+          // Android: fixed native tree across disabled opacity flips (see `stateSurfaceProps`).
+          {...stateSurfaceProps()}
           style={{
             ...styles.box,
             borderColor,
@@ -265,8 +271,11 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     gap: spacing.sm,
     minHeight: Platform.select({ web: spacing.formRowMinHeight, default: spacing.touchTarget }),
   },
+  // Not `flex: 1`: its zero basis gives the label no width on native when the
+  // row is sized by its content (centered, or in a row of other controls).
   labelContainer: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
   },
   label: {
     fontSize: 14,

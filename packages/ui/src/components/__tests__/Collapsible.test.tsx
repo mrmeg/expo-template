@@ -6,8 +6,8 @@
 import "@/test/mockTheme";
 
 import React from "react";
-import { Text } from "react-native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../Collapsible";
 
 function Example(props: React.ComponentProps<typeof Collapsible> & { forceMount?: boolean }) {
@@ -76,6 +76,53 @@ describe("Collapsible (native)", () => {
     await fireEvent.press(screen.getByText("Toggle"));
     expect(screen.getByText("Hidden details", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByText("Hidden details", { includeHiddenElements: false })).toBeNull();
+  });
+
+  it("updates the clip height when a defaultOpen section's content grows a frame after its first layout", async () => {
+    const queued: FrameRequestCallback[] = [];
+    const originalRaf = global.requestAnimationFrame;
+    const originalCancelRaf = global.cancelAnimationFrame;
+    global.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      queued.push(cb);
+      return queued.length;
+    }) as typeof global.requestAnimationFrame;
+    global.cancelAnimationFrame = (() => {}) as typeof global.cancelAnimationFrame;
+
+    try {
+      await render(
+        <Collapsible defaultOpen>
+          <CollapsibleTrigger>
+            <Text>Toggle</Text>
+          </CollapsibleTrigger>
+          <CollapsibleContent testID="collapsible-content">
+            <View testID="collapsible-body">
+              <Text>Field content</Text>
+            </View>
+          </CollapsibleContent>
+        </Collapsible>,
+      );
+
+      const contentWrapper = screen.getByTestId("collapsible-body").parent!;
+      const clipView = contentWrapper.parent!;
+
+      // Frame 1: measured before a nested native field reports its full height.
+      await fireEvent(contentWrapper, "layout", { nativeEvent: { layout: { width: 320, height: 84 } } });
+      // Frame 2 (still in flow): nested field finishes sizing and content grows.
+      await fireEvent(contentWrapper, "layout", { nativeEvent: { layout: { width: 320, height: 172 } } });
+
+      // Flush the 2 rAFs that commit out-of-flow positioning and re-evaluate clipStyle.
+      await act(() => {
+        while (queued.length > 0) {
+          const batch = queued.splice(0, queued.length);
+          for (const cb of batch) cb(16);
+        }
+      });
+
+      expect(StyleSheet.flatten(clipView.props.style)).toMatchObject({ height: 172 });
+    } finally {
+      global.requestAnimationFrame = originalRaf;
+      global.cancelAnimationFrame = originalCancelRaf;
+    }
   });
 
   it("throws a clear error when the content is outside the kit's root", async () => {

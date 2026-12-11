@@ -2,7 +2,7 @@ import type { IconProps } from "./Icon";
 import { Icon } from "./Icon";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { spacing } from "../constants/spacing";
-import { getWebHitInsets, WebHitTarget } from "../lib/webHitTarget";
+import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
 import { useTheme } from "../hooks/useTheme";
@@ -15,8 +15,6 @@ import * as React from "react";
 import { Animated, Platform, StyleSheet } from "react-native";
 import { defaultShapeRadius } from "../state/themeStore";
 import { StyledText } from "./StyledText";
-
-const DEFAULT_HIT_SLOP = 8;
 
 // Size configurations (same as Toggle)
 const TOGGLE_GROUP_SIZES = {
@@ -77,8 +75,11 @@ type ToggleGroupProps = ToggleGroupPrimitive.RootProps & {
   /**
    * Size of the toggle buttons
    * - sm: 32px height
-   * - default: 40px height
-   * - lg: 48px height
+   * - default: 36px height
+   * - lg: 40px height
+   * The box grows taller with the label at large text sizes. Native targets
+   * reach `spacing.touchTarget` through vertical `hitSlop`; web through a
+   * transparent hit extender.
    */
   size?: ToggleGroupSize;
 };
@@ -240,6 +241,7 @@ function ToggleGroupItem({
     disabled: !!props.disabled,
     scaleTo: interaction.pressedScale,
     haptic: false,
+    reducedMotionOpacity: true,
   });
   const reduceMotion = useReducedMotion();
 
@@ -272,8 +274,10 @@ function ToggleGroupItem({
       </StyledText>
     );
 
-  // Web pointer target, as in Toggle: 44pt tall through a transparent child
-  // inside the drawn box; native keeps DEFAULT_HIT_SLOP.
+  // Touch target, as in Toggle: vertical only, so joined items and chips in
+  // an 8pt-gap row never share one. Native slop reaches `spacing.touchTarget`;
+  // web reaches 44pt through a transparent child inside the drawn box.
+  const slop = verticalSlopFor(sizeConfig.height);
   const hitTarget = (
     <WebHitTarget
       insets={Platform.OS === "web" ? getWebHitInsets(undefined, sizeConfig.height) : null}
@@ -294,7 +298,9 @@ function ToggleGroupItem({
           onBlur={hideFocusRing}
           style={{
             ...styles.item,
-            height: sizeConfig.height,
+            // `minHeight`, so a label scaled up by the system text size grows
+            // the box instead of clipping.
+            minHeight: sizeConfig.height,
             minWidth: sizeConfig.minWidth,
             paddingHorizontal: sizeConfig.paddingHorizontal,
             // Base variant styles
@@ -352,7 +358,7 @@ function ToggleGroupItem({
             }),
             ...(focused && !props.disabled ? focusRingStyle : null),
           }}
-          hitSlop={DEFAULT_HIT_SLOP}
+          hitSlop={props.hitSlop ?? { top: slop, bottom: slop }}
         >
           {typeof children === "function" ? (
             (state: any) => (

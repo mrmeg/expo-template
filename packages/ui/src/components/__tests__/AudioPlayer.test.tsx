@@ -328,6 +328,14 @@ describe("AudioPlayer", () => {
       expect(useAudioPlayerSpy).not.toHaveBeenCalled();
     });
 
+    it("never cuts off the unavailable message, in either variant", async () => {
+      const { rerender } = await render(<AudioPlayer source={null} />);
+      expect(screen.getByText("Audio unavailable").props.numberOfLines).toBeUndefined();
+
+      await rerender(<AudioPlayer source={null} variant="full" title="Episode 12" />);
+      expect(screen.getByText("Audio unavailable").props.numberOfLines).toBeUndefined();
+    });
+
     it("treats an empty string and an undefined source as missing", async () => {
       await render(<AudioPlayer source="" />);
       expect(screen.getByText("Audio unavailable")).toBeTruthy();

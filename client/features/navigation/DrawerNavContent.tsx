@@ -1,8 +1,8 @@
 import React from "react";
-import { Pressable, ScrollView, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, ScrollView, View, type ViewStyle } from "react-native";
 import { Link, usePathname, useGlobalSearchParams } from "expo-router";
 import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
-import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { createThemedStyles, targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
@@ -14,23 +14,37 @@ import {
   COMPONENT_CATEGORIES,
   COMPONENT_CATEGORY_LABELS,
   SHOWCASE_ROUTES,
+  blockDetailRoute,
+  componentDetailRoute,
   countByCategory,
+  groupComponentsByCategory,
 } from "@/client/showcase/filters";
 import { DEMO_LOOKS } from "@/client/showcase/looks";
 import {
+  BLOCKS,
   COMPONENTS,
   SCREEN_TEMPLATES,
   getBlockCount,
   getComponentCount,
 } from "@/client/showcase/registry";
 
+/** Drawn squares of the sidebar toggle and the theme button; `WebHitTarget` grows their targets. */
+const SIDEBAR_TOGGLE_SIZE = 32;
+const THEME_BUTTON_SIZE = 30;
+
 /**
  * The drawer's navigation content — one component rendered by both shell
  * modes (desktop rail and mobile-web overlay), so the two can never disagree
  * about what the app's navigation is. Mirrors the mockups' drawer
  * (mockups/01-home.html `<aside class="drawer">`): wordmark, search
- * affordance, "Library" nav with registry counts, a page-contextual category
- * section on the components gallery, app destinations, and a theme footer.
+ * affordance, "Library" nav with registry counts, a page-contextual section,
+ * app destinations, and a theme footer.
+ *
+ * The contextual section follows the page: categories on the components
+ * gallery (they drive its chip filter), every component by category on a
+ * component's page, and every block on a block's page. On a page of its own a
+ * component or block is one of a set, and the list is how the next one is
+ * picked without going back to the grid.
  */
 
 interface DrawerNavContentProps {
@@ -55,15 +69,32 @@ interface NavItemProps {
   count?: number;
   testID: string;
   onNavigate?: () => void;
+  /**
+   * For a list of siblings (the components on a component's page): moving to
+   * another replaces the page instead of stacking it, so Back returns to the
+   * gallery, and the active row is scrolled into the sidebar's view.
+   */
+  sibling?: boolean;
 }
 
 /** One drawer row: muted background and foreground text when active. */
-function DrawerNavItem({ label, href, active, count, testID, onNavigate }: NavItemProps) {
+function DrawerNavItem({ label, href, active, count, testID, onNavigate, sibling = false }: NavItemProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  const ref = React.useRef<React.ComponentRef<typeof View>>(null);
+
+  // A long sibling list can open with its active row below the sidebar's fold.
+  React.useEffect(() => {
+    if (!sibling || !active || Platform.OS !== "web") return;
+    (ref.current as unknown as { scrollIntoView?: (options: { block: "nearest" }) => void } | null)?.scrollIntoView?.({
+      block: "nearest",
+    });
+  }, [sibling, active]);
+
   return (
-    <Link href={href as never} asChild>
+    <Link href={href as never} replace={sibling} asChild>
       <Pressable
+        ref={ref}
         accessibilityRole="link"
         accessibilityState={{ selected: active }}
         testID={testID}
@@ -102,6 +133,9 @@ export function DrawerNavContent({
   const params = useGlobalSearchParams<{ category?: string }>();
 
   const onComponentsGallery = pathname.startsWith("/components");
+  // On a component's or a block's own page, the id from the path.
+  const componentPageId = /^\/components\/([^/]+)/.exec(pathname)?.[1];
+  const blockPageId = /^\/blocks\/([^/]+)/.exec(pathname)?.[1];
   const categoryCounts = countByCategory(COMPONENTS, COMPONENT_CATEGORIES);
   const activeCategory =
     typeof params.category === "string" && params.category.length > 0
@@ -148,9 +182,11 @@ export function DrawerNavContent({
               accessibilityRole="button"
               accessibilityLabel={toggleSidebarLabel}
               testID="drawer-sidebar-toggle"
+              hitSlop={targetSlopFor(SIDEBAR_TOGGLE_SIZE)}
               style={styles.sidebarToggle}
             >
               <Icon name="panel-left" size={18} color={theme.colors.textDim} />
+              <WebHitTarget insets={targetSlopFor(SIDEBAR_TOGGLE_SIZE)} />
             </Pressable>
           )}
         </View>
@@ -212,11 +248,50 @@ export function DrawerNavContent({
           />
         </View>
 
-        {/* Page-contextual section: component categories, only while the
-            components gallery is the active page (mockups/02-components.html).
-            Items navigate via the `category` search param, which the gallery
+        {/* Page-contextual section. On a component's or a block's own page:
+            its siblings. On the components gallery: the categories, whose
+            items navigate via the `category` search param, which the gallery
             mirrors into its chip filter. */}
-        {onComponentsGallery && (
+        {componentPageId &&
+          groupComponentsByCategory(COMPONENTS).map((group) => (
+            <React.Fragment key={group.category}>
+              <SectionTitle>{COMPONENT_CATEGORY_LABELS[group.category]}</SectionTitle>
+              <View style={styles.nav} testID={`drawer-components-${group.category}`}>
+                {group.entries.map((entry) => (
+                  <DrawerNavItem
+                    key={entry.id}
+                    label={entry.id}
+                    href={componentDetailRoute(entry.id)}
+                    active={entry.id === componentPageId}
+                    testID={`drawer-component-${entry.id}`}
+                    onNavigate={onNavigate}
+                    sibling
+                  />
+                ))}
+              </View>
+            </React.Fragment>
+          ))}
+
+        {blockPageId && (
+          <>
+            <SectionTitle>All blocks</SectionTitle>
+            <View style={styles.nav} testID="drawer-block-nav">
+              {BLOCKS.map((block) => (
+                <DrawerNavItem
+                  key={block.id}
+                  label={block.label}
+                  href={blockDetailRoute(block.id)}
+                  active={block.id === blockPageId}
+                  testID={`drawer-block-${block.id}`}
+                  onNavigate={onNavigate}
+                  sibling
+                />
+              ))}
+            </View>
+          </>
+        )}
+
+        {onComponentsGallery && !componentPageId && (
           <>
             <SectionTitle>Categories</SectionTitle>
             <View style={styles.nav} testID="drawer-category-nav">
@@ -268,9 +343,11 @@ export function DrawerNavContent({
           accessibilityRole="button"
           accessibilityLabel="Toggle theme"
           testID="drawer-theme-toggle"
+          hitSlop={targetSlopFor(THEME_BUTTON_SIZE)}
           style={styles.footerButton}
         >
           <Icon name={scheme === "dark" ? "moon" : "sun"} size={15} color={theme.colors.textDim} />
+          <WebHitTarget insets={targetSlopFor(THEME_BUTTON_SIZE)} />
         </Pressable>
       </View>
     </View>
@@ -295,8 +372,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: "space-between",
     },
     sidebarToggle: {
-      width: 32,
-      height: 32,
+      width: SIDEBAR_TOGGLE_SIZE,
+      height: SIDEBAR_TOGGLE_SIZE,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: spacing.radiusSm,
@@ -377,8 +454,8 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textDim,
     },
     footerButton: {
-      width: 30,
-      height: 30,
+      width: THEME_BUTTON_SIZE,
+      height: THEME_BUTTON_SIZE,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: spacing.radiusSm,

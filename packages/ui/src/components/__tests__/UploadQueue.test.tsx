@@ -138,6 +138,13 @@ describe("UploadQueue", () => {
   });
 
   describe("buttons", () => {
+    it("never cuts off a failure message", async () => {
+      const reason = "The server rejected the file because it is larger than the 25 MB limit for this album.";
+      await renderQueue([entry("failed", { errorMessage: reason })]);
+
+      expect(screen.getByText(reason).props.numberOfLines).toBeUndefined();
+    });
+
     it("shows retry only on failed rows, and passes the id", async () => {
       const onRetry = jest.fn();
       await renderQueue([entry("failed"), entry("done"), entry("queued")], { onRetry });

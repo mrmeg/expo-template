@@ -7,5 +7,4 @@ instead-of: "Circles with a nested `Image` plus initials `Text`"
 
 # Avatar
 
-- `Avatar` with both `source` and `name` whenever both exist: `name` supplies the initials shown when the image is absent, still loading, or failed, plus the default accessibility label. Inside `AvatarGroup`, set `size`/`shape` on the group — children inherit them and gain the ring; the group's count is a hidden summary node, so each member stays individually announceable and the group needs no `accessible` wrapper.
-- `testID` lands on the avatar's root.
+Pass both `source` and `name` when you have both: `name` gives the initials shown while the image loads or after it fails, and the default accessibility label. In an `AvatarGroup`, set `size` and `shape` on the group; members inherit them. Each member stays its own screen-reader stop, so the group needs no `accessible` wrapper.

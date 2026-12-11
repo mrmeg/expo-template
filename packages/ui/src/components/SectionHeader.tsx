@@ -1,6 +1,6 @@
 import React from "react";
 import { View, StyleProp, ViewStyle, TextStyle } from "react-native";
-import { EyebrowText, TitleText, BodyText, type TextProps } from "./StyledText";
+import { TitleText, BodyText, type TextProps } from "./StyledText";
 import { useTheme } from "../hooks/useTheme";
 import { spacing } from "../constants/spacing";
 
@@ -9,8 +9,6 @@ type TextPassthroughProps = Omit<TextProps, "style" | "children"> & {
 };
 
 export interface SectionHeaderProps {
-  /** Optional small label above the title; sentence case by default, uppercase under the `eyebrow` treatment. Omit it unless it adds information. */
-  eyebrow?: string;
   /** Section title. */
   title: string;
   /** Supporting copy rendered below the title. */
@@ -30,10 +28,12 @@ export interface SectionHeaderProps {
 /**
  * SectionHeader
  *
- * Composed title -> description block (with an optional eyebrow above) that
- * introduces a section of an app screen. Leading-aligned by default; `center`
- * is for the rare single-message screen, and centered descriptions are
- * width-constrained so long copy doesn't stretch edge to edge.
+ * Title -> description block that introduces a section of an app screen.
+ * Leading-aligned by default; `center` is for the rare single-message screen,
+ * and centered descriptions are width-constrained so long copy doesn't stretch
+ * edge to edge. It has no label slot above the title: a small label belongs on
+ * the data it names (`StatCard`'s `label`, `ItemGroup`'s `title`, a form
+ * `Label`), not above a heading.
  *
  * @example
  * ```tsx
@@ -44,7 +44,6 @@ export interface SectionHeaderProps {
  * ```
  */
 export function SectionHeader({
-  eyebrow,
   title,
   description,
   align = "leading",
@@ -59,18 +58,6 @@ export function SectionHeader({
 
   return (
     <View testID={testID} style={[{ alignItems: isCentered ? "center" : "flex-start" }, style]}>
-      {!!eyebrow && (
-        <EyebrowText
-          style={{
-            color: theme.colors.mutedForeground,
-            marginBottom: spacing.xs,
-            textAlign,
-          }}
-        >
-          {eyebrow}
-        </EyebrowText>
-      )}
-
       <TitleText
         {...titleProps}
         style={[

@@ -1,30 +1,11 @@
 # @mrmeg/expo-media
 
-Docs: README.md (install, server/client setup, processing, migration, security,
-validation), LLM_USAGE.md (import and implementation rules), llms-full.md
-(expanded contract).
+The root and `/client`, `/react-query`, `/processing/*`, `/picker` and `/upload-queue` run in the app; `/server` and `/worker` sign uploads and touch the bucket, so they belong on the server and never in a client bundle.
 
-Entrypoints — `@mrmeg/expo-media` plus `/client`, `/react-query`, `/processing`,
-`/processing/image-compression`, `/processing/image-compression/config`,
-`/processing/video-conversion`, `/processing/video-thumbnails`, `/picker`, `/upload-queue`, `/server`,
-`/worker`.
-
-Rules:
-
-- Never import `/server` or `/worker` from client code.
-- Sign uploads with `mediaType` plus `contentType`, never extension-only, and
-  send `size` so the server `maxBytes` check runs before the transfer.
-- Client upload defaults are app-owned: one settings module, named upload
-  policies chosen by screens and resolved per asset before processing.
-- `processAsset` from `/processing` is the client pipeline entry point; it returns
-  a content type the allowlist accepts or throws `MediaProcessingError`.
-- Config-only consumers import `/processing/image-compression/config` so a
-  settings screen does not pull the pipeline into a light bundle.
-- `/picker` and `/upload-queue` are headless: results and `onSettled` go to the
-  app's own toasts and alerts. Only `/picker` imports `expo-image-picker`.
-- A video's thumbnail shares its ID: `videos/<ID>.mov` -> `thumbnails/<ID>.jpg`.
-  Use the root pairing helpers, `deleteCompanions` on the handlers to delete both,
-  `usePairedVideoList` to list both, and `/upload-queue` thumbnail backfill (never
-  automatic; web needs bucket CORS) instead of rebuilding that mapping.
-- Every peer is optional; the native path needs `expo`, `expo-file-system`,
-  `expo-image-manipulator`, and `expo-video`.
+- Sign an upload with `mediaType` and `contentType` and send `size`. The server checks the content type against that media type's allowlist and derives the extension from it, so a renamed file cannot pass on its name. `size` is what `maxBytes` checks before the transfer, and it is signed as `Content-Length`, so the body must be exactly that many bytes.
+- Upload defaults belong to the app: one settings module of named upload policies, picked by each screen and resolved per asset before processing.
+- `processAsset` (`/processing`) is the client pipeline: it returns a content type the allowlist accepts or throws `MediaProcessingError`.
+- A settings screen that only reads compression options imports `/processing/image-compression/config`, which keeps the pipeline out of that bundle.
+- `/picker` and `/upload-queue` draw nothing: results and `onSettled` go to the app's own toasts and alerts. Only `/picker` imports `expo-image-picker`.
+- A video's thumbnail shares its ID (`videos/<ID>.mov` and `thumbnails/<ID>.jpg`). Use the root pairing helpers, `deleteCompanions` on the handlers, `usePairedVideoList`, and the `/upload-queue` thumbnail backfill instead of rebuilding that mapping. Backfill never runs on its own, and on web it needs bucket CORS.
+- Every peer is optional; the native path needs `expo`, `expo-file-system`, `expo-image-manipulator` and `expo-video`.

@@ -186,14 +186,15 @@ describe("Toggle icon-only naming", () => {
   });
 
   describe("hit target (native)", () => {
-    it("keeps hitSlop on the primitive root and renders no web hit extender", async () => {
+    it("puts vertical-only slop on the primitive root (neighbours never share a target) and renders no web hit extender", async () => {
       await render(
         <Toggle pressed={false} onPressedChange={() => {}} accessibilityLabel="Bold">
           <Text>Bold</Text>
         </Toggle>
       );
 
-      expect(screen.getByRole("switch").props.hitSlop).toBe(8);
+      // Default size draws 36: (44 - 36) / 2 = 4 above and below, none sideways.
+      expect(screen.getByRole("switch").props.hitSlop).toEqual({ top: 4, bottom: 4 });
       expect(screen.queryByTestId("hit-target", { includeHiddenElements: true })).toBeNull();
     });
   });

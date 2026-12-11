@@ -1,10 +1,10 @@
 ---
 components: [Toggle, ToggleIcon]
 also: [ToggleIcon]
-use-for: "Pressed/unpressed control; an `iconOnly` toggle needs `accessibilityLabel` (dev warns once)"
+use-for: "Pressed/unpressed control"
 instead-of: "Button with local selected styling"
 ---
 
 # Toggle
 
-Sizes are `sm`/`default`/`lg`. Use `Button` for commands, `Switch` for settings.
+`Button` is for commands and `Switch` for a setting.

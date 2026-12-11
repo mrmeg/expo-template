@@ -88,8 +88,7 @@ export interface SeparatorProps extends Omit<SeparatorPrimitive.RootProps, "styl
  * // Non-decorative separator (has semantic meaning)
  * <Separator decorative={false} />
  *
- * // Custom style
- * <Separator style={{ opacity: 0.5 }} />
+ * // A fainter line is `variant="muted"`, not an opacity on the default one.
  * ```
  */
 function Separator({

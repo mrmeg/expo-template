@@ -3,6 +3,306 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.45.0]
+
+One prop is gone, `SectionHeader`'s `eyebrow`; nothing else needs an app
+change. Screens do look different in places, which is why this is a minor
+version. 0.44.0 was never published, so coming from 0.43.0, read its section
+below too. After upgrading, look at:
+
+- **Android:** rows, tab and segment tracks, and every control that reads
+  `spacing.touchTarget` are 4 dp taller (48, not 44).
+- **Web:** the focus ring is dark in light mode and light in dark mode, where
+  it used to be a mid grey.
+- **Light mode:** popovers, menus, dialogs, tooltips, toasts and drawers have
+  no hairline border; the shadow is their edge.
+- **Dark mode:** text on a `destructive` fill that reads `destructiveForeground`
+  is near-black, not white.
+- **Largest text sizes:** headings above 18 pt grow less than body text
+  (they stop at 58 pt), so screens at accessibility sizes look different.
+- **Toasts** with a long title or message are taller, because the text is no
+  longer cut off.
+- **`ErrorBoundary` without a `FallbackComponent`** now draws a message and a
+  "Try again" button where it drew nothing.
+- **`DropdownMenuItem variant="destructive"`:** the text turns red; pass
+  `color="destructive"` to an `Icon` inside it.
+
+### Breaking
+
+- **`SectionHeader` has no `eyebrow` prop.** A small label above a section
+  title (a kicker) repeats or decorates the title, and it is the pattern the
+  template and every app copied from it. Delete the prop where you pass it. If
+  the label carried information, move it into the `title` or `description`, or
+  put it on the data it names: `StatCard`'s `label`, `ItemGroup`'s `title`, a
+  form `Label`. `EyebrowText` and the `eyebrow` treatment are unchanged; they
+  now serve only those data labels.
+
+### Added
+
+- **`ErrorBoundary` has a default fallback.** Without a `FallbackComponent` a
+  crash shows "Something went wrong", one line on what to do, and a "Try
+  again" button that calls `resetError`; the error text shows only in
+  `__DEV__`. If the kit pieces in that fallback throw too, a plain React
+  Native fallback with the same button takes over. `ErrorFallbackProps` is
+  exported for your own `FallbackComponent`.
+- **A `surface` treatment, with `useLitSurface` and `litSurfaceStyle`
+  (`hooks`).** `surface: "lit"` gives `Card` (the `default` variant) and
+  `Drawer` panels a soft wash of `accent` light from their top: a card is lit
+  from the upper left, a drawer or rail gets a band behind its header only, so
+  a selected row lower down keeps its contrast. In dark a card also gets a 1px
+  top highlight. The default, `"flat"`, draws no light.
+  `useLitSurface("card" | "panel")` returns the style (or `null` when flat)
+  for an app's own surface, and `litSurfaceStyle(kind, color, dark)` is its
+  pure form. Drawn with `backgroundImage`, like `AmbientGlow`.
+- **`useOverlayEdge` (`hooks`).** Returns `edge(shadow, borderColor?)`: the
+  edge style of a floating surface. A shadow and a transparent border in
+  light, the border in dark, both under more contrast. The border stays in
+  layout, so nothing shifts. Use it on a custom overlay in place of
+  `getShadowStyle` plus a `borderColor`.
+- **`targetSlopFor`, `verticalSlopFor`, `getWebHitInsets` and `WebHitTarget`
+  (`lib`).** The helpers the kit's own controls use to reach the touch target:
+  slop computed from a drawn size, and the transparent web hit extender
+  (react-native-web ignores `hitSlop`). For an app's own small `Pressable`;
+  `IconButton` already does this.
+- **`useScalePress({ reducedMotionOpacity: true })`.** Under Reduce Motion the
+  control dims to `interaction.pressedOpacity` while pressed instead of
+  scaling. Off by default, because a control that already dims on press would
+  dim twice.
+- **`EmptyState` takes a `testID`** for its root view.
+- **`StatusBar` takes a `barStyle`** for a screen whose top sits on a fixed
+  color, such as a photo or a brand block, where the theme's ink would not
+  read. Mount it while that surface is under the status bar; the theme's ink
+  returns when it unmounts.
+- **`DismissKeyboard` takes a `contentContainerStyle`** for its scroll
+  content, added after the centring defaults. It is where a full-screen form
+  puts the bottom safe-area inset, so a form taller than the screen scrolls
+  under the home indicator instead of being cut off above it.
+
+### Changed
+
+- **`spacing.touchTarget` is 48 on Android** and stays 44 on iOS and web. An
+  app that reads the token follows; a hard-coded 44 should switch to it. The
+  platform comes from `process.env.EXPO_OS`, which Expo's Babel preset sets
+  per bundle, so `constants/spacing` still loads in plain Node, where it
+  reads 44.
+- **The standard `ring` token is `neutral900` in light and `neutral300` in
+  dark,** the values more contrast used. The soft halo (3px at 50%) now clears
+  3:1 as drawn on every surface tier (it measured 1.5:1 in light and 1.9:1 in
+  dark), and the focused web `TextInput` border is darker. An app that sets
+  its own `ring` keeps it.
+- **Dark `destructiveForeground` is `neutral900`:** 6.5:1 on `red400`, where
+  white was 2.8:1. More contrast no longer overrides `ring` or any dark token;
+  `contrastColorOverrides.dark` is empty.
+- **A floating surface draws one edge.** `Popover`, `DropdownMenu`, `Select`,
+  `Dialog`, `AlertDialog`, `Tooltip`, `Notification` and `Drawer` take their
+  edge from `useOverlayEdge`: no hairline under the shadow in light.
+- **Menu and select items highlight.** `DropdownMenu` items, sub-triggers,
+  checkbox and radio items and `SelectItem` show a `muted` fill under the
+  pointer and arrow-key focus on web and while pressed on native. A caller's
+  own `onFocus`, `onBlur`, `onPressIn` and `onPressOut` now reach the item; the
+  press-scale handlers used to replace them.
+- **`DropdownMenuItem variant="destructive"` colours its text** with
+  `destructive`. `Icon` does not read that context.
+- **`MediaTile`'s delete glyph is white** on its scrim (3.4:1 over a white
+  photo, where red was 1.4:1).
+
+### Fixed
+
+- **An open `Drawer` closes on Android Back and, on web, on Escape.** Back
+  used to leave the screen with the drawer still open, and a keyboard user had
+  no key that closed it. Both call `onOpenChange(false)`. The docked `rail`
+  variant is not a modal and ignores them.
+- **Small controls reach the touch target on native,** with no negative
+  margins and no change to their drawn size: `Select` trigger and items, menu
+  items, `Collapsible` and `Accordion` triggers, a standalone `Checkbox` or
+  radio, `Switch`, `ThemeSelector`, `InputOTP` cells, and `TextInput`'s clear
+  and reveal buttons. `Toggle` and `ToggleGroup` slop is vertical only, so
+  neighbours in a row no longer share a hit region. `MediaTile`'s select and
+  delete chips have full-size targets inside the tile that never overlap.
+- **Controls grow with large text instead of clipping it.** A fixed `height`
+  became `minHeight` on the `Select` trigger, `Toggle`, `ToggleGroup` items,
+  the `Tabs` trigger, `ThemeSelector` and `InputOTP` cells, and the drawn
+  `SegmentedControl` track grows with its labels. `Switch`'s inline
+  `labelOn` / `labelOff` are held at the default size, since the track cannot
+  grow and the state is announced.
+- **Display text grows like the platforms' own titles.** `StyledText` drawn
+  above 18 pt stops growing at 58 pt (iOS draws Large Title at 60 pt and Body
+  at 53 at the largest accessibility size), where it used to scale with body
+  text and a 34 pt heading reached 105 pt and broke mid-word. Body and small
+  text still follow the system size all the way. Native only; pass
+  `maxFontSizeMultiplier` to choose another limit (`0` removes it).
+- **`Avatar` initials stay inside the circle** at large text sizes (the
+  circle is a fixed size, so the initials are too), and the drawn
+  `SegmentedControl` stops growing its labels at the largest standard size,
+  as the native iOS control does, instead of cutting each to a letter. A
+  label still wider than its segment shrinks (to 75%) before it is cut to an
+  ellipsis.
+- **Messages are not cut off.** `Notification`'s title and message,
+  `UploadQueue`'s failure line and `AudioPlayer`'s unavailable message wrap at
+  any text size. `Notification`'s action and close button sit 16 pt apart, so
+  their targets no longer touch.
+- **A press shows under Reduce Motion.** `Toggle`, `ToggleGroup` items,
+  `Checkbox`, radio, `Switch`, `Tabs`, `Select`, `Accordion`, `Collapsible`
+  and `Popover` triggers and the sheet close button dim while pressed when the
+  scale does not run. The drawn segment, which had no pressed state, dims too.
+- **A `Select` trigger with no width shows its value.** `SelectValue` grew
+  from a zero basis (`flex: 1`), so in a content-sized trigger, such as a sort
+  menu in a toolbar row, the label collapsed and only the chevron showed. It
+  now keeps its own width and still fills a stretched trigger.
+- **A labelled `Checkbox` or radio with no width shows its label.** The label
+  grew from a zero basis (`flex: 1`) too, so on iOS and Android a checkbox
+  centered in its parent, or sitting in a row of other controls, drew the box
+  and no text. The label now keeps its own width, still fills a stretched row
+  and still wraps when the row is narrow.
+- **Android: `Slider` takes every color from the theme.** Material draws a
+  dot per step, and those dots (99 of them at the default `step` over 0 to
+  100) took Material You colors, which follow the wallpaper; a disabled slider
+  ignored the theme colors altogether. Each color is now set, enabled and
+  disabled. The dots show on a slider with ten stops or fewer between its ends
+  and are hidden on a finer one, whose track reads as continuous.
+- **An `Item` row wraps at accessibility text sizes.** Above a 1.35 font
+  scale a trailing value, badge or button that cannot sit beside the title
+  moves under it, where it used to squeeze the title to a letter per line.
+  Native only; rows at standard sizes are unchanged.
+- **A narrow `Video` keeps its time on one line.** In a frame under 240 pt
+  wide (a portrait clip capped by `maxHeight`) the custom bar drops the time
+  label, which had no room beside the buttons and stacked on three lines; the
+  scrubber still carries the position. Wider frames keep it, on one line.
+- **A control disabled mid-press resets:** press-out always clears the press
+  look, so a toggle that starts loading no longer stays scaled or dimmed.
+
+## [0.44.0]
+
+No app code has to change to upgrade from 0.43.0, but phone screens can look
+different, which is why this is a minor version and not a patch: props that
+iOS and Android used to drop now take effect there. After upgrading, look on
+a phone at every `TextInput` that passes `style`, `focusedStyle`,
+`leftElement`, `rightElement`, `clearable`, or `variant="underlined"` /
+`variant="filled"` (an app that draws its own leading icon beside a `TextInput`
+and also passes `leftElement` will now show two, and underlined/filled native
+fields now draw their 2 pt bottom border matching web), at iPhone `TextInput`s
+in a bundled Allo preset (which now render in Allo rather than falling back to
+the iOS system font), at native `Button` rows (default `hitSlop` is now
+vertical-only so adjacent buttons no longer overlap sideways), and at every
+default-size `SegmentedControl` on iOS, whose selected pill is now the system's
+own and no longer the accent. Every new prop and override field below is off by
+default and changes nothing in an existing app until it is used.
+
+### Added
+
+- **`FontFamilyOverride.postScript` on `setFonts` and `resolvePostScriptFont` (`constants`).**
+  Optional per-weight OpenType PostScript name map (`postScript?: Partial<Record<FontFamilyWeight, string>>`)
+  beside `italic` on each `setFonts` family group, read only by iOS native
+  `TextInput` (SwiftUI `Font.custom` resolves by PostScript name, not an
+  `expo-font` alias). Android, web, `StyledText`, and every other component
+  ignore it, and an explicit `style={{ fontFamily }}` on a field is still used
+  as given. Optional and off by default: custom-font apps see no change until
+  they add `postScript` to their `setFonts` call.
+- **`minTouchTarget` prop on `Button` (and `IconButton`).**
+  Opt-in boolean prop (default `false`) that reserves a real 44 pt
+  (`spacing.touchTarget`) of height on the root `Pressable` — and 44 pt of
+  width on icon-only buttons unless `fullWidth` — centring the drawn 28, 32, or
+  40 pt surface inside with no negative margins so small buttons stay tappable
+  in tight rows under React Native Fabric. Suppresses default native `hitSlop`
+  and the default web `WebHitTarget` extender when enabled so the two do not
+  stack; `asChild` triggers still forward and anchor to the 44 pt root box.
+  Off by default: changes nothing in an existing app until `minTouchTarget` is
+  passed.
+
+### Fixed
+
+- **iOS `TextInput` renders bundled Allo presets in Allo instead of the system font.**
+  `sansPresetFamilies` now carries the verified OpenType PostScript names
+  (`AlloSharp-*`, `AlloFriendly-*`, `AlloRound-*`) for every font the package
+  bundles, and iOS `NativeTextInput` resolves through `resolvePostScriptFont`
+  so iPhone fields match surrounding Allo text automatically while Android,
+  web, and `StyledText` keep their existing font names. Apps with their own
+  fonts can add `postScript` to `setFonts` to fix every iOS field in one place;
+  without it, nothing changes for custom-font apps.
+- **`TextInput` `variant="underlined"` and `variant="filled"` draw their 2 pt bottom border on iOS and Android.**
+  `NativeTextInput` previously set `borderWidth: variant === "outline" ? 1 : 0`
+  without `borderBottomWidth`, leaving `underlined` and `filled` fields
+  borderless on phones while web drew `borderBottomWidth: 2`. Native now sets
+  `borderBottomWidth: 2` on both variants (using `borderColor`, with error
+  `destructive` colour still winning), matching web. No app code has to change.
+- **Native `Button` default `hitSlop` extends vertically only.**
+  `Button` previously passed `verticalSlopFor(height)` as a single number to
+  the native `Pressable`, expanding the hit zone sideways by 2–8 pt and causing
+  adjacent buttons in an 8 pt gap row to overlap (whereas web already extended
+  vertically only). Native `Button` now passes `{ top: slop, bottom: slop,
+  left: 0, right: 0 }`; `IconButton` keeps its four-sided slop when
+  `minTouchTarget` is off, and caller `hitSlop` props still win. No app code
+  has to change.
+- **`Checkbox` pins its inner surface with `stateSurfaceProps()` on Android.**
+  `Checkbox` toggled `opacity` between `1` and `0.5` on its plain rounded box
+  `View` when `disabled` changed without `collapsable={false}` on Android,
+  risking the Android Fabric view re-parenting crash. It now spreads
+  `stateSurfaceProps()` on that `View`, matching `Button`, `TextInput`,
+  `InputOTP`, `Slider`, and `Switch`. No app code has to change.
+- **`TextInput` renders `leftElement`, `rightElement`, and `clearable` on iOS and Android.**
+  Native `TextInput` previously destructured and discarded all three slot props,
+  so fields with a leading icon, trailing element, or clear button drew without
+  them on phones. They now render as sibling RN views inside the rounded surface
+  beside the flexed native host so text never runs under them (controlled and
+  uncontrolled `clearable` both work; only the automatic error icon stays
+  web-only). No app code has to change; apps that wrapped `TextInput` in a
+  local outlined row just to draw `leftElement` or `rightElement` can remove
+  that wrapper and pass the prop straight to `@mrmeg/expo-ui`'s `TextInput`.
+- **`TextInput` Android placeholder now matches the typed text font.**
+  `nativeTextField.android` previously passed only `color` and `textAlign` to
+  the Compose placeholder `Text`, so Android placeholders always drew in Roboto
+  at the system size regardless of `setFonts` or `textStyle`. The placeholder
+  now inherits `textStyle`'s `fontFamily`, `fontSize`, `fontWeight`,
+  `lineHeight`, `letterSpacing`, and resolved `textAlign` while keeping
+  `placeholderTextColor`. No app code has to change.
+- **`TextInput` honours `style` and `focusedStyle` on iOS and Android.**
+  Native `TextInput` previously dropped `style` and `focusedStyle`, causing
+  `minHeight`-sized multiline fields to collapse to one line and
+  `style={{ textAlign: "center" }}` fields to render left-aligned. Native now
+  maps typography (`color`, `fontSize`, `fontFamily`, `fontWeight`,
+  `lineHeight`, `letterSpacing`, `textAlign`), sizing/layout (`minHeight`,
+  `height`, `maxHeight`, `width`, `minWidth`, `maxWidth`, `margin*`,
+  `alignSelf`, `flex*`), numeric padding (`padding*`), and surface properties
+  (`backgroundColor`, `border*`, `opacity`, with error `borderColor` and
+  disabled `opacity` still winning). Positive `rows` / `numberOfLines` still
+  win over `style.minHeight` and `style.height` on multiline fields, and the
+  `textAlign` prop still wins over `style.textAlign`; the prop JSDoc and README
+  list the honoured and ignored keys, along with iOS SwiftUI's PostScript-name
+  requirement for `fontFamily`. No app code has to change; apps that passed
+  `rows` or the `textAlign` prop solely to work around native dropping `style`
+  can keep those props or return to `style`.
+- **Native `Collapsible` (`useCollapse.native`) tracks late and dynamic height changes.**
+  An initially-open native section previously dropped every `onLayout` event
+  after the first while it was still in flow, so an Android Compose `TextInput`
+  that measured a frame later left the last field clipped. Open sections now
+  keep tracking content height changes both during initial mount and after
+  settling (such as a validation error line appearing or clearing) without
+  re-running the open animation, while closed `forceMount` sections stay at
+  height 0 and a close that starts before the 2-frame settle moves out of flow
+  immediately. No app code has to change; apps that bypassed
+  `CollapsibleContent` on Android to avoid clipping open forms can render
+  `CollapsibleContent` on Android again.
+- **iOS default-size `SegmentedControl` no longer draws the system label over a custom tint.**
+  `nativeSegmentedControl` previously forwarded `tintColor` to `@expo/ui`'s
+  SwiftUI segmented `Picker`, which tinted `UISegmentedControl.selectedSegmentTintColor`
+  without setting `titleTextAttributes`. UIKit then drew its fixed system label
+  (`#000000` light, `#FFFFFF` dark) over the accent fill — dropping contrast to
+  1.86:1 in dark mode (`#FFFFFF` on `#2dd4bf`), 3.84:1 in light more-contrast
+  (`#000000` on `#0F766E`), and dark-on-dark on dark brand accents. iOS now
+  omits `tintColor` on `size="md"` so UIKit pairs its own system pill and label
+  in both appearances (matching the documented iOS behaviour); Android `md`,
+  native `size="lg"`, and web remain >= 4.5:1 across every shipped look and
+  scheme. No app code has to change; apps that switched to `size="lg"` solely
+  to avoid unreadable iOS `size="md"` labels can return to `size="md"` unless
+  they also want the 44 pt touch target or themed pill.
+- **`StatCard` separates `unit` from `value` on the shared baseline and wraps on narrow cards.**
+  `StatCard` previously placed `unit` 2 px from `value` with a hard-coded
+  `marginBottom: 2` and no wrapping, producing cramped text like `"14to ship"`
+  on both native and web. The value/unit row now uses `alignItems: "baseline"`,
+  `columnGap: spacing.sm` (8 px), and `flexWrap: "wrap"`, so the unit sits one
+  word space from the value in every look and wraps cleanly underneath on
+  narrow cards. No app code has to change.
+
 ## [0.43.0]
 
 No app code has to change to upgrade from 0.42. Two defaults changed what an

@@ -104,13 +104,11 @@ export function SectionLabel({ children }: { children: string }) {
   );
 }
 
-/** The screen's eyebrow + large title, with an optional trailing slot. */
+/** The screen's large title, with an optional trailing slot. */
 export function ScreenHeader({
-  eyebrow,
   title,
   trailing,
 }: {
-  eyebrow: string;
   title: string;
   trailing?: React.ReactNode;
 }) {
@@ -119,7 +117,6 @@ export function ScreenHeader({
   return (
     <View style={styles.header}>
       <View style={styles.headerText}>
-        <SectionLabel>{eyebrow}</SectionLabel>
         <StyledText
           size={t.size}
           fontWeight={t.weight}

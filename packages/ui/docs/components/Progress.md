@@ -6,4 +6,4 @@ instead-of: "Layout-shifting spinners"
 
 # Progress
 
-Omit `value` for indeterminate. Prefer over layout-shifting spinners.
+Omit `value` for indeterminate. Pass a `value` only when it measures real work, such as bytes uploaded.

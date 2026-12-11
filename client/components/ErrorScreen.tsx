@@ -1,18 +1,13 @@
 import React, { ErrorInfo } from "react";
-import {
-  View,
-  ScrollView,
-  StyleSheet,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { MonoText, SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
+import { MonoText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
+import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import type { Theme } from "@mrmeg/expo-ui/constants";
-import { palette } from "@mrmeg/expo-ui/constants";
-import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 export interface ErrorScreenProps {
   /**
@@ -30,14 +25,15 @@ export interface ErrorScreenProps {
 }
 
 /**
- * ErrorScreen displays a user-friendly error message with options to retry.
- * Used as the FallbackComponent for ErrorBoundary.
- *
- * Features:
- * - User-friendly error message
- * - Technical details in expandable section (for developers)
- * - Retry button to reset the app
- * - Themed styling
+ * The way out when "Try again" doesn't help: both exist on every install, so
+ * the copy never points at a support channel the app doesn't have.
+ */
+const LAST_RESORT = Platform.OS === "web" ? "reload the page" : "close and reopen the app";
+
+/**
+ * The app's error boundary screen (`FallbackComponent` of the root
+ * `ErrorBoundary`): the kit's `EmptyState` with a retry, and in development
+ * the error, stack and component stack.
  *
  * Usage:
  * ```tsx
@@ -47,60 +43,38 @@ export interface ErrorScreenProps {
  * ```
  */
 export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) {
-  const { theme, getShadowStyle } = useTheme();
+  const { theme } = useTheme();
   const styles = themedStyles(theme);
   const [showDetails, setShowDetails] = React.useState(__DEV__);
 
+  // The boundary replaces the whole stack, so there is no header: the screen
+  // owns both safe-area edges.
   return (
-    <SafeAreaView style={styles.container}>
-      <ScreenGlow />
-      <View style={styles.content}>
-        {/* Icon placeholder */}
-        <View style={styles.iconContainer}>
-          <SansSerifBoldText size="display" style={styles.icon}>!</SansSerifBoldText>
-        </View>
+    <Screen edges={["top", "bottom"]} contentContainerStyle={styles.content} testID="error-screen">
+      <View style={styles.column}>
+        <EmptyState
+          icon="triangle-exclamation-point"
+          title="Something went wrong"
+          description={`The app hit an error it couldn't recover from. Try again, and if it keeps happening, ${LAST_RESORT}.`}
+          actionLabel="Try again"
+          onAction={resetError}
+        />
 
-        {/* Main message */}
-        <SansSerifBoldText semantic="heading" style={styles.title}>
-          Something went wrong
-        </SansSerifBoldText>
-
-        <SansSerifText style={styles.subtitle}>
-          We encountered an unexpected error. Please try again, or contact support if the problem persists.
-        </SansSerifText>
-
-        {/* Action buttons */}
-        <View style={styles.buttonContainer}>
+        {/* Development only: what was thrown, and where. */}
+        {__DEV__ && (
           <Button
-            preset="default"
-            onPress={resetError}
-            fullWidth
-          >
-            <SansSerifBoldText style={styles.buttonText}>
-              Try again
-            </SansSerifBoldText>
-          </Button>
+            preset="ghost"
+            onPress={() => setShowDetails(!showDetails)}
+            style={styles.detailsToggle}
+            text={showDetails ? "Hide details" : "Show details"}
+          />
+        )}
 
-          {/* Toggle details (dev mode) */}
-          {__DEV__ && (
-            <Button
-              preset="ghost"
-              onPress={() => setShowDetails(!showDetails)}
-              style={styles.detailsToggle}
-            >
-              <SansSerifText size="base" style={styles.detailsToggleText}>
-                {showDetails ? "Hide details" : "Show details"}
-              </SansSerifText>
-            </Button>
-          )}
-        </View>
-
-        {/* Error details (collapsible in dev) */}
         {showDetails && (
-          <View style={[styles.errorDetails, getShadowStyle("subtle")]}>
+          <View style={styles.errorDetails}>
             <ScrollView style={styles.errorScroll}>
               <SansSerifBoldText size="sm" style={styles.errorLabel}>
-                Error:
+                Error
               </SansSerifBoldText>
               <MonoText size="xs" style={styles.errorText}>
                 {error.message}
@@ -109,7 +83,7 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
               {error.stack && (
                 <>
                   <SansSerifBoldText size="sm" style={[styles.errorLabel, styles.stackLabel]}>
-                    Stack trace:
+                    Stack trace
                   </SansSerifBoldText>
                   <MonoText size="xs" style={styles.errorText}>
                     {error.stack}
@@ -120,7 +94,7 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
               {errorInfo?.componentStack && (
                 <>
                   <SansSerifBoldText size="sm" style={[styles.errorLabel, styles.stackLabel]}>
-                    Component stack:
+                    Component stack
                   </SansSerifBoldText>
                   <MonoText size="xs" style={styles.errorText}>
                     {errorInfo.componentStack}
@@ -131,65 +105,32 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
           </View>
         )}
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
     content: {
-      flex: 1,
-      paddingHorizontal: spacing.screenPadding,
+      justifyContent: "center",
       paddingVertical: spacing.xl,
-      alignItems: "center",
-      justifyContent: "center",
     },
-    iconContainer: {
-      width: 80,
-      height: 80,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.destructive,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: spacing.lg,
-    },
-    icon: {
-      color: palette.white,
-    },
-    title: {
-      color: theme.colors.foreground,
-      textAlign: "center",
-      marginBottom: spacing.sm,
-    },
-    subtitle: {
-      color: theme.colors.mutedForeground,
-      textAlign: "center",
-      marginBottom: spacing.xl,
-      maxWidth: 300,
-    },
-    buttonContainer: {
+    column: {
       width: "100%",
-      maxWidth: 300,
+      maxWidth: 480,
+      alignSelf: "center",
       alignItems: "center",
-    },
-    buttonText: {
-      color: theme.colors.primaryForeground,
     },
     detailsToggle: {
       marginTop: spacing.md,
+      alignSelf: "center",
     },
-    detailsToggleText: {
-      color: theme.colors.primary,
-    },
+    // A code block for the trace: sunken, one hairline, no shadow.
     errorDetails: {
-      marginTop: spacing.xl,
+      marginTop: spacing.lg,
       width: "100%",
       maxHeight: 300,
-      backgroundColor: theme.colors.card,
+      backgroundColor: theme.colors.surfaceSunken,
       borderRadius: spacing.radiusMd,
       padding: spacing.md,
       borderWidth: 1,

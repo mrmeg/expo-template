@@ -26,15 +26,16 @@ import React from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 
 import { renderBlockStage } from "./blockStages";
-import { renderPreview } from "./previews";
+import { renderCardPreview } from "./previews";
 
-export { renderPreview } from "./previews";
+export { renderCardPreview, renderPreview } from "./previews";
 export { renderBlockStage } from "./blockStages";
 export { getComponentDetail, importSnippet, COMPONENT_DETAILS } from "./details";
 
 export { default as ComponentsGalleryScreen } from "./ComponentsGalleryScreen";
 export { default as ComponentDetailScreen } from "./ComponentDetailScreen";
 export { default as BlocksGalleryScreen } from "./BlocksGalleryScreen";
+export { default as BlockDetailScreen } from "./BlockDetailScreen";
 export { default as ThemedShowcaseScreen } from "./ThemedShowcaseScreen";
 export { default as LooksScreen } from "./LooksScreen";
 export { default as LookDetailScreen } from "./LookDetailScreen";
@@ -49,9 +50,9 @@ export interface PreviewProps {
   missing?: React.ReactNode;
 }
 
-/** Component form of `renderPreview`, so it can sit behind `React.lazy`. */
+/** Component form of `renderCardPreview`, so it can sit behind `React.lazy`. */
 export function Preview({ id, missing = null }: PreviewProps) {
-  return renderPreview(id) ?? <>{missing}</>;
+  return renderCardPreview(id) ?? <>{missing}</>;
 }
 
 export interface BlockStageProps {

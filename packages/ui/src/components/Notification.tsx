@@ -16,6 +16,7 @@ import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 import { IconButton } from "./IconButton";
 import { useTheme } from "../hooks/useTheme";
+import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useShape } from "../hooks/useShape";
 import { useWindowInsets } from "../hooks/useWindowInsets";
@@ -167,7 +168,8 @@ function useSwipeToDismiss(dragY: Animated.Value, state: GestureState) {
  * ```
  */
 export const Notification = () => {
-  const { theme, getShadowStyle } = useTheme();
+  const { theme } = useTheme();
+  const overlayEdge = useOverlayEdge();
   const reduceMotion = useReducedMotion();
   // Window insets, not the provider context alone: a toast host above the
   // app's SafeAreaProvider (or inside a Modal) used to fall back to 20 pt and
@@ -376,7 +378,8 @@ export const Notification = () => {
         styles.toast,
         { borderRadius: radius },
         !showClose && !action && styles.toastTextOnly,
-        getShadowStyle("elevated"),
+        // Shadow in light, border in dark and more contrast.
+        overlayEdge("elevated"),
       ]}>
         <View style={styles.status}>
           {alert.loading ? (
@@ -391,7 +394,6 @@ export const Notification = () => {
             selectable={false}
             semantic="label"
             style={{ color: theme.colors.popoverForeground }}
-            numberOfLines={2}
           >
             {title}
           </StyledText>
@@ -400,7 +402,6 @@ export const Notification = () => {
               selectable={false}
               semantic="caption"
               style={{ color: theme.colors.mutedForeground }}
-              numberOfLines={3}
             >
               {message}
             </StyledText>
@@ -446,8 +447,9 @@ const createStyles = (theme: Theme) => StyleSheet.create({
     zIndex: 60,
     alignItems: "center",
   },
-  // The overlay surface `Popover` and `Dialog` use: `popover` on a `border`
-  // hairline, in both schemes, so an app's `setColors` re-themes it.
+  // The overlay surface `Popover` and `Dialog` use: `popover`, with the edge
+  // from `useOverlayEdge` (a shadow in light, a `border` hairline in
+  // dark), so an app's `setColors` re-themes it.
   toast: {
     width: "100%",
     maxWidth: 420,
@@ -455,7 +457,6 @@ const createStyles = (theme: Theme) => StyleSheet.create({
     paddingLeft: spacing.smd,
     paddingRight: spacing.sm,
     borderWidth: 1,
-    borderColor: theme.colors.border,
     backgroundColor: theme.colors.popover,
     flexDirection: "row",
     alignItems: "center",
@@ -479,10 +480,13 @@ const createStyles = (theme: Theme) => StyleSheet.create({
     paddingVertical: (ROW_HEIGHT - TITLE_LINE_HEIGHT) / 2,
     gap: spacing.xxs,
   },
+  // The close button's slop reaches `verticalSlopFor(28)` (8 pt, 10 dp where
+  // the target is 48) on every side; 16 pt keeps it clear of the action
+  // button's target with air between.
   actions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs,
+    gap: spacing.md,
     flexShrink: 0,
   },
   action: {

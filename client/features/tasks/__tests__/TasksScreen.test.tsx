@@ -138,6 +138,16 @@ describe("the board", () => {
     mockAuthState.current = "authenticated";
   });
 
+  it("says why another person's task can't be changed", async () => {
+    mockRoutes.set("tasks.board", () =>
+      ok(board([row(A, "Water the plants"), { ...row(B, "Their task"), canEdit: false }])),
+    );
+    await renderScreen();
+    expect(await screen.findByText("Their task")).toBeTruthy();
+    // One explanation, on the read-only row only.
+    expect(screen.getAllByText("tasks.notYours")).toHaveLength(1);
+  });
+
   it("renders open and done sections from tasks.board", async () => {
     mockRoutes.set("tasks.board", () => ok(board([row(A, "Water the plants")], [row(B, "Renew passport", DONE_AT)])));
     await renderScreen();

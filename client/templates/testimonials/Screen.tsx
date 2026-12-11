@@ -6,8 +6,9 @@ import { BodyText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/compo
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { Card } from "@mrmeg/expo-ui/components/Card";
 import { Carousel } from "@mrmeg/expo-ui/components/Carousel";
-import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { Avatar } from "@mrmeg/expo-ui/components/Avatar";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -15,16 +16,14 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 // Types
 // ---------------------------------------------------------------------------
 
+/** A real quote, used with the person's permission. */
 export interface Testimonial {
   quote: string;
   name: string;
   role?: string;
-  /** 1-5 star rating. Omit to hide the star row. */
-  rating?: number;
 }
 
 export interface TestimonialsScreenProps {
-  eyebrow?: string;
   title: string;
   description?: string;
   testimonials: Testimonial[];
@@ -38,13 +37,6 @@ export interface TestimonialsScreenProps {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  const first = parts[0]?.charAt(0) ?? "";
-  const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : "";
-  return (first + last).toUpperCase();
-}
-
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -53,8 +45,7 @@ function getInitials(name: string): string {
  * TestimonialsScreen
  *
  * `SectionHeader` followed by a horizontally scrollable, snap-to-card row of
- * testimonials: quote, an initials avatar + name/role, and an optional star
- * rating.
+ * testimonials: quote, then an initials avatar with the name and role.
  *
  * @example
  * ```tsx
@@ -67,7 +58,6 @@ function getInitials(name: string): string {
  * ```
  */
 export function TestimonialsScreen({
-  eyebrow,
   title,
   description,
   testimonials,
@@ -79,17 +69,29 @@ export function TestimonialsScreen({
   const styles = themedStyles(theme);
 
   return (
-    <Screen edges={edges} padded={false} style={styleOverride} contentContainerStyle={styles.content} testID={testID}>
-      <SectionHeader eyebrow={eyebrow} title={title} description={description} style={styles.header} />
+    // The page scrolls: at an accessibility text size the title and intro
+    // alone can fill the screen, and a fixed frame left the quotes below them
+    // out of reach. The content still fills the screen when it is shorter.
+    <Screen
+      edges={edges}
+      scroll
+      scrollComponent={NativeHeaderScrollView}
+      padded={false}
+      style={styleOverride}
+      contentContainerStyle={styles.content}
+      scrollProps={{ showsVerticalScrollIndicator: false }}
+      testID={testID}
+    >
+      <SectionHeader title={title} description={description} style={styles.header} />
 
       {/*
         itemWidth 0.8 + the default gap reproduce the hand-rolled snap row this
         template used to own; Carousel adds the dot indicators. contentPadding
         matches the header's 16pt gutter so the first card lines up with the
-        title instead of sitting on Carousel's wider default inset. `flex: 1` on
-        the carousel and the cards keeps the old full-height, uniform cards —
-        Carousel stretches each slide wrapper to the scroller height, so the
-        card only fills it if it opts in.
+        title instead of sitting on Carousel's wider default inset. `flexGrow`
+        on the carousel and `flex: 1` on the cards keep the full-height,
+        uniform cards when there is room: Carousel stretches each slide wrapper
+        to the scroller height, so the card only fills it if it opts in.
       */}
       <Carousel
         itemWidth={0.8}
@@ -99,28 +101,10 @@ export function TestimonialsScreen({
       >
         {testimonials.map((testimonial) => (
           <Card key={testimonial.name + testimonial.quote} style={styles.card}>
-            {!!testimonial.rating && (
-              <View style={styles.starsRow}>
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Icon
-                    key={i}
-                    name="star"
-                    size={spacing.iconSm}
-                    color={i < testimonial.rating! ? theme.colors.warning : theme.colors.border}
-                    decorative
-                  />
-                ))}
-              </View>
-            )}
-
             <BodyText style={styles.quote}>&ldquo;{testimonial.quote}&rdquo;</BodyText>
 
             <View style={styles.authorRow}>
-              <View style={styles.avatar}>
-                <SansSerifBoldText size="sm" style={styles.avatarText}>
-                  {getInitials(testimonial.name)}
-                </SansSerifBoldText>
-              </View>
+              <Avatar name={testimonial.name} size={AVATAR_SIZE} />
               <View style={styles.authorInfo}>
                 <SansSerifBoldText size="base">{testimonial.name}</SansSerifBoldText>
                 {!!testimonial.role && (
@@ -143,25 +127,28 @@ const AVATAR_SIZE = 40;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Vertical rhythm; Screen adds the safe-area insets and the background. */
+    /**
+     * Vertical rhythm; Screen adds the safe-area insets and the background.
+     * `flexGrow` makes the content at least as tall as the screen, so the
+     * carousel below has room to grow into.
+     */
     content: {
+      flexGrow: 1,
       paddingVertical: spacing.xl,
     },
     header: {
       paddingHorizontal: spacing.screenPadding,
       marginBottom: spacing.lg,
     },
+    // Grows into spare room, and keeps its own height when the page is
+    // taller than the screen (`flex: 1` would collapse it there).
     carousel: {
-      flex: 1,
+      flexGrow: 1,
     },
     card: {
       flex: 1,
       padding: spacing.cardPadding,
       gap: spacing.md,
-    },
-    starsRow: {
-      flexDirection: "row",
-      gap: spacing.xxs,
     },
     quote: {
       color: theme.colors.foreground,
@@ -170,17 +157,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       alignItems: "center",
       gap: spacing.sm,
-    },
-    avatar: {
-      width: AVATAR_SIZE,
-      height: AVATAR_SIZE,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.accent,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarText: {
-      color: theme.colors.accentForeground,
     },
     authorInfo: {
       flex: 1,

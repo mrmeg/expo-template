@@ -44,7 +44,7 @@ env:
 - tapOn: "Profile"
 - assertVisible:
     id: "profile-screen"
-- assertVisible: "Account Info"
+- assertVisible: "Account info"
 
 # Settings.
 - tapOn: "Settings"

@@ -126,6 +126,7 @@ export const defaultButtonShadow = true;
  * | `focusRing` | `"soft"` · `"offset"` | Web focus ring: a 3px `ring` halo at 50%; or a 2px `background` gap plus a 2px `ring` |
  * | `elevation` | `"hairline"` · `"layered"` | `subtle` shadow (default Button, Card): a 1px light shadow and none in dark, the 1px `border` carrying the edge; or the dual-layer shadows with the dark top highlight |
  * | `chrome` | `"solid"` · `"glass"` | The app's floating chrome (tab bar, top bar, headers) and the ambient glow behind its screens. The kit's components do not read it; the host app's navigation does (`useTreatment("chrome")`), drawing `Glass` and `AmbientGlow` |
+ * | `surface` | `"flat"` · `"lit"` | Card (default variant) and Drawer panels: flat fills, or a soft `accent` light across the top (`useLitSurface`), with a 1px top highlight on cards in dark |
  */
 export type TreatmentOverrides = {
   segmentedSelection?: "surface" | "accent";
@@ -134,6 +135,7 @@ export type TreatmentOverrides = {
   focusRing?: "soft" | "offset";
   elevation?: "hairline" | "layered";
   chrome?: "solid" | "glass";
+  surface?: "flat" | "lit";
 };
 
 export type Treatment = keyof TreatmentOverrides;
@@ -146,6 +148,7 @@ export const defaultTreatments: Required<TreatmentOverrides> = {
   focusRing: "soft",
   elevation: "hairline",
   chrome: "solid",
+  surface: "flat",
 };
 
 export type ThemeStore = {

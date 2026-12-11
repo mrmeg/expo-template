@@ -11,10 +11,46 @@
 import fs from "fs";
 import path from "path";
 
-import { sansPresetFamilies, type SansPreset } from "../../constants/fonts";
+import { sansPresetFamilies, type FontFamilyWeight, type SansPreset } from "../../constants/fonts";
 import { alloFonts as alloFontsNative } from "../alloFonts.native";
 import { alloFriendlyFonts as alloFriendlyFontsNative } from "../alloFriendlyFonts.native";
 import { alloRoundFonts as alloRoundFontsNative } from "../alloRoundFonts.native";
+
+/** Read OpenType `name` table nameID 6 (PostScript name) directly from a .ttf buffer. */
+function readPostScriptName(filePath: string): string {
+  const buf = fs.readFileSync(filePath);
+  const numTables = buf.readUInt16BE(4);
+  let nameOffset = -1;
+  for (let i = 0; i < numTables; i += 1) {
+    const entry = 12 + i * 16;
+    if (buf.toString("ascii", entry, entry + 4) === "name") {
+      nameOffset = buf.readUInt32BE(entry + 8);
+      break;
+    }
+  }
+  if (nameOffset < 0) throw new Error(`No OpenType name table in ${filePath}`);
+  const count = buf.readUInt16BE(nameOffset + 2);
+  const stringOffset = buf.readUInt16BE(nameOffset + 4);
+  for (let i = 0; i < count; i += 1) {
+    const rec = nameOffset + 6 + i * 12;
+    const platformId = buf.readUInt16BE(rec);
+    const nameId = buf.readUInt16BE(rec + 6);
+    if (nameId !== 6) continue;
+    const length = buf.readUInt16BE(rec + 8);
+    const offset = buf.readUInt16BE(rec + 10);
+    const slice = buf.subarray(nameOffset + stringOffset + offset, nameOffset + stringOffset + offset + length);
+    if (platformId === 3) {
+      // UTF-16BE
+      let decoded = "";
+      for (let j = 0; j + 1 < slice.length; j += 2) {
+        decoded += String.fromCharCode(slice.readUInt16BE(j));
+      }
+      return decoded;
+    }
+    return slice.toString("latin1");
+  }
+  throw new Error(`No PostScript name (nameID 6) in ${filePath}`);
+}
 
 const libDir = path.join(__dirname, "..");
 const nativeDir = path.join(__dirname, "..", "..", "fonts", "allo", "native");
@@ -46,6 +82,15 @@ describe("native Allo font maps", () => {
     expect(entries).toHaveLength(Object.keys(map).length);
     for (const [key, file] of entries) {
       expect(file).toBe(key);
+    }
+  });
+
+  it.each(MAPS)("every %s preset postScript entry matches nameID 6 in its bundled .ttf file", (preset) => {
+    const { native, postScript } = sansPresetFamilies[preset];
+    expect(postScript).toBeDefined();
+    for (const weight of ["light", "regular", "medium", "semibold", "bold"] as FontFamilyWeight[]) {
+      const ttfPath = path.join(nativeDir, `${native[weight]}.ttf`);
+      expect(postScript![weight]).toBe(readPostScriptName(ttfPath));
     }
   });
 });

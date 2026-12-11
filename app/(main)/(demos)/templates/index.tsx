@@ -1,33 +1,37 @@
 /**
- * Templates gallery — scale 03 of the three-scale showcase.
+ * Templates gallery: the complete-screens scale of the showcase.
  *
- * Follows mockups/04-templates.html: an eyebrow/title header, category chips
- * with counts, and a grid of phone-framed cards whose meta row carries the
- * label, the description, and the registry id.
- *
- * Deviation: the mockup's phone screens are stylized wireframes and its footer
- * says the in-app gallery renders live ones. It doesn't. Mounting 17 complete
- * screens at once means 17 nested ScrollViews, 17 sets of screen state, and a
- * scroll that costs more than the screens it advertises — so the frame shows
- * the template's registry icon and the live screen is one tap away. Every card
- * navigates by the entry's own `route`, never a path built from the id.
+ * An intro line, category chips with counts, and one plain row per template:
+ * its name, what it is, and its registry id (the folder to copy). Rows, not
+ * cards: a template has no thumbnail to show, and mounting every complete
+ * screen live would cost more than the screens it advertises, so the live
+ * screen is one tap away. Every row navigates by the entry's own `route`,
+ * never a path built from the id.
  */
 
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { Link } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
-import { MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@mrmeg/expo-ui/components/Item";
+import { MonoText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
-import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { GalleryChips, buildCategoryChips } from "@/client/showcase/GalleryChips";
 import {
   ALL_CATEGORIES,
@@ -38,15 +42,12 @@ import {
   type CategoryFilter,
 } from "@/client/showcase/filters";
 import { SCREEN_TEMPLATES } from "@/client/showcase/registry";
-import type {
-  ScreenTemplateCategory,
-  ScreenTemplateEntry,
-} from "@/client/templates/types";
+import type { ScreenTemplateCategory } from "@/client/templates/types";
 
 export default function TemplatesGalleryScreen() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
-  const { isSmallScreen, isMediumScreen } = useDimensions();
+  const router = useRouter();
   const [category, setCategory] =
     useState<CategoryFilter<ScreenTemplateCategory>>(ALL_CATEGORIES);
 
@@ -67,10 +68,11 @@ export default function TemplatesGalleryScreen() {
   );
   const templates = useMemo(() => filterTemplates(category), [category]);
 
-  // Mockup 04's grid breakpoints: 4 columns, 3 under 980px, 2 under 700px.
-  // `flexBasis` sits under 100/columns so the gutter fits; `flexGrow` on the
-  // card takes the remainder back.
-  const basis = isSmallScreen ? "47%" : isMediumScreen ? "30%" : "22%";
+  // Rows are `Item`s, which press rather than link: navigate by route.
+  const openRoute = (route: string) => {
+    blurActiveElementOnWeb();
+    router.push(route as never);
+  };
 
   return (
     <>
@@ -78,18 +80,18 @@ export default function TemplatesGalleryScreen() {
         title="Screen templates - Expo Template"
         description="Finished screens with routing, state, and theming wired: dashboards, chat, pricing, settings, onboarding, and more."
       />
+      {/* No horizontal padding: the rows carry the screen's 16 pt inset, so
+          the intro and the chips pad themselves. */}
       <Screen
         edges={[]}
         padded={false}
         scroll
+        scrollComponent={NativeHeaderScrollView}
         testID="templates-gallery"
         contentContainerStyle={styles.scrollContent}
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
-        <View>
-          <SansSerifText semantic="eyebrow" style={styles.eyebrow}>
-            Scale 03 · complete screens
-          </SansSerifText>
+        <View style={styles.gutter}>
           <SansSerifText size="base" style={styles.intro}>
             {SCREEN_TEMPLATES.length} finished screens with routing, state, and
             theming wired. Copy a folder from{" "}
@@ -101,7 +103,7 @@ export default function TemplatesGalleryScreen() {
           </SansSerifText>
         </View>
 
-        <View style={styles.chipRow}>
+        <View style={[styles.gutter, styles.chipRow]}>
           <GalleryChips
             chips={chips}
             selected={category}
@@ -112,93 +114,48 @@ export default function TemplatesGalleryScreen() {
         </View>
 
         {templates.length === 0 ? (
-          <EmptyState
-            icon="panels-top-left"
-            title="No templates here yet"
-            description={`Nothing is filed under ${TEMPLATE_CATEGORY_LABELS[category as ScreenTemplateCategory]}.`}
-          />
-        ) : (
-          <View style={styles.grid}>
-            {templates.map((entry) => (
-              <TemplateCard
-                key={entry.id}
-                entry={entry}
-                basis={basis}
-                styles={styles}
-                iconColor={theme.colors.accent}
-              />
-            ))}
+          <View style={styles.gutter}>
+            <EmptyState
+              icon="panels-top-left"
+              title="No templates here yet"
+              description={`Nothing is filed under ${TEMPLATE_CATEGORY_LABELS[category as ScreenTemplateCategory]}.`}
+            />
           </View>
+        ) : (
+          <ItemGroup testID="templates-rows">
+            {templates.map((entry) => (
+              <Item
+                key={entry.id}
+                onPress={() => openRoute(entry.route)}
+                testID={`template-card-${entry.id}`}
+              >
+                <ItemContent>
+                  <ItemTitle>{entry.label}</ItemTitle>
+                  {entry.description ? (
+                    <ItemDescription>{entry.description}</ItemDescription>
+                  ) : null}
+                  <MonoText size="xs" style={styles.id}>{entry.id}</MonoText>
+                </ItemContent>
+                <ItemActions>
+                  <Icon name="chevron-right" size={18} color="mutedForeground" />
+                </ItemActions>
+              </Item>
+            ))}
+          </ItemGroup>
         )}
       </Screen>
     </>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Card
-// ---------------------------------------------------------------------------
-
-type TemplatesStyles = ReturnType<typeof createStyles>;
-
-function TemplateCard({
-  entry,
-  basis,
-  styles,
-  iconColor,
-}: {
-  entry: ScreenTemplateEntry;
-  /** Flex basis per card, derived from the viewport's column count. */
-  basis: `${number}%`;
-  styles: TemplatesStyles;
-  iconColor: string;
-}) {
-  return (
-    <Link href={entry.route as never} asChild>
-      <Pressable
-        onPressIn={blurActiveElementOnWeb}
-        accessibilityRole="link"
-        accessibilityLabel={`${entry.label}, ${entry.description}`}
-        testID={`template-card-${entry.id}`}
-        style={linkPressableStyle(styles.card, { flexBasis: basis })}
-      >
-        {/* `.phone` + `.notch` + `.screen` */}
-        <View style={styles.phone}>
-          <View style={styles.notch} />
-          <View style={styles.screen}>
-            <Icon name={entry.icon} size={28} color={iconColor} decorative />
-          </View>
-        </View>
-        {/* `.tmeta` */}
-        <View style={styles.meta}>
-          <SansSerifBoldText size="base" style={styles.metaLabel} numberOfLines={1}>
-            {entry.label}
-          </SansSerifBoldText>
-          <SansSerifText size="xs" style={styles.metaDesc} numberOfLines={2}>
-            {entry.description}
-          </SansSerifText>
-          <MonoText size="xs" style={styles.metaId}>{entry.id}</MonoText>
-        </View>
-      </Pressable>
-    </Link>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     scrollContent: {
-      paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },
-
-    eyebrow: {
-      color: theme.colors.mutedForeground,
-      marginBottom: spacing.sm,
+    gutter: {
+      paddingHorizontal: spacing.screenPadding,
     },
     intro: {
       color: theme.colors.mutedForeground,
@@ -210,55 +167,7 @@ const createStyles = (theme: Theme) =>
       marginTop: spacing.md,
       marginBottom: spacing.sm,
     },
-
-    grid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: spacing.md,
-    },
-    card: {
-      flexGrow: 1,
-      minWidth: 140,
-    },
-    // `.phone`
-    phone: {
-      padding: spacing.base,
-      borderRadius: spacing.radius2xl,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.card,
-    },
-    notch: {
-      width: 50,
-      height: 13,
-      borderRadius: spacing.radiusFull,
-      backgroundColor: theme.colors.muted,
-      alignSelf: "center",
-      marginTop: spacing.xxs,
-      marginBottom: spacing.base,
-    },
-    screen: {
-      height: 150,
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: spacing.radiusLg,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceSunken,
-      overflow: "hidden",
-    },
-    // `.tmeta`
-    meta: {
-      paddingTop: spacing.sm + 4,
-      paddingHorizontal: spacing.xxs,
-    },
-    metaLabel: {
-      color: theme.colors.foreground,
-    },
-    metaDesc: {
-      color: theme.colors.mutedForeground,
-    },
-    metaId: {
+    id: {
       color: theme.colors.mutedForeground,
       marginTop: spacing.xxs,
     },

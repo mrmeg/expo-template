@@ -65,7 +65,8 @@ describe.each(SCHEMES)("blocks render with shipped defaults (%s)", (scheme) => {
     await render(<HeroBlock />);
     expect(screen.getByText("A starting point for your app")).toBeTruthy();
     expect(screen.getByText("Get started")).toBeTruthy();
-    expect(screen.getByText("Read the docs")).toBeTruthy();
+    // One action by default; a second renders only when passed.
+    expect(screen.queryByText("Read the docs")).toBeNull();
   });
 
   it("FeatureGridBlock", async () => {
@@ -107,12 +108,11 @@ describe.each(SCHEMES)("blocks render with shipped defaults (%s)", (scheme) => {
 // ---------------------------------------------------------------------------
 
 describe("HeroBlock", () => {
-  it("renders eyebrow, title, description, and both actions", async () => {
+  it("renders title, description, and both actions", async () => {
     const onPrimary = jest.fn();
     const onSecondary = jest.fn();
     await render(
       <HeroBlock
-        eyebrow="Launch"
         title="Ship faster"
         description="Composed sections, ready to copy."
         primaryAction={{ label: "Start", onPress: onPrimary }}
@@ -120,7 +120,6 @@ describe("HeroBlock", () => {
       />,
     );
 
-    expect(screen.getByText("Launch")).toBeTruthy();
     expect(screen.getByText("Ship faster")).toBeTruthy();
     expect(screen.getByText("Composed sections, ready to copy.")).toBeTruthy();
 
@@ -139,11 +138,11 @@ describe("HeroBlock", () => {
 });
 
 describe("FeatureGridBlock", () => {
-  it("renders one card per item, in order", async () => {
+  it("renders each item's title and copy, with or without an icon", async () => {
     await render(
       <FeatureGridBlock
         items={[
-          { icon: "zap", title: "Fast", description: "Ships in an afternoon." },
+          { title: "Fast", description: "Ships in an afternoon." },
           { icon: "lock", title: "Safe", description: "Typed end to end." },
         ]}
       />,
@@ -216,7 +215,6 @@ describe("FaqSectionBlock", () => {
   it("renders questions collapsed and expands an answer on press", async () => {
     await render(
       <FaqSectionBlock
-        eyebrow="FAQ"
         title="Questions"
         items={[
           { question: "Is there a free plan?", answer: "Yes — up to 3 projects." },
@@ -225,7 +223,7 @@ describe("FaqSectionBlock", () => {
       />,
     );
 
-    expect(screen.getByText("FAQ")).toBeTruthy();
+    expect(screen.getByText("Questions")).toBeTruthy();
     expect(screen.getByText("Is there a free plan?")).toBeTruthy();
     expect(screen.queryByText("Yes — up to 3 projects.")).toBeNull();
 

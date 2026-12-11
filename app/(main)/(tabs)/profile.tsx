@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
-import { Button } from "@mrmeg/expo-ui/components/Button";
+import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import {
@@ -42,6 +42,7 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { palette } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
@@ -205,6 +206,7 @@ function ProfileScreen() {
         edges={[]}
         padded={false}
         scroll
+        scrollComponent={NativeHeaderScrollView}
         testID="profile-screen"
         contentContainerStyle={styles.content}
         scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
@@ -213,7 +215,12 @@ function ProfileScreen() {
           {/* Profile Header: free-form, so it pads itself. The grouped rows below
             carry the screen's 16pt inset, so the scroll view adds none. */}
           <View style={styles.headerSection}>
-            <Pressable onPress={handleEditProfile}>
+            <Pressable
+              onPress={handleEditProfile}
+              accessibilityRole="button"
+              accessibilityLabel="Edit profile"
+              testID="profile-avatar"
+            >
               <View
                 style={[
                   styles.avatar,
@@ -239,8 +246,8 @@ function ProfileScreen() {
               style={styles.editButton}
               onPress={handleEditProfile}
             >
-              <Icon name="pencil" size={14} color={theme.colors.primary} />
-              <SansSerifText size="base" style={styles.editButtonText}> Edit profile</SansSerifText>
+              <ButtonIcon name="pencil" size={14} style={styles.editButtonIcon} />
+              <ButtonText>Edit profile</ButtonText>
             </Button>
           </View>
 
@@ -441,7 +448,7 @@ function AccountInfoSection({
           <ItemTitle>User ID</ItemTitle>
         </ItemContent>
         <ItemActions>
-          <ItemDescription>{userId ? userId.slice(0, 8) + "..." : "—"}</ItemDescription>
+          <ItemDescription>{userId ? userId.slice(0, 8) + "…" : "—"}</ItemDescription>
         </ItemActions>
       </Item>
       <Item>
@@ -507,7 +514,7 @@ function AccountInfoSection({
             </ItemTitle>
           </ItemContent>
           <ItemActions>
-            <Icon name="chevron-right" size={18} color={theme.colors.accent} />
+            <Icon name="chevron-right" size={18} color={theme.colors.link} />
           </ItemActions>
         </Item>
       )}
@@ -597,8 +604,8 @@ const createStyles = (theme: Theme) =>
     editButton: {
       alignSelf: "center",
     },
-    editButtonText: {
-      color: theme.colors.primary,
+    editButtonIcon: {
+      marginRight: spacing.xs,
     },
     destructiveLabel: {
       color: theme.colors.destructive,

@@ -10,6 +10,12 @@ type Props = {
   avoidKeyboard?: boolean;
   /** Enable scrolling */
   scrollable?: boolean;
+  /**
+   * Added to the inner scroll view's content (`scrollable` only). The place for
+   * the bottom safe-area inset: the page then runs to the screen edge and its
+   * last row scrolls clear of the home indicator.
+   */
+  contentContainerStyle?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -33,13 +39,14 @@ export function DismissKeyboard({
   style,
   avoidKeyboard = true,
   scrollable = true,
+  contentContainerStyle,
 }: Props) {
   const responderProps = useKeyboardDismissResponder();
   const hasKeyboardAvoidance = useKeyboardAvoidance();
   const content = scrollable ? (
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
+      contentContainerStyle={[{ flexGrow: 1, justifyContent: "center" }, contentContainerStyle]}
       keyboardShouldPersistTaps="always"
       keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
       onScrollBeginDrag={Platform.OS === "android" ? dismissKeyboard : undefined}

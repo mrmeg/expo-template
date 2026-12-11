@@ -72,7 +72,39 @@ export const buttonHeights: Record<ButtonSize, number> = {
 /** `outline` border. The web hit extender adds it back (see `WebHitTarget`). */
 const OUTLINE_BORDER_WIDTH = 1;
 
-const getNativeHitSlop = (sizeConfig: { height: number }) => verticalSlopFor(sizeConfig.height);
+/**
+ * Native default `hitSlop`: vertical only, matching `getWebHitInsets` so two
+ * buttons in an 8 pt gap row never share a hit region sideways.
+ */
+const getNativeHitSlop = (sizeConfig: { height: number }) => {
+  const slop = verticalSlopFor(sizeConfig.height);
+  return slop > 0 ? { top: slop, bottom: slop, left: 0, right: 0 } : undefined;
+};
+
+function isIconOnlyNode(node: React.ReactNode): boolean {
+  if (node == null || typeof node === "boolean") return true;
+  if (Array.isArray(node)) return node.every(isIconOnlyNode);
+  if (React.isValidElement(node)) {
+    if (node.type === React.Fragment) {
+      return isIconOnlyNode((node.props as { children?: React.ReactNode }).children);
+    }
+    return node.type === ButtonIcon || node.type === Icon;
+  }
+  return false;
+}
+
+function isIconOnlyButton({
+  tx,
+  text,
+  children,
+  LeftAccessory,
+  RightAccessory,
+}: Pick<ButtonProps, "tx" | "text" | "children" | "LeftAccessory" | "RightAccessory">): boolean {
+  if (tx || text) return false;
+  const hasChildContent = React.Children.toArray(children).length > 0;
+  if (!hasChildContent) return !!(LeftAccessory || RightAccessory);
+  return isIconOnlyNode(children);
+}
 
 export type ButtonAccessoryStyle = {
   margin?: DimensionValue;
@@ -184,6 +216,25 @@ export interface ButtonProps extends PressableProps {
    * Whether button should take full width of container
    */
   fullWidth?: boolean;
+  /**
+   * Reserve a real 44 pt (`spacing.touchTarget`) touch target on the root
+   * `Pressable` and centre the drawn 28 / 32 / 40 pt surface inside it, with
+   * no negative margins. Icon-only buttons (`IconButton`, or a `Button` whose
+   * content is only icons) also reserve 44 pt of width unless `fullWidth`.
+   *
+   * Under React Native's New Architecture (Fabric), touches outside a parent's
+   * bounds never reach descendants, so default `hitSlop` is lost when a small
+   * button sits in a row no taller than the button itself. Turn this on (or
+   * give the row `minHeight: spacing.touchTarget`) to keep a real 44 pt target.
+   *
+   * When on, default native `hitSlop` and the default web `WebHitTarget`
+   * extender are suppressed so the two mechanisms do not stack (an explicit
+   * `hitSlop` prop is still honoured). Because the root `Pressable` is 44 pt
+   * tall, `asChild` popovers, menus, and tooltips anchor to the 44 pt root box
+   * rather than the inner drawn edge.
+   * @default false
+   */
+  minTouchTarget?: boolean;
 }
 
 /**
@@ -200,28 +251,28 @@ export interface ButtonProps extends PressableProps {
  *
  * Usage:
  * ```tsx
- * // Simplest path — plain label via the `text` prop
- * <Button onPress={handler} text="Click Me" />
+ * // Simplest path: a sentence-case label that names the action, via `text`
+ * <Button onPress={save} text="Save changes" />
  *
  * // Different variants
- * <Button preset="outline" onPress={handler} text="Outline" />
- * <Button preset="ghost" onPress={handler} text="Ghost" />
- * <Button preset="destructive" onPress={handler} text="Delete" />
+ * <Button preset="outline" onPress={cancel} text="Cancel" />
+ * <Button preset="ghost" onPress={skip} text="Skip for now" />
+ * <Button preset="destructive" onPress={confirmDelete} text="Delete note" />
  *
  * // Different sizes
- * <Button size="sm" onPress={handler} text="Small" />
- * <Button size="lg" onPress={handler} text="Large" />
+ * <Button size="sm" onPress={edit} text="Edit" />
+ * <Button size="lg" onPress={next} text="Continue" />
  *
- * // Loading state
- * <Button loading onPress={handler} text="Processing..." />
+ * // Loading state: the spinner shows the wait, the label stays the action
+ * <Button loading onPress={save} text="Save changes" />
  *
  * // Full width
- * <Button fullWidth onPress={handler} text="Submit" />
+ * <Button fullWidth onPress={signIn} text="Sign in" />
  *
- * // Composed content — icon + label via subcomponents
- * <Button onPress={handler}>
- *   <Button.Icon name="heart" />
- *   <Button.Text>Like</Button.Text>
+ * // Composed content: icon + label via subcomponents
+ * <Button onPress={retry}>
+ *   <Button.Icon name="rotate-ccw" />
+ *   <Button.Text>Try again</Button.Text>
  * </Button>
  * ```
  */
@@ -246,6 +297,7 @@ function ButtonRoot(props: ButtonProps) {
     size = "md",
     loading = false,
     fullWidth = false,
+    minTouchTarget = false,
     onFocus,
     onBlur,
     onPressIn,
@@ -322,8 +374,29 @@ function ButtonRoot(props: ButtonProps) {
   // button focusable and pressable so the press can explain itself.
   const pressBlocked = !!disabled || loading;
   // Web only: see `lib/webHitTarget`. Native keeps `hitSlop` on the Pressable.
-  const webHitInsets = Platform.OS === "web" ? getWebHitInsets(rest.hitSlop, sizeConfig.height) : null;
+  // When `minTouchTarget` is on, the root Pressable already reserves 44pt in
+  // layout on every platform, so skip the default extender unless the caller
+  // passed an explicit `hitSlop`.
+  const webHitInsets =
+    Platform.OS === "web" && (!minTouchTarget || rest.hitSlop != null)
+      ? getWebHitInsets(rest.hitSlop, sizeConfig.height)
+      : null;
   const hitBorder = preset === "outline" ? OUTLINE_BORDER_WIDTH : 0;
+  const iconOnly =
+    minTouchTarget &&
+    !fullWidth &&
+    isIconOnlyButton({ tx, text, children, LeftAccessory, RightAccessory });
+  const pressableStyle: ViewStyle = {
+    alignSelf: fullWidth ? "stretch" : (flattenedStyle?.alignSelf as ViewStyle["alignSelf"]) ?? "flex-start",
+    ...(minTouchTarget && {
+      minHeight: spacing.touchTarget,
+      justifyContent: "center",
+      ...(iconOnly && {
+        minWidth: spacing.touchTarget,
+        alignItems: "center",
+      }),
+    }),
+  };
   const isDisabled = pressBlocked || (ariaDisabled ?? accessibilityState?.disabled) === true;
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!isDisabled,
@@ -399,8 +472,8 @@ function ButtonRoot(props: ButtonProps) {
             onPressOut={handlePressOut}
             onFocus={showFocusRing}
             onBlur={hideFocusRing}
-            style={{ alignSelf: fullWidth ? "stretch" : (flattenedStyle?.alignSelf as ViewStyle["alignSelf"]) ?? "flex-start" }}
-            hitSlop={rest.hitSlop ?? (Platform.OS === "web" ? undefined : getNativeHitSlop(sizeConfig))}
+            style={pressableStyle}
+            hitSlop={rest.hitSlop ?? (Platform.OS === "web" || minTouchTarget ? undefined : getNativeHitSlop(sizeConfig))}
             // Never `false`: RN's Pressable would overwrite a consumer
             // `accessibilityState.disabled` with it.
             disabled={pressBlocked || undefined}

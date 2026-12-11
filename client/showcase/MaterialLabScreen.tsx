@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
@@ -13,6 +13,10 @@ import { spacing, type GlassMaterial, type Theme } from "@mrmeg/expo-ui/constant
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { ThemeToggle } from "@/client/showcase";
 import { SKIES, SKY_INK_ON_FILL, type Sky } from "@/client/showcase/materialLabSkies";
+import {
+  NativeHeaderScrollView,
+  OverscrollPinnedBackdrop,
+} from "@/client/lib/navigation/nativeHeaderScroll";
 
 /**
  * Material Lab
@@ -29,6 +33,8 @@ import { SKIES, SKY_INK_ON_FILL, type Sky } from "@/client/showcase/materialLabS
 const COLUMN_MAX_WIDTH = 560;
 const CONTROL_SIZE = 44;
 const BAR_HEIGHT = 60;
+/** The floating bars keep their height, as a navigation bar does, so their text stops at iOS's largest standard size. */
+const FLOATING_TEXT_MAX_SCALE = 1.35;
 const DOT_SIZE = 8;
 const SWATCH_SIZE = 32;
 const SWATCH_RING = 2;
@@ -64,7 +70,7 @@ export default function MaterialLabScreen() {
   return (
     <GlassScene style={styles.scene}>
       <GlassBackdrop style={styles.fill}>
-        <ScrollView
+        <NativeHeaderScrollView
           style={styles.fill}
           contentContainerStyle={{
             paddingTop: topInset + CONTROL_SIZE + spacing.lg,
@@ -72,7 +78,9 @@ export default function MaterialLabScreen() {
           }}
           testID="material-lab-scroll"
         >
-          <AmbientGlow colors={sky.glow} style={styles.glow} />
+          <OverscrollPinnedBackdrop style={styles.glow}>
+            <AmbientGlow colors={sky.glow} style={StyleSheet.absoluteFill} />
+          </OverscrollPinnedBackdrop>
           <View style={styles.column}>
             <View style={styles.header}>
               <StyledText semantic="caption" style={styles.dim}>Friday, December 4</StyledText>
@@ -150,7 +158,7 @@ export default function MaterialLabScreen() {
               <EventCard key={event.id} event={event} sky={sky} material={material} blur={blur} timeColor={timeColor} />
             ))}
           </View>
-        </ScrollView>
+        </NativeHeaderScrollView>
       </GlassBackdrop>
 
       {Platform.OS === "ios" ? null : (
@@ -169,7 +177,7 @@ export default function MaterialLabScreen() {
         <View style={styles.floatingRow}>
           <GlassButton icon="arrow-left" label="Back" blur={blur} onPress={() => router.back()} />
           <Glass material={material} blur={blur} style={styles.capsule}>
-            <StyledText semantic="label" numberOfLines={1}>Material lab</StyledText>
+            <StyledText semantic="label" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE}>Material lab</StyledText>
           </Glass>
           <GlassButton icon="share" label="Share" blur={blur} />
         </View>
@@ -179,14 +187,14 @@ export default function MaterialLabScreen() {
         <View style={styles.floatingRow}>
           <Glass material={material} blur={blur} style={styles.buyBar}>
             <View style={styles.fill}>
-              <StyledText size="lg" fontWeight="bold">Free to $15</StyledText>
-              <StyledText semantic="caption" style={styles.dim}>{`Fri & Sat · ${sky.time}`}</StyledText>
+              <StyledText size="lg" fontWeight="bold" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE}>Free to $15</StyledText>
+              <StyledText semantic="caption" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE} style={styles.dim}>{`Fri & Sat · ${sky.time}`}</StyledText>
             </View>
             <Pressable
               accessibilityRole="button"
               style={[styles.action, { backgroundColor: sky.color }]}
             >
-              <StyledText semantic="label" style={{ color: SKY_INK_ON_FILL }}>Get tickets</StyledText>
+              <StyledText semantic="label" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE} style={{ color: SKY_INK_ON_FILL }}>Get tickets</StyledText>
             </Pressable>
           </Glass>
         </View>

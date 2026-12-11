@@ -11,6 +11,7 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { useThemeStore } from "@mrmeg/expo-ui/state";
 
 // Inspect all four sections together using the unwindowed web viewport.
@@ -138,6 +139,28 @@ it("keeps native media previews unmounted while the playground is the only visib
 
   expect(screen.getByText("Fill")).toBeTruthy();
   expect(Preview).not.toHaveBeenCalled();
+});
+
+it("pads the native list's content, not its frame, for the home indicator", async () => {
+  const { MediaLabViewport } = jest.requireActual<typeof import("../MediaLabViewport.native")>("../MediaLabViewport.native");
+  await render(
+    <SafeAreaInsetsContext.Provider value={{ top: 59, bottom: 34, left: 0, right: 0 }}>
+      <MediaLabViewport
+        controls={<Text>Ratio</Text>}
+        sections={[]}
+        contentStyle={{ paddingVertical: 16 }}
+        stageStyle={{}}
+      />
+    </SafeAreaInsetsContext.Provider>,
+  );
+
+  // The caller's own bottom padding plus the inset, so the last section ends
+  // clear of the indicator and every other one scrolls under it.
+  const content = StyleSheet.flatten(screen.getByTestId("media-lab-list").props.contentContainerStyle) as Record<string, number>;
+  expect(content.paddingBottom).toBe(16 + 34);
+  // An inset on the frame would stop the list 34 pt above the screen edge.
+  const frame = StyleSheet.flatten(screen.getByTestId("media-lab-screen").props.style) as Record<string, unknown>;
+  expect(frame.paddingBottom).toBeUndefined();
 });
 
 describe("AvailabilityTag", () => {

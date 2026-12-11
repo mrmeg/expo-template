@@ -13,11 +13,12 @@ import {
 } from "./Screen";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
+// Placeholder numbers; the screen labels them as samples.
 const METRICS: MetricCard[] = [
-  { label: "Revenue", value: "$12,450", icon: "dollar-sign" },
-  { label: "Users", value: "1,234", icon: "users" },
-  { label: "Orders", value: "89", icon: "shopping-cart" },
-  { label: "Conversion", value: "4.2%", icon: "percent" },
+  { label: "Revenue", value: "$12,450" },
+  { label: "Users", value: "1,234" },
+  { label: "Orders", value: "89" },
+  { label: "Conversion", value: "4.2%" },
 ];
 
 const ACTIVITY_FEED: ActivityItem[] = [
@@ -51,9 +52,9 @@ const ACTIVITY_FEED: ActivityItem[] = [
   },
   {
     id: "a5",
-    icon: "star",
-    title: "New 5-star review",
-    description: "\"Great product, fast shipping!\" - J. Chen",
+    icon: "package",
+    title: "Order #1039 shipped",
+    description: "Tracking number sent to the customer",
     timestamp: "4h ago",
   },
 ];
@@ -114,6 +115,7 @@ export default function ScreenDashboardDemo() {
     <DashboardScreen
       title="Dashboard"
       metrics={METRICS}
+      metricsNote="Sample figures. Connect your data source to show real ones."
       dateRange={dateRange}
       sections={sections}
       activityFeed={ACTIVITY_FEED}

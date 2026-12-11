@@ -6,11 +6,9 @@ instead-of: "Custom segmented controls"
 
 # ToggleGroup
 
-Use for segmented controls, formatting, and filter chips.
-
-- `variant="chip"` is a row of separate chips that wraps onto more lines, `spacing.sm` apart, each with the look's control radius (the `button` shape slot, so a pill under `setShape({ button: { borderRadius: 9999 } })`). Selected chips fill with `primary`.
-- `type="single"` gives radio semantics (`radiogroup` / `radio`); `type="multiple"` gives toggles (checkboxes on native). Pass `value` / `onValueChange` as for any group.
-- `ToggleGroupItem` takes `count`, a number drawn after the label in tabular figures and in the label's color. Give the label as `StyledText` (an item cannot take a bare string), so it takes the selected ink too.
+- Give an item's label as `StyledText`, never a bare string: a bare string is not inside a text component on native, and it would not take the selected text color.
+- `variant="chip"` is a wrapping row of separate chips with the look's control radius (the `button` shape slot), for filters.
+- `count` draws a number after the label in tabular figures, so a changing count does not shift the label.
 
 ```tsx
 <ToggleGroup type="multiple" variant="chip" value={filters} onValueChange={setFilters}>

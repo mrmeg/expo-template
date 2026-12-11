@@ -11,8 +11,8 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
 import * as RadioGroupPrimitive from "@rn-primitives/radio-group";
+import { targetSlopFor } from "../lib/webHitTarget";
 
-const DEFAULT_HIT_SLOP = 8;
 
 /**
  * Size variants for RadioGroup items
@@ -156,6 +156,7 @@ function RadioGroupItem({
     disabled: !!disabled,
     scaleTo: 0.92,
     haptic: false,
+    reducedMotionOpacity: true,
   });
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible();
@@ -215,7 +216,9 @@ function RadioGroupItem({
           ...(hitOverflow > 0 && { margin: -hitOverflow }),
           ...(Platform.OS === "web" && { cursor: disabled ? "not-allowed" : ("pointer" as any) }),
         }}
-        hitSlop={DEFAULT_HIT_SLOP}
+        // Native: slop from the drawn circle reaches `spacing.touchTarget` on
+        // both axes, so an item with no label is a full target on its own.
+        hitSlop={props.hitSlop ?? targetSlopFor(sizeConfig.outer)}
       >
         <View
           style={{
@@ -307,8 +310,11 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     gap: spacing.sm,
     minHeight: Platform.select({ web: spacing.formRowMinHeight, default: spacing.touchTarget }),
   },
+  // Not `flex: 1`: its zero basis gives the label no width on native when the
+  // row is sized by its content (centered, or in a row of other controls).
   labelContainer: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
   },
   label: {
     fontSize: 14,

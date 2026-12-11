@@ -153,9 +153,20 @@ export type FontFamilyMap = Record<FontVariant, Record<FontFamilyWeight, string>
  * falls back to the group's italic `regular`; a group with no `italic` map
  * renders italic as `fontStyle: "italic"` on the upright face (the OS or
  * browser synthesizes the slant).
+ *
+ * `postScript` maps weights to their OpenType PostScript names (nameID 6),
+ * used only by iOS native `TextInput` (SwiftUI `Font.custom` resolves by
+ * PostScript name rather than `expo-font` registration aliases; missing
+ * weights fall back to `postScript.regular`, and omitting `postScript` keeps
+ * the family name as given). Android, web, `StyledText` and every other
+ * component ignore it. Example:
+ * `setFonts({ families: { sansSerif: { regular: "Brand_400Regular", postScript: { regular: "Brand-Regular" } } } })`.
+ * Find a font's PostScript name in macOS Font Book (`⌘I` → PostScript name) or
+ * with `fc-scan --format '%{postscriptname}\n' MyFont.ttf`.
  */
 export type FontFamilyOverride = Partial<Record<FontFamilyWeight, string>> & {
   italic?: Partial<Record<FontFamilyWeight, string>>;
+  postScript?: Partial<Record<FontFamilyWeight, string>>;
 };
 
 /**
@@ -181,10 +192,16 @@ export type SerifPreset = "georgia" | "newsreader";
  */
 export type SansPreset = "allo" | "allo-friendly" | "allo-round" | "geist" | "inter";
 
-/** One sans preset's faces: a single multi-weight web stack, and a native family per weight. */
+/**
+ * One sans preset's faces: a single multi-weight web stack, a native
+ * `expo-font` family per weight, and (for presets bundled by the package) the
+ * OpenType PostScript name per weight used by iOS native `TextInput`.
+ */
 export type SansPresetFamilies = {
   web: string;
   native: Record<FontFamilyWeight, string>;
+  /** OpenType PostScript names (nameID 6) for bundled presets, used by iOS SwiftUI `Font.custom`. */
+  postScript?: Record<FontFamilyWeight, string>;
 };
 
 function nativeWeights(prefix: string): Record<FontFamilyWeight, string> {
@@ -197,6 +214,16 @@ function nativeWeights(prefix: string): Record<FontFamilyWeight, string> {
   };
 }
 
+function postScriptWeights(prefix: string): Record<FontFamilyWeight, string> {
+  return {
+    light: `${prefix}-Regular`,
+    regular: `${prefix}-Regular`,
+    medium: `${prefix}-Medium`,
+    semibold: `${prefix}-SemiBold`,
+    bold: `${prefix}-Bold`,
+  };
+}
+
 /**
  * The faces every sans preset resolves to. Web is one stack the preset's
  * stylesheet (or the host's self-hosted `@font-face`) serves, weight numeric.
@@ -204,11 +231,26 @@ function nativeWeights(prefix: string): Record<FontFamilyWeight, string> {
  * the three Allo presets, and `@expo-google-fonts/geist` / `inter`'s
  * per-weight exports for those two, which the app registers through
  * `useResources({ sans, sansFonts })` or `loadSansPreset(preset, fonts)`.
+ * The three bundled Allo presets also carry their verified PostScript names
+ * (set in `scripts/build-allo-fonts.py`) so iOS native `TextInput` renders in
+ * Allo out of the box.
  */
 export const sansPresetFamilies: Record<SansPreset, SansPresetFamilies> = {
-  allo: { web: `"Allo Sharp", ${WEB_FONT_STACK}`, native: nativeWeights("AlloSharp") },
-  "allo-friendly": { web: `"Allo Friendly", ${WEB_FONT_STACK}`, native: nativeWeights("AlloFriendly") },
-  "allo-round": { web: `"Allo Round", ${WEB_FONT_STACK}`, native: nativeWeights("AlloRound") },
+  allo: {
+    web: `"Allo Sharp", ${WEB_FONT_STACK}`,
+    native: nativeWeights("AlloSharp"),
+    postScript: postScriptWeights("AlloSharp"),
+  },
+  "allo-friendly": {
+    web: `"Allo Friendly", ${WEB_FONT_STACK}`,
+    native: nativeWeights("AlloFriendly"),
+    postScript: postScriptWeights("AlloFriendly"),
+  },
+  "allo-round": {
+    web: `"Allo Round", ${WEB_FONT_STACK}`,
+    native: nativeWeights("AlloRound"),
+    postScript: postScriptWeights("AlloRound"),
+  },
   geist: { web: `"Geist", ${WEB_FONT_STACK}`, native: nativeWeights("Geist") },
   inter: { web: `"Inter", ${WEB_FONT_STACK}`, native: nativeWeights("Inter") },
 };
@@ -250,7 +292,10 @@ export const newsreaderFamilies = {
  * keyed to an exact version and silently stops applying on the next bump.
  *
  * Partial by design: override `sansSerif` alone and `serif`/`mono` keep their
- * defaults.
+ * defaults. On iOS, native `TextInput` (`@expo/ui` SwiftUI `Font.custom`) only
+ * resolves PostScript names, not `expo-font` aliases — supply `postScript`
+ * inside a family override (see `FontFamilyOverride`) so iOS fields match the
+ * rest of the app; bundled Allo presets supply their own PostScript names.
  */
 export type FontOverrides = {
   families?: Partial<Record<FontVariant, FontFamilyOverride>>;
@@ -303,6 +348,18 @@ export type FontStyleOptions = {
   sansPreset?: SansPreset;
 };
 
+const FONT_WEIGHT_KEYS: readonly FontFamilyWeight[] = [
+  "light",
+  "regular",
+  "medium",
+  "semibold",
+  "bold",
+];
+
+function hasUprightWeights(group: FontFamilyOverride | undefined): boolean {
+  return group !== undefined && FONT_WEIGHT_KEYS.some((key) => group[key] !== undefined);
+}
+
 /**
  * Resolve the `fontFamily` (+ optional numeric `fontWeight`) for a variant and
  * weight, honouring any host-app `setFonts` overrides.
@@ -328,12 +385,13 @@ export function resolveFontStyle(
   const { italic = false, serifPreset = "georgia", sansPreset = defaultSansPreset } = options;
   const isWeb = Platform.OS === "web";
   const overrideGroup = overrides.families?.[variant];
+  const hasWeightOverride = hasUprightWeights(overrideGroup);
   // Precedence for the upright face: app override → preset → package default.
-  const preset = variant === "serif" && serifPreset === "newsreader" && !overrideGroup;
+  const preset = variant === "serif" && serifPreset === "newsreader" && !hasWeightOverride;
   // The default preset is `fontFamilies.sansSerif` itself, so only another
   // preset swaps the map.
   const sansFamilies =
-    variant === "sansSerif" && sansPreset !== defaultSansPreset && !overrideGroup
+    variant === "sansSerif" && sansPreset !== defaultSansPreset && !hasWeightOverride
       ? sansPresetFamilies[sansPreset]
       : undefined;
   const defaults: Record<FontFamilyWeight, string> = preset
@@ -346,7 +404,7 @@ export function resolveFontStyle(
         : sansFamilies.native
       : fontFamilies[variant];
 
-  const upright = overrideGroup
+  const upright = hasWeightOverride && overrideGroup
     ? overrideGroup[weight] ?? overrideGroup.regular ?? defaults[weight]
     : defaults[weight];
 
@@ -373,6 +431,46 @@ export function resolveFontStyle(
     ...(strategy === "numeric" && { fontWeight: WEB_FONT_WEIGHTS[weight] }),
     ...(synthesized && { fontStyle: "italic" as const }),
   };
+}
+
+/**
+ * Resolve the font name for iOS native `TextInput` (SwiftUI `Font.custom`),
+ * which looks up fonts by their OpenType PostScript name (nameID 6) rather
+ * than an `expo-font` registration alias.
+ *
+ * Precedence:
+ * 1. App override's `postScript` entry for `(variant, weight)`, falling back
+ *    to `postScript.regular`.
+ * 2. When the app overrode upright weights for `variant` without giving
+ *    `postScript`, the app's resolved upright family name (never a bundled
+ *    preset's PostScript name).
+ * 3. For a bundled preset (`"allo"`, `"allo-friendly"`, `"allo-round"`), its
+ *    bundled PostScript name (`sansPresetFamilies[preset].postScript[weight]`).
+ * 4. Otherwise, the existing `resolveFontStyle(...).fontFamily` (unchanged
+ *    for non-bundled presets like `"inter"` / `"geist"`, Georgia, and mono).
+ */
+export function resolvePostScriptFont(
+  overrides: FontOverrides,
+  variant: FontVariant,
+  weight: FontFamilyWeight,
+  options: Pick<FontStyleOptions, "serifPreset" | "sansPreset"> = {},
+): string {
+  const { serifPreset = "georgia", sansPreset = defaultSansPreset } = options;
+  const overrideGroup = overrides.families?.[variant];
+
+  const overridePostScript = overrideGroup?.postScript?.[weight] ?? overrideGroup?.postScript?.regular;
+  if (overridePostScript) return overridePostScript;
+
+  if (hasUprightWeights(overrideGroup)) {
+    return resolveFontStyle(overrides, variant, weight, { serifPreset, sansPreset }).fontFamily;
+  }
+
+  if (variant === "sansSerif") {
+    const presetPostScript = sansPresetFamilies[sansPreset].postScript?.[weight];
+    if (presetPostScript) return presetPostScript;
+  }
+
+  return resolveFontStyle(overrides, variant, weight, { serifPreset, sansPreset }).fontFamily;
 }
 
 // Navigation theme fonts configuration

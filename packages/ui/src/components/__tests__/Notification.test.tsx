@@ -1,11 +1,14 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import type { TestInstance } from "test-renderer";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { globalUIStore } from "../../state/globalUIStore";
 import { spacing } from "../../constants/spacing";
 import { Notification } from "../Notification";
 import { useNotificationOffset } from "../../hooks/useNotificationOffset";
+import { useThemeStore } from "../../state/themeStore";
+import { colors } from "../../constants/colors";
 
 jest.mock("../../hooks/useReduceMotion", () => ({
   useReducedMotion: () => true,
@@ -374,5 +377,62 @@ describe("Notification placement", () => {
       </SafeAreaInsetsContext.Provider>,
     );
     expect(containerStyle().top).toBe(20);
+  });
+
+  describe("long text and the edge", () => {
+    const LONG = "The photo could not be uploaded because the connection dropped halfway through. Try again on Wi-Fi.";
+    const toastStyle = () => {
+      const toast = screen.getByTestId("ui-notification").children[0] as TestInstance;
+      return StyleSheet.flatten(toast.props.style) as { borderColor?: string; borderWidth?: number };
+    };
+
+    afterEach(() => {
+      useThemeStore.setState({ userTheme: "system", systemTheme: "light", userContrast: "system", systemContrast: "standard" });
+    });
+
+    it("never cuts off the title or the message", async () => {
+      await act(() => {
+        globalUIStore.getState().show({ type: "error", title: LONG, messages: [LONG + " Again."] });
+      });
+      await render(<Notification />);
+
+      expect(screen.getByText(LONG).props.numberOfLines).toBeUndefined();
+      expect(screen.getByText(LONG + " Again.").props.numberOfLines).toBeUndefined();
+    });
+
+    it("keeps the close button's slop clear of the action button", async () => {
+      await act(() => {
+        globalUIStore.getState().show({ type: "info", title: "Saved", duration: 0, action: { label: "Undo", onPress: jest.fn() } });
+      });
+      await render(<Notification />);
+
+      // The row that holds both buttons: their nearest common ancestor.
+      const ancestors = (node: TestInstance | null) => {
+        const chain: TestInstance[] = [];
+        for (let at = node; at; at = at.parent) chain.push(at);
+        return chain;
+      };
+      const closeChain = new Set(ancestors(screen.getByLabelText("Dismiss")));
+      const row = ancestors(screen.getByText("Undo")).find((node) => closeChain.has(node));
+      const gap = StyleSheet.flatten(row?.props.style)?.gap as number;
+      // The close IconButton (sm, 28) reaches verticalSlopFor(28) on each side.
+      const slop = Math.ceil(Math.max(0, spacing.touchTarget - 28) / 2);
+      expect(gap).toBeGreaterThan(slop);
+    });
+
+    it("draws one edge: a transparent border in light, the border in dark", async () => {
+      await act(() => {
+        globalUIStore.getState().show({ type: "info", title: "Saved" });
+      });
+      useThemeStore.setState({ userTheme: "light", hasLoadedTheme: true });
+      const { rerender } = await render(<Notification />);
+      expect(toastStyle()).toMatchObject({ borderColor: "transparent", borderWidth: 1 });
+
+      await act(() => {
+        useThemeStore.setState({ userTheme: "dark" });
+      });
+      await rerender(<Notification />);
+      expect(toastStyle()).toMatchObject({ borderColor: colors.dark.colors.border, borderWidth: 1 });
+    });
   });
 });

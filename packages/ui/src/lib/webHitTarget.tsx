@@ -1,6 +1,11 @@
 /**
- * Web pointer targets. react-native-web ignores `hitSlop`, so a control whose
- * drawn box is shorter than `spacing.touchTarget` (44) grows its target on web
+ * Touch and pointer targets. `spacing.touchTarget` is 44 on iOS and web and
+ * 48 on Android. Native controls drawn smaller reach it with `hitSlop`
+ * computed from the drawn size (`verticalSlopFor`, `targetSlopFor`), never
+ * with negative margins (they break under Fabric).
+ *
+ * react-native-web ignores `hitSlop`, so a control whose
+ * drawn box is shorter than `spacing.touchTarget` grows its target on web
  * with a transparent, absolutely positioned child inside the drawn box. The
  * Pressable root keeps its rect (popover and tooltip anchors do not move),
  * layout does not change, and a click on the child bubbles to the root.
@@ -8,6 +13,19 @@
  * The default extends vertically only: two controls in an 8pt-gap row must
  * never share a hit region. A caller `hitSlop` is used as given, like native.
  * Used by `Button`, `Toggle` and `ToggleGroup` items.
+ *
+ * Exported from `@mrmeg/expo-ui/lib` for an app's own small Pressable (a
+ * custom header or shell button):
+ *
+ * ```tsx
+ * const slop = targetSlopFor(28);
+ * <Pressable hitSlop={slop} onPress={openMenu} accessibilityRole="button" accessibilityLabel="Menu">
+ *   <Icon name="menu" size={20} decorative />
+ *   <WebHitTarget insets={slop} />
+ * </Pressable>
+ * ```
+ *
+ * Reach for `IconButton` first: it already does this.
  */
 import React from "react";
 import { Platform, View, type PressableProps } from "react-native";
@@ -18,6 +36,17 @@ export type HitInsets = { top: number; bottom: number; left: number; right: numb
 /** Slop per side that brings `height` up to `spacing.touchTarget`; 0 when it already is. */
 export const verticalSlopFor = (height: number) =>
   Math.ceil(Math.max(0, spacing.touchTarget - height) / 2);
+
+/**
+ * Four-sided slop that brings a small standalone control (a checkbox box, a
+ * radio circle) up to `spacing.touchTarget` on both axes. For controls that
+ * sit flush in a row, use `verticalSlopFor` so neighbours never share a target.
+ */
+export const targetSlopFor = (width: number, height: number = width): HitInsets => {
+  const x = verticalSlopFor(width);
+  const y = verticalSlopFor(height);
+  return { top: y, bottom: y, left: x, right: x };
+};
 
 /**
  * Web insets for the hit extender: the default vertical slop for `height`, or
@@ -49,6 +78,7 @@ interface WebHitTargetProps {
  */
 export function WebHitTarget({ insets, border = 0, testID = "hit-target" }: WebHitTargetProps) {
   if (Platform.OS !== "web" || !insets) return null;
+  if (!(insets.top || insets.bottom || insets.left || insets.right)) return null;
   return (
     <View
       testID={testID}

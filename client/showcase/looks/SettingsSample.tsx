@@ -28,7 +28,7 @@ export function SettingsSample({ framed, onNavigate }: { framed: boolean; onNavi
   return (
     <SampleFrame screen="settings" framed={framed}>
       <View style={framed ? styles.fill : undefined}>
-        <ScreenHeader eyebrow="Account" title="Settings" />
+        <ScreenHeader title="Settings" />
 
         <View style={styles.body}>
           <View style={[styles.gutter, styles.account]}>

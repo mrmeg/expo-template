@@ -12,6 +12,8 @@ export * from "./useShape";
 export * from "./useTreatment";
 export * from "./useStaggeredEntrance";
 export * from "./useTheme";
+export * from "./useOverlayEdge";
+export * from "./useLitSurface";
 export { useHydrated } from "./useHydrated";
 export { useNotificationOffset } from "./useNotificationOffset";
 export { useWindowInsets } from "./useWindowInsets";

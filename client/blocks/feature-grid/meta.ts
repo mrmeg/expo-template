@@ -3,9 +3,9 @@ import type { BlockEntry } from "../types";
 export const meta: BlockEntry = {
   id: "feature-grid",
   label: "Feature grid",
-  description: "Icon + title + copy, 1–3 columns by width",
+  description: "Title and copy pairs, one or two columns",
   category: "marketing",
-  recipe: ["Icon", "StyledText"],
+  recipe: ["StyledText"],
   icon: "layout-grid",
   order: 20,
 };

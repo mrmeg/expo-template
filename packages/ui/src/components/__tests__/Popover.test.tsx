@@ -86,7 +86,9 @@ describe("PopoverContent surface", () => {
 
     expect(flat(screen.getByTestId("content").props.style)).toMatchObject({
       backgroundColor: "#FFFFFF",
-      borderColor: "#E2E8F0",
+      // Light: the shadow is the edge; the border stays 1 wide, transparent
+      // (useOverlayEdge). Dark keeps the `border` color.
+      borderColor: "transparent",
       borderWidth: 1,
       borderRadius: spacing.radiusMd,
       padding: 16,

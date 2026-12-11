@@ -6,6 +6,4 @@ instead-of: "Repeated app-local keyboard wrappers"
 
 # KeyboardAvoidingView
 
-Use when: Native keyboard-aware roots, composer footers, form-heavy subtrees.
-
-`UIProvider` already mounts one root; use directly only for custom subtrees.
+`UIProvider` already mounts one at the root, and `Dialog` and `BottomSheet` own their own avoidance. Add one only for a subtree none of those reach; a second one inside them pads twice.

@@ -15,6 +15,7 @@ import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { Separator } from "@mrmeg/expo-ui/components/Separator";
 import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
+import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -30,8 +31,7 @@ export interface PricingFeature {
 /**
  * The action a plan's CTA represents. Billing-aware callers derive this
  * from the user's live subscription state; purely decorative callers can
- * omit it and fall back to the highlight-based default ("Get started" /
- * "Select").
+ * omit it and fall back to the default, "Choose <plan name>".
  */
 export type PricingPlanActionState =
   | "upgrade"
@@ -100,6 +100,7 @@ export function PricingScreen({
     <Screen
       edges={edges}
       scroll
+      scrollComponent={NativeHeaderScrollView}
       padded={false}
       style={styleOverride}
       contentContainerStyle={styles.scrollContent}
@@ -173,7 +174,7 @@ export function PricingScreen({
                         size={16}
                         color={
                           feature.included
-                            ? theme.colors.accent
+                            ? theme.colors.link
                             : theme.colors.mutedForeground
                         }
                       />
@@ -202,11 +203,7 @@ export function PricingScreen({
                   onPress={plan.onSelect}
                   text={
                     plan.actionLabel ??
-                    (plan.isCurrent
-                      ? "Current plan"
-                      : plan.highlighted
-                        ? "Get started"
-                        : "Select")
+                    (plan.isCurrent ? "Current plan" : `Choose ${plan.name}`)
                   }
                 />
                 {plan.disabledReason && !plan.isCurrent && (
@@ -271,8 +268,9 @@ const createStyles = (theme: Theme) =>
     planName: {
       color: theme.colors.foreground,
     },
+    // `link`, the accent's text-safe step: the light accent is 2.49:1 on white.
     planNameHighlighted: {
-      color: theme.colors.accent,
+      color: theme.colors.link,
     },
     priceRow: {
       flexDirection: "row",

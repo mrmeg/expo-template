@@ -11,6 +11,8 @@ import type { TestInstance } from "test-renderer";
 import { registerIcons } from "../Icon";
 import { BUILTIN_ICONS } from "../iconBuiltins.generated";
 import { MediaTile, type MediaTileProps } from "../MediaTile";
+import { spacing } from "../../constants/spacing";
+import { palette } from "../../constants/colors";
 
 const mockImageRender = jest.fn();
 jest.mock("expo-image", () => {
@@ -189,6 +191,50 @@ describe("MediaTile", () => {
 
       expect(ring()).not.toBeNull();
       expect(screen.getByRole("checkbox").props.accessibilityState.checked).toBe(true);
+    });
+
+    it("gives each chip a touchTarget-tall corner target inside the tile, apart from the other", async () => {
+      const onToggleSelect = jest.fn();
+      const onDelete = jest.fn();
+      await renderTile({ onToggleSelect, onDelete });
+
+      const select = screen.getByTestId("media-tile-select-target", { includeHiddenElements: true });
+      const remove = screen.getByTestId("media-tile-delete-target");
+      const selectStyle = StyleSheet.flatten(select.props.style);
+      const removeStyle = StyleSheet.flatten(remove.props.style);
+      expect(selectStyle).toMatchObject({ position: "absolute", top: 0, left: 0, height: spacing.touchTarget, width: spacing.touchTarget });
+      expect(removeStyle).toMatchObject({ position: "absolute", top: 0, right: 0, height: spacing.touchTarget, width: spacing.touchTarget });
+      // No slop reaching past the clipped tile, or into the other chip.
+      expect(remove.props.hitSlop).toBeUndefined();
+      expect(select.props.hitSlop).toBeUndefined();
+
+      // The select target is an extension of the Checkbox: a press toggles, and
+      // it is hidden from assistive tech (the Checkbox is the one control).
+      await fireEvent.press(select);
+      expect(onToggleSelect).toHaveBeenCalledWith("photos/a.jpg");
+      expect(select.props.accessible).toBe(false);
+      expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    });
+
+    it("splits a small tile between the two targets so they never overlap", async () => {
+      await renderTile({ size: 72, onToggleSelect: jest.fn(), onDelete: jest.fn() });
+
+      const width = (id: string) =>
+        StyleSheet.flatten(screen.getByTestId(id, { includeHiddenElements: true }).props.style).width as number;
+      expect(width("media-tile-select-target") + width("media-tile-delete-target")).toBeLessThanOrEqual(72);
+    });
+
+    it("draws the delete glyph white on its scrim, not red", async () => {
+      await renderTile({ onDelete: jest.fn() });
+
+      const glyphs = screen
+        .getByLabelText("Delete Beach")
+        .queryAll((node) => node.props.stroke !== undefined, { includeHiddenElements: true } as never);
+      expect(glyphs.length).toBeGreaterThan(0);
+      // react-native-svg processes the color: opaque white is 0xFFFFFFFF.
+      const isWhite = (stroke: unknown) =>
+        stroke === palette.white || (stroke as { payload?: number } | null)?.payload === 0xffffffff;
+      for (const glyph of glyphs) expect(isWhite(glyph.props.stroke)).toBe(true);
     });
 
     it("keeps the picture's size when selected", async () => {

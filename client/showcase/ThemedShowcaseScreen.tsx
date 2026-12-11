@@ -17,6 +17,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme, ThemeColors } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 import { Section, SubSection, ThemeToggle } from "@/client/showcase";
 
 /**
@@ -237,6 +238,7 @@ export default function ThemedShowcaseScreen() {
         edges={[]}
         padded={false}
         scroll
+        scrollComponent={KeyboardAwareScrollView}
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.content}>
@@ -332,7 +334,7 @@ export default function ThemedShowcaseScreen() {
           </Section>
 
           <Section title="Form controls">
-            <SubSection label="Text Input (border + focus ring follow the palette)">
+            <SubSection label="Text input (border and focus ring follow the palette)">
               <TextInput
                 label="Display name"
                 placeholder="Type to focus and see the ring color"

@@ -3,7 +3,7 @@
 <!-- GENERATED FILE - do not edit. Rebuild with `bun run docs:ui`. -->
 
 One file per component family. Open only the files for the components you use;
-the cross-cutting rules (imports, app setup, theme, screen layout) are in
+the cross-cutting rules (app setup, theme, screen layout) are in
 [`LLM_USAGE.md`](../../LLM_USAGE.md).
 
 - [Accordion](Accordion.md): Multi-section disclosure. Instead of: Custom FAQ/settings expanders.
@@ -25,12 +25,12 @@ the cross-cutting rules (imports, app setup, theme, screen layout) are in
 - [EmptyState](EmptyState.md): No-data or recoverable error regions. Instead of: One-off empty placeholders.
 - [ErrorBoundary](ErrorBoundary.md): React render error fallback. Instead of: Unhandled screen crashes.
 - [Glass](Glass.md): Chrome floating over content: back button, chip, buy bar. Instead of: Panels around content.
-- [Hydrated](Hydrated.md): Holding a Radix-backed subtree on a server-rendered web route until hydration, to avoid a `useId` mismatch. Instead of: Branching on `typeof window`.
+- [Hydrated](Hydrated.md): Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route. Instead of: Branching on `typeof window`.
 - [Icon](Icon.md): Registered Lucide glyphs or custom art with theme tokens. Instead of: Raw vector icons with hardcoded colors.
-- [IconButton](IconButton.md): Icon-only command; `accessibilityLabel` required; ≥44 pt hit area; adjacent `sm` IconButtons need a ≥16 pt gap (hit slop extends 8 pt). Instead of: `Button` with only an `Icon` child, or a raw `Pressable` + `Icon`.
+- [IconButton](IconButton.md): Icon-only command. Instead of: `Button` with only an `Icon` child, or a raw `Pressable` + `Icon`.
 - [Image](Image.md): Any picture.
 - [InputOTP](InputOTP.md): Verification code entry. Instead of: Several manually managed text inputs.
-- [Item](Item.md), `ItemGroup`: List / settings rows with density tokens; a pressable row takes `accessibilityLabel` / `Hint` / `accessibilityActions`, `testID`, `ref`; `ItemGroup`: A titled group of full-width `Item` rows with inset hairlines and an optional footer. Instead of: Hand-rolled row `View`s; `ItemGroup`: Bordered or shadowed boxes around rows, a `Card` per row, hand-drawn dividers.
+- [Item](Item.md), `ItemGroup`: List and settings rows; `ItemGroup` groups them under a title. Instead of: Hand-rolled row `View`s; `ItemGroup`: Bordered or shadowed boxes around rows, a `Card` per row, hand-drawn dividers.
 - [KeyboardAvoidingView](KeyboardAvoidingView.md): Native keyboard-aware layout root. Instead of: Repeated app-local keyboard wrappers.
 - [Label](Label.md): Accessible form labels. Instead of: Plain styled text labels.
 - [MaxWidthContainer](MaxWidthContainer.md): Centered responsive width. Instead of: Per-screen max-width wrappers.
@@ -42,8 +42,8 @@ the cross-cutting rules (imports, app setup, theme, screen layout) are in
 - [Progress](Progress.md): Determinate or indeterminate progress. Instead of: Layout-shifting spinners.
 - [RadioGroup](RadioGroup.md): Mutually exclusive choices. Instead of: Custom radio rows.
 - [Screen](Screen.md): Page container with required safe-area `edges`, one horizontal inset, optional scroll. Instead of: Hand-rolled `useSafeAreaInsets` padding, `SafeAreaView` per screen.
-- [SectionHeader](SectionHeader.md): Eyebrow / title / description section intro. Instead of: Stacked ad hoc heading text.
-- [SegmentedControl](SegmentedControl.md): Native segmented picker (`@expo/ui`); `size="lg"` = 44 pt drawn control; a value not in `values` selects none. Instead of: Custom segmented views.
+- [SectionHeader](SectionHeader.md): Title and description that introduce a section. Instead of: Stacked ad hoc heading text.
+- [SegmentedControl](SegmentedControl.md): Native segmented picker (`@expo/ui`). Instead of: Custom segmented views.
 - [Select](Select.md): Option menus. Instead of: Custom dropdowns.
 - [Separator](Separator.md): Horizontal or vertical dividers. Instead of: Border-only spacer views.
 - [Skeleton](Skeleton.md), `SkeletonText`, `SkeletonAvatar`, `SkeletonCard`: Loading placeholders. Instead of: Blank space or generic spinners.
@@ -54,8 +54,8 @@ the cross-cutting rules (imports, app setup, theme, screen layout) are in
 - [Switch](Switch.md): Binary settings. Instead of: Custom toggle switches.
 - [Tabs](Tabs.md): In-page tabbed views. Instead of: Custom segmented/tab controls.
 - [TextInput](TextInput.md): Text entry with label, helper/error text, clear, password reveal. Instead of: Raw `TextInput` plus repeated label/error code.
-- [ThemeSelector](ThemeSelector.md): System / Light / Dark switch wired to the theme store; icon-only fits an `ItemActions` slot, `showLabels` stretches. Instead of: Three radio rows or a hand-rolled theme picker.
-- [Toggle](Toggle.md), `ToggleIcon`: Pressed/unpressed control; an `iconOnly` toggle needs `accessibilityLabel` (dev warns once). Instead of: Button with local selected styling.
+- [ThemeSelector](ThemeSelector.md): System, light or dark switch wired to the theme store. Instead of: Three radio rows or a hand-rolled theme picker.
+- [Toggle](Toggle.md), `ToggleIcon`: Pressed/unpressed control. Instead of: Button with local selected styling.
 - [ToggleGroup](ToggleGroup.md): Single or multi toggle groups. Instead of: Custom segmented controls.
 - [Tooltip](Tooltip.md): Short hover/focus help. Instead of: Persistent helper text or custom hover cards.
 - [Video](Video.md): Inline video.

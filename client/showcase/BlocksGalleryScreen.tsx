@@ -1,21 +1,17 @@
 /**
- * Blocks gallery — scale 02 of the three-scale showcase.
+ * Blocks gallery: every block, live at its shipped defaults, in one column.
  *
- * Structure follows mockups/03-blocks.html: one full-width card per block, each
- * with a header (label + category), a stage holding the block rendered live at
- * its shipped defaults, and a recipe strip naming the components it composes.
- * The recipe chips are links into the component detail route, which is what
- * makes a block teach its own composition rather than just demo it.
- *
- * The stage has no dot-grid backdrop like the mockup's: every block paints its
- * own `background` (they're screen sections, not floating widgets), so a
- * patterned stage would be entirely hidden. The bordered, clipped container is
- * what remains visible and it reads the same.
+ * A block is a section of a screen, so the gallery shows each one the way it
+ * will sit in a screen: a heading, then the block itself on a stage, then the
+ * components it is built from. The stage is the only box. The heading opens
+ * the block's own page (code, folder, the components with what each is for);
+ * the component names link to their pages, which is what makes a block teach
+ * its own composition rather than just demo it.
  *
  * Each stage is a whole page section rendered live, so — exactly as in the
  * components gallery — client-side navigations mount them in per-frame batches
  * (`useProgressivePreviewCount`) behind a `Skeleton`. A direct load mounts all
- * six in one pass, so nothing streams into a tree that has to match the
+ * of them in one pass, so nothing streams into a tree that has to match the
  * prerendered HTML shell.
  */
 
@@ -23,13 +19,15 @@ import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Link } from "expo-router";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
+import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { Skeleton } from "@mrmeg/expo-ui/components/Skeleton";
-import { EyebrowText, MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
 import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
@@ -40,17 +38,20 @@ import {
   ALL_CATEGORIES,
   BLOCK_CATEGORIES,
   BLOCK_CATEGORY_LABELS,
+  blockDetailRoute,
   componentDetailRoute,
   countByCategory,
   filterBlocks,
   type CategoryFilter,
 } from "@/client/showcase/filters";
+import { DETAIL_COLUMN_MAX_WIDTH } from "@/client/showcase/layout";
 import {
   BLOCKS,
   COMPONENTS,
   type BlockCategory,
   type BlockEntry,
 } from "@/client/showcase/registry";
+import { Stage } from "@/client/showcase/Stage";
 import {
   BLOCK_STAGE_SCHEDULE,
   useProgressivePreviewCount,
@@ -86,60 +87,56 @@ export default function BlocksGalleryScreen() {
         edges={[]}
         padded={false}
         scroll
+        scrollComponent={KeyboardAwareScrollView}
         testID="blocks-gallery"
         contentContainerStyle={styles.scrollContent}
-        scrollProps={{ showsVerticalScrollIndicator: false }}
+        scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
       >
-        <View>
+        <View style={styles.column}>
           <SansSerifText size="base" style={styles.intro}>
-            Composed sections you drop into any screen. Each block lives in{" "}
-            <MonoText size="sm" style={styles.mono}>client/blocks/&lt;id&gt;/</MonoText>,
-            registers via{" "}
-            <MonoText size="sm" style={styles.mono}>bun run gen:blocks</MonoText>, and
-            lists its component recipe below the preview.
+            Sections you drop into a screen, each built from the kit&apos;s components. Open one for its code.
           </SansSerifText>
-        </View>
 
-        <View style={styles.chipRow}>
-          <GalleryChips
-            chips={chips}
-            selected={category}
-            onSelect={setCategory}
-            label="Filter blocks by category"
-            testID="blocks-chips"
-          />
-        </View>
+          <View style={styles.chipRow}>
+            <GalleryChips
+              chips={chips}
+              selected={category}
+              onSelect={setCategory}
+              label="Filter blocks by category"
+              testID="blocks-chips"
+            />
+          </View>
 
-        {blocks.length === 0 ? (
-          <EmptyState
-            icon="layers"
-            title="No blocks here yet"
-            description={`Nothing is filed under ${BLOCK_CATEGORY_LABELS[category as BlockCategory]}.`}
-          />
-        ) : (
-          blocks.map((entry, index) => (
-            <View key={entry.id}>
-              <BlockCard entry={entry} styles={styles} live={index < liveStages} />
-            </View>
-          ))
-        )}
+          {blocks.length === 0 ? (
+            <EmptyState
+              icon="layers"
+              title="No blocks here yet"
+              description={`Nothing is filed under ${BLOCK_CATEGORY_LABELS[category as BlockCategory]}.`}
+            />
+          ) : (
+            blocks.map((entry, index) => (
+              <BlockSection key={entry.id} entry={entry} styles={styles} live={index < liveStages} />
+            ))
+          )}
+        </View>
       </Screen>
     </>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Card
+// One block
 // ---------------------------------------------------------------------------
 
 type BlocksStyles = ReturnType<typeof createStyles>;
 
 /**
- * One block card. Header and recipe strip always render — a card whose stage
- * hasn't been scheduled yet still names its block and links its recipe, so the
- * gallery is navigable before the last stage mounts.
+ * One block: heading, stage, recipe. The heading and the recipe always render
+ * — a block whose stage hasn't been scheduled yet still names itself and links
+ * its page and its components, so the gallery is navigable before the last
+ * stage mounts.
  */
-function BlockCard({
+function BlockSection({
   entry,
   styles,
   live,
@@ -156,14 +153,25 @@ function BlockCard({
 
   return (
     <View style={styles.block} testID={`block-card-${entry.id}`}>
-      <View style={styles.blockHead}>
-        <SansSerifBoldText size="base" style={styles.blockLabel}>{entry.label}</SansSerifBoldText>
-        <EyebrowText style={styles.blockCategory}>
-          {BLOCK_CATEGORY_LABELS[entry.category]}
-        </EyebrowText>
-      </View>
+      <Link href={blockDetailRoute(entry.id) as never} asChild>
+        <Pressable
+          onPressIn={blurActiveElementOnWeb}
+          accessibilityRole="link"
+          accessibilityLabel={`${entry.label}. ${entry.description}`}
+          testID={`block-open-${entry.id}`}
+          style={linkPressableStyle(styles.blockHead)}
+        >
+          <View style={styles.blockHeadText}>
+            <SansSerifBoldText size="lg" style={styles.blockLabel}>{entry.label}</SansSerifBoldText>
+            <SansSerifText size="sm" style={styles.blockDescription}>
+              {BLOCK_CATEGORY_LABELS[entry.category]} · {entry.description}
+            </SansSerifText>
+          </View>
+          <Icon name="chevron-right" size={spacing.iconSm} color="mutedForeground" decorative />
+        </Pressable>
+      </Link>
 
-      <View style={styles.stage}>
+      <Stage layout="bleed" minHeight={0}>
         {live ? (
           stage ?? (
             <SansSerifText style={styles.stageMissing}>
@@ -176,12 +184,12 @@ function BlockCard({
             <Skeleton width="100%" height={140} />
           </View>
         )}
-      </View>
+      </Stage>
 
       <View style={styles.recipe}>
-        <EyebrowText style={styles.recipeLabel}>Recipe</EyebrowText>
+        <SansSerifText size="sm" style={styles.recipeLabel}>Built from</SansSerifText>
         {entry.recipe.map((componentId) => (
-          <RecipeChip key={componentId} componentId={componentId} styles={styles} />
+          <RecipeLink key={componentId} componentId={componentId} styles={styles} />
         ))}
       </View>
     </View>
@@ -189,24 +197,26 @@ function BlockCard({
 }
 
 /**
- * One component in a block's recipe. Links to the component detail when the id
+ * One component in a block's recipe. Links to the component's page when the id
  * is in `COMPONENTS`; renders as plain text otherwise, so a recipe naming
  * something outside the showcase registry still shows up instead of linking
  * into a dead route.
  */
-function RecipeChip({
+export function RecipeLink({
   componentId,
   styles,
 }: {
   componentId: string;
-  styles: BlocksStyles;
+  styles: Pick<BlocksStyles, "recipeTarget" | "recipeChip" | "recipeChipText" | "recipeChipLink">;
 }) {
   const known = COMPONENTS.some((component) => component.id === componentId);
 
   if (!known) {
     return (
-      <View style={styles.recipeChip}>
-        <SansSerifText size="sm" style={styles.recipeChipText}>{componentId}</SansSerifText>
+      <View style={styles.recipeTarget}>
+        <View style={styles.recipeChip}>
+          <SansSerifText size="sm" style={styles.recipeChipText}>{componentId}</SansSerifText>
+        </View>
       </View>
     );
   }
@@ -218,9 +228,11 @@ function RecipeChip({
         accessibilityRole="link"
         accessibilityLabel={`${componentId} component`}
         testID={`recipe-chip-${componentId}`}
-        style={linkPressableStyle(styles.recipeChip)}
+        style={linkPressableStyle(styles.recipeTarget)}
       >
-        <SansSerifText size="sm" style={styles.recipeChipLink}>{componentId}</SansSerifText>
+        <View style={styles.recipeChip}>
+          <SansSerifText size="sm" style={styles.recipeChipLink}>{componentId}</SansSerifText>
+        </View>
       </Pressable>
     </Link>
   );
@@ -237,46 +249,39 @@ const createStyles = (theme: Theme) =>
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },
+    column: {
+      width: "100%",
+      maxWidth: DETAIL_COLUMN_MAX_WIDTH,
+    },
 
     intro: {
       color: theme.colors.mutedForeground,
     },
-    mono: {
-      color: theme.colors.textDim,
-    },
     chipRow: {
-      marginTop: spacing.md,
-      marginBottom: spacing.sm,
+      marginTop: spacing.sm,
     },
 
-    // Mockup 03 `.block`
     block: {
-      marginTop: spacing.md,
-      borderRadius: spacing.radiusXl,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.card,
-      overflow: "hidden",
+      marginTop: spacing.lg,
     },
+    // The heading is the link to the block's page: the whole row, 44 pt tall.
     blockHead: {
       flexDirection: "row",
       alignItems: "center",
-      gap: spacing.sm + 4,
-      paddingVertical: spacing.sm + 4,
-      paddingHorizontal: spacing.md,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
+      gap: spacing.sm,
+      minHeight: spacing.touchTarget,
+      paddingBottom: spacing.sm,
+    },
+    blockHeadText: {
+      flex: 1,
+      minWidth: 0,
+      gap: spacing.xxs,
     },
     blockLabel: {
       color: theme.colors.foreground,
     },
-    blockCategory: {
+    blockDescription: {
       color: theme.colors.mutedForeground,
-    },
-    // `.stage` — the block paints its own background, so this only bounds it.
-    stage: {
-      justifyContent: "center",
-      backgroundColor: theme.colors.surfaceSunken,
     },
     stageMissing: {
       padding: spacing.lg,
@@ -288,22 +293,23 @@ const createStyles = (theme: Theme) =>
     stageSkeleton: {
       padding: spacing.lg,
     },
-    // `.recipe`
+
     recipe: {
       flexDirection: "row",
       alignItems: "center",
       flexWrap: "wrap",
-      gap: spacing.xs + 2,
-      paddingVertical: spacing.sm + 2,
-      paddingHorizontal: spacing.md,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.border,
+      columnGap: spacing.sm,
     },
     recipeLabel: {
       color: theme.colors.mutedForeground,
     },
+    // The touch target: 44 pt tall, the drawn chip centred in it.
+    recipeTarget: {
+      minHeight: spacing.touchTarget,
+      justifyContent: "center",
+    },
     recipeChip: {
-      paddingVertical: spacing.xxs,
+      paddingVertical: spacing.xs,
       paddingHorizontal: spacing.sm,
       borderRadius: spacing.radiusSm,
       backgroundColor: theme.colors.muted,

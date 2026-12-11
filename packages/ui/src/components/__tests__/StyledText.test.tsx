@@ -194,4 +194,32 @@ describe("StyledText typography", () => {
       expect(style.textTransform).toBeUndefined();
     });
   });
+
+  describe("growth with the system text size", () => {
+    it("lets body and small text follow the system size all the way", async () => {
+      await render(<StyledText>Body copy</StyledText>);
+      expect(screen.getByText("Body copy").props.maxFontSizeMultiplier).toBeUndefined();
+      await render(<StyledText size="lg">Row title</StyledText>);
+      expect(screen.getByText("Row title").props.maxFontSizeMultiplier).toBeUndefined();
+    });
+
+    it("stops display sizes at 58 pt, so a heading keeps whole words on a line", async () => {
+      await render(<DisplayText>Frequently asked</DisplayText>);
+      expect(screen.getByText("Frequently asked").props.maxFontSizeMultiplier).toBeCloseTo(58 / 34);
+      await render(<StyledText size="xl">Section</StyledText>);
+      expect(screen.getByText("Section").props.maxFontSizeMultiplier).toBeCloseTo(58 / 22);
+    });
+
+    it("reads the size actually drawn when `style` sets one", async () => {
+      await render(<StyledText style={{ fontSize: 72 }}>Countdown</StyledText>);
+      expect(screen.getByText("Countdown").props.maxFontSizeMultiplier).toBe(1);
+      await render(<StyledText size="display" style={{ fontSize: 16 }}>Small after all</StyledText>);
+      expect(screen.getByText("Small after all").props.maxFontSizeMultiplier).toBeUndefined();
+    });
+
+    it("leaves a caller's own limit alone", async () => {
+      await render(<DisplayText maxFontSizeMultiplier={0}>No limit</DisplayText>);
+      expect(screen.getByText("No limit").props.maxFontSizeMultiplier).toBe(0);
+    });
+  });
 });

@@ -15,6 +15,7 @@ import { Platform, StyleSheet } from "react-native";
 import { cleanup, render, screen } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import { Button } from "../Button";
+import { Checkbox } from "../Checkbox";
 import { InputOTP } from "../InputOTP";
 import { Slider } from "../Slider";
 import { Switch } from "../Switch";
@@ -148,7 +149,7 @@ describe("Android state surfaces stay collapsable={false}", () => {
     it("keeps the cells pinned while enabled", async () => {
       await render(<InputOTP value="" onChangeText={() => {}} />);
 
-      const cells = hostViews().filter((node) => styleOf(node).borderWidth !== undefined && styleOf(node).width !== undefined);
+      const cells = hostViews().filter((node) => styleOf(node).borderWidth !== undefined && styleOf(node).minWidth !== undefined);
       expect(cells).toHaveLength(6);
       for (const cell of cells) expect(cell.props.collapsable).toBe(false);
     });
@@ -165,6 +166,30 @@ describe("Android state surfaces stay collapsable={false}", () => {
       await render(<Switch checked={false} onCheckedChange={() => {}} labelOn="On" labelOff="Off" />);
       const unchecked = expectOpacityViewsPinned(3).filter((node) => styleOf(node).position === "absolute");
       expect(unchecked.map((node) => styleOf(node).opacity).sort()).toEqual([0, 1]);
+    });
+  });
+
+  describe("Checkbox", () => {
+    it("pins the rounded box View while disabled", async () => {
+      await render(<Checkbox checked={false} onCheckedChange={() => {}} disabled />);
+
+      const surfaces = expectOpacityViewsPinned();
+      expect(surfaces.some((node) => styleOf(node).opacity === 0.5 && styleOf(node).borderWidth === 1)).toBe(true);
+    });
+
+    it("keeps the rounded box View pinned while enabled", async () => {
+      await render(<Checkbox checked={false} onCheckedChange={() => {}} />);
+
+      const box = findView((style) => style.borderWidth === 1 && style.opacity === 1);
+      expect(box.props.collapsable).toBe(false);
+    });
+
+    it("adds nothing on iOS", async () => {
+      Platform.OS = "ios";
+      await render(<Checkbox checked={false} onCheckedChange={() => {}} disabled />);
+
+      const box = findView((style) => style.borderWidth === 1 && style.opacity === 0.5);
+      expect(box.props.collapsable).toBeUndefined();
     });
   });
 });

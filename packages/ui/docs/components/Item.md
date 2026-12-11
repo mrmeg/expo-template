@@ -1,26 +1,23 @@
 ---
 components: [Item, ItemGroup, ItemMedia, ItemContent, ItemTitle, ItemDescription, ItemActions]
 also: [ItemGroup]
-use-for: "List / settings rows with density tokens; a pressable row takes `accessibilityLabel` / `Hint` / `accessibilityActions`, `testID`, `ref`; `ItemGroup`: A titled group of full-width `Item` rows with inset hairlines and an optional footer"
+use-for: "List and settings rows; `ItemGroup` groups them under a title"
 instead-of: "Hand-rolled row `View`s; `ItemGroup`: Bordered or shadowed boxes around rows, a `Card` per row, hand-drawn dividers"
 ---
 
 # Item
 
-Applies the row density tokens and a 44px native hit area (40px on web). A pressable row (`onPress`) is one button and takes `accessibilityLabel`, `accessibilityHint`, `accessibilityActions`, `onAccessibilityAction`, `testID` and `ref`; hint and actions are native-only. A static row takes `testID` and `ref` and ignores the accessibility props.
-
-`ItemMedia` is the fixed-size leading slot (`size`, default 40): a bare icon, or `children` (an avatar, a thumbnail). `tile` adds the muted rounded square behind it, for a thumbnail placeholder or a status ground. Give a row an icon only when it adds information (a file type, a status, a brand); rows that differ by their text need none, and an icon on every row is noise.
-
-`ItemGroup` props: `title`, `description`, `footer`, `style`, `testID`. Draws inset hairlines between rows; no border, fill, or horizontal padding, so the parent must not pad either.
+- Rows carry the screen's 16 pt inset themselves, and `ItemGroup` draws only inset hairlines, with no border, fill or horizontal padding. So the screen holding them takes `padded={false}`; padding it too indents every row twice.
+- Give a row an icon (`ItemMedia`) only when it adds information, such as a file type, a status or a brand. Rows that differ by their text need none, and an icon on every row is noise.
+- A pressable row (`onPress`) is one button. `accessibilityHint` and `accessibilityActions` work on native only; a static row ignores the accessibility props.
 
 ## Minimal Examples
 
-A flat settings screen: groups of full-width rows, one 16 pt inset, a capped
-column on wide screens, no boxes.
+A flat settings screen: groups of full-width rows, a capped column on wide screens, no boxes.
 
 ```tsx
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   Button,
   Icon,
@@ -30,6 +27,7 @@ import {
   ItemDescription,
   ItemGroup,
   ItemTitle,
+  Screen,
   Switch,
 } from "@mrmeg/expo-ui/components";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -38,7 +36,8 @@ export function SettingsScreen({ onEditProfile, onSignOut }: { onEditProfile: ()
   const [push, setPush] = useState(true);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    // Under a Stack header, which owns the top inset. The rows carry the 16 pt inset.
+    <Screen edges={["bottom"]} scroll padded={false} contentContainerStyle={styles.content}>
       <ItemGroup title="Account">
         <Item onPress={onEditProfile}>
           <ItemContent>
@@ -70,16 +69,15 @@ export function SettingsScreen({ onEditProfile, onSignOut }: { onEditProfile: ()
         </Item>
       </ItemGroup>
 
-      {/* Not rows, so it pads its own wrapper to the same 16 pt gutter. */}
+      {/* Not a row, so it pads its own wrapper to the same 16 pt. */}
       <View style={styles.gutter}>
         <Button preset="destructive" fullWidth text="Sign out" onPress={onSignOut} />
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  // No horizontal padding: the rows carry the screen's inset.
   content: {
     width: "100%",
     maxWidth: 640,

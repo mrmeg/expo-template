@@ -137,9 +137,12 @@ function clampIndex(index: number, count: number): number {
  * @example
  * ```tsx
  * <Carousel itemWidth={0.8} onIndexChange={setPage}>
- *   {testimonials.map((t) => (
- *     <Card key={t.name}>
- *       <BodyText>{t.quote}</BodyText>
+ *   {trips.map((trip) => (
+ *     <Card key={trip.id} onPress={() => openTrip(trip.id)}>
+ *       <CardHeader>
+ *         <CardTitle>{trip.name}</CardTitle>
+ *         <CardDescription>{trip.dates}</CardDescription>
+ *       </CardHeader>
  *     </Card>
  *   ))}
  * </Carousel>
