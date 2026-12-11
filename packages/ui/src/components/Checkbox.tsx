@@ -271,8 +271,11 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     gap: spacing.sm,
     minHeight: Platform.select({ web: spacing.formRowMinHeight, default: spacing.touchTarget }),
   },
+  // Not `flex: 1`: its zero basis gives the label no width on native when the
+  // row is sized by its content (centered, or in a row of other controls).
   labelContainer: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
   },
   label: {
     fontSize: 14,

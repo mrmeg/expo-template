@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { Checkbox } from "../Checkbox";
 import { spacing } from "../../constants/spacing";
@@ -142,6 +143,16 @@ describe("Checkbox", () => {
     await render(<Checkbox checked={false} onCheckedChange={() => {}} label="Accept terms" />);
 
     expect(screen.getByText("Accept terms")).toBeTruthy();
+  });
+
+  it("sizes the label by its text, so a centered checkbox keeps its label on native", async () => {
+    await render(<Checkbox checked={false} onCheckedChange={() => {}} label="Remember me" />);
+    const wrapper = screen.getByText("Remember me").parent!;
+    const style = StyleSheet.flatten(wrapper.props.style);
+    // `flex: 1` has a zero basis: in a row sized by its content the label got no width.
+    expect(style.flex).toBeUndefined();
+    expect(style.flexBasis).toBeUndefined();
+    expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1 });
   });
 
   it("indicates disabled state for accessibility", async () => {

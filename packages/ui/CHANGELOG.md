@@ -139,6 +139,17 @@ version. After upgrading from 0.44.0, look at:
   from a zero basis (`flex: 1`), so in a content-sized trigger, such as a sort
   menu in a toolbar row, the label collapsed and only the chevron showed. It
   now keeps its own width and still fills a stretched trigger.
+- **A labelled `Checkbox` or radio with no width shows its label.** The label
+  grew from a zero basis (`flex: 1`) too, so on iOS and Android a checkbox
+  centered in its parent, or sitting in a row of other controls, drew the box
+  and no text. The label now keeps its own width, still fills a stretched row
+  and still wraps when the row is narrow.
+- **Android: `Slider` takes every color from the theme.** Material draws a
+  dot per step, and those dots (99 of them at the default `step` over 0 to
+  100) took Material You colors, which follow the wallpaper; a disabled slider
+  ignored the theme colors altogether. Each color is now set, enabled and
+  disabled. The dots show on a slider with ten stops or fewer between its ends
+  and are hidden on a finer one, whose track reads as continuous.
 - **An `Item` row wraps at accessibility text sizes.** Above a 1.35 font
   scale a trailing value, badge or button that cannot sit beside the title
   moves under it, where it used to squeeze the title to a letter per line.

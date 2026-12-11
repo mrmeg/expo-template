@@ -2253,6 +2253,8 @@ Size each placeholder like the content it stands for, so nothing shifts when tha
 
 The platform's own control through `@expo/ui`. A media seek bar is `MediaScrubber`, because `Slider` reports no drag start or end.
 
+On Android, Material draws a dot per step. The kit shows them on a slider with ten stops or fewer between its ends (`step={25}` over 0 to 100) and hides them on a finer one, where they would run together.
+
 ---
 
 <!-- Source: packages/ui/docs/components/StatCard.md -->
@@ -4684,6 +4686,8 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/nativeFieldLabelSupport.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/nativeFieldLabelSupport.ts
 - packages/ui/src/components/nativeSegmentedControl.android.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/nativeSegmentedControl.android.tsx
 - packages/ui/src/components/nativeSegmentedControl.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/nativeSegmentedControl.tsx
+- packages/ui/src/components/nativeSlider.android.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/nativeSlider.android.tsx
+- packages/ui/src/components/nativeSlider.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/nativeSlider.tsx
 - packages/ui/src/components/nativeTextField.android.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/nativeTextField.android.tsx
 - packages/ui/src/components/nativeTextField.ios.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/nativeTextField.ios.tsx
 - packages/ui/src/components/nativeTextField.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/nativeTextField.tsx
