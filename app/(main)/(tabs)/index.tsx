@@ -329,6 +329,8 @@ const RAIL_WELL_WIDTH = RAIL_CARD_WIDTH - 2 - spacing.sm * 2;
  */
 const RAIL_PREVIEW_WIDTH: Partial<Record<string, number>> = {
   Badge: 150,
+  // Continue and Cancel side by side (140 on web), with room for native's wider text.
+  Button: 160,
   InputOTP: 212,
   Skeleton: 136,
   Tabs: 248,
