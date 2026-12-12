@@ -3,6 +3,17 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Android:** a `Button` that had shown its spinner was called "busy" by
+  TalkBack from then on, in place of its text, because React Native does not
+  clear the word. `Button`, `Toggle`, `Switch` and an indeterminate `Progress`
+  now report `busy` on Android only when they have an `accessibilityLabel` (or
+  `aria-label`); without one they keep their own name and are announced as
+  disabled while loading. iOS and web are unchanged.
+
 ## [0.45.0]
 
 One prop is gone, `SectionHeader`'s `eyebrow`; nothing else needs an app

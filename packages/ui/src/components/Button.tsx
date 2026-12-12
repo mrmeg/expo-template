@@ -28,6 +28,7 @@ import { useScalePress } from "../hooks/useScalePress";
 import { useShape } from "../hooks/useShape";
 import { createThemedStyles } from "../lib/themedStyles";
 import { stateSurfaceProps } from "../lib/stateSurface";
+import { busyState } from "../lib/busyState";
 import { composeRefs } from "../lib/composeRefs";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 
@@ -466,7 +467,11 @@ function ButtonRoot(props: ButtonProps) {
           <Pressable
             ref={composedRef}
             accessibilityRole="button"
-            accessibilityState={{ ...accessibilityState, disabled: !!isDisabled, busy: loading }}
+            accessibilityState={{
+              ...accessibilityState,
+              disabled: !!isDisabled,
+              busy: busyState(loading, rest.accessibilityLabel ?? rest["aria-label"]),
+            }}
             {...rest}
             onPressIn={handlePressIn}
             onPressOut={handlePressOut}
