@@ -6,6 +6,7 @@ import { useTreatment } from "../hooks/useTreatment";
 import { hapticSelection } from "../lib/haptics";
 import { interaction } from "../constants/interaction";
 import { stateSurfaceProps } from "../lib/stateSurface";
+import { busyState } from "../lib/busyState";
 import { MotionView } from "../lib/MotionView";
 import * as SwitchPrimitives from "@rn-primitives/switch";
 import React, { useCallback, useEffect, useRef } from "react";
@@ -178,7 +179,7 @@ function Switch({
       accessibilityState={{
         checked: props.checked,
         disabled: !!props.disabled,
-        busy: loading,
+        busy: busyState(loading, props.accessibilityLabel ?? props["aria-label"] ?? rowLabel.accessibilityLabel),
       }}
     >
       {/* Track background */}
