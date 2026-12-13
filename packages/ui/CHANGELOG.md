@@ -13,6 +13,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   now report `busy` on Android only when they have an `accessibilityLabel` (or
   `aria-label`); without one they keep their own name and are announced as
   disabled while loading. iOS and web are unchanged.
+- **iOS:** a `TextInput` with both `helperText` and `errorText` closed the
+  keyboard on the key that brought or cleared the error, and the next keys went
+  nowhere. The helper text now stays the field's accessibility hint while the
+  error is shown, on iOS and Android; the error is announced and read as its own
+  element, as before. Fields with `required`, or with your own
+  `accessibilityHint`, did not have the fault.
 
 ## [0.45.0]
 

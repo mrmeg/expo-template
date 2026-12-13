@@ -714,7 +714,9 @@ function WebTextInput({
  * announced when it appears or changes (`AccessibilityInfo.
  * announceForAccessibility`; a hint change speaks nothing). It is therefore
  * read once by the announcement and once as the next element, never as a hint
- * on top of its own element.
+ * on top of its own element. The helper text it replaces on screen stays in the
+ * hint: taking the hint away would rebuild the SwiftUI field and close the
+ * keyboard on the key that brought the error.
  *
  * This path supports label / helper / error text, `leftElement`, `rightElement`,
  * `clearable`, a password visibility toggle laid out as RN siblings beside the
@@ -805,7 +807,12 @@ function NativeTextInput({
   // the hint carries it: ", required" after the helper text, or "required"
   // alone. It goes in the hint, not the name, so `label` stays the field's plain
   // name for selectors and tests. A consumer's own hint is used as written.
-  const derivedHint = [helperShown ? helperText : undefined, required ? requiredHint : undefined]
+  //
+  // The helper text stays in the hint while `errorText` stands in its place: a
+  // SwiftUI view that gains or loses a modifier is a new view, so dropping the
+  // hint took the focus, and the keyboard, on the key that brought or cleared
+  // the error.
+  const derivedHint = [helperText, required ? requiredHint : undefined]
     .filter(Boolean)
     .join(", ");
   const fieldHint = accessibilityHint ?? (derivedHint || undefined);

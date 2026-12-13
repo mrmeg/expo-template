@@ -181,7 +181,7 @@ describe("TextInput Android native identity", () => {
   it("keeps errorText out of the field's description, since it is its own element", async () => {
     await render(<TextInput label="Email" errorText="Email is required" helperText="We never share it" />);
 
-    expect(lifecycle.inputs[0].props.accessibilityHint).toBeUndefined();
+    expect(lifecycle.inputs[0].props.accessibilityHint).toBe("We never share it");
     expect(screen.getByText("Email is required")).toBeTruthy();
   });
 
