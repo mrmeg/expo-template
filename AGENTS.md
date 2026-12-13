@@ -75,7 +75,7 @@ unless the user asks for a plan.
 
 ## Agent Workflow
 
-<!-- agent-framework:v11 -->
+<!-- agent-framework:v12 -->
 
 Use this workflow only for planned work; normal coding requests proceed directly. `grill` or `wayfinder` → `write-spec` → `shift` → `review-shift`, with `review-spec` optional; the skills carry the spec and PR lifecycle.
 
@@ -83,5 +83,6 @@ Use this workflow only for planned work; normal coding requests proceed directly
 - Specs, `agent/*` branches, and their worktrees hold only live work; nothing outlives its PR.
 - Create no report, plan, summary, or handoff files; that content belongs in the reply or the PR description.
 - Project memory is this repo's note in the vault (`Notes/Projects/`, matched by `repo`); follow its `Notes/System.md` → Agents rules.
+- In a cloud session or on another machine, use the vault clone in the environment, or clone `mrmeg/obsidian-vault` to `~/Documents/obsidian_vault`. Its `vault` script finds this repo's note by its GitHub name. If you can't reach the vault, say so; don't keep notes or specs anywhere else.
 - Local credentials and private test data live in the ignored `/.secrets/` folder, never in the vault.
 - Keep target branches clean and synchronized. Verify with fresh command output.
