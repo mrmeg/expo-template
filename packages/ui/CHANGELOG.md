@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`Button` follows its parent's `alignItems`.** It used to set
+  `alignSelf: "flex-start"` on itself, so in a parent with `alignItems:
+  "center"` or `"flex-end"` it stayed at the start (left in a column, top in a
+  row). It is now centered or end-aligned there. In a default stretch column or
+  row it still sits at the start, as wide as its content, so those screens look
+  the same. `fullWidth` and an explicit `style.alignSelf` work as before.
+  `IconButton` gets the fix too. The `Pressable` now sits inside a layout-only
+  `View`; tests that read the button's host parent will see that `View`.
 - **Android:** a `Button` that had shown its spinner was called "busy" by
   TalkBack from then on, in place of its text, because React Native does not
   clear the word. `Button`, `Toggle`, `Switch` and an indeterminate `Progress`
