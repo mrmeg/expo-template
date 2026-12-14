@@ -1,6 +1,7 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { getAppIdentity } from "./app.identity";
 
+const withAndroidLaunchLink = require("./plugins/withAndroidLaunchLink");
 const withNativeBuildSettings = require("./plugins/withNativeBuildSettings");
 
 function resolveBuildNodeHeapMb(): string {
@@ -166,6 +167,8 @@ export default function appConfig(_: ConfigContext): ExpoConfig {
     // build. It requires expo-updates, which is installed.
     config.runtimeVersion = { policy: "fingerprint" };
   }
+
+  config = withAndroidLaunchLink(config);
 
   config = withNativeBuildSettings(config, {
     iosNodeOptions: buildNodeOptions,
