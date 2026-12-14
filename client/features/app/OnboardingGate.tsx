@@ -41,10 +41,10 @@ export function OnboardingGate() {
   const handleComplete = () => setHasSeenOnboarding(true);
 
   // Headerless and full-bleed: the gate owns both safe-area edges, the pages
-  // span the width, and the flow draws its own glow (`backdrop={null}`, so
-  // the provider's screen backdrop does not stack a second one under it).
+  // span the width, and the provider's screen backdrop draws the glow behind
+  // the whole screen, the status-bar inset included.
   return (
-    <Screen edges={["top", "bottom"]} padded={false} backdrop={null} testID="onboarding-gate">
+    <Screen edges={["top", "bottom"]} padded={false} testID="onboarding-gate">
       <OnboardingFlow
         pages={PAGES}
         onComplete={handleComplete}

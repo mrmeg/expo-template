@@ -167,6 +167,15 @@ inside `+html.tsx` while the client hydrates `#root`. Wrap that subtree in
 the layout in the server HTML and the children mount in the first client render.
 Keep content that must be server-rendered outside the gate.
 
+
+On iOS a light or dark choice also goes to `Appearance.setColorScheme`, so the
+native tab bar, the native `Slider`, the keyboard and alerts match the app when
+the phone is set to the other theme; `"system"` follows the phone again. To
+follow the phone, store `"system"`, not a copy of React Native's
+`useColorScheme()`, which reports the app's choice while one is set. A native
+stack's clock and status icons need one option on the root `Stack`; see
+[StatusBar](docs/components/StatusBar.md).
+
 `UIProvider` is required before `Dialog`, `AlertDialog`, `BottomSheet`,
 `Drawer`, `DropdownMenu`, `Popover`, `SelectContent`, `Tooltip`, and package
 notifications.
@@ -175,7 +184,7 @@ notifications.
 |---|---|---|
 | `notification` | `true` | Mounts the `Notification` renderer for `notify` / `globalUIStore` |
 | `portalHost` | `true` | Mounts the default `@rn-primitives` portal host |
-| `statusBar` | `true` | Mounts the theme-aware `StatusBar` |
+| `statusBar` | `true` | Mounts the theme-aware `StatusBar`. On iOS a native stack also needs [`statusBarStyle`](docs/components/StatusBar.md) |
 | `keyboardAvoiding` | `true` native, `false` web | Wraps children in `KeyboardAvoidingView` |
 | `keyboardAvoidingProps` | — | Forwarded to that root wrapper |
 | `webDocumentScroll` | `false` | Web: the browser scrolls the page instead of a `ScrollView` per screen — see [Web document scrolling](#web-document-scrolling) |

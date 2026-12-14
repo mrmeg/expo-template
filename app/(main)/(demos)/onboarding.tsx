@@ -34,9 +34,10 @@ export default function OnboardingScreen() {
     router.back();
   };
 
-  // Headerless and full-bleed; the flow draws its own glow.
+  // Headerless and full-bleed. The glow is the screen's own backdrop, so it
+  // also covers the status-bar inset above the flow.
   return (
-    <Screen edges={["top", "bottom"]} padded={false} backdrop={null}>
+    <Screen edges={["top", "bottom"]} padded={false}>
       <OnboardingFlow
         pages={PAGES}
         onComplete={handleComplete}

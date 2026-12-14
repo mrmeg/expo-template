@@ -15,7 +15,10 @@ import { FREE_PLAN_ID } from "@/shared/billing";
 import type { PricingPlanActionState } from "@/client/templates/pricing/Screen";
 
 export interface PlanDisplay {
-  /** Display price like "$19" or "—" (for free-tier / missing price). */
+  /**
+   * What one billing interval charges, like "$19" or "—" (missing price). It
+   * is shown beside `/month` or `/year`, so give a yearly price in full.
+   */
   price: string;
   /** Opt-in marketing copy. */
   badge?: string;
