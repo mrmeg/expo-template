@@ -39,6 +39,7 @@ import {
   resolveSsrViewportWidthForRender,
 } from "@/client/features/app/ssrViewportMetrics";
 import { StartupGate } from "@/client/features/app/StartupGate";
+import { statusBarOptions } from "@/client/features/app/statusBarOptions";
 import { UpdateRequiredGate } from "@/client/features/app/UpdateRequiredGate";
 import { registerApiTokenGetter } from "@/client/features/auth/provider/apiTokenGetter";
 import { useHasSeenOnboarding } from "@/client/features/onboarding/onboardingStore";
@@ -204,6 +205,7 @@ function RootLayoutContent() {
                           // Theme-aware backdrop so the white default doesn't
                           // flash through on screen transitions.
                           contentStyle: { backgroundColor: colors[scheme ?? "light"].colors.background },
+                          ...statusBarOptions(scheme ?? "light"),
                         }}
                       >
                         <Stack.Screen name="(main)" />

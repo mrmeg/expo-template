@@ -18,7 +18,6 @@ import { useTheme, useDimensions, useReducedMotion } from "@mrmeg/expo-ui/hooks"
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
-import { ScreenGlow } from "@/client/components/ScreenGlow";
 
 const MAX_CONTROLS_WIDTH = 420;
 
@@ -204,7 +203,6 @@ export function OnboardingFlow({
 
   return (
     <View testID="onboarding-flow" style={styles.container}>
-      <ScreenGlow />
       {/* Skip button */}
       <View testID="onboarding-skip" style={styles.skipContainer}>
         {!isLastPage && (
@@ -293,9 +291,10 @@ export function OnboardingFlow({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // No background: the host's `Screen` paints the page and the glow, and a
+    // fill here would cut that glow off at the bottom of the status bar.
     container: {
       flex: 1,
-      backgroundColor: theme.colors.background,
     },
     pages: {
       flex: 1,

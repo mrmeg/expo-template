@@ -529,6 +529,49 @@ describe("native UI-thread header motion sequences (F1–F4)", () => {
     }
   });
 
+  describe("at the end of the content", () => {
+    // A tab page: 800 pt of content past the first screen, then whatever the
+    // platform leaves below it for its tab bar and home indicator.
+    const CONTENT_END = 800;
+    const walk = (bottomTravel: number, offsets: number[]) =>
+      simulateSequence(offsets, { contentEndY: CONTENT_END, maxScrollY: CONTENT_END + bottomTravel }).map(
+        ({ state }) => state.hidden,
+      );
+
+    it.each([0, 34, 83, 132])("holds a hidden header through the pull past the end and the bounce (%i pt below)", (below) => {
+      const rest = CONTENT_END + below;
+      const hidden = walk(below, [0, 300, 780, CONTENT_END, rest, rest + 60, rest + 90, rest + 30, rest + 4, rest]);
+      expect(hidden).toEqual([false, ...Array(9).fill(true)]);
+    });
+
+    it.each([34, 83, 132])("holds a shown header through the same pull (%i pt below)", (below) => {
+      // A tab returned to at its end: shown, and the reader keeps pulling down.
+      let state = revealNativeHeaderMotion(CONTENT_END + below);
+      for (const rawScrollY of [below - 10, below + 90, below + 20, below].map((y) => CONTENT_END + y)) {
+        state = stepNativeHeaderMotion(state, {
+          ...BASE,
+          rawScrollY,
+          contentEndY: CONTENT_END,
+          maxScrollY: CONTENT_END + below,
+        });
+        expect(state.hidden).toBe(false);
+      }
+    });
+
+    it("brings the header back once the reader scrolls up out of the end", () => {
+      expect(walk(83, [0, 300, 883, 830, 801, 780])).toEqual([false, true, true, true, true, false]);
+    });
+
+    it.each([-13, 0, 20])("hides it on a page whose end is in view from the start (end at %i)", (contentEndY) => {
+      // Only the space below the content scrolls, but the top of the page still goes under the header.
+      const frames = simulateSequence([0, 20, 44, 70, 110, 80, 70, 30, 0], { contentEndY, maxScrollY: 70 });
+      expect(frames.map(({ state }) => state.hidden)).toEqual([
+        false, false, true, true, true, true, true, false, false,
+      ]);
+      assertF2OnEveryFrame(frames);
+    });
+  });
+
   it("applies Android 56 pt barHeight cleanly across scroll down, reveal, and return to top", () => {
     const frames = simulateSequence([0, 20, 55, 56, 200, 180, 0], {
       barHeight: 56,

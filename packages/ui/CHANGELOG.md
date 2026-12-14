@@ -5,6 +5,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **iOS:** a light or dark theme choice now reaches the parts iOS draws itself.
+  `setTheme("dark")`, and a saved choice at launch, also call
+  `Appearance.setColorScheme`, so the native tab bar, the native `Slider`'s
+  track, the keyboard and alerts match the app's theme when the phone is set to
+  the other one. `"system"` lets go of the override and follows the phone again.
+  Android and web are unchanged. What to check in your app:
+  - **The clock and status icons** of a native stack do not follow the window.
+    Set `statusBarStyle` on your root `Stack`; the
+    [`StatusBar` doc](docs/components/StatusBar.md) has the lines.
+  - **React Native's `useColorScheme()`** now returns the app's choice on iOS
+    while one is set, not the phone's setting.
+  - **An app that copies the phone's scheme into the store**, with
+    `setTheme(useColorScheme())`, should pass `"system"` instead. A copied
+    value is now a fixed choice, and `useColorScheme()` then repeats it.
+  - **An app that calls `Appearance.setColorScheme` itself** can drop that call.
+    Keeping it works too: the kit clears only an override of its own.
+
 ### Fixed
 
 - **`Button` follows its parent's `alignItems`.** It used to set
@@ -12,9 +31,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "center"` or `"flex-end"` it stayed at the start (left in a column, top in a
   row). It is now centered or end-aligned there. In a default stretch column or
   row it still sits at the start, as wide as its content, so those screens look
-  the same. `fullWidth` and an explicit `style.alignSelf` work as before.
-  `IconButton` gets the fix too. The `Pressable` now sits inside a layout-only
-  `View`; tests that read the button's host parent will see that `View`.
+  the same. `fullWidth` and an explicit `style.alignSelf` work as before, and
+  so does a button whose `style` is measured against its parent: `flex`,
+  `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width,
+  height or margin, and `position: "absolute"` are laid out exactly as in
+  0.45.0, at the start whatever the parent's `alignItems`. `IconButton` gets
+  the fix too. The `Pressable` now sits inside a layout-only `View`; tests that
+  read the button's host parent will see that `View`.
 - **Android:** a `Button` that had shown its spinner was called "busy" by
   TalkBack from then on, in place of its text, because React Native does not
   clear the word. `Button`, `Toggle`, `Switch` and an indeterminate `Progress`

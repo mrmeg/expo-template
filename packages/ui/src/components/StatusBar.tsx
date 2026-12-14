@@ -8,6 +8,11 @@ export interface StatusBarProps {
    * brand block, where the theme's ink would not read. Mount it only while that
    * surface is under the status bar: the theme's ink returns when it unmounts.
    * Without it the bar follows the theme.
+   *
+   * Has no effect on iOS on a screen inside a native stack (Expo Router's
+   * `Stack`): that stack picks the ink from the screen's `statusBarStyle`
+   * option. Set the option there, with
+   * `navigation.setOptions({ statusBarStyle: "light" })`.
    */
   barStyle?: "light-content" | "dark-content";
 }

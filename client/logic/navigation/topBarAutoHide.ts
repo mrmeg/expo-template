@@ -134,6 +134,16 @@ export interface NativeHeaderScrollFrameInput {
   topContentInset?: number;
   /** Maximum scrollable travel past rest (`>= 0`). */
   maxScrollY: number;
+  /**
+   * Normalized offset at which the content's last point comes into view, no
+   * bottom inset counted. From there on the header holds: the last stretch of
+   * travel and the bounce past it say nothing about where the reader is going,
+   * and how long that stretch is depends on the platform's tab bar. Never
+   * taken as less than `barHeight`, so a page short enough to fit still hides
+   * the header once it has scrolled a header's height.
+   * @default maxScrollY
+   */
+  contentEndY?: number;
   /** Navigation bar height below the status bar (`44` iOS, `56` Android). */
   barHeight: number;
   /** Top safe-area / status-bar height (`insets.top`). */
@@ -239,6 +249,9 @@ export function createInitialNativeHeaderMotion(pinnedBackdrop = false): NativeH
  * - Under Reduce Motion, the header never slides (`targetTranslateY = 0`);
  *   leaving the top immediately enables full backdrop (`1`) until `barHeight`,
  *   where it hides via opacity.
+ * - Once the end of the content is in view (`contentEndY`), a hidden or
+ *   revealed header stays as it is: pulling past the end and the bounce back
+ *   change nothing.
  * - Revealing on an upward scroll enters `"revealed"` with `targetBackdropOpacity = 1`
  *   and `animateBackdrop = false`, so the backdrop is already at full strength
  *   on the first visible frame; returning to the top fades the backdrop back
@@ -254,6 +267,9 @@ export function stepNativeHeaderMotion(
   const maxScrollY = Math.max(0, input.maxScrollY);
   const clampedY = clampScrollY(scrollY, maxScrollY);
   const barHeight = Math.max(1, input.barHeight);
+  // Directions are read from this offset. It stands still once the content's
+  // end is in view, so nothing past that point counts as a scroll up or down.
+  const directionY = Math.min(clampedY, Math.max(barHeight, input.contentEndY ?? maxScrollY));
   const pinnedBackdrop = input.pinnedBackdrop ?? false;
   const reducedMotion = input.reducedMotion ?? false;
   const minDelta = input.minDelta ?? NATIVE_HEADER_MIN_DELTA;
@@ -289,10 +305,10 @@ export function stepNativeHeaderMotion(
   }
 
   if (previous.phase === "top" || previous.phase === "pinned") {
-    if (clampedY >= barHeight) {
+    if (directionY >= barHeight) {
       return {
         phase: "hidden",
-        anchorY: clampedY,
+        anchorY: directionY,
         scrollY,
         clampedY,
         hidden: true,
@@ -304,11 +320,11 @@ export function stepNativeHeaderMotion(
     }
     return {
       phase: "top",
-      anchorY: clampedY,
+      anchorY: directionY,
       scrollY,
       clampedY,
       hidden: false,
-      targetTranslateY: reducedMotion ? 0 : -clampedY,
+      targetTranslateY: reducedMotion ? 0 : -Math.min(clampedY, barHeight),
       animateTranslateY: false,
       targetBackdropOpacity: reducedMotion ? 1 : 0,
       animateBackdrop: false,
@@ -316,11 +332,11 @@ export function stepNativeHeaderMotion(
   }
 
   if (previous.phase === "hidden") {
-    const delta = clampedY - previous.anchorY;
+    const delta = directionY - previous.anchorY;
     if (delta <= -minDelta) {
       return {
         phase: "revealed",
-        anchorY: clampedY,
+        anchorY: directionY,
         scrollY,
         clampedY,
         hidden: false,
@@ -332,7 +348,7 @@ export function stepNativeHeaderMotion(
     }
     return {
       phase: "hidden",
-      anchorY: delta > 0 ? clampedY : previous.anchorY,
+      anchorY: delta > 0 ? directionY : previous.anchorY,
       scrollY,
       clampedY,
       hidden: true,
@@ -344,11 +360,11 @@ export function stepNativeHeaderMotion(
   }
 
   // previous.phase === "revealed"
-  const delta = clampedY - previous.anchorY;
-  if (delta >= minDelta && clampedY >= barHeight) {
+  const delta = directionY - previous.anchorY;
+  if (delta >= minDelta && directionY >= barHeight) {
     return {
       phase: "hidden",
-      anchorY: clampedY,
+      anchorY: directionY,
       scrollY,
       clampedY,
       hidden: true,
@@ -360,7 +376,7 @@ export function stepNativeHeaderMotion(
   }
   return {
     phase: "revealed",
-    anchorY: delta < 0 ? clampedY : previous.anchorY,
+    anchorY: delta < 0 ? directionY : previous.anchorY,
     scrollY,
     clampedY,
     hidden: false,

@@ -153,6 +153,11 @@ export const defaultTreatments: Required<TreatmentOverrides> = {
 
 export type ThemeStore = {
   userTheme: ThemePreference;
+  /**
+   * The device's own scheme. On iOS it is the last one seen while `userTheme`
+   * is `"light"` or `"dark"`: the kit then overrides the app's appearance and
+   * iOS reports the override. It is read again on the way back to `"system"`.
+   */
   systemTheme: ResolvedTheme;
   /**
    * The contrast level the user chose: `"system"` (default) follows the OS
@@ -217,6 +222,13 @@ export type ThemeStore = {
    * faces are loaded.
    */
   sansPreset: SansPreset;
+  /**
+   * Choose a theme and persist it; `"system"` follows the OS again. On iOS a
+   * `"light"` or `"dark"` choice also goes to `Appearance.setColorScheme`, so
+   * the parts the system draws (native tab bar and slider, keyboard, alerts)
+   * match. The status bar icons of a native stack need `statusBarStyle` too;
+   * see the `StatusBar` doc.
+   */
   setTheme: (theme: ThemePreference) => void;
   setSystemTheme: (theme: ResolvedTheme) => void;
   /** Choose a contrast level and persist it; `"system"` follows the OS again. */
@@ -324,6 +336,37 @@ function getSystemTheme(): ResolvedTheme {
   return Appearance.getColorScheme() === "dark" ? "dark" : "light";
 }
 
+/**
+ * The light or dark choice the kit holds on the app's windows (iOS), or `null`
+ * while the app follows the phone.
+ */
+let nativeThemeOverride: ResolvedTheme | null = null;
+
+/**
+ * iOS: give the app's windows the chosen scheme. The parts the system draws
+ * (native tab bar and slider, keyboard, alerts) take their light or dark from
+ * the window, not from this store, so without this a Dark choice on a light
+ * phone leaves a light tab bar under a dark page.
+ *
+ * `"system"` only lets go of a choice the kit itself made. It never clears on
+ * its own, so an app that calls `Appearance.setColorScheme` keeps its override.
+ *
+ * Android is left out: the status bar icons are set by `StatusBar` and the
+ * native tab bar takes its colors from the theme, while an override there
+ * changes the activity's configuration and can restart it.
+ */
+function applyNativeTheme(theme: ThemePreference): void {
+  if (Platform.OS !== "ios") return;
+  if (theme === "system") {
+    if (nativeThemeOverride === null) return;
+    nativeThemeOverride = null;
+    Appearance.setColorScheme?.("unspecified");
+    return;
+  }
+  nativeThemeOverride = theme;
+  Appearance.setColorScheme?.(theme);
+}
+
 export const useThemeStore = create<ThemeStore>((set) => ({
   userTheme: "system",
   userContrast: "system",
@@ -381,6 +424,10 @@ export const useThemeStore = create<ThemeStore>((set) => ({
   },
 
   setTheme: (theme) => {
+    // Before `getSystemTheme()` below: with the override gone that read is the
+    // phone's own theme, or still the override's until iOS has updated the
+    // window, and then the change event brings the phone's.
+    applyNativeTheme(theme);
     set({
       userTheme: theme,
       hasLoadedTheme: true,
@@ -433,6 +480,7 @@ export const useThemeStore = create<ThemeStore>((set) => ({
         AsyncStorage.getItem(CONTRAST_KEY).catch(() => null),
       ]).then(([savedTheme, savedContrast]) => {
         if (savedTheme && isThemePreference(savedTheme)) {
+          applyNativeTheme(savedTheme);
           set({ userTheme: savedTheme });
         }
         if (savedContrast && isContrastPreference(savedContrast)) {
@@ -468,7 +516,7 @@ let systemThemeHolds = 0;
 
 export function syncSystemTheme(): void {
   const state = useThemeStore.getState();
-  state.setSystemTheme(getSystemTheme());
+  if (nativeThemeOverride === null) state.setSystemTheme(getSystemTheme());
   if (Platform.OS === "web") state.setSystemContrast(getSystemContrast());
   else readNativeContrast();
 }
@@ -515,6 +563,8 @@ function subscribeToSystemTheme(): { remove: () => void } {
   }
 
   const appearance = Appearance.addChangeListener(({ colorScheme }) => {
+    // While the kit holds an override, `Appearance` reports that, not the phone.
+    if (nativeThemeOverride !== null) return;
     useThemeStore.getState().setSystemTheme(colorScheme === "dark" ? "dark" : "light");
   });
   const contrast = subscribeToSystemContrast();

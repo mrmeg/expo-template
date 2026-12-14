@@ -63,18 +63,22 @@ const DEMO_CATALOG: readonly PlanDefinition[] = [
   },
 ];
 
-const PLAN_DISPLAY: Record<string, Record<BillingInterval, PlanDisplay>> = {
+/**
+ * `price` is what the interval charges: the screen prints it next to "/month"
+ * or "/year", so a yearly price is the whole year's, never a monthly share.
+ */
+export const PLAN_DISPLAY: Record<string, Record<BillingInterval, PlanDisplay>> = {
   free: {
     month: { price: "$0" },
     year: { price: "$0" },
   },
   pro: {
     month: { price: "$19", highlighted: true },
-    year: { price: "$15", highlighted: true, badge: "Save 20%" },
+    year: { price: "$180", highlighted: true, badge: "Save 20%" },
   },
   enterprise: {
     month: { price: "$49" },
-    year: { price: "$39", badge: "Save 20%" },
+    year: { price: "$468", badge: "Save 20%" },
   },
 };
 

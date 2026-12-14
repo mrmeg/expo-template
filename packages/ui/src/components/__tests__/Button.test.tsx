@@ -9,7 +9,7 @@
  */
 
 import React from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import { Button, buttonHeights, type ButtonAccessoryProps, type ButtonSize } from "../Button";
@@ -788,6 +788,53 @@ describe("Button", () => {
         expect(rootStyle.alignSelf).toBe(alignSelf);
       }
     );
+
+    // A style measured against the parent must not meet a box in between: in
+    // Yoga `flex: 1` on the surface fills the wrapper's height (a button as
+    // tall as the screen) and `width: "100%"` is 100% of the wrapper.
+    it.each([
+      { flex: 1 },
+      { flexGrow: 1 },
+      { flexGrow: 1, flexBasis: 120 },
+      { flexShrink: 1 },
+      { flexBasis: "50%" },
+      { aspectRatio: 1 },
+      { width: "100%" },
+      { minWidth: "50%" },
+      { maxWidth: "50%" },
+      { minHeight: "50%" },
+      { marginHorizontal: "5%" },
+      { position: "absolute", top: 8, left: 8 },
+    ] satisfies ViewStyle[])("lays a button with %j out as a direct child of the parent", async (style) => {
+      await render(
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Button text="Save" style={[{ marginTop: 4 }, style]} />
+        </View>
+      );
+
+      const { wrapperStyle, rootStyle } = getAlignWrapper();
+      expect(wrapperStyle).toEqual({ display: "contents" });
+      // The root keeps the style it had before the wrapper existed.
+      expect(rootStyle).toEqual({ alignSelf: "flex-start" });
+    });
+
+    it.each([
+      { width: 200 },
+      { minWidth: 120 },
+      { maxWidth: 240 },
+      { height: 48 },
+      { margin: 12 },
+      { paddingHorizontal: "5%" },
+      { backgroundColor: "#123456" },
+    ] satisfies ViewStyle[])("a button with %j still follows the parent's alignItems", async (style) => {
+      await render(
+        <View style={{ alignItems: "center" }}>
+          <Button text="Save" style={style} />
+        </View>
+      );
+
+      expect(getAlignWrapper().wrapperStyle.display).toBeUndefined();
+    });
 
     it("fullWidth wins over an explicit style.alignSelf", async () => {
       await render(<Button fullWidth text="Go" style={{ alignSelf: "center" }} />);
