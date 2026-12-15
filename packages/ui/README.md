@@ -1654,7 +1654,7 @@ render from) is written once per page view and then once resizing settles.
   its own. Web names the field with `aria-label`, describes it with
   `aria-describedby` and states `required` with `aria-required`.
 - `BottomSheet` renders the platform's native sheet through `@expo/ui`: iOS
-  SwiftUI `.sheet()`, Android Material3 `ModalBottomSheet`, web `vaul`. The
+  SwiftUI `.sheet()`, Android Material3 `ModalBottomSheet`, web HTML `<dialog>`. The
   platform owns gestures and keyboard avoidance, so `swipeEnabled`,
   `avoidKeyboard`, and `dismissKeyboardOnDrag` are accepted for call-site
   ergonomics but have no effect. On iOS the sheet presentation itself keeps the

@@ -172,8 +172,11 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/UIProvider.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/UIProvider.tsx
 - packages/ui/src/components/UploadQueue.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/UploadQueue.tsx
 - packages/ui/src/components/Video.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Video.tsx
+- packages/ui/src/components/WebPortal.native.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/WebPortal.native.tsx
+- packages/ui/src/components/WebPortal.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/WebPortal.tsx
 - packages/ui/src/components/bottomSheetDismiss.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/bottomSheetDismiss.ts
 - packages/ui/src/components/bottomSheetHostSupport.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/bottomSheetHostSupport.ts
+- packages/ui/src/components/bottomSheetPortal.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/bottomSheetPortal.tsx
 - packages/ui/src/components/glassLayer.android.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/glassLayer.android.tsx
 - packages/ui/src/components/glassLayer.ios.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/glassLayer.ios.tsx
 - packages/ui/src/components/glassLayer.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/glassLayer.tsx

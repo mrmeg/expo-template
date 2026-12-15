@@ -8,6 +8,7 @@ import { durations, easings } from "../constants/motion";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
+import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as TooltipPrimitive from "./overlayPrimitives/tooltip";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { palette } from "../constants/colors";
@@ -19,6 +20,8 @@ import { palette } from "../constants/colors";
 const styles = /*#__PURE__*/ StyleSheet.create({
   passThrough: { pointerEvents: "box-none" },
   inert: { pointerEvents: "none" },
+  // Keeps the fading layer above a sheet panel (`z-index: 1`) inside a `<dialog>`.
+  webLayer: { zIndex: 50 },
 });
 
 /**
@@ -85,6 +88,8 @@ function TooltipContent({
   const open = React.useContext(TooltipOpenContext);
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.instant);
+  const sheetContainer = useBottomSheetPortalContainer();
+  const isWeb = Platform.OS === "web";
 
   if (!mounted) {
     return null;
@@ -127,6 +132,8 @@ function TooltipContent({
       maxWidth: 250,
       // Shadow in light, the variant's border in dark and more contrast.
       ...overlayEdge("soft", colors.border),
+      // Radix Popper copies `zIndex` onto its wrapper; keeps the tooltip above a sheet panel (`z-index: 1`).
+      ...(isWeb && { zIndex: 50 }),
     },
   ]) ?? undefined;
 
@@ -146,7 +153,11 @@ function TooltipContent({
   };
 
   return (
-    <TooltipPrimitive.Portal forceMount hostName={portalHost}>
+    <TooltipPrimitive.Portal
+      forceMount
+      hostName={portalHost}
+      {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
+    >
       <FullWindowOverlay>
         <TooltipPrimitive.Overlay
           forceMount
@@ -155,11 +166,16 @@ function TooltipContent({
           // close still clears the primitive's trigger position, which the
           // native Portal needs, so that close is immediate on native; the
           // primitive exposes nothing to close through without it.
-          style={Platform.select({ native: [StyleSheet.absoluteFill, !open && styles.inert] })}
+          style={isWeb ? styles.webLayer : [StyleSheet.absoluteFill, !open && styles.inert]}
         >
           {/* Fills the overlay so Android hit-tests the absolute Content; see Popover.tsx. */}
           <MotionView
-            style={[StyleSheet.absoluteFill, open ? styles.passThrough : styles.inert, layerMotion]}
+            style={[
+              StyleSheet.absoluteFill,
+              open ? styles.passThrough : styles.inert,
+              isWeb && styles.webLayer,
+              layerMotion,
+            ]}
             onTransitionEnd={onTransitionEnd}
           >
             <TextColorContext.Provider value={colors.text}>

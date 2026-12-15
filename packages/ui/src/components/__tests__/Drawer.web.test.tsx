@@ -192,6 +192,40 @@ describe("Drawer web keyboard focus and aria-hidden", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("leaves Escape to a sheet that opened over it, and takes it when the sheet was there first", async () => {
+    const onOpenChange = jest.fn();
+    const drawer = (open: boolean) => (
+      <View>
+        <Drawer open={open} onOpenChange={onOpenChange}>
+          <Drawer.Content testID="drawer-panel">
+            <Text>Menu</Text>
+          </Drawer.Content>
+        </Drawer>
+        <PortalHost />
+      </View>
+    );
+    // `BottomSheet` on web is a `<dialog>`; this one stands in for a sheet.
+    const sheet = document.createElement("dialog");
+    document.body.appendChild(sheet);
+
+    await mount(drawer(true));
+    sheet.setAttribute("open", "");
+    const forSheet = dispatchKeyDown("Escape");
+    expect(forSheet.defaultPrevented).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    sheet.removeAttribute("open");
+    dispatchKeyDown("Escape");
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+
+    await mount(drawer(false));
+    sheet.setAttribute("open", "");
+    await mount(drawer(true));
+    dispatchKeyDown("Escape");
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+  });
+
   it("focuses the drawer panel itself when it contains no tabbable controls and keeps Tab inside", async () => {
     await mount(
       <View>

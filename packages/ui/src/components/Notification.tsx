@@ -31,6 +31,8 @@ import { shouldUseNativeDriver } from "../lib/animations";
 import { globalUIStore, selectNotificationOffset } from "../state/globalUIStore";
 import { useWebDocumentScroll } from "../state/webDocumentScroll";
 import type { GlobalNotificationType } from "../state/globalUIStore";
+import { useTopSheetPortalContainer } from "./bottomSheetPortal";
+import { WebPortal } from "./WebPortal";
 
 const timingIn = { duration: durations.fast, easing: Easing.out(Easing.quad), useNativeDriver: shouldUseNativeDriver };
 const timingOut = { duration: durations.instant, easing: Easing.in(Easing.quad), useNativeDriver: shouldUseNativeDriver };
@@ -193,6 +195,9 @@ export const Notification = () => {
   // Under web document scrolling the page is taller than the window, so the
   // toast is placed against the viewport instead of the page's top or bottom.
   const documentScroll = useWebDocumentScroll();
+  // On web, portal into the top open sheet's `<dialog>` so the toast sits above
+  // it and stays pressable; moving in or out does not restart the timer above.
+  const topSheetContainer = useTopSheetPortalContainer();
   // A raised panel like `Card`, so it follows the host app's card radius.
   const radius = useShape("card")?.borderRadius ?? spacing.radiusLg;
 
@@ -359,7 +364,7 @@ export const Notification = () => {
     return null;
   }
 
-  return (
+  const toast = (
     <Animated.View
       testID="ui-notification"
       role={isError ? "alert" : "status"}
@@ -432,6 +437,8 @@ export const Notification = () => {
       </View>
     </Animated.View>
   );
+
+  return <WebPortal container={topSheetContainer}>{toast}</WebPortal>;
 };
 
 /** `position: fixed`, which react-native-web passes through; only used on web. */

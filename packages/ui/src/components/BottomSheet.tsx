@@ -1,4 +1,14 @@
-import React, { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import React, {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import {
   View,
   ViewProps,
@@ -24,6 +34,10 @@ import { Icon } from "./Icon";
 import { useAncestorClaimWarning, useKeyboardDismissResponder } from "./keyboardDismiss";
 import { warnIfBottomSheetHostDropsResize } from "./bottomSheetHostSupport";
 import { awaitDialogClose } from "./bottomSheetDismiss";
+import {
+  BottomSheetPortalContext,
+  useSheetPortalContainer,
+} from "./bottomSheetPortal";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import { translateText } from "../lib/i18n";
 
@@ -33,7 +47,7 @@ import { translateText } from "../lib/i18n";
  *
  *   - iOS:     SwiftUI `.sheet()` with presentation detents
  *   - Android: Material3 `ModalBottomSheet`
- *   - Web:     `vaul` drawer (bundled with @expo/ui)
+ *   - Web:     HTML `<dialog>` (bundled with @expo/ui)
  *
  * The compound surface (Trigger / Content / Handle / Header / Body / Footer /
  * Close), controlled + uncontrolled state, and theming match a hand-rolled
@@ -238,7 +252,7 @@ interface BottomSheetContentProps extends ViewProps {
   /** Accepted for call-site ergonomics; ignored (platform owns keyboard). */
   dismissKeyboardOnDrag?: boolean;
   /**
-   * Style for the native sheet surface — the web (vaul) panel, Android
+   * Style for the native sheet surface: the web `<dialog>` panel, Android
    * `containerColor`, iOS `presentationBackground`. Merged over the themed card
    * default. This is the sheet's only background: the RN content column paints
    * no fill of its own, so a translucent color here reads as one layer from the
@@ -702,7 +716,7 @@ function BottomSheetContent({
   // SwiftUI then clips it at the sheet edge (footer/tail fall off-screen), and
   // `flex:1` never gets a definite parent height so the ScrollView can't bound
   // and scroll. Cap the column to the expanded detent height (highest snap
-  // point) so `flex:1` resolves and the Body becomes scrollable. Web (vaul)
+  // point) so `flex:1` resolves and the Body becomes scrollable. Web's dialog
   // sizes the panel itself from the snap point, so the cap is inert there.
   // Android: the Compose host wraps children in a `flexGrow: 1, height: 0` view
   // that fills `RNHostView`'s measured height, so `flex:1` already resolves,
@@ -755,6 +769,20 @@ function BottomSheetContent({
   // callback precedes the exit animation, so completion is the enclosing
   // `<dialog>`'s `close` event, found from the content column's DOM node.
   const columnRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [columnNode, setColumnNode] = useState<unknown>(null);
+  const setColumnRef = useCallback((node: React.ComponentRef<typeof View> | null) => {
+    columnRef.current = node;
+    if (Platform.OS === "web") {
+      setColumnNode(node);
+    }
+  }, []);
+  // Web: `@expo/ui`'s sheet is an HTML `<dialog>`. Overlays and toasts opened
+  // from inside portal into an empty sibling of the sheet panel inside that
+  // `<dialog>`, so they paint above the sheet and stay interactive on both
+  // modal (`showModal()`) and non-modal (`inert`) versions without inheriting
+  // panel transforms or drag listeners.
+  const sheetPortalContainer = useSheetPortalContainer(Platform.OS === "web" && open, columnNode);
+
   const dismissedRef = useRef(false);
   const cancelDismissWaitRef = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -794,7 +822,7 @@ function BottomSheetContent({
       enablePanDownToClose={!dismissDisabled}
       onChange={handleChange}
       onClose={handleNativeClose}
-      // Themes the scrim/background on web (vaul), Android (containerColor),
+      // Themes the scrim/background on web (`<dialog>`), Android (containerColor),
       // and iOS (presentationBackground). Flattened so native readers that
       // expect a plain object (not a style array) keep working.
       backgroundStyle={StyleSheet.flatten([
@@ -812,7 +840,7 @@ function BottomSheetContent({
       <TextColorContext.Provider value={theme.colors.foreground}>
         <TextClassContext.Provider value="">
           <View
-            ref={columnRef}
+            ref={setColumnRef}
             testID={testID}
             style={[
               // No fill of its own: the native surface (`backgroundStyle`) is
@@ -827,7 +855,13 @@ function BottomSheetContent({
             ]}
             {...columnResponderProps}
           >
-            <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+            {Platform.OS === "web" ? (
+              <BottomSheetPortalContext.Provider value={sheetPortalContainer}>
+                <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+              </BottomSheetPortalContext.Provider>
+            ) : (
+              <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+            )}
             {showFloatingClose && (
               <SheetCloseButton
                 style={{
