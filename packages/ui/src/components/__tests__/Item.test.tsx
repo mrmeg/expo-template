@@ -129,7 +129,7 @@ describe("Item accessibility props", () => {
   const actions = [{ name: "open", label: "Open contact" }];
   const row = (
     <ItemContent>
-      <ItemTitle>Ada Lovelace</ItemTitle>
+      <ItemTitle>Sam Rivera</ItemTitle>
       <ItemDescription>Acme</ItemDescription>
     </ItemContent>
   );
@@ -138,7 +138,7 @@ describe("Item accessibility props", () => {
     await render(
       <Item
         onPress={() => {}}
-        accessibilityLabel="Ada Lovelace, Acme"
+        accessibilityLabel="Sam Rivera, Acme"
         accessibilityHint="Opens the contact"
         accessibilityActions={actions}
         testID="row-1"
@@ -147,7 +147,7 @@ describe("Item accessibility props", () => {
       </Item>,
     );
 
-    const named = screen.getByLabelText("Ada Lovelace, Acme");
+    const named = screen.getByLabelText("Sam Rivera, Acme");
     expect(named).toBe(screen.getByTestId("row-1"));
     expect(named.props.accessibilityRole).toBe("button");
     expect(named.props.accessibilityHint).toBe("Opens the contact");
@@ -160,7 +160,7 @@ describe("Item accessibility props", () => {
     await render(
       <Item
         onPress={() => {}}
-        accessibilityLabel="Ada Lovelace, Acme"
+        accessibilityLabel="Sam Rivera, Acme"
         accessibilityActions={actions}
         onAccessibilityAction={onAccessibilityAction}
       >
@@ -168,7 +168,7 @@ describe("Item accessibility props", () => {
       </Item>,
     );
 
-    await fireEvent(screen.getByLabelText("Ada Lovelace, Acme"), "accessibilityAction", {
+    await fireEvent(screen.getByLabelText("Sam Rivera, Acme"), "accessibilityAction", {
       nativeEvent: { actionName: "open" },
     });
     expect(onAccessibilityAction).toHaveBeenCalledTimes(1);
@@ -178,12 +178,12 @@ describe("Item accessibility props", () => {
   it("keeps the disabled state and press handling next to the new props", async () => {
     const onPress = jest.fn();
     await render(
-      <Item onPress={onPress} disabled accessibilityLabel="Ada Lovelace, Acme">
+      <Item onPress={onPress} disabled accessibilityLabel="Sam Rivera, Acme">
         {row}
       </Item>,
     );
 
-    const named = screen.getByLabelText("Ada Lovelace, Acme");
+    const named = screen.getByLabelText("Sam Rivera, Acme");
     expect(named.props.accessibilityState).toEqual({ disabled: true });
     expect(named.props.accessibilityRole).toBe("button");
   });
@@ -230,7 +230,7 @@ describe("Item accessibility props", () => {
     expect(outer.props.accessibilityHint).toBeUndefined();
     expect(screen.queryByRole("button")).toBeNull();
     // Inner controls and text stay reachable.
-    expect(screen.getByText("Ada Lovelace")).toBeTruthy();
+    expect(screen.getByText("Sam Rivera")).toBeTruthy();
   });
 
   it("puts a separator row's testID on the wrapper that holds the row and its hairline", async () => {

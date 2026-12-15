@@ -1,7 +1,7 @@
 /**
  * The surface components hand `testID` (and Card the standard accessibility
  * props) to their root element, so an app can find and label them without
- * wrapping each one in a `View`. Runsa had to wrap every `Card` on 0.41.
+ * wrapping each one in a `View`. An app on 0.41 had to wrap every `Card` for that.
  */
 
 import "@/test/mockTheme";
@@ -110,7 +110,7 @@ describe("testID on the other surfaces", () => {
   });
 
   it("reaches Avatar's root", async () => {
-    await render(<Avatar testID="avatar" name="Ada Lovelace" />);
-    expect(screen.getByTestId("avatar").props.accessibilityLabel).toBe("Ada Lovelace");
+    await render(<Avatar testID="avatar" name="Sam Rivera" />);
+    expect(screen.getByTestId("avatar").props.accessibilityLabel).toBe("Sam Rivera");
   });
 });

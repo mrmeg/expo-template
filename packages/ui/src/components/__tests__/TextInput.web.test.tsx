@@ -146,15 +146,15 @@ describe("TextInput on web", () => {
         useThemeStore.getState().setFonts({
           families: {
             sansSerif: {
-              regular: "RunsaSans_400Regular",
-              postScript: { regular: "RunsaSans-Regular" },
+              regular: "BrandSans_400Regular",
+              postScript: { regular: "BrandSans-Regular" },
             },
           },
           webWeightStrategy: "family",
         });
       });
       await rerender(<TextInput placeholder="Email" />);
-      expect(StyleSheet.flatten(screen.getByPlaceholderText("Email").props.style).fontFamily).toBe("RunsaSans_400Regular");
+      expect(StyleSheet.flatten(screen.getByPlaceholderText("Email").props.style).fontFamily).toBe("BrandSans_400Regular");
     } finally {
       await act(async () => {
         useThemeStore.getState().setFonts({});

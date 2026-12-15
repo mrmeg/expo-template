@@ -1339,7 +1339,7 @@ fields keep the family name as given; an explicit `style={{ fontFamily }}` on a
 field is always used as given):
 
 ```tsx
-useThemeStore.getState().setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } });
+useThemeStore.getState().setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } });
 ```
 
 To find a font file's PostScript name on macOS, open the `.ttf`/`.otf` in Font
@@ -1368,7 +1368,7 @@ before building a new primitive.
 | `BottomSheet` | Mobile-first modal sheets | Action pickers, mobile filters, quick edit forms |
 | `Button` | Commands and CTAs | Submit, save, delete, navigation CTAs; loading state keeps the resting width |
 | `Card` | One item in a collection, or a single tappable object; not a layout box. Takes `testID` and the accessibility props, pressable or not | Feed entries, grid tiles, carousel slides, a tappable summary |
-| `Carousel` | Horizontally snapping slides with pressable dots | Testimonials, onboarding pages, image galleries |
+| `Carousel` | Horizontally snapping slides with pressable dots | Onboarding pages, image galleries |
 | `Checkbox` | Boolean selection | Terms consent, checklists, multi-select filters |
 | `Collapsible` | One-off disclosure | Advanced settings, hidden helper text |
 | `Dialog`, `AlertDialog` | Modal decisions and custom modal content | Confirm delete, edit profile, blocking warnings |

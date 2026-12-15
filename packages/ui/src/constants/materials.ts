@@ -20,7 +20,7 @@
  * `saturate()`, which lifts the colors coming through the way iOS's materials
  * do.
  *
- * Values from the Daylight boards (Terlo redesign canvas): 22px blur,
+ * Values from the Daylight design boards: 22px blur,
  * saturate 170-180%, white 0.62 over light and a near-black 0.52 over dark.
  */
 export type GlassMaterial = "thin" | "regular" | "thick";

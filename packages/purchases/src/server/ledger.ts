@@ -1,11 +1,9 @@
 /**
  * Event → append-only ledger rows, normalized to one vocabulary so a metrics
  * dashboard can count trials, conversions, renewals, churn, refunds, and
- * reactivation without knowing which store the money moved through. Lifted from
- * NeuroSpicy `server/revenueCatEventProcessor.ts` (`buildRcLedgerRows`,
- * `mapRcStatus`, `providerSubscriptionId`) and `server/subscriptionLedger.ts`
- * (`SUBSCRIPTION_EVENT_TYPES`). Pure: the consumer owns idempotency
- * (`provider_event_id` + `event_type` unique), user resolution, and the insert.
+ * reactivation without knowing which store the money moved through. Pure: the
+ * consumer owns idempotency (`provider_event_id` + `event_type` unique), user
+ * resolution, and the insert.
  *
  * | RC type          | Rows                                                         |
  * |------------------|--------------------------------------------------------------|

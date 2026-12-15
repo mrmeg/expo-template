@@ -56,7 +56,7 @@ export function HomeSample({ framed, onNavigate }: { framed: boolean; onNavigate
               <Button preset="ghost" size="sm" accessibilityLabel="Notifications" onPress={() => {}}>
                 <Icon name="bell" size={20} color="foreground" decorative />
               </Button>
-              <Avatar name="Ada Lovelace" size={32} />
+              <Avatar name="Sam Rivera" size={32} />
             </View>
           }
         />

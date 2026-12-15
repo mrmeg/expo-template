@@ -54,7 +54,7 @@ interface DialogPresentationProps {
  * when `reactViewController()` finds a parent controller — removed the SwiftUI
  * view instead. Every `@expo/ui`-hosted control inside (`TextInput`, `Slider`,
  * `SegmentedControl`) was a zero-height box: no editable element, no focus, no
- * keyboard (fieldnest on iOS 27, `@mrmeg/expo-ui` 0.27.0; reproduced in the
+ * keyboard (seen on iOS 27 with `@mrmeg/expo-ui` 0.27.0; reproduced in the
  * template's `Dialog` `form` variant — the accessibility tree listed only the
  * field labels, and the same content mounted with the overlay removed).
  *

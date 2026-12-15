@@ -919,12 +919,12 @@ Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws 
 import { notify } from "@mrmeg/expo-ui/state";
 
 notify.success("Profile updated");
-notify({ type: "error", title: "Upload failed", action: { label: "Retry", onPress: retryUpload } });
+notify({ type: "error", title: "Upload failed", action: { label: "Try again", onPress: retryUpload } });
 
 await notify.promise(saveProfile(), {
   loading: "Saving…",
   success: "Profile saved",
-  error: "Could not save profile",
+  error: "Couldn't save your profile",
 });
 ```
 
@@ -1193,7 +1193,7 @@ On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
 - `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours.
-- Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
+- Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
 - Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`); passing `requiredHint` still wins over `input.required`.
 - `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
 

@@ -918,8 +918,8 @@ describe("TextInput", () => {
         useThemeStore.getState().setFonts({
           families: {
             sansSerif: {
-              regular: "RunsaSans_400Regular",
-              postScript: { regular: "RunsaSans-Regular" },
+              regular: "BrandSans_400Regular",
+              postScript: { regular: "BrandSans-Regular" },
             },
           },
         });
@@ -933,18 +933,18 @@ describe("TextInput", () => {
       );
 
       const [, textStyle] = screen.getByPlaceholderText("Email").props.style;
-      expect(textStyle.fontFamily).toBe("RunsaSans-Regular");
-      expect(StyleSheet.flatten(screen.getByText("Brand copy").props.style).fontFamily).toBe("RunsaSans_400Regular");
+      expect(textStyle.fontFamily).toBe("BrandSans-Regular");
+      expect(StyleSheet.flatten(screen.getByText("Brand copy").props.style).fontFamily).toBe("BrandSans_400Regular");
     });
 
     it("keeps the app's family name unchanged when setFonts has no postScript override and keeps non-bundled presets unchanged", async () => {
       await act(async () => {
         useThemeStore.getState().setFonts({
-          families: { sansSerif: { regular: "RunsaSans_400Regular" } },
+          families: { sansSerif: { regular: "BrandSans_400Regular" } },
         });
       });
       const { rerender } = await render(<TextInput placeholder="Custom" />);
-      expect(screen.getByPlaceholderText("Custom").props.style[1].fontFamily).toBe("RunsaSans_400Regular");
+      expect(screen.getByPlaceholderText("Custom").props.style[1].fontFamily).toBe("BrandSans_400Regular");
 
       await act(async () => {
         useThemeStore.getState().setFonts({});
@@ -959,8 +959,8 @@ describe("TextInput", () => {
         useThemeStore.getState().setFonts({
           families: {
             sansSerif: {
-              regular: "RunsaSans_400Regular",
-              postScript: { regular: "RunsaSans-Regular" },
+              regular: "BrandSans_400Regular",
+              postScript: { regular: "BrandSans-Regular" },
             },
           },
         });

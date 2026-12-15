@@ -456,7 +456,7 @@ describe("TextInput Android slots and style", () => {
       <TextInput
         placeholder="Code"
         multiline
-        style={{ minHeight: 88, textAlign: "center", fontSize: 16, fontFamily: "RunsaSans_400Regular" }}
+        style={{ minHeight: 88, textAlign: "center", fontSize: 16, fontFamily: "BrandSans_400Regular" }}
       />
     );
 
@@ -465,7 +465,7 @@ describe("TextInput Android slots and style", () => {
     expect(lifecycle.inputs[0].props.textAlign).toBe("center");
     expect(lifecycle.inputs[0].props.textStyle).toMatchObject({
       fontSize: 16,
-      fontFamily: "RunsaSans_400Regular",
+      fontFamily: "BrandSans_400Regular",
     });
 
     await rerender(
@@ -497,14 +497,14 @@ describe("TextInput Android slots and style", () => {
         useThemeStore.getState().setFonts({
           families: {
             sansSerif: {
-              regular: "RunsaSans_400Regular",
-              postScript: { regular: "RunsaSans-Regular" },
+              regular: "BrandSans_400Regular",
+              postScript: { regular: "BrandSans-Regular" },
             },
           },
         });
       });
       await rerender(<TextInput placeholder="Email" />);
-      expect(lifecycle.inputs[0].props.textStyle?.fontFamily).toBe("RunsaSans_400Regular");
+      expect(lifecycle.inputs[0].props.textStyle?.fontFamily).toBe("BrandSans_400Regular");
     } finally {
       await act(async () => {
         useThemeStore.getState().setFonts({});

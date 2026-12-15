@@ -432,7 +432,7 @@ says what they mean together and which files a fork swaps.
 
 A quiet, high-contrast foundation that gets out of the way of each app's
 brand. The kit should feel finished and calm on day one and disappear behind
-an app's own palette on day two — every decision below is a neutral default
+an app's own palette on day two. Every decision below is a neutral default
 with one accent, not a look a fork has to fight.
 
 ## Palette
@@ -505,7 +505,7 @@ Two families at most.
 - **Mono (data):** platform monospace via the `mono` variant, for codes, IDs
   and tabular figures.
 
-Forks replace faces with `setFonts` — never by patching `node_modules`.
+Forks replace faces with `setFonts`, never by patching `node_modules`.
 
 ## Shape, elevation, rhythm
 
@@ -561,7 +561,7 @@ Forks replace faces with `setFonts` — never by patching `node_modules`.
 
 A component frame with the wordmark's dot on its corner: a rounded-square
 stroke (a component's frame) interrupted at the bottom-right by a filled accent
-dot — the same dot that precedes `@mrmeg/expo-ui` in the web
+dot, the same dot that precedes `@mrmeg/expo-ui` in the web
 rail. It reads at 29 px (one ring, one dot) and needs no text.
 
 Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
@@ -607,7 +607,7 @@ live under it, linked from a Tools group on `/looks`: the Themed Showcase
    in `.env` (see `.env.example`).
 2. Mark: edit or replace the SVGs in `assets/brand/`, keep the file names, run
    `bun run brand:assets`, commit both. Keep the dark/tinted/monochrome
-   variants — iOS and Android render them without asking.
+   variants, since iOS and Android render them without asking.
 3. Palette: `setColors({ light, dark })` once at startup with the brand's
    `primary`/`accent`/`link` (and any other tokens); re-run the contrast test.
    To start from another look, `applyLook(look)` instead (or after, to layer
@@ -825,7 +825,7 @@ notify({ type: "success", title: "Saved", action: { label: "View", onPress: open
 await notify.promise(saveProfile(), {
   loading: "Saving…",
   success: "Profile saved",
-  error: "Could not save profile",
+  error: "Couldn't save your profile",
 });
 ```
 
@@ -1133,26 +1133,6 @@ it("never appends hex alpha to a theme token", () => {
 - [ ] Web: `bun run build && bun run start`; every route draws its icons in the server HTML, the theme row switches System / Light / Dark, tinted surfaces keep their tint in both schemes, and the console has no `is not a registered icon` warning or hydration warning.
 - [ ] Native: a dev build on iOS and Android; icons render on every tab, VoiceOver / TalkBack name every icon-only control, and the crash fallback (throw from a screen in development) draws its icons and reports to Sentry.
 - [ ] Screenshots re-checked where 0.28 changed shadows, skeletons or fonts.
-
-## Appendix — Portfolio Tier Scan (June 2026)
-
-Where each app stood when this guide was written; re-verify against `package.json` before trusting a row.
-
-| App | Expo | @mrmeg/expo-ui | Web output | Tier |
-|-----|------|----------------|-----------|------|
-| doglog | 56.0.9 | 0.7.3 | server | 1 |
-| fieldnest | 56.0.9 | 0.7.3 | server | 1 |
-| insinc | 56.0.8 | 0.7.0 | server | 1 |
-| tractor-tools-direct | 56.0.8 | 0.6.1 | server | 1 |
-| mrmeg | 55.0.23 | 0.1.10 | server | 2 |
-| downrangedays | 55.0.24 | 0.1.8 | server | 2 |
-| simplesell | 55.0.15 | 0.2.0 | server | 2 |
-| simplesell-preview-publish | 55.0.15 | 0.2.0 | server | 2 |
-| simplesell-site-builder | 55.0.15 | 0.2.0 | server | 2 |
-| firearm-pos | 54.0.30 | — | server | 3 |
-| mindmap | 54.0.33 | — | single | 3 |
-| julip | 52.0.18 | — | server | 3 |
-| WAGBI | 52.0.36 | — | server | 3 |
 
 ---
 
@@ -2108,12 +2088,12 @@ Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws 
 import { notify } from "@mrmeg/expo-ui/state";
 
 notify.success("Profile updated");
-notify({ type: "error", title: "Upload failed", action: { label: "Retry", onPress: retryUpload } });
+notify({ type: "error", title: "Upload failed", action: { label: "Try again", onPress: retryUpload } });
 
 await notify.promise(saveProfile(), {
   loading: "Saving…",
   success: "Profile saved",
-  error: "Could not save profile",
+  error: "Couldn't save your profile",
 });
 ```
 
@@ -2398,7 +2378,7 @@ On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
 - `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours.
-- Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
+- Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
 - Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`); passing `requiredHint` still wins over `input.required`.
 - `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
 

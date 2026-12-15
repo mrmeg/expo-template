@@ -19,8 +19,8 @@ const APPEARANCE_WIDTH = 216;
 /** The Settings sample: account header, profile fields, preference rows, actions, a tab bar. */
 export function SettingsSample({ framed, onNavigate }: { framed: boolean; onNavigate?: (screen: SampleScreen) => void }) {
   const { theme } = useTheme();
-  const [name, setName] = useState("Ada Lovelace");
-  const [email, setEmail] = useState("hello@terlo.app");
+  const [name, setName] = useState("Sam Rivera");
+  const [email, setEmail] = useState("hello@example.com");
   const [notifications, setNotifications] = useState(true);
   const [digest, setDigest] = useState(false);
   const [appearance, setAppearance] = useState("System");

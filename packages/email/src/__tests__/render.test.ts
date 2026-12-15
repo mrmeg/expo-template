@@ -176,7 +176,7 @@ describe("the plain-text part", () => {
     expect(email.text).toContain("1. First\n2. Second");
     expect(email.text).toContain("Pro plan × 2: $12.00\nTotal: $24.00");
     expect(email.text).toContain("View receipt: https://acme.example.com/r/1");
-    expect(email.text).toContain("> Line one\n> Line two\n— Priya");
+    expect(email.text).toContain("> Line one\n> Line two\nPriya");
     expect(email.text).toContain("Alex\nFounder");
     expect(email.text).toContain("\n--\nSent by Acme: https://acme.example.com");
     for (const href of hrefs(email.html)) {
@@ -209,6 +209,17 @@ describe("the plain-text part", () => {
   test("a quote keeps its lines, each marked as quoted", () => {
     const email = render([quote("One\n\nhttps://acme.example.com/x")]);
     expect(email.text).toContain("> One\n>\n> https://acme.example.com/x");
+  });
+
+  test("a quote indents without a left rule and puts attribution on its own muted line without an em dash", () => {
+    const email = render([quote("Line one\nLine two", "Priya")]);
+    expect(email.html).toContain('class="em-quote" style="padding:2px 0 2px 16px;"');
+    expect(email.html).not.toContain("border-left");
+    expect(email.html).not.toContain("&mdash;");
+    expect(email.html).toContain(`<p class="em-m" style="margin:8px 0 0 0;`);
+    expect(email.html).toContain(`>Priya</p>`);
+    expect(email.text).toContain("> Line one\n> Line two\nPriya");
+    expect(email.text).not.toContain("— Priya");
   });
 });
 

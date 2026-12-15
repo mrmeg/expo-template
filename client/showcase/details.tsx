@@ -81,6 +81,8 @@ export interface ComponentDetail {
   summary: string;
   /** Labelled variants, rendered as a wrapping row of live instances. */
   variants: ComponentVariant[];
+  /** Optional caption shown once under the variants stage (e.g. sample-data notice). */
+  variantsNote?: string;
   /** Copyable usage snippet. Must compile against the shipped API. */
   usage: string;
 }
@@ -893,6 +895,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
         ),
       },
     ],
+    variantsNote: "Sample figures, not live data",
     usage: `<StatCard
   label="Revenue"
   value="48.2"

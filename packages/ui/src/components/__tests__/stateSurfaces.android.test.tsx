@@ -4,7 +4,7 @@
  * A plain `View` whose `opacity` (or `pointerEvents`) follows component state
  * flips in and out of being a Fabric stacking context, and Android re-parents
  * its children on every flip (`addViewAt: cannot insert view … View already
- * has a parent`, doglog #57). Every such surface in the package spreads
+ * has a parent`). Every such surface in the package spreads
  * `stateSurfaceProps()`, which pins `collapsable={false}` on Android only.
  * `Platform.OS` is read at render time, so the flip below works per test
  * (same pattern as StyledText.android.test.tsx).
