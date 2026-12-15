@@ -7,6 +7,7 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { InputOTP } from "../InputOTP";
+import { configureExpoUiI18n } from "../../lib/i18n";
 
 // Mock useTheme hook
 jest.mock("../../hooks/useTheme", () => ({
@@ -99,5 +100,29 @@ describe("InputOTP", () => {
     await fireEvent.changeText(input, "123456");
 
     expect(onComplete).toHaveBeenCalledWith("123456");
+  });
+
+  it("translates hidden input and digit labels through configureExpoUiI18n while letting accessibilityLabel win", async () => {
+    configureExpoUiI18n((key, options) => {
+      if (key === "otp.input") return "Código de verificación";
+      if (key === "otp.digit") {
+        const { n, total } = options as { n: number; total: number };
+        return `Dígito ${n} de ${total}`;
+      }
+      return key;
+    });
+    try {
+      const { rerender } = await render(<InputOTP value="" onChangeText={() => {}} length={2} />);
+      expect(screen.getByLabelText("Código de verificación")).toBeTruthy();
+      expect(screen.getByLabelText("Dígito 1 de 2")).toBeTruthy();
+      expect(screen.getByLabelText("Dígito 2 de 2")).toBeTruthy();
+
+      await rerender(
+        <InputOTP value="" onChangeText={() => {}} length={2} accessibilityLabel="Custom code" />
+      );
+      expect(screen.getByLabelText("Custom code")).toBeTruthy();
+    } finally {
+      configureExpoUiI18n(null);
+    }
   });
 });

@@ -7,9 +7,10 @@ import "./forceWebPlatform";
 import "@/test/mockTheme";
 
 import React from "react";
-import { StyleSheet } from "react-native";
-import { act, render, screen } from "@testing-library/react-native";
+import { StyleSheet, View } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { TextInput } from "../TextInput";
+import { configureExpoUiI18n } from "../../lib/i18n";
 import { useThemeStore } from "../../state/themeStore";
 
 // The error icon is irrelevant here, and react-native-svg warns about the web
@@ -158,6 +159,41 @@ describe("TextInput on web", () => {
       await act(async () => {
         useThemeStore.getState().setFonts({});
       });
+    }
+  });
+
+  it("translates clear, password toggle, and error icon labels on web", async () => {
+    const es: Record<string, string> = {
+      "input.clear": "Borrar campo",
+      "input.showPassword": "Mostrar contraseña",
+      "input.hidePassword": "Ocultar contraseña",
+      "input.error": "Error de campo",
+    };
+    configureExpoUiI18n((key) => es[key] ?? key);
+    try {
+      const { rerender } = await render(
+        <TextInput value="hello" clearable placeholder="Field" />
+      );
+      expect(screen.getByLabelText("Borrar campo")).toBeTruthy();
+
+      await rerender(
+        <TextInput value="hello" error placeholder="Field" />
+      );
+      expect(screen.getByLabelText("Error de campo")).toBeTruthy();
+
+      await rerender(
+        <TextInput value="hello" clearable rightElement={<View />} placeholder="Field" />
+      );
+      expect(screen.getByLabelText("Borrar campo")).toBeTruthy();
+
+      await rerender(
+        <TextInput value="secret" secureTextEntry showSecureEntryToggle placeholder="Pass" />
+      );
+      const toggle = screen.getByLabelText("Mostrar contraseña");
+      await fireEvent.press(toggle);
+      expect(screen.getByLabelText("Ocultar contraseña")).toBeTruthy();
+    } finally {
+      configureExpoUiI18n(null);
     }
   });
 });

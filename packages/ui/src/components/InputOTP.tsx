@@ -15,6 +15,7 @@ import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { translateText } from "../lib/i18n";
 import type { Theme } from "../constants/colors";
 
 export interface InputOTPProps {
@@ -69,6 +70,11 @@ export interface InputOTPProps {
    * Custom style override for the container
    */
   style?: StyleProp<ViewStyle>;
+  /**
+   * Accessible name for the hidden input.
+   * @default translateText("otp.input", "Verification code input")
+   */
+  accessibilityLabel?: string;
 }
 
 const CELL_WIDTH = 36;
@@ -117,6 +123,7 @@ function InputOTP({
   secureTextEntry = false,
   inputMode = "numeric",
   style: styleOverride,
+  accessibilityLabel,
 }: InputOTPProps) {
   const { theme } = useTheme();
   // `ComponentRef<typeof RNTextInput>` rather than RN 0.88's `TextInputInstance`,
@@ -193,7 +200,11 @@ function InputOTP({
         textContentType="oneTimeCode"
         caretHidden
         style={styles.hiddenInput}
-        accessibilityLabel="Verification code input"
+        accessibilityLabel={
+          accessibilityLabel ??
+          translateText("otp.input", "Verification code input") ??
+          "Verification code input"
+        }
         importantForAccessibility="yes"
       />
 
@@ -275,7 +286,10 @@ function OTPCell({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={`Digit ${index + 1} of ${total}`}
+      accessibilityLabel={
+        translateText("otp.digit", `Digit ${index + 1} of ${total}`, { n: index + 1, total }) ??
+        `Digit ${index + 1} of ${total}`
+      }
       accessibilityState={{ disabled }}
       hitSlop={CELL_HIT_SLOP}
     >

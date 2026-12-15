@@ -10,5 +10,10 @@ export function translateText(key?: string, fallbackText?: string, options?: obj
   if (!key) return fallbackText;
   if (!translate) return fallbackText ?? key;
 
-  return translate(key, options) ?? fallbackText ?? key;
+  const translated = translate(key, options);
+  if (translated == null || translated === "" || translated === key) {
+    return fallbackText ?? key;
+  }
+
+  return translated;
 }

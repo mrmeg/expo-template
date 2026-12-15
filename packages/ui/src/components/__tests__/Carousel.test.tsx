@@ -20,6 +20,7 @@ import { ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } fr
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { Carousel, getCarouselIndex, resolveCarouselItemWidth } from "../Carousel";
+import { configureExpoUiI18n } from "../../lib/i18n";
 
 // Sentinel tokens so the dot assertions name the token, not a palette value.
 // Mocking `../../hooks/useTheme` (not the `@mrmeg/expo-ui/hooks` barrel) is what
@@ -521,5 +522,21 @@ describe("Carousel — re-clamps when children shrink", () => {
     expect(screen.getByTestId("carousel")).toBeTruthy();
     expect(screen.queryByTestId("carousel-status")).toBeNull();
     expect(screen.queryByTestId("carousel-dots")).toBeNull();
+  });
+
+  it("translates status text and slide dot labels through configureExpoUiI18n", async () => {
+    configureExpoUiI18n((key, options) => {
+      const { n, total } = (options ?? {}) as { n?: number; total?: number };
+      if (key === "carousel.status") return `${n} de ${total}`;
+      if (key === "carousel.slide") return `Diapositiva ${n} de ${total}`;
+      return key;
+    });
+    try {
+      await render(<Carousel>{slides(3)}</Carousel>);
+      expect(screen.getByText("1 de 3")).toBeTruthy();
+      expect(screen.getByTestId("carousel-dot-1").props.accessibilityLabel).toBe("Diapositiva 2 de 3");
+    } finally {
+      configureExpoUiI18n(null);
+    }
   });
 });

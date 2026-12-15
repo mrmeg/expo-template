@@ -5,6 +5,7 @@ export * from "./i18n";
 export * from "./mediaFrame";
 export * from "./mediaTime";
 export * from "./MotionView";
+export * from "./overlays";
 export * from "./stateSurface";
 export * from "./themedStyles";
 export * from "./webDocumentScroll";

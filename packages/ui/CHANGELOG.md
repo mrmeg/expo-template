@@ -26,6 +26,31 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   child keeps any role or label it already sets and receives the button role
   and label only when it has none; a `Button` keeps its visible `text` as its
   name.
+- **Built-in screen-reader labels and hints now follow `configureExpoUiI18n`.**
+  Fixed English names in `BottomSheet` (handle and close controls), `Drawer`
+  (backdrop, close, and sidebar toggle), `TextInput` (clear, show/hide
+  password, web error icon, and native required hint), `InputOTP` (input and
+  digit cells), `Carousel` (live page status and slide dots), `AvatarGroup`
+  (count summary), and `ThemeSelector` (default segment labels) now translate
+  through `configureExpoUiI18n`, with today's English as the fallback and
+  caller-passed props still winning. `translateText` now treats an empty string
+  or a returned key (as `i18next` returns for missing keys) as untranslated and
+  falls back to English instead of speaking a raw key name; every key is listed
+  in `packages/ui/README.md`.
+- **Web: a failed overlay chunk load no longer crashes the page.** When
+  `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select`, or `Tooltip`
+  cannot fetch its web engine (offline, or a stale chunk after a deploy), the
+  kit now logs the error once to `console.error`, leaves the page and trigger
+  intact with the pop-up closed, and tries again on the next press or
+  state-driven open; a pop-up already open in state opens once the chunk
+  arrives. Apps can also call `preloadOverlays()` from `@mrmeg/expo-ui/lib`
+  when idle to fetch the chunk early.
+- **Web: an overlay `Drawer` now manages keyboard focus and hides the page
+  behind it.** Opening a modal drawer moves focus into the panel, traps `Tab`
+  and `Shift+Tab` inside it, marks the covered page `aria-hidden="true"` for
+  screen readers, and returns focus to the element that opened it on close (if
+  still on the page), alongside existing `Escape` dismissal. The docked `rail`
+  variant and native platforms are unchanged.
 
 ## [0.46.0]
 

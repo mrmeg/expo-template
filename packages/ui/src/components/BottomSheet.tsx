@@ -25,6 +25,7 @@ import { useAncestorClaimWarning, useKeyboardDismissResponder } from "./keyboard
 import { warnIfBottomSheetHostDropsResize } from "./bottomSheetHostSupport";
 import { awaitDialogClose } from "./bottomSheetDismiss";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
+import { translateText } from "../lib/i18n";
 
 /**
  * BottomSheet — a sliding bottom sheet with a compound API, backed by the
@@ -263,13 +264,17 @@ interface BottomSheetFooterProps extends ViewProps {
 
 interface BottomSheetHandleProps {
   style?: StyleProp<ViewStyle>;
+  /** Accessible name for the handle. @default translateText("sheet.changeHeight", "Change sheet height") */
+  accessibilityLabel?: string;
+  /** Accessible hint for the handle. @default translateText("sheet.changeHeightHint", "Moves the sheet to the next snap point") */
+  accessibilityHint?: string;
 }
 
 interface BottomSheetCloseProps {
   asChild?: boolean;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** Accessible name for the close control. @default "Close" */
+  /** Accessible name for the close control. @default translateText("sheet.close", "Close") */
   accessibilityLabel?: string;
 }
 
@@ -461,7 +466,7 @@ function SheetCloseButton({ style }: { style?: StyleProp<ViewStyle> }) {
     <Animated.View style={[style, scaleStyle]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={translateText("sheet.close", "Close") ?? "Close"}
         onPress={() => onOpenChange(false)}
         onPressIn={pressHandlers.onPressIn}
         onPressOut={pressHandlers.onPressOut}
@@ -854,7 +859,7 @@ function containsHandle(node: React.ReactNode): boolean {
   });
 }
 
-function BottomSheetHandle({ style }: BottomSheetHandleProps) {
+function BottomSheetHandle({ style, accessibilityLabel, accessibilityHint }: BottomSheetHandleProps) {
   const { cycleSnapPoint, snapPoints } = useBottomSheetContext();
   const { theme } = useTheme();
   const disabled = snapPoints.length < 2;
@@ -862,8 +867,14 @@ function BottomSheetHandle({ style }: BottomSheetHandleProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Change sheet height"
-      accessibilityHint="Moves the sheet to the next snap point"
+      accessibilityLabel={
+        accessibilityLabel ?? translateText("sheet.changeHeight", "Change sheet height") ?? "Change sheet height"
+      }
+      accessibilityHint={
+        accessibilityHint ??
+        translateText("sheet.changeHeightHint", "Moves the sheet to the next snap point") ??
+        "Moves the sheet to the next snap point"
+      }
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={cycleSnapPoint}
@@ -1060,6 +1071,8 @@ function BottomSheetClose({
 
   const handlePress = () => onOpenChange(false);
 
+  const defaultCloseLabel = translateText("sheet.close", "Close") ?? "Close";
+
   if (asChild && React.isValidElement(children)) {
     const child = children as React.ReactElement<any>;
     const childProps = child.props as Record<string, unknown>;
@@ -1075,7 +1088,7 @@ function BottomSheetClose({
     const hasTextProp = Boolean(childProps.text) || Boolean(childProps.tx);
     const resolvedLabel = hasExplicitLabel
       ? undefined
-      : accessibilityLabel ?? (hasTextProp ? undefined : "Close");
+      : accessibilityLabel ?? (hasTextProp ? undefined : defaultCloseLabel);
 
     return React.cloneElement(child, {
       onPress: handlePress,
@@ -1092,7 +1105,7 @@ function BottomSheetClose({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? "Close"}
+      accessibilityLabel={accessibilityLabel ?? defaultCloseLabel}
       onPress={handlePress}
       style={[Platform.OS === "web" && { cursor: "pointer" as any }, styleOverride]}
     >
