@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   type ReactNode,
@@ -30,6 +31,7 @@ import Animated, {
 import * as ExpoRouter from "expo-router";
 import { useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import {
+  clampScrollY,
   createInitialNativeHeaderMotion,
   glowOverscrollTranslateY,
   revealNativeHeaderMotion,
@@ -54,7 +56,6 @@ export type {
 const SLIDE_DURATION_MS = 220;
 const BACKDROP_FADE_OUT_MS = 160;
 const SLIDE_EASING = Easing.bezier(0.2, 0, 0, 1);
-const IOS_TAB_BAR_HEIGHT = 49;
 
 // Created once at module scope so Reanimated preserves component identity across renders.
 const AnimatedSectionList = Animated.createAnimatedComponent(SectionList) as unknown as React.ComponentType<
@@ -178,9 +179,11 @@ export function createNativeHeaderRouteMotion(
   const barHeight = makeMutable(initialBarHeight);
   const topInset = makeMutable(initialTopInset);
   const reducedMotion = makeMutable(false);
+  const focusedScrollers = makeMutable<readonly string[] | null>(null);
 
   const listeners = new Set<(state: NativeHeaderDiscreteState) => void>();
   const focusedOffsetGetters: Array<() => number> = [];
+  const focusedScrollerIds = new Set<string>();
 
   let discrete: NativeHeaderDiscreteState = {
     hidden: init.hidden,
@@ -286,6 +289,7 @@ export function createNativeHeaderRouteMotion(
     barHeight,
     topInset,
     reducedMotion,
+    focusedScrollers,
     getDiscreteState: () => discrete,
     subscribeDiscrete(listener) {
       listeners.add(listener);
@@ -322,9 +326,16 @@ export function createNativeHeaderRouteMotion(
         lastY: next.anchorY,
       });
     },
-    registerFocusedOffsetGetter(getter) {
+    registerFocusedOffsetGetter(getter, scrollerId) {
       focusedOffsetGetters.push(getter);
+      if (scrollerId !== undefined) {
+        focusedScrollerIds.add(scrollerId);
+        focusedScrollers.value = [...focusedScrollerIds];
+      }
       return () => {
+        if (scrollerId !== undefined && focusedScrollerIds.delete(scrollerId)) {
+          focusedScrollers.value = [...focusedScrollerIds];
+        }
         const idx = focusedOffsetGetters.lastIndexOf(getter);
         if (idx >= 0) focusedOffsetGetters.splice(idx, 1);
       };
@@ -375,11 +386,11 @@ export function createNativeHeaderRouteMotion(
 }
 
 function useContentInsetValues(automaticInsets: boolean) {
-  const { isTabRoute } = useNativeHeaderScrollContext();
   const insets = useWindowInsets();
   const useAuto = Platform.OS === "ios" && automaticInsets;
   const topInsetVal = useAuto ? insets.top : 0;
-  const bottomInsetVal = useAuto ? (isTabRoute ? IOS_TAB_BAR_HEIGHT + insets.bottom : insets.bottom) : 0;
+  // In a tab the window inset already counts the tab bar.
+  const bottomInsetVal = useAuto ? insets.bottom : 0;
 
   const topContentInsetSV = useSharedValue(topInsetVal);
   const bottomContentInsetSV = useSharedValue(bottomInsetVal);
@@ -401,15 +412,24 @@ const useFocusEffectSafe: typeof ExpoRouter.useFocusEffect =
       useEffect(() => effect(), [effect]);
     };
 
-function useFocusedOffsetRegistration(
+/**
+ * While its screen is focused, lets this scroll view move the route's header
+ * and gives `reveal()` its offset. The tabs share one header, and a tab left
+ * scrolled keeps reporting: iOS clamps its offset when the keyboard hides and
+ * shows the tab bar, and that late event used to hide the header of the tab on
+ * screen. A screen may register several (the Media tab has its grid and its
+ * empty state), whichever of them is mounted.
+ */
+function useFocusedScrollerRegistration(
   motion: NativeHeaderRouteMotion | null,
+  scrollerId: string,
   localClampedY: SharedValue<number>,
 ) {
   useFocusEffectSafe(
     useCallback(() => {
       if (!motion) return;
-      return motion.registerFocusedOffsetGetter(() => localClampedY.get());
-    }, [motion, localClampedY]),
+      return motion.registerFocusedOffsetGetter(() => localClampedY.get(), scrollerId);
+    }, [motion, scrollerId, localClampedY]),
   );
 }
 
@@ -422,6 +442,7 @@ export function useNativeHeaderScrollHandler(options?: { automaticInsets?: boole
   const { motion } = useNativeHeaderScrollContext();
   const automaticInsets = options?.automaticInsets ?? false;
   const { topContentInsetSV, bottomContentInsetSV } = useContentInsetValues(automaticInsets);
+  const scrollerId = useId();
   const localClampedY = useSharedValue(0);
   const lastMaxScrollY = useSharedValue(0);
 
@@ -429,6 +450,7 @@ export function useNativeHeaderScrollHandler(options?: { automaticInsets?: boole
   const fbPhase = useSharedValue<NativeHeaderPhase>("top");
   const fbNum = useSharedValue(0);
   const fbBool = useSharedValue(false);
+  const fbFocused = useSharedValue<readonly string[] | null>(null);
 
   const hasMotion = motion !== null;
   const phaseSV = (motion?.phase ?? fbPhase) as SharedValue<NativeHeaderPhase>;
@@ -444,6 +466,7 @@ export function useNativeHeaderScrollHandler(options?: { automaticInsets?: boole
   const barHeightSV = (motion?.barHeight ?? fbNum) as SharedValue<number>;
   const topInsetSV = (motion?.topInset ?? fbNum) as SharedValue<number>;
   const reducedMotionSV = (motion?.reducedMotion ?? fbBool) as SharedValue<boolean>;
+  const focusedScrollersSV = (motion?.focusedScrollers ?? fbFocused) as SharedValue<readonly string[] | null>;
   const notifyDiscrete = motion?.notifyDiscreteFromUI ?? null;
 
   const animatedHandler = useAnimatedScrollHandler(
@@ -457,6 +480,15 @@ export function useNativeHeaderScrollHandler(options?: { automaticInsets?: boole
           0,
           event.contentSize.height + topContentInset + bottomContentInset - event.layoutMeasurement.height,
         );
+        // Past this offset the end of the content is in view, whatever bar or
+        // inset lies below it: only the travel up to here moves the header.
+        const contentEndY = event.contentSize.height + topContentInset - event.layoutMeasurement.height;
+        const focused = focusedScrollersSV.get();
+        if (focused !== null && !focused.includes(scrollerId)) {
+          // Another screen drives the header. Keep the offset for its return.
+          localClampedY.set(clampScrollY(event.contentOffset.y + topContentInset, maxScrollY));
+          return;
+        }
         lastMaxScrollY.set(maxScrollY);
 
         const prevHidden = hiddenSV.get();
@@ -476,6 +508,7 @@ export function useNativeHeaderScrollHandler(options?: { automaticInsets?: boole
           rawScrollY: event.contentOffset.y,
           topContentInset,
           maxScrollY,
+          contentEndY,
           barHeight: barHeightSV.get(),
           topInset: topInsetSV.get(),
           pinnedBackdrop: pinnedBackdropSV.get(),
@@ -501,6 +534,8 @@ export function useNativeHeaderScrollHandler(options?: { automaticInsets?: boole
       onEndDrag: (event) => {
         "worklet";
         if (!hasMotion) return;
+        const focused = focusedScrollersSV.get();
+        if (focused !== null && !focused.includes(scrollerId)) return;
         const velocityY = event.velocity ? Math.abs(event.velocity.y) : 0;
         if (velocityY > 0.05) return;
         const prevHidden = hiddenSV.get();
@@ -542,6 +577,8 @@ export function useNativeHeaderScrollHandler(options?: { automaticInsets?: boole
       onMomentumEnd: () => {
         "worklet";
         if (!hasMotion) return;
+        const focused = focusedScrollersSV.get();
+        if (focused !== null && !focused.includes(scrollerId)) return;
         const prevHidden = hiddenSV.get();
         const prevElevated = targetBackdropSV.get() > 0;
         const prev: NativeHeaderMotionState = {
@@ -579,10 +616,10 @@ export function useNativeHeaderScrollHandler(options?: { automaticInsets?: boole
         );
       },
     },
-    [motion, hasMotion, notifyDiscrete],
+    [motion, hasMotion, notifyDiscrete, scrollerId],
   );
 
-  useFocusedOffsetRegistration(motion, localClampedY);
+  useFocusedScrollerRegistration(motion, scrollerId, localClampedY);
 
   return hasMotion ? animatedHandler : undefined;
 }

@@ -1,8 +1,9 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { useForm } from "react-hook-form";
+import { colors } from "@mrmeg/expo-ui/constants";
 import {
   ScreenBackdropContext,
   ScreenChromeContext,
@@ -335,6 +336,34 @@ describe("iOS native header fault regressions (F1–F5)", () => {
       expect(refinedFill.backgroundColor).toBeTruthy();
       expect(refinedFill.backgroundColor).not.toContain("rgba");
       await cleanup();
+    }
+  });
+
+  // Android draws no blur behind the header, so any see-through fill leaves
+  // the words under it sharp enough to read.
+  it.each(["light", "dark"] as const)("F5: Lumen on Android is opaque behind the title and the clock (%s)", async (scheme) => {
+    const originalOS = Platform.OS;
+    Platform.OS = "android";
+    useThemeStore.getState().setTheme(scheme);
+    applyLook(lumenLook);
+    try {
+      await render(
+        <SafeAreaInsetsContext.Provider value={IPHONE_INSETS}>
+          <NativeAutoHideHeader
+            options={{ title: "Chat" }}
+            route={{ key: `android-${scheme}`, name: "chat" }}
+            navigation={{ goBack: jest.fn() }}
+            registry={createNativeHeaderRegistry()}
+          />
+        </SafeAreaInsetsContext.Provider>,
+      );
+      const fill = (testID: string) =>
+        (StyleSheet.flatten(screen.getByTestId(testID).props.style) as { backgroundColor?: string }).backgroundColor;
+      const surface = colors[scheme].colors.background;
+      expect(fill("native-header-backdrop-fill")).toBe(surface);
+      expect(fill("native-header-status-veil-fill")).toBe(surface);
+    } finally {
+      Platform.OS = originalOS;
     }
   });
 });

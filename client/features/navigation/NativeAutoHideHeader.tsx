@@ -252,7 +252,10 @@ export function NativeAutoHideHeader({
   const BlurView = isIos && glassChrome ? loadExpoBlur()?.BlurView : null;
   const material = glassMaterials[scheme].regular;
   const edge = glassEdges[scheme];
-  const backdropFill = glassChrome
+  // Android draws no blur here, so any gap in the fill shows sharp, readable
+  // text behind the title and the clock: its header is opaque in every look.
+  const seeThrough = glassChrome && isIos;
+  const backdropFill = seeThrough
     ? withAlpha(theme.colors.background, BlurView ? material.fill : material.solid)
     : theme.colors.background;
   const backdropBorder = glassChrome ? edge.border : theme.colors.border;
@@ -311,7 +314,7 @@ export function NativeAutoHideHeader({
   const veil = topInset > 0
     ? resolveStatusBarVeilSpec({
       backgroundColor: theme.colors.background,
-      glassChrome,
+      glassChrome: seeThrough,
       hasBlur: Boolean(BlurView),
     })
     : null;
@@ -378,7 +381,10 @@ export function NativeAutoHideHeader({
               style={StyleSheet.absoluteFill}
             />
           ) : null}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: backdropFill }]} />
+          <View
+            testID="native-header-backdrop-fill"
+            style={[StyleSheet.absoluteFill, { backgroundColor: backdropFill }]}
+          />
         </Animated.View>
 
         <View style={styles.row}>

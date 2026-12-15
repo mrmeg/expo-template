@@ -611,7 +611,11 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
   ),
 
   TextInput: () => (
-    <TextInput size="sm" defaultValue="hello@terlo.app" editable={false} />
+    // The field has no width of its own; in the card's centred row it shrinks
+    // to a thin line unless something stretches.
+    <View style={{ alignSelf: "stretch" }}>
+      <TextInput size="sm" defaultValue="hello@example.com" editable={false} />
+    </View>
   ),
 
   Toggle: () => (

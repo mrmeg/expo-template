@@ -7,6 +7,7 @@ import { spacing } from "../constants/spacing";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
+import { busyState } from "../lib/busyState";
 import { useScalePress } from "../hooks/useScalePress";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useItemControlLabel } from "./Item";
@@ -280,7 +281,7 @@ function Toggle({
           accessibilityState={{
             selected: props.pressed,
             disabled: !!isDisabled,
-            busy: loading,
+            busy: busyState(loading, props.accessibilityLabel ?? props["aria-label"] ?? rowLabel.accessibilityLabel),
           }}
         >
           {loading ? (

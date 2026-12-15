@@ -15,7 +15,7 @@
  * bare global.
  */
 
-import { Platform } from "react-native";
+import { Appearance, Platform } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -570,6 +570,129 @@ describe("system theme listener sharing", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
 
         expect(store.useThemeStore.getState().systemContrast).toBe("more");
+      });
+    });
+
+    // iOS applies `setColorScheme` to the windows later, on its main thread:
+    // until then `getColorScheme()` still answers with the old value, and the
+    // change event fires only when the answer really changed.
+    describe("the choice on the app's windows", () => {
+      type Scheme = "light" | "dark";
+      let phone: Scheme;
+      let override: Scheme | null;
+      let reported: Scheme;
+      let setColorScheme: jest.Mock;
+      let onChange: ((preferences: { colorScheme: Scheme }) => void) | undefined;
+
+      /** The main thread catches up: windows take the override, or the phone's theme. */
+      function flushNative() {
+        const next = override ?? phone;
+        if (next === reported) return;
+        reported = next;
+        onChange?.({ colorScheme: next });
+      }
+
+      function loadStore(os: "ios" | "android" = "ios") {
+        override = null;
+        reported = phone;
+        onChange = undefined;
+        setColorScheme = jest.fn((scheme: Scheme | "unspecified") => {
+          override = scheme === "unspecified" ? null : scheme;
+        });
+        const fakePhone = (appearance: ReactNativeModule["Appearance"]) => {
+          jest.spyOn(appearance, "getColorScheme").mockImplementation(() => reported);
+          jest.spyOn(appearance, "setColorScheme").mockImplementation(setColorScheme);
+          jest.spyOn(appearance, "addChangeListener").mockImplementation((handler) => {
+            onChange = handler as typeof onChange;
+            return { remove: jest.fn() } as unknown as ReturnType<typeof appearance.addChangeListener>;
+          });
+        };
+        // `react-native` requires `Appearance` on each read: the isolated
+        // registry serves the store's module load, the outer one every later call.
+        fakePhone(Appearance);
+        const store = freshStore(os, (rn) => fakePhone(rn.Appearance));
+        // The same goes for `Platform`.
+        (Platform as { OS: string }).OS = os;
+        return store;
+      }
+
+      beforeEach(() => {
+        phone = "light";
+      });
+
+      afterEach(async () => {
+        (Platform as { OS: string }).OS = "ios";
+        jest.restoreAllMocks();
+        await AsyncStorage.clear();
+      });
+
+      it("gives the windows the chosen theme, and lets go for system", () => {
+        const { useThemeStore: store } = loadStore();
+        store.getState().setTheme("dark");
+        expect(setColorScheme).toHaveBeenLastCalledWith("dark");
+        store.getState().setTheme("light");
+        expect(setColorScheme).toHaveBeenLastCalledWith("light");
+        store.getState().setTheme("system");
+        expect(setColorScheme).toHaveBeenLastCalledWith("unspecified");
+      });
+
+      it("does not take its own override for the phone's theme", () => {
+        const { useThemeStore: store, syncSystemTheme } = loadStore();
+        store.getState().setTheme("dark");
+        flushNative();
+        expect(store.getState().systemTheme).toBe("light");
+        syncSystemTheme();
+        expect(store.getState().systemTheme).toBe("light");
+      });
+
+      it.each([
+        ["stayed light", "light"],
+        ["turned dark meanwhile", "dark"],
+      ] as const)("lands on the phone's theme from Dark to System when the phone %s", (_, nextPhone) => {
+        const { useThemeStore: store } = loadStore();
+        store.getState().setTheme("dark");
+        flushNative();
+        phone = nextPhone;
+        flushNative();
+
+        store.getState().setTheme("system");
+        flushNative();
+
+        expect(store.getState().systemTheme).toBe(nextPhone);
+        // And it follows the phone again.
+        phone = nextPhone === "dark" ? "light" : "dark";
+        flushNative();
+        expect(store.getState().systemTheme).toBe(phone);
+      });
+
+      it("puts a saved choice on the windows at launch", async () => {
+        await AsyncStorage.setItem(THEME_STORAGE_KEY, "dark");
+        const { useThemeStore: store } = loadStore();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        flushNative();
+
+        expect(store.getState().userTheme).toBe("dark");
+        expect(setColorScheme).toHaveBeenCalledWith("dark");
+        expect(store.getState().systemTheme).toBe("light");
+      });
+
+      it("leaves an app's own override alone while the theme is system", async () => {
+        await AsyncStorage.setItem(THEME_STORAGE_KEY, "system");
+        const { useThemeStore: store } = loadStore();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        override = "dark";
+        flushNative();
+        store.getState().setTheme("system");
+
+        expect(setColorScheme).not.toHaveBeenCalled();
+        expect(store.getState().systemTheme).toBe("dark");
+      });
+
+      it("does nothing on Android", () => {
+        const { useThemeStore: store } = loadStore("android");
+        store.getState().setTheme("dark");
+        store.getState().setTheme("system");
+        expect(setColorScheme).not.toHaveBeenCalled();
       });
     });
 

@@ -28,6 +28,7 @@ import { useScalePress } from "../hooks/useScalePress";
 import { useShape } from "../hooks/useShape";
 import { createThemedStyles } from "../lib/themedStyles";
 import { stateSurfaceProps } from "../lib/stateSurface";
+import { busyState } from "../lib/busyState";
 import { composeRefs } from "../lib/composeRefs";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 
@@ -80,6 +81,34 @@ const getNativeHitSlop = (sizeConfig: { height: number }) => {
   const slop = verticalSlopFor(sizeConfig.height);
   return slop > 0 ? { top: slop, bottom: slop, left: 0, right: 0 } : undefined;
 };
+
+/** Styles that size a button from the space its parent offers, whatever their value. */
+const PARENT_SIZED_KEYS = ["flex", "flexGrow", "flexShrink", "flexBasis", "aspectRatio"] as const;
+
+/** Lengths that do the same when they are a percentage. */
+const PERCENTAGE_KEYS = [
+  "width", "minWidth", "maxWidth",
+  "height", "minHeight", "maxHeight",
+  "margin", "marginHorizontal", "marginVertical",
+  "marginTop", "marginRight", "marginBottom", "marginLeft", "marginStart", "marginEnd",
+] as const;
+
+/**
+ * Whether the caller's `style` is measured against the parent. An extra box in
+ * between changes the answer: a surface with `flex: 1` would fill the alignment
+ * wrapper's height, and `width: "100%"` would be 100% of the wrapper.
+ */
+function isSizedByParent(style: ViewStyle | null | undefined): boolean {
+  if (!style) return false;
+  return (
+    style.position === "absolute" ||
+    PARENT_SIZED_KEYS.some((key) => style[key] != null) ||
+    PERCENTAGE_KEYS.some((key) => {
+      const value = style[key];
+      return typeof value === "string" && value.endsWith("%");
+    })
+  );
+}
 
 function isIconOnlyNode(node: React.ReactNode): boolean {
   if (node == null || typeof node === "boolean") return true;
@@ -386,8 +415,21 @@ function ButtonRoot(props: ButtonProps) {
     minTouchTarget &&
     !fullWidth &&
     isIconOnlyButton({ tx, text, children, LeftAccessory, RightAccessory });
+  // Placement in the parent. A default button is as wide as its content, and
+  // it follows the parent's `alignItems` when that is `center` or `flex-end`.
+  // Yoga cannot do both from one node: `alignSelf: "flex-start"` ignores the
+  // parent, `auto` stretches the button across a default (stretch) column, and
+  // `width: "fit-content"` is parsed but laid out like `auto`. So the root is a
+  // layout-only View that takes the parent's alignment (spanning a stretch
+  // column invisibly, shrinking to the button otherwise) with the Pressable at
+  // its start. With `fullWidth`, an explicit `style.alignSelf` or a style that
+  // is measured against the parent (see `isSizedByParent`) the wrapper is
+  // `display: "contents"` and the Pressable is laid out as a direct child.
+  const explicitAlignSelf = fullWidth ? "stretch" : (flattenedStyle?.alignSelf as ViewStyle["alignSelf"]);
+  const alignWrapperStyle: ViewStyle | undefined =
+    explicitAlignSelf || isSizedByParent(flattenedStyle) ? { display: "contents" } : undefined;
   const pressableStyle: ViewStyle = {
-    alignSelf: fullWidth ? "stretch" : (flattenedStyle?.alignSelf as ViewStyle["alignSelf"]) ?? "flex-start",
+    alignSelf: explicitAlignSelf ?? "flex-start",
     ...(minTouchTarget && {
       minHeight: spacing.touchTarget,
       justifyContent: "center",
@@ -463,108 +505,114 @@ function ButtonRoot(props: ButtonProps) {
     <TextColorContext.Provider value={textColor}>
       <TextSelectabilityContext.Provider value={false}>
         <TextStyleContext.Provider value={labelTextStyle}>
-          <Pressable
-            ref={composedRef}
-            accessibilityRole="button"
-            accessibilityState={{ ...accessibilityState, disabled: !!isDisabled, busy: loading }}
-            {...rest}
-            onPressIn={handlePressIn}
-            onPressOut={handlePressOut}
-            onFocus={showFocusRing}
-            onBlur={hideFocusRing}
-            style={pressableStyle}
-            hitSlop={rest.hitSlop ?? (Platform.OS === "web" || minTouchTarget ? undefined : getNativeHitSlop(sizeConfig))}
-            // Never `false`: RN's Pressable would overwrite a consumer
-            // `accessibilityState.disabled` with it.
-            disabled={pressBlocked || undefined}
-          >
-            {(state) => (
-              <Animated.View style={scaleStyle}>
-                <View
-                  // Android: fixed native tree across disabled/pressed/loading
-                  // flips (see `stateSurfaceProps`).
-                  {...stateSurfaceProps()}
-                  style={[
-                    styles.button,
-                    // Host-app radius override (see `setShape`). Sits right
-                    // after the static radius so presets, state styles, and —
-                    // critically — the caller `style` spread below still win.
-                    buttonShape?.borderRadius !== undefined && { borderRadius: buttonShape.borderRadius },
-                    preset === "default" && styles.buttonDefault,
-                    preset === "outline" && styles.buttonOutline,
-                    preset === "ghost" && styles.buttonGhost,
-                    preset === "link" && styles.buttonLink,
-                    preset === "destructive" && styles.buttonDestructive,
-                    preset === "secondary" && styles.buttonSecondary,
-                    fullWidth && styles.fullWidth,
-                    withShadow && !isDisabled && shadowStyle,
-                    state.pressed && preset === "outline" && styles.pressedMuted,
-                    state.pressed && preset === "ghost" && styles.pressedMuted,
-                    state.pressed && styles.pressed,
-                    state.pressed && pressedStyleOverride,
-                    isDisabled && styles.disabled,
-                    isDisabled && disabledStyleOverride,
-                    // An announce-only disabled button is still focusable: show its ring.
-                    focused && !pressBlocked && focusRingStyle,
-                    loading && restingWidth !== undefined && !fullWidth && { width: restingWidth },
-                    // Spread array styles from Slot to prevent nested arrays on web
-                    ...(Array.isArray(styleOverride) ? styleOverride : [styleOverride]),
-                  ]}
-                  onLayout={measuresRestingWidth ? handleButtonLayout : undefined}
-                >
-                  {loading && (
-                    <View style={[styles.loaderOverlay, { pointerEvents: "none" }]}>
-                      <ActivityIndicator
-                        size="small"
-                        color={textColor}
-                      />
+          <View style={alignWrapperStyle}>
+            <Pressable
+              ref={composedRef}
+              accessibilityRole="button"
+              accessibilityState={{
+                ...accessibilityState,
+                disabled: !!isDisabled,
+                busy: busyState(loading, rest.accessibilityLabel ?? rest["aria-label"]),
+              }}
+              {...rest}
+              onPressIn={handlePressIn}
+              onPressOut={handlePressOut}
+              onFocus={showFocusRing}
+              onBlur={hideFocusRing}
+              style={pressableStyle}
+              hitSlop={rest.hitSlop ?? (Platform.OS === "web" || minTouchTarget ? undefined : getNativeHitSlop(sizeConfig))}
+              // Never `false`: RN's Pressable would overwrite a consumer
+              // `accessibilityState.disabled` with it.
+              disabled={pressBlocked || undefined}
+            >
+              {(state) => (
+                <Animated.View style={scaleStyle}>
+                  <View
+                    // Android: fixed native tree across disabled/pressed/loading
+                    // flips (see `stateSurfaceProps`).
+                    {...stateSurfaceProps()}
+                    style={[
+                      styles.button,
+                      // Host-app radius override (see `setShape`). Sits right
+                      // after the static radius so presets, state styles, and —
+                      // critically — the caller `style` spread below still win.
+                      buttonShape?.borderRadius !== undefined && { borderRadius: buttonShape.borderRadius },
+                      preset === "default" && styles.buttonDefault,
+                      preset === "outline" && styles.buttonOutline,
+                      preset === "ghost" && styles.buttonGhost,
+                      preset === "link" && styles.buttonLink,
+                      preset === "destructive" && styles.buttonDestructive,
+                      preset === "secondary" && styles.buttonSecondary,
+                      fullWidth && styles.fullWidth,
+                      withShadow && !isDisabled && shadowStyle,
+                      state.pressed && preset === "outline" && styles.pressedMuted,
+                      state.pressed && preset === "ghost" && styles.pressedMuted,
+                      state.pressed && styles.pressed,
+                      state.pressed && pressedStyleOverride,
+                      isDisabled && styles.disabled,
+                      isDisabled && disabledStyleOverride,
+                      // An announce-only disabled button is still focusable: show its ring.
+                      focused && !pressBlocked && focusRingStyle,
+                      loading && restingWidth !== undefined && !fullWidth && { width: restingWidth },
+                      // Spread array styles from Slot to prevent nested arrays on web
+                      ...(Array.isArray(styleOverride) ? styleOverride : [styleOverride]),
+                    ]}
+                    onLayout={measuresRestingWidth ? handleButtonLayout : undefined}
+                  >
+                    {loading && (
+                      <View style={[styles.loaderOverlay, { pointerEvents: "none" }]}>
+                        <ActivityIndicator
+                          size="small"
+                          color={textColor}
+                        />
+                      </View>
+                    )}
+
+                    <View {...stateSurfaceProps()} style={[styles.content, loading && styles.loadingContent, { pointerEvents: loading ? "none" : "auto" }]}>
+                      {!!LeftAccessory && (
+                        <LeftAccessory
+                          style={styles.leftAccessory}
+                          pressableState={state}
+                          disabled={isDisabled}
+                        />
+                      )}
+
+                      {(tx || text) ? (
+                        <StyledText
+                          tx={tx}
+                          text={text}
+                          txOptions={txOptions}
+                          style={[
+                            labelTextStyle,
+                            state.pressed && styles.pressedText,
+                            state.pressed && pressedTextStyleOverride,
+                            isDisabled && disabledTextStyleOverride,
+                            textStyleOverride,
+                          ]}
+                        />
+                      ) : (
+                        // Children render as-is. For text content, use the explicit
+                        // <Button.Text> subcomponent so it inherits control typography
+                        // via context instead of relying on a runtime `typeof` check.
+                        children ?? null
+                      )}
+
+                      {!!RightAccessory && (
+                        <RightAccessory
+                          style={styles.rightAccessory}
+                          pressableState={state}
+                          disabled={isDisabled}
+                        />
+                      )}
                     </View>
-                  )}
 
-                  <View {...stateSurfaceProps()} style={[styles.content, loading && styles.loadingContent, { pointerEvents: loading ? "none" : "auto" }]}>
-                    {!!LeftAccessory && (
-                      <LeftAccessory
-                        style={styles.leftAccessory}
-                        pressableState={state}
-                        disabled={isDisabled}
-                      />
-                    )}
-
-                    {(tx || text) ? (
-                      <StyledText
-                        tx={tx}
-                        text={text}
-                        txOptions={txOptions}
-                        style={[
-                          labelTextStyle,
-                          state.pressed && styles.pressedText,
-                          state.pressed && pressedTextStyleOverride,
-                          isDisabled && disabledTextStyleOverride,
-                          textStyleOverride,
-                        ]}
-                      />
-                    ) : (
-                      // Children render as-is. For text content, use the explicit
-                      // <Button.Text> subcomponent so it inherits control typography
-                      // via context instead of relying on a runtime `typeof` check.
-                      children ?? null
-                    )}
-
-                    {!!RightAccessory && (
-                      <RightAccessory
-                        style={styles.rightAccessory}
-                        pressableState={state}
-                        disabled={isDisabled}
-                      />
-                    )}
+                    {/* Transparent hit extender (web); last child so it paints above the content. */}
+                    <WebHitTarget insets={webHitInsets} border={hitBorder} testID="button-hit-target" />
                   </View>
-
-                  {/* Transparent hit extender (web); last child so it paints above the content. */}
-                  <WebHitTarget insets={webHitInsets} border={hitBorder} testID="button-hit-target" />
-                </View>
-              </Animated.View>
-            )}
-          </Pressable>
+                </Animated.View>
+              )}
+            </Pressable>
+          </View>
         </TextStyleContext.Provider>
       </TextSelectabilityContext.Provider>
     </TextColorContext.Provider>

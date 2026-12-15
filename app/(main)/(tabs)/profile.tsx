@@ -39,7 +39,6 @@ import {
   type BillingSummary,
 } from "@/client/features/billing";
 import type { Theme } from "@mrmeg/expo-ui/constants";
-import { palette } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
@@ -229,7 +228,7 @@ function ProfileScreen() {
                     : getShadowStyle("soft"),
                 ]}
               >
-                <Icon name="user" color={palette.white} size={48} />
+                <Icon name="user" color={theme.colors.primaryForeground} size={48} />
               </View>
             </Pressable>
             <SansSerifBoldText size="xl" style={[styles.name, !user?.email && styles.nameSpaced]}>

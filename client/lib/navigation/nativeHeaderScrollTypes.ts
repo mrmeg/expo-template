@@ -29,6 +29,11 @@ export interface NativeHeaderRouteMotion {
   barHeight: MutableNumberLike<number>;
   topInset: MutableNumberLike<number>;
   reducedMotion: MutableNumberLike<boolean>;
+  /**
+   * Ids of the scroll views on the focused screen, the only ones that move the
+   * header; `null` until one has been focused. Native only.
+   */
+  focusedScrollers?: MutableNumberLike<readonly string[] | null>;
 
   /** Discrete state (fires only when `hidden`, `elevated`, or `pinnedBackdrop` flips). */
   getDiscreteState: () => NativeHeaderDiscreteState;
@@ -41,7 +46,7 @@ export interface NativeHeaderRouteMotion {
   /** Pin or unpin the header's full-strength backdrop (F1: inverted lists). */
   setPinnedBackdrop: (pinned: boolean) => void;
   /** Register a focused scroll view's current clamped offset getter for tab/focus reveal sync. */
-  registerFocusedOffsetGetter: (getter: () => number) => () => void;
+  registerFocusedOffsetGetter: (getter: () => number, scrollerId?: string) => () => void;
   /** Reveal the header at an explicit scroll offset or the active focused scroll view's offset. */
   reveal: (scrollY?: number, maxScrollY?: number) => void;
   /** JS-thread fallback reporter (used by `ScreenChromeContext.onScroll` and unit tests). */

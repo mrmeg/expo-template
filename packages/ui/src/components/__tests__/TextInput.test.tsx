@@ -386,12 +386,18 @@ describe("TextInput", () => {
       expect(screen.getByPlaceholderText("Email address").props.modifiers).toEqual([labelModifier("Email")]);
     });
 
-    it("shows errorText over helperText, and neither is in the hint then", async () => {
-      await render(
-        <TextInput label="Email" helperText="We never share it" errorText="Email is required" placeholder="Email address" />
+    // SwiftUI builds a new view when one gains or loses a modifier: a hint that
+    // came and went with the error closed the keyboard on the key that caused it.
+    it("shows errorText over helperText, and keeps the helper text in the hint", async () => {
+      const field = (errorText?: string) => (
+        <TextInput label="Email" helperText="We never share it" errorText={errorText} placeholder="Email address" />
       );
+      const { rerender } = await render(field());
+      const modifiers = [labelModifier("Email"), hintModifier("We never share it")];
+      expect(screen.getByPlaceholderText("Email address").props.modifiers).toEqual(modifiers);
 
-      expect(screen.getByPlaceholderText("Email address").props.modifiers).toEqual([labelModifier("Email")]);
+      await rerender(field("Email is required"));
+      expect(screen.getByPlaceholderText("Email address").props.modifiers).toEqual(modifiers);
       expect(screen.getByText("Email is required")).toBeTruthy();
       expect(screen.queryByText("We never share it", { includeHiddenElements: true })).toBeNull();
     });

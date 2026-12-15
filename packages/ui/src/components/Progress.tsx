@@ -3,6 +3,7 @@ import { Animated, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { useTheme } from "../hooks/useTheme";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
+import { busyState } from "../lib/busyState";
 import { shouldUseNativeDriver } from "../lib/animations";
 
 // ============================================================================
@@ -79,7 +80,7 @@ export function Progress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={isDeterminate ? Math.round(Math.min(100, Math.max(0, value))) : undefined}
-      accessibilityState={{ busy: !isDeterminate }}
+      accessibilityState={{ busy: busyState(!isDeterminate, undefined) }}
       style={StyleSheet.flatten([
         {
           height,

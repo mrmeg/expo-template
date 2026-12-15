@@ -9,7 +9,7 @@
  */
 
 import React from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import { Button, buttonHeights, type ButtonAccessoryProps, type ButtonSize } from "../Button";
@@ -726,12 +726,130 @@ describe("Button", () => {
     });
   });
 
+  describe("Alignment in the parent", () => {
+    function getAlignWrapper() {
+      const wrapper = screen.getByRole("button").parent;
+      if (!wrapper) throw new Error("Button has no alignment wrapper");
+      return {
+        wrapper,
+        wrapperStyle: (StyleSheet.flatten(wrapper.props.style) ?? {}) as Record<string, unknown>,
+        rootStyle: StyleSheet.flatten(screen.getByRole("button").props.style) as Record<string, unknown>,
+      };
+    }
+
+    it("follows a centred parent instead of pinning to the start", async () => {
+      await render(
+        <View testID="parent" style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+          <Button preset="outline" text="Stop" />
+        </View>
+      );
+
+      const { wrapper, wrapperStyle, rootStyle } = getAlignWrapper();
+      expect(wrapper.parent?.props.testID).toBe("parent");
+      // The wrapper sets no alignSelf, so the parent's `alignItems: "center"`
+      // places it, and it is laid out (not `display: contents`).
+      expect(wrapperStyle.alignSelf).toBeUndefined();
+      expect(wrapperStyle.display).toBeUndefined();
+      // The Pressable stays content-sized inside the wrapper, so in a default
+      // stretch column the button is as wide as its content, as before.
+      expect(rootStyle.alignSelf).toBe("flex-start");
+    });
+
+    it("keeps the wrapper layout-only and the Pressable the accessible, ref'd element", async () => {
+      const ref = React.createRef<React.ComponentRef<typeof Button>>();
+      await render(<Button ref={ref} text="Go" />);
+
+      const { wrapper } = getAlignWrapper();
+      expect(wrapper.props.accessibilityRole).toBeUndefined();
+      expect(wrapper.props.accessible).toBeUndefined();
+      expect(wrapper.props.onLayout).toBeUndefined();
+      expect(ref.current).not.toBeNull();
+    });
+
+    it("fullWidth stretches the Pressable as a direct child of the parent", async () => {
+      await render(<Button fullWidth text="Continue" />);
+
+      const { wrapperStyle, rootStyle } = getAlignWrapper();
+      expect(wrapperStyle.display).toBe("contents");
+      expect(rootStyle.alignSelf).toBe("stretch");
+    });
+
+    it.each(["center", "flex-end", "stretch"] as const)(
+      "an explicit style.alignSelf %s wins over the parent's alignItems",
+      async (alignSelf) => {
+        await render(
+          <View style={{ alignItems: "center" }}>
+            <Button text="Go" style={{ alignSelf }} />
+          </View>
+        );
+
+        const { wrapperStyle, rootStyle } = getAlignWrapper();
+        expect(wrapperStyle.display).toBe("contents");
+        expect(rootStyle.alignSelf).toBe(alignSelf);
+      }
+    );
+
+    // A style measured against the parent must not meet a box in between: in
+    // Yoga `flex: 1` on the surface fills the wrapper's height (a button as
+    // tall as the screen) and `width: "100%"` is 100% of the wrapper.
+    it.each([
+      { flex: 1 },
+      { flexGrow: 1 },
+      { flexGrow: 1, flexBasis: 120 },
+      { flexShrink: 1 },
+      { flexBasis: "50%" },
+      { aspectRatio: 1 },
+      { width: "100%" },
+      { minWidth: "50%" },
+      { maxWidth: "50%" },
+      { minHeight: "50%" },
+      { marginHorizontal: "5%" },
+      { position: "absolute", top: 8, left: 8 },
+    ] satisfies ViewStyle[])("lays a button with %j out as a direct child of the parent", async (style) => {
+      await render(
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Button text="Save" style={[{ marginTop: 4 }, style]} />
+        </View>
+      );
+
+      const { wrapperStyle, rootStyle } = getAlignWrapper();
+      expect(wrapperStyle).toEqual({ display: "contents" });
+      // The root keeps the style it had before the wrapper existed.
+      expect(rootStyle).toEqual({ alignSelf: "flex-start" });
+    });
+
+    it.each([
+      { width: 200 },
+      { minWidth: 120 },
+      { maxWidth: 240 },
+      { height: 48 },
+      { margin: 12 },
+      { paddingHorizontal: "5%" },
+      { backgroundColor: "#123456" },
+    ] satisfies ViewStyle[])("a button with %j still follows the parent's alignItems", async (style) => {
+      await render(
+        <View style={{ alignItems: "center" }}>
+          <Button text="Save" style={style} />
+        </View>
+      );
+
+      expect(getAlignWrapper().wrapperStyle.display).toBeUndefined();
+    });
+
+    it("fullWidth wins over an explicit style.alignSelf", async () => {
+      await render(<Button fullWidth text="Go" style={{ alignSelf: "center" }} />);
+
+      expect(getAlignWrapper().rootStyle.alignSelf).toBe("stretch");
+    });
+  });
+
   describe("minTouchTarget", () => {
     it("is off by default and leaves the root Pressable style and tree unchanged", async () => {
       await render(<Button size="sm" text="Compact" />);
 
       const root = screen.getByRole("button");
       const rootStyle = StyleSheet.flatten(root.props.style) as Record<string, unknown>;
+      // Content-sized at the start of the alignment wrapper; no touch-target sizing.
       expect(rootStyle).toEqual({ alignSelf: "flex-start" });
       expect(rootStyle.minHeight).toBeUndefined();
       expect(rootStyle.minWidth).toBeUndefined();
