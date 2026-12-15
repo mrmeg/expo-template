@@ -5,11 +5,8 @@
  * Every entry point resolves gracefully (`false`, `null`, `not_configured`) when
  * the SDK is unavailable — no key for this platform, web, or a dev client built
  * before the native module was added — and reports swallowed SDK errors through
- * `config.onError`. Lifted from NeuroSpicy
- * `client/services/subscription/revenuecat.native.ts` (configure, identify,
- * paywall result mapping, restore, attributes) and Mindmap
- * `client/features/pro/purchasesClient.ts` (one-time configure, identity
- * bookkeeping, customer-info listener).
+ * `config.onError`. Covers one-time configure, identity bookkeeping, paywall
+ * result mapping, restore, attributes, and the customer-info listener.
  */
 import { Platform } from "react-native";
 

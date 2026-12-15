@@ -1,8 +1,6 @@
 /**
- * Fetch-style webhook handler. Route semantics lifted from NeuroSpicy
- * `app/api/subscription/revenuecat-webhook+api.ts`: 500 without a secret, 401 on
- * a bad header, 400 on a malformed body, 200 once the event handler ran, 500 when
- * it throws.
+ * Fetch-style webhook handler: 500 without a secret, 401 on a bad header,
+ * 400 on a malformed body, 200 once the event handler ran, 500 when it throws.
  */
 import { createWebhookHandler } from "../handler";
 import type { RevenueCatWebhookEvent } from "../webhook";

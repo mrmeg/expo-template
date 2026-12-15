@@ -1,5 +1,5 @@
 /**
- * Retry of a whole SERIALIZABLE transaction, as FieldNest's `server/data/retry.ts`.
+ * Retry of a whole SERIALIZABLE transaction.
  * Postgres aborts the loser of a conflict with 40001 (or 40P01 for a
  * deadlock), sometimes only at COMMIT, so the attempt is the whole
  * `transaction()` call. Rerunning the handler is safe because it has no

@@ -1,6 +1,6 @@
 /**
- * Data for the Material Lab: the Daylight skies from the Terlo redesign
- * canvas. Each sky is a start-time band: its color (the glow, the chip's dot,
+ * Data for the Material Lab: the Daylight sky palette. Each sky is a
+ * start-time band: its color (the glow, the chip's dot,
  * the filled action), the two neighbours that join it in the ambient glow,
  * and an ink shade of the same hue for text on a light ground, where the sky
  * itself is too pale to read.

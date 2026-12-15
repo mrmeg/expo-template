@@ -48,7 +48,7 @@ jest.mock("../../hooks/useTheme", () => ({
 
 const row = (
   <ItemContent>
-    <ItemTitle>Ada Lovelace</ItemTitle>
+    <ItemTitle>Sam Rivera</ItemTitle>
     <ItemDescription>Acme</ItemDescription>
   </ItemContent>
 );
@@ -58,7 +58,7 @@ describe("Item accessibility props (web)", () => {
     const html = renderToStaticMarkup(
       <Item
         onPress={() => {}}
-        accessibilityLabel="Ada Lovelace, Acme"
+        accessibilityLabel="Sam Rivera, Acme"
         accessibilityHint="Opens the contact"
         accessibilityActions={[{ name: "open", label: "Open contact" }]}
         testID="row-1"
@@ -69,7 +69,7 @@ describe("Item accessibility props (web)", () => {
 
     const button = html.match(/^<button\b[^>]*>/)?.[0] ?? "";
     expect(button).toContain('role="button"');
-    expect(button).toContain('aria-label="Ada Lovelace, Acme"');
+    expect(button).toContain('aria-label="Sam Rivera, Acme"');
     expect(button).toContain('data-testid="row-1"');
     // react-native-web drops the hint and the actions: native-only.
     expect(html).not.toContain("Opens the contact");
@@ -78,7 +78,7 @@ describe("Item accessibility props (web)", () => {
 
   it("keeps the pointer cursor and drops the outline on a pressable row", () => {
     const html = renderToStaticMarkup(
-      <Item onPress={() => {}} accessibilityLabel="Ada Lovelace, Acme">
+      <Item onPress={() => {}} accessibilityLabel="Sam Rivera, Acme">
         {row}
       </Item>,
     );

@@ -320,7 +320,7 @@ describe("createKvTokenAuthorizer", () => {
   it("returns 401 for a malformed Authorization header", async () => {
     const res = await kvWorker().fetch(
       signedUrlRequest({ Authorization: token }),
-      testEnv({ [`token:${token}`]: JSON.stringify({ app: "downrangedays" }) }),
+      testEnv({ [`token:${token}`]: JSON.stringify({ app: "sample-app" }) }),
     );
 
     expect(res.status).toBe(401);
@@ -342,7 +342,7 @@ describe("createKvTokenAuthorizer", () => {
     const res = await kvWorker(canRead).fetch(
       signedUrlRequest({ Authorization: `Bearer ${token}` }),
       testEnv({
-        [`token:${token}`]: JSON.stringify({ app: "downrangedays", note: "phase 2" }),
+        [`token:${token}`]: JSON.stringify({ app: "sample-app", note: "phase 2" }),
       }),
     );
 
@@ -353,8 +353,8 @@ describe("createKvTokenAuthorizer", () => {
       expect.objectContaining({
         auth: {
           token,
-          app: "downrangedays",
-          metadata: { app: "downrangedays", note: "phase 2" },
+          app: "sample-app",
+          metadata: { app: "sample-app", note: "phase 2" },
         },
         keys: ["uploads/photo.jpg"],
       }),

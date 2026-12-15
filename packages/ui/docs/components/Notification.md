@@ -17,11 +17,11 @@ Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws 
 import { notify } from "@mrmeg/expo-ui/state";
 
 notify.success("Profile updated");
-notify({ type: "error", title: "Upload failed", action: { label: "Retry", onPress: retryUpload } });
+notify({ type: "error", title: "Upload failed", action: { label: "Try again", onPress: retryUpload } });
 
 await notify.promise(saveProfile(), {
   loading: "Saving…",
   success: "Profile saved",
-  error: "Could not save profile",
+  error: "Couldn't save your profile",
 });
 ```

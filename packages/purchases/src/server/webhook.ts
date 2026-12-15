@@ -2,9 +2,7 @@
  * Pure helpers for a RevenueCat webhook receiver: request authorization, payload
  * parsing, and an entitlement reducer. No React, React Native, Node, or SDK
  * imports, so the same code runs in Expo API routes, Express, Convex HTTP
- * actions, Cloudflare Workers, and Jest. Lifted from Mindmap
- * `convex/revenuecatEvents.ts` with the entitlement id made a parameter and the
- * event widened to the fields NeuroSpicy's processor reads.
+ * actions, Cloudflare Workers, and Jest.
  *
  * Webhook reference: https://www.revenuecat.com/docs/integrations/webhooks
  */

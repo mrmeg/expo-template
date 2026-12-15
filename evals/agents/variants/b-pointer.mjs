@@ -2,7 +2,7 @@ import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Variant B: the base plus a pointer line, the style fieldnest uses: the agent
+ * Variant B: the base plus a pointer line: the agent
  * is told where the guide is and has to decide to read it.
  */
 export default {

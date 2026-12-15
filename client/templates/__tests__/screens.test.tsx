@@ -121,10 +121,10 @@ describe("ErrorScreen", () => {
     await render(
       <ErrorScreen
         variant="generic"
-        primaryAction={{ label: "Retry", onPress: onPrimary }}
+        primaryAction={{ label: "Try again", onPress: onPrimary }}
       />,
     );
-    await fireEvent.press(screen.getByText("Retry"));
+    await fireEvent.press(screen.getByText("Try again"));
     expect(onPrimary).toHaveBeenCalledTimes(1);
   });
 

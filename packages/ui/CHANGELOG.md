@@ -51,6 +51,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   screen readers, and returns focus to the element that opened it on close (if
   still on the page), alongside existing `Escape` dismissal. The docked `rail`
   variant and native platforms are unchanged.
+- **`classicLook` contrast reaches 4.5:1 on links, teal fills, and destructive
+  controls.** Light mode keeps `#14b8a6` as the accent fill and moves `link` to
+  `#0F766E`, `accentForeground` to `#09090B`, and `destructive` to `#DC2626`;
+  dark mode moves `destructiveForeground` to `#18181B`.
 
 ## [0.46.0]
 
@@ -1071,7 +1075,7 @@ Geist; build them from `interFamilies` if you need Inter there.
   no longer downloads them: 191 kB raw / 36 kB brotli leave first load in the
   template. An app saves what it was shipping in first load. The chunk holds all six
   engines, so an app that only used an overlay on a lazy route saves nothing and its
-  total JS grows: Keepwatch, which uses only `Select`, kept the same first load and
+  total JS grows: an app using only `Select` kept the same first load and
   gained about 14 kB brotli in total. Native is unchanged and no component API changes.
 - Until that chunk has loaded, an overlay `Root`'s subtree, including a `Select`
   trigger, renders nothing. This applies to a client-side navigation and, in an app
@@ -1582,7 +1586,7 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   (an RN `Modal` on iOS since 0.27.1) from the same handler failed on iOS: the
   `UISheetPresentationController` was still dismissing when the `Modal` asked the
   same presenter to present, UIKit rejected it ("already presenting") and RN does
-  not retry, so fieldnest #42 opened its Start Trip dialog on a 500 ms timer.
+  not retry, forcing an app to open a follow-up dialog on a 500 ms timer.
   `onOpenChange(false)` fires when the close is requested, not when the sheet is
   gone; `onDismissed` fires when it is. iOS: `@expo/ui` raises its close callback
   from the native `onDismiss` event of SwiftUI `.sheet(isPresented:onDismiss:)`,
@@ -1855,8 +1859,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   a 16 px target. The trigger now stretches across the wrapper instead.
 
 - **`PopoverContent` keeps its surface under a caller `style`, opens where there
-  is room, and scrolls when tall.** Four defects mindmap patched around in its
-  graph control panels and search results:
+  is room, and scrolls when tall.** Fixes four defects apps had to work around
+  in tall or multi-column popover panels:
   - A `style` replaced the whole surface (the props spread came after the
     package style), so `style={{ padding: 16 }}` left a see-through card. The
     caller's style now merges over the background, border, radius and shadow.
@@ -1921,8 +1925,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   no avoidance owner).
 - **A tap on dead space inside `Dialog` / `AlertDialog` content dismisses the
   keyboard (iOS, Android).** With a dialog field focused, tapping the card's
-  padding, a label or the gap between fields and footer left the keyboard up
-  (fieldnest start-trip matrix B3): the iOS `Modal` and the Android portal tree
+  padding, a label or the gap between fields and footer left the keyboard up:
+  the iOS `Modal` and the Android portal tree
   sit outside any app-level `DismissKeyboard`, and the dialog mounted no
   boundary of its own. `DialogContent` and `AlertDialogContent` now carry the
   package tap-away boundary (`useKeyboardDismissResponder`, the one
@@ -2044,8 +2048,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   controller and otherwise removes the SwiftUI view, so every hosted control
   inside a dialog — the package `TextInput`, and `Slider` / `SegmentedControl`
   — was a zero-height box: no editable accessibility element, no focus, no
-  keyboard (fieldnest `start-trip-modal-keyboard-avoidance`, iOS 27 simulator,
-  0.27.0; reproduced in the template's `Dialog` `form` variant, where the
+  keyboard (seen on the iOS 27 simulator on 0.27.0, and reproduced in the
+  template's `Dialog` `form` variant, where the
   accessibility tree listed only the two field labels and a tap raised no
   keyboard, while the same content mounted and focused with the overlay
   replaced by a Fragment — but then did not move for the keyboard, because the
@@ -2087,7 +2091,7 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   window, which does not draw while the sheet's own dialog window animates the
   IME, so the column kept its detent height until the activity redrew
   (expo/expo#47778, fixed by expo/expo#47810 in 57.0.4 and 58.0.0; no 56.x
-  release has it). That is the clipped `Footer` tractor-tools-direct #32 saw on
+  release has it). That caused a clipped `Footer` on
   Expo 57 with core 57.0.3, and background/resume "fixing" it. The package adds
   no inset or height of its own — nothing in JS can observe a size the shadow
   tree never received — and instead warns once in development on Android when
@@ -2102,7 +2106,7 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   prop is that opacity has its children hoisted into the parent while the
   opacity is 1 and pulled back under it when the opacity changes, and a flip
   that raced a navigation pop crashed with `addViewAt: cannot insert view …
-  View already has a parent` (doglog #57, Pixel 6a). Those Views now set
+  View already has a parent` (seen on a Pixel 6a). Those Views now set
   `collapsable={false}` on Android so the native tree shape is fixed across
   state. iOS and web are unchanged. `stateSurfaceProps()` from
   `@mrmeg/expo-ui/lib` is the same guard for app-owned surfaces; RN's
@@ -2136,8 +2140,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
 - **`StyledText` is non-selectable by default on Android.** RN implements
   `selectable` with `TextView.setTextIsSelectable(true)`, which makes the label
   focusable-in-touch-mode, so a tap on any default `StyledText` next to a
-  focused `TextInput` moved view focus to the label and hid the keyboard
-  (tractor-tools-direct #19, mindmap #38 worked around it per label). The
+  focused `TextInput` moved view focus to the label and hid the keyboard,
+  forcing apps to work around it per label. The
   Android default is now `false`; pass `selectable` to opt copyable content in.
   iOS and web keep `true`, an explicit `selectable` prop still wins everywhere,
   and `TextSelectabilityContext` still overrides the platform default. Consumers
@@ -2166,8 +2170,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
 - **`TextInput` no longer forwards the Android mount blur.** Compose reports
   `isFocused=false` when the field is first composed and the Android field
   forwarded it as `onBlur`, so forms validating on blur showed "required"
-  errors before the user typed anything (tractor-tools-direct #28 gated it in
-  app code). `onBlur` now fires only after the field has reported focus, and a
+  errors before the user typed anything, forcing apps to gate it in
+  app code. `onBlur` now fires only after the field has reported focus, and a
   repeated blur with no focus in between is dropped too. Android only; iOS and
   web are unchanged. Consumers can drop touched-field guards added for this.
 - **`BottomSheet.Body` no longer swallows the first tap on its controls while a

@@ -183,7 +183,7 @@ export interface AvatarProps {
  * Usage:
  * ```tsx
  * <Avatar source={{ uri: user.avatarUrl }} name={user.fullName} />
- * <Avatar name="Ada Lovelace" size="lg" />
+ * <Avatar name="Sam Rivera" size="lg" />
  * <Avatar icon="camera" shape="square" />
  * ```
  */

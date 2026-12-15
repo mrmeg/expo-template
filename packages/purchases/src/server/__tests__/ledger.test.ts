@@ -1,7 +1,5 @@
 /**
- * Event → ledger-row normaliser and status mapping. Lifted from NeuroSpicy
- * `server/revenueCatEventProcessor.ts` (`buildRcLedgerRows`, `mapRcStatus`) and
- * the table in its `docs/subscription-billing.md`.
+ * Event → ledger-row normaliser and status mapping.
  */
 import {
   buildLedgerRows,

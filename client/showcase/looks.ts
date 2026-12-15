@@ -3,9 +3,9 @@
  * the demo-only presentation the package cannot express.
  *
  * Refined is the package default and Classic ships in the package. Meridian
- * does not come from the design boards: it was designed on the Housefold hub
- * canvas (cool carbon neutrals, hairlines and one blue signal, with
- * Editorial's soft corners), so its values are authored here. Its titles,
+ * does not come from the design boards: it uses cool carbon neutrals,
+ * hairlines and one blue signal, with Editorial's soft corners, so its values
+ * are authored here. Its titles,
  * figures, eyebrows and tab labels stay the default sans (Allo); Newsreader
  * (`serif`) and Geist Mono (`mono`, web) are there for an app that asks for them.
  *

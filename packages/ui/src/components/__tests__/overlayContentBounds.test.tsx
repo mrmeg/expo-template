@@ -8,8 +8,7 @@
  * outside its parent's bounds. Android dispatches ACTION_DOWN and accessibility
  * traversal only to children inside their parent's bounds, so native controls
  * (a React Native `Switch`) inside a popover ignored taps and the content was
- * missing from the accessibility tree. Root-caused in mindmap (carried there as
- * a bun patch on 0.24.0).
+ * missing from the accessibility tree (first seen on 0.24.0).
  *
  * Jest has no layout engine, so this locks the wrapper geometry instead of
  * simulating Android dispatch: every host View between the overlay and the

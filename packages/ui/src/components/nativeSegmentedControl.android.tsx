@@ -8,7 +8,7 @@
  * place: the community control maps `tintColor` to `activeContainerColor` only,
  * so the selected label and check keep Material's default content color. In the
  * dark scheme that is a light tone, which disappears on a light accent fill
- * (Keepwatch's amber, for one). Here the selected segment also gets
+ * (a warm amber accent, for one). Here the selected segment also gets
  * `activeContentColor`, the readable label color `SegmentedControl.tsx` picks
  * for the fill, the same pairing the drawn control uses.
  */

@@ -70,7 +70,7 @@ import { UploadQueue, type UploadQueueEntry } from "@mrmeg/expo-ui/components/Up
 import type { MediaViewerItem } from "@mrmeg/expo-ui/components/MediaViewer";
 import { LazyMediaViewer } from "@/client/components/LazyMediaViewer";
 import { LazyVideo } from "@/client/components/LazyVideo";
-import { useKeySelection, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useKeySelection, useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { palette, spacing } from "@mrmeg/expo-ui/constants";
 
 // ---------------------------------------------------------------------------
@@ -524,6 +524,23 @@ function UploadQueuePreview() {
   );
 }
 
+/** StatCard gallery preview: includes a sample-data caption once for the card. */
+function StatCardPreview() {
+  const { theme } = useTheme();
+  return (
+    <View style={{ alignSelf: "stretch", gap: spacing.xs }}>
+      <StatCard
+        label="Active users"
+        value="2,481"
+        change={{ value: "+8.2%", direction: "up" }}
+      />
+      <CaptionText selectable={false} style={{ color: theme.colors.mutedForeground }}>
+        Sample figures, not live data
+      </CaptionText>
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Preview map
 // ---------------------------------------------------------------------------
@@ -837,10 +854,10 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
 
   Avatar: () => (
     <AvatarGroup max={3} size="md">
-      <Avatar name="Ada Lovelace" />
-      <Avatar name="Grace Hopper" />
-      <Avatar name="Alan Turing" />
-      <Avatar name="Katherine Johnson" />
+      <Avatar name="Sam Rivera" />
+      <Avatar name="Maya Chen" />
+      <Avatar name="Devon Patel" />
+      <Avatar name="Tessa Brooks" />
     </AvatarGroup>
   ),
 
@@ -904,15 +921,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
     </View>
   ),
 
-  StatCard: () => (
-    <View style={{ alignSelf: "stretch" }}>
-      <StatCard
-        label="Active users"
-        value="2,481"
-        change={{ value: "+8.2%", direction: "up" }}
-      />
-    </View>
-  ),
+  StatCard: () => <StatCardPreview />,
 
   // ── Media ───────────────────────────────────────────────────────────────
   AudioPlayer: () => <AudioPlayerPreview />,

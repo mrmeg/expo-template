@@ -27,6 +27,7 @@ import {
   resolveRawColor,
 } from "../colors";
 import { moreContrastColors } from "../contrastThemes";
+import { classicLook } from "../../state/looks";
 import type { ThemeColors } from "../colors";
 
 /** WCAG relative luminance for an `#RRGGBB` string. */
@@ -142,6 +143,18 @@ describe("labels on the accent", () => {
     const dark = colors.dark.colors;
     expect(contrastRatio(light.foreground, light.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(dark.background, dark.accent)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("classicLook readability", () => {
+  it.each(schemes)("keeps link, accentForeground, destructive, and destructiveForeground at >= 4.5:1 in %s", (scheme) => {
+    const theme = classicLook.colors![scheme]! as ThemeColors;
+    for (const surface of ["background", "card", "popover"] as const) {
+      expect(contrastRatio(theme.link, theme[surface])).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(theme.destructive, theme[surface])).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrastRatio(theme.accentForeground, theme.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(theme.destructiveForeground, theme.destructive)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

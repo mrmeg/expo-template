@@ -26,7 +26,7 @@ import { Avatar, AvatarGroup, getAvatarInitials } from "../Avatar";
 import { configureExpoUiI18n } from "../../lib/i18n";
 import { spacing } from "../../constants/spacing";
 
-const REMOTE = { uri: "https://example.com/ada.png" };
+const REMOTE = { uri: "https://example.com/sam.png" };
 const HIDDEN = { includeHiddenElements: true } as const;
 
 /** Host `Image` elements in the tree — RNTL has no by-type query. */
@@ -46,19 +46,19 @@ function numericStyle(instance: TestInstance, key: keyof ViewStyle): number | un
 
 describe("getAvatarInitials", () => {
   it("returns a single initial for a one-word name", () => {
-    expect(getAvatarInitials("Ada")).toBe("A");
+    expect(getAvatarInitials("Sam")).toBe("S");
   });
 
   it("returns first + last initials for a multi-word name", () => {
-    expect(getAvatarInitials("Ada Lovelace")).toBe("AL");
+    expect(getAvatarInitials("Sam Rivera")).toBe("SR");
   });
 
   it("skips middle names and collapses extra whitespace", () => {
-    expect(getAvatarInitials("  ada   byron   king  ")).toBe("AK");
+    expect(getAvatarInitials("  sam   lee   rivera  ")).toBe("SR");
   });
 
   it("uppercases the derived initials", () => {
-    expect(getAvatarInitials("grace hopper")).toBe("GH");
+    expect(getAvatarInitials("maya chen")).toBe("MC");
   });
 
   it("returns an empty string for missing or blank names", () => {
@@ -91,21 +91,21 @@ describe("getAvatarInitials", () => {
 
 describe("Avatar", () => {
   it("renders the image when a source is provided", async () => {
-    await render(<Avatar source={REMOTE} name="Ada Lovelace" />);
+    await render(<Avatar source={REMOTE} name="Sam Rivera" />);
 
     expect(images()).toHaveLength(1);
   });
 
   it("shows the initials until the image reports a successful load", async () => {
-    await render(<Avatar source={REMOTE} name="Ada Lovelace" />);
+    await render(<Avatar source={REMOTE} name="Sam Rivera" />);
 
     // A slow image must not leave a bare muted tile.
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
 
     await fireEvent(images()[0], "load");
 
     expect(images()).toHaveLength(1);
-    expect(screen.queryByText("AL", HIDDEN)).toBeNull();
+    expect(screen.queryByText("SR", HIDDEN)).toBeNull();
   });
 
   it("shows the icon while a nameless avatar's image is loading", async () => {
@@ -119,15 +119,15 @@ describe("Avatar", () => {
   });
 
   it("returns to the fallback when the source changes after a load", async () => {
-    await render(<Avatar source={REMOTE} name="Ada Lovelace" />);
+    await render(<Avatar source={REMOTE} name="Sam Rivera" />);
     await fireEvent(images()[0], "load");
-    expect(screen.queryByText("AL", HIDDEN)).toBeNull();
+    expect(screen.queryByText("SR", HIDDEN)).toBeNull();
 
     await screen.rerender(
-      <Avatar source={{ uri: "https://example.com/ada-2.png" }} name="Ada Lovelace" />,
+      <Avatar source={{ uri: "https://example.com/sam-2.png" }} name="Sam Rivera" />,
     );
 
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
   });
 
   it("rounds the image itself, not only the clipping wrapper", async () => {
@@ -152,7 +152,7 @@ describe("Avatar", () => {
     // 100% size must survive: react-native-web ignores the inset box for an
     // Image's size and falls back to the asset's natural pixels — a 1024px
     // photo blown out of (and clipped away by) a 48px tile.
-    await render(<Avatar source={REMOTE} name="Ada Lovelace" />);
+    await render(<Avatar source={REMOTE} name="Sam Rivera" />);
 
     const [image] = images();
     expect(StyleSheet.flatten(image.props.style)).toMatchObject({
@@ -163,48 +163,48 @@ describe("Avatar", () => {
   });
 
   it("falls back to initials when the image fails to load", async () => {
-    await render(<Avatar source={REMOTE} name="Ada Lovelace" />);
+    await render(<Avatar source={REMOTE} name="Sam Rivera" />);
 
     await fireEvent(images()[0], "error");
 
     expect(images()).toHaveLength(0);
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
   });
 
   it("retries the image when the source changes after a failure", async () => {
-    await render(<Avatar source={REMOTE} name="Ada Lovelace" />);
+    await render(<Avatar source={REMOTE} name="Sam Rivera" />);
     await fireEvent(images()[0], "error");
     expect(images()).toHaveLength(0);
 
     await screen.rerender(
-      <Avatar source={{ uri: "https://example.com/ada-2.png" }} name="Ada Lovelace" />,
+      <Avatar source={{ uri: "https://example.com/sam-2.png" }} name="Sam Rivera" />,
     );
 
     expect(images()).toHaveLength(1);
   });
 
   it("keeps the fallback when the same source re-renders as a new object", async () => {
-    await render(<Avatar source={{ uri: REMOTE.uri }} name="Ada Lovelace" />);
+    await render(<Avatar source={{ uri: REMOTE.uri }} name="Sam Rivera" />);
     await fireEvent(images()[0], "error");
 
     // Inline `{{ uri }}` literals produce a fresh object every render; the
     // failure must not reset, or the avatar loops image -> error -> image.
-    await screen.rerender(<Avatar source={{ uri: REMOTE.uri }} name="Ada Lovelace" />);
+    await screen.rerender(<Avatar source={{ uri: REMOTE.uri }} name="Sam Rivera" />);
 
     expect(images()).toHaveLength(0);
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
   });
 
   it("attempts a non-uri object source instead of degrading to initials", async () => {
     // An iOS asset-bundle source carries no `uri`. It is a valid source, so the
     // avatar must hand it to Image rather than treat it as "no image".
-    await render(<Avatar source={{ bundle: "Avatars" }} name="Ada Lovelace" />);
+    await render(<Avatar source={{ bundle: "Avatars" }} name="Sam Rivera" />);
 
     expect(images()).toHaveLength(1);
   });
 
   it("attempts a require()'d asset source", async () => {
-    await render(<Avatar source={42} name="Ada Lovelace" />);
+    await render(<Avatar source={42} name="Sam Rivera" />);
 
     expect(images()).toHaveLength(1);
   });
@@ -214,9 +214,9 @@ describe("Avatar", () => {
       <Avatar
         source={[
           { uri: REMOTE.uri, width: 40, height: 40 },
-          { uri: "https://example.com/ada@2x.png", width: 80, height: 80 },
+          { uri: "https://example.com/sam@2x.png", width: 80, height: 80 },
         ]}
-        name="Ada Lovelace"
+        name="Sam Rivera"
       />,
     );
 
@@ -224,31 +224,31 @@ describe("Avatar", () => {
   });
 
   it("keeps a failure per non-uri source and clears it when that source changes", async () => {
-    await render(<Avatar source={{ bundle: "Avatars" }} name="Ada Lovelace" />);
+    await render(<Avatar source={{ bundle: "Avatars" }} name="Sam Rivera" />);
     await fireEvent(images()[0], "error");
     expect(images()).toHaveLength(0);
 
     // Same content, new object identity: the failure must survive, or the
     // avatar loops image -> error -> image.
-    await screen.rerender(<Avatar source={{ bundle: "Avatars" }} name="Ada Lovelace" />);
+    await screen.rerender(<Avatar source={{ bundle: "Avatars" }} name="Sam Rivera" />);
     expect(images()).toHaveLength(0);
 
-    await screen.rerender(<Avatar source={{ bundle: "Portraits" }} name="Ada Lovelace" />);
+    await screen.rerender(<Avatar source={{ bundle: "Portraits" }} name="Sam Rivera" />);
     expect(images()).toHaveLength(1);
   });
 
   it("renders initials when there is no source", async () => {
-    await render(<Avatar name="Ada Lovelace" />);
+    await render(<Avatar name="Sam Rivera" />);
 
     expect(images()).toHaveLength(0);
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
     expect(screen.queryByTestId(/^icon-/, HIDDEN)).toBeNull();
   });
 
   it("prefers initials over the icon when both a name and an icon are given", async () => {
-    await render(<Avatar name="Ada Lovelace" icon="monitor" />);
+    await render(<Avatar name="Sam Rivera" icon="monitor" />);
 
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
     expect(screen.queryByTestId(/^icon-/, HIDDEN)).toBeNull();
   });
 
@@ -271,17 +271,17 @@ describe("Avatar", () => {
   });
 
   it("labels itself with the name by default", async () => {
-    await render(<Avatar name="Ada Lovelace" />);
+    await render(<Avatar name="Sam Rivera" />);
 
-    expect(screen.getByLabelText("Ada Lovelace")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Ada Lovelace" })).toBeTruthy();
+    expect(screen.getByLabelText("Sam Rivera")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Sam Rivera" })).toBeTruthy();
   });
 
   it("lets an explicit accessibilityLabel win over the name", async () => {
-    await render(<Avatar name="Ada Lovelace" accessibilityLabel="Account owner" />);
+    await render(<Avatar name="Sam Rivera" accessibilityLabel="Account owner" />);
 
     expect(screen.getByLabelText("Account owner")).toBeTruthy();
-    expect(screen.queryByLabelText("Ada Lovelace")).toBeNull();
+    expect(screen.queryByLabelText("Sam Rivera")).toBeNull();
   });
 
   it("stays out of the accessibility tree when there is nothing to announce", async () => {
@@ -305,9 +305,9 @@ describe("Avatar", () => {
   });
 
   it("accepts a numeric size", async () => {
-    await render(<Avatar name="Ada" size={88} />);
+    await render(<Avatar name="Sam" size={88} />);
 
-    expect(flatStyle(screen.getByLabelText("Ada"))).toMatchObject({ width: 88, height: 88 });
+    expect(flatStyle(screen.getByLabelText("Sam"))).toMatchObject({ width: 88, height: 88 });
   });
 
   it("is circular by default and rounded-square when shape is square", async () => {
@@ -329,42 +329,42 @@ describe("AvatarGroup", () => {
   it("renders every child when max is not set", async () => {
     await render(
       <AvatarGroup>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
-        <Avatar name="Katherine Johnson" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
+        <Avatar name="Tessa Brooks" />
       </AvatarGroup>,
     );
 
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
-    expect(screen.getByText("GH", HIDDEN)).toBeTruthy();
-    expect(screen.getByText("KJ", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("MC", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("TB", HIDDEN)).toBeTruthy();
     expect(screen.queryByText(/^\+/, HIDDEN)).toBeNull();
   });
 
   it("truncates to max and renders a +N overflow avatar", async () => {
     await render(
       <AvatarGroup max={3}>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
-        <Avatar name="Katherine Johnson" />
-        <Avatar name="Mary Jackson" />
-        <Avatar name="Dorothy Vaughan" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
+        <Avatar name="Tessa Brooks" />
+        <Avatar name="Owen Morales" />
+        <Avatar name="Nadia Okafor" />
       </AvatarGroup>,
     );
 
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
-    expect(screen.getByText("GH", HIDDEN)).toBeTruthy();
-    expect(screen.getByText("KJ", HIDDEN)).toBeTruthy();
-    expect(screen.queryByText("MJ", HIDDEN)).toBeNull();
-    expect(screen.queryByText("DV", HIDDEN)).toBeNull();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("MC", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("TB", HIDDEN)).toBeTruthy();
+    expect(screen.queryByText("OM", HIDDEN)).toBeNull();
+    expect(screen.queryByText("NO", HIDDEN)).toBeNull();
     expect(screen.getByText("+2", HIDDEN)).toBeTruthy();
   });
 
   it("draws the +N tile on muted, not as white text on the teal accent", async () => {
     await render(
       <AvatarGroup max={1}>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
       </AvatarGroup>,
     );
 
@@ -375,8 +375,8 @@ describe("AvatarGroup", () => {
   it("does not render an overflow avatar when the child count equals max", async () => {
     await render(
       <AvatarGroup max={2}>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
       </AvatarGroup>,
     );
 
@@ -387,8 +387,8 @@ describe("AvatarGroup", () => {
     const absent = false;
     await render(
       <AvatarGroup max={1}>
-        <Avatar name="Ada Lovelace" />
-        {absent && <Avatar name="Grace Hopper" />}
+        <Avatar name="Sam Rivera" />
+        {absent && <Avatar name="Maya Chen" />}
         {null}
       </AvatarGroup>,
     );
@@ -397,7 +397,7 @@ describe("AvatarGroup", () => {
   });
 
   it("keeps overlap and stacking order after the children are reordered", async () => {
-    const names = ["Ada Lovelace", "Grace Hopper", "Katherine Johnson"];
+    const names = ["Sam Rivera", "Maya Chen", "Tessa Brooks"];
     const group = (order: string[]) => (
       <AvatarGroup>
         {order.map((name) => (
@@ -426,13 +426,13 @@ describe("AvatarGroup", () => {
   it("renders only the overflow tile when max is 0", async () => {
     await render(
       <AvatarGroup max={0}>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
       </AvatarGroup>,
     );
 
-    expect(screen.queryByText("AL", HIDDEN)).toBeNull();
-    expect(screen.queryByText("GH", HIDDEN)).toBeNull();
+    expect(screen.queryByText("SR", HIDDEN)).toBeNull();
+    expect(screen.queryByText("MC", HIDDEN)).toBeNull();
     expect(screen.getByText("+2", HIDDEN)).toBeTruthy();
   });
 
@@ -441,38 +441,38 @@ describe("AvatarGroup", () => {
     // return every child, silently disabling the clamp.
     await render(
       <AvatarGroup max={-3}>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
       </AvatarGroup>,
     );
 
-    expect(screen.queryByText("AL", HIDDEN)).toBeNull();
-    expect(screen.queryByText("GH", HIDDEN)).toBeNull();
+    expect(screen.queryByText("SR", HIDDEN)).toBeNull();
+    expect(screen.queryByText("MC", HIDDEN)).toBeNull();
     expect(screen.getByText("+2", HIDDEN)).toBeTruthy();
   });
 
   it("floors a fractional max", async () => {
     await render(
       <AvatarGroup max={2.7}>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
-        <Avatar name="Katherine Johnson" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
+        <Avatar name="Tessa Brooks" />
       </AvatarGroup>,
     );
 
-    expect(screen.getByText("AL", HIDDEN)).toBeTruthy();
-    expect(screen.getByText("GH", HIDDEN)).toBeTruthy();
-    expect(screen.queryByText("KJ", HIDDEN)).toBeNull();
+    expect(screen.getByText("SR", HIDDEN)).toBeTruthy();
+    expect(screen.getByText("MC", HIDDEN)).toBeTruthy();
+    expect(screen.queryByText("TB", HIDDEN)).toBeNull();
     expect(screen.getByText("+1", HIDDEN)).toBeTruthy();
   });
 
   it("announces the total count, including the hidden overflow", async () => {
     await render(
       <AvatarGroup max={2}>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
-        <Avatar name="Katherine Johnson" />
-        <Avatar name="Mary Jackson" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
+        <Avatar name="Tessa Brooks" />
+        <Avatar name="Owen Morales" />
       </AvatarGroup>,
     );
 
@@ -482,7 +482,7 @@ describe("AvatarGroup", () => {
   it("lets an explicit accessibilityLabel replace the count", async () => {
     await render(
       <AvatarGroup accessibilityLabel="Project collaborators">
-        <Avatar name="Ada Lovelace" />
+        <Avatar name="Sam Rivera" />
       </AvatarGroup>,
     );
 
@@ -493,23 +493,23 @@ describe("AvatarGroup", () => {
   it("keeps every member individually announceable inside the group", async () => {
     await render(
       <AvatarGroup max={2}>
-        <Avatar name="Ada Lovelace" />
-        <Avatar name="Grace Hopper" />
-        <Avatar name="Katherine Johnson" />
+        <Avatar name="Sam Rivera" />
+        <Avatar name="Maya Chen" />
+        <Avatar name="Tessa Brooks" />
       </AvatarGroup>,
     );
 
     // An `accessible` container with role="image" swallowed these on iOS and
     // made them unreachable behind a leaf `img` role on the web.
-    expect(screen.getByRole("img", { name: "Ada Lovelace" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Grace Hopper" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Sam Rivera" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Maya Chen" })).toBeTruthy();
     expect(screen.getAllByRole("img")).toHaveLength(2);
   });
 
   it("does not give the group container its own accessibility semantics", async () => {
     await render(
       <AvatarGroup>
-        <Avatar name="Ada Lovelace" />
+        <Avatar name="Sam Rivera" />
       </AvatarGroup>,
     );
 
@@ -523,7 +523,7 @@ describe("AvatarGroup", () => {
   it("keeps the count summary out of the visible layout", async () => {
     await render(
       <AvatarGroup>
-        <Avatar name="Ada Lovelace" />
+        <Avatar name="Sam Rivera" />
       </AvatarGroup>,
     );
 
@@ -540,8 +540,8 @@ describe("AvatarGroup", () => {
   it("applies the group size to children that do not set one", async () => {
     await render(
       <AvatarGroup size="lg">
-        <Avatar name="Ada Lovelace" accessibilityLabel="inherits" />
-        <Avatar name="Grace Hopper" size="sm" accessibilityLabel="explicit" />
+        <Avatar name="Sam Rivera" accessibilityLabel="inherits" />
+        <Avatar name="Maya Chen" size="sm" accessibilityLabel="explicit" />
       </AvatarGroup>,
     );
 
@@ -552,8 +552,8 @@ describe("AvatarGroup", () => {
   it("applies the group shape to children that do not set one", async () => {
     await render(
       <AvatarGroup shape="square">
-        <Avatar name="Ada Lovelace" accessibilityLabel="inherits" />
-        <Avatar name="Grace Hopper" shape="circle" accessibilityLabel="explicit" />
+        <Avatar name="Sam Rivera" accessibilityLabel="inherits" />
+        <Avatar name="Maya Chen" shape="circle" accessibilityLabel="explicit" />
       </AvatarGroup>,
     );
 
@@ -566,7 +566,7 @@ describe("AvatarGroup", () => {
   it("rings grouped avatars in the background color so they read on any surface", async () => {
     await render(
       <AvatarGroup>
-        <Avatar name="Ada Lovelace" accessibilityLabel="grouped" />
+        <Avatar name="Sam Rivera" accessibilityLabel="grouped" />
       </AvatarGroup>,
     );
 
@@ -576,7 +576,7 @@ describe("AvatarGroup", () => {
   });
 
   it("does not ring a standalone avatar", async () => {
-    await render(<Avatar name="Ada Lovelace" accessibilityLabel="solo" />);
+    await render(<Avatar name="Sam Rivera" accessibilityLabel="solo" />);
 
     expect(numericStyle(screen.getByLabelText("solo"), "borderWidth")).toBeUndefined();
   });
@@ -584,8 +584,8 @@ describe("AvatarGroup", () => {
   it("overlaps every avatar after the first", async () => {
     await render(
       <AvatarGroup>
-        <Avatar name="Ada Lovelace" accessibilityLabel="first" />
-        <Avatar name="Grace Hopper" accessibilityLabel="second" />
+        <Avatar name="Sam Rivera" accessibilityLabel="first" />
+        <Avatar name="Maya Chen" accessibilityLabel="second" />
       </AvatarGroup>,
     );
 
@@ -608,16 +608,16 @@ describe("AvatarGroup", () => {
     try {
       const { rerender } = await render(
         <AvatarGroup>
-          <Avatar name="Ada Lovelace" />
-          <Avatar name="Grace Hopper" />
+          <Avatar name="Sam Rivera" />
+          <Avatar name="Maya Chen" />
         </AvatarGroup>,
       );
       expect(screen.getByText("2 avatares")).toBeTruthy();
 
       await rerender(
         <AvatarGroup accessibilityLabel="Team">
-          <Avatar name="Ada Lovelace" />
-          <Avatar name="Grace Hopper" />
+          <Avatar name="Sam Rivera" />
+          <Avatar name="Maya Chen" />
         </AvatarGroup>,
       );
       expect(screen.getByText("Team")).toBeTruthy();

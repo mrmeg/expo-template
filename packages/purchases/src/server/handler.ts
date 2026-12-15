@@ -1,10 +1,9 @@
 /**
  * Fetch-compatible webhook receiver for Expo API routes, Convex `httpAction`,
- * Cloudflare Workers, or any `(Request) => Response` host. Route semantics from
- * NeuroSpicy `app/api/subscription/revenuecat-webhook+api.ts`: always 200 for a
- * handled or intentionally ignored event so RevenueCat does not retry; 401 on a
- * bad secret; 400 on a malformed body; 500 when the secret is unset or the
- * consumer's handler throws (RevenueCat retries those).
+ * Cloudflare Workers, or any `(Request) => Response` host. Route semantics:
+ * always 200 for a handled or intentionally ignored event so RevenueCat does
+ * not retry; 401 on a bad secret; 400 on a malformed body; 500 when the secret
+ * is unset or the consumer's handler throws (RevenueCat retries those).
  */
 import { isAuthorizedWebhook, parseRevenueCatWebhook, type RevenueCatWebhookEvent } from "./webhook";
 

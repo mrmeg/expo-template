@@ -56,7 +56,7 @@ export default function ScreenErrorDemo() {
       estimatedReturn={variant === "maintenance" ? "Back by 3:00 PM EST" : undefined}
       primaryAction={{
         label: "Try again",
-        onPress: () => showAlert(`Retry action for "${variant}"`),
+        onPress: () => showAlert(`"Try again" pressed in the "${variant}" state`),
       }}
       secondaryAction={{
         label: "Go home",

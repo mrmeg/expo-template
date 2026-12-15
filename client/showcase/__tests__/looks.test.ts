@@ -9,13 +9,6 @@ const TOKENS = Object.keys(rawThemeColors.light) as (keyof typeof rawThemeColors
 /** Looks the package ships (Refined is its default, Classic its legacy look). */
 const PACKAGE_LOOK_IDS = new Set(["refined", "classic"]);
 
-/**
- * Known failures in the package's own `classicLook`, which this demo shows
- * unchanged: its light `link` is the brand teal #14b8a6, 2.49:1 on white. The
- * pre-0.35 look is kept as it shipped; Refined moved the link to teal-700.
- */
-const KNOWN_LOW_CONTRAST = new Set(["classic:light:link"]);
-
 type Rgba = [number, number, number, number];
 
 function parseColor(value: string): Rgba {
@@ -85,13 +78,38 @@ describe("demo looks", () => {
       const surfaces = { background: parseColor(colors.background), card: over(colors.card, colors.background) };
       for (const [surface, bg] of Object.entries(surfaces)) {
         for (const token of ["text", "textDim", "link"] as const) {
-          if (KNOWN_LOW_CONTRAST.has(`${id}:${scheme}:${token}`)) continue;
           const ratio = contrast(over(colors[token], colors.background), bg);
           // Name the failing pair in the message.
           expect({ id, scheme, token, surface, ok: ratio >= 4.5, ratio: Number(ratio.toFixed(2)) }).toEqual(
             expect.objectContaining({ ok: true }),
           );
         }
+      }
+    });
+
+    it.each(SCHEMES)("destructiveForeground reads at 4.5:1 on destructive (%s)", (scheme) => {
+      const colors = resolved(id, scheme);
+      const destructiveBg = over(colors.destructive, colors.background);
+      const ratio = contrast(over(colors.destructiveForeground, colors.destructive), destructiveBg);
+      expect({ id, scheme, pair: "destructiveForeground/destructive", ok: ratio >= 4.5, ratio: Number(ratio.toFixed(2)) }).toEqual(
+        expect.objectContaining({ ok: true }),
+      );
+    });
+  });
+
+  describe("classicLook accent and destructive contrast", () => {
+    it.each(SCHEMES)("keeps accentForeground on accent and destructive on background/card at >= 4.5:1 (%s)", (scheme) => {
+      const colors = resolved("classic", scheme);
+      const accentRatio = contrast(parseColor(colors.accentForeground), parseColor(colors.accent));
+      expect({ scheme, pair: "accentForeground/accent", ok: accentRatio >= 4.5, ratio: Number(accentRatio.toFixed(2)) }).toEqual(
+        expect.objectContaining({ ok: true }),
+      );
+
+      for (const surface of ["background", "card", "popover"] as const) {
+        const destructiveRatio = contrast(parseColor(colors.destructive), parseColor(colors[surface]));
+        expect({ scheme, pair: `destructive/${surface}`, ok: destructiveRatio >= 4.5, ratio: Number(destructiveRatio.toFixed(2)) }).toEqual(
+          expect.objectContaining({ ok: true }),
+        );
       }
     });
   });

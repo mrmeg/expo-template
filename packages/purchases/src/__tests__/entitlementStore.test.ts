@@ -1,8 +1,7 @@
 /**
  * Entitlement store: the merge of on-device customer state, the server's
- * `until`, and the persisted snapshot. Lifted from Mindmap `proStore.ts`
- * (selectors, dev override) and NeuroSpicy `entitlementSnapshot.ts` (user- and
- * version-scoped persistence, revocations persisted too).
+ * `until`, and the persisted snapshot (selectors, dev override, and user- and
+ * version-scoped persistence, with revocations persisted too).
  */
 import { LIFETIME_UNTIL } from "../constants";
 import {

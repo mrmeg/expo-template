@@ -229,12 +229,12 @@ export interface ItemProps {
  *
  * <Item
  *   onPress={() => openContact(id)}
- *   accessibilityLabel="Ada Lovelace, Acme"
+ *   accessibilityLabel="Sam Rivera, Acme"
  *   accessibilityHint="Opens the contact"
  *   testID="contact-row"
  * >
  *   <ItemContent>
- *     <ItemTitle>Ada Lovelace</ItemTitle>
+ *     <ItemTitle>Sam Rivera</ItemTitle>
  *     <ItemDescription>Acme</ItemDescription>
  *   </ItemContent>
  * </Item>

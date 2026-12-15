@@ -1,8 +1,7 @@
 # @mrmeg/expo-purchases
 
 Reusable RevenueCat purchases client, entitlement state, paywall gating, and
-pure webhook/ledger helpers for Expo apps. One package for the pattern
-NeuroSpicy and Mindmap each implemented separately.
+pure webhook/ledger helpers for Expo apps.
 
 ## Ownership Boundary
 
@@ -419,7 +418,7 @@ step 4 (client) and step 5 (server) are complete.
 
 ## Store Review Checklist
 
-Apple rejected NeuroSpicy under Guideline 3.1.2(c) for a paywall without
+App Review rejects paywalls under Guideline 3.1.2(c) when they lack
 functional Terms of Use and Privacy Policy links; every item below is cheap
 compared with a resubmission.
 

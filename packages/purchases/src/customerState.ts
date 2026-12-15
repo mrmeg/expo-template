@@ -1,7 +1,6 @@
 /**
- * Boundary mapping from RevenueCat's `CustomerInfo` to plain `CustomerState`.
- * Lifted from Mindmap `purchasesClient.toCustomerState`, generalised to any
- * entitlement id and extended with the list of active entitlements.
+ * Boundary mapping from RevenueCat's `CustomerInfo` to plain `CustomerState`,
+ * parameterized by entitlement id and including the list of active entitlements.
  */
 import type { RcCustomerInfo } from "./sdkTypes";
 import type { CustomerState, PurchasesConfig } from "./types";

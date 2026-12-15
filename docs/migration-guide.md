@@ -191,7 +191,7 @@ notify({ type: "success", title: "Saved", action: { label: "View", onPress: open
 await notify.promise(saveProfile(), {
   loading: "Saving…",
   success: "Profile saved",
-  error: "Could not save profile",
+  error: "Couldn't save your profile",
 });
 ```
 
@@ -499,23 +499,3 @@ it("never appends hex alpha to a theme token", () => {
 - [ ] Web: `bun run build && bun run start`; every route draws its icons in the server HTML, the theme row switches System / Light / Dark, tinted surfaces keep their tint in both schemes, and the console has no `is not a registered icon` warning or hydration warning.
 - [ ] Native: a dev build on iOS and Android; icons render on every tab, VoiceOver / TalkBack name every icon-only control, and the crash fallback (throw from a screen in development) draws its icons and reports to Sentry.
 - [ ] Screenshots re-checked where 0.28 changed shadows, skeletons or fonts.
-
-## Appendix — Portfolio Tier Scan (June 2026)
-
-Where each app stood when this guide was written; re-verify against `package.json` before trusting a row.
-
-| App | Expo | @mrmeg/expo-ui | Web output | Tier |
-|-----|------|----------------|-----------|------|
-| doglog | 56.0.9 | 0.7.3 | server | 1 |
-| fieldnest | 56.0.9 | 0.7.3 | server | 1 |
-| insinc | 56.0.8 | 0.7.0 | server | 1 |
-| tractor-tools-direct | 56.0.8 | 0.6.1 | server | 1 |
-| mrmeg | 55.0.23 | 0.1.10 | server | 2 |
-| downrangedays | 55.0.24 | 0.1.8 | server | 2 |
-| simplesell | 55.0.15 | 0.2.0 | server | 2 |
-| simplesell-preview-publish | 55.0.15 | 0.2.0 | server | 2 |
-| simplesell-site-builder | 55.0.15 | 0.2.0 | server | 2 |
-| firearm-pos | 54.0.30 | — | server | 3 |
-| mindmap | 54.0.33 | — | single | 3 |
-| julip | 52.0.18 | — | server | 3 |
-| WAGBI | 52.0.36 | — | server | 3 |

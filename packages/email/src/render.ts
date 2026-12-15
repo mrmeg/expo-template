@@ -393,10 +393,10 @@ function blockHtml(block: Block, theme: Theme, headingIndex: number): string {
       const lines = escapeHtml(block.text.replace(/\r\n?/g, "\n")).split("\n").join("<br>");
       const cite =
         block.cite !== undefined && block.cite.trim() !== ""
-          ? `<p class="em-m" style="margin:8px 0 0 0;${fontStyle(theme, 13, 20, c.muted)}">&mdash; ${escapeHtml(block.cite)}</p>`
+          ? `<p class="em-m" style="margin:8px 0 0 0;${fontStyle(theme, 13, 20, c.muted)}">${escapeHtml(block.cite)}</p>`
           : "";
       return box(
-        `class="em-quote" style="padding:2px 0 2px 16px;border-left:3px solid ${c.insetBorder};"`,
+        `class="em-quote" style="padding:2px 0 2px 16px;"`,
         `<p class="em-h" style="${textStyle(theme, theme.body.size, theme.body.line, c.heading)}">${lines}</p>${cite}`,
       );
     }
@@ -470,7 +470,7 @@ function blockText(block: Block): string {
     case "quote": {
       // Several lines on purpose; each is marked as quoted.
       const lines = block.text.replace(/\r\n?/g, "\n").split("\n").map((line) => `> ${line}`.trimEnd());
-      if (block.cite !== undefined && block.cite.trim() !== "") lines.push(`— ${block.cite}`);
+      if (block.cite !== undefined && block.cite.trim() !== "") lines.push(block.cite);
       return lines.join("\n");
     }
     case "image":
@@ -585,7 +585,6 @@ function darkLayer(brand: EmailBrand, mode: EmailMode): string {
     `.em-inset{background-color:${d.inset}!important;border-color:${d.insetBorder}!important}`,
     `.em-row{border-color:${d.insetBorder}!important}`,
     `.em-rule{border-color:${d.border}!important}`,
-    `.em-quote{border-color:${d.insetBorder}!important}`,
     ...(Object.keys(callouts) as CalloutTone[]).map(
       (tone) => `.em-co-${tone}{background-color:${callouts[tone].background}!important;border-color:${callouts[tone].border}!important}`,
     ),
