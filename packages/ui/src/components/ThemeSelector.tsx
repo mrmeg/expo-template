@@ -11,6 +11,7 @@ import { StyledText } from "./StyledText";
 import { useItemControlLabel } from "./Item";
 import { raisedSelectionFill } from "../lib/selectionFill";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { isSizedByParent } from "../lib/parentAlignment";
 
 /**
  * ThemeSelector — a compact System / Light / Dark switch wired to the kit's
@@ -108,33 +109,48 @@ function ThemeSelector({
     (onValueChange ?? setTheme)(next);
   };
 
+  // Placement in the parent. Like `Button`, the compact track is content-sized
+  // and follows the parent's `alignItems` (`center` or `flex-end`) through a
+  // layout-only wrapper View, while keeping `alignSelf: "flex-start"` inside so
+  // it never stretches across a default column. With `showLabels`, an explicit
+  // `style.alignSelf`, or a style measured against the parent (`isSizedByParent`),
+  // the wrapper uses `display: "contents"` so the track is laid out directly in
+  // the parent.
+  const flattenedStyle = style ? StyleSheet.flatten(style) : undefined;
+  const alignWrapperStyle: ViewStyle | undefined =
+    showLabels || flattenedStyle?.alignSelf || isSizedByParent(flattenedStyle)
+      ? { display: "contents" }
+      : undefined;
+
   return (
-    <View
-      testID={testID}
-      accessibilityRole="radiogroup"
-      accessibilityLabel={accessibilityLabel}
-      {...rowLabel}
-      accessibilityState={{ disabled }}
-      style={[
-        styles.track,
-        { backgroundColor: theme.colors.muted, opacity: disabled ? interaction.disabledOpacity : 1 },
-        showLabels ? styles.trackStretch : styles.trackCompact,
-        style,
-      ]}
-    >
-      {OPTIONS.map((option, index) => (
-        <Segment
-          key={option.value}
-          edge={showLabels ? null : index === 0 ? "start" : index === OPTIONS.length - 1 ? "end" : null}
-          testID={`${testID}-${option.value}`}
-          icon={option.icon}
-          label={text[option.value]}
-          showLabel={showLabels}
-          selected={option.value === selected}
-          disabled={disabled}
-          onPress={() => select(option.value)}
-        />
-      ))}
+    <View style={alignWrapperStyle}>
+      <View
+        testID={testID}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={accessibilityLabel}
+        {...rowLabel}
+        accessibilityState={{ disabled }}
+        style={[
+          styles.track,
+          { backgroundColor: theme.colors.muted, opacity: disabled ? interaction.disabledOpacity : 1 },
+          showLabels ? styles.trackStretch : styles.trackCompact,
+          style,
+        ]}
+      >
+        {OPTIONS.map((option, index) => (
+          <Segment
+            key={option.value}
+            edge={showLabels ? null : index === 0 ? "start" : index === OPTIONS.length - 1 ? "end" : null}
+            testID={`${testID}-${option.value}`}
+            icon={option.icon}
+            label={text[option.value]}
+            showLabel={showLabels}
+            selected={option.value === selected}
+            disabled={disabled}
+            onPress={() => select(option.value)}
+          />
+        ))}
+      </View>
     </View>
   );
 }

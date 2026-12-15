@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { ThemeSelector } from "../ThemeSelector";
 import { Item, ItemActions, ItemContent, ItemTitle } from "../Item";
@@ -141,5 +142,153 @@ describe("ThemeSelector", () => {
     );
 
     expect(screen.getByTestId("theme-selector").props.accessibilityLabel).toBe("Appearance");
+  });
+
+  describe("Alignment in the parent", () => {
+    function getAlignWrapper() {
+      const track = screen.getByTestId("theme-selector");
+      const wrapper = track.parent;
+      if (!wrapper) throw new Error("ThemeSelector has no alignment wrapper");
+      return {
+        track,
+        wrapper,
+        wrapperStyle: (StyleSheet.flatten(wrapper.props.style) ?? {}) as Record<string, unknown>,
+        trackStyle: StyleSheet.flatten(track.props.style) as Record<string, unknown>,
+      };
+    }
+
+    it.each(["center", "flex-end"] as const)(
+      "compact track follows a parent with alignItems %s instead of pinning to the start",
+      async (alignItems) => {
+        await render(
+          <View testID="parent" style={{ flex: 1, alignItems }}>
+            <ThemeSelector />
+          </View>
+        );
+
+        const { wrapper, wrapperStyle, trackStyle } = getAlignWrapper();
+        expect(wrapper.parent?.props.testID).toBe("parent");
+        expect(wrapperStyle.alignSelf).toBeUndefined();
+        expect(wrapperStyle.display).toBeUndefined();
+        expect(trackStyle.alignSelf).toBe("flex-start");
+      }
+    );
+
+    it("compact track stays content-sized at the start in a default stretch column", async () => {
+      await render(
+        <View testID="parent">
+          <ThemeSelector />
+        </View>
+      );
+
+      const { wrapper, wrapperStyle, trackStyle } = getAlignWrapper();
+      expect(wrapper.parent?.props.testID).toBe("parent");
+      expect(wrapperStyle.alignSelf).toBeUndefined();
+      expect(wrapperStyle.display).toBeUndefined();
+      expect(trackStyle.alignSelf).toBe("flex-start");
+    });
+
+    it("compact track stays content-sized in a row parent", async () => {
+      await render(
+        <View testID="parent" style={{ flexDirection: "row" }}>
+          <ThemeSelector />
+        </View>
+      );
+
+      const { wrapper, wrapperStyle, trackStyle } = getAlignWrapper();
+      expect(wrapper.parent?.props.testID).toBe("parent");
+      expect(wrapperStyle.alignSelf).toBeUndefined();
+      expect(wrapperStyle.display).toBeUndefined();
+      expect(trackStyle.alignSelf).toBe("flex-start");
+    });
+
+    it("keeps the wrapper layout-only while the track keeps radiogroup role and testID", async () => {
+      await render(<ThemeSelector accessibilityLabel="Appearance" />);
+
+      const { track, wrapper } = getAlignWrapper();
+      expect(wrapper.props.accessibilityRole).toBeUndefined();
+      expect(wrapper.props.accessibilityLabel).toBeUndefined();
+      expect(wrapper.props.testID).toBeUndefined();
+      expect(track.props.accessibilityRole).toBe("radiogroup");
+      expect(track.props.accessibilityLabel).toBe("Appearance");
+    });
+
+    it("showLabels stretches the track as a direct child of the parent", async () => {
+      await render(
+        <View style={{ alignItems: "center" }}>
+          <ThemeSelector showLabels />
+        </View>
+      );
+
+      const { wrapperStyle, trackStyle } = getAlignWrapper();
+      expect(wrapperStyle.display).toBe("contents");
+      expect(trackStyle.alignSelf).toBe("stretch");
+    });
+
+    it("lets an explicit style.alignSelf override showLabels stretch", async () => {
+      await render(<ThemeSelector showLabels style={{ alignSelf: "center" }} />);
+
+      const { wrapperStyle, trackStyle } = getAlignWrapper();
+      expect(wrapperStyle.display).toBe("contents");
+      expect(trackStyle.alignSelf).toBe("center");
+    });
+
+    it.each(["flex-start", "center", "flex-end", "stretch", "auto"] as const)(
+      "an explicit style.alignSelf %s wins over the parent's alignItems",
+      async (alignSelf) => {
+        await render(
+          <View style={{ alignItems: "center" }}>
+            <ThemeSelector style={{ alignSelf }} />
+          </View>
+        );
+
+        const { wrapperStyle, trackStyle } = getAlignWrapper();
+        expect(wrapperStyle.display).toBe("contents");
+        expect(trackStyle.alignSelf).toBe(alignSelf);
+      }
+    );
+
+    it.each([
+      { flex: 1 },
+      { flexGrow: 1 },
+      { flexGrow: 1, flexBasis: 120 },
+      { flexShrink: 1 },
+      { flexBasis: "50%" },
+      { aspectRatio: 1 },
+      { width: "100%" },
+      { minWidth: "50%" },
+      { maxWidth: "50%" },
+      { minHeight: "50%" },
+      { marginHorizontal: "5%" },
+      { position: "absolute", top: 8, left: 8 },
+    ] satisfies ViewStyle[])("lays a compact track with %j out as a direct child of the parent", async (style) => {
+      await render(
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <ThemeSelector style={[{ marginTop: 4 }, style]} />
+        </View>
+      );
+
+      const { wrapperStyle, trackStyle } = getAlignWrapper();
+      expect(wrapperStyle).toEqual({ display: "contents" });
+      expect(trackStyle.alignSelf).toBe("flex-start");
+    });
+
+    it.each([
+      { width: 200 },
+      { minWidth: 120 },
+      { maxWidth: 240 },
+      { height: 40 },
+      { margin: 12 },
+      { paddingHorizontal: "5%" },
+      { backgroundColor: "#123456" },
+    ] satisfies ViewStyle[])("a compact track with %j still follows the parent's alignItems", async (style) => {
+      await render(
+        <View style={{ alignItems: "center" }}>
+          <ThemeSelector style={style} />
+        </View>
+      );
+
+      expect(getAlignWrapper().wrapperStyle.display).toBeUndefined();
+    });
   });
 });

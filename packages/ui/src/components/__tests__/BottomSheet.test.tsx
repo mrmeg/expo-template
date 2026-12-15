@@ -13,6 +13,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { BottomSheet, bottomSheetAncestorClaimWarning } from "../BottomSheet";
+import { Button } from "../Button";
+import { Icon } from "../Icon";
 import { spacing } from "../../constants/spacing";
 import { resetAncestorClaimWarningForTests } from "../keyboardDismiss";
 import {
@@ -58,11 +60,22 @@ jest.mock("../../hooks/useTheme", () => ({
       colors: {
         card: "#FFFFFF",
         foreground: "#111111",
+        text: "#111111",
+        primary: "#18181B",
+        primaryForeground: "#FAFAFA",
+        muted: "#F1F5F9",
         mutedForeground: "#737373",
         secondary: "#F5F5F5",
+        secondaryForeground: "#18181B",
+        destructive: "#EF4444",
+        link: "#0F766E",
         border: "#E5E5E5",
+        input: "#E5E5E5",
       },
     },
+    getContrastingColor: (_bg: string, light: string) => light,
+    getShadowStyle: () => ({}),
+    getFocusRingStyle: () => ({}),
   }),
 }));
 
@@ -958,5 +971,182 @@ describe("BottomSheet safe-area padding inside the sheet", () => {
       await renderParts(true);
       expect(footerPaddingBottom()).toBe(spacing.md + INSETS.bottom);
     });
+  });
+});
+
+describe("BottomSheet.Close", () => {
+  it("gives the default Pressable button role and Close label even when holding only an icon", async () => {
+    const onOpenChange = jest.fn();
+    await render(
+      <BottomSheet open onOpenChange={onOpenChange}>
+        <BottomSheet.Content>
+          <BottomSheet.Close>
+            <Icon name="x" />
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(close.props.accessibilityRole).toBe("button");
+    expect(close.props.accessibilityLabel).toBe("Close");
+
+    await fireEvent.press(close);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("lets callers pass their own accessibilityLabel on the default Pressable", async () => {
+    const onOpenChange = jest.fn();
+    await render(
+      <BottomSheet open onOpenChange={onOpenChange}>
+        <BottomSheet.Content>
+          <BottomSheet.Close accessibilityLabel="Dismiss filters">
+            <Icon name="x" />
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const close = screen.getByRole("button", { name: "Dismiss filters" });
+    expect(close.props.accessibilityLabel).toBe("Dismiss filters");
+
+    await fireEvent.press(close);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("asChild adds button role and Close label when the child sets neither", async () => {
+    const onOpenChange = jest.fn();
+    await render(
+      <BottomSheet open onOpenChange={onOpenChange}>
+        <BottomSheet.Content>
+          <BottomSheet.Close asChild>
+            <Pressable testID="child-close">
+              <Icon name="x" />
+            </Pressable>
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const close = screen.getByTestId("child-close");
+    expect(close.props.accessibilityRole).toBe("button");
+    expect(close.props.accessibilityLabel).toBe("Close");
+
+    await fireEvent.press(close);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("asChild applies BottomSheet.Close's accessibilityLabel when the child sets none", async () => {
+    await render(
+      <BottomSheet open>
+        <BottomSheet.Content>
+          <BottomSheet.Close asChild accessibilityLabel="Dismiss sheet">
+            <Pressable testID="child-close">
+              <Icon name="x" />
+            </Pressable>
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const close = screen.getByTestId("child-close");
+    expect(close.props.accessibilityRole).toBe("button");
+    expect(close.props.accessibilityLabel).toBe("Dismiss sheet");
+  });
+
+  it("asChild keeps any accessibilityRole and accessibilityLabel the child sets itself", async () => {
+    await render(
+      <BottomSheet open>
+        <BottomSheet.Content>
+          <BottomSheet.Close asChild accessibilityLabel="Fallback">
+            <Pressable
+              testID="child-close"
+              accessibilityRole="link"
+              accessibilityLabel="Cancel changes"
+            >
+              <Icon name="x" />
+            </Pressable>
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const close = screen.getByTestId("child-close");
+    expect(close.props.accessibilityRole).toBe("link");
+    expect(close.props.accessibilityLabel).toBe("Cancel changes");
+  });
+
+  it("asChild respects a child's ARIA role and aria-label without overwriting them", async () => {
+    await render(
+      <BottomSheet open>
+        <BottomSheet.Content>
+          <BottomSheet.Close asChild>
+            <Pressable testID="child-close" role="menuitem" aria-label="Dismiss panel">
+              <Icon name="x" />
+            </Pressable>
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const close = screen.getByTestId("child-close");
+    expect(close.props.role).toBe("menuitem");
+    expect(close.props.accessibilityRole).toBeUndefined();
+    // RN Pressable normalizes `aria-label` onto `accessibilityLabel` on the host
+    // View; checking it equals the child's label confirms Close did not overwrite it.
+    expect(close.props.accessibilityLabel).toBe("Dismiss panel");
+  });
+
+  it("asChild does not clobber a Button's visible text with the default Close label", async () => {
+    const onOpenChange = jest.fn();
+    await render(
+      <BottomSheet open onOpenChange={onOpenChange}>
+        <BottomSheet.Content>
+          <BottomSheet.Close asChild>
+            <Button text="Done" />
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const close = screen.getByRole("button", { name: "Done" });
+    expect(close.props.accessibilityLabel).toBeUndefined();
+
+    await fireEvent.press(close);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("gives the kit's own floating close and Header auto-close button role and Close label", async () => {
+    const onOpenChange = jest.fn();
+    const { rerender } = await render(
+      <BottomSheet open onOpenChange={onOpenChange} closeOnBackdropPress={false}>
+        <BottomSheet.Content>
+          <Text>Floating close sheet</Text>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const floatingClose = screen.getByRole("button", { name: "Close" });
+    expect(floatingClose.props.accessibilityRole).toBe("button");
+    expect(floatingClose.props.accessibilityLabel).toBe("Close");
+    await fireEvent.press(floatingClose);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    onOpenChange.mockClear();
+    await rerender(
+      <BottomSheet open onOpenChange={onOpenChange} closeOnBackdropPress={false}>
+        <BottomSheet.Content>
+          <BottomSheet.Header>
+            <Text>Header close sheet</Text>
+          </BottomSheet.Header>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const headerClose = screen.getByRole("button", { name: "Close" });
+    expect(headerClose.props.accessibilityRole).toBe("button");
+    expect(headerClose.props.accessibilityLabel).toBe("Close");
+    await fireEvent.press(headerClose);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
