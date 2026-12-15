@@ -41,6 +41,8 @@ the top one.
   it.** Back hides the keyboard but leaves the hidden input focused, and focusing
   a focused input does nothing, so no press on a cell could bring the keyboard
   up again and a code could not be typed. iOS and web are unchanged.
+- **Android: `InputOTP` with `autoFocus` retries focus once after mount when the
+  keyboard did not come up.** iOS and web are unchanged.
 - **`BottomSheet.Close` is announced as a "Close" button.** Without `asChild`
   it used to render a bare `Pressable` with no role or label, so an icon-only
   close was read out by a screen reader as nothing. It now sets

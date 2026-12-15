@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback } from "react";
+import React, { useRef, useState, useCallback, useEffect } from "react";
 import {
   View,
   TextInput as RNTextInput,
@@ -95,6 +95,21 @@ const CELL_HIT_SLOP = {
 };
 const CELL_FONT_SIZE = 20;
 const BULLET = "\u2022";
+// Wait past Android's 300-500 ms keyboard-show window so a normal keyboard is not interrupted.
+const ANDROID_AUTOFOCUS_RETRY_DELAY_MS = 700;
+
+// Android can leave the input focused with no keyboard drawn (after Back or a
+// delayed autoFocus); focusing a focused input is a no-op, so let go first.
+function refocusHiddenAndroidKeyboard(
+  input: React.ComponentRef<typeof RNTextInput>,
+): boolean {
+  if (Platform.OS === "android" && input.isFocused() && !Keyboard.isVisible()) {
+    input.blur();
+    input.focus();
+    return true;
+  }
+  return false;
+}
 
 /**
  * OTP/verification code input with individual character cells.
@@ -130,6 +145,7 @@ function InputOTP({
   // `ComponentRef<typeof RNTextInput>` rather than RN 0.88's `TextInputInstance`,
   // which RN 0.85/0.86 typings do not export.
   const inputRef = useRef<React.ComponentRef<typeof RNTextInput>>(null);
+  const checkAutoFocusOnMountRef = useRef(autoFocus && !disabled);
   const [focused, setFocused] = useState(false);
   const styles = themedStyles(theme);
   const hasError = error || !!errorText;
@@ -140,14 +156,20 @@ function InputOTP({
   const focusInput = useCallback(() => {
     const input = inputRef.current;
     if (disabled || !input) return;
-    // Android's Back hides the keyboard and leaves the input focused, and
-    // focusing a focused input does nothing: let go first, or no press on a
-    // cell brings the keyboard back.
-    if (Platform.OS === "android" && input.isFocused() && !Keyboard.isVisible()) {
-      input.blur();
+    if (!refocusHiddenAndroidKeyboard(input)) {
+      input.focus();
     }
-    input.focus();
   }, [disabled]);
+
+  useEffect(() => {
+    if (Platform.OS !== "android" || !checkAutoFocusOnMountRef.current) return;
+    const timer = setTimeout(() => {
+      const input = inputRef.current;
+      if (!input) return;
+      refocusHiddenAndroidKeyboard(input);
+    }, ANDROID_AUTOFOCUS_RETRY_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleChangeText = useCallback(
     (text: string) => {

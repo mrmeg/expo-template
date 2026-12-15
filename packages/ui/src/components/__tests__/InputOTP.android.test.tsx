@@ -1,12 +1,13 @@
 /**
  * InputOTP on Android: Back hides the keyboard and leaves the hidden input
- * focused, where `focus()` does nothing. A press on a cell has to let go first.
+ * focused, where `focus()` does nothing, and `autoFocus` on mount can leave
+ * the input focused without a keyboard drawn. Both cases have to let go first.
  */
 import "@/test/mockTheme";
 
 import React from "react";
 import { Keyboard, Platform, TextInput } from "react-native";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import { InputOTP } from "../InputOTP";
 
 describe("InputOTP (Android)", () => {
@@ -63,5 +64,124 @@ describe("InputOTP (Android)", () => {
 
   it("does nothing when disabled", async () => {
     expect(await pressCell({ focused: true, keyboard: false, disabled: true })).toEqual([]);
+  });
+
+  describe("autoFocus on mount", () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(async () => {
+      await cleanup();
+      jest.useRealTimers();
+    });
+
+    async function mountAutoFocus({
+      os = "android",
+      autoFocus = true,
+      focused = true,
+      keyboard = false,
+      disabled = false,
+    }: {
+      os?: typeof Platform.OS;
+      autoFocus?: boolean;
+      focused?: boolean;
+      keyboard?: boolean;
+      disabled?: boolean;
+    } = {}) {
+      Platform.OS = os;
+      input.isFocused.mockReturnValue(focused);
+      jest.spyOn(Keyboard, "isVisible").mockReturnValue(keyboard);
+      return render(
+        <InputOTP value="" length={4} autoFocus={autoFocus} disabled={disabled} />,
+      );
+    }
+
+    it("lets go and focuses again once when the keyboard did not come up", async () => {
+      const { rerender } = await mountAutoFocus({ focused: true, keyboard: false });
+
+      expect(calls).toEqual([]);
+      await act(async () => {
+        jest.runAllTimers();
+      });
+      expect(calls).toEqual(["blur", "focus"]);
+
+      await rerender(<InputOTP value="1" length={4} autoFocus error />);
+      await act(async () => {
+        jest.runAllTimers();
+      });
+      expect(calls).toEqual(["blur", "focus"]);
+    });
+
+    it("does nothing when the keyboard is already up", async () => {
+      await mountAutoFocus({ focused: true, keyboard: true });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+      expect(calls).toEqual([]);
+    });
+
+    it("does nothing when the input is not focused", async () => {
+      await mountAutoFocus({ focused: false, keyboard: false });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+      expect(calls).toEqual([]);
+    });
+
+    it("does nothing without autoFocus", async () => {
+      await mountAutoFocus({ autoFocus: false, focused: true, keyboard: false });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+      expect(calls).toEqual([]);
+    });
+
+    it("does nothing when disabled", async () => {
+      await mountAutoFocus({ disabled: true, focused: true, keyboard: false });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+      expect(calls).toEqual([]);
+    });
+
+    it("does nothing on iOS", async () => {
+      await mountAutoFocus({ os: "ios", focused: true, keyboard: false });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+      expect(calls).toEqual([]);
+    });
+
+    it("does nothing on web", async () => {
+      await mountAutoFocus({ os: "web", focused: true, keyboard: false });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+      expect(calls).toEqual([]);
+    });
+
+    it("clears the timer without warnings when unmounted before the delay", async () => {
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const { unmount } = await mountAutoFocus({ focused: true, keyboard: false });
+
+      await unmount();
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(calls).toEqual([]);
+      expect(input.isFocused).not.toHaveBeenCalled();
+      expect(Keyboard.isVisible).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
   });
 });
