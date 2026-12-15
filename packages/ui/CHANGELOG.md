@@ -37,6 +37,10 @@ the top one.
   `position: "absolute"`) work as before. Each now sits inside a layout-only
   `View`; tests that read the badge's or track's host parent will see that
   `View`.
+- **Android: pressing an `InputOTP` cell brings the keyboard back after Back hid
+  it.** Back hides the keyboard but leaves the hidden input focused, and focusing
+  a focused input does nothing, so no press on a cell could bring the keyboard
+  up again and a code could not be typed. iOS and web are unchanged.
 - **`BottomSheet.Close` is announced as a "Close" button.** Without `asChild`
   it used to render a bare `Pressable` with no role or label, so an icon-only
   close was read out by a screen reader as nothing. It now sets
