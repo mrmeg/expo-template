@@ -3,10 +3,29 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.47.0]
+
+No app code has to change to upgrade from 0.46.0. On web, anything opened from
+a `BottomSheet` now shows on top of it, so drop a workaround an app has for
+that. A `Badge` or compact `ThemeSelector` in a centered or end-aligned parent
+moves to the center or the end. Two sheets stacked on web still close together
+on Escape or a drag with `@expo/ui` up to 58.0.29; 58.0.30 and later close only
+the top one.
 
 ### Fixed
 
+- **Web: overlays and toasts opened from a `BottomSheet` now show on top of it.**
+  `Select`, `DropdownMenu` (including sub-menus), `Popover`, `Tooltip`,
+  `Dialog`, `AlertDialog`, and `Notification` toasts previously rendered behind
+  the sheet's HTML `<dialog>`, leaving them hidden or non-interactive on both
+  modal (`showModal()`) and non-modal (`inert`) versions of `@expo/ui`. Overlays
+  opened inside a sheet now portal into a sibling layer container at the end of
+  that sheet's `<dialog>`, and active toasts follow the top open sheet without
+  vanishing or restarting their timer when a sheet closes. Overlays outside a
+  sheet and native platforms are unchanged. `react-dom` is declared as an
+  optional peer dependency and imported only in a web-only portal helper.
+- **Web: Escape with a sheet open over a `Drawer` closed the drawer and the
+  sheet with it. It now closes the sheet first.**
 - **`Badge` and `ThemeSelector`'s compact track follow their parent's
   `alignItems`.** Both used to set `alignSelf: "flex-start"` on themselves, so
   in a parent with `alignItems: "center"` or `"flex-end"` they stayed at the

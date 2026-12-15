@@ -713,7 +713,9 @@ function DrawerOverlayContent({
   // The keys that dismiss a modal: Android's Back and, on web, Escape. Without
   // them Back left the screen with the drawer still open, and a keyboard user
   // had no way out. An Escape that a layer inside the drawer already handled
-  // (an open menu or select) is left alone.
+  // (an open menu or select) is left alone, and so is one meant for a sheet that
+  // opened over the drawer: `BottomSheet` is a `<dialog>` on web, so any dialog
+  // that opened after the drawer is above it and closes first.
   const dismiss = useEffectEvent(() => onOpenChange(false));
   useEffect(() => {
     if (!open) return undefined;
@@ -725,8 +727,14 @@ function DrawerOverlayContent({
       return () => subscription.remove();
     }
     if (Platform.OS === "web" && typeof document !== "undefined") {
+      const openDialogs = () =>
+        typeof document.querySelectorAll === "function"
+          ? Array.from(document.querySelectorAll("dialog[open]"))
+          : [];
+      const below = new Set(openDialogs());
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (openDialogs().some((dialog) => !below.has(dialog))) return;
         event.preventDefault();
         dismiss();
       };

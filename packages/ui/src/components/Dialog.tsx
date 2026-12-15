@@ -19,6 +19,7 @@ import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
 import { webFixedFill } from "../lib/webDocumentScroll";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
+import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 
 // ============================================================================
 // Presentation
@@ -84,11 +85,20 @@ function DialogPresentation({
   onRequestClose,
   children,
 }: DialogPresentationProps) {
+  const sheetContainer = useBottomSheetPortalContainer();
   if (!mounted) {
     return null;
   }
   if (Platform.OS !== "ios") {
-    return <Portal forceMount hostName={portalHost}>{children}</Portal>;
+    return (
+      <Portal
+        forceMount
+        hostName={portalHost}
+        {...(Platform.OS === "web" && sheetContainer ? { container: sheetContainer } : null)}
+      >
+        {children}
+      </Portal>
+    );
   }
   return (
     <Modal

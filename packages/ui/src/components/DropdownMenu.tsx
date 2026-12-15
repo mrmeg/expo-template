@@ -20,6 +20,7 @@ import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useMenuItemHighlight } from "../lib/menuItemHighlight";
+import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as DropdownMenuPrimitive from "./overlayPrimitives/dropdownMenu";
 import type { IconName } from "./Icon";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
@@ -28,7 +29,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 // portable declaration emit — see the note in Dialog.tsx (TS2883).
 const DropdownMenu: typeof DropdownMenuPrimitive.Root = DropdownMenuPrimitive.Root;
 const DropdownMenuGroup: typeof DropdownMenuPrimitive.Group = DropdownMenuPrimitive.Group;
-const DropdownMenuPortal: typeof DropdownMenuPrimitive.Portal = DropdownMenuPrimitive.Portal;
+const DropdownMenuPortal: typeof DropdownMenuPrimitive.Portal = function DropdownMenuPortal({
+  container,
+  ...props
+}: DropdownMenuPrimitive.PortalProps) {
+  const sheetContainer = useBottomSheetPortalContainer();
+  const resolvedContainer =
+    Platform.OS === "web" ? (container ?? sheetContainer ?? undefined) : container;
+  return (
+    <DropdownMenuPrimitive.Portal
+      {...props}
+      {...(resolvedContainer !== undefined ? { container: resolvedContainer } : null)}
+    />
+  );
+};
 const DropdownMenuSub: typeof DropdownMenuPrimitive.Sub = DropdownMenuPrimitive.Sub;
 const DropdownMenuRadioGroup: typeof DropdownMenuPrimitive.RadioGroup =
   DropdownMenuPrimitive.RadioGroup;
@@ -279,6 +293,7 @@ function DropdownMenuContent({
   const insets = useSafeAreaInsets();
   const { open, onOpenChange } = DropdownMenuPrimitive.useRootContext();
   const { mounted, shown, onTransitionEnd, transition } = useMenuPresence(open);
+  const sheetContainer = useBottomSheetPortalContainer();
 
   if (!mounted) {
     return null;
@@ -317,7 +332,11 @@ function DropdownMenuContent({
   const body = typeof children === "function" ? null : children;
 
   return (
-    <DropdownMenuPrimitive.Portal forceMount hostName={portalHost}>
+    <DropdownMenuPrimitive.Portal
+      forceMount
+      hostName={portalHost}
+      {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
+    >
       <FullWindowOverlay>
         <DropdownMenuPrimitive.Overlay
           forceMount
@@ -325,11 +344,16 @@ function DropdownMenuContent({
           // touches, so the screen underneath (behind `FullWindowOverlay` on
           // iOS) takes them instead.
           {...(isWeb ? null : { closeOnPress: false, onPress: () => onOpenChange(false) })}
-          style={isWeb ? undefined : [StyleSheet.absoluteFill, !open && styles.inert]}
+          style={isWeb ? styles.webLayer : [StyleSheet.absoluteFill, !open && styles.inert]}
         >
           {/* Fills the overlay so Android hit-tests the absolute Content; see Popover.tsx. */}
           <MotionView
-            style={[StyleSheet.absoluteFill, open ? styles.passThrough : styles.inert, layerMotion]}
+            style={[
+              StyleSheet.absoluteFill,
+              open ? styles.passThrough : styles.inert,
+              isWeb && styles.webLayer,
+              layerMotion,
+            ]}
             onTransitionEnd={onTransitionEnd}
           >
             <TextClassContext.Provider value="">
@@ -718,6 +742,8 @@ const styles = /*#__PURE__*/ StyleSheet.create({
   passThrough: { pointerEvents: "box-none" },
   // A menu animating out takes no touches, so the screen underneath does.
   inert: { pointerEvents: "none" },
+  // Keeps the fading layer above a sheet panel (`z-index: 1`) inside a `<dialog>`.
+  webLayer: { zIndex: 50 },
   item: {
     position: "relative",
     flexDirection: "row",
