@@ -2,6 +2,7 @@ import React, { useRef, useState, useCallback } from "react";
 import {
   View,
   TextInput as RNTextInput,
+  Keyboard,
   Pressable,
   StyleSheet,
   Platform,
@@ -137,9 +138,15 @@ function InputOTP({
   const activeIndex = Math.min(value.length, length - 1);
 
   const focusInput = useCallback(() => {
-    if (!disabled) {
-      inputRef.current?.focus();
+    const input = inputRef.current;
+    if (disabled || !input) return;
+    // Android's Back hides the keyboard and leaves the input focused, and
+    // focusing a focused input does nothing: let go first, or no press on a
+    // cell brings the keyboard back.
+    if (Platform.OS === "android" && input.isFocused() && !Keyboard.isVisible()) {
+      input.blur();
     }
+    input.focus();
   }, [disabled]);
 
   const handleChangeText = useCallback(
