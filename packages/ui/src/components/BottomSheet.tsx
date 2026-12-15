@@ -269,6 +269,8 @@ interface BottomSheetCloseProps {
   asChild?: boolean;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Accessible name for the close control. @default "Close" */
+  accessibilityLabel?: string;
 }
 
 type SnapDirection = -1 | 1;
@@ -1048,16 +1050,39 @@ function BottomSheetFooter({ children, style, ...props }: BottomSheetFooterProps
 // Close
 // ============================================================================
 
-function BottomSheetClose({ asChild, children, style: styleOverride }: BottomSheetCloseProps) {
+function BottomSheetClose({
+  asChild,
+  children,
+  style: styleOverride,
+  accessibilityLabel,
+}: BottomSheetCloseProps) {
   const { onOpenChange } = useBottomSheetContext();
 
   const handlePress = () => onOpenChange(false);
 
   if (asChild && React.isValidElement(children)) {
-    return React.cloneElement(children as React.ReactElement<any>, {
+    const child = children as React.ReactElement<any>;
+    const childProps = child.props as Record<string, unknown>;
+    const hasRole = childProps.accessibilityRole != null || childProps.role != null;
+    const hasExplicitLabel =
+      childProps.accessibilityLabel != null ||
+      childProps["aria-label"] != null ||
+      childProps.accessibilityLabelledBy != null ||
+      childProps["aria-labelledby"] != null;
+    // Kit buttons named via `text` or `tx` already carry an accessible name from
+    // their visible label; only override that when `BottomSheet.Close` itself
+    // was given an explicit `accessibilityLabel`.
+    const hasTextProp = Boolean(childProps.text) || Boolean(childProps.tx);
+    const resolvedLabel = hasExplicitLabel
+      ? undefined
+      : accessibilityLabel ?? (hasTextProp ? undefined : "Close");
+
+    return React.cloneElement(child, {
       onPress: handlePress,
+      ...(!hasRole && { accessibilityRole: "button" }),
+      ...(resolvedLabel !== undefined && { accessibilityLabel: resolvedLabel }),
       style: [
-        (children as React.ReactElement<any>).props.style,
+        childProps.style,
         Platform.OS === "web" && { cursor: "pointer" as any },
         styleOverride,
       ],
@@ -1066,6 +1091,8 @@ function BottomSheetClose({ asChild, children, style: styleOverride }: BottomShe
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? "Close"}
       onPress={handlePress}
       style={[Platform.OS === "web" && { cursor: "pointer" as any }, styleOverride]}
     >

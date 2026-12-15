@@ -31,6 +31,7 @@ import { stateSurfaceProps } from "../lib/stateSurface";
 import { busyState } from "../lib/busyState";
 import { composeRefs } from "../lib/composeRefs";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
+import { isSizedByParent } from "../lib/parentAlignment";
 
 /**
  * Button variants
@@ -81,34 +82,6 @@ const getNativeHitSlop = (sizeConfig: { height: number }) => {
   const slop = verticalSlopFor(sizeConfig.height);
   return slop > 0 ? { top: slop, bottom: slop, left: 0, right: 0 } : undefined;
 };
-
-/** Styles that size a button from the space its parent offers, whatever their value. */
-const PARENT_SIZED_KEYS = ["flex", "flexGrow", "flexShrink", "flexBasis", "aspectRatio"] as const;
-
-/** Lengths that do the same when they are a percentage. */
-const PERCENTAGE_KEYS = [
-  "width", "minWidth", "maxWidth",
-  "height", "minHeight", "maxHeight",
-  "margin", "marginHorizontal", "marginVertical",
-  "marginTop", "marginRight", "marginBottom", "marginLeft", "marginStart", "marginEnd",
-] as const;
-
-/**
- * Whether the caller's `style` is measured against the parent. An extra box in
- * between changes the answer: a surface with `flex: 1` would fill the alignment
- * wrapper's height, and `width: "100%"` would be 100% of the wrapper.
- */
-function isSizedByParent(style: ViewStyle | null | undefined): boolean {
-  if (!style) return false;
-  return (
-    style.position === "absolute" ||
-    PARENT_SIZED_KEYS.some((key) => style[key] != null) ||
-    PERCENTAGE_KEYS.some((key) => {
-      const value = style[key];
-      return typeof value === "string" && value.endsWith("%");
-    })
-  );
-}
 
 function isIconOnlyNode(node: React.ReactNode): boolean {
   if (node == null || typeof node === "boolean") return true;

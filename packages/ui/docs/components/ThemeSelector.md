@@ -18,3 +18,5 @@ const onContrastChange = (checked: boolean) => {
   setContrast(desired === systemContrast ? "system" : desired);
 };
 ```
+
+The compact (icon-only) track is as wide as its segments and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `showLabels` to stretch the track to the parent's width, or `style={{ alignSelf }}` to place it whatever the parent says. When `style` is measured against the parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`), the track is laid out as a direct child of the parent and sits at the start unless you also pass `alignSelf`.

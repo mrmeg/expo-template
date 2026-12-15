@@ -3,6 +3,30 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`Badge` and `ThemeSelector`'s compact track follow their parent's
+  `alignItems`.** Both used to set `alignSelf: "flex-start"` on themselves, so
+  in a parent with `alignItems: "center"` or `"flex-end"` they stayed at the
+  start (left in a column, top in a row). They are now centered or end-aligned
+  there, while staying content-sized at the start in a default stretch column
+  or row. `ThemeSelector`'s `showLabels`, an explicit `style.alignSelf`, and a
+  `style` measured against the parent (`flex`, `flexGrow`, `flexShrink`,
+  `flexBasis`, `aspectRatio`, a percentage width, height or margin, and
+  `position: "absolute"`) work as before. Each now sits inside a layout-only
+  `View`; tests that read the badge's or track's host parent will see that
+  `View`.
+- **`BottomSheet.Close` is announced as a "Close" button.** Without `asChild`
+  it used to render a bare `Pressable` with no role or label, so an icon-only
+  close was read out by a screen reader as nothing. It now sets
+  `accessibilityRole="button"` and `accessibilityLabel="Close"`, and accepts
+  an `accessibilityLabel` prop when you want another name. With `asChild`, the
+  child keeps any role or label it already sets and receives the button role
+  and label only when it has none; a `Button` keeps its visible `text` as its
+  name.
+
 ## [0.46.0]
 
 No app code has to change to upgrade from 0.45.0. On an iPhone, an app's own
