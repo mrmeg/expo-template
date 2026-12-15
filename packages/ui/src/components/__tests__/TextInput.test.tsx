@@ -9,6 +9,7 @@ import { TextInput } from "../TextInput";
 import { Icon } from "../Icon";
 import { StyledText } from "../StyledText";
 import { spacing } from "../../constants/spacing";
+import { configureExpoUiI18n } from "../../lib/i18n";
 import { useThemeStore } from "../../state/themeStore";
 
 // Mock useTheme hook
@@ -1008,6 +1009,46 @@ describe("TextInput", () => {
       surface = StyleSheet.flatten(screen.getByPlaceholderText("Field").parent!.parent!.props.style);
       expect(surface.borderWidth).toBe(1);
       expect(surface.borderBottomWidth).toBeUndefined();
+    });
+  });
+
+  describe("i18n accessibility labels", () => {
+    afterEach(() => {
+      configureExpoUiI18n(null);
+    });
+
+    it("translates clear, password toggle, and required hint labels while letting requiredHint win", async () => {
+      const es: Record<string, string> = {
+        "input.clear": "Borrar campo",
+        "input.showPassword": "Mostrar contraseña",
+        "input.hidePassword": "Ocultar contraseña",
+        "input.required": "obligatorio",
+      };
+      configureExpoUiI18n((key) => es[key] ?? key);
+
+      const { rerender } = await render(
+        <TextInput label="Name" value="Ada" clearable required placeholder="Name" />
+      );
+      expect(screen.getByLabelText("Borrar campo")).toBeTruthy();
+      expect(screen.getByPlaceholderText("Name").props.modifiers).toContainEqual({
+        name: "accessibilityHint",
+        value: "obligatorio",
+      });
+
+      await rerender(
+        <TextInput label="Name" value="Ada" required requiredHint="custom req" placeholder="Name" />
+      );
+      expect(screen.getByPlaceholderText("Name").props.modifiers).toContainEqual({
+        name: "accessibilityHint",
+        value: "custom req",
+      });
+
+      await rerender(
+        <TextInput label="Password" value="secret" secureTextEntry showSecureEntryToggle placeholder="Pass" />
+      );
+      const toggle = screen.getByLabelText("Mostrar contraseña");
+      await fireEvent.press(toggle);
+      expect(screen.getByLabelText("Ocultar contraseña")).toBeTruthy();
     });
   });
 });

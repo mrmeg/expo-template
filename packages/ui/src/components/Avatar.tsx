@@ -15,6 +15,7 @@ import { spacing } from "../constants/spacing";
 import { Icon, type IconName } from "./Icon";
 import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
+import { translateText } from "../lib/i18n";
 import type { Theme } from "../constants/colors";
 
 /** Named size tokens, or an explicit pixel diameter. */
@@ -409,7 +410,9 @@ function AvatarGroup({
           display:none / opacity:0 nodes. */}
       <View style={geometry.summary}>
         <Text style={geometry.summaryText}>
-          {accessibilityLabel ?? `${items.length} avatars`}
+          {accessibilityLabel ??
+            translateText("avatar.groupSummary", `${items.length} avatars`, { count: items.length }) ??
+            `${items.length} avatars`}
         </Text>
       </View>
       <AvatarGroupContext.Provider value={contextValue}>

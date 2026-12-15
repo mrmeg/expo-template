@@ -16,6 +16,7 @@ import { BottomSheet, bottomSheetAncestorClaimWarning } from "../BottomSheet";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
 import { spacing } from "../../constants/spacing";
+import { configureExpoUiI18n } from "../../lib/i18n";
 import { resetAncestorClaimWarningForTests } from "../keyboardDismiss";
 import {
   clearKeyboardFocusedInput,
@@ -1148,5 +1149,60 @@ describe("BottomSheet.Close", () => {
     expect(headerClose.props.accessibilityLabel).toBe("Close");
     await fireEvent.press(headerClose);
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("BottomSheet i18n accessibility labels", () => {
+  afterEach(() => {
+    configureExpoUiI18n(null);
+  });
+
+  it("translates handle and close labels through configureExpoUiI18n while keeping caller labels", async () => {
+    const es: Record<string, string> = {
+      "sheet.changeHeight": "Cambiar altura",
+      "sheet.changeHeightHint": "Mueve la hoja al siguiente punto",
+      "sheet.close": "Cerrar",
+    };
+    configureExpoUiI18n((key) => es[key] ?? key);
+
+    await render(
+      <BottomSheet open snapPoints={["40%", "80%"]} closeOnBackdropPress={false}>
+        <BottomSheet.Content>
+          <BottomSheet.Handle />
+          <BottomSheet.Close>
+            <Icon name="x" />
+          </BottomSheet.Close>
+          <BottomSheet.Close accessibilityLabel="Custom close">
+            <Icon name="x" />
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    const handle = screen.getByLabelText("Cambiar altura");
+    expect(handle.props.accessibilityHint).toBe("Mueve la hoja al siguiente punto");
+    // Floating close + default BottomSheet.Close both use sheet.close.
+    expect(screen.getAllByLabelText("Cerrar")).toHaveLength(2);
+    expect(screen.getByLabelText("Custom close")).toBeTruthy();
+  });
+
+  it("falls back to English when a translator echoes missing keys back", async () => {
+    configureExpoUiI18n((key) => key);
+
+    await render(
+      <BottomSheet open snapPoints={["40%", "80%"]}>
+        <BottomSheet.Content>
+          <BottomSheet.Handle />
+          <BottomSheet.Close>
+            <Icon name="x" />
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+
+    expect(screen.getByLabelText("Change sheet height").props.accessibilityHint).toBe(
+      "Moves the sheet to the next snap point"
+    );
+    expect(screen.getByLabelText("Close")).toBeTruthy();
   });
 });

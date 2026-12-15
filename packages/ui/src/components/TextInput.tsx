@@ -28,6 +28,7 @@ import {
   useNativeState,
   type TextInputRef as ExpoTextInputRef,
 } from "@expo/ui";
+import { translateText } from "../lib/i18n";
 import { NativeTextField, type NativeTextFieldProps } from "./nativeTextField";
 import { ANDROID_NATIVE_FIELD_IS_NAMED } from "./nativeFieldLabelSupport";
 import { useTheme } from "../hooks/useTheme";
@@ -601,7 +602,7 @@ function WebTextInput({
               hapticLight();
               onChangeText?.("");
             }}
-            accessibilityLabel="Clear input"
+            accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
             accessibilityRole="button"
           >
             <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -615,7 +616,7 @@ function WebTextInput({
                 hapticLight();
                 onChangeText?.("");
               }}
-              accessibilityLabel="Clear input"
+              accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
               accessibilityRole="button"
             >
               <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -632,7 +633,11 @@ function WebTextInput({
           <Pressable
             style={styles.passwordToggle}
             onPress={togglePasswordVisible}
-            accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}
+            accessibilityLabel={
+              passwordVisible
+                ? (translateText("input.hidePassword", "Hide password") ?? "Hide password")
+                : (translateText("input.showPassword", "Show password") ?? "Show password")
+            }
             accessibilityRole="button"
           >
             <Icon
@@ -647,7 +652,7 @@ function WebTextInput({
         {showErrorIcon && (
           <View
             style={[styles.errorIcon, { pointerEvents: "none" }]}
-            accessibilityLabel="Error"
+            accessibilityLabel={translateText("input.error", "Error") ?? "Error"}
           >
             <Icon
               name="circle-exclamation-point"
@@ -736,7 +741,7 @@ function NativeTextInput({
   errorText,
   error,
   required,
-  requiredHint = DEFAULT_REQUIRED_HINT,
+  requiredHint,
   rows,
   forceLight,
   inputMode,
@@ -812,7 +817,9 @@ function NativeTextInput({
   // SwiftUI view that gains or loses a modifier is a new view, so dropping the
   // hint took the focus, and the keyboard, on the key that brought or cleared
   // the error.
-  const derivedHint = [helperText, required ? requiredHint : undefined]
+  const resolvedRequiredHint =
+    requiredHint ?? translateText("input.required", DEFAULT_REQUIRED_HINT) ?? DEFAULT_REQUIRED_HINT;
+  const derivedHint = [helperText, required ? resolvedRequiredHint : undefined]
     .filter(Boolean)
     .join(", ");
   const fieldHint = accessibilityHint ?? (derivedHint || undefined);
@@ -1350,7 +1357,7 @@ function NativeTextInput({
             ]}
             hitSlop={inlineButtonTarget.hitSlop}
             onPress={handleClear}
-            accessibilityLabel="Clear input"
+            accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
             accessibilityRole="button"
           >
             <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -1373,7 +1380,11 @@ function NativeTextInput({
             style={[styles.nativePasswordToggle, inlineButtonTarget.style]}
             hitSlop={inlineButtonTarget.hitSlop}
             onPress={togglePasswordVisible}
-            accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}
+            accessibilityLabel={
+              passwordVisible
+                ? (translateText("input.hidePassword", "Hide password") ?? "Hide password")
+                : (translateText("input.showPassword", "Show password") ?? "Show password")
+            }
             accessibilityRole="button"
           >
             <Icon

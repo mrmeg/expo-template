@@ -12,6 +12,7 @@ import { useItemControlLabel } from "./Item";
 import { raisedSelectionFill } from "../lib/selectionFill";
 import { verticalSlopFor } from "../lib/webHitTarget";
 import { isSizedByParent } from "../lib/parentAlignment";
+import { translateText } from "../lib/i18n";
 
 /**
  * ThemeSelector — a compact System / Light / Dark switch wired to the kit's
@@ -101,7 +102,11 @@ function ThemeSelector({
   const userTheme = useThemeStore((state) => state.userTheme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const selected = value ?? userTheme;
-  const text = { ...DEFAULT_LABELS, ...labels };
+  const text: ThemeSelectorLabels = {
+    system: labels?.system ?? translateText("theme.system", DEFAULT_LABELS.system) ?? DEFAULT_LABELS.system,
+    light: labels?.light ?? translateText("theme.light", DEFAULT_LABELS.light) ?? DEFAULT_LABELS.light,
+    dark: labels?.dark ?? translateText("theme.dark", DEFAULT_LABELS.dark) ?? DEFAULT_LABELS.dark,
+  };
 
   const select = (next: ThemePreference) => {
     if (next === selected) return;

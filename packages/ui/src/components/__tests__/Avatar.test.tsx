@@ -23,6 +23,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 
 import { Avatar, AvatarGroup, getAvatarInitials } from "../Avatar";
+import { configureExpoUiI18n } from "../../lib/i18n";
 import { spacing } from "../../constants/spacing";
 
 const REMOTE = { uri: "https://example.com/ada.png" };
@@ -595,5 +596,33 @@ describe("AvatarGroup", () => {
 
     expect(marginOf("first")).toBeUndefined();
     expect(marginOf("second")).toBeLessThan(0);
+  });
+
+  it("translates the default count summary through configureExpoUiI18n while letting accessibilityLabel win", async () => {
+    configureExpoUiI18n((key, options) => {
+      if (key === "avatar.groupSummary") {
+        return `${(options as { count: number }).count} avatares`;
+      }
+      return key;
+    });
+    try {
+      const { rerender } = await render(
+        <AvatarGroup>
+          <Avatar name="Ada Lovelace" />
+          <Avatar name="Grace Hopper" />
+        </AvatarGroup>,
+      );
+      expect(screen.getByText("2 avatares")).toBeTruthy();
+
+      await rerender(
+        <AvatarGroup accessibilityLabel="Team">
+          <Avatar name="Ada Lovelace" />
+          <Avatar name="Grace Hopper" />
+        </AvatarGroup>,
+      );
+      expect(screen.getByText("Team")).toBeTruthy();
+    } finally {
+      configureExpoUiI18n(null);
+    }
   });
 });

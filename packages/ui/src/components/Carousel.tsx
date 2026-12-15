@@ -15,6 +15,7 @@ import { useTheme } from "../hooks/useTheme";
 import { useDimensions } from "../hooks/useDimensions";
 import { spacing } from "../constants/spacing";
 import { createThemedStyles } from "../lib/themedStyles";
+import { translateText } from "../lib/i18n";
 import type { Theme } from "../constants/colors";
 
 // ============================================================================
@@ -325,7 +326,12 @@ export function Carousel({
         // accessibilityLiveRegion on Android, RNW emits aria-live on web. iOS
         // has no live-region equivalent; the dots below carry the state there.
         <View testID={`${testID}-status`} style={styles.status} aria-live="polite">
-          <Text style={styles.statusText}>{`${activeIndex + 1} of ${count}`}</Text>
+          <Text style={styles.statusText}>
+            {translateText("carousel.status", `${activeIndex + 1} of ${count}`, {
+              n: activeIndex + 1,
+              total: count,
+            }) ?? `${activeIndex + 1} of ${count}`}
+          </Text>
         </View>
       )}
 
@@ -348,7 +354,12 @@ export function Carousel({
               // Native maps aria-selected back into accessibilityState, so the
               // two props agree rather than conflict.
               aria-selected={index === activeIndex}
-              accessibilityLabel={`Slide ${index + 1} of ${count}`}
+              accessibilityLabel={
+                translateText("carousel.slide", `Slide ${index + 1} of ${count}`, {
+                  n: index + 1,
+                  total: count,
+                }) ?? `Slide ${index + 1} of ${count}`
+              }
               hitSlop={DOT_HIT_SLOP}
               onPress={() => handleDotPress(index)}
               style={styles.dotButton}

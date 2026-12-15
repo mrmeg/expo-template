@@ -1,0 +1,285 @@
+/**
+ * Server-rendered markup and first client hydration for web overlays match with
+ * zero hydration warnings — both when the overlay chunk is still loading and
+ * when `preloadOverlays()` already resolved before `hydrateRoot`.
+ */
+import { dirname, join } from "node:path";
+import React from "react";
+import { JSDOM } from "jsdom";
+
+const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>");
+const globals = globalThis as unknown as Record<string, unknown>;
+globals.window = dom.window;
+globals.document = dom.window.document;
+globals.navigator = dom.window.navigator;
+for (const name of [
+  "CSSStyleSheet",
+  "CustomEvent",
+  "Element",
+  "Event",
+  "HTMLElement",
+  "HTMLInputElement",
+  "MutationObserver",
+  "Node",
+  "NodeFilter",
+  "ShadowRoot",
+]) {
+  globals[name] = (dom.window as unknown as Record<string, unknown>)[name];
+}
+globals.getComputedStyle = dom.window.getComputedStyle.bind(dom.window);
+globals.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+jest.mock("react-native", () => ({
+  ...jest.requireActual("react-native-web"),
+  TurboModuleRegistry: jest.requireActual("react-native").TurboModuleRegistry,
+}));
+jest.mock("../Icon", () => ({ Icon: () => null, registerIcons: () => {} }));
+
+const { act } = require("react") as typeof import("react");
+const { hydrateRoot } = require("react-dom/client") as typeof import("react-dom/client");
+const { renderToString } = require("react-dom/server") as typeof import("react-dom/server");
+const { Text, View } = require("react-native") as typeof import("react-native");
+const { createOverlayLoader } = require("../overlayPrimitives/overlayLoader") as typeof import("../overlayPrimitives/overlayLoader");
+const { createLazyOverlayHelpers } = require("../overlayPrimitives/lazyPart") as typeof import("../overlayPrimitives/lazyPart");
+
+function createSimpleEngine() {
+  const Root = ({ children }: { children?: React.ReactNode }) => React.createElement(View, null, children);
+  const Trigger = React.forwardRef<unknown, { children?: React.ReactNode }>(({ children }, ref) =>
+    React.createElement(View, { ref: ref as never, role: "button", tabIndex: 0 }, children),
+  );
+  const Content = () => null;
+  const Value = ({ placeholder }: { placeholder?: string }) => React.createElement(Text, null, placeholder);
+  const Portal = () => null;
+  return {
+    dialog: { Root, Trigger, Content, useRootContext: () => ({ open: false, onOpenChange: () => {} }) },
+    select: { Root, Trigger, Value, Portal, useRootContext: () => ({ open: false, onOpenChange: () => {} }) },
+  };
+}
+
+/** Jest resolves the packages' native build; this reads the web build beside it. */
+function requireWebPrimitive(name: "popover" | "tooltip") {
+  const entry = require.resolve(`@rn-primitives/${name}`);
+  return jest.requireActual(join(dirname(entry), `${name}.web.js`));
+}
+
+describe("web overlay SSR and hydration parity", () => {
+  let consoleError: jest.SpyInstance;
+
+  beforeEach(() => {
+    consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
+    document.body.innerHTML = "";
+  });
+
+  it("hydrates without warnings whether the chunk loads after mount or was preloaded beforehand", async () => {
+    const engine = createSimpleEngine();
+    const loader = createOverlayLoader(() => Promise.resolve(engine));
+    const { lazyRoot, lazyPart, preloadOverlays } = createLazyOverlayHelpers(loader);
+    const DialogRoot = lazyRoot("dialog", "Root");
+    const DialogTrigger = lazyPart("dialog", "Trigger");
+    const DialogContent = lazyPart("dialog", "Content");
+    const SelectRoot = lazyRoot("select", "Root");
+    const SelectTrigger = lazyPart("select", "Trigger");
+    const SelectValue = lazyPart("select", "Value");
+
+    const tree = React.createElement(
+      View,
+      null,
+      React.createElement(
+        DialogRoot,
+        null,
+        React.createElement(DialogTrigger, null, React.createElement(Text, null, "Open")),
+        React.createElement(DialogContent, null),
+      ),
+      React.createElement(
+        SelectRoot,
+        null,
+        React.createElement(
+          SelectTrigger,
+          null,
+          React.createElement(SelectValue, { placeholder: "Pick one" }),
+        ),
+      ),
+    );
+
+    // Case 1: engine not loaded yet during SSR and hydration.
+    const serverHtml = renderToString(tree);
+    const host1 = document.createElement("div");
+    host1.innerHTML = serverHtml;
+    document.body.appendChild(host1);
+
+    let root1: ReturnType<typeof hydrateRoot> | null = null;
+    await act(async () => {
+      root1 = hydrateRoot(host1, tree);
+      await Promise.resolve();
+    });
+    expect(consoleError).not.toHaveBeenCalled();
+    await act(async () => {
+      root1?.unmount();
+    });
+
+    // Case 2: engine ALREADY preloaded before hydrateRoot — server snapshot must still match.
+    await preloadOverlays();
+    expect(loader.getSnapshot()).toBe(engine);
+
+    const serverHtmlAfterPreload = renderToString(tree);
+    expect(serverHtmlAfterPreload).toBe(serverHtml);
+
+    const host2 = document.createElement("div");
+    host2.innerHTML = serverHtmlAfterPreload;
+    document.body.appendChild(host2);
+
+    let root2: ReturnType<typeof hydrateRoot> | null = null;
+    await act(async () => {
+      root2 = hydrateRoot(host2, tree);
+      await Promise.resolve();
+    });
+    expect(consoleError).not.toHaveBeenCalled();
+    await act(async () => {
+      root2?.unmount();
+    });
+  });
+
+  it("keeps keyboard focus on the trigger when the chunk replaces it, and takes none otherwise", async () => {
+    const engine = createSimpleEngine();
+    let arrive!: (value: typeof engine) => void;
+    const loader = createOverlayLoader(
+      () =>
+        new Promise<typeof engine>((resolve) => {
+          arrive = resolve;
+        }),
+    );
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const DialogRoot = lazyRoot("dialog", "Root");
+    const DialogTrigger = lazyPart("dialog", "Trigger");
+    const trigger = (label: string) =>
+      React.createElement(
+        DialogRoot,
+        { key: label },
+        React.createElement(DialogTrigger, null, React.createElement(Text, null, label)),
+      );
+    const tree = React.createElement(View, null, trigger("First"), trigger("Second"));
+
+    const host = document.createElement("div");
+    host.innerHTML = renderToString(tree);
+    document.body.appendChild(host);
+    let root: ReturnType<typeof hydrateRoot> | null = null;
+    await act(async () => {
+      root = hydrateRoot(host, tree);
+    });
+
+    const secondBefore = host.querySelectorAll<HTMLElement>("[role=button], button")[1];
+    secondBefore.focus();
+    expect(document.activeElement).toBe(secondBefore);
+
+    await act(async () => {
+      arrive(engine);
+      await Promise.resolve();
+    });
+
+    const secondAfter = host.querySelectorAll<HTMLElement>("[role=button], button")[1];
+    expect(secondAfter).not.toBe(secondBefore);
+    expect(secondAfter.textContent).toBe("Second");
+    expect(document.activeElement).toBe(secondAfter);
+    await act(async () => {
+      root?.unmount();
+    });
+  });
+
+  describe("a button with both a tooltip and a popover, on the real primitives", () => {
+    async function mountBoth() {
+      const engine = {
+        popover: requireWebPrimitive("popover"),
+        tooltip: requireWebPrimitive("tooltip"),
+      } as unknown as Record<"popover" | "tooltip", Record<string, React.ElementType>>;
+      let arrive!: (value: typeof engine) => void;
+      const loader = createOverlayLoader(
+        () =>
+          new Promise<typeof engine>((resolve) => {
+            arrive = resolve;
+          }),
+      );
+      const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+      const h = React.createElement;
+      const tooltipTrigger = h(
+        lazyPart("tooltip", "Trigger"),
+        { asChild: true },
+        h(lazyPart("popover", "Trigger"), null, h(Text, null, "Filters")),
+      );
+      const tree = h(
+        lazyRoot("popover", "Root"),
+        null,
+        h(
+          lazyRoot("tooltip", "Root"),
+          null,
+          tooltipTrigger,
+          h(lazyPart("tooltip", "Portal"), null, h(lazyPart("tooltip", "Content"), null, h(Text, null, "Filter the list"))),
+        ),
+        h(lazyPart("popover", "Portal"), null, h(lazyPart("popover", "Content"), null, h(Text, null, "Filter form"))),
+      );
+
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
+      const root = createRoot(host);
+      await act(async () => {
+        root.render(tree);
+      });
+      const button = host.querySelector<HTMLElement>("[role=button], button");
+      if (!button) throw new Error("the trigger is missing while the chunk loads");
+
+      return {
+        button,
+        // React builds pointer enter from pointerover.
+        hover: () =>
+          act(async () => {
+            button.dispatchEvent(
+              new dom.window.MouseEvent("pointerover", { bubbles: true, relatedTarget: document.body }),
+            );
+          }),
+        press: () => act(async () => button.click()),
+        arrive: () =>
+          act(async () => {
+            arrive(engine);
+            await Promise.resolve();
+          }),
+        unmount: () => act(async () => root.unmount()),
+      };
+    }
+
+    const shown = () => document.body.textContent ?? "";
+
+    it("opens the popover for a press made while the chunk loads", async () => {
+      const both = await mountBoth();
+      await both.press();
+      await both.arrive();
+      expect(shown()).toContain("Filter form");
+      await both.unmount();
+    });
+
+    it("does not open the popover for a pointer that only rests on the button while the chunk loads", async () => {
+      const both = await mountBoth();
+      await both.hover();
+      await both.arrive();
+      expect(shown()).toBe("Filters");
+      await both.unmount();
+    });
+
+    it("shows the tooltip once the chunk arrives when the button has keyboard focus", async () => {
+      const both = await mountBoth();
+      both.button.focus();
+      await both.arrive();
+      expect(document.activeElement?.textContent).toBe("Filters");
+      expect(shown()).toContain("Filter the list");
+      expect(shown()).not.toContain("Filter form");
+      await both.unmount();
+    });
+  });
+});

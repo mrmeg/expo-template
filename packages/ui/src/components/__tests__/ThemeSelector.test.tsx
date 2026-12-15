@@ -10,6 +10,7 @@ import { StyleSheet, View, type ViewStyle } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { ThemeSelector } from "../ThemeSelector";
 import { Item, ItemActions, ItemContent, ItemTitle } from "../Item";
+import { configureExpoUiI18n } from "../../lib/i18n";
 import { useThemeStore } from "../../state/themeStore";
 
 jest.mock("../../hooks/useTheme", () => ({
@@ -289,6 +290,30 @@ describe("ThemeSelector", () => {
       );
 
       expect(getAlignWrapper().wrapperStyle.display).toBeUndefined();
+    });
+  });
+
+  describe("i18n labels", () => {
+    afterEach(() => {
+      configureExpoUiI18n(null);
+    });
+
+    it("translates default segment labels through configureExpoUiI18n while letting labels prop win", async () => {
+      const es: Record<string, string> = {
+        "theme.system": "Sistema",
+        "theme.light": "Claro",
+        "theme.dark": "Oscuro",
+      };
+      configureExpoUiI18n((key) => es[key] ?? key);
+
+      const { rerender } = await render(<ThemeSelector />);
+      expect(screen.getByRole("radio", { name: "Sistema" })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Claro" })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Oscuro" })).toBeTruthy();
+
+      await rerender(<ThemeSelector labels={{ dark: "Noche" }} />);
+      expect(screen.getByRole("radio", { name: "Noche" })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Sistema" })).toBeTruthy();
     });
   });
 });
