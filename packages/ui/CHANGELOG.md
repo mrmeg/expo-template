@@ -3,7 +3,14 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.46.0]
+
+No app code has to change to upgrade from 0.45.0. On an iPhone, an app's own
+Dark or Light choice now also reaches the tab bar, the `Slider`, the keyboard
+and alerts, which iOS draws itself; after upgrading, set `statusBarStyle` on
+your root `Stack` so the clock follows too, and read the four points under
+Changed. A `Button` in a centered or end-aligned parent moves to the center
+or the end.
 
 ### Changed
 
