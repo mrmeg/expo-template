@@ -683,6 +683,8 @@ One component for the whole code, in place of a row of separate inputs.
 
 The hidden input and digit cells read their accessible names through `configureExpoUiI18n` (`otp.input` and `otp.digit`); pass `accessibilityLabel` to name the input yourself.
 
+Cells draw their edge in `input`, like `TextInput`. `cellStyle` styles every cell (`borderColor`, `borderWidth`, `borderRadius`, `backgroundColor`) and `focusedStyle`, the name `TextInput` uses, is merged over it on the cell that takes the next digit while the code is focused; the error color still wins over a `borderColor` you set.
+
 ---
 
 <!-- Source: docs/components/Item.md -->
@@ -1193,7 +1195,7 @@ On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
 
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
-- `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours.
+- `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours. The field's edge moves to `ring` while it has focus, as on web, with no change of width; your `style` or `focusedStyle` `borderColor` replaces it, so an app that passed one for focus keeps its look and can drop it.
 - Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
 - Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`); passing `requiredHint` still wins over `input.required`.
 - `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
@@ -1219,6 +1221,8 @@ On iOS and Android the field is a native host (`@expo/ui`), which shapes what re
 - Instead of: Three radio rows or a hand-rolled theme picker
 
 A settings screen picks the theme in one row: `ThemeSelector` in the row's `ItemActions`, with default labels translated through `configureExpoUiI18n` (`theme.system`, `theme.light`, `theme.dark`) or overridden with `labels`. It reads and writes `useThemeStore`, so it needs no state of its own.
+
+The selected segment is the kit's raised pill, the same as `SegmentedControl`'s default, and the labels (with `showLabels`) are the `base` text step, so they grow with the system text size and shrink before they are cut in a fixed-width segment.
 
 Contrast (`standard` or `more`) is a separate preference. Show it as a `Switch` in its own row reading `useTheme().contrast === "more"`. On toggle, store `"system"` when the choice equals the device's level, so a later OS change still applies:
 

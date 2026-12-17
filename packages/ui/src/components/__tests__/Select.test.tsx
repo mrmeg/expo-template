@@ -126,6 +126,26 @@ describe("Select", () => {
     expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1 });
   });
 
+  it("draws its edge in the input color and reaches the touch target by slop, not by growing", async () => {
+    await render(
+      <Select>
+        <SelectTrigger>
+          <SelectValue placeholder="Plan" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a" label="A" />
+        </SelectContent>
+      </Select>
+    );
+
+    let node: any = screen.getByText("Plan");
+    while (node && node.props.hitSlop === undefined) node = node.parent;
+    const trigger = StyleSheet.flatten(node.props.style);
+    expect(trigger.borderColor).toBe("#E2E8F0");
+    // `md` draws 36 tall; the slop on each side brings the target to 44.
+    expect(trigger.minHeight + node.props.hitSlop.top + node.props.hitSlop.bottom).toBeGreaterThanOrEqual(spacing.touchTarget);
+  });
+
   it("renders with selected value", async () => {
     await render(
       <Select value={{ value: "apple", label: "Apple" }}>

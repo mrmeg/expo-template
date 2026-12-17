@@ -9,7 +9,7 @@ import { interaction } from "../constants/interaction";
 import { Icon, type IconName } from "./Icon";
 import { StyledText } from "./StyledText";
 import { useItemControlLabel } from "./Item";
-import { raisedSelectionFill } from "../lib/selectionFill";
+import { raisedSelectionFill, raisedSelectionShadow } from "../lib/selectionFill";
 import { verticalSlopFor } from "../lib/webHitTarget";
 import { isSizedByParent } from "../lib/parentAlignment";
 import { translateText } from "../lib/i18n";
@@ -175,7 +175,7 @@ interface SegmentProps {
 function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onPress }: SegmentProps) {
   const { theme, getFocusRingStyle } = useTheme();
   const focus = useFocusVisible();
-  const color = selected ? theme.colors.foreground : theme.colors.mutedForeground;
+  const color = selected ? theme.colors.text : theme.colors.mutedForeground;
 
   return (
     <Pressable
@@ -202,7 +202,10 @@ function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onP
       style={({ pressed }) => [
         styles.segment,
         showLabel ? styles.segmentStretch : styles.segmentCompact,
-        selected && { backgroundColor: raisedSelectionFill(theme), borderColor: theme.colors.border },
+        // The selected segment is the kit's raised pill (`SegmentedControl`'s
+        // "surface" treatment): a lifted fill with its shadow, not a hairline
+        // box on a grey track.
+        selected && { backgroundColor: raisedSelectionFill(theme), boxShadow: raisedSelectionShadow(theme) },
         pressed && !selected && { opacity: interaction.pressedOpacity },
         Platform.OS === "web" && {
           cursor: (disabled ? "not-allowed" : "pointer") as any,
@@ -213,11 +216,17 @@ function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onP
     >
       <Icon name={icon} size={16} color={color} decorative />
       {showLabel && (
+        // The kit's `base` step (14), so the label scales with the system text
+        // size like the rest of the kit's text. In a fixed-width segment it
+        // shrinks before it is cut (native), as `SegmentedControl`'s does.
         <StyledText
           selectable={false}
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          size="base"
           fontWeight="medium"
-          style={{ fontSize: 13, lineHeight: 18, color }}
+          style={{ color }}
         >
           {label}
         </StyledText>
@@ -247,8 +256,6 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     justifyContent: "center",
     gap: spacing.xs,
     borderRadius: spacing.radiusSm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "transparent",
   },
   segmentCompact: {
     width: ICON_SEGMENT_WIDTH,

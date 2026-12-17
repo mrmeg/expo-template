@@ -8,6 +8,8 @@ instead-of: "Three radio rows or a hand-rolled theme picker"
 
 A settings screen picks the theme in one row: `ThemeSelector` in the row's `ItemActions`, with default labels translated through `configureExpoUiI18n` (`theme.system`, `theme.light`, `theme.dark`) or overridden with `labels`. It reads and writes `useThemeStore`, so it needs no state of its own.
 
+The selected segment is the kit's raised pill, the same as `SegmentedControl`'s default, and the labels (with `showLabels`) are the `base` text step, so they grow with the system text size and shrink before they are cut in a fixed-width segment.
+
 Contrast (`standard` or `more`) is a separate preference. Show it as a `Switch` in its own row reading `useTheme().contrast === "more"`. On toggle, store `"system"` when the choice equals the device's level, so a later OS change still applies:
 
 ```tsx

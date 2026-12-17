@@ -194,7 +194,7 @@ describe("rampToColors", () => {
 
   it("lets a ramp set input apart from border (the Refined dark input)", () => {
     const colors = rampToColors(findCandidate(DARK_CANDIDATES, "current").ramp);
-    expect(colors.input).toBe("#333333");
+    expect(colors.input).toBe("#666666");
     expect(colors.border).toBe("#262626");
   });
 });

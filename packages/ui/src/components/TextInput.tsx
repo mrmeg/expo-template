@@ -478,7 +478,8 @@ function WebTextInput({
   const borderColor = hasError
     ? theme.colors.destructive
     : focused
-      ? theme.colors.ring
+      // A forced-light field stays white in dark mode, where `ring` is pale.
+      ? forceLight ? "#1f2937" : theme.colors.ring
       : forceLight
         ? "#d1d5db"
         : theme.colors.input;
@@ -779,10 +780,6 @@ function NativeTextInput({
   const [uncontrolledHasValue, setUncontrolledHasValue] = useState(
     () => (value ?? defaultValue ?? "").length > 0,
   );
-  const hasFocusedStyleRef = useRef(focusedStyle != null);
-  useLayoutEffect(() => {
-    hasFocusedStyleRef.current = focusedStyle != null;
-  });
 
   const hasError = error || !!errorText;
   const isDisabled = editable === false;
@@ -945,7 +942,7 @@ function NativeTextInput({
         finishHandoff();
         return;
       }
-      if (hasFocusedStyleRef.current) setFocused(true);
+      setFocused(true);
       parentOnFocus?.();
     },
     [blurAll, finishHandoff, focusRegistryToken, parentOnFocus]
@@ -1089,11 +1086,17 @@ function NativeTextInput({
       ? theme.colors.card
       : "transparent";
 
+  // The edge moves to `ring` while the field has focus, as on web, and only its
+  // color changes (the width stays), so the field does not jump. A caller's own
+  // `style` / `focusedStyle` `borderColor` still wins over it, below.
   const borderColor = hasError
     ? theme.colors.destructive
-    : forceLight
-      ? "#d1d5db"
-      : theme.colors.input;
+    : focused
+      // A forced-light field stays white in dark mode, where `ring` is pale.
+      ? forceLight ? "#1f2937" : theme.colors.ring
+      : forceLight
+        ? "#d1d5db"
+        : theme.colors.input;
 
   const textColor = forceLight
     ? "#1f2937"

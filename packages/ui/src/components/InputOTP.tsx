@@ -72,6 +72,18 @@ export interface InputOTPProps {
    */
   style?: StyleProp<ViewStyle>;
   /**
+   * Style for every cell: its `borderColor`, `borderWidth`, `borderRadius` or
+   * `backgroundColor`. Cells draw their edge in the theme's `input` color, and
+   * the error color still wins over a `borderColor` set here.
+   */
+  cellStyle?: StyleProp<ViewStyle>;
+  /**
+   * Style merged on top of `cellStyle` for the cell that takes the next
+   * character while the code is focused (the name `TextInput` uses for its
+   * focused state).
+   */
+  focusedStyle?: StyleProp<ViewStyle>;
+  /**
    * Accessible name for the hidden input.
    * @default translateText("otp.input", "Verification code input")
    */
@@ -124,6 +136,8 @@ function InputOTP({
   secureTextEntry = false,
   inputMode = "numeric",
   style: styleOverride,
+  cellStyle,
+  focusedStyle,
   accessibilityLabel,
 }: InputOTPProps) {
   const { theme } = useTheme();
@@ -236,6 +250,8 @@ function InputOTP({
               hasError={hasError}
               disabled={disabled}
               theme={theme}
+              cellStyle={cellStyle}
+              focusedStyle={focusedStyle}
               onPress={focusInput}
             />
           );
@@ -263,6 +279,8 @@ interface OTPCellProps {
   hasError: boolean;
   disabled: boolean;
   theme: Theme;
+  cellStyle?: StyleProp<ViewStyle>;
+  focusedStyle?: StyleProp<ViewStyle>;
   onPress: () => void;
 }
 
@@ -274,6 +292,8 @@ function OTPCell({
   hasError,
   disabled,
   theme,
+  cellStyle,
+  focusedStyle,
   onPress,
 }: OTPCellProps) {
   // borderWidth is a layout property — animating it forces a JS-thread layout
@@ -286,7 +306,7 @@ function OTPCell({
     ? theme.colors.destructive
     : isActive
       ? theme.colors.primary
-      : theme.colors.border;
+      : theme.colors.input;
 
   return (
     <Pressable
@@ -316,6 +336,10 @@ function OTPCell({
             opacity: disabled ? 0.5 : 1,
             borderColor,
           },
+          cellStyle,
+          isActive && focusedStyle,
+          // The error color wins over a caller's `borderColor`, as on `TextInput`.
+          hasError && { borderColor },
         ]}
       >
         <StyledText

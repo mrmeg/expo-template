@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { InputOTP } from "../InputOTP";
 import { configureExpoUiI18n } from "../../lib/i18n";
@@ -17,6 +18,7 @@ jest.mock("../../hooks/useTheme", () => ({
         text: "#0F172A",
         primary: "#18181B",
         border: "#E2E8F0",
+        input: "#94A3B8",
         destructive: "#EF4444",
         muted: "#F1F5F9",
       },
@@ -33,6 +35,36 @@ jest.mock("../../lib/haptics", () => ({
   hapticMedium: jest.fn(),
   hapticHeavy: jest.fn(),
 }));
+
+describe("InputOTP cell style hooks", () => {
+  const cellStyles = () =>
+    screen.getAllByRole("button").map((cell) => StyleSheet.flatten(cell.children[0] && (cell.children[0] as any).props.style));
+
+  it("draws each cell's edge in the input color and takes cellStyle on top", async () => {
+    await render(<InputOTP value="" onChangeText={() => {}} length={3} cellStyle={{ borderColor: "#123456", borderRadius: 2 }} />);
+
+    for (const style of cellStyles()) {
+      expect(style.borderColor).toBe("#123456");
+      expect(style.borderRadius).toBe(2);
+    }
+  });
+
+  it("keeps the error color over a caller's cell borderColor", async () => {
+    await render(<InputOTP value="" onChangeText={() => {}} length={3} error cellStyle={{ borderColor: "#123456" }} />);
+
+    for (const style of cellStyles()) expect(style.borderColor).toBe("#EF4444");
+  });
+
+  it("applies focusedStyle to the cell taking the next digit while the code is focused", async () => {
+    await render(
+      <InputOTP value="1" onChangeText={() => {}} length={3} focusedStyle={{ borderColor: "#00AA00" }} />,
+    );
+    expect(cellStyles().map((style) => style.borderColor)).not.toContain("#00AA00");
+
+    await fireEvent(screen.getByLabelText("Verification code input"), "focus");
+    expect(cellStyles().map((style) => style.borderColor === "#00AA00")).toEqual([false, true, false]);
+  });
+});
 
 describe("InputOTP", () => {
   it("renders correct number of cells for default length (6)", async () => {

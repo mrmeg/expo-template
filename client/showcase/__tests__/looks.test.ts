@@ -29,6 +29,11 @@ function over(top: string, bottom: string): Rgba {
   return [tr * ta + br * (1 - ta), tg * ta + bg * (1 - ta), tb * ta + bb * (1 - ta), 1];
 }
 
+/** An opaque composited color back as a CSS string, for `over`. */
+function css([r, g, b]: Rgba): string {
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
+
 function luminance([r, g, b]: Rgba): number {
   const lin = (c: number) => {
     const s = c / 255;
@@ -84,6 +89,28 @@ describe("demo looks", () => {
             expect.objectContaining({ ok: true }),
           );
         }
+      }
+    });
+
+    it.each(SCHEMES)("input, a control's edge, holds 3:1 on background and card (%s)", (scheme) => {
+      const colors = resolved(id, scheme);
+      const surfaces = { background: parseColor(colors.background), card: over(colors.card, colors.background) };
+      for (const [surface, bg] of Object.entries(surfaces)) {
+        const ratio = contrast(over(colors.input, css(bg)), bg);
+        expect({ id, scheme, token: "input", surface, ok: ratio >= 3, ratio: Number(ratio.toFixed(2)) }).toEqual(
+          expect.objectContaining({ ok: true }),
+        );
+      }
+    });
+
+    it.each(SCHEMES)("destructive, the error text under a field, reads at 4.5:1 on background and card (%s)", (scheme) => {
+      const colors = resolved(id, scheme);
+      const surfaces = { background: parseColor(colors.background), card: over(colors.card, colors.background) };
+      for (const [surface, bg] of Object.entries(surfaces)) {
+        const ratio = contrast(over(colors.destructive, css(bg)), bg);
+        expect({ id, scheme, token: "destructive", surface, ok: ratio >= 4.5, ratio: Number(ratio.toFixed(2)) }).toEqual(
+          expect.objectContaining({ ok: true }),
+        );
       }
     });
 

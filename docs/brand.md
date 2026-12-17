@@ -32,6 +32,7 @@ defaults.
 | `destructive` / `destructiveForeground` | `#DC2626` / `#FFFFFF` | `#F87171` / `#171717` | Danger |
 | `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status |
 | `border` / `borderStrong` | `#E5E5E5` / `#D4D4D4` | `#262626` / `#404040` | Hairlines; strong sits on filled surfaces |
+| `input` | `#8E8E8E` | `#666666` | The edge of a control (field, Select, outline Button, OTP cell): 3:1 on `background` and `card`, where `border` stays the quiet hairline |
 | `ring` | `#171717` | `#D4D4D4` | Web focus ring; the soft halo draws it at 50% and clears 3:1 |
 
 **More contrast.** A second level on top of light/dark (`standard` / `more`,
