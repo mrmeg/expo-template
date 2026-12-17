@@ -101,6 +101,18 @@ describe("Button pointer target (web)", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it("a disabled button gets a layer of its own, so Chrome draws no band behind a filled label", async () => {
+    await render(<Button text="Go" disabled />);
+    const surface = (screen.getByText("Go").parent!.parent as TestInstance);
+    const style = StyleSheet.flatten(surface.props.style) as Record<string, unknown>;
+    expect(style.opacity).toBe(0.5);
+    expect(style.willChange).toBe("opacity");
+
+    await render(<Button text="Go" />);
+    const enabled = StyleSheet.flatten((screen.getAllByText("Go").at(-1)!.parent!.parent as TestInstance).props.style) as Record<string, unknown>;
+    expect(enabled.willChange).toBeUndefined();
+  });
+
   it("the extender is hidden from assistive tech and never focusable", async () => {
     await render(<Button text="Go" />);
 

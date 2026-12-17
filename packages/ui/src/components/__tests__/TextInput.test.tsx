@@ -863,6 +863,27 @@ describe("TextInput", () => {
       expect(surfaceStyle.opacity).toBe(0.5);
     });
 
+    it("moves the edge to ring while focused with no focusedStyle, then back, and keeps its width", async () => {
+      await render(<TextInput placeholder="Plain" />);
+
+      const surface = () => StyleSheet.flatten(screen.getByPlaceholderText("Plain").parent!.parent!.props.style);
+      expect(surface().borderColor).toBe("#E2E8F0");
+      const width = surface().borderWidth;
+
+      await fireEvent(screen.getByPlaceholderText("Plain"), "focus");
+      expect(surface().borderColor).toBe("#A1A1AA");
+      expect(surface().borderWidth).toBe(width);
+
+      await fireEvent(screen.getByPlaceholderText("Plain"), "blur");
+      expect(surface().borderColor).toBe("#E2E8F0");
+    });
+
+    it("keeps the error edge while focused, and a caller's focusedStyle over the ring", async () => {
+      await render(<TextInput placeholder="Bad" errorText="No" />);
+      await fireEvent(screen.getByPlaceholderText("Bad"), "focus");
+      expect(StyleSheet.flatten(screen.getByPlaceholderText("Bad").parent!.parent!.props.style).borderColor).toBe("#EF4444");
+    });
+
     it("applies focusedStyle while focused and clears it on blur", async () => {
       await render(
         <TextInput

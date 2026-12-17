@@ -726,6 +726,28 @@ describe("Button", () => {
     });
   });
 
+  describe("Long labels", () => {
+    it("lets the label and its wrapper shrink, so it wraps inside the button instead of running out", async () => {
+      await render(<Button text="Delete everything in this workspace" />);
+
+      const label = screen.getByText("Delete everything in this workspace");
+      const labelStyle = StyleSheet.flatten(label.props.style) as Record<string, unknown>;
+      expect(labelStyle.flexShrink).toBe(1);
+      // The label's wrapper is the next host View up.
+      const wrapperStyle = StyleSheet.flatten(label.parent!.props.style) as Record<string, unknown>;
+      expect(wrapperStyle.flexShrink).toBe(1);
+      expect(wrapperStyle.minWidth).toBe(0);
+    });
+
+    it("keeps an accessory at its own size while the label shrinks", async () => {
+      const LeftAccessory = ({ style }: ButtonAccessoryProps) => <View testID="left-accessory" style={style} />;
+      await render(<Button text="A long label that wraps" LeftAccessory={LeftAccessory} />);
+
+      const style = StyleSheet.flatten(screen.getByTestId("left-accessory").props.style) as Record<string, unknown>;
+      expect(style.flexShrink).toBe(0);
+    });
+  });
+
   describe("Alignment in the parent", () => {
     function getAlignWrapper() {
       const wrapper = screen.getByRole("button").parent;

@@ -135,6 +135,31 @@ describe("focus ring and destructive ink, standard contrast", () => {
   });
 });
 
+describe("field edge and error ink", () => {
+  // `input` draws every control's edge (TextInput, Select, outline Button, OTP
+  // cells): 3:1 against each surface a field sits on.
+  // `border` stays the quiet hairline for dividers and panels.
+  it.each(schemes)("keeps input at >= 3:1 on background, card, popover and surfaceSunken in %s", (scheme) => {
+    const theme = rawThemeColors[scheme];
+    for (const surface of ["background", "card", "popover", ...(scheme === "light" ? ["surfaceSunken" as const] : [])]) {
+      expect(contrastRatio(theme.input, theme[surface as keyof typeof theme])).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it.each(schemes)("keeps input a step stronger than border in %s", (scheme) => {
+    const theme = rawThemeColors[scheme];
+    expect(contrastRatio(theme.input, theme.background)).toBeGreaterThan(contrastRatio(theme.border, theme.background));
+  });
+
+  // `errorText` under a field is drawn in `destructive`.
+  it.each(schemes)("keeps destructive, the error text under a field, at >= 4.5:1 on background, card and popover in %s", (scheme) => {
+    const theme = rawThemeColors[scheme];
+    for (const surface of ["background", "card", "popover"] as const) {
+      expect(contrastRatio(theme.destructive, theme[surface])).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe("labels on the accent", () => {
   // SegmentedControl picks between these two; `accentForeground` is not the
   // readable one in light (white on the teal is 2.4:1).
@@ -155,6 +180,9 @@ describe("classicLook readability", () => {
     }
     expect(contrastRatio(theme.accentForeground, theme.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(theme.destructiveForeground, theme.destructive)).toBeGreaterThanOrEqual(4.5);
+    for (const surface of ["background", "card", "popover"] as const) {
+      expect(contrastRatio(theme.input, theme[surface])).toBeGreaterThanOrEqual(3);
+    }
   });
 });
 

@@ -65,6 +65,28 @@ describe("ThemeSelector", () => {
     expect(screen.getByTestId("theme-selector-dark").props).not.toHaveProperty("aria-checked");
   });
 
+  it("raises the selected segment as the kit's pill: a fill and a shadow, no hairline box", async () => {
+    await render(<ThemeSelector value="light" showLabels />);
+
+    const selected = StyleSheet.flatten(screen.getByTestId("theme-selector-light").props.style);
+    expect(selected.backgroundColor).toBe("#FFFFFF");
+    expect(selected.boxShadow).toEqual(expect.stringContaining("rgba(0, 0, 0"));
+    expect(selected.borderWidth).toBeUndefined();
+
+    const idle = StyleSheet.flatten(screen.getByTestId("theme-selector-dark").props.style);
+    expect(idle.backgroundColor).toBeUndefined();
+    expect(idle.boxShadow).toBeUndefined();
+  });
+
+  it("sets segment labels in the kit's base step, which scales with the system text size", async () => {
+    await render(<ThemeSelector showLabels />);
+
+    const label = StyleSheet.flatten(screen.getByText("Light").props.style);
+    expect(label.fontSize).toBe(14);
+    expect(screen.getByText("Light").props.maxFontSizeMultiplier).toBeUndefined();
+    expect(screen.getByText("Light").props.adjustsFontSizeToFit).toBe(true);
+  });
+
   it("writes the chosen preference to the store", async () => {
     const setTheme = jest.fn();
     useThemeStore.setState({ setTheme });

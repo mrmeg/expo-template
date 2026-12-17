@@ -641,11 +641,15 @@ const createStyles = (theme: Theme, size: ButtonSize) => {
       flexShrink: 0,
       ...(Platform.OS === "web" && { cursor: "pointer" as any }),
     } as ViewStyle,
+    // Shrinks with the button, so a long label wraps inside the button's own
+    // width instead of running out of it. `minWidth: 0` lets a flex item go
+    // below its longest word's width on web.
     content: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      flexShrink: 0,
+      flexShrink: 1,
+      minWidth: 0,
     } as ViewStyle,
     loadingContent: {
       opacity: 0,
@@ -683,7 +687,7 @@ const createStyles = (theme: Theme, size: ButtonSize) => {
       fontSize: sizeConfig.fontSize,
       textAlign: "center",
       lineHeight: sizeConfig.fontSize * 1.4,
-      flexShrink: 0,
+      flexShrink: 1,
       userSelect: "none",
     } as TextStyle,
     pressed: {
@@ -695,14 +699,22 @@ const createStyles = (theme: Theme, size: ButtonSize) => {
     // The container's pressed opacity already dims the label; a second layer
     // here would compound it.
     pressedText: {} as TextStyle,
+    // Web: Chrome draws a half-transparent button's label through its own
+    // layer, which left a faint darker band behind the label of a filled
+    // button. Promoting the disabled surface to a layer of its own draws the
+    // fill and label together.
     disabled: {
       opacity: interaction.disabledOpacity,
+      ...(Platform.OS === "web" && ({ willChange: "opacity" } as ViewStyle)),
     } as ViewStyle,
+    // An accessory (an icon) keeps its size while the label shrinks.
     leftAccessory: {
       marginRight: spacing.sm,
+      flexShrink: 0,
     } as ViewStyle,
     rightAccessory: {
       marginLeft: spacing.sm,
+      flexShrink: 0,
     } as ViewStyle,
     loaderOverlay: {
       ...StyleSheet.absoluteFill,

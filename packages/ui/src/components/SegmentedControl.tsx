@@ -18,7 +18,7 @@ import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
 import { durations, easings } from "../constants/motion";
 import { StyledText } from "./StyledText";
-import { raisedSelectionFill } from "../lib/selectionFill";
+import { raisedSelectionFill, raisedSelectionShadow } from "../lib/selectionFill";
 
 /**
  * SegmentedControl — a horizontal single-select control backed by the
@@ -201,12 +201,6 @@ const SEGMENT_LABEL_MAX_SCALE = 1.35;
 /** How far a label too wide for its segment shrinks before it is cut to an ellipsis. Native only. */
 const SEGMENT_LABEL_MIN_SCALE = 0.75;
 
-/** The raised pill's shadow in the `"surface"` treatment. */
-const PILL_SHADOW = {
-  light: "0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)",
-  dark: "0 1px 2px rgba(0, 0, 0, 0.4)",
-};
-
 interface DrawnSegmentedControlProps {
   values: string[];
   /** Selected segment, or -1 for none. */
@@ -324,7 +318,7 @@ function DrawnSegmentedControl({
             width: segmentWidth,
             borderRadius: pillRadius,
             backgroundColor: pillColor,
-            ...(raised && { boxShadow: theme.dark ? PILL_SHADOW.dark : PILL_SHADOW.light }),
+            ...(raised && { boxShadow: raisedSelectionShadow(theme) }),
             transform: [{ translateX: selectedIndex * segmentWidth }],
             transitionProperty: "transform",
             transitionDuration: reduceMotion ? "0ms" : `${durations.normal}ms`,

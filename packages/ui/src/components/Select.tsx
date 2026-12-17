@@ -116,7 +116,7 @@ function SelectTrigger({
           // Grows with the label at large text sizes instead of clipping it.
           minHeight: sizeConfig.height,
           paddingHorizontal: sizeConfig.paddingHorizontal,
-          borderColor: error ? theme.colors.destructive : theme.colors.border,
+          borderColor: error ? theme.colors.destructive : theme.colors.input,
           backgroundColor: theme.colors.background,
           ...(Platform.OS === "web" && {
             cursor: disabled ? "not-allowed" : ("pointer" as any),

@@ -506,8 +506,10 @@ Semantic tokens on `theme.colors`: `surfaceSunken`, `background`, `foreground`,
 `link`, `destructive`, `success`, `warning`. `primary` is the neutral action
 color, `secondary` a neutral secondary surface, `accent` the teal highlight
 (the selection dot and fills), `link` the teal for link text (Button's `link`
-preset, "See all" actions; light `#0F766E`, dark `#5EEAD4`), `input` the default
-form-control border, `ring` the focus outline. The built-in palette is Tailwind's
+preset, "See all" actions; light `#0F766E`, dark `#5EEAD4`), `input` the edge of
+a form control (field, Select, outline Button, OTP cell; light
+`#8E8E8E`, dark `#666666`, 3:1 on `background`, `card` and `popover`), `ring` the
+focus outline (a native text field's edge moves to it while focused). The built-in palette is Tailwind's
 neutral greys (light text `#0A0A0A`, primary `#171717`, border `#E5E5E5`; dark
 background `#0A0A0A`, card `#171717`, muted `#262626`, primary `#E5E5E5`, dim text
 `#A4A4A4`).

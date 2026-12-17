@@ -7,13 +7,53 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 No app code has to change to upgrade from 0.46.0. On web, anything opened from
 a `BottomSheet` now shows on top of it, so drop a workaround an app has for
-that. A `Badge` or compact `ThemeSelector` in a centered or end-aligned parent
-moves to the center or the end. Two sheets stacked on web still close together
-on Escape or a drag with `@expo/ui` up to 58.0.29; 58.0.30 and later close only
-the top one.
+that. Field and control edges are darker, a native text field shows focus on
+its own, and a long `Button` label wraps; read the first four items under
+Fixed, then drop an app's own field-edge color, `focusedStyle` for focus and
+`flexShrink` patch on a button. A `Badge` or compact `ThemeSelector` in a
+centered or end-aligned parent moves to the center or the end. Two sheets
+stacked on web still close together on Escape or a drag with `@expo/ui` up to
+58.0.29; 58.0.30 and later close only the top one.
 
 ### Fixed
 
+- **A control's edge reaches 3:1 on the page.** The default `input` color was
+  about 1.3 to 1.8:1 against `background` and `card` (light `#E5E5E5`, dark
+  `#333333`), so a field, a Select or an OTP cell nearly vanished and several
+  apps set their own. It is now `#8E8E8E` in light and `#666666` in dark, 3:1 or
+  more on `background`, `card`, `popover` (and light `surfaceSunken`), and
+  `classicLook` keeps its zinc hue at `#8D8D90` / `#676769`. `border` is
+  unchanged for dividers and panels. `Select`'s trigger and `InputOTP`'s cells
+  drew `border` and now draw `input`. An outline `Button` and the unchecked
+  `Switch` track already followed `input`, so the button's edge is darker in both
+  schemes and the track is darker in light mode. `Checkbox` and `RadioGroup` keep
+  their stronger `textDim` outline. A test guards the pairs in both schemes. An
+  app that sets `input` itself keeps its value and can drop it if it was only
+  reaching 3:1.
+- **A native text field shows focus without a `focusedStyle`.** On iOS and
+  Android the edge moves to `ring` while the field is focused, as on web, and
+  only its color changes, so the field does not jump. A `borderColor` in your
+  `style` or `focusedStyle` still wins, and the error color wins over both, so
+  an app that passed a `focusedStyle` for this looks the same and can remove it.
+- **`InputOTP` takes `cellStyle` and `focusedStyle`.** Its cells followed
+  `border` with no way to set the edge. They now follow `input` (above), and
+  `cellStyle` styles every cell and `focusedStyle` the cell taking the next digit
+  while the code is focused, the same name `TextInput` uses. The error color
+  still wins over a `borderColor` you set.
+- **A long `Button` label wraps inside the button.** The label and its wrapper
+  could not shrink, so on a narrow parent or at a large text size the label ran
+  out of the button's edge. Both now shrink, and an accessory keeps its size.
+- **Web: a disabled filled `Button` no longer shows a faint darker band behind
+  its label.** Chrome drew the label of a half-transparent button through a
+  layer of its own, which showed as a band the width of the label's tile, most
+  of all on a full-width button. The disabled surface now has its own layer
+  (`will-change: opacity`), so the fill and label are drawn together. Native is
+  unchanged.
+- **`ThemeSelector`'s selected segment is the kit's raised pill.** It was a
+  hairline box with no lift, which read as a hole in the track in light mode. It
+  now uses the same fill and shadow as `SegmentedControl`, and its labels use the
+  `base` text step (14, was a fixed 13) so they grow with the system text size
+  and shrink before they are cut in a fixed-width segment.
 - **Web: overlays and toasts opened from a `BottomSheet` now show on top of it.**
   `Select`, `DropdownMenu` (including sub-menus), `Popover`, `Tooltip`,
   `Dialog`, `AlertDialog`, and `Notification` toasts previously rendered behind

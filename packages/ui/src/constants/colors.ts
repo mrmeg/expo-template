@@ -25,6 +25,9 @@ const palette = {
   neutral200: "#E5E5E5",
   neutral300: "#D4D4D4",
   neutral400: "#A3A3A3",
+  // Light `input`: the field edge. 3.2:1 on white, 3.1:1 on `surfaceSunken`
+  // (neutral400 is 2.5:1), the 3:1 a control's boundary needs.
+  neutral450: "#8E8E8E",
   // The old light `ring`: 2.6:1 on white, under the 3:1 a focus indicator
   // needs. No theme uses it; kept exported for apps that import it.
   neutralRing: "#A1A1A1",
@@ -33,6 +36,9 @@ const palette = {
   neutralDim: "#A4A4A4",
   neutral500: "#737373",
   neutral600: "#525252",
+  // Dark `input`: 3.4:1 on `background`, 3.1:1 on `card` (neutral750, the old
+  // value, was 1.6:1 and 1.4:1).
+  neutral650: "#666666",
   neutral700: "#404040",
   neutral750: "#333333",
   neutral800: "#262626",
@@ -224,7 +230,9 @@ const lightTheme: BaseTheme = {
 
     border: palette.neutral200,
     borderStrong: palette.neutral300,
-    input: palette.neutral200,
+    // A control's edge, 3:1 on `background`, `card` and `popover`. `border`
+    // stays the quiet hairline for dividers and panels.
+    input: palette.neutral450,
     // The soft focus halo draws this at 50%: neutral900 is the lightest grey
     // that still clears 3:1 as drawn (3.4:1 on white, 3.3:1 on `muted`).
     ring: palette.neutral900,
@@ -274,7 +282,7 @@ const darkTheme: BaseTheme = {
 
     border: palette.neutral800,
     borderStrong: palette.neutral700,
-    input: palette.neutral750,
+    input: palette.neutral650,
     // At 50% (the soft halo): 3.9:1 on `background`, 3.7:1 on `muted`.
     ring: palette.neutral300,
     overlay: "rgba(0, 0, 0, 0.7)",
