@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => {
     // The repository's public files: the self-hosted fonts the kit's tokens name, and the email assets.
     publicDir: resolve(repo, 'public'),
     server: { port: 3100, fs: { allow: [repo] } },
+    // Two dev servers on one checkout (two agents, two ports) each need their own dependency cache.
+    ...(process.env.WEB_APP_VITE_CACHE ? { cacheDir: resolve(root, process.env.WEB_APP_VITE_CACHE) } : {}),
     define: { __DEV__: JSON.stringify(mode !== 'production') },
     plugins: [
       template({ root, mode }),
