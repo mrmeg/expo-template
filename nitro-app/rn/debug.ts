@@ -4,13 +4,17 @@
  * NitroUI's console goes to the device log, which on the iOS simulator is not
  * readable from outside the app. `bun scripts/log-sink.ts <file>` listens on
  * the dev server's port plus ten (8091 for the default 8081) and appends what
- * the app posts; with nothing listening the posts fail and are dropped. On
- * Android, forward that port too: `adb reverse tcp:8091 tcp:8091`.
+ * the app posts, each line under its platform; with nothing listening the posts
+ * fail and are dropped. On Android, forward that port too: `adb reverse tcp:8091 tcp:8091`.
  *
  * The sink also carries commands the other way (`onDevCommand`), so a screen
  * can be opened from the shell: NitroUI 0.6.1 delivers no incoming URLs.
  */
+import { Platform } from 'nitro-ui-core'
 import sink from 'virtual:dev-sink'
+
+/** Which app this is, so the sink can label its lines and address a command to one platform. */
+const from = `?from=${Platform.OS}`
 
 const queue: string[] = []
 let sending = false
@@ -19,7 +23,7 @@ function flush(): void {
   if (sending || queue.length === 0) return
   sending = true
   const body = queue.splice(0, queue.length).join('\n')
-  fetch(`${sink}/`, { method: 'POST', body: body }).catch(() => {}).finally(() => {
+  fetch(`${sink}/${from}`, { method: 'POST', body: body }).catch(() => {}).finally(() => {
     sending = false
     flush()
   })
@@ -99,7 +103,7 @@ export function listenForDevCommands(): void {
   if (!__DEV__ || listening) return
   listening = true
   const poll = (): void => {
-    fetch(`${sink}/cmd`)
+    fetch(`${sink}/cmd${from}`)
       .then(response => response.text())
       .then(line => {
         const space = line.indexOf(' ')

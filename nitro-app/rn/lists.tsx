@@ -64,6 +64,13 @@ const separators = { highlight() {}, unhighlight() {}, updateProps() {} }
 /** React Native lays a horizontal list's cells out as rows, so a `flex: 1` row fills the cell's width. */
 const HORIZONTAL_CELL = { flexDirection: 'row' as const }
 
+/**
+ * An inverted list, as React Native draws one: the scroll view is mirrored along its axis and so is
+ * each cell, which puts the first row at the far end the right way up and makes a drag scroll with the finger.
+ */
+const MIRRORED_ROWS = { transform: [{ scaleY: -1 }] }
+const MIRRORED_COLUMNS = { transform: [{ scaleX: -1 }] }
+
 function keyOf<Item>(item: Item, index: number, keyExtractor: ((item: Item, index: number) => string) | undefined): string {
   if (keyExtractor !== undefined) return keyExtractor(item, index)
   const keyed = item as { key?: unknown; id?: unknown } | null
@@ -85,6 +92,7 @@ export function FlatList<Item>(props: FlatListProps<Item>) {
   const Cell = CellRendererComponent ?? undefined
   const columns = numColumns !== undefined && numColumns > 1 ? numColumns : 1
   const horizontal = scroll.horizontal === true
+  const mirror = inverted === true ? (horizontal ? MIRRORED_COLUMNS : MIRRORED_ROWS) : undefined
 
   const scroller = useRef<ScrollViewHandle | null>(null)
   const metrics = useRef({ offset: 0, viewport: 0, viewable: undefined as number | undefined })
@@ -179,10 +187,9 @@ export function FlatList<Item>(props: FlatListProps<Item>) {
   const cell = (key: string, index: number, item: Item, last: boolean) => {
     const row = renderItem({ item: item, index: index, separators: separators })
     const divider = !last && Separator !== undefined ? <Separator /> : null
-    if (Cell !== undefined) {
-      return <Cell key={key} index={index} item={item} style={horizontal ? HORIZONTAL_CELL : undefined}>{row}{divider}</Cell>
-    }
-    if (horizontal) return <View key={key} style={HORIZONTAL_CELL}>{row}{divider}</View>
+    const style = horizontal ? (mirror === undefined ? HORIZONTAL_CELL : [HORIZONTAL_CELL, mirror]) : mirror
+    if (Cell !== undefined) return <Cell key={key} index={index} item={item} style={style}>{row}{divider}</Cell>
+    if (style !== undefined) return <View key={key} style={style}>{row}{divider}</View>
     return <Fragment key={key}>{row}{divider}</Fragment>
   }
 
@@ -193,7 +200,7 @@ export function FlatList<Item>(props: FlatListProps<Item>) {
     const grouped: ReactNode[] = []
     for (let start = 0; start < items.length; start += columns) {
       grouped.push(
-        <View key={keyOf(items[start] as Item, start, keyExtractor)} style={[{ flexDirection: 'row' }, columnWrapperStyle]}>
+        <View key={keyOf(items[start] as Item, start, keyExtractor)} style={[{ flexDirection: 'row' }, columnWrapperStyle, mirror]}>
           {items.slice(start, start + columns).map((item, offset) => (
             <Fragment key={keyOf(item, start + offset, keyExtractor)}>
               {renderItem({ item: item, index: start + offset, separators: separators })}
@@ -235,10 +242,10 @@ export function FlatList<Item>(props: FlatListProps<Item>) {
   const header = renderSlot(ListHeaderComponent)
   const footer = renderSlot(ListFooterComponent)
   return (
-    <ScrollView {...scroll} {...tracked} ref={scroller}>
-      {header === null ? null : ListHeaderComponentStyle === undefined ? header : <View style={ListHeaderComponentStyle}>{header}</View>}
-      {items.length === 0 ? renderSlot(ListEmptyComponent) : rows}
-      {footer === null ? null : ListFooterComponentStyle === undefined ? footer : <View style={ListFooterComponentStyle}>{footer}</View>}
+    <ScrollView {...scroll} {...tracked} style={mirror === undefined ? scroll.style : [scroll.style, mirror]} ref={scroller}>
+      {header === null ? null : ListHeaderComponentStyle === undefined && mirror === undefined ? header : <View style={[ListHeaderComponentStyle, mirror]}>{header}</View>}
+      {items.length === 0 ? (mirror === undefined ? renderSlot(ListEmptyComponent) : <View style={mirror}>{renderSlot(ListEmptyComponent)}</View>) : rows}
+      {footer === null ? null : ListFooterComponentStyle === undefined && mirror === undefined ? footer : <View style={[ListFooterComponentStyle, mirror]}>{footer}</View>}
     </ScrollView>
   )
 }

@@ -7,7 +7,7 @@
  * first screen holds the native tab bar, with the same screen names as the
  * Expo app, so `router.push('/components/button')` lands on the same screen.
  */
-import { Suspense, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react'
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { createBottomTabNavigator, createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { useSafeAreaInsets } from 'nitro-ui-renderer'
@@ -24,6 +24,7 @@ import { TAB_ICONS } from '@/client/tabIcons.generated'
 import Config from '@/client/config'
 import { ErrorScreen } from '@/client/components/ErrorScreen'
 import { ScreenGlow } from '@/client/components/ScreenGlow'
+import { hasBackHandlers, runBackHandlers, subscribeBackHandlers } from '~/rn/apis'
 import { resolveSource } from '~/rn/Image'
 import { OnboardingGate, useAppStartup } from '@/client/features/app'
 import { useAppStyle } from '@/client/features/app/appStyleStore'
@@ -91,20 +92,36 @@ function TabsScreen() {
 
 type ListedOptions = { title?: string; headerShown?: boolean }
 
+interface Chrome {
+  /** The colour of the navigation bar's title and back button. */
+  tint: string
+  /** Android Back, while a `BackHandler` listener (an open menu, sheet or dialog) may want it. */
+  onAndroidBackPress: (() => void) | undefined
+}
+
 /** The parts of an Expo Router screen's options the native navigation bar shows. */
-function nativeOptions(options: unknown, route: unknown, tint: string): { title?: string; headerShown: boolean; headerTintColor: string } {
+function nativeOptions(options: unknown, route: unknown, chrome: Chrome): { title?: string; headerShown: boolean; headerTintColor: string; onAndroidBackPress?: () => void } {
   const resolved = (typeof options === 'function' ? options({ route: route }) : options) as ListedOptions | undefined
   return {
     title: resolved?.title,
     // A screen outside the main stack's list (`billing/return`, `+not-found`) is a root screen, which has no header.
     headerShown: resolved === undefined ? false : resolved.headerShown !== false,
-    headerTintColor: tint,
+    headerTintColor: chrome.tint,
+    onAndroidBackPress: chrome.onAndroidBackPress,
   }
+}
+
+/** Android Back: the newest `BackHandler` listener first, as in React Native, then the stack. */
+function handleAndroidBack(): void {
+  if (runBackHandlers()) return
+  if (navigationRef.isReady() && navigationRef.canGoBack()) navigationRef.goBack()
 }
 
 function Navigation() {
   const { theme } = useTheme()
-  const tint = theme.colors.foreground
+  // NitroUI hands Android Back to the focused screen's `onAndroidBackPress` in place of popping it.
+  const listening = useSyncExternalStore(subscribeBackHandlers, hasBackHandlers)
+  const chrome: Chrome = { tint: theme.colors.foreground, onAndroidBackPress: listening ? handleAndroidBack : undefined }
   return (
     <NavigationContainer ref={navigationRef} onReady={syncLocation} onStateChange={syncLocation}>
       <Stack.Navigator
@@ -113,13 +130,15 @@ function Navigation() {
           route.name === TABS_SCREEN ? <>{children}</> : <ScreenFrame headerShown={options.headerShown !== false}>{children}</ScreenFrame>
         )}
       >
-        <Stack.Screen name={TABS_SCREEN} component={TabsScreen} options={({ route }) => nativeOptions(tabsOptions, route, tint)} />
+        <Stack.Screen name={TABS_SCREEN} component={TabsScreen} options={({ route }) => nativeOptions(tabsOptions, route, chrome)} />
         {stackRoutes.map(screen => (
           <Stack.Screen
             key={screen.name}
             name={screen.name}
             component={screen.component}
-            options={({ route }) => (screen.name === NOT_FOUND_SCREEN ? { title: 'Not found', headerShown: true, headerTintColor: tint } : nativeOptions(screen.options, route, tint))}
+            options={({ route }) => (screen.name === NOT_FOUND_SCREEN
+              ? { title: 'Not found', headerShown: true, headerTintColor: chrome.tint, onAndroidBackPress: chrome.onAndroidBackPress }
+              : nativeOptions(screen.options, route, chrome))}
           />
         ))}
       </Stack.Navigator>

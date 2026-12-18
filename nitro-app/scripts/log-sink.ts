@@ -1,11 +1,14 @@
 /**
  * The build machine's end of `rn/debug.ts`: `bun scripts/log-sink.ts <file>`.
  *
- * Appends what the app's `dbg()` posts to the file, and hands the app the
- * commands posted to `/cmd`, one per poll:
+ * Appends what the app's `dbg()` posts to the file, each line under the
+ * platform that sent it, and hands the app the commands posted to `/cmd`,
+ * one per poll:
  *
  *   curl -d 'push /components/button' localhost:8091/cmd
- *   curl -d 'back' localhost:8091/cmd
+ *   curl -d 'back' 'localhost:8091/cmd?to=android'
+ *
+ * A command with no `to` goes to both platforms' apps.
  *
  * The port is the dev server's plus ten, read from `NITRO_DEV_SERVER_URL` as
  * the bundler reads it (8081 by default, so 8091).
@@ -19,21 +22,29 @@ if (file === undefined) {
 }
 
 const port = Number(new URL(process.env.NITRO_DEV_SERVER_URL ?? 'http://localhost:8081').port) + 10
-const commands: string[] = []
+const PLATFORMS = ['ios', 'android'] as const
+const commands: Record<string, string[]> = { ios: [], android: [] }
 
 Bun.serve({
   port: port,
   hostname: '0.0.0.0',
   async fetch(request) {
-    const path = new URL(request.url).pathname
-    if (path === '/cmd') {
+    const url = new URL(request.url)
+    if (url.pathname === '/cmd') {
       if (request.method === 'POST') {
-        commands.push((await request.text()).trim())
+        const to = url.searchParams.get('to')
+        const command = (await request.text()).trim()
+        for (const platform of PLATFORMS) {
+          if (to === null || to === platform) commands[platform]?.push(command)
+        }
         return new Response('queued\n')
       }
-      return new Response(commands.shift() ?? '')
+      return new Response(commands[url.searchParams.get('from') ?? 'ios']?.shift() ?? '')
     }
-    appendFileSync(file, `${await request.text()}\n`)
+    const from = url.searchParams.get('from')
+    const label = from === null ? '' : `[${from}] `
+    const lines = (await request.text()).split('\n').map(line => label + line)
+    appendFileSync(file, `${lines.join('\n')}\n`)
     return new Response('ok')
   },
 })

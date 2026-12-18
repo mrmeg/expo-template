@@ -171,18 +171,42 @@ export const I18nManager = {
 }
 
 const backHandlers: (() => boolean | null | undefined)[] = []
+const backWatchers = new Set<() => void>()
+
+function backHandlersChanged(): void {
+  for (const watcher of [...backWatchers]) watcher()
+}
 
 export const BackHandler = {
   addEventListener(_event: 'hardwareBackPress', handler: () => boolean | null | undefined): Subscription {
     backHandlers.push(handler)
+    backHandlersChanged()
     return {
       remove() {
         const index = backHandlers.lastIndexOf(handler)
-        if (index >= 0) backHandlers.splice(index, 1)
+        if (index < 0) return
+        backHandlers.splice(index, 1)
+        backHandlersChanged()
       },
     }
   },
   exitApp() {},
+}
+
+/**
+ * Whether anything listens for Android Back, for `useSyncExternalStore`. The app shell takes Back
+ * from the focused screen only while something does, so the system's own back (and its predictive
+ * animation) stays in charge the rest of the time.
+ */
+export function hasBackHandlers(): boolean {
+  return backHandlers.length > 0
+}
+
+export function subscribeBackHandlers(watcher: () => void): () => void {
+  backWatchers.add(watcher)
+  return () => {
+    backWatchers.delete(watcher)
+  }
 }
 
 /** Runs the newest back handler first, as React Native does. True when one handled the press. */
