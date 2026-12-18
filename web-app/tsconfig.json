@@ -18,6 +18,7 @@
       "@/*": ["../*"],
       "react-native": ["./src/platform/react-native.ts"],
       "expo-constants": ["./src/platform/expo-constants.ts"],
+      "@react-native-async-storage/async-storage": ["./src/platform/async-storage.ts"],
       "expo-server": ["./src/platform/expo-server.ts"],
       "@mrmeg/expo-ui/hooks": ["./src/platform/expo-ui-hooks.ts"],
       "@mrmeg/expo-ui/*": ["../packages/ui/src/*"],

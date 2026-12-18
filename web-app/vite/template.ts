@@ -13,10 +13,10 @@
  *  - A repository file with a `.web` sibling resolves to the sibling, as Metro
  *    does for the Expo web build. `.native`, `.ios` and `.android` files are
  *    never chosen.
- *  - `react-native`, `expo-constants`, `expo-server` and the kit's hooks entry
- *    resolve to the small files in `src/platform/`, which carry only what
- *    shared logic reads (`Platform.OS`, the app version, the request's
- *    headers, `useHydrated`). Any other React Native or Expo module is a view
+ *  - `react-native`, `expo-constants`, `expo-server`, AsyncStorage and the
+ *    kit's hooks entry resolve to the small files in `src/platform/`, which
+ *    carry only what shared logic reads (`Platform.OS`, the app version, the
+ *    request's headers, storage over `localStorage`, `useHydrated`). Any other React Native or Expo module is a view
  *    dependency: importing one fails the build and names the importer, so a
  *    view can never be shared by accident.
  *  - The Clerk client is `@clerk/clerk-expo`'s; `src/platform/clerk-client.ts`
@@ -47,6 +47,7 @@ const PLATFORM_MODULES: Record<string, string> = {
   'react-native': 'react-native.ts',
   'expo-constants': 'expo-constants.ts',
   'expo-server': 'expo-server.ts',
+  '@react-native-async-storage/async-storage': 'async-storage.ts',
   // The kit's hooks are React Native's, but shared hooks read `useHydrated` from this entry.
   '@mrmeg/expo-ui/hooks': 'expo-ui-hooks.ts',
 }

@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import { statNativeFileSize, uploadNative } from "./nativeFile";
 import { toMediaError } from "../errors";
 
 export type MediaFetcher = (
@@ -190,15 +191,8 @@ export function createMediaClient({
   };
 }
 
-/** Stats a native file URI. Injectable; the default is a lazy filesystem read. */
+/** Stats a native file URI. Injectable; the default is the platform's (`./nativeFile`). */
 export type NativeFileSizeStat = (uri: string) => Promise<number | undefined>;
-
-const statNativeFileSize: NativeFileSizeStat = async (uri) => {
-  // Lazy so `expo-file-system` stays out of the eager web bundle.
-  const { File: FileSystemFile } = await import("expo-file-system");
-  const size = new FileSystemFile(uri).size;
-  return typeof size === "number" && size > 0 ? size : undefined;
-};
 
 /**
  * Byte size of an upload payload, for the server's per-media-type `maxBytes`
@@ -209,8 +203,8 @@ const statNativeFileSize: NativeFileSizeStat = async (uri) => {
  * oversized file from a phone was accepted, uploaded in full, and only then
  * failed. `expo-file-system` can stat it, so it does.
  *
- * @param stat - Overrides the filesystem read. Present because the lazy
- * `import()` only resolves inside a bundler.
+ * @param stat - Overrides the filesystem read. Present because the native
+ * one's lazy `import()` only resolves inside a bundler.
  */
 export async function resolveUploadSize(
   file: Blob | File | string,
@@ -225,26 +219,6 @@ export async function resolveUploadSize(
     // An unstattable URI still uploads, unsigned for length, unless the media
     // type sets `requireSize`.
     return undefined;
-  }
-}
-
-async function uploadNative(
-  uploadUrl: string,
-  fileUri: string,
-  contentType: string,
-): Promise<void> {
-  const [{ File }, { fetch: expoFetch }] = await Promise.all([
-    import("expo-file-system"),
-    import("expo/fetch"),
-  ]);
-  const file = new File(fileUri);
-  const response = await expoFetch(uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": contentType },
-    body: file,
-  });
-  if (!response.ok) {
-    throw new Error(`Upload failed: ${response.status} ${response.statusText}`);
   }
 }
 
