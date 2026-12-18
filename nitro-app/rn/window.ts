@@ -1,0 +1,73 @@
+/**
+ * The window the app draws in: its size, scale and top view controller.
+ *
+ * `src/index.tsx` calls `attachWindow` before the first render, so the first
+ * frame already lays out at the real width instead of a guess.
+ */
+import type { ViewController } from 'nitro-ui-renderer/hybrids'
+
+export interface WindowMetrics {
+  width: number
+  height: number
+  scale: number
+  fontScale: number
+}
+
+let metrics: WindowMetrics = { width: 390, height: 844, scale: 3, fontScale: 1 }
+let controller: ViewController | undefined
+let keyboardInset = 0
+const sizeListeners = new Set<() => void>()
+const keyboardListeners = new Set<(inset: number) => void>()
+
+export function getWindowMetrics(): WindowMetrics {
+  return metrics
+}
+
+export function subscribeWindow(listener: () => void): () => void {
+  sizeListeners.add(listener)
+  return () => {
+    sizeListeners.delete(listener)
+  }
+}
+
+/** The view controller of the window, which overlays draw over. Undefined before the app starts. */
+export function getWindowController(): ViewController | undefined {
+  return controller
+}
+
+export function getKeyboardInset(): number {
+  return keyboardInset
+}
+
+export function subscribeKeyboard(listener: (inset: number) => void): () => void {
+  keyboardListeners.add(listener)
+  return () => {
+    keyboardListeners.delete(listener)
+  }
+}
+
+function setSize(width: number, height: number): void {
+  if (width <= 0 || height <= 0) return
+  if (width === metrics.width && height === metrics.height) return
+  metrics = { ...metrics, width: width, height: height }
+  for (const listener of [...sizeListeners]) listener()
+}
+
+export function attachWindow(root: ViewController, screen: { size: { width: number; height: number }; displayScale: number }): () => void {
+  controller = root
+  metrics = { ...metrics, scale: screen.displayScale > 0 ? screen.displayScale : metrics.scale }
+  const frame = root.view.getFrame()
+  if (frame.width > 0 && frame.height > 0) setSize(frame.width, frame.height)
+  else setSize(screen.size.width, screen.size.height)
+  const size = root.addOnSizeChangedListener(next => setSize(next.width, next.height))
+  keyboardInset = root.keyboardInset
+  const keyboard = root.addOnKeyboardInsetChangedListener(inset => {
+    keyboardInset = inset
+    for (const listener of [...keyboardListeners]) listener(inset)
+  })
+  return () => {
+    size.remove()
+    keyboard.remove()
+    if (controller === root) controller = undefined
+  }
+}

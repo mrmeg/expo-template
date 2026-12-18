@@ -1,0 +1,9 @@
+{
+  "extends": "nitro-ui-cli/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "~/*": ["./*"]
+    }
+  },
+  "include": ["src", "rn", "shims", "overlay", "bundler"]
+}

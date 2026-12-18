@@ -1,0 +1,4 @@
+# The kit's primitives name react-native and react-native-web as peers. This app
+# draws with NitroUI and points `react-native` at `rn/`, so neither is installed.
+[install]
+peer = false

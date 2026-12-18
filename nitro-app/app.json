@@ -1,0 +1,7 @@
+{
+  "name": "TemplateNitro",
+  "layoutEngine": "nitro-ui-layout-yoga",
+  "bundler": {
+    "plugins": ["./bundler/template.ts"]
+  }
+}

@@ -1,0 +1,26 @@
+/**
+ * The part of `react-native` the Expo template uses, on NitroUI.
+ *
+ * The template's screens import `react-native`; the bundler plugin points that
+ * import here. Anything React Native has and NitroUI does not is left out or
+ * recorded in `unsupported.ts`.
+ */
+export { View, SafeAreaView, type ViewProps } from './View'
+export { Text, type TextProps } from './Text'
+export { Pressable, TouchableOpacity, TouchableHighlight, TouchableWithoutFeedback, type PressableProps } from './Pressable'
+export { ScrollView, RefreshControl, type ScrollViewProps } from './ScrollView'
+export { FlatList, SectionList, VirtualizedList } from './lists'
+export { TextInput, type TextInputProps } from './TextInput'
+export { Image, ImageBackground } from './Image'
+export { Modal } from './Modal'
+export { ActivityIndicator, StatusBar, KeyboardAvoidingView } from './misc'
+export { Animated, useAnimatedValue } from './Animated'
+export { Easing } from './Easing'
+export { PanResponder } from './PanResponder'
+export { Alert } from './Alert'
+export {
+  AccessibilityInfo, Appearance, AppState, BackHandler, DeviceEventEmitter, Dimensions, findNodeHandle, I18nManager,
+  InteractionManager, Keyboard, LayoutAnimation, Linking, NativeEventEmitter, NativeModules, PixelRatio, Platform,
+  processColor, requireNativeComponent, Share, StyleSheet, TurboModuleRegistry, UIManager, useColorScheme,
+  useWindowDimensions, Vibration,
+} from './apis'

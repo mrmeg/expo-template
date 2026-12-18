@@ -1,0 +1,14 @@
+node_modules/
+.nitro/
+.DS_Store
+*.tsbuildinfo
+**/xcuserdata/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/**/build/
+android/**/.cxx/
+
+# The repository root ignores ios/ and android/ (Expo generates its own). NitroUI\'s are source files.
+!ios/
+!android/
