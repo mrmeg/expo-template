@@ -65,6 +65,10 @@
       },
     },
   },
+  "patchedDependencies": {
+    "nitro-ui-layout-yoga@0.6.1": "patches/nitro-ui-layout-yoga@0.6.1.patch",
+    "nitro-ui-renderer@0.6.1": "patches/nitro-ui-renderer@0.6.1.patch",
+  },
   "packages": {
     "@expo-google-fonts/inter": ["@expo-google-fonts/inter@0.4.3", "", {}, "sha512-wXmsU0xo/mE4B6MblYXLa0QAXbSnkHXqqaX31sXVbI2ZH9A+dMX7zukR+a0UeU3s46GdUt9ehZtsqKsJoDoptw=="],
 

@@ -1,0 +1,28 @@
+diff --git a/Sources/NitroUIRenderer/LayoutNode.swift b/Sources/NitroUIRenderer/LayoutNode.swift
+index 7db0ff6458308c0c47891152916294ab091bafc5..aa26843f6c9015e8dda8b0c5022d9e0ffe29a063 100644
+--- a/Sources/NitroUIRenderer/LayoutNode.swift
++++ b/Sources/NitroUIRenderer/LayoutNode.swift
+@@ -15,9 +15,13 @@ public struct LayoutNode: ~Copyable {
+   public let ref: NLNodeRef
+   private let measureContext: MeasureContext?
+ 
++  /// The pixels in a point, so the layout engine rounds frames to pixels, as it does on Android. With 1 it rounds
++  /// to whole points, and a view thinner than a point (a hairline) comes out 0 or 1 point thick by where it falls.
++  private static let pixelsPerPoint = Float(UIScreen.main.scale)
++
+   /// Creates a node that takes its size from the `layout` prop and its children.
+   public init() {
+-    ref = NLCreate(1)
++    ref = NLCreate(LayoutNode.pixelsPerPoint)
+     measureContext = nil
+   }
+ 
+@@ -27,7 +31,7 @@ public struct LayoutNode: ~Copyable {
+   /// and keeps the result until ``markDirty()``. The node holds `measure` for as long as it lives. Capture the
+   /// UIKit view in it, not the hybrid view that owns the node.
+   public init(measure: @escaping MeasureFunction) {
+-    ref = NLCreate(1)
++    ref = NLCreate(LayoutNode.pixelsPerPoint)
+     let context = MeasureContext(measure: measure)
+     measureContext = context
+     let unmanaged = Unmanaged.passUnretained(context)

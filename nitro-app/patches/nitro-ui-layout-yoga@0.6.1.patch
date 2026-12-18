@@ -1,0 +1,15 @@
+diff --git a/Sources/Layout.cpp b/Sources/Layout.cpp
+index ad150db6ed27ef03208683f6c06c305ea0f94ca7..2d72897b88d49e249d9e88260926be970524b4e8 100644
+--- a/Sources/Layout.cpp
++++ b/Sources/Layout.cpp
+@@ -12,6 +12,10 @@ namespace yoga = facebook::yoga;
+ struct NLNode final {
+   explicit NLNode(float pixelsPerPoint) {
+     config.setPointScaleFactor(pixelsPerPoint);
++    // React Native lays out with every Yoga erratum on (YGErrataAll), unless a subtree asks for strict
++    // conformance. This app's screens were written against that, so the same errata apply here: no
++    // automatic minimum size for a flex item, and the older flex-basis and absolute-position rules.
++    config.setErrata(yoga::Errata::All);
+     yoga.setContext(this);
+   }
+ 

@@ -63,5 +63,9 @@
     "nitro-ui-bundler": "0.6.1",
     "nitro-ui-harness": "0.6.1",
     "typescript": "7.0.2"
+  },
+  "patchedDependencies": {
+    "nitro-ui-renderer@0.6.1": "patches/nitro-ui-renderer@0.6.1.patch",
+    "nitro-ui-layout-yoga@0.6.1": "patches/nitro-ui-layout-yoga@0.6.1.patch"
   }
 }
