@@ -10,7 +10,7 @@ import { getContentOffset, scrollTo } from 'app-host'
 import type { ScrollView as NativeScrollView, View as NativeView } from 'nitro-ui-renderer/hybrids'
 import { focusedInput } from '~/rn/focus'
 import type { ScrollViewHandle } from '~/rn/ScrollView'
-import { getKeyboardInset, getWindowMetrics, subscribeKeyboard } from '~/rn/window'
+import { getKeyboardInset, getKeyboardTop, subscribeKeyboard } from '~/rn/window'
 
 /** Space kept between the field and the keyboard, on top of `bottomOffset`. */
 const GAP = 12
@@ -38,11 +38,11 @@ type AwareProps = ScrollViewProps & { bottomOffset?: number; ref?: Ref<unknown>;
  * scrolls down. Zero when it already shows, or when it is not in this scroll view's columns
  * (something drawn beside or over the page).
  */
-function distanceToShow(view: NativeScrollView, field: NativeView, inset: number, bottomOffset: number): number {
+function distanceToShow(view: NativeScrollView, field: NativeView, bottomOffset: number): number {
   const frame = view.getFrameInWindow()
   const target = field.getFrameInWindow()
   if (target.x + target.width <= frame.x || target.x >= frame.x + frame.width) return 0
-  const bottom = Math.min(frame.y + frame.height, getWindowMetrics().height - inset)
+  const bottom = Math.min(frame.y + frame.height, getKeyboardTop())
   const below = target.y + target.height + bottomOffset + GAP - bottom
   if (below > 0) return below
   const above = frame.y + GAP - target.y
@@ -67,7 +67,7 @@ export function KeyboardAwareScrollView({ contentContainerStyle, bottomOffset = 
       const handle = scroll.current
       const view = (handle?.native ?? null) as NativeScrollView | null
       if (field === null || handle === null || view === null) return
-      const move = distanceToShow(view, field, inset, bottomOffset)
+      const move = distanceToShow(view, field, bottomOffset)
       if (Math.abs(move) < 1) return
       const content = handle.getInnerViewNode() as { getFrame(): { height: number } } | null
       const furthest = content === null ? Number.POSITIVE_INFINITY : Math.max(0, content.getFrame().height - view.getFrame().height)

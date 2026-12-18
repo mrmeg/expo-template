@@ -39,6 +39,17 @@ export function getKeyboardInset(): number {
   return keyboardInset
 }
 
+/**
+ * Where the keyboard's top edge is in the window, or the window's bottom edge when it is down.
+ * NitroUI's inset is how far the keyboard reaches above the bottom safe area, on both platforms,
+ * so the safe area is taken off as well.
+ */
+export function getKeyboardTop(): number {
+  if (keyboardInset <= 0) return metrics.height
+  const safeBottom = controller?.view.safeAreaInsets.bottom ?? 0
+  return metrics.height - safeBottom - keyboardInset
+}
+
 export function subscribeKeyboard(listener: (inset: number) => void): () => void {
   keyboardListeners.add(listener)
   return () => {
