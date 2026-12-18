@@ -27,7 +27,7 @@ interface Tracked {
   height: number
 }
 
-const tracked = new Map<NativeView, Tracked>()
+const tracked = new Map<NativeView, Tracked[]>()
 let frameRequest: number | undefined
 
 function report(view: NativeView, entry: Tracked): void {
@@ -47,8 +47,10 @@ function report(view: NativeView, entry: Tracked): void {
 
 function tick(): void {
   frameRequest = undefined
-  for (const [view, entry] of [...tracked]) {
-    if (tracked.get(view) === entry) report(view, entry)
+  for (const [view, entries] of [...tracked]) {
+    for (const entry of [...entries]) {
+      if (tracked.get(view)?.includes(entry) === true) report(view, entry)
+    }
   }
   if (tracked.size > 0) frameRequest = requestAnimationFrame(tick)
 }
@@ -56,16 +58,23 @@ function tick(): void {
 /** Starts reporting a view's frame. Call from a layout effect; the first report is immediate. */
 export function trackLayout(view: NativeView, callback: (event: LayoutChangeEvent) => void): () => void {
   const entry: Tracked = { callback: callback, x: Number.NaN, y: Number.NaN, width: Number.NaN, height: Number.NaN }
-  tracked.set(view, entry)
+  const entries = tracked.get(view)
+  if (entries === undefined) tracked.set(view, [entry])
+  else entries.push(entry)
   report(view, entry)
   frameRequest ??= requestAnimationFrame(tick)
   return () => {
-    if (tracked.get(view) === entry) tracked.delete(view)
+    const current = tracked.get(view)
+    if (current === undefined) return
+    const index = current.indexOf(entry)
+    if (index !== -1) current.splice(index, 1)
+    if (current.length === 0) tracked.delete(view)
   }
 }
 
 /** Reports a tracked view's frame now, if it changed. Call after a commit of that view. */
 export function checkLayout(view: NativeView): void {
-  const entry = tracked.get(view)
-  if (entry !== undefined) report(view, entry)
+  const entries = tracked.get(view)
+  if (entries === undefined) return
+  for (const entry of [...entries]) report(view, entry)
 }

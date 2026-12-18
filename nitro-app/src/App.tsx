@@ -24,6 +24,7 @@ import { TAB_ICONS } from '@/client/tabIcons.generated'
 import Config from '@/client/config'
 import { ErrorScreen } from '@/client/components/ErrorScreen'
 import { ScreenGlow } from '@/client/components/ScreenGlow'
+import { resolveSource } from '~/rn/Image'
 import { OnboardingGate, useAppStartup } from '@/client/features/app'
 import { useAppStyle } from '@/client/features/app/appStyleStore'
 import { StartupGate } from '@/client/features/app/StartupGate'
@@ -81,7 +82,7 @@ function TabsScreen() {
           key={tab.name}
           name={tab.name}
           component={tab.component}
-          options={{ title: tab.label, tabBarIcon: TAB_ICONS[tab.icon as keyof typeof TAB_ICONS] }}
+          options={{ title: tab.label, tabBarIcon: resolveSource(TAB_ICONS[tab.icon as keyof typeof TAB_ICONS]) }}
         />
       ))}
     </Tabs.Navigator>

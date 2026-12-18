@@ -1,12 +1,22 @@
 import { createElement } from 'react'
 import { Application, renderRoot, ViewController, Window } from 'nitro-ui-renderer'
-import { mirrorConsole } from '~/rn/debug'
+import { router } from 'expo-router'
+import { useThemeStore } from '@mrmeg/expo-ui/state'
+import { guardConsole, listenForDevCommands, onDevCommand } from '~/rn/debug'
 import { installHostExtras } from '~/rn/host'
 import { attachWindow } from '~/rn/window'
 import { App } from './App'
 
 installHostExtras()
-mirrorConsole()
+guardConsole()
+
+// Development only: open a screen or switch the theme from the build machine.
+onDevCommand('push', href => router.push(href))
+onDevCommand('replace', href => router.replace(href))
+onDevCommand('back', () => router.back())
+onDevCommand('top', () => router.dismissAll())
+onDevCommand('theme', theme => useThemeStore.getState().setTheme(theme as 'light' | 'dark' | 'system'))
+listenForDevCommands()
 
 // `registerApp` renders before it creates the window. This app creates the
 // window first, so the first render already knows the screen's size and scale.

@@ -1,7 +1,8 @@
 /**
  * Adds one prop, `rn`, to every NitroUI host view. It carries the layout that
  * React Native has and NitroUI's `layout` prop does not: `flexBasis`,
- * `display: "none"` and a border width per side.
+ * `display: "none"` and a border width per side, and the transform that
+ * `transformOrigin` asks for.
  *
  * NitroUI's layout engine supports all three; only its props leave them out.
  * A prop setter runs while React commits, before the layout pass, which an
@@ -21,6 +22,50 @@ export interface HostExtras {
   flex: number
   hidden: boolean
   borders: BorderEdges | undefined
+  /** The whole transform, when `transformOrigin` is not the centre. */
+  origin: OriginTransform | undefined
+}
+
+/** A transform about a point of the view: `x` and `y` are fractions of its width and height. */
+export interface OriginTransform {
+  x: number
+  y: number
+  translateX: number
+  translateY: number
+  scaleX: number
+  scaleY: number
+  rotate: number
+}
+
+const origins = new WeakMap<NativeView, OriginTransform>()
+
+/**
+ * NitroUI scales and rotates a view about its centre. The same transform about
+ * another point is that one plus a shift, which depends on the view's size, so
+ * it is set again when the size changes (`useTransformOrigin` in `View.tsx`).
+ */
+export function placeAboutOrigin(view: NativeView): void {
+  const origin = origins.get(view)
+  if (origin === undefined) return
+  const frame = view.getFrame()
+  const x = (origin.x - 0.5) * frame.width
+  const y = (origin.y - 0.5) * frame.height
+  const radians = (origin.rotate * Math.PI) / 180
+  const scaledX = x * origin.scaleX
+  const scaledY = y * origin.scaleY
+  const movedX = scaledX * Math.cos(radians) - scaledY * Math.sin(radians)
+  const movedY = scaledX * Math.sin(radians) + scaledY * Math.cos(radians)
+  view.setTranslation(origin.translateX + x - movedX, origin.translateY + y - movedY, 0)
+}
+
+/** Sets or clears a view's transform origin. Call after its `style`, which sets the plain translation. */
+export function applyOrigin(view: NativeView, origin: OriginTransform | undefined): void {
+  if (origin === undefined) {
+    origins.delete(view)
+    return
+  }
+  origins.set(view, origin)
+  placeAboutOrigin(view)
 }
 
 export function applyExtras(view: NativeView, next: HostExtras | undefined, previous: HostExtras | undefined): void {
@@ -54,6 +99,8 @@ export function applyExtras(view: NativeView, next: HostExtras | undefined, prev
     nitroLayout.NLSetBorder(node, nitroLayout.NLBottom, 0)
     nitroLayout.NLSetBorder(node, nitroLayout.NLLeft, 0)
   }
+
+  if (next?.origin !== previous?.origin) applyOrigin(view, next?.origin)
 }
 
 type Setter = (view: NativeView, value: unknown, previous?: unknown) => void

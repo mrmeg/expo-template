@@ -182,8 +182,33 @@ function go(href: Href, how: 'push' | 'navigate' | 'replace'): void {
     return
   }
   if (how === 'push') navigationRef.dispatch(StackActions.push(route.name, params))
-  else if (how === 'replace') navigationRef.dispatch(StackActions.replace(route.name, params))
+  else if (how === 'replace') replaceTop(route.name, params)
   else navigationRef.dispatch(CommonActions.navigate(route.name, params))
+}
+
+/** How long NitroUI's native push takes, with room to spare. */
+const PUSH_SETTLES_MS = 600
+
+/**
+ * `replace`, as a push followed by taking the old screen out from under the new one.
+ *
+ * React Navigation's own REPLACE swaps the top route in one step. NitroUI 0.6.1's
+ * native stack reads a top screen that went away as the user going back, and
+ * answers by popping the screen that replaced it.
+ */
+function replaceTop(name: string, params: Params | undefined): void {
+  const before = navigationRef.getRootState()
+  const replaced = before.routes[before.index]
+  navigationRef.dispatch(StackActions.push(name, params))
+  if (replaced === undefined) return
+  setTimeout(() => {
+    if (!navigationRef.isReady()) return
+    const state = navigationRef.getRootState()
+    const routes = state.routes.filter(candidate => candidate.key !== replaced.key)
+    // Gone already (the user went back), or it is the screen on top again: leave the stack alone.
+    if (routes.length === state.routes.length || state.routes[state.index]?.key === replaced.key) return
+    navigationRef.dispatch({ ...CommonActions.reset({ ...state, routes: routes, index: routes.length - 1 } as never), target: state.key })
+  }, PUSH_SETTLES_MS)
 }
 
 export const router = {

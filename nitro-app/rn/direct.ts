@@ -17,7 +17,7 @@ import { useRef, type RefObject } from 'react'
 import { getViewLayoutNode, viewPropsSetters } from 'nitro-ui-renderer'
 import type { View as NativeView } from 'nitro-ui-renderer/hybrids'
 import type { NativeHandle } from './handle'
-import { applyExtras, type HostExtras } from './host'
+import { applyExtras, applyOrigin, type HostExtras } from './host'
 import { hostStyle, type HostStyle } from './style'
 import { getWindowController } from './window'
 
@@ -129,6 +129,9 @@ export function useDirectStyle(): DirectStyle {
       if (!sameExtras(next.extras, previous.extras)) {
         applyExtras(view, next.extras, previous.extras)
         moved = true
+      } else if (next.extras?.origin !== previous.extras?.origin) {
+        // A transform about a point changes no layout.
+        applyOrigin(view, next.extras?.origin)
       }
       drawn.current = { style: style, host: next }
       if (moved) requestLayout()

@@ -6,4 +6,10 @@ declare module 'virtual:app-routes' {
   export default routes
 }
 
+/** Where `rn/debug.ts` posts log lines and polls for commands: the dev server's port plus ten. */
+declare module 'virtual:dev-sink' {
+  const address: string
+  export default address
+}
+
 declare module 'original:*'

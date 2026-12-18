@@ -8,7 +8,7 @@
 import type { BoxShadow, LayoutLength, LinearGradientBackground } from 'nitro-ui-renderer'
 import type { Corner } from 'nitro-ui-renderer'
 import type { LayoutStyleProps } from 'nitro-ui-renderer/hybrids'
-import type { HostExtras } from './host'
+import type { HostExtras, OriginTransform } from './host'
 import { noteUnsupported } from './unsupported'
 
 type AnyStyle = Record<string, unknown>
@@ -108,7 +108,7 @@ const WEB_ONLY = new Set([
   'objectFit', 'objectPosition', 'verticalAlign', 'WebkitTapHighlightColor', 'scrollSnapType', 'scrollSnapAlign',
   'containerType', 'contain', 'appearance', 'WebkitAppearance', 'caretColor', 'resize', 'float', 'clip', 'clipPath',
   'scrollBehavior', 'textWrap', 'WebkitFontSmoothing', 'MozOsxFontSmoothing', 'fontFeatureSettings', 'gridTemplateColumns',
-  'backfaceVisibility', 'transformOrigin', 'mixBlendMode', 'filter', 'textRendering', 'scrollMarginTop',
+  'backfaceVisibility', 'mixBlendMode', 'filter', 'textRendering', 'scrollMarginTop',
   'overflowX', 'overflowY', 'WebkitOverflowScrolling', 'insetBlock', 'textShadow', 'pointerEvents',
 ])
 
@@ -231,6 +231,27 @@ function applyTransform(transform: unknown, style: Record<string, unknown>): voi
         noteUnsupported('style.transform', key)
     }
   }
+}
+
+/** `transformOrigin` as fractions of the view's width and height. Lengths are not supported. */
+function parseOrigin(value: unknown): { x: number; y: number } | undefined {
+  const parts: unknown[] = Array.isArray(value) ? value : String(value).trim().split(/\s+/)
+  const origin = { x: 0.5, y: 0.5 }
+  for (let index = 0; index < Math.min(parts.length, 2); index++) {
+    const part = parts[index]
+    if (part === 'left') origin.x = 0
+    else if (part === 'right') origin.x = 1
+    else if (part === 'top') origin.y = 0
+    else if (part === 'bottom') origin.y = 1
+    else if (part === 'center') continue
+    else if (typeof part === 'string' && part.endsWith('%') && Number.isFinite(Number(part.slice(0, -1)))) {
+      origin[index === 0 ? 'x' : 'y'] = Number(part.slice(0, -1)) / 100
+    } else {
+      noteUnsupported('style.transformOrigin', `${String(part)} (keywords and percentages only)`)
+      return undefined
+    }
+  }
+  return origin
 }
 
 function splitTopLevel(value: string): string[] {
@@ -416,6 +437,7 @@ function convert(flat: AnyStyle): HostStyle {
   let flexBasis: number | undefined
   let hidden = false
   let pointerEvents: string | undefined
+  let origin: { x: number; y: number } | undefined
 
   let uniformBorderWidth: number | undefined
   const sideWidths: Partial<Record<'top' | 'right' | 'bottom' | 'left', number>> = {}
@@ -523,6 +545,9 @@ function convert(flat: AnyStyle): HostStyle {
         break
       case 'transform':
         applyTransform(value, style)
+        break
+      case 'transformOrigin':
+        origin = parseOrigin(value)
         break
       case 'boxShadow': {
         const shadows = parseBoxShadow(value)
@@ -651,12 +676,31 @@ function convert(flat: AnyStyle): HostStyle {
     layout.borderWidth = uniformBorderWidth
   }
 
+  // A scale or rotation about a point other than the centre. The translation stays in `style`
+  // (zero when the style has none), so the view's own setter runs first and resets it when the origin goes.
+  let about: OriginTransform | undefined
+  const scales = style.scale !== undefined || style.scaleX !== undefined || style.scaleY !== undefined || style.rotate !== undefined
+  if (origin !== undefined && (origin.x !== 0.5 || origin.y !== 0.5) && scales) {
+    const scale = typeof style.scale === 'number' ? style.scale : 1
+    about = {
+      x: origin.x,
+      y: origin.y,
+      translateX: typeof style.translateX === 'number' ? style.translateX : 0,
+      translateY: typeof style.translateY === 'number' ? style.translateY : 0,
+      scaleX: typeof style.scaleX === 'number' ? style.scaleX : scale,
+      scaleY: typeof style.scaleY === 'number' ? style.scaleY : scale,
+      rotate: typeof style.rotate === 'number' ? style.rotate : 0,
+    }
+    style.translateX = about.translateX
+    style.translateY = about.translateY
+  }
+
   return {
     layout: layout as LayoutStyleProps,
     style: style,
     text: text,
-    extras: flexBasis !== undefined || hidden || borders !== undefined
-      ? { flexBasis: flexBasis, flex: typeof layout.flex === 'number' ? layout.flex : 0, hidden: hidden, borders: borders }
+    extras: flexBasis !== undefined || hidden || borders !== undefined || about !== undefined
+      ? { flexBasis: flexBasis, flex: typeof layout.flex === 'number' ? layout.flex : 0, hidden: hidden, borders: borders, origin: about }
       : undefined,
     borders: borders,
     pointerEvents: pointerEvents,

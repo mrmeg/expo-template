@@ -1,10 +1,12 @@
 /**
- * React Native's `Image`. A bundled image is what an import of a `.png`,
- * `.jpg` or `.svg` file gives; a `{ uri }` source is fetched and decoded.
+ * React Native's `Image`. A bundled image is the number a `require` of a
+ * `.png`, `.jpg` or `.svg` file gives (`assets.ts`) or the `ImageLoader` an
+ * import of it gives; a `{ uri }` source is fetched and decoded.
  */
 import { useMemo, type Ref } from 'react'
 import { Image as HostImage } from 'nitro-ui-renderer'
 import { ImageLoader } from 'nitro-ui-renderer/hybrids'
+import { ASSET_SCHEME, assetFor } from './assets'
 import { hostStyle, flattenStyle } from './style'
 
 type Source = ImageLoader | { uri?: string | null; headers?: Record<string, string> } | number | null | undefined
@@ -26,12 +28,24 @@ export function loaderFor(uri: string, headers?: Record<string, string>): ImageL
   return loader
 }
 
+function bundled(id: number): ImageLoader | undefined {
+  const asset = assetFor(id)
+  return asset instanceof ImageLoader ? asset : undefined
+}
+
+function fromUri(uri: string, headers?: Record<string, string>): ImageLoader | undefined {
+  if (uri === '') return undefined
+  if (uri.startsWith(ASSET_SCHEME)) return bundled(Number(uri.slice(ASSET_SCHEME.length)))
+  return loaderFor(uri, headers)
+}
+
 export function resolveSource(source: unknown): ImageLoader | undefined {
-  if (source === null || source === undefined || typeof source === 'number') return undefined
+  if (source === null || source === undefined) return undefined
+  if (typeof source === 'number') return bundled(source)
   if (Array.isArray(source)) return resolveSource(source[0])
-  if (typeof source === 'string') return source === '' ? undefined : loaderFor(source)
+  if (typeof source === 'string') return fromUri(source)
   const candidate = source as { uri?: string | null; headers?: Record<string, string> }
-  if (typeof candidate.uri === 'string') return candidate.uri === '' ? undefined : loaderFor(candidate.uri, candidate.headers)
+  if (typeof candidate.uri === 'string') return fromUri(candidate.uri, candidate.headers)
   if ('uri' in candidate) return undefined
   return source as ImageLoader
 }
@@ -63,7 +77,10 @@ export function Image(props: ImageProps) {
   )
 }
 
-Image.resolveAssetSource = (source: unknown) => ({ uri: typeof source === 'string' ? source : '', width: 0, height: 0, scale: 1 })
+Image.resolveAssetSource = (source: unknown) => {
+  const uri = typeof source === 'number' ? `${ASSET_SCHEME}${source}` : typeof source === 'string' ? source : ''
+  return { uri: uri, width: 0, height: 0, scale: 1 }
+}
 Image.prefetch = async (uri: string) => {
   await loaderFor(uri).loadImage()
   return true

@@ -20,6 +20,8 @@
  *  - `require('./photo.png')` and `require('./Font.ttf')` give the NitroUI asset,
  *    the way Metro gives React Native's.
  *  - `virtual:app-routes` is the route table Expo Router would build from `app/`.
+ *  - `virtual:dev-sink` is the address of the development log sink (`rn/debug.ts`):
+ *    the dev server's port plus ten, so two dev servers keep separate sinks.
  *  - A web data loader (`loader.ts`, `*.loader.ts`) is replaced by functions that
  *    return nothing: it runs on the server only, as in the Expo app's native bundle.
  */
@@ -103,9 +105,11 @@ const PATCHES: { file: string; find: string; replace: string }[] = [
 ]
 
 const ROUTES_ID = 'virtual:app-routes'
+const SINK_ID = 'virtual:dev-sink'
 /** Folders of this app whose files opt out of the React Compiler. */
 const UNCOMPILED = ['rn', 'shims', 'overlay']
 const ASSET_REQUIRE = /\brequire\(\s*(["'])([^"']+\.(?:png|jpe?g|webp|svg|ttf|otf))\1\s*\)/g
+const FONT_FILE = /\.(ttf|otf)$/
 const ROUTE_FILE = /\.(tsx|ts|jsx|js)$/
 const PLATFORM_SUFFIX = /\.(ios|android|native|web)$/
 
@@ -247,6 +251,7 @@ const template: BundlerPluginFactory = ({ root, platform, mode }) => {
     resolveId(source, importer) {
       if (source.startsWith('\0')) return null
       if (source === ROUTES_ID) return `\0${ROUTES_ID}`
+      if (source === SINK_ID) return `\0${SINK_ID}`
 
       if (source.startsWith('original:')) {
         const base = join(repo, source.slice('original:'.length))
@@ -318,6 +323,10 @@ const template: BundlerPluginFactory = ({ root, platform, mode }) => {
         const lines = names.map(name => `  { name: ${JSON.stringify(name)}, load: () => import(${JSON.stringify(`@/app/${name}`)}) },`)
         return { code: `export default [\n${lines.join('\n')}\n]\n`, moduleType: 'js' }
       }
+      if (id === `\0${SINK_ID}`) {
+        const port = Number(new URL(process.env.NITRO_DEV_SERVER_URL ?? 'http://localhost:8081').port) + 10
+        return { code: `export default ${JSON.stringify(`http://localhost:${port}`)}\n`, moduleType: 'js' }
+      }
       const path = id.split('?')[0] as string
       // These packages publish JSX in `.js` and `.mjs` files.
       if (path.includes('/node_modules/@rn-primitives/') && /\.m?js$/.test(path)) {
@@ -352,15 +361,20 @@ const template: BundlerPluginFactory = ({ root, platform, mode }) => {
             const value = publicEnv[key]
             return value === undefined ? 'undefined' : JSON.stringify(value)
           })
-        // Metro's `require` of an asset returns the asset; an ES import does the same here.
+        // Metro's `require` of an asset returns the asset: an ES import does the same here. An
+        // image becomes the number React Native code expects (`rn/assets.ts`); a font stays NitroUI's.
         const assets: string[] = []
+        let images = false
         replaced = replaced.replace(ASSET_REQUIRE, (_match, _quote: string, path: string) => {
           let index = assets.indexOf(path)
           if (index === -1) index = assets.push(path) - 1
-          return `__asset${index}`
+          if (FONT_FILE.test(path)) return `__asset${index}`
+          images = true
+          return `__assetId(__asset${index})`
         })
         if (assets.length > 0) {
           const imports = assets.map((path, index) => `import __asset${index} from ${JSON.stringify(path)};`)
+          if (images) imports.push(`import { registerAsset as __assetId } from '~/rn/assets';`)
           replaced = `${imports.join('')}${replaced}`
         }
         // The compatibility layer reads animated values, refs and native frames while it renders,

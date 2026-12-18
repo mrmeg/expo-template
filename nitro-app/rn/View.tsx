@@ -2,6 +2,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type ReactNode, 
 import { GestureRecognizerState, PanGestureRecognizer, View as HostView } from 'nitro-ui-renderer'
 import type { View as NativeView } from 'nitro-ui-renderer/hybrids'
 import { makeHandle, type NativeHandle } from './handle'
+import { placeAboutOrigin } from './host'
 import { checkLayout, trackLayout, type LayoutChangeEvent } from './layoutEvents'
 import { hostStyle, type BorderEdges } from './style'
 import { noteUnsupported } from './unsupported'
@@ -33,6 +34,15 @@ export function useOnLayout(view: RefObject<NativeView | null>, onLayout: ((even
   useLayoutEffect(() => {
     if (listening && view.current !== null) checkLayout(view.current)
   })
+}
+
+/** Keeps a `transformOrigin` transform in place as the view's size changes (`host.ts`). */
+export function useTransformOrigin(view: RefObject<NativeView | null>, active: boolean): void {
+  useLayoutEffect(() => {
+    const native = view.current
+    if (!active || native === null) return undefined
+    return trackLayout(native, () => placeAboutOrigin(native))
+  }, [active, view])
 }
 
 /** Per-side borders, drawn as strips over the edges the layout engine reserved for them. */
@@ -122,6 +132,7 @@ export function View(props: ViewProps) {
   const native = useRef<NativeView | null>(null)
   useImperativeHandle(props.ref, () => makeHandle(() => native.current), [])
   useOnLayout(native, props.onLayout)
+  useTransformOrigin(native, host.extras?.origin !== undefined)
   const pan = usePanResponder(props.__panResponder)
   const interactive = interactionFor(props.pointerEvents ?? host.pointerEvents)
   return (
