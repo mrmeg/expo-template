@@ -1,13 +1,16 @@
-import { useImperativeHandle, useRef, type ReactElement, type ReactNode, type Ref } from 'react'
-import { ScrollView as HostScrollView, ScrollViewContent, type ScrollEvent } from 'nitro-ui-renderer'
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type ReactElement, type ReactNode, type Ref } from 'react'
+import { configureScroll, scrollTo, setScrollEdgeEffectsHidden, type ScrollOptions } from 'app-host'
+import { Keyboard as HostKeyboard, ScrollView as HostScrollView, ScrollViewContent, type ScrollEvent } from 'nitro-ui-renderer'
 import type { ScrollView as NativeScrollView } from 'nitro-ui-renderer/hybrids'
 import { makeHandle, type NativeHandle } from './handle'
 import type { LayoutChangeEvent } from './layoutEvents'
-import { releasePresses } from './press'
+import { accessibilityOf, useAccessibility } from './native'
+import { releasePresses, tapRecognizer } from './press'
 import { SnapScrollView, snaps } from './SnapScrollView'
 import { hostStyle } from './style'
 import { noteUnsupported } from './unsupported'
 import { borderStrips, useOnLayout } from './View'
+import { getKeyboardInset } from './window'
 
 export interface NativeScrollEvent {
   nativeEvent: {
@@ -19,7 +22,7 @@ export interface NativeScrollEvent {
 }
 
 export interface ScrollViewHandle extends NativeHandle {
-  scrollTo(target?: { x?: number; y?: number; animated?: boolean } | number): void
+  scrollTo(target?: { x?: number; y?: number; animated?: boolean } | number, x?: number, animated?: boolean): void
   scrollToEnd(options?: { animated?: boolean }): void
   flashScrollIndicators(): void
   getScrollableNode(): unknown
@@ -39,6 +42,18 @@ export interface ScrollViewProps {
   showsVerticalScrollIndicator?: boolean
   showsHorizontalScrollIndicator?: boolean
   scrollEnabled?: boolean
+  bounces?: boolean
+  alwaysBounceVertical?: boolean
+  alwaysBounceHorizontal?: boolean
+  keyboardDismissMode?: 'none' | 'on-drag' | 'interactive'
+  /**
+   * Whether a tap in the scroll view leaves the keyboard up. Unless it is `always`, a tap that no
+   * view inside took puts the keyboard away. (React Native's default, `never`, also keeps that tap
+   * from a button it lands on; here the button is pressed and the keyboard stays, as with `handled`.)
+   */
+  keyboardShouldPersistTaps?: 'always' | 'never' | 'handled' | boolean
+  /** Set by an inverted list, which is drawn mirrored: UIKit's edge effect would blur the whole of it. */
+  __noEdgeEffects?: boolean
   contentInsetAdjustmentBehavior?: 'automatic' | 'scrollableAxes' | 'never' | 'always'
   refreshControl?: ReactElement | null
   stickyHeaderIndices?: number[]
@@ -61,20 +76,77 @@ function NativeScroll(props: ScrollViewProps) {
   const contentView = useRef<{ getFrame(): { width: number; height: number } } | null>(null)
   const offset = useRef({ x: 0, y: 0 })
 
+  // NitroUI 0.6.1 has no way to scroll from code; the app's native module moves the native scroll view.
   useImperativeHandle(props.ref, () => ({
     ...makeHandle(() => native.current),
-    scrollTo() {
-      noteUnsupported('ScrollView.scrollTo', 'NitroUI has no way to scroll from code')
+    scrollTo(target, y, animated) {
+      const view = native.current
+      if (view === null) return
+      // The older call shape is `scrollTo(y, x, animated)`.
+      const to = typeof target === 'number' ? { y: target, x: typeof y === 'number' ? y : 0, animated: animated } : (target ?? {})
+      scrollTo(view, to.x ?? 0, to.y ?? 0, to.animated !== false)
     },
-    scrollToEnd() {
-      noteUnsupported('ScrollView.scrollToEnd', 'NitroUI has no way to scroll from code')
+    scrollToEnd(options) {
+      const view = native.current
+      const inner = contentView.current
+      if (view === null || inner === null) return
+      const frame = view.getFrame()
+      const size = inner.getFrame()
+      const x = horizontal ? Math.max(0, size.width - frame.width) : 0
+      const y = horizontal ? 0 : Math.max(0, size.height - frame.height)
+      scrollTo(view, x, y, options?.animated !== false)
     },
     flashScrollIndicators() {},
     getScrollableNode: () => native.current,
     getInnerViewNode: () => contentView.current,
     getScrollResponder: () => native.current,
-  }), [])
+  }), [horizontal])
   useOnLayout(native, props.onLayout)
+  useAccessibility(native as never, accessibilityOf(props))
+
+  // What the native scroll view is told beyond NitroUI's props, sent when any of it changes.
+  const scrolling: ScrollOptions = {
+    scrollEnabled: props.scrollEnabled !== false,
+    ...(props.bounces === undefined ? null : { bounces: props.bounces }),
+    ...(props.alwaysBounceVertical === undefined ? null : { alwaysBounceVertical: props.alwaysBounceVertical }),
+    ...(props.alwaysBounceHorizontal === undefined ? null : { alwaysBounceHorizontal: props.alwaysBounceHorizontal }),
+    keyboardDismissMode: props.keyboardDismissMode ?? 'none',
+  }
+  const scrollingKey = JSON.stringify(scrolling)
+  const plain = scrollingKey === '{"scrollEnabled":true,"keyboardDismissMode":"none"}'
+  const configured = useRef<{ view: NativeScrollView | null; key: string }>({ view: null, key: '' })
+  useLayoutEffect(() => {
+    const view = native.current
+    if (view === null) return
+    const last = configured.current
+    if (last.view === view && last.key === scrollingKey) return
+    // A scroll view that asks for nothing is left as NitroUI made it.
+    const untouched = last.view !== view
+    configured.current = { view: view, key: scrollingKey }
+    if (untouched && plain) return
+    configureScroll(view, scrolling)
+  })
+
+  const noEdgeEffects = props.__noEdgeEffects === true
+  useLayoutEffect(() => {
+    const view = native.current
+    if (view === null || !noEdgeEffects) return undefined
+    setScrollEdgeEffectsHidden(view, { top: true, bottom: true })
+    return () => setScrollEdgeEffectsHidden(view, { top: false, bottom: false })
+  }, [noEdgeEffects])
+
+  const persists = props.keyboardShouldPersistTaps === 'always' || props.keyboardShouldPersistTaps === true
+  const dismissing = useMemo(() => {
+    if (persists) return undefined
+    const tap = tapRecognizer({
+      claims() {
+        if (getKeyboardInset() > 0) void HostKeyboard.dismiss()
+        return false
+      },
+      fire() {},
+    }, false)
+    return [tap]
+  }, [persists])
 
   const onContentSizeChange = props.onContentSizeChange
   useOnLayout(contentView as never, onContentSizeChange === undefined ? undefined : event => {
@@ -83,7 +155,6 @@ function NativeScroll(props: ScrollViewProps) {
 
   if (props.refreshControl != null) noteUnsupported('ScrollView refreshControl', 'pull to refresh exists on List only')
   if (props.stickyHeaderIndices !== undefined && props.stickyHeaderIndices.length > 0) noteUnsupported('ScrollView stickyHeaderIndices')
-  if (props.scrollEnabled === false) noteUnsupported('ScrollView scrollEnabled false', 'NitroUI 0.6.1 cannot stop a scroll view from scrolling')
 
   const onScroll = props.onScroll
   const handleScroll = (event: ScrollEvent) => {
@@ -131,6 +202,7 @@ function NativeScroll(props: ScrollViewProps) {
       showsVerticalScrollIndicator={props.showsVerticalScrollIndicator}
       showsHorizontalScrollIndicator={props.showsHorizontalScrollIndicator}
       contentInsetAdjustmentBehavior={insetAdjustment}
+      gestureRecognizers={dismissing}
     >
       <ScrollViewContent ref={contentView as Ref<never>} layout={contentLayout} style={content.style as never} rn={content.extras}>
         {props.children}

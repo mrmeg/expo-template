@@ -7,6 +7,7 @@
  * listens its frame is read once per display frame.
  */
 import type { View as NativeView } from 'nitro-ui-renderer/hybrids'
+import { getWindowMetrics } from './window'
 
 export interface LayoutRectangle {
   x: number
@@ -30,6 +31,19 @@ interface Tracked {
 const tracked = new Map<NativeView, Tracked[]>()
 let frameRequest: number | undefined
 
+/**
+ * Whether a measure is within a device pixel of the one last reported.
+ *
+ * Frames are rounded to the pixel grid edge by edge, so on a fractional density
+ * (2.625 on a Pixel 6a) a view's width changes by a pixel with where it sits. A
+ * listener that positions the view from its size, as a popover centred on its
+ * trigger does, then never settles: each report moves it and each move resizes
+ * it. A change that small is not reported; a drift is, once it passes a pixel.
+ */
+function settled(now: number, reported: number): boolean {
+  return Math.abs(now - reported) <= 1 / getWindowMetrics().scale + 0.001
+}
+
 function report(view: NativeView, entry: Tracked): void {
   let frame: LayoutRectangle
   try {
@@ -37,7 +51,7 @@ function report(view: NativeView, entry: Tracked): void {
   } catch {
     return
   }
-  if (frame.x === entry.x && frame.y === entry.y && frame.width === entry.width && frame.height === entry.height) return
+  if (settled(frame.x, entry.x) && settled(frame.y, entry.y) && settled(frame.width, entry.width) && settled(frame.height, entry.height)) return
   entry.x = frame.x
   entry.y = frame.y
   entry.width = frame.width

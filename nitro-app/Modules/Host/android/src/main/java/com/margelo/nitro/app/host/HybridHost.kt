@@ -1,0 +1,113 @@
+package com.margelo.nitro.app.host
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.TextView
+import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.Promise
+import com.margelo.nitro.renderer.AndroidHost
+import com.margelo.nitro.renderer.HybridLabelSpec
+import com.margelo.nitro.renderer.HybridScrollViewSpec
+import com.margelo.nitro.renderer.HybridTextInputSpec
+import com.margelo.nitro.renderer.HybridViewSpec
+import com.margelo.nitro.renderer.NativeView
+import java.util.concurrent.Executors
+
+/** Native features NitroUI 0.6.1 leaves out. NitroUI calls hybrid objects on the main Looper. */
+class HybridHost : HybridHostSpec() {
+  override fun setAccessibility(view: HybridViewSpec, options: AccessibilityOptions) {
+    AccessibilityConfigurator.apply(options, NativeViews.of(view))
+  }
+
+  override fun configureTextInput(input: HybridTextInputSpec, options: TextInputOptions) {
+    TextInputConfigurator.apply(options, NativeViews.editText(input))
+    (input as? NativeView)?.nativeState?.invalidateLayout()
+  }
+
+  override fun setTextInputFont(input: HybridTextInputSpec, font: HybridLabelSpec) {
+    val label = NativeViews.of(font) as? TextView
+      ?: throw IllegalStateException("The font label has no TextView.")
+    TextInputConfigurator.setFont(NativeViews.editText(input), label.typeface, label.textSize)
+    (input as? NativeView)?.nativeState?.invalidateLayout()
+  }
+
+  override fun setOnSubmitEditing(input: HybridTextInputSpec, callback: Callback<(text: String) -> Unit>?) {
+    TextInputConfigurator.setOnSubmitEditing(NativeViews.editText(input), callback)
+  }
+
+  override fun scrollTo(scroll: HybridScrollViewSpec, x: Double, y: Double, animated: Boolean) {
+    ScrollConfigurator.scrollTo(NativeViews.scrollView(scroll), x, y, animated)
+  }
+
+  override fun getContentOffset(scroll: HybridScrollViewSpec): ContentOffset =
+    ScrollConfigurator.contentOffset(NativeViews.scrollView(scroll))
+
+  override fun configureScroll(
+    scroll: HybridScrollViewSpec,
+    scrollEnabled: Boolean?,
+    bounces: Boolean?,
+    alwaysBounceVertical: Boolean?,
+    alwaysBounceHorizontal: Boolean?,
+    keyboardDismissMode: KeyboardDismissMode?,
+    pagingEnabled: Boolean?,
+  ) {
+    val options = ScrollSettings(scrollEnabled, bounces, alwaysBounceVertical, alwaysBounceHorizontal, keyboardDismissMode, pagingEnabled)
+    ScrollConfigurator.apply(options, NativeViews.scrollView(scroll))
+  }
+
+  // UIKit's scroll-edge effect has no Android counterpart.
+  override fun setScrollEdgeEffectsHidden(scroll: HybridScrollViewSpec, top: Boolean, bottom: Boolean) {
+    NativeViews.scrollView(scroll)
+  }
+
+  override fun impact(style: HapticImpactStyle) = Haptics.impact(style)
+
+  override fun notification(type: HapticNotificationType) = Haptics.notification(type)
+
+  override fun selection() = Haptics.selection()
+
+  override fun getClipboardString(): Promise<String> {
+    val clipboard = AndroidHost.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = clipboard.primaryClip
+    val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(AndroidHost.context).toString() else ""
+    return Promise.resolved(text)
+  }
+
+  override fun setClipboardString(text: String) {
+    val clipboard = AndroidHost.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("text", text))
+  }
+
+  override fun getSecureItem(key: String): Promise<String?> =
+    Promise.parallel(secureStoreExecutor) { SecureStore.get(AndroidHost.context, key) }
+
+  override fun setSecureItem(key: String, value: String): Promise<Unit> =
+    Promise.parallel(secureStoreExecutor) { SecureStore.set(AndroidHost.context, key, value) }
+
+  override fun removeSecureItem(key: String): Promise<Unit> =
+    Promise.parallel(secureStoreExecutor) { SecureStore.remove(AndroidHost.context, key) }
+
+  override fun setTintColor(color: Double?) {
+    ChromeTint.set(color?.let(HostColor::argb))
+  }
+
+  override fun setTabBarColors(background: Double?, indicator: Double?, unselected: Double?) {
+    ChromeTint.setBarColors(background?.let(HostColor::argb), indicator?.let(HostColor::argb), unselected?.let(HostColor::argb))
+  }
+
+  override fun showAlert(options: AlertOptions): Promise<Double> {
+    val promise = Promise<Double>()
+    AlertPresenter.present(options) { index -> promise.resolve(index.toDouble()) }
+    return promise
+  }
+
+  override fun describeView(view: HybridViewSpec): String = ViewDescription.json(NativeViews.of(view))
+
+  companion object : HybridHostSpec.Companion {
+    // One thread keeps Keystore and SharedPreferences access in order.
+    private val secureStoreExecutor = Executors.newSingleThreadExecutor()
+
+    override fun constructor() = HybridHost()
+  }
+}

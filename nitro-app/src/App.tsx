@@ -7,8 +7,9 @@
  * first screen holds the native tab bar, with the same screen names as the
  * Expo app, so `router.push('/components/button')` lands on the same screen.
  */
-import { Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react'
 import { View } from 'react-native'
+import { setTabBarColors, setTintColor } from 'app-host'
 import { createBottomTabNavigator, createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { useSafeAreaInsets } from 'nitro-ui-renderer'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -26,6 +27,7 @@ import { ErrorScreen } from '@/client/components/ErrorScreen'
 import { ScreenGlow } from '@/client/components/ScreenGlow'
 import { hasBackHandlers, runBackHandlers, subscribeBackHandlers } from '~/rn/apis'
 import { resolveSource } from '~/rn/Image'
+import { rgba } from '~/rn/native'
 import { OnboardingGate, useAppStartup } from '@/client/features/app'
 import { useAppStyle } from '@/client/features/app/appStyleStore'
 import { StartupGate } from '@/client/features/app/StartupGate'
@@ -38,7 +40,6 @@ import { newsreaderFontMap } from '@/client/lib/fonts/newsreaderFonts'
 import { createQueryClient } from '@/client/lib/queryClient'
 import { captureException, setupSentry } from '@/client/lib/sentry'
 import { validateClientEnv } from '@/client/lib/validateEnv'
-import { AlertHost } from './AlertHost'
 import { NOT_FOUND_SCREEN, stackRoutes, tabRoutes, tabsOptions, TABS_SCREEN } from './routes'
 
 validateClientEnv()
@@ -119,6 +120,14 @@ function handleAndroidBack(): void {
 
 function Navigation() {
   const { theme } = useTheme()
+  // The bars are native. NitroUI 0.6.1 has no option for the tab bar's colours, and on Android builds
+  // it with the stock Material theme whatever the app's says, so the app's native module colours it:
+  // the selected tab in the foreground colour on both platforms, and on Android the bar itself.
+  const { foreground, background, muted, mutedForeground } = theme.colors
+  useLayoutEffect(() => {
+    setTintColor(rgba(foreground))
+    setTabBarColors({ background: rgba(background), indicator: rgba(muted), unselected: rgba(mutedForeground) })
+  }, [foreground, background, muted, mutedForeground])
   // NitroUI hands Android Back to the focused screen's `onAndroidBackPress` in place of popping it.
   const listening = useSyncExternalStore(subscribeBackHandlers, hasBackHandlers)
   const chrome: Chrome = { tint: theme.colors.foreground, onAndroidBackPress: listening ? handleAndroidBack : undefined }
@@ -174,7 +183,6 @@ function AppContent() {
                 {hasSeenOnboarding ? <Navigation /> : <OnboardingGate />}
               </ErrorBoundary>
               <UpdateRequiredGate />
-              <AlertHost />
             </KeyboardDismissBoundary>
           </UIProvider>
         </KeyboardProvider>

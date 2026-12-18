@@ -3,6 +3,8 @@ import { Application, renderRoot, ViewController, Window } from 'nitro-ui-render
 import { router } from 'expo-router'
 import { useThemeStore } from '@mrmeg/expo-ui/state'
 import { guardConsole, listenForDevCommands, onDevCommand } from '~/rn/debug'
+import { RobotoMono_400Regular } from '@expo-google-fonts/roboto-mono/400Regular'
+import { registerFonts } from '~/rn/fonts'
 import { installHostExtras } from '~/rn/host'
 import { attachWindow } from '~/rn/window'
 import { Alert } from '~/rn/Alert'
@@ -11,6 +13,10 @@ import { App } from './App'
 
 installHostExtras()
 guardConsole()
+
+// The kit's code font is each platform's own monospace, by name. NitroUI draws fonts only from
+// files, so those names get a bundled one (one weight: a family here is one file).
+registerFonts({ Menlo: RobotoMono_400Regular, monospace: RobotoMono_400Regular })
 
 // Android: the kit keeps a Light or Dark choice to itself there, because in the Expo app React
 // Navigation colours the bars from JavaScript. NitroUI's navigation bar and tab bar take their
@@ -29,8 +35,8 @@ if (Platform.OS === 'android') {
 // Development only: open a screen or switch the theme from the build machine.
 onDevCommand('push', href => router.push(href))
 onDevCommand('replace', href => router.replace(href))
-onDevCommand('back', () => router.back())
-onDevCommand('top', () => router.dismissAll())
+onDevCommand('back', () => { if (router.canGoBack()) router.back() })
+onDevCommand('top', () => { if (router.canGoBack()) router.dismissAll() })
 onDevCommand('theme', theme => useThemeStore.getState().setTheme(theme as 'light' | 'dark' | 'system'))
 onDevCommand('alert', text => Alert.alert('Sample alert', text, [{ text: 'Cancel', style: 'cancel' }, { text: 'OK' }]))
 listenForDevCommands()

@@ -1,26 +1,19 @@
-/**
- * `expo-clipboard`. NitroUI 0.6.1 has no pasteboard API, so a copy stays inside
- * the app: `getStringAsync` returns what this app last copied, and nothing
- * reaches other apps. `setStringAsync` says so by resolving to false.
- */
-import { noteUnsupported } from '~/rn/unsupported'
-
-let held = ''
+/** `expo-clipboard` on the app's native module (`Modules/Host`): the system pasteboard. Text only. */
+import { Clipboard } from 'app-host'
 
 export function setStringAsync(text: string): Promise<boolean> {
-  held = text
-  noteUnsupported('Clipboard', 'copied text stays inside the app')
-  return Promise.resolve(false)
+  Clipboard.setString(text)
+  return Promise.resolve(true)
 }
 
 export function getStringAsync(): Promise<string> {
-  return Promise.resolve(held)
+  return Clipboard.getString()
 }
 
 export function hasStringAsync(): Promise<boolean> {
-  return Promise.resolve(held !== '')
+  return Clipboard.getString().then(text => text !== '')
 }
 
 export const setString = (text: string): void => {
-  void setStringAsync(text)
+  Clipboard.setString(text)
 }

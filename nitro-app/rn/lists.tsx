@@ -5,7 +5,9 @@
  * it takes a data source and typed renderers instead of `renderItem`, and its
  * rows must report an estimated size; a long list should use it directly.
  */
-import { Fragment, isValidElement, useImperativeHandle, useLayoutEffect, useRef, type ComponentType, type ReactElement, type ReactNode, type Ref } from 'react'
+import { Fragment, isValidElement, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement, type ReactNode, type Ref } from 'react'
+import { useSafeAreaInsets as useScreenInsets } from 'nitro-ui-renderer'
+import type { NativeHandle } from './handle'
 import type { LayoutChangeEvent } from './layoutEvents'
 import { ScrollView, type NativeScrollEvent, type ScrollViewHandle, type ScrollViewProps } from './ScrollView'
 import { noteUnsupported } from './unsupported'
@@ -79,6 +81,37 @@ function keyOf<Item>(item: Item, index: number, keyExtractor: ((item: Item, inde
     if (keyed.id !== undefined) return String(keyed.id)
   }
   return String(index)
+}
+
+const FILLS = { flex: 1 }
+const LIST_FRAME = { flexGrow: 1, flexShrink: 1, overflow: 'hidden' as const }
+
+/**
+ * Keeps an inverted list out from under the bars at the top of its screen.
+ *
+ * On iOS a screen's content runs under the navigation bar, and UIKit blurs what scrolls there. It
+ * finds that edge in the scroll view's own coordinates, which a mirrored scroll view has upside
+ * down, so the blur is switched off for an inverted list (`__noEdgeEffects`) and rows would pass
+ * through the title in the clear. This frame takes the list's place in the layout, clips it, and
+ * starts it below the bars. Where the list is already clear of them, as on Android, it adds nothing.
+ */
+function BelowBars({ style, children }: { style: unknown; children: ReactNode }) {
+  const top = useScreenInsets().top
+  const frame = useRef<NativeHandle | null>(null)
+  const [under, setUnder] = useState(0)
+  const measure = () => {
+    frame.current?.measureInWindow((_x, y) => {
+      const next = Math.max(0, Math.round(top - y))
+      setUnder(now => (now === next ? now : next))
+    })
+  }
+  useLayoutEffect(measure, [top])
+  return (
+    <View ref={frame} style={[LIST_FRAME, style]} onLayout={measure}>
+      {under === 0 ? null : <View style={{ height: under }} />}
+      {children}
+    </View>
+  )
 }
 
 export function FlatList<Item>(props: FlatListProps<Item>) {
@@ -241,13 +274,14 @@ export function FlatList<Item>(props: FlatListProps<Item>) {
 
   const header = renderSlot(ListHeaderComponent)
   const footer = renderSlot(ListFooterComponent)
-  return (
-    <ScrollView {...scroll} {...tracked} style={mirror === undefined ? scroll.style : [scroll.style, mirror]} ref={scroller}>
+  const list = (
+    <ScrollView {...scroll} {...tracked} style={mirror === undefined ? scroll.style : [FILLS, mirror]} __noEdgeEffects={mirror !== undefined} ref={scroller}>
       {header === null ? null : ListHeaderComponentStyle === undefined && mirror === undefined ? header : <View style={[ListHeaderComponentStyle, mirror]}>{header}</View>}
       {items.length === 0 ? (mirror === undefined ? renderSlot(ListEmptyComponent) : <View style={mirror}>{renderSlot(ListEmptyComponent)}</View>) : rows}
       {footer === null ? null : ListFooterComponentStyle === undefined && mirror === undefined ? footer : <View style={[ListFooterComponentStyle, mirror]}>{footer}</View>}
     </ScrollView>
   )
+  return mirror === undefined ? list : <BelowBars style={scroll.style}>{list}</BelowBars>
 }
 
 export interface SectionBase<Item> {

@@ -1,8 +1,13 @@
 /**
- * `Alert.alert`. NitroUI has no system alert, so the app draws one: it
- * registers a presenter (`src/AlertHost.tsx`) that shows the request in the
- * kit's dialog style.
+ * `Alert.alert` as the system alert. NitroUI 0.6.1 has none, so the app's
+ * native module presents it (`UIAlertController`, Android's `AlertDialog`) and
+ * answers with the button that was pressed.
+ *
+ * Android has three button slots and shows more than three as a list; Back or
+ * a tap outside picks the cancel button when the alert has one.
  */
+import { showAlert } from 'app-host'
+
 export interface AlertButton {
   text?: string
   onPress?: (value?: string) => void
@@ -10,39 +15,24 @@ export interface AlertButton {
   isPreferred?: boolean
 }
 
-export interface AlertRequest {
-  title: string
-  message?: string
-  buttons: AlertButton[]
-  cancelable: boolean
-  onDismiss?: () => void
-}
-
-type Presenter = (request: AlertRequest) => void
-
-let presenter: Presenter | undefined
-const waiting: AlertRequest[] = []
-
-/** Registers the function that shows alerts, and shows any that arrived before it. */
-export function setAlertPresenter(next: Presenter | undefined): void {
-  presenter = next
-  if (next === undefined) return
-  for (const request of waiting.splice(0)) next(request)
-}
-
 export const Alert = {
   alert(title: string, message?: string, buttons?: AlertButton[], options?: { cancelable?: boolean; onDismiss?: () => void }): void {
-    const request: AlertRequest = {
+    const shown = buttons === undefined || buttons.length === 0 ? [{ text: 'OK' } satisfies AlertButton] : buttons
+    showAlert({
       title: title,
       message: message,
-      buttons: buttons === undefined || buttons.length === 0 ? [{ text: 'OK' }] : buttons,
-      cancelable: options?.cancelable === true,
-      onDismiss: options?.onDismiss,
-    }
-    if (presenter === undefined) waiting.push(request)
-    else presenter(request)
+      buttons: shown.map(button => ({ text: button.text ?? 'OK', style: button.style })),
+    }).then(
+      index => {
+        const pressed = shown[index]
+        if (pressed === undefined) options?.onDismiss?.()
+        else pressed.onPress?.()
+      },
+      error => console.warn('[rn] Alert.alert could not be shown:', error),
+    )
   },
-  prompt(title: string, message?: string): void {
-    Alert.alert(title, message)
+  /** The system prompt with a text field is not in the module; this shows the question without one. */
+  prompt(title: string, message?: string, buttons?: AlertButton[]): void {
+    Alert.alert(title, message, buttons)
   },
 }

@@ -102,6 +102,14 @@ const PATCHES: { file: string; find: string; replace: string }[] = [
     find: 'if (Platform.OS === "web" || size === "lg") {',
     replace: 'if (true) {',
   },
+  // What these draw covers the window, while the hook runs in the screen that opened them. The kit's
+  // `useWindowInsets` answers for the closest view controller here (the screen, under its bars), so
+  // they read the window's insets from the safe-area shim instead.
+  ...['Dialog', 'MediaViewer', 'BottomSheet', 'Notification'].map(name => ({
+    file: `packages/ui/src/components/${name}.tsx`,
+    find: 'import { useWindowInsets } from "../hooks/useWindowInsets";',
+    replace: 'import { useSafeAreaInsets as useWindowInsets } from "react-native-safe-area-context";',
+  })),
 ]
 
 const ROUTES_ID = 'virtual:app-routes'

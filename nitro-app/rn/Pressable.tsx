@@ -1,11 +1,11 @@
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
-import { View as HostView } from 'nitro-ui-renderer'
 import type { View as NativeView } from 'nitro-ui-renderer/hybrids'
 import { makeHandle, type NativeHandle } from './handle'
 import type { LayoutChangeEvent } from './layoutEvents'
 import { usePress, type PressEvent } from './press'
 import { hostStyle } from './style'
-import { borderStrips, interactionFor, useOnLayout } from './View'
+import { accessibilityOf, useAccessibility } from './native'
+import { borderStrips, hostFor, interactionFor, touchBlocker, useOnLayout } from './View'
 
 export interface PressableState {
   pressed: boolean
@@ -43,26 +43,31 @@ export function Pressable(props: PressableProps) {
     onPressOut: props.onPressOut,
     delayLongPress: props.delayLongPress,
     onPressedChange: styleDependsOnPress ? setPressed : undefined,
+    takesTaps: true,
   })
 
   const state: PressableState = { pressed: pressed && props.disabled !== true, hovered: false, focused: false }
   const style = typeof props.style === 'function' ? (props.style as (state: PressableState) => unknown)(state) : props.style
   const children = typeof props.children === 'function' ? props.children(state) : props.children
   const host = hostStyle(style)
-  const interactive = interactionFor(props.pointerEvents ?? host.pointerEvents)
+  const pointerEvents = props.pointerEvents ?? host.pointerEvents
+  const interactive = interactionFor(pointerEvents)
+  // React Native's Pressable is one accessibility element unless told otherwise.
+  useAccessibility(native, accessibilityOf(props, { accessible: props.accessible !== false, disabled: props.disabled === true, children: children }))
+  const Host = hostFor(pointerEvents, host.style as { background?: unknown; boxShadow?: unknown } | undefined)
 
   return (
-    <HostView
+    <Host
       ref={native as Ref<never>}
       layout={host.layout}
       style={host.style}
       rn={host.extras}
       isUserInteractionEnabled={interactive}
-      gestureRecognizers={recognizers}
+      gestureRecognizers={recognizers ?? (pointerEvents === 'box-none' ? undefined : touchBlocker())}
     >
       {children}
       {host.borders === undefined ? null : borderStrips(host.borders)}
-    </HostView>
+    </Host>
   )
 }
 

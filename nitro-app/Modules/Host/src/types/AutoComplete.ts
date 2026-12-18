@@ -1,0 +1,15 @@
+/** Autofill hint: `textContentType` on iOS, autofill hints on Android. `off` disables autofill. */
+export type AutoComplete =
+  | 'off'
+  | 'email'
+  | 'username'
+  | 'password'
+  | 'new-password'
+  | 'one-time-code'
+  | 'name'
+  | 'given-name'
+  | 'family-name'
+  | 'tel'
+  | 'street-address'
+  | 'postal-code'
+  | 'url'

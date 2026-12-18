@@ -1,0 +1,76 @@
+import { Android, iOS, type HybridObject } from 'nitro-core'
+import type { Label, ScrollView, TextInput, View } from 'nitro-ui-renderer/hybrids'
+import type { AccessibilityOptions } from './types/AccessibilityOptions'
+import type { AlertOptions } from './types/AlertOptions'
+import type { ContentOffset } from './types/ContentOffset'
+import type { HapticImpactStyle } from './types/HapticImpactStyle'
+import type { HapticNotificationType } from './types/HapticNotificationType'
+import type { KeyboardDismissMode } from './types/KeyboardDismissMode'
+import type { TextInputOptions } from './types/TextInputOptions'
+
+export * from '#nitro/Host'
+
+/** Native features NitroUI 0.6.1 leaves out. Calls run on the UI thread. */
+@iOS({ language: 'swift', implementation: { className: 'HybridHost' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHost' } })
+export declare class Host extends HybridObject {
+  public constructor()
+
+  // Accessibility
+  setAccessibility(view: View, options: AccessibilityOptions): void
+
+  // Text input
+  configureTextInput(input: TextInput, options: TextInputOptions): void
+  /** Copies the font and size a configured, updated Label resolved onto the input. */
+  setTextInputFont(input: TextInput, font: Label): void
+  /** Replaces the return-key callback. Undefined removes it. */
+  setOnSubmitEditing(input: TextInput, callback: ((text: string) => void) | undefined): void
+
+  // Scroll view
+  scrollTo(scroll: ScrollView, x: number, y: number, animated: boolean): void
+  getContentOffset(scroll: ScrollView): ContentOffset
+  /**
+   * Only the arguments given change. Separate arguments rather than a ScrollOptions struct: this nitro-core
+   * nightly corrupted the ScrollView argument on iOS when it shared a call with a struct of only Bool and enum
+   * fields.
+   */
+  configureScroll(
+    scroll: ScrollView,
+    scrollEnabled: boolean | undefined,
+    bounces: boolean | undefined,
+    alwaysBounceVertical: boolean | undefined,
+    alwaysBounceHorizontal: boolean | undefined,
+    keyboardDismissMode: KeyboardDismissMode | undefined,
+    pagingEnabled: boolean | undefined,
+  ): void
+  /** iOS 26+: hides UIKit's top and bottom scroll-edge effects. A no-op on Android and older iOS. */
+  setScrollEdgeEffectsHidden(scroll: ScrollView, top: boolean, bottom: boolean): void
+
+  // Haptics
+  impact(style: HapticImpactStyle): void
+  notification(type: HapticNotificationType): void
+  selection(): void
+
+  // Clipboard
+  getClipboardString(): Promise<string>
+  setClipboardString(text: string): void
+
+  // Secure store
+  getSecureItem(key: string): Promise<string | undefined>
+  setSecureItem(key: string, value: string): Promise<void>
+  removeSecureItem(key: string): Promise<void>
+
+  // Chrome
+  setTintColor(color: number | undefined): void
+  /**
+   * Android: the bottom navigation bar's background, the pill behind its selected item and the color of its
+   * unselected items, each as 0xRRGGBBAA. Undefined leaves that one to the bar. A no-op on iOS, whose bar is system glass.
+   */
+  setTabBarColors(background: number | undefined, indicator: number | undefined, unselected: number | undefined): void
+
+  // Alert
+  showAlert(options: AlertOptions): Promise<number>
+
+  /** Testing: a JSON description of the native view's accessibility, text input and scroll settings. */
+  describeView(view: View): string
+}

@@ -7,6 +7,7 @@
       "dependencies": {
         "@expo-google-fonts/inter": "^0.4.3",
         "@expo-google-fonts/newsreader": "0.4.1",
+        "@expo-google-fonts/roboto-mono": "0.4.1",
         "@hookform/resolvers": "^7.0.21",
         "@react-navigation/core": "7.24.0",
         "@rn-primitives/accordion": "~1.5.2",
@@ -28,6 +29,7 @@
         "@rn-primitives/toggle-group": "~1.5.2",
         "@rn-primitives/tooltip": "~1.5.2",
         "@tanstack/react-query": "^5.108.7",
+        "app-host": "workspace:*",
         "i18next": "^27.2.13",
         "intl-pluralrules": "^2.0.1",
         "nitro-links": "0.6.1",
@@ -53,11 +55,22 @@
         "typescript": "7.0.2",
       },
     },
+    "Modules/Host": {
+      "name": "app-host",
+      "version": "0.0.0",
+      "dependencies": {
+        "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+        "nitro-ui-renderer": "0.6.1",
+        "react": "19.3.0",
+      },
+    },
   },
   "packages": {
     "@expo-google-fonts/inter": ["@expo-google-fonts/inter@0.4.3", "", {}, "sha512-wXmsU0xo/mE4B6MblYXLa0QAXbSnkHXqqaX31sXVbI2ZH9A+dMX7zukR+a0UeU3s46GdUt9ehZtsqKsJoDoptw=="],
 
     "@expo-google-fonts/newsreader": ["@expo-google-fonts/newsreader@0.4.1", "", {}, "sha512-j96W112+mj/VYP06DCq00w+twyw42w0MY7eHB/XXioNK80BcG0cIk/zogjOENZSY7qejzIFbHE/PZYqlh/6VKQ=="],
+
+    "@expo-google-fonts/roboto-mono": ["@expo-google-fonts/roboto-mono@0.4.1", "", {}, "sha512-vVTGi93KBS/ypBvZaM6wxhgV2CWOiZjow6X7F6wMBPdtR1WasLELGrtiptgCTPipPkR5o5xpl2+3teTV1ffJGg=="],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.0", "", { "dependencies": { "@floating-ui/utils": "^0.2.12" } }, "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="],
 
@@ -352,6 +365,8 @@
     "ansi-regex": ["ansi-regex@6.6.0", "", {}, "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="],
 
     "ansi-styles": ["ansi-styles@6.2.3", "", {}, "sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg=="],
+
+    "app-host": ["app-host@workspace:Modules/Host"],
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
 

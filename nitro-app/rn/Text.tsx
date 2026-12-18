@@ -1,13 +1,16 @@
 import { Children, createContext, Fragment, isValidElement, useContext, useImperativeHandle, useRef, type ReactElement, type ReactNode, type Ref } from 'react'
+import { Platform } from 'nitro-ui-core'
 import { Text as HostText } from 'nitro-ui-renderer'
 import type { View as NativeView } from 'nitro-ui-renderer/hybrids'
 import { fontFor } from './fonts'
 import { makeHandle, type NativeHandle } from './handle'
 import type { LayoutChangeEvent } from './layoutEvents'
+import { accessibilityOf, useAccessibility } from './native'
 import { usePress, type PressEvent } from './press'
 import { hostStyle, type TextStyleProps } from './style'
 import { noteUnsupported } from './unsupported'
 import { interactionFor, useOnLayout } from './View'
+import { getWindowMetrics } from './window'
 
 export interface TextProps {
   style?: unknown
@@ -114,12 +117,44 @@ export function Text(props: TextProps) {
   return <Label {...own} />
 }
 
+const PADDING = ['padding', 'paddingTop', 'paddingBottom', 'paddingLeft', 'paddingRight', 'paddingHorizontal', 'paddingVertical'] as const
+const wholePixelLayouts = new WeakMap<object, { scale: number; layout: object }>()
+
+/**
+ * A text's layout with its padding in whole device pixels, on Android.
+ *
+ * NitroUI 0.6.1 hands a text's padding to the Android `TextView` rounded per side, while the layout
+ * reserved the unrounded sum. At a density of 2.625, 4 pt a side is 10.5 px: the layout keeps 21 px,
+ * the view takes 22, and the text is a pixel short of its measured width, so its last word wraps out
+ * of sight ("1 of 3" drew "1 of"). Padding that is whole pixels to begin with rounds to itself.
+ */
+function wholePixelPadding<Layout extends object>(layout: Layout): Layout {
+  if (Platform.OS !== 'android') return layout
+  const scale = getWindowMetrics().scale
+  const known = wholePixelLayouts.get(layout)
+  if (known !== undefined && known.scale === scale) return known.layout as Layout
+  let whole: Record<string, unknown> | undefined
+  for (const key of PADDING) {
+    const value = (layout as Record<string, unknown>)[key]
+    if (typeof value !== 'number') continue
+    const snapped = Math.round(value * scale) / scale
+    if (snapped === value) continue
+    const copy: Record<string, unknown> = whole ?? { ...(layout as Record<string, unknown>) }
+    copy[key] = snapped
+    whole = copy
+  }
+  const result = (whole ?? layout) as Layout
+  wholePixelLayouts.set(layout, { scale: scale, layout: result })
+  return result
+}
+
 function Label(props: TextProps) {
   const host = hostStyle(props.style)
   const text = host.text
   const native = useRef<NativeView | null>(null)
   useImperativeHandle(props.ref, () => makeHandle(() => native.current), [])
   useOnLayout(native, props.onLayout)
+  useAccessibility(native, accessibilityOf(props as Record<string, unknown>))
   const recognizers = usePress({ onPress: props.onPress, onLongPress: props.onLongPress, disabled: props.disabled })
   const font = fontFor(text.fontFamily)
   const lines = props.numberOfLines
@@ -131,7 +166,7 @@ function Label(props: TextProps) {
       // The full renderer for every text: React Native text wraps unless told otherwise, and
       // naming it also turns off NitroUI's per-text development hint about `core-text`.
       iosRenderer="label"
-      layout={host.layout}
+      layout={wholePixelPadding(host.layout)}
       style={host.style as never}
       rn={host.extras}
       color={text.color}
