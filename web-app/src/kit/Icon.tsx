@@ -19,6 +19,9 @@ const GLYPHS = { ...BUILTIN_ICONS, ...appIcons }
 
 export type IconName = keyof typeof GLYPHS
 
+/** Every name the glyph tables hold, in alphabetical order: the kit's builtins and the app's set. */
+export const ICON_NAMES: readonly IconName[] = (Object.keys(GLYPHS) as IconName[]).sort()
+
 /** Whether a runtime value (a registry entry, a server payload) names an icon. */
 export function isIconName(value: unknown): value is IconName {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(GLYPHS, value)

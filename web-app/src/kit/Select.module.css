@@ -1,0 +1,196 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+  border: 1px solid var(--c-input);
+  border-radius: var(--radius-sm);
+  background-color: var(--c-background);
+  color: var(--c-text);
+  text-align: start;
+  line-height: 1.4;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-enter),
+    border-color var(--duration-fast) var(--ease-enter),
+    box-shadow var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+.sm { min-height: 32px; padding-inline: var(--space-sm); font-size: 0.75rem; }
+.md { min-height: 36px; padding-inline: var(--space-input-padding); font-size: 0.875rem; }
+.lg { min-height: 40px; padding-inline: var(--space-md); font-size: 0.875rem; }
+
+/* As `TextInput`: 44px for a finger, and 16px text so iOS Safari does not zoom. */
+@media (pointer: coarse) {
+  .sm,
+  .md,
+  .lg { min-height: 44px; font-size: 1rem; }
+}
+
+.value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trigger[data-placeholder] .value {
+  color: var(--c-muted-foreground);
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--c-muted-foreground);
+}
+
+@media (hover: hover) {
+  .trigger:not(:disabled):hover {
+    background-color: var(--c-muted);
+  }
+}
+
+.trigger:active {
+  transform: scale(var(--pressed-scale));
+}
+
+.trigger:focus-visible,
+.trigger[data-state='open'] {
+  border-color: var(--c-ring);
+  box-shadow: var(--focus-ring);
+}
+
+.invalid,
+.invalid:focus-visible,
+.invalid[data-state='open'] {
+  border-color: var(--c-destructive);
+}
+
+.trigger:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  transform: none;
+}
+
+.helper,
+.error {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.helper { color: var(--c-muted-foreground); }
+.error { color: var(--c-destructive); }
+
+/* The list: a floating surface with one edge, at least as wide as the trigger. */
+.content {
+  position: relative;
+  z-index: 50;
+  min-width: max(128px, var(--radix-select-trigger-width));
+  max-height: var(--radix-select-content-available-height);
+  overflow: hidden;
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--c-popover);
+  color: var(--c-popover-foreground);
+  box-shadow: var(--shadow-soft);
+  transform-origin: var(--radix-select-content-transform-origin);
+  cursor: default;
+  user-select: none;
+}
+
+.content[data-state='open'] {
+  animation: enter var(--duration-normal) var(--ease-enter);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.viewport {
+  padding: var(--space-xs);
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-block: var(--space-xs);
+  padding-inline: var(--space-xl) var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  line-height: 1.43;
+  outline: none;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .item { min-height: 44px; font-size: 1rem; }
+}
+
+/* The highlight is the focus mark in a list: the pointer and the arrow keys move it alike. */
+.item[data-highlighted] {
+  background-color: var(--c-muted);
+}
+
+.item:focus-visible {
+  box-shadow: none;
+}
+
+.item:active {
+  background-color: var(--c-muted);
+}
+
+.item[data-disabled] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.indicator {
+  position: absolute;
+  left: var(--space-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--c-accent);
+  pointer-events: none;
+}
+
+.groupLabel {
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.43;
+  color: var(--c-popover-foreground);
+}
+
+.separator {
+  height: 1px;
+  margin: var(--space-xs) calc(-1 * var(--space-xs));
+  background-color: var(--c-border);
+}
+
+.scrollButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  color: var(--c-muted-foreground);
+  cursor: default;
+}

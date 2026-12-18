@@ -1,0 +1,93 @@
+/*
+ * The backdrop fills the window and centers the card; the card scales from
+ * 0.96 as the backdrop fades. In over `normal` with the enter easing, out over
+ * `fast` with the exit easing: Radix keeps both mounted until the exit ends.
+ */
+.overlay {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-block: max(var(--space-md), env(safe-area-inset-top, 0px)) max(var(--space-md), env(safe-area-inset-bottom, 0px));
+  background-color: var(--c-overlay);
+  overflow-y: auto;
+  animation: fade-in var(--duration-normal) var(--ease-enter);
+}
+
+.overlay[data-state='closed'] {
+  animation: fade-out var(--duration-fast) var(--ease-exit) forwards;
+}
+
+/* One edge: the shadow in light, a hairline in dark (`--overlay-border`). */
+.content {
+  position: relative;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: min(90vw, 450px);
+  max-height: 85dvh;
+  padding: var(--space-dialog-padding);
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--c-popover);
+  color: var(--c-popover-foreground);
+  box-shadow: var(--shadow-soft);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: scale-in var(--duration-normal) var(--ease-enter);
+}
+
+.content[data-state='closed'] {
+  animation: scale-out var(--duration-fast) var(--ease-exit) forwards;
+}
+
+/* Focus lands on the card itself only when it holds nothing focusable: the card needs no ring. */
+.content:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-soft);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.title {
+  font-size: 1.125rem;
+  line-height: 1.3333;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--c-text);
+}
+
+.description {
+  font-size: 0.875rem;
+  line-height: 1.4286;
+  color: var(--c-text-dim);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes scale-in {
+  from { transform: scale(0.96); }
+}
+
+@keyframes scale-out {
+  to { transform: scale(0.96); }
+}

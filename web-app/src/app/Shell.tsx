@@ -15,6 +15,8 @@ import { useTranslation } from 'react-i18next'
 import { navRailCookieString } from '@/shared/ssrNavRail'
 
 import { cx, Icon, IconButton, Notifications } from '~/kit'
+import { AlertHost } from '~/kit/Alert'
+import { TooltipProvider } from '~/kit/Tooltip'
 import { Route as RootRoute } from '~/routes/__root'
 
 import { destinationFor, DESTINATIONS } from './destinations'
@@ -74,7 +76,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </nav>
 
       <main id="content" className={styles.main} tabIndex={-1}>
-        {children}
+        <TooltipProvider>{children}</TooltipProvider>
       </main>
 
       <nav className={styles.tabbar} aria-label={t('web.nav.primary')}>
@@ -92,6 +94,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </nav>
 
       <Notifications dismissLabel={t('web.notification.dismiss')} />
+      <AlertHost />
     </div>
   )
 }

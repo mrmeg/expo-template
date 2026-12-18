@@ -1,0 +1,36 @@
+/* The env names are long unbroken words: they wrap anywhere rather than widen the page. */
+.missing {
+  max-width: 44ch;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-muted-foreground);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * Three rows of placeholders at every column count. `MediaGrid` fits
+ * floor((width + 8) / 168) columns of at least 160px, at least two, at most
+ * five in its 960px column, so the rows break at 496, 664 and 832px.
+ */
+.skeleton {
+  container-type: inline-size;
+  padding-block: var(--space-sm);
+}
+
+.tile {
+  aspect-ratio: 1;
+}
+
+@container (width < 496px) {
+  .skeleton li:nth-child(n + 7) { display: none; }
+}
+
+@container (496px <= width < 664px) {
+  .skeleton li:nth-child(n + 10) { display: none; }
+}
+
+@container (664px <= width < 832px) {
+  .skeleton li:nth-child(n + 13) { display: none; }
+}

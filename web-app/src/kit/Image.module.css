@@ -1,0 +1,71 @@
+.frame {
+  position: relative;
+  overflow: hidden;
+  /* Clips the picture to the radius in Safari, which leaks a transformed child past `overflow: hidden`. */
+  isolation: isolate;
+}
+
+/* The frame's own surface, while loading and in the error state only: a loaded transparent picture shows what is behind it. */
+.surface {
+  background-color: var(--c-muted);
+}
+
+.image,
+.placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.placeholder {
+  /* Under the picture, which covers it as it decodes. */
+  z-index: 0;
+}
+
+.image {
+  z-index: 1;
+}
+
+/* A picture that was still loading when the page became interactive fades in when it lands. One already there never moves. */
+.entering .image {
+  opacity: 0;
+}
+
+.entering .image.loaded {
+  opacity: 1;
+  transition: opacity var(--image-transition, 200ms) var(--ease-enter);
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.errorLayer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* The glyph sizes itself from the frame: 16px under 48px, as the Expo kit's `SMALL_FRAME`. */
+  container-type: size;
+}
+
+.errorIcon {
+  color: var(--c-muted-foreground);
+}
+
+@container (max-width: 47px) {
+  .errorIcon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@container (max-height: 47px) {
+  .errorIcon {
+    width: 16px;
+    height: 16px;
+  }
+}

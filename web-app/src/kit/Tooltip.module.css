@@ -1,0 +1,56 @@
+/*
+ * One edge: the shadow in light, a hairline in dark (`--overlay-border`). It
+ * fades in over `fast` and out over `instant`. Radix's open states are
+ * `delayed-open` and `instant-open`, so the entrance sits on the base rule.
+ *
+ * The variants keep their look in either scheme with `light-dark()`, which
+ * picks by the document's `color-scheme` (set with the tokens), so the markup
+ * never branches on the scheme.
+ */
+.content {
+  z-index: 50;
+  max-width: min(250px, var(--radix-tooltip-content-available-width));
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  user-select: none;
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+  animation: tooltip-in var(--duration-fast) var(--ease-enter);
+}
+
+.content[data-state='closed'] {
+  animation: tooltip-out var(--duration-instant) var(--ease-exit) forwards;
+}
+
+.default {
+  background-color: var(--c-popover);
+  color: var(--c-popover-foreground);
+}
+
+.dark {
+  border-color: light-dark(var(--c-primary), var(--c-border-strong));
+  background-color: light-dark(var(--c-primary), var(--c-muted));
+  color: light-dark(var(--c-primary-foreground), var(--c-text));
+}
+
+.light {
+  border-color: light-dark(var(--overlay-border), var(--c-foreground));
+  background-color: light-dark(var(--c-popover), var(--c-foreground));
+  color: light-dark(var(--c-popover-foreground), var(--c-background));
+}
+
+.body {
+  padding: var(--space-xxs);
+}
+
+@keyframes tooltip-in {
+  from { opacity: 0; }
+}
+
+@keyframes tooltip-out {
+  to { opacity: 0; }
+}

@@ -1,0 +1,133 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+}
+
+.list-underline {
+  border-bottom: 1px solid var(--c-border);
+}
+
+.list-pill {
+  padding: var(--space-xxs);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background-color: var(--c-muted);
+}
+
+/* Each tab takes an equal share of the list and may shrink under its label, which then cuts. */
+.trigger {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  color: var(--c-muted-foreground);
+  line-height: 1.4;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    color var(--duration-normal) var(--ease-enter),
+    background-color var(--duration-normal) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+.sm { min-height: 32px; padding-inline: var(--space-sm); font-size: 0.75rem; }
+.md { min-height: 36px; padding-inline: var(--space-md); font-size: 0.8125rem; }
+
+@media (pointer: coarse) {
+  .trigger { min-height: var(--space-touch-target); }
+}
+
+.trigger[data-state='active'] {
+  color: var(--c-foreground);
+}
+
+@media (hover: hover) {
+  .trigger:hover:not(:disabled):not([data-state='active']) {
+    color: var(--c-text);
+  }
+}
+
+.trigger:active {
+  transform: scale(var(--pressed-scale));
+}
+
+.trigger:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.trigger:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  transform: none;
+}
+
+/* Underline: a 2px bar in the foreground color under the selected tab, fading in. */
+.underline {
+  border-radius: var(--radius-xs);
+}
+
+.underline::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--c-foreground);
+  opacity: 0;
+  transition: opacity var(--duration-normal) var(--ease-enter);
+}
+
+.underline[data-state='active']::after {
+  opacity: 1;
+}
+
+/*
+ * Pill: the selected tab is raised out of the muted track. In light that is
+ * the background with the subtle shadow; in dark the background is darker
+ * than the track and would read as a hole, so it is `borderStrong`.
+ */
+.pill {
+  border-radius: var(--radius-sm);
+}
+
+.pill[data-state='active'] {
+  background-color: light-dark(var(--c-background), var(--c-border-strong));
+  box-shadow: var(--shadow-subtle);
+}
+
+.pill[data-state='active']:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.triggerContent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.triggerText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content {
+  margin-top: var(--space-md);
+  border-radius: var(--radius-sm);
+}
+
+.content:focus-visible {
+  box-shadow: var(--focus-ring);
+}

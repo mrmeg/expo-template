@@ -1,0 +1,80 @@
+.queue {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The header lines up with the rows' text, which carries the row inset. */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-inline: calc(-1 * var(--page-inset, 0px));
+  padding-inline: var(--space-row-padding-x);
+  padding-bottom: var(--space-xs);
+}
+
+.headerTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A 40px tile: the preview, or the kind's glyph on the muted surface. */
+.preview {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background-color: var(--c-muted);
+}
+
+.preview .previewImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.fileName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.failed {
+  color: var(--c-destructive);
+}
+
+.bar {
+  position: relative;
+  overflow: hidden;
+  height: 4px;
+  margin-top: var(--space-xs);
+  border-radius: var(--radius-full);
+  background-color: var(--c-muted);
+  /* Safari clips a rounded overflow only on its own layer. */
+  transform: translateZ(0);
+}
+
+.indicator {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--c-primary);
+  transition: transform var(--duration-normal) var(--ease-move);
+}
+
+/* Unknown progress: a third of the track, travelling. The global reduced-motion rule stills it. */
+.indeterminate {
+  width: 33%;
+  animation: travel 1.4s var(--ease-move) infinite;
+}
+
+@keyframes travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+.actions {
+  gap: var(--space-md);
+}

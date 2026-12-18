@@ -1,0 +1,73 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+  padding-block: var(--space-sm);
+  border-radius: var(--radius-sm);
+  color: var(--c-text);
+  text-align: start;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .trigger:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.trigger:active {
+  transform: scale(var(--pressed-scale));
+}
+
+.trigger:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.trigger:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  transform: none;
+}
+
+@media (pointer: coarse) {
+  .trigger {
+    min-height: var(--space-touch-target);
+  }
+}
+
+/*
+ * The height runs from 0 to Radix's measure of the content and back. Clipped
+ * only while it runs: `overflow` set in the keyframes holds for the animation
+ * alone, so a focused field inside keeps its whole ring once open.
+ */
+.content[data-state='open'] {
+  animation: open var(--duration-normal) var(--ease-enter);
+}
+
+.content[data-state='closed'] {
+  animation: close var(--duration-normal) var(--ease-exit);
+}
+
+@keyframes open {
+  from { height: 0; overflow: hidden; }
+  to { height: var(--radix-collapsible-content-height); overflow: hidden; }
+}
+
+@keyframes close {
+  from { height: var(--radix-collapsible-content-height); overflow: hidden; }
+  to { height: 0; overflow: hidden; }
+}

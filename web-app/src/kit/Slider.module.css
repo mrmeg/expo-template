@@ -1,0 +1,150 @@
+/*
+ * The Expo kit's web slider (`SLIDER_WEB_CSS` in
+ * `packages/ui/src/components/Slider.tsx`): a 4px track, the filled share in
+ * the accent through `--fill`, and a round accent thumb. Dark draws the
+ * unfilled track as a 16% white wash, as the switch's off-track, and the
+ * disabled fill and thumb as white washes too.
+ */
+.wrapper {
+  --track: var(--c-border);
+  --active: var(--c-accent);
+  --thumb: var(--c-accent);
+  --thumb-size: 20px;
+
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.disabled {
+  --active: var(--c-muted-foreground);
+  --thumb: var(--c-muted-foreground);
+  opacity: var(--disabled-opacity);
+}
+
+:global(html[data-theme='dark']) .wrapper { --track: rgba(var(--c-foreground-rgb), 0.16); }
+:global(html[data-theme='dark']) .disabled {
+  --active: rgba(var(--c-foreground-rgb), 0.28);
+  --thumb: rgba(var(--c-foreground-rgb), 0.32);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .wrapper { --track: rgba(var(--c-foreground-rgb), 0.16); }
+  :global(html:not([data-theme])) .disabled {
+    --active: rgba(var(--c-foreground-rgb), 0.28);
+    --thumb: rgba(var(--c-foreground-rgb), 0.32);
+  }
+}
+
+.value {
+  margin-bottom: var(--space-xs);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-dim);
+  user-select: none;
+}
+
+.input {
+  --fill: 0%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sm { --thumb-size: 16px; }
+.md { --thumb-size: 20px; }
+
+/* A finger gets 44px of height to land on. */
+@media (pointer: coarse) {
+  .input { height: var(--space-touch-target); }
+}
+
+.input:disabled {
+  cursor: default;
+}
+
+/* The ring belongs on the thumb, not the input's box. */
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background:
+    linear-gradient(var(--active), var(--active)) 0 0 / var(--fill) 100% no-repeat,
+    var(--track);
+}
+
+.input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  margin-top: calc((4px - var(--thumb-size)) / 2);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--thumb);
+  box-shadow: var(--shadow-subtle);
+  transition:
+    box-shadow var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+.input::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--track);
+}
+
+.input::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--active);
+}
+
+.input::-moz-range-thumb {
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--thumb);
+  box-shadow: var(--shadow-subtle);
+  transition:
+    box-shadow var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .input:not(:disabled):hover::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px rgba(var(--c-accent-rgb), 0.18), var(--shadow-subtle);
+  }
+
+  .input:not(:disabled):hover::-moz-range-thumb {
+    box-shadow: 0 0 0 4px rgba(var(--c-accent-rgb), 0.18), var(--shadow-subtle);
+  }
+}
+
+.input:not(:disabled):active::-webkit-slider-thumb {
+  box-shadow: 0 0 0 6px rgba(var(--c-accent-rgb), 0.24), var(--shadow-subtle);
+}
+
+.input:not(:disabled):active::-moz-range-thumb {
+  box-shadow: 0 0 0 6px rgba(var(--c-accent-rgb), 0.24), var(--shadow-subtle);
+}
+
+.input:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--focus-ring), var(--shadow-subtle);
+}
+
+.input:focus-visible::-moz-range-thumb {
+  box-shadow: var(--focus-ring), var(--shadow-subtle);
+}

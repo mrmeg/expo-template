@@ -1,0 +1,6 @@
+/* Three or more buttons: one per row, full width, as a phone's alert lays them out. */
+.stacked {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}

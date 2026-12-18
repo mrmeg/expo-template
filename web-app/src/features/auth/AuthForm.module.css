@@ -1,0 +1,83 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  width: 100%;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* Focused by the flow when it switches views: the title is a landmark to read from, not a control. */
+.title:focus {
+  outline: none;
+}
+
+.error {
+  margin: 0;
+  color: var(--c-destructive);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.error:focus {
+  outline: none;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.footer {
+  display: flex;
+  justify-content: center;
+}
+
+.prompt {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  color: var(--c-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-smd);
+  color: var(--c-muted-foreground);
+  font-size: 0.875rem;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1 1 0;
+  height: 1px;
+  background-color: var(--c-border);
+}
+
+/* A link-styled action under a field ("Forgot password?") sits at the field's end edge. */
+.end {
+  align-self: flex-end;
+}
+
+.center {
+  align-self: center;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}

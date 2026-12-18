@@ -1,0 +1,107 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  color: var(--c-text);
+  text-align: start;
+}
+
+/* One edge each: the fill and a hairline, the hairline alone, or nothing. */
+.default {
+  background-color: var(--c-card);
+  border-color: var(--c-border);
+}
+
+.outline {
+  background-color: transparent;
+  border-color: var(--c-border);
+}
+
+.ghost {
+  background-color: transparent;
+}
+
+.pressable {
+  width: 100%;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-enter),
+    opacity var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .pressable:hover {
+    background-color: var(--c-muted);
+  }
+}
+
+.pressable:active {
+  opacity: var(--pressed-opacity);
+  transform: scale(var(--pressed-scale));
+}
+
+.pressable:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.pressable:disabled,
+.pressable[aria-disabled='true'] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  transform: none;
+}
+
+.pressable:disabled {
+  pointer-events: none;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-card-padding) var(--space-card-padding) var(--space-xs);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-card-padding) var(--space-card-padding);
+}
+
+.footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: 0 var(--space-card-padding) var(--space-card-padding);
+}
+
+/* A card with no header: its first part takes the top inset the header would have. */
+.content:first-child,
+.footer:first-child {
+  padding-top: var(--space-card-padding);
+}
+
+/* The header's own bottom inset is small; the content under it already pads its bottom. */
+.header:last-child {
+  padding-bottom: var(--space-card-padding);
+}
+
+/* 16 / 22 semibold, as the Expo kit's CardTitle. */
+.title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.375;
+  font-weight: 600;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,65 @@
+/* 12 / 18 medium on a pill, 2 × 10 padding: the Expo kit's badge. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  /* As wide as the label: a stretching column leaves it at the start, a centering one centers it. */
+  width: fit-content;
+  max-width: 100%;
+  /* With the 1px border every variant carries (transparent but the outline's), 2 × 10 as drawn. */
+  padding: 1px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.default {
+  background-color: var(--c-primary);
+  color: var(--c-primary-foreground);
+}
+
+.secondary {
+  background-color: var(--c-secondary);
+  color: var(--c-secondary-foreground);
+}
+
+.outline {
+  background-color: transparent;
+  border-color: var(--c-border);
+  color: var(--c-foreground);
+}
+
+.destructive {
+  background-color: var(--c-destructive);
+  color: var(--c-destructive-foreground);
+}
+
+/*
+ * Tinted: the tone's color laid over the background (14% in light, 20% in
+ * dark, the Expo kit's amounts), with ink of the same hue moved toward the
+ * foreground until it reads at 4.5:1 on that fill. The Expo kit finds that
+ * step at runtime; CSS cannot measure contrast, so the steps below are the
+ * ones the default palette needs in light, its more-contrast level and dark,
+ * rounded up. A fork that re-brands the status colors re-checks them.
+ */
+.tinted {
+  --badge-tone: var(--c-muted-foreground);
+  --badge-ink-step: 0%;
+  background-color: light-dark(
+    color-mix(in srgb, var(--badge-tone) 14%, var(--c-background)),
+    color-mix(in srgb, var(--badge-tone) 20%, var(--c-background))
+  );
+  color: color-mix(in srgb, var(--badge-tone), var(--c-foreground) var(--badge-ink-step));
+}
+
+.tone-success { --badge-tone: var(--c-success); --badge-ink-step: 12%; }
+.tone-warning { --badge-tone: var(--c-warning); --badge-ink-step: 45%; }
+.tone-info { --badge-tone: var(--c-link); --badge-ink-step: 6%; }
+.tone-destructive { --badge-tone: var(--c-destructive); --badge-ink-step: 15%; }
+.tone-neutral { --badge-tone: var(--c-muted-foreground); --badge-ink-step: 0%; }

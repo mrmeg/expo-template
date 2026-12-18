@@ -1,0 +1,59 @@
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--media-scrim);
+  color: var(--media-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+.sm { width: 32px; height: 32px; }
+.md { width: 40px; height: 40px; }
+.lg { width: 56px; height: 56px; }
+
+/* At least 44px to press, for a pointer and a finger alike, as the Expo kit's hit slop. */
+.sm::after,
+.md::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background-color: var(--media-scrim-pressed);
+  }
+}
+
+.button:active {
+  background-color: var(--media-scrim-pressed);
+  transform: scale(var(--control-pressed-scale));
+}
+
+/* The theme's ring is dark ink at half strength in light mode, which a dark frame swallows: a white ring with a black gap reads on any picture. */
+.button:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--media-stage),
+    0 0 0 4px var(--media-ink);
+}
+
+.button:disabled {
+  cursor: default;
+  transform: none;
+  pointer-events: none;
+}
+
+.button:disabled .glyph {
+  opacity: 0.4;
+}

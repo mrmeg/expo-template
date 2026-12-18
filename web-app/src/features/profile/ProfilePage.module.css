@@ -1,0 +1,71 @@
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.skeletonRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background-color: var(--c-primary);
+  color: var(--c-primary-foreground);
+  box-shadow: var(--shadow-soft);
+}
+
+.identityText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.destructive {
+  color: var(--c-destructive);
+}
+
+.destructiveIcon {
+  color: var(--c-destructive);
+}
+
+/* A row turned into its own confirmation: the question, then the two answers under it. */
+.confirm {
+  align-items: flex-start;
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-smd);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.pending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-block: var(--space-md);
+  color: var(--c-muted-foreground);
+}

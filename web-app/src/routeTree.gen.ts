@@ -10,12 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DeveloperRouteImport } from './routes/developer'
 import { Route as MediaRouteImport } from './routes/media'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TasksRouteImport } from './routes/tasks'
+import { Route as BillingReturnRouteImport } from './routes/billing/return'
 import { Route as ComponentsIndexRouteImport } from './routes/components/index'
 import { Route as ComponentsIdRouteImport } from './routes/components/$id'
+import { Route as ServerAlphaIndexRouteImport } from './routes/server-alpha/index'
+import { Route as ServerAlphaExampleRouteImport } from './routes/server-alpha/$example'
 import { Route as ApiBillingActionRouteImport } from './routes/api/billing/$action'
 import { Route as ApiBillingWebhookRouteImport } from './routes/api/billing/webhook'
 import { Route as ApiMediaActionRouteImport } from './routes/api/media/$action'
@@ -29,9 +34,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeveloperRoute = DeveloperRouteImport.update({
+  id: '/developer',
+  path: '/developer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MediaRoute = MediaRouteImport.update({
   id: '/media',
   path: '/media',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -49,6 +64,11 @@ const TasksRoute = TasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BillingReturnRoute = BillingReturnRouteImport.update({
+  id: '/billing/return',
+  path: '/billing/return',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ComponentsIndexRoute = ComponentsIndexRouteImport.update({
   id: '/components/',
   path: '/components/',
@@ -57,6 +77,16 @@ const ComponentsIndexRoute = ComponentsIndexRouteImport.update({
 const ComponentsIdRoute = ComponentsIdRouteImport.update({
   id: '/components/$id',
   path: '/components/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServerAlphaIndexRoute = ServerAlphaIndexRouteImport.update({
+  id: '/server-alpha/',
+  path: '/server-alpha/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServerAlphaExampleRoute = ServerAlphaExampleRouteImport.update({
+  id: '/server-alpha/$example',
+  path: '/server-alpha/$example',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBillingActionRoute = ApiBillingActionRouteImport.update({
@@ -97,12 +127,17 @@ const ApiTemplateStatusRoute = ApiTemplateStatusRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/developer': typeof DeveloperRoute
   '/media': typeof MediaRoute
+  '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
+  '/billing/return': typeof BillingReturnRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/server-alpha/$example': typeof ServerAlphaExampleRoute
   '/components/': typeof ComponentsIndexRoute
+  '/server-alpha/': typeof ServerAlphaIndexRoute
   '/api/billing/$action': typeof ApiBillingActionRoute
   '/api/billing/webhook': typeof ApiBillingWebhookRoute
   '/api/media/$action': typeof ApiMediaActionRoute
@@ -113,12 +148,17 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/developer': typeof DeveloperRoute
   '/media': typeof MediaRoute
+  '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
+  '/billing/return': typeof BillingReturnRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/server-alpha/$example': typeof ServerAlphaExampleRoute
   '/components': typeof ComponentsIndexRoute
+  '/server-alpha': typeof ServerAlphaIndexRoute
   '/api/billing/$action': typeof ApiBillingActionRoute
   '/api/billing/webhook': typeof ApiBillingWebhookRoute
   '/api/media/$action': typeof ApiMediaActionRoute
@@ -130,12 +170,17 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/developer': typeof DeveloperRoute
   '/media': typeof MediaRoute
+  '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
+  '/billing/return': typeof BillingReturnRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/server-alpha/$example': typeof ServerAlphaExampleRoute
   '/components/': typeof ComponentsIndexRoute
+  '/server-alpha/': typeof ServerAlphaIndexRoute
   '/api/billing/$action': typeof ApiBillingActionRoute
   '/api/billing/webhook': typeof ApiBillingWebhookRoute
   '/api/media/$action': typeof ApiMediaActionRoute
@@ -148,12 +193,17 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/developer'
     | '/media'
+    | '/onboarding'
     | '/profile'
     | '/settings'
     | '/tasks'
+    | '/billing/return'
     | '/components/$id'
+    | '/server-alpha/$example'
     | '/components/'
+    | '/server-alpha/'
     | '/api/billing/$action'
     | '/api/billing/webhook'
     | '/api/media/$action'
@@ -164,12 +214,17 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/developer'
     | '/media'
+    | '/onboarding'
     | '/profile'
     | '/settings'
     | '/tasks'
+    | '/billing/return'
     | '/components/$id'
+    | '/server-alpha/$example'
     | '/components'
+    | '/server-alpha'
     | '/api/billing/$action'
     | '/api/billing/webhook'
     | '/api/media/$action'
@@ -180,12 +235,17 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/developer'
     | '/media'
+    | '/onboarding'
     | '/profile'
     | '/settings'
     | '/tasks'
+    | '/billing/return'
     | '/components/$id'
+    | '/server-alpha/$example'
     | '/components/'
+    | '/server-alpha/'
     | '/api/billing/$action'
     | '/api/billing/webhook'
     | '/api/media/$action'
@@ -197,12 +257,17 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DeveloperRoute: typeof DeveloperRoute
   MediaRoute: typeof MediaRoute
+  OnboardingRoute: typeof OnboardingRoute
   ProfileRoute: typeof ProfileRoute
   SettingsRoute: typeof SettingsRoute
   TasksRoute: typeof TasksRoute
+  BillingReturnRoute: typeof BillingReturnRoute
   ComponentsIdRoute: typeof ComponentsIdRoute
+  ServerAlphaExampleRoute: typeof ServerAlphaExampleRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
+  ServerAlphaIndexRoute: typeof ServerAlphaIndexRoute
   ApiBillingActionRoute: typeof ApiBillingActionRoute
   ApiBillingWebhookRoute: typeof ApiBillingWebhookRoute
   ApiMediaActionRoute: typeof ApiMediaActionRoute
@@ -221,11 +286,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/developer': {
+      id: '/developer'
+      path: '/developer'
+      fullPath: '/developer'
+      preLoaderRoute: typeof DeveloperRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/media': {
       id: '/media'
       path: '/media'
       fullPath: '/media'
       preLoaderRoute: typeof MediaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -249,6 +328,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TasksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/billing/return': {
+      id: '/billing/return'
+      path: '/billing/return'
+      fullPath: '/billing/return'
+      preLoaderRoute: typeof BillingReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/components/': {
       id: '/components/'
       path: '/components'
@@ -261,6 +347,20 @@ declare module '@tanstack/react-router' {
       path: '/components/$id'
       fullPath: '/components/$id'
       preLoaderRoute: typeof ComponentsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/server-alpha/': {
+      id: '/server-alpha/'
+      path: '/server-alpha'
+      fullPath: '/server-alpha/'
+      preLoaderRoute: typeof ServerAlphaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/server-alpha/$example': {
+      id: '/server-alpha/$example'
+      path: '/server-alpha/$example'
+      fullPath: '/server-alpha/$example'
+      preLoaderRoute: typeof ServerAlphaExampleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/billing/$action': {
@@ -317,12 +417,17 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DeveloperRoute: DeveloperRoute,
   MediaRoute: MediaRoute,
+  OnboardingRoute: OnboardingRoute,
   ProfileRoute: ProfileRoute,
   SettingsRoute: SettingsRoute,
   TasksRoute: TasksRoute,
+  BillingReturnRoute: BillingReturnRoute,
   ComponentsIdRoute: ComponentsIdRoute,
+  ServerAlphaExampleRoute: ServerAlphaExampleRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,
+  ServerAlphaIndexRoute: ServerAlphaIndexRoute,
   ApiBillingActionRoute: ApiBillingActionRoute,
   ApiBillingWebhookRoute: ApiBillingWebhookRoute,
   ApiMediaActionRoute: ApiMediaActionRoute,

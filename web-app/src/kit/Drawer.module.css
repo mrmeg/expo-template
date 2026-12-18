@@ -1,0 +1,174 @@
+/* ── Overlay ─────────────────────────────────────────────────────────── */
+
+.overlay {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background-color: var(--c-overlay);
+  animation: fade-in var(--duration-normal) var(--ease-enter);
+}
+
+.overlay[data-state='closed'] {
+  animation: fade-out var(--duration-fast) var(--ease-exit) forwards;
+}
+
+/*
+ * One edge, on the side that faces the page: the shadow in light, a hairline
+ * in dark (`--overlay-border`). A strip of backdrop always shows, so a press
+ * beside the panel can close it on the narrowest phone.
+ */
+.panel {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--drawer-width);
+  max-width: calc(100vw - var(--space-xxl));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: var(--c-surface-sunken);
+  color: var(--c-foreground);
+  box-shadow: var(--shadow-soft);
+  outline: none;
+}
+
+.panel:focus-visible {
+  box-shadow: var(--shadow-soft);
+}
+
+.left {
+  left: 0;
+  padding-left: env(safe-area-inset-left, 0px);
+  border-right: 1px solid var(--overlay-border);
+  animation: slide-in-left var(--duration-normal) var(--ease-enter);
+}
+
+.left[data-state='closed'] {
+  animation: slide-out-left var(--duration-fast) var(--ease-exit) forwards;
+}
+
+.right {
+  right: 0;
+  padding-right: env(safe-area-inset-right, 0px);
+  border-left: 1px solid var(--overlay-border);
+  animation: slide-in-right var(--duration-normal) var(--ease-enter);
+}
+
+.right[data-state='closed'] {
+  animation: slide-out-right var(--duration-fast) var(--ease-exit) forwards;
+}
+
+/* ── Rail ────────────────────────────────────────────────────────────── */
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: var(--rail-collapsed);
+  overflow: hidden;
+  background-color: var(--c-surface-sunken);
+  color: var(--c-foreground);
+  transition:
+    width var(--duration-normal) var(--ease-move),
+    box-shadow var(--duration-normal) var(--ease-move);
+}
+
+.rail-left { border-right: 1px solid var(--c-border); }
+.rail-right { border-left: 1px solid var(--c-border); }
+
+.rail[data-expanded='true'] {
+  width: var(--rail-expanded);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* ── Parts ───────────────────────────────────────────────────────────── */
+
+.header {
+  flex-shrink: 0;
+  padding: var(--space-md);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.structured {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-block: var(--space-sm);
+}
+
+.headerRow {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+/* In the rail the row keeps its expanded width, so the strip clips it instead of reflowing it. */
+.rail .headerRow {
+  flex: none;
+  width: calc(var(--rail-expanded) - 2 * var(--space-md));
+}
+
+.headerIcon,
+.headerAction {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.headerTitle {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  font-size: 1rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.footer {
+  flex-shrink: 0;
+  padding: var(--space-md);
+  border-top: 1px solid var(--c-border);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes slide-in-left {
+  from { transform: translateX(-100%); }
+}
+
+@keyframes slide-out-left {
+  to { transform: translateX(-100%); }
+}
+
+@keyframes slide-in-right {
+  from { transform: translateX(100%); }
+}
+
+@keyframes slide-out-right {
+  to { transform: translateX(100%); }
+}

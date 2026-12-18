@@ -1,0 +1,136 @@
+/*
+ * `--carousel-item` (a slide's width) is set on the element. `--carousel-gap`
+ * and `--carousel-padding` are too when the caller passes them.
+ */
+.carousel {
+  --carousel-gap: var(--space-md);
+  --carousel-padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* Inside a page the row reaches the column's edges and its slides start on the page's inset. */
+.bleed {
+  --carousel-padding: var(--page-inset, var(--space-lg));
+}
+
+/* The width a fractional `itemWidth` is a share of (`cqw`). */
+.viewport {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.bleed .viewport {
+  margin-inline: calc(-1 * var(--page-inset, 0px));
+}
+
+.scroller {
+  position: relative;
+  display: flex;
+  gap: var(--carousel-gap);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  /* Room above and below the slides for the focus ring. */
+  padding: var(--space-xs) var(--carousel-padding);
+  scroll-padding-inline: var(--carousel-padding);
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.snap {
+  scroll-snap-type: x mandatory;
+}
+
+/* A grid cell, so the slide's child fills its height and the slides in a row match. */
+.slide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 0 0 var(--carousel-item);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+/* The row takes the focus; the ring is drawn on the slide in view, which the arrow keys move. */
+.scroller:focus-visible {
+  box-shadow: none;
+}
+
+.scroller:focus-visible > .slide[data-active] > * {
+  box-shadow: var(--focus-ring);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-inline: var(--carousel-padding);
+}
+
+/* With the bleed the row sits in the column already, on the page's inset. */
+.bleed .controls {
+  padding-inline: calc(var(--carousel-padding) - var(--page-inset, 0px));
+}
+
+.dots {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* A 24px target around each 8px dot, flush with its neighbors; 44px tall for a finger, never wider, so a tap is never ambiguous. */
+.dot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .dot::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--space-touch-target);
+    transform: translateY(-50%);
+  }
+}
+
+.dotMark {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--c-border);
+  transition:
+    background-color var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .dot:hover:not([data-active]) .dotMark {
+    background-color: var(--c-border-strong);
+  }
+}
+
+.dot:active .dotMark {
+  transform: scale(var(--control-pressed-scale));
+}
+
+.dot[data-active] .dotMark {
+  background-color: var(--c-accent);
+}

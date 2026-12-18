@@ -1,0 +1,124 @@
+/*
+ * The Expo kit's ThemeSelector: a `muted` track 32px tall with 2px of inset,
+ * and the selected segment raised out of it as in `SegmentedControl`
+ * (`raisedSelectionFill` and `raisedSelectionShadow`: `background` in light,
+ * `borderStrong` in dark).
+ */
+.track {
+  --raised: var(--c-background);
+  --raised-shadow: 0 1px 3px rgba(var(--c-foreground-rgb), 0.1), 0 1px 2px rgba(var(--c-foreground-rgb), 0.06);
+  --inset: 2px;
+
+  display: flex;
+  min-height: 32px;
+  padding: var(--inset);
+  border-radius: var(--radius-md);
+  background-color: var(--c-muted);
+}
+
+:global(html[data-theme='dark']) .track {
+  --raised: var(--c-border-strong);
+  --raised-shadow: 0 1px 2px rgba(var(--c-background-rgb), 0.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .track {
+    --raised: var(--c-border-strong);
+    --raised-shadow: 0 1px 2px rgba(var(--c-background-rgb), 0.4);
+  }
+}
+
+/* Icon-only: as wide as its segments, never stretched across a column. */
+.compact {
+  display: inline-flex;
+  align-self: flex-start;
+}
+
+.stretch {
+  width: 100%;
+}
+
+.track[data-disabled] {
+  opacity: var(--disabled-opacity);
+}
+
+.segment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--c-muted-foreground);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-move),
+    box-shadow var(--duration-fast) var(--ease-move),
+    color var(--duration-fast) var(--ease-move),
+    opacity var(--duration-fast) var(--ease-enter);
+}
+
+.compact .segment {
+  width: 36px;
+}
+
+.stretch .segment {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: var(--space-sm);
+}
+
+.segment[data-state='checked'] {
+  background-color: var(--raised);
+  box-shadow: var(--raised-shadow);
+  color: var(--c-text);
+}
+
+/* The module's own shadow would hide the global ring: draw both. */
+.segment:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.segment[data-state='checked']:focus-visible {
+  box-shadow: var(--focus-ring), var(--raised-shadow);
+}
+
+@media (hover: hover) {
+  .segment:not([data-disabled]):hover {
+    color: var(--c-text);
+  }
+}
+
+.segment:not([data-disabled]):not([data-state='checked']):active {
+  opacity: var(--pressed-opacity);
+}
+
+.segment[data-disabled] {
+  cursor: default;
+}
+
+/* A finger gets 44px of height; the end segments also reach past the track's ends. */
+@media (pointer: coarse) {
+  .segment::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--space-touch-target);
+    transform: translateY(-50%);
+  }
+
+  .compact .segment:first-of-type::after { inset-inline-start: -8px; }
+  .compact .segment:last-of-type::after { inset-inline-end: -8px; }
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+}

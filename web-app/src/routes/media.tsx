@@ -1,19 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
 
 import { pageHead } from '~/app/head'
-import { Page, PageHeader } from '~/kit'
+import { loadMediaStorageStatus } from '~/features/media/loader'
+import { MediaPage, MediaPagePending } from '~/features/media/MediaPage'
 
 export const Route = createFileRoute('/media')({
-  head: ({ match }) => pageHead(match.context.i18n, 'web.nav.media'),
-  component: Placeholder,
+  loader: () => loadMediaStorageStatus(),
+  head: ({ match }) => pageHead(match.context.i18n, 'web.nav.media', 'web.media.seoDescription'),
+  pendingComponent: MediaPagePending,
+  component: MediaRoute,
 })
 
-function Placeholder() {
-  const { t } = useTranslation()
-  return (
-    <Page>
-      <PageHeader title={t('web.nav.media')} />
-    </Page>
-  )
+function MediaRoute() {
+  return <MediaPage loaded={Route.useLoaderData()} />
 }

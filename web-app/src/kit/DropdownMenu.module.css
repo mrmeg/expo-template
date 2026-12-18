@@ -1,0 +1,163 @@
+/*
+ * One edge: the shadow in light, a hairline in dark (`--overlay-border`). The
+ * menu fades in and scales from 0.98 out of the trigger's side; in over
+ * `normal`, out over `fast`.
+ */
+.content {
+  z-index: 50;
+  min-width: 128px;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  padding: var(--space-xs);
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius-md);
+  background-color: var(--c-popover);
+  color: var(--c-popover-foreground);
+  box-shadow: var(--shadow-soft);
+  overflow-x: hidden;
+  overflow-y: auto;
+  user-select: none;
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  animation: menu-in var(--duration-normal) var(--ease-enter);
+}
+
+.content[data-state='closed'] {
+  animation: menu-out var(--duration-fast) var(--ease-exit) forwards;
+}
+
+.content:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-soft);
+}
+
+.subContent {
+  min-width: 192px;
+  max-height: var(--radix-dropdown-menu-sub-content-available-height, var(--radix-dropdown-menu-content-available-height));
+  transform-origin: var(--radix-dropdown-menu-sub-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin));
+}
+
+/* ── Items ───────────────────────────────────────────────────────────── */
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 28px;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  line-height: 1.4286;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+  transition: transform var(--duration-fast) var(--ease-enter);
+}
+
+/* A finger gets a 44px row. */
+@media (pointer: coarse) {
+  .item {
+    min-height: 44px;
+  }
+}
+
+/* The highlight (pointer over it, or keyboard focus on it) is the item's only focus indicator. */
+.item:focus-visible {
+  box-shadow: none;
+}
+
+.item[data-highlighted] {
+  background-color: var(--c-muted);
+}
+
+.item:active {
+  transform: scale(var(--pressed-scale));
+}
+
+.item[data-disabled] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.inset {
+  padding-left: var(--space-xl);
+}
+
+.destructive {
+  color: var(--c-destructive);
+}
+
+.indicatorItem {
+  padding-left: var(--space-xl);
+}
+
+.indicator {
+  position: absolute;
+  left: var(--space-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+
+.indicatorMark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-text);
+}
+
+.dot {
+  width: var(--space-sm);
+  height: var(--space-sm);
+  border-radius: var(--radius-full);
+  background-color: currentColor;
+}
+
+.subTrigger[data-state='open'] {
+  background-color: var(--c-muted);
+}
+
+.chevron {
+  margin-left: auto;
+  color: var(--c-text);
+}
+
+.label {
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 0.875rem;
+  line-height: 1.4286;
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.separator {
+  height: 1px;
+  margin: var(--space-xs) calc(-1 * var(--space-xs));
+  background-color: var(--c-border);
+}
+
+.shortcut {
+  margin-left: auto;
+  padding-left: var(--space-md);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  color: var(--c-text);
+  opacity: 0.6;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}

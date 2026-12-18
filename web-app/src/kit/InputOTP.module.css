@@ -1,0 +1,75 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.cells {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+/* The Expo kit's cell: 36 by 40, the input radius, edged in `input`. */
+.cell {
+  width: 36px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--c-input);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--c-text);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  caret-color: transparent;
+  outline: none;
+  transition:
+    border-color var(--duration-fast) var(--ease-enter),
+    box-shadow var(--duration-fast) var(--ease-enter);
+}
+
+/* A finger gets 44px of height. The text is already over 16px, so iOS does not zoom. */
+@media (pointer: coarse) {
+  .cell { height: var(--space-touch-target); }
+}
+
+@media (hover: hover) {
+  .cell:not(:disabled):not(:focus):hover {
+    border-color: var(--c-foreground);
+  }
+}
+
+/*
+ * The cell taking the next character: a 2px `primary` edge (the second pixel
+ * drawn inside, so nothing moves) and the kit's focus halo.
+ */
+.cell:focus,
+.cell:focus-visible {
+  border-color: var(--c-primary);
+  box-shadow: inset 0 0 0 1px var(--c-primary), var(--focus-ring);
+}
+
+.invalid,
+.invalid:focus,
+.invalid:focus-visible {
+  border-color: var(--c-destructive);
+}
+
+.invalid:focus,
+.invalid:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.cell:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.error {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-destructive);
+}

@@ -1,0 +1,89 @@
+.toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  line-height: 1.4;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-enter),
+    border-color var(--duration-fast) var(--ease-enter),
+    color var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+.sm { min-height: 32px; min-width: 32px; padding-inline: var(--space-sm); font-size: 0.75rem; }
+.md { min-height: 36px; min-width: 36px; padding-inline: var(--space-md); font-size: 0.8125rem; }
+.lg { min-height: 40px; min-width: 40px; padding-inline: var(--space-lg); font-size: 0.875rem; }
+
+.iconOnly { padding-inline: 0; }
+
+.square { border-radius: var(--radius-none); }
+.circle { border-radius: var(--radius-full); }
+
+/* A finger gets 44px of height; toggles side by side never share a target. */
+@media (pointer: coarse) {
+  .toggle::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--space-touch-target);
+    transform: translateY(-50%);
+  }
+}
+
+/* default: a hairline that tints when pressed. */
+.plain {
+  border-color: var(--c-border);
+  background-color: transparent;
+  color: var(--c-text);
+}
+
+.plain[data-state='on'] {
+  border-color: var(--c-primary);
+  background-color: rgba(var(--c-primary-rgb), 0.1);
+  color: var(--c-primary);
+}
+
+/* outline: a primary edge that fills when pressed. */
+.outline {
+  border-color: var(--c-primary);
+  background-color: transparent;
+  color: var(--c-primary);
+}
+
+.outline[data-state='on'] {
+  background-color: var(--c-primary);
+  color: var(--c-primary-foreground);
+}
+
+@media (hover: hover) {
+  .toggle[data-state='off']:not(:disabled):hover {
+    background-color: var(--c-muted);
+  }
+
+  .plain[data-state='on']:not(:disabled):hover {
+    background-color: rgba(var(--c-primary-rgb), 0.16);
+  }
+
+  .outline[data-state='on']:not(:disabled):hover {
+    opacity: 0.9;
+  }
+}
+
+.toggle:active {
+  transform: scale(var(--control-pressed-scale));
+}
+
+.toggle:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  transform: none;
+}

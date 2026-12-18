@@ -1,0 +1,66 @@
+/*
+ * One edge: the shadow in light, a hairline in dark (`--overlay-border`). It
+ * fades in and scales from 0.98 out of the trigger's side; in over `normal`,
+ * out over `fast`.
+ */
+.content {
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  max-width: var(--radix-popover-content-available-width);
+  max-height: var(--radix-popover-content-available-height);
+  padding: var(--space-xs);
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius-md);
+  background-color: var(--c-popover);
+  color: var(--c-popover-foreground);
+  box-shadow: var(--shadow-soft);
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: pop-in var(--duration-normal) var(--ease-enter);
+}
+
+.content[data-state='closed'] {
+  animation: pop-out var(--duration-fast) var(--ease-exit) forwards;
+}
+
+.content:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-soft);
+}
+
+.scrollable {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.header {
+  padding: var(--space-sm) var(--space-xs);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.body {
+  padding: var(--space-sm) var(--space-xs);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-xs);
+  border-top: 1px solid var(--c-border);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}

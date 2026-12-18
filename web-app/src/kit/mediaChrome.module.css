@@ -1,0 +1,26 @@
+/*
+ * The fixed colors of controls drawn over a picture or a video: `Video`'s
+ * custom controls, `MediaViewer`, `MediaControlButton`, `MediaScrubber`'s
+ * overlay tone and `MediaTile`'s chips.
+ *
+ * They are not theme colors on purpose. The Expo kit draws them from
+ * `palette.black` and `palette.white` with fixed alphas (`SCRIM`, `MUTED_TEXT`
+ * in `packages/ui/src/components/Video.tsx` and `MediaControlButton.tsx`),
+ * because they sit over any frame: a light-theme ink on a dark video would
+ * not read. No token carries them yet, so they are spelled here once.
+ */
+.chrome {
+  /* palette.black at 45%, and at 60% pressed. */
+  --media-scrim: rgba(0, 0, 0, 0.45);
+  --media-scrim-pressed: rgba(0, 0, 0, 0.6);
+  /* palette.black at 25%: the wash over a video tile's poster. */
+  --media-wash: rgba(0, 0, 0, 0.25);
+  /* The frame behind a video. */
+  --media-stage: rgb(0, 0, 0);
+  /* palette.white, and at 72% for secondary text. */
+  --media-ink: rgb(255, 255, 255);
+  --media-ink-muted: rgba(255, 255, 255, 0.72);
+  /* MediaScrubber's overlay tone: the track at 30%, what is buffered at 50%. */
+  --media-track: rgba(255, 255, 255, 0.3);
+  --media-buffered: rgba(255, 255, 255, 0.5);
+}

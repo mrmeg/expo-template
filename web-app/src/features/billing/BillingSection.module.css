@@ -1,0 +1,16 @@
+.success {
+  color: var(--c-success);
+}
+
+.warning {
+  color: var(--c-warning);
+}
+
+.error {
+  color: var(--c-destructive);
+}
+
+/* The group's one action reads as a link, as the Expo row does. */
+.action {
+  color: var(--c-link);
+}

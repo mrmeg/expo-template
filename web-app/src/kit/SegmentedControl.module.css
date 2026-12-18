@@ -1,0 +1,126 @@
+/*
+ * The Expo kit's drawn segmented control (`DrawnSegmentedControl`): a `muted`
+ * track, 2px of inset, and the selected segment raised out of it. The raised
+ * fill is `raisedSelectionFill`: `background` in light, `borderStrong` in
+ * dark, where `background` is darker than the track and would read as a hole.
+ * Its shadow is `raisedSelectionShadow`, black drawn through the near-black
+ * token of each scheme.
+ */
+.track {
+  --raised: var(--c-background);
+  --raised-shadow: 0 1px 3px rgba(var(--c-foreground-rgb), 0.1), 0 1px 2px rgba(var(--c-foreground-rgb), 0.06);
+  --inset: 2px;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  align-items: stretch;
+  padding-inline: var(--inset);
+  border-radius: var(--radius-md);
+  background-color: var(--c-muted);
+}
+
+:global(html[data-theme='dark']) .track {
+  --raised: var(--c-border-strong);
+  --raised-shadow: 0 1px 2px rgba(var(--c-background-rgb), 0.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .track {
+    --raised: var(--c-border-strong);
+    --raised-shadow: 0 1px 2px rgba(var(--c-background-rgb), 0.4);
+  }
+}
+
+.md { min-height: 32px; }
+.lg { min-height: var(--space-touch-target); }
+
+.track[data-disabled] {
+  opacity: var(--disabled-opacity);
+}
+
+.pill {
+  position: absolute;
+  top: var(--inset);
+  bottom: var(--inset);
+  left: var(--inset);
+  width: calc((100% - 2 * var(--inset)) / var(--count));
+  border-radius: var(--radius-sm);
+  background-color: var(--raised);
+  box-shadow: var(--raised-shadow);
+  transform: translateX(calc(var(--index) * 100%));
+  transition: transform var(--duration-normal) var(--ease-move);
+  pointer-events: none;
+}
+
+/* The segment spans the track's full height, so its target is the track's; the label box is inset like the pill. */
+.segment {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  padding-block: var(--inset);
+  cursor: pointer;
+  user-select: none;
+  transition: opacity var(--duration-fast) var(--ease-enter);
+}
+
+@media (pointer: coarse) {
+  .md .segment::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--space-touch-target);
+    transform: translateY(-50%);
+  }
+}
+
+.inner {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  /* The Expo kit's sizer pads each label by 8 plus the inset, so a track sized by its labels never cuts one. */
+  padding-inline: calc(var(--space-sm) + var(--inset));
+  border-radius: var(--radius-sm);
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2857;
+  color: var(--c-muted-foreground);
+  transition: color var(--duration-fast) var(--ease-move);
+}
+
+.segment[data-state='checked'] .label {
+  color: var(--c-text);
+}
+
+@media (hover: hover) {
+  .segment:not([data-disabled]):hover .label {
+    color: var(--c-text);
+  }
+}
+
+.segment:not([data-disabled]):not([data-state='checked']):active {
+  opacity: var(--pressed-opacity);
+}
+
+/* The ring is on the label box, where the pill sits, not on the full-height segment. */
+.segment:focus-visible {
+  box-shadow: none;
+}
+
+.segment:focus-visible .inner {
+  box-shadow: var(--focus-ring);
+}
+
+.segment[data-disabled] {
+  cursor: default;
+}

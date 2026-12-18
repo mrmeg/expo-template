@@ -1,0 +1,138 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list-item-spacing);
+}
+
+.horizontal {
+  flex-direction: row;
+  flex-wrap: wrap;
+  column-gap: var(--space-md);
+}
+
+/*
+ * The control is the radio; the drawn circle sits inside it, so the control
+ * can be larger than it looks. A pointer gets at least 24px (the margins take
+ * the extra back); a finger gets 44px.
+ */
+.control {
+  --circle: 20px;
+  --dot: 10px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: max(var(--circle), var(--space-min-target));
+  min-height: max(var(--circle), var(--space-min-target));
+  margin: min(0px, calc((var(--circle) - var(--space-min-target)) / 2));
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-enter);
+}
+
+.sm { --circle: 16px; --dot: 8px; }
+.md { --circle: 20px; --dot: 10px; }
+.lg { --circle: 24px; --dot: 12px; }
+
+@media (pointer: coarse) {
+  .control::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--space-touch-target);
+    height: var(--space-touch-target);
+    transform: translate(-50%, -50%);
+  }
+}
+
+.circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--circle);
+  height: var(--circle);
+  border: 1px solid var(--c-text);
+  border-radius: var(--radius-full);
+  background-color: var(--c-background);
+  transition: border-color var(--duration-instant) var(--ease-enter);
+}
+
+.control[data-state='checked'] .circle {
+  border-color: var(--c-primary);
+}
+
+.error .circle,
+.error[data-state='checked'] .circle {
+  border-color: var(--c-destructive);
+}
+
+.dot {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--radius-full);
+  background-color: var(--c-primary);
+  transform: scale(0);
+  transition: transform var(--duration-instant) var(--ease-enter);
+}
+
+.dot[data-state='checked'] {
+  transform: scale(1);
+}
+
+/* The ring goes on the drawn circle, not the larger control around it. */
+.control:focus-visible {
+  box-shadow: none;
+}
+
+.control:focus-visible .circle {
+  box-shadow: var(--focus-ring);
+}
+
+@media (hover: hover) {
+  .control:not(:disabled):hover .circle {
+    background-color: var(--c-muted);
+  }
+}
+
+.control:active {
+  transform: scale(var(--control-pressed-scale));
+}
+
+.control:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  transform: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--space-form-row-min-height);
+}
+
+.label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--c-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.labelError {
+  color: var(--c-destructive);
+}
+
+.disabled .label {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.required {
+  font-weight: 700;
+  color: var(--c-destructive);
+}

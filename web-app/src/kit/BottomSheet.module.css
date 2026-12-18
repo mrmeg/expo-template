@@ -1,0 +1,235 @@
+.overlay {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background-color: var(--c-overlay);
+  animation: fade-in var(--duration-slow) var(--ease-enter);
+}
+
+.overlay[data-state='closed'] {
+  animation: fade-out var(--duration-normal) var(--ease-exit) forwards;
+}
+
+/*
+ * The sheet rests at `--sheet-height` (the current snap point) and never
+ * covers the whole window, so the backdrop above it always shows. On a wide
+ * screen it is a column centered on the bottom edge rather than a band across
+ * the window. One edge: the shadow in light, a hairline in dark.
+ */
+.sheet {
+  position: fixed;
+  z-index: 50;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  height: var(--sheet-height);
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--space-sm));
+  margin-inline: auto;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  border: 1px solid var(--overlay-border);
+  border-bottom: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background-color: var(--c-card);
+  color: var(--c-card-foreground);
+  box-shadow: var(--shadow-soft);
+  outline: none;
+  transition:
+    height var(--duration-slow) var(--ease-move),
+    transform var(--duration-slow) var(--ease-move);
+  animation: slide-in var(--duration-slow) var(--ease-enter);
+}
+
+.sheet:focus-visible {
+  box-shadow: var(--shadow-soft);
+}
+
+.sheet[data-dragging='true'] {
+  transition: none;
+  user-select: none;
+}
+
+.sheet[data-state='closed'] {
+  animation: slide-out var(--duration-normal) var(--ease-exit) forwards;
+}
+
+/* ── Drag zones ──────────────────────────────────────────────────────── */
+
+/* A drag zone takes the gesture from the browser: a vertical pan moves the sheet, not the page. */
+.grabber,
+.handle,
+.header {
+  touch-action: none;
+}
+
+.grabber {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: var(--space-lg);
+  cursor: grab;
+}
+
+.handle {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: var(--space-xxl);
+  height: var(--space-lg);
+  margin-top: var(--space-xxs);
+  border-radius: var(--radius-sm);
+  cursor: grab;
+  transition: opacity var(--duration-fast) var(--ease-enter);
+}
+
+/* A finger gets 44px whatever the drawn height. */
+@media (pointer: coarse) {
+  .handle::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+@media (hover: hover) {
+  .handle:hover .bar {
+    background-color: var(--c-muted-foreground);
+  }
+}
+
+.handle:active {
+  opacity: var(--pressed-opacity);
+}
+
+.sheet[data-dragging='true'] .grabber,
+.sheet[data-dragging='true'] .handle,
+.sheet[data-dragging='true'] .header {
+  cursor: grabbing;
+}
+
+.bar {
+  width: var(--space-xl);
+  height: var(--space-xs);
+  border-radius: var(--radius-full);
+  background-color: var(--c-input);
+  transition: background-color var(--duration-fast) var(--ease-enter);
+}
+
+/* ── Parts ───────────────────────────────────────────────────────────── */
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-bottom: 1px solid var(--c-border);
+}
+
+/* Right under the grabber or handle, the header needs no space of its own above. */
+.grabber + .header,
+.handle + .header {
+  padding-top: var(--space-xs);
+}
+
+.headerContent {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.title {
+  font-size: 1.125rem;
+  line-height: 1.3333;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* With no footer below it, the body keeps clear of the home indicator. */
+.last {
+  padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px));
+}
+
+.footer {
+  flex-shrink: 0;
+  padding: var(--space-md);
+  padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--c-border);
+}
+
+.close {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-xl);
+  height: var(--space-xl);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-full);
+  background-color: var(--c-secondary);
+  color: var(--c-text);
+  transition:
+    background-color var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+@media (pointer: coarse) {
+  .close::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (hover: hover) {
+  .close:hover {
+    background-color: var(--c-border);
+  }
+}
+
+.close:active {
+  transform: scale(var(--control-pressed-scale));
+}
+
+.floatingClose {
+  position: absolute;
+  top: var(--space-smd);
+  right: var(--space-smd);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes slide-in {
+  from { transform: translateY(100%); }
+}
+
+@keyframes slide-out {
+  to { transform: translateY(100%); }
+}

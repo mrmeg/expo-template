@@ -1,0 +1,33 @@
+/*
+ * As many columns as fit the narrowest tile, and never fewer than the minimum:
+ * a column is at least the smaller of `minTileWidth` and the width that fits
+ * `minColumns` across, so a narrow grid keeps its two columns. The Expo kit's
+ * `mediaGridLayout`, done by the browser.
+ */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      min(
+        var(--media-grid-min-tile),
+        calc((100% - (var(--media-grid-min-columns) - 1) * var(--media-grid-gap)) / var(--media-grid-min-columns))
+      ),
+      1fr
+    )
+  );
+  column-gap: var(--media-grid-gap);
+  row-gap: var(--media-grid-row-gap);
+  width: 100%;
+  padding: 0;
+  list-style: none;
+}
+
+/* Centered when the column is wider than `maxWidth`; specific enough to beat the global list reset. */
+ul.grid[role='list'] {
+  margin: 0 auto;
+}
+
+.cell {
+  min-width: 0;
+}

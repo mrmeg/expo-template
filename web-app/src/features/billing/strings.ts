@@ -1,0 +1,123 @@
+/**
+ * Billing's web-only strings, under `web.billing.`: the plan rows, the
+ * problem messages and the return screen the Expo app writes in English in
+ * place (`app/(main)/(tabs)/profile.tsx`, `app/billing/return.tsx`).
+ */
+export const strings = {
+  en: {
+    plan: 'Plan',
+    renews: 'Renews',
+    status: 'Status',
+    free: 'Free',
+    endsOn: 'Ends {{date}}',
+    statuses: {
+      free: 'Free',
+      trialing: 'Trial',
+      active: 'Active',
+      past_due: 'Past due',
+      canceled: 'Canceled',
+      incomplete: 'Incomplete',
+    },
+    scheduledToEnd: 'Your plan is scheduled to end. Re-enable from Manage subscription to keep access.',
+    pastDue: 'Your last payment failed. Update your payment method in Manage subscription.',
+    manage: 'Manage subscription',
+    opening: 'Opening…',
+    upgrade: 'Upgrade',
+    notConfigured: 'Billing is off in this environment. Set EXPO_PUBLIC_BILLING_ENABLED=true, and STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET on the server, to turn it on.',
+    loadError: "We couldn't load your plan.",
+    retry: 'Try again',
+    problems: {
+      unauthorized: 'Sign in to manage billing.',
+      billingDisabled: "Billing isn't enabled in this environment.",
+      noCustomer: "You don't have a Stripe customer yet. Subscribe first.",
+      conflict: 'Your account is linked to multiple Stripe customers. Contact support.',
+      configurationMissing: 'Billing configuration is incomplete.',
+      unknownPlan: "That plan isn't available right now.",
+      badRequest: "We couldn't process that request.",
+      network: 'Connection interrupted. Try again.',
+      server: 'Something went wrong. Please try again.',
+    },
+    return: {
+      pageTitle: 'Billing',
+      success: {
+        title: 'Processing your subscription',
+        description: "We're confirming your payment. Your plan will update as soon as Stripe sends us the final receipt.",
+        cta: 'Go to account',
+      },
+      cancel: {
+        title: 'Checkout canceled',
+        description: 'No charge was made. You can choose a different plan at any time.',
+        cta: 'Back to pricing',
+      },
+      portal: {
+        title: 'Back in the app',
+        description: 'Any changes you made are being applied. Your plan will refresh automatically.',
+        cta: 'Continue',
+      },
+      unknown: {
+        title: "You're back",
+        description: 'Your billing information is being refreshed.',
+        cta: 'Continue',
+      },
+      account: 'Go to account',
+    },
+  },
+  es: {
+    plan: 'Plan',
+    renews: 'Se renueva',
+    status: 'Estado',
+    free: 'Gratis',
+    endsOn: 'Termina el {{date}}',
+    statuses: {
+      free: 'Gratis',
+      trialing: 'Prueba',
+      active: 'Activo',
+      past_due: 'Pago vencido',
+      canceled: 'Cancelado',
+      incomplete: 'Incompleto',
+    },
+    scheduledToEnd: 'Tu plan va a terminar. Reactívalo desde Administrar suscripción para no perder el acceso.',
+    pastDue: 'Falló tu último pago. Actualiza tu método de pago en Administrar suscripción.',
+    manage: 'Administrar suscripción',
+    opening: 'Abriendo…',
+    upgrade: 'Mejorar plan',
+    notConfigured: 'La facturación está desactivada en este entorno. Define EXPO_PUBLIC_BILLING_ENABLED=true, y STRIPE_SECRET_KEY y STRIPE_WEBHOOK_SECRET en el servidor, para activarla.',
+    loadError: 'No pudimos cargar tu plan.',
+    retry: 'Reintentar',
+    problems: {
+      unauthorized: 'Inicia sesión para administrar la facturación.',
+      billingDisabled: 'La facturación no está activada en este entorno.',
+      noCustomer: 'Todavía no tienes un cliente de Stripe. Suscríbete primero.',
+      conflict: 'Tu cuenta está vinculada a varios clientes de Stripe. Contacta con soporte.',
+      configurationMissing: 'La configuración de facturación está incompleta.',
+      unknownPlan: 'Ese plan no está disponible ahora.',
+      badRequest: 'No pudimos procesar esa solicitud.',
+      network: 'Se interrumpió la conexión. Inténtalo de nuevo.',
+      server: 'Algo salió mal. Inténtalo de nuevo.',
+    },
+    return: {
+      pageTitle: 'Facturación',
+      success: {
+        title: 'Procesando tu suscripción',
+        description: 'Estamos confirmando tu pago. Tu plan se actualizará en cuanto Stripe nos envíe el recibo final.',
+        cta: 'Ir a la cuenta',
+      },
+      cancel: {
+        title: 'Pago cancelado',
+        description: 'No se hizo ningún cargo. Puedes elegir otro plan cuando quieras.',
+        cta: 'Volver a los precios',
+      },
+      portal: {
+        title: 'De vuelta en la app',
+        description: 'Los cambios que hiciste se están aplicando. Tu plan se actualizará solo.',
+        cta: 'Continuar',
+      },
+      unknown: {
+        title: 'Ya estás de vuelta',
+        description: 'Estamos actualizando tu información de facturación.',
+        cta: 'Continuar',
+      },
+      account: 'Ir a la cuenta',
+    },
+  },
+}

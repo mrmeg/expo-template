@@ -1,0 +1,95 @@
+/*
+ * The flow fills the window below the page's own padding (and above the tab
+ * bar on a phone): the Back and Skip row at the top, the step centred, the
+ * dots and the button at the bottom. A step that does not fit (a large text
+ * size) grows the page, which scrolls.
+ */
+.flow {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(
+    100dvh - var(--tabbar-height, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-xl) - var(--space-xxl)
+  );
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Skip sits at the trailing edge whether or not Back is drawn. */
+.skip {
+  margin-inline-start: auto;
+}
+
+.step {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding-block: var(--space-xl);
+}
+
+.icon {
+  margin-bottom: var(--space-md);
+  color: var(--c-accent);
+}
+
+.description {
+  max-width: 34ch;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  width: 100%;
+  max-width: 420px;
+  margin-inline: auto;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+}
+
+/* A 44px target around an 8px dot. */
+.dotButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+}
+
+.dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  /* The control-edge color, held at 3:1 on the page: a step you can go to has to be seen. */
+  background-color: var(--c-input);
+  transition: width var(--duration-normal) var(--ease-move);
+}
+
+@media (hover: hover) {
+  .dotButton:hover .dot {
+    background-color: var(--c-muted-foreground);
+  }
+}
+
+.dotButton:active .dot {
+  background-color: var(--c-muted-foreground);
+}
+
+/* The current step: wider, and in the text color (the icon carries the view's one accent). */
+.activeDot,
+.dotButton:hover .activeDot,
+.dotButton:active .activeDot {
+  width: 24px;
+  background-color: var(--c-foreground);
+}

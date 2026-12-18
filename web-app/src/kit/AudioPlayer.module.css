@@ -1,0 +1,106 @@
+.root {
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+
+.compact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+}
+
+.full {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-smd);
+}
+
+.artwork {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+}
+
+.headerText {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The kit's ghost button drawn as a circle: 32 in a row, 40 in the full player. */
+.root .play {
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: var(--radius-full);
+}
+
+.root .playMd {
+  width: 32px;
+  min-width: 32px;
+}
+
+.root .playLg {
+  width: 40px;
+  min-width: 40px;
+}
+
+.root .round {
+  border-radius: var(--radius-full);
+}
+
+.scrubber {
+  flex: 1;
+  min-width: 0;
+}
+
+.scrubberFull {
+  align-self: stretch;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.compactTime {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.compactMessage {
+  flex-shrink: 1;
+  text-align: right;
+}
+
+.timeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.timeSide {
+  flex: 1;
+  min-width: 0;
+}
+
+.timeEnd {
+  text-align: right;
+}
+
+.timeControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.root .speed {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}

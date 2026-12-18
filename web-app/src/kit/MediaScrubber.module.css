@@ -1,0 +1,76 @@
+/* 44px to press; a 4px track, inset 10px so a thumb at either end (and grown) is not cut off by a parent's overflow. */
+.root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding-inline: 10px;
+  border-radius: var(--radius-sm);
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.buffered,
+.progress {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.thumb {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  transition: transform var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .root:hover .thumb {
+    transform: scale(1.5);
+  }
+}
+
+.root:active .thumb,
+.thumb:focus-visible {
+  transform: scale(1.5);
+}
+
+/* Default: the theme's, for a themed surface such as `AudioPlayer`. */
+.default .track { background-color: var(--c-border); }
+.default .buffered { background-color: rgba(var(--c-muted-foreground-rgb), 0.35); }
+.default .progress,
+.default .thumb { background-color: var(--c-accent); }
+
+/* Overlay: white and translucent white, for controls over video. */
+.overlay .track { background-color: var(--media-track); }
+.overlay .buffered { background-color: var(--media-buffered); }
+.overlay .progress,
+.overlay .thumb { background-color: var(--media-ink); }
+
+.overlay .thumb:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--media-stage),
+    0 0 0 4px var(--media-ink);
+}
+
+.disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.disabled .thumb {
+  transform: none;
+}
