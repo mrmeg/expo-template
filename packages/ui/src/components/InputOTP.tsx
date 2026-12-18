@@ -2,6 +2,7 @@ import React, { useRef, useState, useCallback } from "react";
 import {
   View,
   TextInput as RNTextInput,
+  Keyboard,
   Pressable,
   StyleSheet,
   Platform,
@@ -15,6 +16,7 @@ import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { translateText } from "../lib/i18n";
 import type { Theme } from "../constants/colors";
 
 export interface InputOTPProps {
@@ -69,6 +71,23 @@ export interface InputOTPProps {
    * Custom style override for the container
    */
   style?: StyleProp<ViewStyle>;
+  /**
+   * Style for every cell: its `borderColor`, `borderWidth`, `borderRadius` or
+   * `backgroundColor`. Cells draw their edge in the theme's `input` color, and
+   * the error color still wins over a `borderColor` set here.
+   */
+  cellStyle?: StyleProp<ViewStyle>;
+  /**
+   * Style merged on top of `cellStyle` for the cell that takes the next
+   * character while the code is focused (the name `TextInput` uses for its
+   * focused state).
+   */
+  focusedStyle?: StyleProp<ViewStyle>;
+  /**
+   * Accessible name for the hidden input.
+   * @default translateText("otp.input", "Verification code input")
+   */
+  accessibilityLabel?: string;
 }
 
 const CELL_WIDTH = 36;
@@ -117,6 +136,9 @@ function InputOTP({
   secureTextEntry = false,
   inputMode = "numeric",
   style: styleOverride,
+  cellStyle,
+  focusedStyle,
+  accessibilityLabel,
 }: InputOTPProps) {
   const { theme } = useTheme();
   // `ComponentRef<typeof RNTextInput>` rather than RN 0.88's `TextInputInstance`,
@@ -130,9 +152,15 @@ function InputOTP({
   const activeIndex = Math.min(value.length, length - 1);
 
   const focusInput = useCallback(() => {
-    if (!disabled) {
-      inputRef.current?.focus();
+    const input = inputRef.current;
+    if (disabled || !input) return;
+    // Android's Back hides the keyboard and leaves the input focused, and
+    // focusing a focused input does nothing: let go first, or no press on a
+    // cell brings the keyboard back.
+    if (Platform.OS === "android" && input.isFocused() && !Keyboard.isVisible()) {
+      input.blur();
     }
+    input.focus();
   }, [disabled]);
 
   const handleChangeText = useCallback(
@@ -193,7 +221,11 @@ function InputOTP({
         textContentType="oneTimeCode"
         caretHidden
         style={styles.hiddenInput}
-        accessibilityLabel="Verification code input"
+        accessibilityLabel={
+          accessibilityLabel ??
+          translateText("otp.input", "Verification code input") ??
+          "Verification code input"
+        }
         importantForAccessibility="yes"
       />
 
@@ -218,6 +250,8 @@ function InputOTP({
               hasError={hasError}
               disabled={disabled}
               theme={theme}
+              cellStyle={cellStyle}
+              focusedStyle={focusedStyle}
               onPress={focusInput}
             />
           );
@@ -245,6 +279,8 @@ interface OTPCellProps {
   hasError: boolean;
   disabled: boolean;
   theme: Theme;
+  cellStyle?: StyleProp<ViewStyle>;
+  focusedStyle?: StyleProp<ViewStyle>;
   onPress: () => void;
 }
 
@@ -256,6 +292,8 @@ function OTPCell({
   hasError,
   disabled,
   theme,
+  cellStyle,
+  focusedStyle,
   onPress,
 }: OTPCellProps) {
   // borderWidth is a layout property — animating it forces a JS-thread layout
@@ -268,14 +306,17 @@ function OTPCell({
     ? theme.colors.destructive
     : isActive
       ? theme.colors.primary
-      : theme.colors.border;
+      : theme.colors.input;
 
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={`Digit ${index + 1} of ${total}`}
+      accessibilityLabel={
+        translateText("otp.digit", `Digit ${index + 1} of ${total}`, { n: index + 1, total }) ??
+        `Digit ${index + 1} of ${total}`
+      }
       accessibilityState={{ disabled }}
       hitSlop={CELL_HIT_SLOP}
     >
@@ -295,6 +336,10 @@ function OTPCell({
             opacity: disabled ? 0.5 : 1,
             borderColor,
           },
+          cellStyle,
+          isActive && focusedStyle,
+          // The error color wins over a caller's `borderColor`, as on `TextInput`.
+          hasError && { borderColor },
         ]}
       >
         <StyledText

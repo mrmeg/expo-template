@@ -11,10 +11,8 @@
  *    live source reports this session so cold starts render from disk instead of
  *    holding the splash screen on a network round-trip.
  *
- * `devOverride` is a development-only switch. Lifted from Mindmap
- * `client/features/pro/proStore.ts` (selectors, dev override) and NeuroSpicy
- * `client/services/subscription/entitlementSnapshot.ts` (user- and
- * version-scoped snapshot, revocations persisted too, sign-out deletes it).
+ * `devOverride` is a development-only switch. Snapshots are user- and
+ * version-scoped, revocations are persisted too, and sign-out deletes them.
  */
 import { createStore, type StoreApi } from "zustand/vanilla";
 

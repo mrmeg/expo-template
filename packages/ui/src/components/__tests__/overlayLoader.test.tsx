@@ -1,0 +1,541 @@
+/**
+ * Web overlay lazy-loading resilience:
+ * - A failed chunk load never throws out of the kit; the trigger and page stay
+ *   intact, the pop-up stays closed, and the error logs once per failed attempt.
+ * - A failed load is never remembered: the next press (or state-driven open)
+ *   tries again and opens the pop-up once the chunk arrives.
+ * - A pop-up opened by app state before its chunk arrives opens when the chunk
+ *   arrives.
+ * - `preloadOverlays` resolves when ready and rejects without emitting an
+ *   unhandled rejection of its own.
+ */
+import React from "react";
+import { Pressable, Text, View } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { createOverlayLoader } from "../overlayPrimitives/overlayLoader";
+import { createLazyOverlayHelpers } from "../overlayPrimitives/lazyPart";
+
+type MockOpenChange = (open: boolean) => void;
+
+/** Minimal in-memory stand-in for `@rn-primitives` web parts. */
+function createMockEngine() {
+  const DialogCtx = React.createContext<{ open: boolean; onOpenChange: MockOpenChange }>({
+    open: false,
+    onOpenChange: () => {},
+  });
+
+  const DialogRoot = ({
+    open: controlledOpen,
+    defaultOpen = false,
+    onOpenChange,
+    children,
+  }: {
+    open?: boolean;
+    defaultOpen?: boolean;
+    onOpenChange?: MockOpenChange;
+    children?: React.ReactNode;
+  }) => {
+    const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+    const open = controlledOpen ?? uncontrolledOpen;
+    const handleChange = (next: boolean) => {
+      if (controlledOpen === undefined) setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    };
+    return (
+      <DialogCtx.Provider value={{ open, onOpenChange: handleChange }}>
+        <View>{children}</View>
+      </DialogCtx.Provider>
+    );
+  };
+
+  const DialogTrigger = React.forwardRef<unknown, { children?: React.ReactNode; onPress?: () => void }>(
+    ({ children, onPress, ...rest }, _ref) => {
+      const { open, onOpenChange } = React.useContext(DialogCtx);
+      return (
+        <Pressable
+          role="button"
+          onPress={() => {
+            onPress?.();
+            onOpenChange(!open);
+          }}
+          {...rest}
+        >
+          {children}
+        </Pressable>
+      );
+    },
+  );
+
+  const DialogContent = ({ children }: { children?: React.ReactNode }) => {
+    const { open } = React.useContext(DialogCtx);
+    return open ? <View testID="dialog-body">{children}</View> : null;
+  };
+
+  const PopoverCtx = React.createContext<{ open: boolean; onOpenChange: MockOpenChange }>({
+    open: false,
+    onOpenChange: () => {},
+  });
+
+  const PopoverRoot = ({
+    onOpenChange,
+    children,
+  }: {
+    onOpenChange?: MockOpenChange;
+    children?: React.ReactNode;
+  }) => {
+    const [open, setOpen] = React.useState(false);
+    const handleChange = (next: boolean) => {
+      setOpen(next);
+      onOpenChange?.(next);
+    };
+    return (
+      <PopoverCtx.Provider value={{ open, onOpenChange: handleChange }}>
+        <View>{children}</View>
+      </PopoverCtx.Provider>
+    );
+  };
+
+  const PopoverTrigger = React.forwardRef<
+    { open?: () => void; close?: () => void },
+    { children?: React.ReactNode }
+  >(({ children, ...rest }, ref) => {
+    const { open, onOpenChange } = React.useContext(PopoverCtx);
+    React.useImperativeHandle(ref, () => ({
+      open: () => onOpenChange(true),
+      close: () => onOpenChange(false),
+    }));
+    return (
+      <Pressable role="button" onPress={() => onOpenChange(!open)} {...rest}>
+        {children}
+      </Pressable>
+    );
+  });
+
+  const PopoverContent = ({ children }: { children?: React.ReactNode }) => {
+    const { open } = React.useContext(PopoverCtx);
+    return open ? <View testID="popover-body">{children}</View> : null;
+  };
+
+  const SelectCtx = React.createContext<{
+    open: boolean;
+    value?: { value: string; label: string };
+    onOpenChange: MockOpenChange;
+  }>({
+    open: false,
+    onOpenChange: () => {},
+  });
+
+  const SelectRoot = ({
+    value,
+    defaultValue,
+    children,
+  }: {
+    value?: { value: string; label: string };
+    defaultValue?: { value: string; label: string };
+    children?: React.ReactNode;
+  }) => {
+    const [open, setOpen] = React.useState(false);
+    return (
+      <SelectCtx.Provider value={{ open, value: value ?? defaultValue, onOpenChange: setOpen }}>
+        <View>{children}</View>
+      </SelectCtx.Provider>
+    );
+  };
+
+  const SelectTrigger = React.forwardRef<
+    { open?: () => void; close?: () => void },
+    { children?: React.ReactNode }
+  >(({ children, ...rest }, ref) => {
+    const { open, onOpenChange } = React.useContext(SelectCtx);
+    React.useImperativeHandle(ref, () => ({
+      open: () => onOpenChange(true),
+      close: () => onOpenChange(false),
+    }));
+    return (
+      <Pressable role="button" onPress={() => onOpenChange(!open)} {...rest}>
+        {children}
+      </Pressable>
+    );
+  });
+
+  const SelectValue = ({ placeholder }: { placeholder?: string }) => {
+    const { value } = React.useContext(SelectCtx);
+    return <Text>{value?.label ?? placeholder}</Text>;
+  };
+
+  const SelectPortal = ({ children }: { children?: React.ReactNode }) => {
+    const { open } = React.useContext(SelectCtx);
+    return open ? <View testID="select-portal">{children}</View> : null;
+  };
+
+  return {
+    dialog: {
+      Root: DialogRoot,
+      Trigger: DialogTrigger,
+      Content: DialogContent,
+      useRootContext: () => React.useContext(DialogCtx),
+    },
+    popover: {
+      Root: PopoverRoot,
+      Trigger: PopoverTrigger,
+      Content: PopoverContent,
+      useRootContext: () => React.useContext(PopoverCtx),
+    },
+    select: {
+      Root: SelectRoot,
+      Trigger: SelectTrigger,
+      Value: SelectValue,
+      Portal: SelectPortal,
+      useRootContext: () => React.useContext(SelectCtx),
+    },
+  };
+}
+
+function flushMicrotasks() {
+  return act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe("createOverlayLoader", () => {
+  it("shares one in-flight load across concurrent callers and caches success", async () => {
+    let resolveLoad!: (value: string) => void;
+    const loadModule = jest.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveLoad = resolve;
+        }),
+    );
+    const loader = createOverlayLoader(loadModule);
+
+    const a = loader.load();
+    const b = loader.load();
+    expect(a).toBe(b);
+    expect(loadModule).toHaveBeenCalledTimes(1);
+
+    resolveLoad("engine");
+    await expect(a).resolves.toBe("engine");
+    expect(loader.getSnapshot()).toBe("engine");
+
+    await expect(loader.load()).resolves.toBe("engine");
+    expect(loadModule).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears a failed load immediately, logs once per failure, and emits no unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+
+    try {
+      const error = new Error("offline");
+      const onError = jest.fn();
+      const loadModule = jest
+        .fn<Promise<string>, []>()
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce("ready");
+
+      const loader = createOverlayLoader(loadModule, onError);
+
+      // Fire-and-forget two concurrent callers: both share one failure, logged once.
+      void loader.load();
+      void loader.load();
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(loadModule).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith(error);
+      expect(loader.getSnapshot()).toBeNull();
+      expect(unhandled).toEqual([]);
+
+      // Next call retries immediately and succeeds.
+      await expect(loader.load()).resolves.toBe("ready");
+      expect(loadModule).toHaveBeenCalledTimes(2);
+      expect(loader.getSnapshot()).toBe("ready");
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+});
+
+describe("lazy web overlay primitives resilience", () => {
+  it("survives a failed load without an error boundary, keeps the trigger intact, and opens on a retry press", async () => {
+    const mockEngine = createMockEngine();
+    const onError = jest.fn();
+    const loadModule = jest
+      .fn<Promise<typeof mockEngine>, []>()
+      .mockRejectedValueOnce(new Error("offline on mount"))
+      .mockRejectedValueOnce(new Error("still offline"))
+      .mockResolvedValueOnce(mockEngine);
+
+    const loader = createOverlayLoader(loadModule, onError);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const Root = lazyRoot("dialog", "Root");
+    const Trigger = lazyPart("dialog", "Trigger");
+    const Content = lazyPart("dialog", "Content");
+
+    // 1. First render (offline): no throw, trigger & surrounding page stay rendered, pop-up stays closed.
+    await render(
+      <View>
+        <Text>Page stays visible</Text>
+        <Root>
+          <Trigger>
+            <Text>Open dialog</Text>
+          </Trigger>
+          <Content>
+            <Text>Dialog body</Text>
+          </Content>
+        </Root>
+      </View>,
+    );
+    await flushMicrotasks();
+
+    expect(screen.getByText("Page stays visible")).toBeTruthy();
+    expect(screen.getByText("Open dialog")).toBeTruthy();
+    expect(screen.queryByTestId("dialog-body")).toBeNull();
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    // 2. First press while still offline: retries, logs once more, stays closed.
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+
+    expect(screen.getByText("Open dialog")).toBeTruthy();
+    expect(screen.queryByTestId("dialog-body")).toBeNull();
+    expect(loadModule).toHaveBeenCalledTimes(2);
+    expect(onError).toHaveBeenCalledTimes(2);
+
+    // 3. Second press once network is back: loads and opens immediately.
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+
+    expect(loadModule).toHaveBeenCalledTimes(3);
+    expect(screen.getByTestId("dialog-body")).toBeTruthy();
+    expect(screen.getByText("Dialog body")).toBeTruthy();
+  });
+
+  it("opens an uncontrolled Popover / Select via its trigger handle once a retry press succeeds", async () => {
+    const mockEngine = createMockEngine();
+    const loadModule = jest
+      .fn<Promise<typeof mockEngine>, []>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(mockEngine);
+
+    const loader = createOverlayLoader(loadModule);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const PopoverRoot = lazyRoot("popover", "Root");
+    const PopoverTrigger = lazyPart("popover", "Trigger");
+    const PopoverContent = lazyPart("popover", "Content");
+
+    await render(
+      <PopoverRoot>
+        <PopoverTrigger>
+          <Text>Show popover</Text>
+        </PopoverTrigger>
+        <PopoverContent>
+          <Text>Popover body</Text>
+        </PopoverContent>
+      </PopoverRoot>,
+    );
+    await flushMicrotasks();
+    expect(screen.queryByTestId("popover-body")).toBeNull();
+
+    // Press once network is back: loads and opens through the real trigger handle.
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+
+    expect(screen.getByTestId("popover-body")).toBeTruthy();
+  });
+
+  it("keeps Select.Value readable while the chunk is unavailable and opens once recovered", async () => {
+    const mockEngine = createMockEngine();
+    const loadModule = jest
+      .fn<Promise<typeof mockEngine>, []>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(mockEngine);
+
+    const loader = createOverlayLoader(loadModule);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const SelectRoot = lazyRoot("select", "Root");
+    const SelectTrigger = lazyPart("select", "Trigger");
+    const SelectValue = lazyPart("select", "Value");
+    const SelectPortal = lazyPart("select", "Portal");
+
+    await render(
+      <SelectRoot value={{ value: "us", label: "United States" }}>
+        <SelectTrigger>
+          <SelectValue placeholder="Choose country" />
+        </SelectTrigger>
+        <SelectPortal>
+          <Text>Options</Text>
+        </SelectPortal>
+      </SelectRoot>,
+    );
+    await flushMicrotasks();
+
+    expect(screen.getByText("United States")).toBeTruthy();
+    expect(screen.queryByTestId("select-portal")).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+
+    expect(screen.getByTestId("select-portal")).toBeTruthy();
+  });
+
+  it("opens a state-controlled overlay automatically once its chunk arrives", async () => {
+    const mockEngine = createMockEngine();
+    let resolveEngine!: (engine: typeof mockEngine) => void;
+    const loadModule = jest.fn(
+      () =>
+        new Promise<typeof mockEngine>((resolve) => {
+          resolveEngine = resolve;
+        }),
+    );
+
+    const loader = createOverlayLoader(loadModule);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const Root = lazyRoot("dialog", "Root");
+    const Content = lazyPart("dialog", "Content");
+
+    await render(
+      <Root open onOpenChange={() => {}}>
+        <Content>
+          <Text>State-opened content</Text>
+        </Content>
+      </Root>,
+    );
+
+    expect(screen.queryByTestId("dialog-body")).toBeNull();
+
+    await act(async () => {
+      resolveEngine(mockEngine);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByTestId("dialog-body")).toBeTruthy();
+    expect(screen.getByText("State-opened content")).toBeTruthy();
+  });
+
+  it("retries when a controlled overlay flips open after an earlier offline mount", async () => {
+    const mockEngine = createMockEngine();
+    const loadModule = jest
+      .fn<Promise<typeof mockEngine>, []>()
+      .mockRejectedValueOnce(new Error("offline on mount"))
+      .mockResolvedValueOnce(mockEngine);
+
+    const loader = createOverlayLoader(loadModule);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const Root = lazyRoot("dialog", "Root");
+    const Content = lazyPart("dialog", "Content");
+
+    const { rerender } = await render(
+      <Root open={false} onOpenChange={() => {}}>
+        <Content>
+          <Text>Controlled content</Text>
+        </Content>
+      </Root>,
+    );
+    await flushMicrotasks();
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("dialog-body")).toBeNull();
+
+    await rerender(
+      <Root open onOpenChange={() => {}}>
+        <Content>
+          <Text>Controlled content</Text>
+        </Content>
+      </Root>,
+    );
+    await flushMicrotasks();
+
+    expect(loadModule).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("dialog-body")).toBeTruthy();
+  });
+
+  it("opens a controlled Dialog on retry press without flipping open while offline", async () => {
+    const mockEngine = createMockEngine();
+    const loadModule = jest
+      .fn<Promise<typeof mockEngine>, []>()
+      .mockRejectedValueOnce(new Error("offline on mount"))
+      .mockRejectedValueOnce(new Error("still offline"))
+      .mockResolvedValueOnce(mockEngine);
+
+    const loader = createOverlayLoader(loadModule);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const Root = lazyRoot("dialog", "Root");
+    const Trigger = lazyPart("dialog", "Trigger");
+    const Content = lazyPart("dialog", "Content");
+
+    const onOpenChange = jest.fn();
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <Root
+          open={open}
+          onOpenChange={(next: boolean) => {
+            onOpenChange(next);
+            setOpen(next);
+          }}
+        >
+          <Trigger>
+            <Text>Open controlled</Text>
+          </Trigger>
+          <Content>
+            <Text>Controlled dialog body</Text>
+          </Content>
+        </Root>
+      );
+    }
+
+    await render(<Harness />);
+    await flushMicrotasks();
+
+    // Still offline: pressing trigger retries, fails, and does not falsely flip `open`.
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("dialog-body")).toBeNull();
+
+    // Online: pressing trigger loads and calls `onOpenChange(true)` to open the dialog.
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(screen.getByTestId("dialog-body")).toBeTruthy();
+  });
+
+  it("preloadOverlays resolves when ready and rejects without an unhandled rejection when ignored", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+
+    try {
+      const mockEngine = createMockEngine();
+      const loadModule = jest
+        .fn<Promise<typeof mockEngine>, []>()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce(mockEngine);
+      const loader = createOverlayLoader(loadModule);
+      const { preloadOverlays } = createLazyOverlayHelpers(loader);
+
+      // Caller awaits the rejection.
+      await expect(preloadOverlays()).rejects.toThrow("offline");
+
+      // Fire-and-forget rejection on another loader emits no unhandledRejection.
+      const failingLoader = createOverlayLoader(() => Promise.reject(new Error("offline 2")));
+      const { preloadOverlays: preloadFailing } = createLazyOverlayHelpers(failingLoader);
+      void preloadFailing();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(unhandled).toEqual([]);
+
+      // Retry on the first loader resolves cleanly.
+      await expect(preloadOverlays()).resolves.toBeUndefined();
+      expect(loader.getSnapshot()).toBe(mockEngine);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+});

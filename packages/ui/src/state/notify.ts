@@ -28,7 +28,7 @@ import type {
  * await notify.promise(saveProfile(), {
  *   loading: "Saving…",
  *   success: "Profile saved",
- *   error: "Could not save profile",
+ *   error: "Couldn't save your profile",
  * });
  * ```
  */

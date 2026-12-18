@@ -3,6 +3,138 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.47.0]
+
+No app code has to change to upgrade from 0.46.0. On web, anything opened from
+a `BottomSheet` now shows on top of it, so drop a workaround an app has for
+that. Field and control edges are darker, a native text field shows focus on
+its own, and a long `Button` label wraps; read the first four items under
+Fixed, then drop an app's own field-edge color, `focusedStyle` for focus and
+`flexShrink` patch on a button. A `Badge` or compact `ThemeSelector` in a
+centered or end-aligned parent moves to the center or the end. Two sheets
+stacked on web still close together on Escape or a drag with `@expo/ui` up to
+58.0.29; 58.0.30 and later close only the top one.
+
+### Fixed
+
+- **A control's edge reaches 3:1 on the page.** The default `input` color was
+  about 1.3 to 1.8:1 against `background` and `card` (light `#E5E5E5`, dark
+  `#333333`), so a field, a Select or an OTP cell nearly vanished and several
+  apps set their own. It is now `#8E8E8E` in light and `#666666` in dark, 3:1 or
+  more on `background`, `card`, `popover` (and light `surfaceSunken`), and
+  `classicLook` keeps its zinc hue at `#8D8D90` / `#676769`. `border` is
+  unchanged for dividers and panels. `Select`'s trigger and `InputOTP`'s cells
+  drew `border` and now draw `input`. An outline `Button` and the unchecked
+  `Switch` track already followed `input`, so the button's edge is darker in both
+  schemes and the track is darker in light mode. `Checkbox` and `RadioGroup` keep
+  their stronger `textDim` outline. A test guards the pairs in both schemes. An
+  app that sets `input` itself keeps its value and can drop it if it was only
+  reaching 3:1.
+- **A native text field shows focus without a `focusedStyle`.** On iOS and
+  Android the edge moves to `ring` while the field is focused, as on web, and
+  only its color changes, so the field does not jump. A `borderColor` in your
+  `style` or `focusedStyle` still wins, and the error color wins over both, so
+  an app that passed a `focusedStyle` for this looks the same and can remove it.
+- **`InputOTP` takes `cellStyle` and `focusedStyle`.** Its cells followed
+  `border` with no way to set the edge. They now follow `input` (above), and
+  `cellStyle` styles every cell and `focusedStyle` the cell taking the next digit
+  while the code is focused, the same name `TextInput` uses. The error color
+  still wins over a `borderColor` you set.
+- **A long `Button` label wraps inside the button.** The label and its wrapper
+  could not shrink, so on a narrow parent or at a large text size the label ran
+  out of the button's edge. Both now shrink, and an accessory keeps its size.
+- **Web: a disabled filled `Button` no longer shows a faint darker band behind
+  its label.** Chrome drew the label of a half-transparent button through a
+  layer of its own, which showed as a band the width of the label's tile, most
+  of all on a full-width button. The disabled surface now has its own layer
+  (`will-change: opacity`), so the fill and label are drawn together. Native is
+  unchanged.
+- **`ThemeSelector`'s selected segment is the kit's raised pill.** It was a
+  hairline box with no lift, which read as a hole in the track in light mode. It
+  now uses the same fill and shadow as `SegmentedControl`, and its labels use the
+  `base` text step (14, was a fixed 13) so they grow with the system text size
+  and shrink before they are cut in a fixed-width segment.
+- **Web: overlays and toasts opened from a `BottomSheet` now show on top of it.**
+  `Select`, `DropdownMenu` (including sub-menus), `Popover`, `Tooltip`,
+  `Dialog`, `AlertDialog`, and `Notification` toasts previously rendered behind
+  the sheet's HTML `<dialog>`, leaving them hidden or non-interactive on both
+  modal (`showModal()`) and non-modal (`inert`) versions of `@expo/ui`. Overlays
+  opened inside a sheet now portal into a sibling layer container at the end of
+  that sheet's `<dialog>`, and active toasts follow the top open sheet without
+  vanishing or restarting their timer when a sheet closes. Overlays outside a
+  sheet and native platforms are unchanged. `react-dom` is declared as an
+  optional peer dependency and imported only in a web-only portal helper.
+- **Web: Escape with a sheet open over a `Drawer` closed the drawer and the
+  sheet with it. It now closes the sheet first.**
+- **`Badge` and `ThemeSelector`'s compact track follow their parent's
+  `alignItems`.** Both used to set `alignSelf: "flex-start"` on themselves, so
+  in a parent with `alignItems: "center"` or `"flex-end"` they stayed at the
+  start (left in a column, top in a row). They are now centered or end-aligned
+  there, while staying content-sized at the start in a default stretch column
+  or row. `ThemeSelector`'s `showLabels`, an explicit `style.alignSelf`, and a
+  `style` measured against the parent (`flex`, `flexGrow`, `flexShrink`,
+  `flexBasis`, `aspectRatio`, a percentage width, height or margin, and
+  `position: "absolute"`) work as before. Each now sits inside a layout-only
+  `View`; tests that read the badge's or track's host parent will see that
+  `View`.
+- **A disabled `RadioGroup` or `ToggleGroup` disables and dims every item.**
+  The group's `disabled` reached only the primitive, which refused a press on
+  a radio's circle or on a toggle. A press on a radio's label still changed the
+  value, and no item was dimmed; each item read only its own `disabled`. Both
+  now follow the group's as well.
+- **Web: `keyboardType` on a `TextInput` reaches the browser.** The web field
+  always passed `inputMode="text"` unless you set `inputMode`, and
+  react-native-web reads `keyboardType` only when `inputMode` is unset, so
+  `keyboardType="email-address"` rendered `type="text"` with the plain
+  keyboard on a phone. `inputMode` now defaults to `"text"` only when neither
+  prop is passed. iOS and Android were not affected.
+- **Web: a `TextInput` whose `variant` changes to or from `"underlined"` no
+  longer throws.** The web field called a hook for the other variants only, so
+  the change altered the hook order and React threw ("Rendered fewer hooks
+  than expected"), taking the screen to its error boundary. A fixed `variant`
+  was not affected.
+- **Android: pressing an `InputOTP` cell brings the keyboard back after Back hid
+  it.** Back hides the keyboard but leaves the hidden input focused, and focusing
+  a focused input does nothing, so no press on a cell could bring the keyboard
+  up again and a code could not be typed. iOS and web are unchanged.
+- **`BottomSheet.Close` is announced as a "Close" button.** Without `asChild`
+  it used to render a bare `Pressable` with no role or label, so an icon-only
+  close was read out by a screen reader as nothing. It now sets
+  `accessibilityRole="button"` and `accessibilityLabel="Close"`, and accepts
+  an `accessibilityLabel` prop when you want another name. With `asChild`, the
+  child keeps any role or label it already sets and receives the button role
+  and label only when it has none; a `Button` keeps its visible `text` as its
+  name.
+- **Built-in screen-reader labels and hints now follow `configureExpoUiI18n`.**
+  Fixed English names in `BottomSheet` (handle and close controls), `Drawer`
+  (backdrop, close, and sidebar toggle), `TextInput` (clear, show/hide
+  password, web error icon, and native required hint), `InputOTP` (input and
+  digit cells), `Carousel` (live page status and slide dots), `AvatarGroup`
+  (count summary), and `ThemeSelector` (default segment labels) now translate
+  through `configureExpoUiI18n`, with today's English as the fallback and
+  caller-passed props still winning. `translateText` now treats an empty string
+  or a returned key (as `i18next` returns for missing keys) as untranslated and
+  falls back to English instead of speaking a raw key name; every key is listed
+  in `packages/ui/README.md`.
+- **Web: a failed overlay chunk load no longer crashes the page.** When
+  `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select`, or `Tooltip`
+  cannot fetch its web engine (offline, or a stale chunk after a deploy), the
+  kit now logs the error once to `console.error`, leaves the page and trigger
+  intact with the pop-up closed, and tries again on the next press or
+  state-driven open; a pop-up already open in state opens once the chunk
+  arrives. Apps can also call `preloadOverlays()` from `@mrmeg/expo-ui/lib`
+  when idle to fetch the chunk early.
+- **Web: an overlay `Drawer` now manages keyboard focus and hides the page
+  behind it.** Opening a modal drawer moves focus into the panel, traps `Tab`
+  and `Shift+Tab` inside it, marks the covered page `aria-hidden="true"` for
+  screen readers, and returns focus to the element that opened it on close (if
+  still on the page), alongside existing `Escape` dismissal. The docked `rail`
+  variant and native platforms are unchanged.
+- **`classicLook` contrast reaches 4.5:1 on links, teal fills, and destructive
+  controls.** Light mode keeps `#14b8a6` as the accent fill and moves `link` to
+  `#0F766E`, `accentForeground` to `#09090B`, and `destructive` to `#DC2626`;
+  dark mode moves `destructiveForeground` to `#18181B`.
+
 ## [0.46.0]
 
 No app code has to change to upgrade from 0.45.0. On an iPhone, an app's own
@@ -1022,7 +1154,7 @@ Geist; build them from `interFamilies` if you need Inter there.
   no longer downloads them: 191 kB raw / 36 kB brotli leave first load in the
   template. An app saves what it was shipping in first load. The chunk holds all six
   engines, so an app that only used an overlay on a lazy route saves nothing and its
-  total JS grows: Keepwatch, which uses only `Select`, kept the same first load and
+  total JS grows: an app using only `Select` kept the same first load and
   gained about 14 kB brotli in total. Native is unchanged and no component API changes.
 - Until that chunk has loaded, an overlay `Root`'s subtree, including a `Select`
   trigger, renders nothing. This applies to a client-side navigation and, in an app
@@ -1533,7 +1665,7 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   (an RN `Modal` on iOS since 0.27.1) from the same handler failed on iOS: the
   `UISheetPresentationController` was still dismissing when the `Modal` asked the
   same presenter to present, UIKit rejected it ("already presenting") and RN does
-  not retry, so fieldnest #42 opened its Start Trip dialog on a 500 ms timer.
+  not retry, forcing an app to open a follow-up dialog on a 500 ms timer.
   `onOpenChange(false)` fires when the close is requested, not when the sheet is
   gone; `onDismissed` fires when it is. iOS: `@expo/ui` raises its close callback
   from the native `onDismiss` event of SwiftUI `.sheet(isPresented:onDismiss:)`,
@@ -1806,8 +1938,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   a 16 px target. The trigger now stretches across the wrapper instead.
 
 - **`PopoverContent` keeps its surface under a caller `style`, opens where there
-  is room, and scrolls when tall.** Four defects mindmap patched around in its
-  graph control panels and search results:
+  is room, and scrolls when tall.** Fixes four defects apps had to work around
+  in tall or multi-column popover panels:
   - A `style` replaced the whole surface (the props spread came after the
     package style), so `style={{ padding: 16 }}` left a see-through card. The
     caller's style now merges over the background, border, radius and shadow.
@@ -1872,8 +2004,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   no avoidance owner).
 - **A tap on dead space inside `Dialog` / `AlertDialog` content dismisses the
   keyboard (iOS, Android).** With a dialog field focused, tapping the card's
-  padding, a label or the gap between fields and footer left the keyboard up
-  (fieldnest start-trip matrix B3): the iOS `Modal` and the Android portal tree
+  padding, a label or the gap between fields and footer left the keyboard up:
+  the iOS `Modal` and the Android portal tree
   sit outside any app-level `DismissKeyboard`, and the dialog mounted no
   boundary of its own. `DialogContent` and `AlertDialogContent` now carry the
   package tap-away boundary (`useKeyboardDismissResponder`, the one
@@ -1995,8 +2127,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   controller and otherwise removes the SwiftUI view, so every hosted control
   inside a dialog — the package `TextInput`, and `Slider` / `SegmentedControl`
   — was a zero-height box: no editable accessibility element, no focus, no
-  keyboard (fieldnest `start-trip-modal-keyboard-avoidance`, iOS 27 simulator,
-  0.27.0; reproduced in the template's `Dialog` `form` variant, where the
+  keyboard (seen on the iOS 27 simulator on 0.27.0, and reproduced in the
+  template's `Dialog` `form` variant, where the
   accessibility tree listed only the two field labels and a tap raised no
   keyboard, while the same content mounted and focused with the overlay
   replaced by a Fragment — but then did not move for the keyboard, because the
@@ -2038,7 +2170,7 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   window, which does not draw while the sheet's own dialog window animates the
   IME, so the column kept its detent height until the activity redrew
   (expo/expo#47778, fixed by expo/expo#47810 in 57.0.4 and 58.0.0; no 56.x
-  release has it). That is the clipped `Footer` tractor-tools-direct #32 saw on
+  release has it). That caused a clipped `Footer` on
   Expo 57 with core 57.0.3, and background/resume "fixing" it. The package adds
   no inset or height of its own — nothing in JS can observe a size the shadow
   tree never received — and instead warns once in development on Android when
@@ -2053,7 +2185,7 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
   prop is that opacity has its children hoisted into the parent while the
   opacity is 1 and pulled back under it when the opacity changes, and a flip
   that raced a navigation pop crashed with `addViewAt: cannot insert view …
-  View already has a parent` (doglog #57, Pixel 6a). Those Views now set
+  View already has a parent` (seen on a Pixel 6a). Those Views now set
   `collapsable={false}` on Android so the native tree shape is fixed across
   state. iOS and web are unchanged. `stateSurfaceProps()` from
   `@mrmeg/expo-ui/lib` is the same guard for app-owned surfaces; RN's
@@ -2087,8 +2219,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
 - **`StyledText` is non-selectable by default on Android.** RN implements
   `selectable` with `TextView.setTextIsSelectable(true)`, which makes the label
   focusable-in-touch-mode, so a tap on any default `StyledText` next to a
-  focused `TextInput` moved view focus to the label and hid the keyboard
-  (tractor-tools-direct #19, mindmap #38 worked around it per label). The
+  focused `TextInput` moved view focus to the label and hid the keyboard,
+  forcing apps to work around it per label. The
   Android default is now `false`; pass `selectable` to opt copyable content in.
   iOS and web keep `true`, an explicit `selectable` prop still wins everywhere,
   and `TextSelectabilityContext` still overrides the platform default. Consumers
@@ -2117,8 +2249,8 @@ Optionally list `tabIcons` and run `bunx expo-ui-icons tabs` to replace
 - **`TextInput` no longer forwards the Android mount blur.** Compose reports
   `isFocused=false` when the field is first composed and the Android field
   forwarded it as `onBlur`, so forms validating on blur showed "required"
-  errors before the user typed anything (tractor-tools-direct #28 gated it in
-  app code). `onBlur` now fires only after the field has reported focus, and a
+  errors before the user typed anything, forcing apps to gate it in
+  app code. `onBlur` now fires only after the field has reported focus, and a
   repeated blur with no focus in between is dropped too. Android only; iOS and
   web are unchanged. Consumers can drop touched-field guards added for this.
 - **`BottomSheet.Body` no longer swallows the first tap on its controls while a

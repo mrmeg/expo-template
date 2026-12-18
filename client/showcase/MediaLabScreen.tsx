@@ -944,7 +944,7 @@ export default function MediaLabScreen() {
       const asset = result.canceled ? undefined : result.assets?.[0];
       if (asset) setPicked((previous) => ({ ...previous, [asset.type === "video" ? "video" : "image"]: asset.uri }));
     } catch (error) {
-      setPickError(error instanceof Error ? error.message : "Could not open the library");
+      setPickError(error instanceof Error ? error.message : "Couldn't open the library");
     } finally {
       pickedRef.current = false;
     }

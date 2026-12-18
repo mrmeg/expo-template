@@ -1,4 +1,14 @@
-import React, { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import React, {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import {
   View,
   ViewProps,
@@ -24,7 +34,12 @@ import { Icon } from "./Icon";
 import { useAncestorClaimWarning, useKeyboardDismissResponder } from "./keyboardDismiss";
 import { warnIfBottomSheetHostDropsResize } from "./bottomSheetHostSupport";
 import { awaitDialogClose } from "./bottomSheetDismiss";
+import {
+  BottomSheetPortalContext,
+  useSheetPortalContainer,
+} from "./bottomSheetPortal";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
+import { translateText } from "../lib/i18n";
 
 /**
  * BottomSheet — a sliding bottom sheet with a compound API, backed by the
@@ -32,7 +47,7 @@ import { WebDocumentScrollOff } from "../state/webDocumentScroll";
  *
  *   - iOS:     SwiftUI `.sheet()` with presentation detents
  *   - Android: Material3 `ModalBottomSheet`
- *   - Web:     `vaul` drawer (bundled with @expo/ui)
+ *   - Web:     HTML `<dialog>` (bundled with @expo/ui)
  *
  * The compound surface (Trigger / Content / Handle / Header / Body / Footer /
  * Close), controlled + uncontrolled state, and theming match a hand-rolled
@@ -237,7 +252,7 @@ interface BottomSheetContentProps extends ViewProps {
   /** Accepted for call-site ergonomics; ignored (platform owns keyboard). */
   dismissKeyboardOnDrag?: boolean;
   /**
-   * Style for the native sheet surface — the web (vaul) panel, Android
+   * Style for the native sheet surface: the web `<dialog>` panel, Android
    * `containerColor`, iOS `presentationBackground`. Merged over the themed card
    * default. This is the sheet's only background: the RN content column paints
    * no fill of its own, so a translucent color here reads as one layer from the
@@ -263,12 +278,18 @@ interface BottomSheetFooterProps extends ViewProps {
 
 interface BottomSheetHandleProps {
   style?: StyleProp<ViewStyle>;
+  /** Accessible name for the handle. @default translateText("sheet.changeHeight", "Change sheet height") */
+  accessibilityLabel?: string;
+  /** Accessible hint for the handle. @default translateText("sheet.changeHeightHint", "Moves the sheet to the next snap point") */
+  accessibilityHint?: string;
 }
 
 interface BottomSheetCloseProps {
   asChild?: boolean;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Accessible name for the close control. @default translateText("sheet.close", "Close") */
+  accessibilityLabel?: string;
 }
 
 type SnapDirection = -1 | 1;
@@ -459,7 +480,7 @@ function SheetCloseButton({ style }: { style?: StyleProp<ViewStyle> }) {
     <Animated.View style={[style, scaleStyle]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={translateText("sheet.close", "Close") ?? "Close"}
         onPress={() => onOpenChange(false)}
         onPressIn={pressHandlers.onPressIn}
         onPressOut={pressHandlers.onPressOut}
@@ -695,7 +716,7 @@ function BottomSheetContent({
   // SwiftUI then clips it at the sheet edge (footer/tail fall off-screen), and
   // `flex:1` never gets a definite parent height so the ScrollView can't bound
   // and scroll. Cap the column to the expanded detent height (highest snap
-  // point) so `flex:1` resolves and the Body becomes scrollable. Web (vaul)
+  // point) so `flex:1` resolves and the Body becomes scrollable. Web's dialog
   // sizes the panel itself from the snap point, so the cap is inert there.
   // Android: the Compose host wraps children in a `flexGrow: 1, height: 0` view
   // that fills `RNHostView`'s measured height, so `flex:1` already resolves,
@@ -748,6 +769,20 @@ function BottomSheetContent({
   // callback precedes the exit animation, so completion is the enclosing
   // `<dialog>`'s `close` event, found from the content column's DOM node.
   const columnRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [columnNode, setColumnNode] = useState<unknown>(null);
+  const setColumnRef = useCallback((node: React.ComponentRef<typeof View> | null) => {
+    columnRef.current = node;
+    if (Platform.OS === "web") {
+      setColumnNode(node);
+    }
+  }, []);
+  // Web: `@expo/ui`'s sheet is an HTML `<dialog>`. Overlays and toasts opened
+  // from inside portal into an empty sibling of the sheet panel inside that
+  // `<dialog>`, so they paint above the sheet and stay interactive on both
+  // modal (`showModal()`) and non-modal (`inert`) versions without inheriting
+  // panel transforms or drag listeners.
+  const sheetPortalContainer = useSheetPortalContainer(Platform.OS === "web" && open, columnNode);
+
   const dismissedRef = useRef(false);
   const cancelDismissWaitRef = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -787,7 +822,7 @@ function BottomSheetContent({
       enablePanDownToClose={!dismissDisabled}
       onChange={handleChange}
       onClose={handleNativeClose}
-      // Themes the scrim/background on web (vaul), Android (containerColor),
+      // Themes the scrim/background on web (`<dialog>`), Android (containerColor),
       // and iOS (presentationBackground). Flattened so native readers that
       // expect a plain object (not a style array) keep working.
       backgroundStyle={StyleSheet.flatten([
@@ -805,7 +840,7 @@ function BottomSheetContent({
       <TextColorContext.Provider value={theme.colors.foreground}>
         <TextClassContext.Provider value="">
           <View
-            ref={columnRef}
+            ref={setColumnRef}
             testID={testID}
             style={[
               // No fill of its own: the native surface (`backgroundStyle`) is
@@ -820,7 +855,13 @@ function BottomSheetContent({
             ]}
             {...columnResponderProps}
           >
-            <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+            {Platform.OS === "web" ? (
+              <BottomSheetPortalContext.Provider value={sheetPortalContainer}>
+                <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+              </BottomSheetPortalContext.Provider>
+            ) : (
+              <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+            )}
             {showFloatingClose && (
               <SheetCloseButton
                 style={{
@@ -852,7 +893,7 @@ function containsHandle(node: React.ReactNode): boolean {
   });
 }
 
-function BottomSheetHandle({ style }: BottomSheetHandleProps) {
+function BottomSheetHandle({ style, accessibilityLabel, accessibilityHint }: BottomSheetHandleProps) {
   const { cycleSnapPoint, snapPoints } = useBottomSheetContext();
   const { theme } = useTheme();
   const disabled = snapPoints.length < 2;
@@ -860,8 +901,14 @@ function BottomSheetHandle({ style }: BottomSheetHandleProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Change sheet height"
-      accessibilityHint="Moves the sheet to the next snap point"
+      accessibilityLabel={
+        accessibilityLabel ?? translateText("sheet.changeHeight", "Change sheet height") ?? "Change sheet height"
+      }
+      accessibilityHint={
+        accessibilityHint ??
+        translateText("sheet.changeHeightHint", "Moves the sheet to the next snap point") ??
+        "Moves the sheet to the next snap point"
+      }
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={cycleSnapPoint}
@@ -1048,16 +1095,41 @@ function BottomSheetFooter({ children, style, ...props }: BottomSheetFooterProps
 // Close
 // ============================================================================
 
-function BottomSheetClose({ asChild, children, style: styleOverride }: BottomSheetCloseProps) {
+function BottomSheetClose({
+  asChild,
+  children,
+  style: styleOverride,
+  accessibilityLabel,
+}: BottomSheetCloseProps) {
   const { onOpenChange } = useBottomSheetContext();
 
   const handlePress = () => onOpenChange(false);
 
+  const defaultCloseLabel = translateText("sheet.close", "Close") ?? "Close";
+
   if (asChild && React.isValidElement(children)) {
-    return React.cloneElement(children as React.ReactElement<any>, {
+    const child = children as React.ReactElement<any>;
+    const childProps = child.props as Record<string, unknown>;
+    const hasRole = childProps.accessibilityRole != null || childProps.role != null;
+    const hasExplicitLabel =
+      childProps.accessibilityLabel != null ||
+      childProps["aria-label"] != null ||
+      childProps.accessibilityLabelledBy != null ||
+      childProps["aria-labelledby"] != null;
+    // Kit buttons named via `text` or `tx` already carry an accessible name from
+    // their visible label; only override that when `BottomSheet.Close` itself
+    // was given an explicit `accessibilityLabel`.
+    const hasTextProp = Boolean(childProps.text) || Boolean(childProps.tx);
+    const resolvedLabel = hasExplicitLabel
+      ? undefined
+      : accessibilityLabel ?? (hasTextProp ? undefined : defaultCloseLabel);
+
+    return React.cloneElement(child, {
       onPress: handlePress,
+      ...(!hasRole && { accessibilityRole: "button" }),
+      ...(resolvedLabel !== undefined && { accessibilityLabel: resolvedLabel }),
       style: [
-        (children as React.ReactElement<any>).props.style,
+        childProps.style,
         Platform.OS === "web" && { cursor: "pointer" as any },
         styleOverride,
       ],
@@ -1066,6 +1138,8 @@ function BottomSheetClose({ asChild, children, style: styleOverride }: BottomShe
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? defaultCloseLabel}
       onPress={handlePress}
       style={[Platform.OS === "web" && { cursor: "pointer" as any }, styleOverride]}
     >

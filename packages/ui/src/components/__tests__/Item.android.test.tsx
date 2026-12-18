@@ -26,15 +26,15 @@ describe("Item accessibility props (android)", () => {
 
   it("names a pressable row and exposes its test handle", async () => {
     await render(
-      <Item onPress={() => {}} accessibilityLabel="Ada Lovelace, Acme" testID="row-1">
+      <Item onPress={() => {}} accessibilityLabel="Sam Rivera, Acme" testID="row-1">
         <ItemContent>
-          <ItemTitle>Ada Lovelace</ItemTitle>
+          <ItemTitle>Sam Rivera</ItemTitle>
           <ItemDescription>Acme</ItemDescription>
         </ItemContent>
       </Item>,
     );
 
-    const named = screen.getByLabelText("Ada Lovelace, Acme");
+    const named = screen.getByLabelText("Sam Rivera, Acme");
     expect(named).toBe(screen.getByTestId("row-1"));
     expect(named.props.accessibilityRole).toBe("button");
   });
@@ -45,17 +45,17 @@ describe("Item accessibility props (android)", () => {
     await render(
       <Item
         onPress={() => {}}
-        accessibilityLabel="Ada Lovelace, Acme"
+        accessibilityLabel="Sam Rivera, Acme"
         accessibilityActions={actions}
         onAccessibilityAction={onAccessibilityAction}
       >
         <ItemContent>
-          <ItemTitle>Ada Lovelace</ItemTitle>
+          <ItemTitle>Sam Rivera</ItemTitle>
         </ItemContent>
       </Item>,
     );
 
-    const named = screen.getByLabelText("Ada Lovelace, Acme");
+    const named = screen.getByLabelText("Sam Rivera, Acme");
     expect(named.props.accessibilityActions).toEqual(actions);
     await fireEvent(named, "accessibilityAction", { nativeEvent: { actionName: "open" } });
     expect(onAccessibilityAction).toHaveBeenCalledTimes(1);

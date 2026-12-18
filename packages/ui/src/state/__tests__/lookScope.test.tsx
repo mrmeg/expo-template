@@ -2,9 +2,9 @@
  * `LookScope` switches the app's look off for a subtree: kit components
  * inside it render with the default look (Refined) or the look it is given,
  * whatever `applyLook` / `setColors` / `setShape` / `setTreatments` set for the
- * app. A sibling outside keeps the app's look. Runsa's shop pages need this:
- * each shop carries its own theme, which a `ThemeColorScope` inside the scope
- * then applies.
+ * app. A sibling outside keeps the app's look. For example, a multi-tenant
+ * storefront screen can carry its own theme, which a `ThemeColorScope` inside
+ * the scope then applies.
  */
 
 import React from "react";

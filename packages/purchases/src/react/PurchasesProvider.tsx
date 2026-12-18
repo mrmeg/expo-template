@@ -1,6 +1,6 @@
 /**
  * Boots RevenueCat for the signed-in user and keeps the entitlement store
- * current. Lifted from Mindmap `client/features/pro/PurchasesProvider.tsx`.
+ * current.
  *
  * Nothing touches the SDK or persists without a `userId`: an anonymous visitor
  * must not become an anonymous RevenueCat customer. With a user:

@@ -374,7 +374,7 @@ describe("NativeTextField (Android) field parity", () => {
         textAlign="center"
         textStyle={{
           color: "#0A0A0A",
-          fontFamily: "RunsaSans_400Regular",
+          fontFamily: "BrandSans_400Regular",
           fontSize: 15,
           fontWeight: "500",
           letterSpacing: 0.4,
@@ -386,7 +386,7 @@ describe("NativeTextField (Android) field parity", () => {
     const text = screen.getByTestId("compose-text");
     expect(text.props.color).toBe("#737373");
     expect(text.props.style).toEqual({
-      fontFamily: "RunsaSans_400Regular",
+      fontFamily: "BrandSans_400Regular",
       fontSize: 15,
       fontWeight: "500",
       letterSpacing: 0.4,

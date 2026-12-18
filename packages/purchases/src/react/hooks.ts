@@ -1,6 +1,5 @@
 /**
- * Entitlement facts and the gate call for components. Lifted from Mindmap
- * `client/features/pro/usePro.ts`.
+ * Entitlement facts and the gate call for components.
  */
 import { useCallback, useEffect, useState } from "react";
 import { useStore } from "zustand";

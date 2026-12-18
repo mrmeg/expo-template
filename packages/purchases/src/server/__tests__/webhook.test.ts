@@ -1,7 +1,6 @@
 /**
  * Pure webhook helpers: request authorization, payload parsing, and the
- * entitlement reducer. Lifted from Mindmap `test/convex/revenuecatEvents.test.ts`
- * with the entitlement id made a parameter.
+ * entitlement reducer, parameterized by entitlement id.
  */
 import { LIFETIME_UNTIL } from "../../constants";
 import {

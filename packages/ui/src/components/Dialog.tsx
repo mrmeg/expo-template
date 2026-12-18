@@ -19,6 +19,7 @@ import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
 import { webFixedFill } from "../lib/webDocumentScroll";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
+import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 
 // ============================================================================
 // Presentation
@@ -54,7 +55,7 @@ interface DialogPresentationProps {
  * when `reactViewController()` finds a parent controller — removed the SwiftUI
  * view instead. Every `@expo/ui`-hosted control inside (`TextInput`, `Slider`,
  * `SegmentedControl`) was a zero-height box: no editable element, no focus, no
- * keyboard (fieldnest on iOS 27, `@mrmeg/expo-ui` 0.27.0; reproduced in the
+ * keyboard (seen on iOS 27 with `@mrmeg/expo-ui` 0.27.0; reproduced in the
  * template's `Dialog` `form` variant — the accessibility tree listed only the
  * field labels, and the same content mounted with the overlay removed).
  *
@@ -84,11 +85,20 @@ function DialogPresentation({
   onRequestClose,
   children,
 }: DialogPresentationProps) {
+  const sheetContainer = useBottomSheetPortalContainer();
   if (!mounted) {
     return null;
   }
   if (Platform.OS !== "ios") {
-    return <Portal forceMount hostName={portalHost}>{children}</Portal>;
+    return (
+      <Portal
+        forceMount
+        hostName={portalHost}
+        {...(Platform.OS === "web" && sheetContainer ? { container: sheetContainer } : null)}
+      >
+        {children}
+      </Portal>
+    );
   }
   return (
     <Modal

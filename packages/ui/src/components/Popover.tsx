@@ -9,6 +9,7 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { resolvePopoverPlacement } from "../lib/popoverPlacement";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
+import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as PopoverPrimitive from "./overlayPrimitives/popover";
 import * as React from "react";
 import {
@@ -32,6 +33,8 @@ import { palette } from "../constants/colors";
 const styles = /*#__PURE__*/ StyleSheet.create({
   passThrough: { pointerEvents: "box-none" },
   inert: { pointerEvents: "none" },
+  // Keeps the fading layer above a sheet panel (`z-index: 1`) inside a `<dialog>`.
+  webLayer: { zIndex: 50 },
 });
 
 /**
@@ -117,6 +120,8 @@ function PopoverContent({
   const { open, onOpenChange } = PopoverPrimitive.useRootContext();
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  const sheetContainer = useBottomSheetPortalContainer();
+  const isWeb = Platform.OS === "web";
 
   if (!mounted) {
     return null;
@@ -160,7 +165,12 @@ function PopoverContent({
       tap meant for the screen underneath.
     */
     <MotionView
-      style={[StyleSheet.absoluteFill, open ? styles.passThrough : styles.inert, layerMotion]}
+      style={[
+        StyleSheet.absoluteFill,
+        open ? styles.passThrough : styles.inert,
+        isWeb && styles.webLayer,
+        layerMotion,
+      ]}
       collapsable={false}
       onTransitionEnd={onTransitionEnd}
     >
@@ -176,11 +186,17 @@ function PopoverContent({
   );
 
   return (
-    <PopoverPrimitive.Portal forceMount hostName={portalHost}>
+    <PopoverPrimitive.Portal
+      forceMount
+      hostName={portalHost}
+      {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
+    >
       <FullWindowOverlay>
         {Platform.OS === "web" ? (
-          // Radix dismisses outside presses on web; the Overlay is inert there.
-          <PopoverPrimitive.Overlay forceMount>{card}</PopoverPrimitive.Overlay>
+          // Radix dismisses outside presses on web; the Overlay is inert there,
+          // and carries `zIndex: 50` so RNW's default `z-index: 0` on Pressable
+          // does not trap the popover behind a sheet panel (`z-index: 1`).
+          <PopoverPrimitive.Overlay forceMount style={styles.webLayer}>{card}</PopoverPrimitive.Overlay>
         ) : (
           /*
             Native: the Overlay sits behind the card instead of around it. Around
@@ -290,6 +306,8 @@ function PopoverCard({
       padding: spacing.xs,
       // Shadow in light, border in dark and more contrast.
       ...overlayEdge("soft"),
+      // Radix Popper copies `zIndex` onto its wrapper; keeps the card above a sheet panel (`z-index: 1`).
+      ...(isWeb && { zIndex: 50 }),
     },
     placementStyle,
     style,

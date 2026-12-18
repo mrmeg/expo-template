@@ -48,6 +48,8 @@ type ToggleGroupSize = "sm" | "default" | "lg";
 interface ToggleGroupContextValue {
   variant: ToggleGroupVariant;
   size: ToggleGroupSize;
+  /** The group's own `disabled`, which disables every item. */
+  disabled: boolean;
 }
 
 const ToggleGroupContext = React.createContext<ToggleGroupContextValue | null>(null);
@@ -124,7 +126,11 @@ function ToggleGroup({
 }: ToggleGroupProps) {
   const { getShadowStyle } = useTheme();
 
-  const contextValue = React.useMemo(() => ({ variant, size }), [variant, size]);
+  const groupDisabled = !!props.disabled;
+  const contextValue = React.useMemo(
+    () => ({ variant, size, disabled: groupDisabled }),
+    [variant, size, groupDisabled],
+  );
 
   // The primitive reports a change once per user selection (single or
   // multiple), which is the selection-haptic moment; forward it unchanged.
@@ -237,8 +243,11 @@ function ToggleGroupItem({
   // Chips take the look's control radius (the `button` slot), so they match
   // buttons and fields in every look.
   const chipRadius = useShape("button")?.borderRadius ?? (defaultShapeRadius.button as number);
+  // A disabled group disables every item: the primitive already refuses the
+  // press, and the dimming, cursor and press scale follow it here.
+  const disabled = context.disabled || !!props.disabled;
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
-    disabled: !!props.disabled,
+    disabled,
     scaleTo: interaction.pressedScale,
     haptic: false,
     reducedMotionOpacity: true,
@@ -345,10 +354,10 @@ function ToggleGroupItem({
                 }),
               }),
             // Disabled state
-            opacity: props.disabled ? 0.5 : 1,
+            opacity: disabled ? 0.5 : 1,
             // Web-specific styles
             ...(Platform.OS === "web" && {
-              cursor: props.disabled ? "not-allowed" : ("pointer" as any),
+              cursor: disabled ? "not-allowed" : ("pointer" as any),
               ...(!reduceMotion && { transition: "all 150ms" }),
               userSelect: "none" as any,
               // Ensure proper z-index on focus
@@ -356,7 +365,7 @@ function ToggleGroupItem({
                 zIndex: 10,
               }),
             }),
-            ...(focused && !props.disabled ? focusRingStyle : null),
+            ...(focused && !disabled ? focusRingStyle : null),
           }}
           hitSlop={props.hitSlop ?? { top: slop, bottom: slop }}
         >

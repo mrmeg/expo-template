@@ -22,6 +22,7 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useMenuItemHighlight } from "../lib/menuItemHighlight";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as SelectPrimitive from "./overlayPrimitives/select";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -115,7 +116,7 @@ function SelectTrigger({
           // Grows with the label at large text sizes instead of clipping it.
           minHeight: sizeConfig.height,
           paddingHorizontal: sizeConfig.paddingHorizontal,
-          borderColor: error ? theme.colors.destructive : theme.colors.border,
+          borderColor: error ? theme.colors.destructive : theme.colors.input,
           backgroundColor: theme.colors.background,
           ...(Platform.OS === "web" && {
             cursor: disabled ? "not-allowed" : ("pointer" as any),
@@ -215,6 +216,7 @@ function SelectContent({
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
   const isWeb = Platform.OS === "web";
+  const sheetContainer = useBottomSheetPortalContainer();
 
   if (!mounted && !isWeb) {
     return null;
@@ -243,7 +245,11 @@ function SelectContent({
   const scalesCard = !props.asChild;
 
   return (
-    <SelectPrimitive.Portal forceMount hostName={portalHost}>
+    <SelectPrimitive.Portal
+      forceMount
+      hostName={portalHost}
+      {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
+    >
       <FullWindowOverlay>
         <SelectPrimitive.Overlay
           forceMount
@@ -255,7 +261,12 @@ function SelectContent({
         >
           {/* Fills the overlay so Android hit-tests the absolute Content; see Popover.tsx. */}
           <MotionView
-            style={[StyleSheet.absoluteFill, open ? styles.passThrough : styles.inert, layerMotion]}
+            style={[
+              StyleSheet.absoluteFill,
+              open ? styles.passThrough : styles.inert,
+              isWeb && styles.webLayer,
+              layerMotion,
+            ]}
             onTransitionEnd={onTransitionEnd}
           >
             <TextColorContext.Provider value={theme.colors.popoverForeground}>
@@ -513,6 +524,8 @@ const styles = /*#__PURE__*/ StyleSheet.create({
   passThrough: { pointerEvents: "box-none" },
   // A list animating out takes no touches, so the screen underneath does.
   inert: { pointerEvents: "none" },
+  // Keeps the fading layer above a sheet panel (`z-index: 1`) inside a `<dialog>`.
+  webLayer: { zIndex: 50 },
   trigger: {
     flexDirection: "row",
     justifyContent: "space-between",

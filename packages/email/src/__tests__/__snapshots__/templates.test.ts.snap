@@ -33,7 +33,6 @@ exports[`verificationCode HTML snapshot 1`] = `
 .em-inset{background-color:#262626!important;border-color:#404040!important}
 .em-row{border-color:#404040!important}
 .em-rule{border-color:#262626!important}
-.em-quote{border-color:#404040!important}
 .em-co-info{background-color:#223935!important;border-color:#37766C!important}
 .em-co-success{background-color:#1F3728!important;border-color:#2E7146!important}
 .em-co-warning{background-color:#3B3219!important;border-color:#7E631D!important}

@@ -36,7 +36,7 @@ export interface ErrorScreenProps {
   title?: string;
   /** Override the variant's default description */
   description?: string;
-  /** Primary action button (e.g. Retry, Go back) */
+  /** Primary action button (e.g. Try again, Go back) */
   primaryAction?: ErrorScreenAction;
   /** Secondary action button (e.g. Go home, Request access) */
   secondaryAction?: ErrorScreenAction;

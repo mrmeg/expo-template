@@ -3,9 +3,9 @@
  * the demo-only presentation the package cannot express.
  *
  * Refined is the package default and Classic ships in the package. Meridian
- * does not come from the design boards: it was designed on the Housefold hub
- * canvas (cool carbon neutrals, hairlines and one blue signal, with
- * Editorial's soft corners), so its values are authored here. Its titles,
+ * does not come from the design boards: it uses cool carbon neutrals,
+ * hairlines and one blue signal, with Editorial's soft corners, so its values
+ * are authored here. Its titles,
  * figures, eyebrows and tab labels stay the default sans (Allo); Newsreader
  * (`serif`) and Geist Mono (`mono`, web) are there for an app that asks for them.
  *
@@ -14,7 +14,10 @@
  * muted + secondary, --fg text/foreground, --dim textDim + mutedForeground,
  * --primary/--on-primary primary(+Foreground), --accent accent, --link link,
  * --border/--border-strong/--input-border border/borderStrong/input, --ring
- * ring, --pos success, --destructive destructive. Vars a board leaves unset
+ * ring, --pos success, --destructive destructive. `input` is the exception to
+ * a straight copy: every look here holds it at 3:1 on its page and panels (a
+ * control's edge), a step past the board's hairline, and a test guards it.
+ * Vars a board leaves unset
  * take the classic board's value, which is what the board's own CSS fallback
  * does (so Glass and Editorial get the uppercase eyebrow and Editorial the
  * offset focus ring).
@@ -114,7 +117,7 @@ const meridianLook: Look = {
       warning: "#f59e0b",
       border: "#dcdfdc",
       borderStrong: "#c2c7c5",
-      input: "#c2c7c5",
+      input: "#888d8c",
       ring: "#1d5fc4",
       overlay: "rgba(0, 0, 0, 0.5)",
     },
@@ -143,7 +146,7 @@ const meridianLook: Look = {
       warning: "#fbbf24",
       border: "#262b30",
       borderStrong: "#3a4148",
-      input: "#3a4148",
+      input: "#61676d",
       ring: "#8cc2ff",
       overlay: "rgba(0, 0, 0, 0.7)",
     },
@@ -191,15 +194,17 @@ const glassLook: Look = {
       accent: "#0d9488",
       accentForeground: "#052e2b",
       link: "#0f766e",
-      destructive: "#dc2626",
+      // 4.7:1 on the page, so error text under a field clears 4.5:1 (#dc2626 is 4.3:1).
+      destructive: "#d12020",
       destructiveForeground: "#ffffff",
       success: "#15803d",
       warning: "#f59e0b",
       border: "rgba(15, 23, 42, 0.08)",
       borderStrong: "rgba(15, 23, 42, 0.14)",
       // The board's field edge is white on a white-ish fill, which disappears
-      // without the blur behind it; the strong hairline keeps the field visible.
-      input: "rgba(15, 23, 42, 0.14)",
+      // without the blur behind it. This slate holds 3:1 on the page and on
+      // the panel, the floor for a control's edge.
+      input: "rgba(15, 23, 42, 0.48)",
       ring: "#0f766e",
       overlay: "rgba(0, 0, 0, 0.5)",
     },
@@ -228,7 +233,7 @@ const glassLook: Look = {
       warning: "#fbbf24",
       border: "rgba(255, 255, 255, 0.1)",
       borderStrong: "rgba(255, 255, 255, 0.18)",
-      input: "rgba(255, 255, 255, 0.12)",
+      input: "rgba(255, 255, 255, 0.36)",
       ring: "#5eead4",
       overlay: "rgba(0, 0, 0, 0.7)",
     },
@@ -282,7 +287,7 @@ const editorialLook: Look = {
       warning: "#f59e0b",
       border: "#e7e2db",
       borderStrong: "#d6cfc6",
-      input: "#d6cfc6",
+      input: "#928d86",
       ring: "#78716c",
       overlay: "rgba(0, 0, 0, 0.5)",
     },
@@ -311,7 +316,7 @@ const editorialLook: Look = {
       warning: "#fbbf24",
       border: "#2e2924",
       borderStrong: "#433c35",
-      input: "#433c35",
+      input: "#6d6760",
       ring: "#a8a29e",
       overlay: "rgba(0, 0, 0, 0.7)",
     },

@@ -5,9 +5,8 @@
  * check: an unconfigured build never touches the native module, and a dev
  * client built before the modules were added fails soft (null) instead of
  * crashing at import time. The web twin (`sdk.ts`) always resolves null, which
- * also keeps both SDKs out of the web bundle. Lifted from Mindmap
- * `client/features/pro/purchasesModule.native.ts`; a deferred `require`
- * replaces its `import()` so the loader is also exercisable under Jest, which
+ * also keeps both SDKs out of the web bundle. A deferred `require` is used
+ * instead of `import()` so the loader is also exercisable under Jest, which
  * cannot evaluate a native dynamic import without `--experimental-vm-modules`.
  *
  * Each `require` sits lexically inside its own `try` block: that is the shape

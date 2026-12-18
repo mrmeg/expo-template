@@ -38,7 +38,7 @@ export interface SurfaceRamp {
   /** Also applied to `input`, unless `input` is set. */
   border: string;
   borderStrong: string;
-  /** `input` when it differs from `border` (the Refined dark input is #333333). */
+  /** `input` when it differs from `border` (the Refined input is #666666 in dark, #8E8E8E in light: a control's edge, 3:1). */
   input?: string;
   /**
    * Dim text (`textDim` and `mutedForeground`) when the ramp needs its own
@@ -83,7 +83,7 @@ export const DARK_CANDIDATES: SurfaceCandidate[] = [
       muted: "#262626",
       border: "#262626",
       borderStrong: "#404040",
-      input: "#333333",
+      input: "#666666",
     },
   },
   {
@@ -153,6 +153,7 @@ export const LIGHT_CANDIDATES: SurfaceCandidate[] = [
       muted: "#F5F5F5",
       border: "#E5E5E5",
       borderStrong: "#D4D4D4",
+      input: "#8E8E8E",
     },
   },
   {

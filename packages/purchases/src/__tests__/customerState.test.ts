@@ -1,6 +1,6 @@
 /**
- * SDK → plain-data mapping. Lifted from Mindmap `purchasesClient.toCustomerState`
- * with the entitlement id made a parameter and `activeEntitlements` added.
+ * SDK → plain-data mapping, parameterized by entitlement id with
+ * `activeEntitlements`.
  */
 import type { CustomerInfo } from "react-native-purchases";
 

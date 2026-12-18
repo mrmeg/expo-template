@@ -9,8 +9,10 @@ import { interaction } from "../constants/interaction";
 import { Icon, type IconName } from "./Icon";
 import { StyledText } from "./StyledText";
 import { useItemControlLabel } from "./Item";
-import { raisedSelectionFill } from "../lib/selectionFill";
+import { raisedSelectionFill, raisedSelectionShadow } from "../lib/selectionFill";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { isSizedByParent } from "../lib/parentAlignment";
+import { translateText } from "../lib/i18n";
 
 /**
  * ThemeSelector — a compact System / Light / Dark switch wired to the kit's
@@ -100,7 +102,11 @@ function ThemeSelector({
   const userTheme = useThemeStore((state) => state.userTheme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const selected = value ?? userTheme;
-  const text = { ...DEFAULT_LABELS, ...labels };
+  const text: ThemeSelectorLabels = {
+    system: labels?.system ?? translateText("theme.system", DEFAULT_LABELS.system) ?? DEFAULT_LABELS.system,
+    light: labels?.light ?? translateText("theme.light", DEFAULT_LABELS.light) ?? DEFAULT_LABELS.light,
+    dark: labels?.dark ?? translateText("theme.dark", DEFAULT_LABELS.dark) ?? DEFAULT_LABELS.dark,
+  };
 
   const select = (next: ThemePreference) => {
     if (next === selected) return;
@@ -108,33 +114,48 @@ function ThemeSelector({
     (onValueChange ?? setTheme)(next);
   };
 
+  // Placement in the parent. Like `Button`, the compact track is content-sized
+  // and follows the parent's `alignItems` (`center` or `flex-end`) through a
+  // layout-only wrapper View, while keeping `alignSelf: "flex-start"` inside so
+  // it never stretches across a default column. With `showLabels`, an explicit
+  // `style.alignSelf`, or a style measured against the parent (`isSizedByParent`),
+  // the wrapper uses `display: "contents"` so the track is laid out directly in
+  // the parent.
+  const flattenedStyle = style ? StyleSheet.flatten(style) : undefined;
+  const alignWrapperStyle: ViewStyle | undefined =
+    showLabels || flattenedStyle?.alignSelf || isSizedByParent(flattenedStyle)
+      ? { display: "contents" }
+      : undefined;
+
   return (
-    <View
-      testID={testID}
-      accessibilityRole="radiogroup"
-      accessibilityLabel={accessibilityLabel}
-      {...rowLabel}
-      accessibilityState={{ disabled }}
-      style={[
-        styles.track,
-        { backgroundColor: theme.colors.muted, opacity: disabled ? interaction.disabledOpacity : 1 },
-        showLabels ? styles.trackStretch : styles.trackCompact,
-        style,
-      ]}
-    >
-      {OPTIONS.map((option, index) => (
-        <Segment
-          key={option.value}
-          edge={showLabels ? null : index === 0 ? "start" : index === OPTIONS.length - 1 ? "end" : null}
-          testID={`${testID}-${option.value}`}
-          icon={option.icon}
-          label={text[option.value]}
-          showLabel={showLabels}
-          selected={option.value === selected}
-          disabled={disabled}
-          onPress={() => select(option.value)}
-        />
-      ))}
+    <View style={alignWrapperStyle}>
+      <View
+        testID={testID}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={accessibilityLabel}
+        {...rowLabel}
+        accessibilityState={{ disabled }}
+        style={[
+          styles.track,
+          { backgroundColor: theme.colors.muted, opacity: disabled ? interaction.disabledOpacity : 1 },
+          showLabels ? styles.trackStretch : styles.trackCompact,
+          style,
+        ]}
+      >
+        {OPTIONS.map((option, index) => (
+          <Segment
+            key={option.value}
+            edge={showLabels ? null : index === 0 ? "start" : index === OPTIONS.length - 1 ? "end" : null}
+            testID={`${testID}-${option.value}`}
+            icon={option.icon}
+            label={text[option.value]}
+            showLabel={showLabels}
+            selected={option.value === selected}
+            disabled={disabled}
+            onPress={() => select(option.value)}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -154,7 +175,7 @@ interface SegmentProps {
 function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onPress }: SegmentProps) {
   const { theme, getFocusRingStyle } = useTheme();
   const focus = useFocusVisible();
-  const color = selected ? theme.colors.foreground : theme.colors.mutedForeground;
+  const color = selected ? theme.colors.text : theme.colors.mutedForeground;
 
   return (
     <Pressable
@@ -181,7 +202,10 @@ function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onP
       style={({ pressed }) => [
         styles.segment,
         showLabel ? styles.segmentStretch : styles.segmentCompact,
-        selected && { backgroundColor: raisedSelectionFill(theme), borderColor: theme.colors.border },
+        // The selected segment is the kit's raised pill (`SegmentedControl`'s
+        // "surface" treatment): a lifted fill with its shadow, not a hairline
+        // box on a grey track.
+        selected && { backgroundColor: raisedSelectionFill(theme), boxShadow: raisedSelectionShadow(theme) },
         pressed && !selected && { opacity: interaction.pressedOpacity },
         Platform.OS === "web" && {
           cursor: (disabled ? "not-allowed" : "pointer") as any,
@@ -192,11 +216,17 @@ function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onP
     >
       <Icon name={icon} size={16} color={color} decorative />
       {showLabel && (
+        // The kit's `base` step (14), so the label scales with the system text
+        // size like the rest of the kit's text. In a fixed-width segment it
+        // shrinks before it is cut (native), as `SegmentedControl`'s does.
         <StyledText
           selectable={false}
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          size="base"
           fontWeight="medium"
-          style={{ fontSize: 13, lineHeight: 18, color }}
+          style={{ color }}
         >
           {label}
         </StyledText>
@@ -226,8 +256,6 @@ const styles = /*#__PURE__*/ StyleSheet.create({
     justifyContent: "center",
     gap: spacing.xs,
     borderRadius: spacing.radiusSm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "transparent",
   },
   segmentCompact: {
     width: ICON_SEGMENT_WIDTH,

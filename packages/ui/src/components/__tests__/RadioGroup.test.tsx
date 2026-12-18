@@ -60,6 +60,55 @@ describe("RadioGroup", () => {
   });
 });
 
+describe("a disabled RadioGroup", () => {
+  it("ignores a press on a label and on a radio", async () => {
+    const onValueChange = jest.fn();
+    await render(
+      <RadioGroup value="a" onValueChange={onValueChange} disabled>
+        <RadioGroup.Item value="a" label="Alpha" />
+        <RadioGroup.Item value="b" label="Bravo" />
+      </RadioGroup>,
+    );
+
+    await fireEvent.press(screen.getByText("Bravo"));
+    await fireEvent.press(screen.getAllByRole("radio")[1]);
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it("dims every item, as an item's own disabled does", async () => {
+    await render(
+      <>
+        <RadioGroup value="a" onValueChange={() => {}} disabled>
+          <RadioGroup.Item value="a" label="Alpha" />
+          <RadioGroup.Item value="b" label="Bravo" />
+        </RadioGroup>
+        <RadioGroup value="c" onValueChange={() => {}}>
+          <RadioGroup.Item value="c" label="Charlie" />
+          <RadioGroup.Item value="d" label="Delta" disabled />
+        </RadioGroup>
+      </>,
+    );
+    const opacity = (label: string) => StyleSheet.flatten(screen.getByText(label).props.style).opacity;
+
+    expect(opacity("Delta")).toBeLessThan(1);
+    expect(opacity("Alpha")).toBe(opacity("Delta"));
+    expect(opacity("Bravo")).toBe(opacity("Delta"));
+    expect(opacity("Charlie")).toBeUndefined();
+  });
+
+  it("reports each radio as disabled", async () => {
+    await render(
+      <RadioGroup value="a" onValueChange={() => {}} disabled>
+        <RadioGroup.Item value="a" label="Alpha" />
+        <RadioGroup.Item value="b" label="Bravo" />
+      </RadioGroup>,
+    );
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio.props.accessibilityState).toMatchObject({ disabled: true });
+    }
+  });
+});
+
 describe("RadioGroup.Item as one control with a 24px web target", () => {
   it("exposes one radio role per labelled item, named by its label", async () => {
     await render(

@@ -11,6 +11,7 @@ import { Animated, BackHandler, PanResponder, Platform, StyleSheet, Text } from 
 import type { GestureResponderEvent, PanResponderCallbacks, PanResponderGestureState } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { Drawer } from "../Drawer";
+import { configureExpoUiI18n } from "../../lib/i18n";
 
 let mockReduceMotion = false;
 jest.mock("../../hooks/useReduceMotion", () => ({
@@ -773,5 +774,60 @@ describe("Drawer reduced motion", () => {
     } finally {
       Platform.OS = originalOS;
     }
+  });
+});
+
+describe("Drawer i18n accessibility labels", () => {
+  afterEach(() => {
+    configureExpoUiI18n(null);
+  });
+
+  it("translates backdrop, close and sidebar toggle labels through configureExpoUiI18n", async () => {
+    const es: Record<string, string> = {
+      "drawer.closeDrawer": "Cerrar cajón",
+      "drawer.close": "Cerrar",
+      "drawer.collapseSidebar": "Contraer barra lateral",
+      "drawer.expandSidebar": "Expandir barra lateral",
+    };
+    configureExpoUiI18n((key) => es[key] ?? key);
+
+    const { rerender } = await render(
+      <Drawer open onOpenChange={jest.fn()}>
+        <Drawer.Content>
+          <Drawer.Close>
+            <Text>X</Text>
+          </Drawer.Close>
+          <Drawer.Close accessibilityLabel="Custom close">
+            <Text>Custom</Text>
+          </Drawer.Close>
+        </Drawer.Content>
+      </Drawer>
+    );
+
+    expect(screen.getByLabelText("Cerrar cajón", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByLabelText("Cerrar")).toBeTruthy();
+    expect(screen.getByLabelText("Custom close")).toBeTruthy();
+
+    await rerender(
+      <Drawer variant="rail" expanded={false}>
+        <Drawer.Content>
+          <Drawer.ToggleCollapse>
+            <Text>Toggle</Text>
+          </Drawer.ToggleCollapse>
+        </Drawer.Content>
+      </Drawer>
+    );
+    expect(screen.getByLabelText("Expandir barra lateral")).toBeTruthy();
+
+    await rerender(
+      <Drawer variant="rail" expanded>
+        <Drawer.Content>
+          <Drawer.ToggleCollapse>
+            <Text>Toggle</Text>
+          </Drawer.ToggleCollapse>
+        </Drawer.Content>
+      </Drawer>
+    );
+    expect(screen.getByLabelText("Contraer barra lateral")).toBeTruthy();
   });
 });

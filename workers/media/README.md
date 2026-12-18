@@ -1,7 +1,7 @@
 # @mrmeg/media-worker
 
 Cloudflare Worker that serves the shared media API at
-`cdn.mrmeg.com/api/media/*` so consumer apps (downrangedays, terlo) call one
+`cdn.mrmeg.com/api/media/*` so consumer apps call one
 endpoint instead of each bundling their own Expo API routes.
 
 Private package — never published to npm — and deliberately **not** in the root
@@ -86,7 +86,7 @@ deploy.
 
    ```sh
    TOKEN="$(openssl rand -hex 32)"
-   bunx wrangler kv key put --binding MEDIA_AUTH "token:$TOKEN" '{"app":"downrangedays"}' --remote
+   bunx wrangler kv key put --binding MEDIA_AUTH "token:$TOKEN" '{"app":"myapp"}' --remote
    echo "$TOKEN"
    ```
 
@@ -138,8 +138,7 @@ bun run typecheck  # tsc --noEmit against @cloudflare/workers-types
 `.gitignore` excludes. Production values only ever go through
 `bunx wrangler secret put`.
 
-## Consumer migration and teardown
+## Migration
 
-Consumer-app migration checklists (downrangedays, terlo), the old-endpoint →
-new-endpoint mapping, and the gated legacy-worker teardown checklist live in
-[`docs/media-worker-migration.md`](../../docs/media-worker-migration.md).
+The shared media Worker contract and the checklist for moving an app onto it
+live in [`docs/media-worker-migration.md`](../../docs/media-worker-migration.md).

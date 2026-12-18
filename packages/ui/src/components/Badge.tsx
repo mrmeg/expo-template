@@ -5,6 +5,7 @@ import { shapeRadius, useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
+import { isSizedByParent } from "../lib/parentAlignment";
 import { resolveRawColor, type ResolvedContrast, type Theme, type ThemeColors } from "../constants/colors";
 
 export type BadgeVariant = "default" | "secondary" | "outline" | "destructive" | "tinted";
@@ -25,7 +26,7 @@ export interface BadgeProps {
    */
   tone?: BadgeTone;
   style?: StyleProp<ViewStyle>;
-  /** Test ID on the badge's root `View`. */
+  /** Test ID on the badge `View`. */
   testID?: string;
 }
 
@@ -165,22 +166,35 @@ function Badge({ children, text, variant = "default", tone = "neutral", style: s
     })
   );
 
+  // Placement in the parent. Like `Button`, a default badge is as wide as its
+  // content and follows the parent's `alignItems` (`center` or `flex-end`)
+  // through a layout-only wrapper View, while keeping `alignSelf: "flex-start"`
+  // inside so it never stretches across a default column. When the caller sets
+  // `alignSelf` or a style measured against the parent (`isSizedByParent`), the
+  // wrapper uses `display: "contents"` so the badge is laid out directly in the
+  // parent.
+  const flattenedStyle = styleOverride ? StyleSheet.flatten(styleOverride) : undefined;
+  const alignWrapperStyle: ViewStyle | undefined =
+    flattenedStyle?.alignSelf || isSizedByParent(flattenedStyle) ? { display: "contents" } : undefined;
+
   return (
-    <View
-      accessibilityRole="text"
-      testID={testID}
-      style={[
-        styles.badge,
-        badgeRadius,
-        variant === "default" && styles.default,
-        variant === "secondary" && styles.secondary,
-        variant === "outline" && styles.outline,
-        variant === "destructive" && styles.destructive,
-        tinted && { backgroundColor: tinted.fill },
-        styleOverride,
-      ]}
-    >
-      {content}
+    <View style={alignWrapperStyle}>
+      <View
+        accessibilityRole="text"
+        testID={testID}
+        style={[
+          styles.badge,
+          badgeRadius,
+          variant === "default" && styles.default,
+          variant === "secondary" && styles.secondary,
+          variant === "outline" && styles.outline,
+          variant === "destructive" && styles.destructive,
+          tinted && { backgroundColor: tinted.fill },
+          styleOverride,
+        ]}
+      >
+        {content}
+      </View>
     </View>
   );
 }

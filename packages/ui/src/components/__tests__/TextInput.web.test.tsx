@@ -7,9 +7,10 @@ import "./forceWebPlatform";
 import "@/test/mockTheme";
 
 import React from "react";
-import { StyleSheet } from "react-native";
-import { act, render, screen } from "@testing-library/react-native";
+import { StyleSheet, View } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { TextInput } from "../TextInput";
+import { configureExpoUiI18n } from "../../lib/i18n";
 import { useThemeStore } from "../../state/themeStore";
 
 // The error icon is irrelevant here, and react-native-svg warns about the web
@@ -22,6 +23,35 @@ jest.mock("../../hooks/useHydrated", () => ({ useHydrated: () => mockHydrated() 
 describe("TextInput on web", () => {
   beforeEach(() => {
     mockHydrated.mockReturnValue(true);
+  });
+
+  it("leaves inputMode unset when keyboardType is passed, so the keyboard follows it", async () => {
+    await render(<TextInput keyboardType="email-address" placeholder="Email address" />);
+
+    const input = screen.getByPlaceholderText("Email address");
+    expect(input.props.keyboardType).toBe("email-address");
+    expect(input.props.inputMode).toBeUndefined();
+  });
+
+  it("keeps an inputMode the caller passes, and defaults to text with neither", async () => {
+    await render(
+      <View>
+        <TextInput inputMode="numeric" keyboardType="email-address" placeholder="Amount" />
+        <TextInput placeholder="Name" />
+      </View>
+    );
+
+    expect(screen.getByPlaceholderText("Amount").props.inputMode).toBe("numeric");
+    expect(screen.getByPlaceholderText("Name").props.inputMode).toBe("text");
+  });
+
+  it("survives a variant that changes to underlined and back", async () => {
+    const view = await render(<TextInput variant="outline" placeholder="Email address" />);
+
+    await view.rerender(<TextInput variant="underlined" placeholder="Email address" />);
+    await view.rerender(<TextInput variant="filled" placeholder="Email address" />);
+
+    expect(screen.getByPlaceholderText("Email address")).toBeTruthy();
   });
 
   it("names the input from label", async () => {
@@ -145,19 +175,54 @@ describe("TextInput on web", () => {
         useThemeStore.getState().setFonts({
           families: {
             sansSerif: {
-              regular: "RunsaSans_400Regular",
-              postScript: { regular: "RunsaSans-Regular" },
+              regular: "BrandSans_400Regular",
+              postScript: { regular: "BrandSans-Regular" },
             },
           },
           webWeightStrategy: "family",
         });
       });
       await rerender(<TextInput placeholder="Email" />);
-      expect(StyleSheet.flatten(screen.getByPlaceholderText("Email").props.style).fontFamily).toBe("RunsaSans_400Regular");
+      expect(StyleSheet.flatten(screen.getByPlaceholderText("Email").props.style).fontFamily).toBe("BrandSans_400Regular");
     } finally {
       await act(async () => {
         useThemeStore.getState().setFonts({});
       });
+    }
+  });
+
+  it("translates clear, password toggle, and error icon labels on web", async () => {
+    const es: Record<string, string> = {
+      "input.clear": "Borrar campo",
+      "input.showPassword": "Mostrar contraseña",
+      "input.hidePassword": "Ocultar contraseña",
+      "input.error": "Error de campo",
+    };
+    configureExpoUiI18n((key) => es[key] ?? key);
+    try {
+      const { rerender } = await render(
+        <TextInput value="hello" clearable placeholder="Field" />
+      );
+      expect(screen.getByLabelText("Borrar campo")).toBeTruthy();
+
+      await rerender(
+        <TextInput value="hello" error placeholder="Field" />
+      );
+      expect(screen.getByLabelText("Error de campo")).toBeTruthy();
+
+      await rerender(
+        <TextInput value="hello" clearable rightElement={<View />} placeholder="Field" />
+      );
+      expect(screen.getByLabelText("Borrar campo")).toBeTruthy();
+
+      await rerender(
+        <TextInput value="secret" secureTextEntry showSecureEntryToggle placeholder="Pass" />
+      );
+      const toggle = screen.getByLabelText("Mostrar contraseña");
+      await fireEvent.press(toggle);
+      expect(screen.getByLabelText("Ocultar contraseña")).toBeTruthy();
+    } finally {
+      configureExpoUiI18n(null);
     }
   });
 });

@@ -1,8 +1,7 @@
 /**
  * `createPurchases` against mocked RevenueCat SDKs. Covers the key gate per
- * platform, one-time configure, identity calls, restore, paywall result mapping
- * (lifted from NeuroSpicy `revenuecat.native.ts`), offering resolution by id, and
- * the customer-info listener (lifted from Mindmap `purchasesClient.ts`).
+ * platform, one-time configure, identity calls, restore, paywall result
+ * mapping, offering resolution by id, and the customer-info listener.
  */
 import type { CustomerInfo } from "react-native-purchases";
 import { Platform } from "react-native";

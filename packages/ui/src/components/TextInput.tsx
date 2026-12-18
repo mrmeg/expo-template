@@ -28,6 +28,7 @@ import {
   useNativeState,
   type TextInputRef as ExpoTextInputRef,
 } from "@expo/ui";
+import { translateText } from "../lib/i18n";
 import { NativeTextField, type NativeTextFieldProps } from "./nativeTextField";
 import { ANDROID_NATIVE_FIELD_IS_NAMED } from "./nativeFieldLabelSupport";
 import { useTheme } from "../hooks/useTheme";
@@ -427,7 +428,10 @@ function WebTextInput({
 }: TextInputCustomProps) {
   const { theme, getContrastingColor, getFocusRingStyle } = useTheme();
   // Host-app `setShape({ input })`; the underlined variant stays square.
-  const inputRadius = variant === "underlined" ? undefined : shapeRadius(useShape("input"));
+  // The hook runs for every variant: called only for some, a `variant` that
+  // changed to or from "underlined" changed the hook order and threw.
+  const inputShape = useShape("input");
+  const inputRadius = variant === "underlined" ? undefined : shapeRadius(inputShape);
   const styles = themedStyles(theme)[variant][size];
   const inputFont = useFontStyle("regular");
   const [focused, setFocused] = useState(false);
@@ -477,7 +481,8 @@ function WebTextInput({
   const borderColor = hasError
     ? theme.colors.destructive
     : focused
-      ? theme.colors.ring
+      // A forced-light field stays white in dark mode, where `ring` is pale.
+      ? forceLight ? "#1f2937" : theme.colors.ring
       : forceLight
         ? "#d1d5db"
         : theme.colors.input;
@@ -541,7 +546,11 @@ function WebTextInput({
           ref={ref}
           {...rest}
           editable={editable}
-          inputMode={inputMode || "text"}
+          // react-native-web reads `keyboardType` only when `inputMode` is unset
+          // (React Native does the same), so the "text" default applies only
+          // when neither is passed; otherwise `keyboardType="email-address"`
+          // rendered a plain text field with the plain keyboard.
+          inputMode={inputMode ?? (rest.keyboardType == null ? "text" : undefined)}
           multiline={multiline}
           numberOfLines={rows}
           secureTextEntry={secureTextEntry && !passwordVisible}
@@ -601,7 +610,7 @@ function WebTextInput({
               hapticLight();
               onChangeText?.("");
             }}
-            accessibilityLabel="Clear input"
+            accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
             accessibilityRole="button"
           >
             <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -615,7 +624,7 @@ function WebTextInput({
                 hapticLight();
                 onChangeText?.("");
               }}
-              accessibilityLabel="Clear input"
+              accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
               accessibilityRole="button"
             >
               <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -632,7 +641,11 @@ function WebTextInput({
           <Pressable
             style={styles.passwordToggle}
             onPress={togglePasswordVisible}
-            accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}
+            accessibilityLabel={
+              passwordVisible
+                ? (translateText("input.hidePassword", "Hide password") ?? "Hide password")
+                : (translateText("input.showPassword", "Show password") ?? "Show password")
+            }
             accessibilityRole="button"
           >
             <Icon
@@ -647,7 +660,7 @@ function WebTextInput({
         {showErrorIcon && (
           <View
             style={[styles.errorIcon, { pointerEvents: "none" }]}
-            accessibilityLabel="Error"
+            accessibilityLabel={translateText("input.error", "Error") ?? "Error"}
           >
             <Icon
               name="circle-exclamation-point"
@@ -736,7 +749,7 @@ function NativeTextInput({
   errorText,
   error,
   required,
-  requiredHint = DEFAULT_REQUIRED_HINT,
+  requiredHint,
   rows,
   forceLight,
   inputMode,
@@ -774,10 +787,6 @@ function NativeTextInput({
   const [uncontrolledHasValue, setUncontrolledHasValue] = useState(
     () => (value ?? defaultValue ?? "").length > 0,
   );
-  const hasFocusedStyleRef = useRef(focusedStyle != null);
-  useLayoutEffect(() => {
-    hasFocusedStyleRef.current = focusedStyle != null;
-  });
 
   const hasError = error || !!errorText;
   const isDisabled = editable === false;
@@ -812,7 +821,9 @@ function NativeTextInput({
   // SwiftUI view that gains or loses a modifier is a new view, so dropping the
   // hint took the focus, and the keyboard, on the key that brought or cleared
   // the error.
-  const derivedHint = [helperText, required ? requiredHint : undefined]
+  const resolvedRequiredHint =
+    requiredHint ?? translateText("input.required", DEFAULT_REQUIRED_HINT) ?? DEFAULT_REQUIRED_HINT;
+  const derivedHint = [helperText, required ? resolvedRequiredHint : undefined]
     .filter(Boolean)
     .join(", ");
   const fieldHint = accessibilityHint ?? (derivedHint || undefined);
@@ -938,7 +949,7 @@ function NativeTextInput({
         finishHandoff();
         return;
       }
-      if (hasFocusedStyleRef.current) setFocused(true);
+      setFocused(true);
       parentOnFocus?.();
     },
     [blurAll, finishHandoff, focusRegistryToken, parentOnFocus]
@@ -1082,11 +1093,17 @@ function NativeTextInput({
       ? theme.colors.card
       : "transparent";
 
+  // The edge moves to `ring` while the field has focus, as on web, and only its
+  // color changes (the width stays), so the field does not jump. A caller's own
+  // `style` / `focusedStyle` `borderColor` still wins over it, below.
   const borderColor = hasError
     ? theme.colors.destructive
-    : forceLight
-      ? "#d1d5db"
-      : theme.colors.input;
+    : focused
+      // A forced-light field stays white in dark mode, where `ring` is pale.
+      ? forceLight ? "#1f2937" : theme.colors.ring
+      : forceLight
+        ? "#d1d5db"
+        : theme.colors.input;
 
   const textColor = forceLight
     ? "#1f2937"
@@ -1350,7 +1367,7 @@ function NativeTextInput({
             ]}
             hitSlop={inlineButtonTarget.hitSlop}
             onPress={handleClear}
-            accessibilityLabel="Clear input"
+            accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
             accessibilityRole="button"
           >
             <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -1373,7 +1390,11 @@ function NativeTextInput({
             style={[styles.nativePasswordToggle, inlineButtonTarget.style]}
             hitSlop={inlineButtonTarget.hitSlop}
             onPress={togglePasswordVisible}
-            accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}
+            accessibilityLabel={
+              passwordVisible
+                ? (translateText("input.hidePassword", "Hide password") ?? "Hide password")
+                : (translateText("input.showPassword", "Show password") ?? "Show password")
+            }
             accessibilityRole="button"
           >
             <Icon

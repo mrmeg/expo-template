@@ -20,8 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [0.1.0]
 
 First release. The RevenueCat client, entitlement state, gating, and pure
-webhook code that NeuroSpicy and Mindmap each carried in-app, extracted into one
-package.
+webhook code extracted into one shared package.
 
 ### Added
 

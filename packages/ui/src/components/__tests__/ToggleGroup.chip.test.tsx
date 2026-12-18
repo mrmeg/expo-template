@@ -160,3 +160,32 @@ describe("the existing variants keep their joined segments", () => {
     expect(flat(screen.getByTestId("c"))).toMatchObject({ borderTopRightRadius: spacing.radiusMd });
   });
 });
+
+describe("a disabled ToggleGroup", () => {
+  it("dims every item and ignores a press, as an item's own disabled does", async () => {
+    const onValueChange = jest.fn();
+    await render(
+      <ToggleGroup type="single" value="a" onValueChange={onValueChange} disabled>
+        <ToggleGroupItem value="a" testID="a"><Text>A</Text></ToggleGroupItem>
+        <ToggleGroupItem value="b" testID="b"><Text>B</Text></ToggleGroupItem>
+      </ToggleGroup>,
+    );
+
+    expect(flat(screen.getByTestId("a")).opacity).toBe(0.5);
+    expect(flat(screen.getByTestId("b")).opacity).toBe(0.5);
+    await fireEvent.press(screen.getByTestId("b"));
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it("leaves the other items whole when one item is disabled", async () => {
+    await render(
+      <ToggleGroup type="single" value="a" onValueChange={() => {}}>
+        <ToggleGroupItem value="a" testID="a"><Text>A</Text></ToggleGroupItem>
+        <ToggleGroupItem value="b" testID="b" disabled><Text>B</Text></ToggleGroupItem>
+      </ToggleGroup>,
+    );
+
+    expect(flat(screen.getByTestId("a")).opacity).toBe(1);
+    expect(flat(screen.getByTestId("b")).opacity).toBe(0.5);
+  });
+});

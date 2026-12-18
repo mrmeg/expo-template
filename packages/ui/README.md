@@ -506,8 +506,10 @@ Semantic tokens on `theme.colors`: `surfaceSunken`, `background`, `foreground`,
 `link`, `destructive`, `success`, `warning`. `primary` is the neutral action
 color, `secondary` a neutral secondary surface, `accent` the teal highlight
 (the selection dot and fills), `link` the teal for link text (Button's `link`
-preset, "See all" actions; light `#0F766E`, dark `#5EEAD4`), `input` the default
-form-control border, `ring` the focus outline. The built-in palette is Tailwind's
+preset, "See all" actions; light `#0F766E`, dark `#5EEAD4`), `input` the edge of
+a form control (field, Select, outline Button, OTP cell; light
+`#8E8E8E`, dark `#666666`, 3:1 on `background`, `card` and `popover`), `ring` the
+focus outline (a native text field's edge moves to it while focused). The built-in palette is Tailwind's
 neutral greys (light text `#0A0A0A`, primary `#171717`, border `#E5E5E5`; dark
 background `#0A0A0A`, card `#171717`, muted `#262626`, primary `#E5E5E5`, dim text
 `#A4A4A4`).
@@ -967,6 +969,101 @@ import { i18n } from "./i18n";
 configureExpoUiI18n((key, options) => i18n.t(key, options));
 ```
 
+If the translator returns `undefined`, an empty string, or the key itself (as
+`i18next` does when a key is missing), the kit uses its English fallback. A
+prop passed directly to a component (such as `accessibilityLabel`,
+`requiredHint`, or `ThemeSelector`'s `labels`) always wins over the key.
+
+#### Translation keys
+
+Every built-in label, hint, status message, and announcement the kit renders or
+speaks goes through `configureExpoUiI18n` under these keys:
+
+| Key | English |
+|-----|---------|
+| `avatar.groupSummary` | `{{count}} avatars` |
+| `carousel.slide` | `Slide {{n}} of {{total}}` |
+| `carousel.status` | `{{n}} of {{total}}` |
+| `drawer.close` | `Close` |
+| `drawer.closeDrawer` | `Close drawer` |
+| `drawer.collapseSidebar` | `Collapse sidebar` |
+| `drawer.expandSidebar` | `Expand sidebar` |
+| `input.clear` | `Clear input` |
+| `input.error` | `Error` |
+| `input.hidePassword` | `Hide password` |
+| `input.required` | `required` |
+| `input.showPassword` | `Show password` |
+| `media.audioError` | `Audio unavailable` |
+| `media.audioPlayer` | `Audio player` |
+| `media.captionsOff` | `Turn captions off` |
+| `media.captionsOn` | `Turn captions on` |
+| `media.close` | `Close` |
+| `media.counter` | `{{n}} of {{total}}` |
+| `media.enterFullscreen` | `Enter full screen` |
+| `media.exitFullscreen` | `Exit full screen` |
+| `media.hour` | `hour` |
+| `media.hours` | `hours` |
+| `media.imageError` | `Image failed to load` |
+| `media.live` | `Live` |
+| `media.loading` | `Loading` |
+| `media.minute` | `minute` |
+| `media.minutes` | `minutes` |
+| `media.mute` | `Mute` |
+| `media.next` | `Next` |
+| `media.of` | `of` |
+| `media.pause` | `Pause` |
+| `media.pauseTitle` | `Pause {{title}}` |
+| `media.play` | `Play` |
+| `media.playbackSpeed` | `Playback speed {{rate}}` |
+| `media.playTitle` | `Play {{title}}` |
+| `media.previous` | `Previous` |
+| `media.queue.clearFinished` | `Clear finished` |
+| `media.queue.converting` | `Converting…` |
+| `media.queue.convertingPercent` | `Converting {{percent}}%` |
+| `media.queue.done` | `Uploaded` |
+| `media.queue.failed` | `Failed` |
+| `media.queue.more` | `{{count}} more` |
+| `media.queue.optimizing` | `Optimizing…` |
+| `media.queue.removeTitle` | `Remove {{name}}` |
+| `media.queue.retryTitle` | `Retry {{name}}` |
+| `media.queue.uploading` | `Uploading…` |
+| `media.queue.waiting` | `Waiting` |
+| `media.replay` | `Replay` |
+| `media.retry` | `Retry` |
+| `media.second` | `second` |
+| `media.seconds` | `seconds` |
+| `media.seek` | `Seek` |
+| `media.seekBack` | `Back 10 seconds` |
+| `media.seekForward` | `Forward 10 seconds` |
+| `media.selection.clear` | `Clear` |
+| `media.selection.delete` | `Delete` |
+| `media.selection.deleteCount` | `Delete ({{count}})` |
+| `media.selection.deselectAll` | `Deselect all` |
+| `media.selection.items` | `{{count}} items` |
+| `media.selection.selectAll` | `Select all` |
+| `media.selection.selected` | `{{count}} selected` |
+| `media.tile.delete` | `Delete {{name}}` |
+| `media.tile.open` | `Open {{name}}` |
+| `media.tile.play` | `Play {{name}}` |
+| `media.tile.select` | `Select {{name}}` |
+| `media.unmute` | `Unmute` |
+| `media.video` | `Video` |
+| `media.videoError` | `Video failed to load` |
+| `notification.dismiss` | `Dismiss` |
+| `notification.error` | `Error` |
+| `notification.info` | `Info` |
+| `notification.loading` | `Loading` |
+| `notification.success` | `Success` |
+| `notification.warning` | `Warning` |
+| `otp.digit` | `Digit {{n}} of {{total}}` |
+| `otp.input` | `Verification code input` |
+| `sheet.changeHeight` | `Change sheet height` |
+| `sheet.changeHeightHint` | `Moves the sheet to the next snap point` |
+| `sheet.close` | `Close` |
+| `theme.dark` | `Dark` |
+| `theme.light` | `Light` |
+| `theme.system` | `System` |
+
 ### Bundled fonts
 
 The sans face is [Allo](https://github.com/joshpuckett/allo), one variable font
@@ -1244,7 +1341,7 @@ fields keep the family name as given; an explicit `style={{ fontFamily }}` on a
 field is always used as given):
 
 ```tsx
-useThemeStore.getState().setFonts({ families: { sansSerif: { regular: "RunsaSans_400Regular", postScript: { regular: "RunsaSans-Regular" } } } });
+useThemeStore.getState().setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } });
 ```
 
 To find a font file's PostScript name on macOS, open the `.ttf`/`.otf` in Font
@@ -1273,7 +1370,7 @@ before building a new primitive.
 | `BottomSheet` | Mobile-first modal sheets | Action pickers, mobile filters, quick edit forms |
 | `Button` | Commands and CTAs | Submit, save, delete, navigation CTAs; loading state keeps the resting width |
 | `Card` | One item in a collection, or a single tappable object; not a layout box. Takes `testID` and the accessibility props, pressable or not | Feed entries, grid tiles, carousel slides, a tappable summary |
-| `Carousel` | Horizontally snapping slides with pressable dots | Testimonials, onboarding pages, image galleries |
+| `Carousel` | Horizontally snapping slides with pressable dots | Onboarding pages, image galleries |
 | `Checkbox` | Boolean selection | Terms consent, checklists, multi-select filters |
 | `Collapsible` | One-off disclosure | Advanced settings, hidden helper text |
 | `Dialog`, `AlertDialog` | Modal decisions and custom modal content | Confirm delete, edit profile, blocking warnings |
@@ -1559,7 +1656,7 @@ render from) is written once per page view and then once resizing settles.
   its own. Web names the field with `aria-label`, describes it with
   `aria-describedby` and states `required` with `aria-required`.
 - `BottomSheet` renders the platform's native sheet through `@expo/ui`: iOS
-  SwiftUI `.sheet()`, Android Material3 `ModalBottomSheet`, web `vaul`. The
+  SwiftUI `.sheet()`, Android Material3 `ModalBottomSheet`, web HTML `<dialog>`. The
   platform owns gestures and keyboard avoidance, so `swipeEnabled`,
   `avoidKeyboard`, and `dismissKeyboardOnDrag` are accepted for call-site
   ergonomics but have no effect. On iOS the sheet presentation itself keeps the
@@ -1617,6 +1714,17 @@ render from) is written once per page view and then once resizing settles.
   strip behind the iOS grabber a different shade), and
   `{ backgroundColor: "transparent" }` alone lets custom chrome such as a glass
   backdrop show through.
+- `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip`
+  load their web engine in one separate chunk on first mount rather than with
+  the page bundle. If that fetch fails (offline, or a stale chunk after a
+  deploy), the kit logs the error once to `console.error`, leaves the page and
+  trigger intact with the pop-up closed, and tries again on the next press or
+  state-driven open. Call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when a
+  page is idle (for example, in an effect on your root layout or home route) if
+  you want the chunk cached before the user goes offline or opens a
+  conditionally mounted overlay. It resolves once ready and rejects without
+  producing an unhandled rejection if ignored; on native it resolves
+  immediately.
 - `Dialog` and `AlertDialog` present their content through React Native's
   `Modal` on iOS, rendered inline where the dialog sits in the tree
   (transparent, `overFullScreen`, no animation of its own; the package's fade

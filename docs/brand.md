@@ -8,7 +8,7 @@ says what they mean together and which files a fork swaps.
 
 A quiet, high-contrast foundation that gets out of the way of each app's
 brand. The kit should feel finished and calm on day one and disappear behind
-an app's own palette on day two — every decision below is a neutral default
+an app's own palette on day two. Every decision below is a neutral default
 with one accent, not a look a fork has to fight.
 
 ## Palette
@@ -32,6 +32,7 @@ defaults.
 | `destructive` / `destructiveForeground` | `#DC2626` / `#FFFFFF` | `#F87171` / `#171717` | Danger |
 | `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status |
 | `border` / `borderStrong` | `#E5E5E5` / `#D4D4D4` | `#262626` / `#404040` | Hairlines; strong sits on filled surfaces |
+| `input` | `#8E8E8E` | `#666666` | The edge of a control (field, Select, outline Button, OTP cell): 3:1 on `background` and `card`, where `border` stays the quiet hairline |
 | `ring` | `#171717` | `#D4D4D4` | Web focus ring; the soft halo draws it at 50% and clears 3:1 |
 
 **More contrast.** A second level on top of light/dark (`standard` / `more`,
@@ -81,7 +82,7 @@ Two families at most.
 - **Mono (data):** platform monospace via the `mono` variant, for codes, IDs
   and tabular figures.
 
-Forks replace faces with `setFonts` — never by patching `node_modules`.
+Forks replace faces with `setFonts`, never by patching `node_modules`.
 
 ## Shape, elevation, rhythm
 
@@ -137,7 +138,7 @@ Forks replace faces with `setFonts` — never by patching `node_modules`.
 
 A component frame with the wordmark's dot on its corner: a rounded-square
 stroke (a component's frame) interrupted at the bottom-right by a filled accent
-dot — the same dot that precedes `@mrmeg/expo-ui` in the web
+dot, the same dot that precedes `@mrmeg/expo-ui` in the web
 rail. It reads at 29 px (one ring, one dot) and needs no text.
 
 Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
@@ -183,7 +184,7 @@ live under it, linked from a Tools group on `/looks`: the Themed Showcase
    in `.env` (see `.env.example`).
 2. Mark: edit or replace the SVGs in `assets/brand/`, keep the file names, run
    `bun run brand:assets`, commit both. Keep the dark/tinted/monochrome
-   variants — iOS and Android render them without asking.
+   variants, since iOS and Android render them without asking.
 3. Palette: `setColors({ light, dark })` once at startup with the brand's
    `primary`/`accent`/`link` (and any other tokens); re-run the contrast test.
    To start from another look, `applyLook(look)` instead (or after, to layer

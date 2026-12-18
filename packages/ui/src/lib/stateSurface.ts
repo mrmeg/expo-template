@@ -11,7 +11,7 @@ import { Platform, type ViewProps } from "react-native";
  * ancestor; the moment its opacity drops below 1 the children are pulled back
  * under it. A state flip that races a navigation pop therefore re-parents
  * views mid-mutation and crashed with `addViewAt: cannot insert view … View
- * already has a parent` (doglog #57, Pixel 6a). `collapsable={false}` makes
+ * already has a parent` (seen on a Pixel 6a). `collapsable={false}` makes
  * the View a permanent stacking context, so the native tree shape never
  * changes with state. iOS and web return nothing: their mounting layers
  * re-parent safely and the extra native view would only cost.

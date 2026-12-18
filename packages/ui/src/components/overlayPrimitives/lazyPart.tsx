@@ -1,53 +1,393 @@
 /**
- * Web wrappers that load the overlay engines on first render instead of with the
- * page. Server rendering waits for the chunk, so the HTML carries the real markup,
- * and hydration of that subtree waits for it in the browser.
+ * Web wrappers that load the overlay engines lazily in one chunk instead of
+ * with the initial page bundle.
  *
- * `use()` on one long-lived promise, not `React.lazy` per part: a lazy component
- * suspends on its first render even when its module is already loaded, which would
- * hide an open Select's trigger the moment its content first mounts.
+ * Until the chunk arrives (on the server, during hydration, while downloading,
+ * or after an offline / stale-chunk failure), each overlay renders a closed
+ * fallback shell that keeps the trigger and page intact and never throws out
+ * of the kit. Pressing the trigger (or flipping a controlled `open` prop to
+ * `true`) retries a failed load and opens the overlay as soon as the chunk
+ * arrives.
+ *
+ * `useSyncExternalStore` with a `null` server snapshot ensures the first
+ * render on the server and the hydration pass on the client always produce the
+ * same fallback shell, even if `preloadOverlays()` resolved early.
  */
 import * as React from "react";
-import { retryingLoader } from "./retryingLoader";
+import { Pressable, Text, View } from "react-native";
+import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
+import { composeRefs } from "../../lib/composeRefs";
+import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
 
 type Engine = typeof import("./engine");
 
-const loadEngine = retryingLoader<Engine>(() => import("./engine"), 5000);
-
-/** Reads one primitive from the engine, suspending until it has loaded. */
-function usePrimitive<K extends keyof Engine>(primitive: K): Engine[K] {
-  return React.use(loadEngine())[primitive];
+/** A Root's state, linked to the Root around it: one button can be the trigger of two (a Tooltip on a Popover's button). */
+interface RootLink<Self> {
+  primitive: string;
+  parent: Self | null;
 }
+
+interface FallbackRootState extends RootLink<FallbackRootState> {
+  requestOpen: () => void;
+  cancelPendingOpen: () => void;
+  /** Called as the fallback trigger leaves the page while it holds keyboard focus. */
+  keepTriggerFocus: () => void;
+  rootContext: Record<string, unknown>;
+}
+
+interface PendingOpenContextValue extends RootLink<PendingOpenContextValue> {
+  consumePendingOpen: () => boolean;
+  consumeTriggerFocus: () => boolean;
+}
+
+/** The nearest Root of `primitive`, skipping Roots of other primitives in between. */
+function nearestRoot<T extends RootLink<T>>(state: T | null, primitive: string): T | null {
+  let current = state;
+  while (current && current.primitive !== primitive) current = current.parent;
+  return current;
+}
+
+const FallbackRootContext = React.createContext<FallbackRootState | null>(null);
+const PendingOpenContext = React.createContext<PendingOpenContextValue | null>(null);
+
+const noop = () => {};
+const getServerSnapshot = (): Engine | null => null;
+
+function FallbackTrigger({
+  fallback,
+  forwardedRef,
+  asChild,
+  disabled,
+  onPress,
+  onPointerEnter,
+  ...props
+}: Record<string, unknown> & {
+  fallback: FallbackRootState;
+  forwardedRef: React.ForwardedRef<unknown>;
+}) {
+  const triggerRef = React.useRef<Record<string, unknown> | null>(null);
+
+  const openEvent = React.useCallback(() => {
+    if (!disabled) fallback.requestOpen();
+  }, [disabled, fallback]);
+
+  const closeEvent = React.useCallback(() => {
+    fallback.cancelPendingOpen();
+  }, [fallback]);
+
+  const attachHandle = React.useCallback(
+    (node: unknown) => {
+      if (!node || typeof node !== "object") return;
+      const aug = node as Record<string, unknown>;
+      aug.open = openEvent;
+      aug.close = closeEvent;
+    },
+    [openEvent, closeEvent],
+  );
+
+  const composedRef = React.useMemo(
+    () => composeRefs(forwardedRef, triggerRef, attachHandle),
+    [forwardedRef, attachHandle],
+  );
+
+  // The real trigger is a new element, so a focused fallback would drop the
+  // keyboard's place on the page when the chunk arrives. The cleanup runs before
+  // the element is removed.
+  const { keepTriggerFocus } = fallback;
+  React.useLayoutEffect(() => {
+    const node: unknown = triggerRef.current;
+    return () => {
+      if (node && typeof document !== "undefined" && document.activeElement === node) {
+        keepTriggerFocus();
+      }
+    };
+  }, [keepTriggerFocus]);
+
+  const handlePress = (event: unknown) => {
+    if (typeof onPress === "function") onPress(event);
+    if (!disabled) fallback.requestOpen();
+  };
+
+  const handlePointerEnter =
+    fallback.primitive === "tooltip"
+      ? (event: unknown) => {
+          if (typeof onPointerEnter === "function") onPointerEnter(event);
+          if (!disabled) fallback.requestOpen();
+        }
+      : onPointerEnter;
+
+  const Component = (asChild ? SlotPressable : Pressable) as React.ElementType;
+  return (
+    <Component
+      ref={composedRef}
+      role="button"
+      disabled={disabled}
+      onPress={handlePress}
+      {...(handlePointerEnter !== undefined ? { onPointerEnter: handlePointerEnter } : null)}
+      {...props}
+    />
+  );
+}
+
+function FallbackSelectValue({
+  fallback,
+  forwardedRef,
+  asChild: _asChild,
+  placeholder,
+  children,
+  ...props
+}: Record<string, unknown> & {
+  fallback: FallbackRootState;
+  forwardedRef: React.ForwardedRef<unknown>;
+}) {
+  const option = fallback.rootContext.value as { label?: string; value?: string } | undefined;
+  const display = option?.label ?? option?.value ?? (placeholder as string | undefined);
+  return (
+    <Text ref={forwardedRef as never} {...props}>
+      {(children as React.ReactNode) ?? display}
+    </Text>
+  );
+}
+
+type RootContextHook = () => { onOpenChange: (open: boolean) => void };
+
+interface RealTriggerProps extends Record<string, unknown> {
+  Part: React.ElementType;
+  primitive: string;
+  forwardedRef: React.ForwardedRef<unknown>;
+}
+
+function RealTrigger({ Part, primitive, forwardedRef, ...props }: RealTriggerProps) {
+  const pending = nearestRoot(React.useContext(PendingOpenContext), primitive);
+  const triggerRef = React.useRef<{ focus?: (options?: FocusOptions) => void } | null>(null);
+  const composedRef = React.useMemo(
+    () => composeRefs(forwardedRef, triggerRef),
+    [forwardedRef],
+  );
+
+  React.useLayoutEffect(() => {
+    if (pending?.consumeTriggerFocus()) {
+      triggerRef.current?.focus?.({ preventScroll: true });
+    }
+  }, [pending]);
+
+  return <Part ref={composedRef} {...props} />;
+}
+
+/**
+ * Opens through the primitive's own Root, not the `open()` handle on the trigger
+ * element: two primitives that share a button overwrite each other's handle.
+ */
+function RealPopupTrigger({ useRootContext, ...props }: RealTriggerProps & { useRootContext: RootContextHook }) {
+  const pending = nearestRoot(React.useContext(PendingOpenContext), props.primitive);
+  const { onOpenChange } = useRootContext();
+  const openOnArrival = React.useEffectEvent(() => {
+    if (pending?.consumePendingOpen()) onOpenChange(true);
+  });
+
+  React.useLayoutEffect(() => {
+    openOnArrival();
+  }, []);
+
+  return <RealTrigger {...props} />;
+}
+
+/**
+ * Factory for the lazy overlay helpers, parameterized on the loader so tests
+ * can exercise failures, retries, preloading, and SSR/hydration deterministically.
+ */
+export function createLazyOverlayHelpers<E extends Record<string, Record<string, unknown>>>(
+  loader: OverlayLoader<E>,
+) {
+  function preloadOverlays(): Promise<void> {
+    const promise = loader.load().then(() => undefined);
+    // Mark the derived promise handled too so fire-and-forget `preloadOverlays()`
+    // never triggers an unhandled rejection while `await preloadOverlays()` still rejects.
+    promise.catch(() => {});
+    return promise;
+  }
+
+  function lazyPart<K extends keyof E, P extends keyof E[K]>(primitive: K, part: P): E[K][P] {
+    const Lazy = React.forwardRef<unknown, Record<string, unknown>>(function LazyOverlayPart(props, ref) {
+      const fallback = nearestRoot(React.useContext(FallbackRootContext), String(primitive));
+      if (fallback) {
+        if (part === "Trigger") {
+          return <FallbackTrigger fallback={fallback} forwardedRef={ref} {...props} />;
+        }
+        if (primitive === "select" && part === "Value") {
+          return <FallbackSelectValue fallback={fallback} forwardedRef={ref} {...props} />;
+        }
+        return null;
+      }
+
+      const engine = loader.getSnapshot();
+      if (!engine) return null;
+      const Part = engine[primitive][part] as unknown as React.ElementType;
+      if (part === "Trigger") {
+        const triggerProps = { ...props, Part, primitive: String(primitive), forwardedRef: ref };
+        const useRootContext = engine[primitive].useRootContext as RootContextHook | undefined;
+        // A tooltip has no root hook, and needs none: it opens on the next pointer move, or on focus.
+        return useRootContext ? (
+          <RealPopupTrigger {...triggerProps} useRootContext={useRootContext} />
+        ) : (
+          <RealTrigger {...triggerProps} />
+        );
+      }
+      return <Part ref={ref} {...props} />;
+    });
+    Lazy.displayName = `${String(primitive)}.${String(part)}`;
+    return Lazy as unknown as E[K][P];
+  }
+
+  function lazyRoot<K extends keyof E, P extends keyof E[K]>(primitive: K, part: P): E[K][P] {
+    const Root = React.forwardRef<unknown, Record<string, unknown>>(function LazyOverlayRoot(props, ref) {
+      const engine = React.useSyncExternalStore(
+        loader.subscribe,
+        loader.getSnapshot,
+        getServerSnapshot as () => E | null,
+      );
+      const parentFallback = React.useContext(FallbackRootContext);
+      const parentPending = React.useContext(PendingOpenContext);
+      const pendingOpenRef = React.useRef(false);
+      const triggerFocusRef = React.useRef(false);
+      const openProp = props.open as boolean | undefined;
+      // Kick off loading on mount, and retry when a controlled overlay transitions
+      // to `open={true}` after an earlier failed load.
+      React.useEffect(() => {
+        if (engine) return;
+        void loader.load();
+      }, [engine, openProp]);
+
+      const pendingOpenContext = React.useMemo<PendingOpenContextValue>(
+        () => ({
+          primitive: String(primitive),
+          parent: parentPending,
+          consumePendingOpen: () => {
+            if (!pendingOpenRef.current) return false;
+            pendingOpenRef.current = false;
+            return true;
+          },
+          consumeTriggerFocus: () => {
+            if (!triggerFocusRef.current) return false;
+            triggerFocusRef.current = false;
+            return true;
+          },
+        }),
+        [parentPending],
+      );
+
+      const requestOpen = React.useCallback(() => {
+        pendingOpenRef.current = true;
+        loader.load().catch(() => {
+          pendingOpenRef.current = false;
+        });
+      }, []);
+
+      const cancelPendingOpen = React.useCallback(() => {
+        pendingOpenRef.current = false;
+      }, []);
+
+      const keepTriggerFocus = React.useCallback(() => {
+        triggerFocusRef.current = true;
+      }, []);
+
+      const fallbackState = React.useMemo<FallbackRootState>(
+        () => ({
+          primitive: String(primitive),
+          parent: parentFallback,
+          requestOpen,
+          cancelPendingOpen,
+          keepTriggerFocus,
+          rootContext: {
+            open: false,
+            onOpenChange: (next: boolean) => {
+              if (next) requestOpen();
+              else cancelPendingOpen();
+            },
+            value: props.value ?? props.defaultValue,
+            onValueChange: typeof props.onValueChange === "function" ? props.onValueChange : noop,
+          },
+        }),
+        [
+          parentFallback,
+          requestOpen,
+          cancelPendingOpen,
+          keepTriggerFocus,
+          props.value,
+          props.defaultValue,
+          props.onValueChange,
+        ],
+      );
+
+      if (!engine) {
+        const {
+          asChild,
+          open: _open,
+          defaultOpen: _defaultOpen,
+          onOpenChange: _onOpenChange,
+          value: _value,
+          defaultValue: _defaultValue,
+          onValueChange: _onValueChange,
+          delayDuration: _delayDuration,
+          skipDelayDuration: _skipDelayDuration,
+          disableHoverableContent: _disableHoverableContent,
+          ...viewProps
+        } = props;
+        const Container = asChild ? SlotView : View;
+        return (
+          <FallbackRootContext.Provider key="fallback" value={fallbackState}>
+            <Container ref={ref as never} {...viewProps} />
+          </FallbackRootContext.Provider>
+        );
+      }
+
+      const Part = engine[primitive][part] as unknown as React.ElementType;
+      return (
+        <PendingOpenContext.Provider key="engine" value={pendingOpenContext}>
+          <Part ref={ref} {...props} />
+        </PendingOpenContext.Provider>
+      );
+    });
+    Root.displayName = `${String(primitive)}.${String(part)}`;
+    return Root as unknown as E[K][P];
+  }
+
+  function lazyHook<K extends keyof E, P extends keyof E[K]>(primitive: K, hook: P): E[K][P] {
+    const useLazyHook = (...args: unknown[]) => {
+      const fallback = nearestRoot(React.useContext(FallbackRootContext), String(primitive));
+      if (fallback) {
+        return fallback.rootContext;
+      }
+      const engine = loader.getSnapshot();
+      if (!engine) {
+        throw new Error(`${String(primitive)} compound components cannot be rendered outside ${String(primitive)}`);
+      }
+      const primitiveHook = engine[primitive][hook] as unknown as (...hookArgs: unknown[]) => unknown;
+      return primitiveHook(...args);
+    };
+    return useLazyHook as unknown as E[K][P];
+  }
+
+  return { lazyPart, lazyRoot, lazyHook, preloadOverlays };
+}
+
+const engineLoader = createOverlayLoader<Engine>(
+  () => import("./engine"),
+  (error) => {
+    console.error("[expo-ui] Failed to load overlay primitives:", error);
+  },
+);
+
+const defaults = createLazyOverlayHelpers<Engine>(engineLoader);
 
 /** A component that renders `primitive.part` once the engine is available. */
-export function lazyPart<K extends keyof Engine, P extends keyof Engine[K]>(primitive: K, part: P): Engine[K][P] {
-  const Lazy = React.forwardRef<unknown, Record<string, unknown>>(function LazyOverlayPart(props, ref) {
-    const Part = usePrimitive(primitive)[part] as unknown as React.ElementType;
-    return <Part ref={ref} {...props} />;
-  });
-  Lazy.displayName = `${String(primitive)}.${String(part)}`;
-  return Lazy as unknown as Engine[K][P];
-}
+export const lazyPart = defaults.lazyPart;
 
-/** `lazyPart` for a primitive's outermost part: holds the Suspense boundary its tree loads under. */
-export function lazyRoot<K extends keyof Engine, P extends keyof Engine[K]>(primitive: K, part: P): Engine[K][P] {
-  const Part = lazyPart(primitive, part) as unknown as React.ElementType;
-  const Root = React.forwardRef<unknown, Record<string, unknown>>(function LazyOverlayRoot(props, ref) {
-    return (
-      <React.Suspense fallback={null}>
-        <Part ref={ref} {...props} />
-      </React.Suspense>
-    );
-  });
-  Root.displayName = `${String(primitive)}.${String(part)}`;
-  return Root as unknown as Engine[K][P];
-}
+/** `lazyPart` for a primitive's outermost part: renders a closed fallback until the chunk arrives. */
+export const lazyRoot = defaults.lazyRoot;
 
 /** A hook from a primitive, for callers already inside its Root. */
-export function lazyHook<K extends keyof Engine, P extends keyof Engine[K]>(primitive: K, hook: P): Engine[K][P] {
-  const useLazyHook = (...args: unknown[]) => {
-    const primitiveHook = usePrimitive(primitive)[hook] as unknown as (...hookArgs: unknown[]) => unknown;
-    return primitiveHook(...args);
-  };
-  return useLazyHook as unknown as Engine[K][P];
-}
+export const lazyHook = defaults.lazyHook;
+
+/** Fetches the web overlay chunk early so overlays open without waiting for the network. */
+export const preloadOverlays = defaults.preloadOverlays;

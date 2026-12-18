@@ -24,7 +24,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Link, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@mrmeg/expo-ui/components/Item";
-import { MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { CaptionText, MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
@@ -197,6 +197,11 @@ export default function ComponentDetailScreen() {
                   </Stage>
                 </View>
               ))}
+              {detail.variantsNote ? (
+                <CaptionText selectable={false} style={styles.variantsNote}>
+                  {detail.variantsNote}
+                </CaptionText>
+              ) : null}
             </View>
           ) : null}
 
@@ -333,6 +338,9 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
     },
     specimenLabel: {
+      color: theme.colors.mutedForeground,
+    },
+    variantsNote: {
       color: theme.colors.mutedForeground,
     },
 

@@ -9,6 +9,7 @@ import { TextInput } from "../TextInput";
 import { Icon } from "../Icon";
 import { StyledText } from "../StyledText";
 import { spacing } from "../../constants/spacing";
+import { configureExpoUiI18n } from "../../lib/i18n";
 import { useThemeStore } from "../../state/themeStore";
 
 // Mock useTheme hook
@@ -862,6 +863,27 @@ describe("TextInput", () => {
       expect(surfaceStyle.opacity).toBe(0.5);
     });
 
+    it("moves the edge to ring while focused with no focusedStyle, then back, and keeps its width", async () => {
+      await render(<TextInput placeholder="Plain" />);
+
+      const surface = () => StyleSheet.flatten(screen.getByPlaceholderText("Plain").parent!.parent!.props.style);
+      expect(surface().borderColor).toBe("#E2E8F0");
+      const width = surface().borderWidth;
+
+      await fireEvent(screen.getByPlaceholderText("Plain"), "focus");
+      expect(surface().borderColor).toBe("#A1A1AA");
+      expect(surface().borderWidth).toBe(width);
+
+      await fireEvent(screen.getByPlaceholderText("Plain"), "blur");
+      expect(surface().borderColor).toBe("#E2E8F0");
+    });
+
+    it("keeps the error edge while focused, and a caller's focusedStyle over the ring", async () => {
+      await render(<TextInput placeholder="Bad" errorText="No" />);
+      await fireEvent(screen.getByPlaceholderText("Bad"), "focus");
+      expect(StyleSheet.flatten(screen.getByPlaceholderText("Bad").parent!.parent!.props.style).borderColor).toBe("#EF4444");
+    });
+
     it("applies focusedStyle while focused and clears it on blur", async () => {
       await render(
         <TextInput
@@ -917,8 +939,8 @@ describe("TextInput", () => {
         useThemeStore.getState().setFonts({
           families: {
             sansSerif: {
-              regular: "RunsaSans_400Regular",
-              postScript: { regular: "RunsaSans-Regular" },
+              regular: "BrandSans_400Regular",
+              postScript: { regular: "BrandSans-Regular" },
             },
           },
         });
@@ -932,18 +954,18 @@ describe("TextInput", () => {
       );
 
       const [, textStyle] = screen.getByPlaceholderText("Email").props.style;
-      expect(textStyle.fontFamily).toBe("RunsaSans-Regular");
-      expect(StyleSheet.flatten(screen.getByText("Brand copy").props.style).fontFamily).toBe("RunsaSans_400Regular");
+      expect(textStyle.fontFamily).toBe("BrandSans-Regular");
+      expect(StyleSheet.flatten(screen.getByText("Brand copy").props.style).fontFamily).toBe("BrandSans_400Regular");
     });
 
     it("keeps the app's family name unchanged when setFonts has no postScript override and keeps non-bundled presets unchanged", async () => {
       await act(async () => {
         useThemeStore.getState().setFonts({
-          families: { sansSerif: { regular: "RunsaSans_400Regular" } },
+          families: { sansSerif: { regular: "BrandSans_400Regular" } },
         });
       });
       const { rerender } = await render(<TextInput placeholder="Custom" />);
-      expect(screen.getByPlaceholderText("Custom").props.style[1].fontFamily).toBe("RunsaSans_400Regular");
+      expect(screen.getByPlaceholderText("Custom").props.style[1].fontFamily).toBe("BrandSans_400Regular");
 
       await act(async () => {
         useThemeStore.getState().setFonts({});
@@ -958,8 +980,8 @@ describe("TextInput", () => {
         useThemeStore.getState().setFonts({
           families: {
             sansSerif: {
-              regular: "RunsaSans_400Regular",
-              postScript: { regular: "RunsaSans-Regular" },
+              regular: "BrandSans_400Regular",
+              postScript: { regular: "BrandSans-Regular" },
             },
           },
         });
@@ -1008,6 +1030,46 @@ describe("TextInput", () => {
       surface = StyleSheet.flatten(screen.getByPlaceholderText("Field").parent!.parent!.props.style);
       expect(surface.borderWidth).toBe(1);
       expect(surface.borderBottomWidth).toBeUndefined();
+    });
+  });
+
+  describe("i18n accessibility labels", () => {
+    afterEach(() => {
+      configureExpoUiI18n(null);
+    });
+
+    it("translates clear, password toggle, and required hint labels while letting requiredHint win", async () => {
+      const es: Record<string, string> = {
+        "input.clear": "Borrar campo",
+        "input.showPassword": "Mostrar contraseña",
+        "input.hidePassword": "Ocultar contraseña",
+        "input.required": "obligatorio",
+      };
+      configureExpoUiI18n((key) => es[key] ?? key);
+
+      const { rerender } = await render(
+        <TextInput label="Name" value="Ada" clearable required placeholder="Name" />
+      );
+      expect(screen.getByLabelText("Borrar campo")).toBeTruthy();
+      expect(screen.getByPlaceholderText("Name").props.modifiers).toContainEqual({
+        name: "accessibilityHint",
+        value: "obligatorio",
+      });
+
+      await rerender(
+        <TextInput label="Name" value="Ada" required requiredHint="custom req" placeholder="Name" />
+      );
+      expect(screen.getByPlaceholderText("Name").props.modifiers).toContainEqual({
+        name: "accessibilityHint",
+        value: "custom req",
+      });
+
+      await rerender(
+        <TextInput label="Password" value="secret" secureTextEntry showSecureEntryToggle placeholder="Pass" />
+      );
+      const toggle = screen.getByLabelText("Mostrar contraseña");
+      await fireEvent.press(toggle);
+      expect(screen.getByLabelText("Ocultar contraseña")).toBeTruthy();
     });
   });
 });

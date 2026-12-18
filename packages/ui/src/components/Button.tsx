@@ -31,6 +31,7 @@ import { stateSurfaceProps } from "../lib/stateSurface";
 import { busyState } from "../lib/busyState";
 import { composeRefs } from "../lib/composeRefs";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
+import { isSizedByParent } from "../lib/parentAlignment";
 
 /**
  * Button variants
@@ -81,34 +82,6 @@ const getNativeHitSlop = (sizeConfig: { height: number }) => {
   const slop = verticalSlopFor(sizeConfig.height);
   return slop > 0 ? { top: slop, bottom: slop, left: 0, right: 0 } : undefined;
 };
-
-/** Styles that size a button from the space its parent offers, whatever their value. */
-const PARENT_SIZED_KEYS = ["flex", "flexGrow", "flexShrink", "flexBasis", "aspectRatio"] as const;
-
-/** Lengths that do the same when they are a percentage. */
-const PERCENTAGE_KEYS = [
-  "width", "minWidth", "maxWidth",
-  "height", "minHeight", "maxHeight",
-  "margin", "marginHorizontal", "marginVertical",
-  "marginTop", "marginRight", "marginBottom", "marginLeft", "marginStart", "marginEnd",
-] as const;
-
-/**
- * Whether the caller's `style` is measured against the parent. An extra box in
- * between changes the answer: a surface with `flex: 1` would fill the alignment
- * wrapper's height, and `width: "100%"` would be 100% of the wrapper.
- */
-function isSizedByParent(style: ViewStyle | null | undefined): boolean {
-  if (!style) return false;
-  return (
-    style.position === "absolute" ||
-    PARENT_SIZED_KEYS.some((key) => style[key] != null) ||
-    PERCENTAGE_KEYS.some((key) => {
-      const value = style[key];
-      return typeof value === "string" && value.endsWith("%");
-    })
-  );
-}
 
 function isIconOnlyNode(node: React.ReactNode): boolean {
   if (node == null || typeof node === "boolean") return true;
@@ -668,11 +641,15 @@ const createStyles = (theme: Theme, size: ButtonSize) => {
       flexShrink: 0,
       ...(Platform.OS === "web" && { cursor: "pointer" as any }),
     } as ViewStyle,
+    // Shrinks with the button, so a long label wraps inside the button's own
+    // width instead of running out of it. `minWidth: 0` lets a flex item go
+    // below its longest word's width on web.
     content: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      flexShrink: 0,
+      flexShrink: 1,
+      minWidth: 0,
     } as ViewStyle,
     loadingContent: {
       opacity: 0,
@@ -710,7 +687,7 @@ const createStyles = (theme: Theme, size: ButtonSize) => {
       fontSize: sizeConfig.fontSize,
       textAlign: "center",
       lineHeight: sizeConfig.fontSize * 1.4,
-      flexShrink: 0,
+      flexShrink: 1,
       userSelect: "none",
     } as TextStyle,
     pressed: {
@@ -722,14 +699,22 @@ const createStyles = (theme: Theme, size: ButtonSize) => {
     // The container's pressed opacity already dims the label; a second layer
     // here would compound it.
     pressedText: {} as TextStyle,
+    // Web: Chrome draws a half-transparent button's label through its own
+    // layer, which left a faint darker band behind the label of a filled
+    // button. Promoting the disabled surface to a layer of its own draws the
+    // fill and label together.
     disabled: {
       opacity: interaction.disabledOpacity,
+      ...(Platform.OS === "web" && ({ willChange: "opacity" } as ViewStyle)),
     } as ViewStyle,
+    // An accessory (an icon) keeps its size while the label shrinks.
     leftAccessory: {
       marginRight: spacing.sm,
+      flexShrink: 0,
     } as ViewStyle,
     rightAccessory: {
       marginLeft: spacing.sm,
+      flexShrink: 0,
     } as ViewStyle,
     loaderOverlay: {
       ...StyleSheet.absoluteFill,

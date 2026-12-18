@@ -1,4 +1,4 @@
-import React, { createContext, use, useEffect, useEffectEvent, useLayoutEffect, useState, useReducer, useRef } from "react";
+import React, { createContext, use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useReducer, useRef } from "react";
 import {
   BackHandler,
   View,
@@ -24,12 +24,15 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { shouldUseNativeDriver } from "../lib/animations";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { useWebDocumentScrollLock, webFixedFill } from "../lib/webDocumentScroll";
+import { useWebModalFocus } from "../lib/webModalFocus";
+import { composeRefs } from "../lib/composeRefs";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
 import { spacing } from "../constants/spacing";
 import { durations } from "../constants/motion";
 import { TextColorContext, TextClassContext } from "./StyledText.context";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SansSerifBoldText } from "./StyledText";
+import { translateText } from "../lib/i18n";
 
 /**
  * Drawer Component with Sub-components
@@ -392,6 +395,8 @@ interface DrawerToggleCollapseProps {
   children: React.ReactNode;
   /** Optional style override */
   style?: StyleProp<ViewStyle>;
+  /** Accessible name for the toggle. Defaults to translated "Collapse sidebar" / "Expand sidebar". */
+  accessibilityLabel?: string;
 }
 
 /**
@@ -399,21 +404,32 @@ interface DrawerToggleCollapseProps {
  * explicit expand/collapse control; this provides it. On web it works too and
  * coexists with `expandOnHover`.
  */
-function DrawerToggleCollapse({ asChild, children, style: styleOverride }: DrawerToggleCollapseProps) {
+function DrawerToggleCollapse({
+  asChild,
+  children,
+  style: styleOverride,
+  accessibilityLabel: accessibilityLabelProp,
+}: DrawerToggleCollapseProps) {
   const { expanded, toggleExpanded } = useDrawerContext();
-  const accessibilityLabel = expanded ? "Collapse sidebar" : "Expand sidebar";
+  const defaultLabel = expanded
+    ? (translateText("drawer.collapseSidebar", "Collapse sidebar") ?? "Collapse sidebar")
+    : (translateText("drawer.expandSidebar", "Expand sidebar") ?? "Expand sidebar");
 
   const handlePress = () => {
     toggleExpanded();
   };
 
   if (asChild && React.isValidElement(children)) {
-    return React.cloneElement(children as React.ReactElement<any>, {
+    const child = children as React.ReactElement<any>;
+    const childProps = child.props as Record<string, unknown>;
+    const resolvedLabel =
+      (childProps.accessibilityLabel as string | undefined) ?? accessibilityLabelProp ?? defaultLabel;
+    return React.cloneElement(child, {
       onPress: handlePress,
-      accessibilityRole: "button",
-      accessibilityLabel,
+      accessibilityRole: (childProps.accessibilityRole as string | undefined) ?? "button",
+      accessibilityLabel: resolvedLabel,
       style: [
-        (children as React.ReactElement<any>).props.style,
+        childProps.style,
         Platform.OS === "web" && { cursor: "pointer" as any },
         styleOverride,
       ],
@@ -424,7 +440,7 @@ function DrawerToggleCollapse({ asChild, children, style: styleOverride }: Drawe
     <Pressable
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabelProp ?? defaultLabel}
       style={[
         Platform.OS === "web" && { cursor: "pointer" as any },
         styleOverride,
@@ -474,6 +490,13 @@ function DrawerOverlayContent({
   // layer below is pinned to the viewport instead of the (taller) page.
   const documentScroll = useWebDocumentScroll();
   useWebDocumentScrollLock(documentScroll && open);
+  // Web modal focus trap, background `aria-hidden`, and focus restoration on close.
+  const modalPanelRef = useWebModalFocus(open);
+  const { ref: forwardedRef, ...restProps } = props as DrawerContentProps & { ref?: React.Ref<unknown> };
+  const panelRef = useMemo(
+    () => (forwardedRef ? composeRefs(modalPanelRef, forwardedRef) : modalPanelRef),
+    [modalPanelRef, forwardedRef],
+  );
 
   // Animation values, allocated once. Both start closed: a drawer that mounts
   // open slides in from there (see the open-change effect below).
@@ -690,7 +713,9 @@ function DrawerOverlayContent({
   // The keys that dismiss a modal: Android's Back and, on web, Escape. Without
   // them Back left the screen with the drawer still open, and a keyboard user
   // had no way out. An Escape that a layer inside the drawer already handled
-  // (an open menu or select) is left alone.
+  // (an open menu or select) is left alone, and so is one meant for a sheet that
+  // opened over the drawer: `BottomSheet` is a `<dialog>` on web, so any dialog
+  // that opened after the drawer is above it and closes first.
   const dismiss = useEffectEvent(() => onOpenChange(false));
   useEffect(() => {
     if (!open) return undefined;
@@ -702,8 +727,14 @@ function DrawerOverlayContent({
       return () => subscription.remove();
     }
     if (Platform.OS === "web" && typeof document !== "undefined") {
+      const openDialogs = () =>
+        typeof document.querySelectorAll === "function"
+          ? Array.from(document.querySelectorAll("dialog[open]"))
+          : [];
+      const below = new Set(openDialogs());
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (openDialogs().some((dialog) => !below.has(dialog))) return;
         event.preventDefault();
         dismiss();
       };
@@ -737,7 +768,7 @@ function DrawerOverlayContent({
     ...lit,
     paddingTop: insets.top,
     paddingBottom: insets.bottom,
-    ...(Platform.OS === "web" && { zIndex: 51 }),
+    ...(Platform.OS === "web" && { zIndex: 51, outlineStyle: "none" as any }),
   };
 
   const layerContent = (
@@ -759,12 +790,13 @@ function DrawerOverlayContent({
           style={StyleSheet.absoluteFill}
           onPress={handleBackdropPress}
           accessibilityRole="button"
-          accessibilityLabel="Close drawer"
+          accessibilityLabel={translateText("drawer.closeDrawer", "Close drawer") ?? "Close drawer"}
         />
       </Animated.View>
 
       {/* Drawer Panel */}
       <Animated.View
+        ref={panelRef as any}
         style={[
           drawerStyle,
           {
@@ -778,9 +810,10 @@ function DrawerOverlayContent({
         {...(Platform.OS === "web" && {
           role: "dialog",
           "aria-modal": true,
+          tabIndex: -1,
         } as any)}
         {...(panResponder ? panResponder.panHandlers : {})}
-        {...props}
+        {...restProps}
       >
         <TextColorContext.Provider value={textColor}>
           <TextClassContext.Provider value="">
@@ -1134,10 +1167,13 @@ interface DrawerCloseProps {
   children: React.ReactNode;
   /** Optional style override */
   style?: StyleProp<ViewStyle>;
+  /** Accessible name for the close button. @default translateText("drawer.close", "Close") */
+  accessibilityLabel?: string;
 }
 
-function DrawerClose({ asChild, children, style: styleOverride }: DrawerCloseProps) {
+function DrawerClose({ asChild, children, style: styleOverride, accessibilityLabel }: DrawerCloseProps) {
   const { onOpenChange } = useDrawerContext();
+  const resolvedLabel = accessibilityLabel ?? translateText("drawer.close", "Close") ?? "Close";
 
   const handlePress = () => {
     onOpenChange(false);
@@ -1148,7 +1184,7 @@ function DrawerClose({ asChild, children, style: styleOverride }: DrawerClosePro
       <SlotPressable
         onPress={handlePress}
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={resolvedLabel}
         style={[
           Platform.OS === "web" && { cursor: "pointer" as any },
           styleOverride,
@@ -1163,7 +1199,7 @@ function DrawerClose({ asChild, children, style: styleOverride }: DrawerClosePro
     <Pressable
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel="Close"
+      accessibilityLabel={resolvedLabel}
       style={[
         Platform.OS === "web" && { cursor: "pointer" as any },
         styleOverride,

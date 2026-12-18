@@ -3,6 +3,12 @@
 All notable changes to `@mrmeg/email` are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `quote` blocks now indent without a left rule and render attribution on its own muted line without an em dash.
+
 ## [0.1.0]
 
 First release.

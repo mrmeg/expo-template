@@ -3,7 +3,7 @@
  *
  * - A read runs in a REPEATABLE READ READ ONLY transaction; it is never retried.
  * - Every other kind runs in a SERIALIZABLE transaction, retried from scratch
- *   on 40001/40P01 (FieldNest's approach); exhaustion is the refusal `busy`.
+ *   on 40001/40P01; exhaustion is the refusal `busy`.
  *   The journal row, the queued effects and the handler's writes commit together.
  * - An action runs with no transaction. It may call outside services and run
  *   transactional operations with `ctx.run`. It is not retried; its journal
