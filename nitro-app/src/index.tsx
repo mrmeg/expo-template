@@ -5,6 +5,7 @@ import { useThemeStore } from '@mrmeg/expo-ui/state'
 import { guardConsole, listenForDevCommands, onDevCommand } from '~/rn/debug'
 import { installHostExtras } from '~/rn/host'
 import { attachWindow } from '~/rn/window'
+import { Alert } from '~/rn/Alert'
 import { App } from './App'
 
 installHostExtras()
@@ -16,6 +17,7 @@ onDevCommand('replace', href => router.replace(href))
 onDevCommand('back', () => router.back())
 onDevCommand('top', () => router.dismissAll())
 onDevCommand('theme', theme => useThemeStore.getState().setTheme(theme as 'light' | 'dark' | 'system'))
+onDevCommand('alert', text => Alert.alert('Sample alert', text, [{ text: 'Cancel', style: 'cancel' }, { text: 'OK' }]))
 listenForDevCommands()
 
 // `registerApp` renders before it creates the window. This app creates the

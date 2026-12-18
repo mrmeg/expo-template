@@ -25,6 +25,8 @@ let nextKey = 1
 
 interface OverlayRoot {
   view: NativeView
+  /** What React portals into. One object for the root's life: React remounts a portal whose container is a new one. */
+  container: { rootView: NativeView }
   key: string
 }
 
@@ -56,7 +58,7 @@ export function WindowPortal({ children, interactive = true }: WindowPortalProps
       fit()
       setRoot(current => (current === undefined ? current : { ...current }))
     })
-    setRoot({ view: view, key: `rn-overlay-${nextKey++}` })
+    setRoot({ view: view, container: { rootView: view }, key: `rn-overlay-${nextKey++}` })
     return () => {
       size.remove()
       unlist()
@@ -74,7 +76,7 @@ export function WindowPortal({ children, interactive = true }: WindowPortalProps
   // Inside the overlay, safe-area and keyboard insets are the covered controller's, not the screen's that opened it.
   return renderer.createPortal(
     <ViewControllerContext.Provider value={controller}>{children}</ViewControllerContext.Provider>,
-    { rootView: root.view },
+    root.container,
     root.key,
   )
 }

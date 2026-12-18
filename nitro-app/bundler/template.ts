@@ -25,7 +25,7 @@
  *  - A web data loader (`loader.ts`, `*.loader.ts`) is replaced by functions that
  *    return nothing: it runs on the server only, as in the Expo app's native bundle.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { BundlerPluginFactory } from 'nitro-ui-bundler'
 
@@ -235,7 +235,9 @@ const template: BundlerPluginFactory = ({ root, platform, mode }) => {
     return undefined
   }
 
+  /** The shim of a package name. A relative import never names one (`../x` would reach out of `shims/`). */
   function shimFor(source: string): string | undefined {
+    if (source.startsWith('.') || isAbsolute(source)) return undefined
     return resolveFile(join(shimsRoot, source), ['', ...platformSuffixes.slice(0, 1)])
   }
 
@@ -267,6 +269,23 @@ const template: BundlerPluginFactory = ({ root, platform, mode }) => {
 
       const shim = shimFor(source)
       if (shim !== undefined) return shim
+
+      // `rn/host.ts` and `rn/portal.tsx` reach renderer files its package does not export, by path.
+      // An isolated install links `node_modules/<name>` into a store, and the package's own imports
+      // name the store's copy: without the real path here the bundle holds each of those files twice.
+      if (source.startsWith('.') && source.includes('node_modules/') && importer !== undefined) {
+        const file = resolveFile(resolve(dirname(importer.split('?')[0] as string), source), [''])
+        if (file === undefined) this.error(`${source} names no file (imported by ${importer}).`)
+        return realpathSync(file)
+      }
+
+      // An `.mjs` file's `./x` means `./x.mjs`. Rolldown tries `./x.js` first, which in a package published
+      // both ways is the CommonJS build; that build `require`s its dependencies, so the app would hold both
+      // builds of them (two `@rn-primitives/portal` stores: a menu rendered into a host that nothing draws).
+      if (source.startsWith('.') && importer !== undefined && importer.split('?')[0]?.endsWith('.mjs') === true) {
+        const sibling = `${resolve(dirname(importer.split('?')[0] as string), source)}.mjs`
+        if (isFile(sibling)) return sibling
+      }
 
       // `~/rn/style` is this app's own source, from anywhere (an overlay file has no stable relative path to it).
       if (source.startsWith('~/')) {

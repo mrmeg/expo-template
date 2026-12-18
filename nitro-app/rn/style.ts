@@ -672,8 +672,9 @@ function convert(flat: AnyStyle): HostStyle {
     layout.borderWidth = uniformBorderWidth
     style.borderColor = borderColor ?? '#000000'
   } else if (uniformBorderWidth !== undefined && uniformBorderWidth > 0) {
-    // A transparent border still takes its room.
+    // A transparent border still takes its room. The colour is said outright: a width alone draws in black.
     layout.borderWidth = uniformBorderWidth
+    style.borderColor = '#00000000'
   }
 
   // A scale or rotation about a point other than the centre. The translation stays in `style`

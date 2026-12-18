@@ -1,4 +1,4 @@
-import { isValidElement, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react'
+import { Children, createContext, Fragment, isValidElement, useContext, useImperativeHandle, useRef, type ReactElement, type ReactNode, type Ref } from 'react'
 import { Text as HostText } from 'nitro-ui-renderer'
 import type { View as NativeView } from 'nitro-ui-renderer/hybrids'
 import { fontFor } from './fonts'
@@ -24,8 +24,9 @@ export interface TextProps {
 }
 
 /**
- * The characters a `Text` shows. NitroUI draws one run in one style, so a
- * nested `Text` contributes its characters and loses its own style.
+ * The characters a `Text` shows. NitroUI draws one run in one style, so a `Text`
+ * nested among other characters contributes its own and loses its style. (A `Text`
+ * whose only child is one element is the other case: see `Text`.)
  */
 export function textOf(node: unknown): string {
   if (node === null || node === undefined || typeof node === 'boolean') return ''
@@ -53,7 +54,67 @@ export function transformText(text: string, transform: TextStyleProps['textTrans
 /** React Native's default text size. NitroUI's is 17. */
 const DEFAULT_FONT_SIZE = 14
 
+/** What a `Text` hands the single element it wraps. */
+const Inherited = createContext<TextProps | undefined>(undefined)
+
+/** The one element that is all of `children`, if that is what they are. */
+function onlyElement(children: ReactNode): ReactElement | undefined {
+  let found: ReactElement | undefined
+  let other = false
+  Children.forEach(children, (child) => {
+    if (child === null || child === undefined || typeof child === 'boolean') return
+    if (isValidElement(child) && found === undefined) found = child
+    else other = true
+  })
+  // A fragment's children are characters or more elements: those are read as characters, below.
+  return other || found === undefined || found.type === Fragment ? undefined : found
+}
+
+function bothRefs(first: Ref<NativeHandle> | undefined, second: Ref<NativeHandle> | undefined): Ref<NativeHandle> | undefined {
+  if (first === undefined || first === null) return second
+  if (second === undefined || second === null) return first
+  return (handle) => {
+    for (const ref of [first, second]) {
+      if (typeof ref === 'function') ref(handle)
+      else ref.current = handle
+    }
+  }
+}
+
+/** `inner`, drawn where `outer` stood: the outer style underneath, and whatever the inner one leaves unsaid. */
+function within(outer: TextProps, inner: TextProps): TextProps {
+  const outerLayout = outer.onLayout
+  const innerLayout = inner.onLayout
+  return {
+    ...inner,
+    style: [outer.style, inner.style],
+    ref: bothRefs(outer.ref, inner.ref),
+    numberOfLines: inner.numberOfLines ?? outer.numberOfLines,
+    ellipsizeMode: inner.ellipsizeMode ?? outer.ellipsizeMode,
+    onPress: inner.onPress ?? outer.onPress,
+    onLongPress: inner.onLongPress ?? outer.onLongPress,
+    disabled: inner.disabled ?? outer.disabled,
+    pointerEvents: inner.pointerEvents ?? outer.pointerEvents,
+    onLayout: outerLayout === undefined || innerLayout === undefined
+      ? innerLayout ?? outerLayout
+      : (event) => { outerLayout(event); innerLayout(event) },
+  }
+}
+
+/**
+ * React Native text. A `Text` whose only child is one element (`<Text><StyledText>…</StyledText></Text>`,
+ * which is what `@rn-primitives`' dialog title renders) draws nothing itself: the element stands in its
+ * place and takes this text's style underneath its own, as nested text inherits in React Native.
+ */
 export function Text(props: TextProps) {
+  const outer = useContext(Inherited)
+  const own = outer === undefined ? props : within(outer, props)
+  const only = onlyElement(own.children)
+  if (only !== undefined) return <Inherited.Provider value={own}>{only}</Inherited.Provider>
+  return <Label {...own} />
+}
+
+function Label(props: TextProps) {
   const host = hostStyle(props.style)
   const text = host.text
   const native = useRef<NativeView | null>(null)
