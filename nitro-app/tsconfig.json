@@ -1,9 +1,18 @@
 {
   "extends": "nitro-ui-cli/tsconfig.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "rootDirs": ["./overlay", ".."],
     "paths": {
-      "~/*": ["./*"]
+      "~/*": ["./*"],
+      "react-native": ["./rn/index.ts"],
+      "original:*": ["../*"],
+      "@/*": ["../*"],
+      "@mrmeg/expo-ui/*": ["../packages/ui/src/*"],
+      "@mrmeg/expo-media/*": ["../packages/media/src/*"],
+      "@mrmeg/ops/*": ["../packages/ops/src/*"],
+      "*": ["./shims/*", "./node_modules/@types/*", "./node_modules/*"]
     }
   },
-  "include": ["src", "rn", "shims", "overlay", "bundler"]
+  "include": ["src", "rn", "shims", "overlay", "Modules/Host/src"]
 }

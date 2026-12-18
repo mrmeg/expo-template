@@ -76,12 +76,14 @@ let guarded = false
 export function guardConsole(): void {
   if (guarded) return
   guarded = true
-  for (const level of ['log', 'info', 'debug', 'warn', 'error', 'trace'] as const) {
+  const host = console as unknown as Record<string, ((...parts: unknown[]) => void) | undefined>
+  for (const level of ['log', 'info', 'debug', 'warn', 'error', 'trace']) {
     // NitroUI's Android console has no `debug` or `trace`.
-    if (typeof console[level] !== 'function') continue
-    const original = console[level].bind(console)
+    const write = host[level]
+    if (typeof write !== 'function') continue
+    const original = write.bind(console)
     const mirrors = __DEV__ && (level === 'warn' || level === 'error')
-    console[level] = (...parts: unknown[]) => {
+    host[level] = (...parts: unknown[]) => {
       const line = parts.map(describe).join(' ').slice(0, 4000)
       if (mirrors) dbg(`[${level}]`, line)
       original(line)

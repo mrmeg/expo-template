@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { Application, renderRoot, ViewController, Window } from 'nitro-ui-renderer'
+import { Application, renderRoot, ViewController, Window, type FontAsset } from 'nitro-ui-renderer'
 import { router } from 'expo-router'
 import { useThemeStore } from '@mrmeg/expo-ui/state'
 import { guardConsole, listenForDevCommands, onDevCommand } from '~/rn/debug'
@@ -16,7 +16,9 @@ guardConsole()
 
 // The kit's code font is each platform's own monospace, by name. NitroUI draws fonts only from
 // files, so those names get a bundled one (one weight: a family here is one file).
-registerFonts({ Menlo: RobotoMono_400Regular, monospace: RobotoMono_400Regular })
+// The package types a font file as Metro's asset number; the bundler makes it NitroUI's asset.
+const robotoMono = RobotoMono_400Regular as unknown as FontAsset
+registerFonts({ Menlo: robotoMono, monospace: robotoMono })
 
 // Android: the kit keeps a Light or Dark choice to itself there, because in the Expo app React
 // Navigation colours the bars from JavaScript. NitroUI's navigation bar and tab bar take their

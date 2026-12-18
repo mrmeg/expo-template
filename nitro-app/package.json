@@ -11,7 +11,7 @@
     "start": "nitro-ui start",
     "ios": "nitro-ui ios",
     "android": "nitro-ui android",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun scripts/typecheck.ts"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.3",

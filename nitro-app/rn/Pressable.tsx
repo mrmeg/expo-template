@@ -74,7 +74,7 @@ export function Pressable(props: PressableProps) {
 /** The older touchables, for packages that still import them. */
 export function TouchableOpacity(props: PressableProps & { activeOpacity?: number }) {
   const { style, activeOpacity = 0.2, ...rest } = props
-  return <Pressable {...rest} style={({ pressed }) => [style, pressed ? { opacity: activeOpacity } : null]} />
+  return <Pressable {...rest} style={({ pressed }: PressableState) => [style, pressed ? { opacity: activeOpacity } : null]} />
 }
 
 export const TouchableWithoutFeedback = Pressable

@@ -247,6 +247,9 @@ export function FlatList<Item>(props: FlatListProps<Item>) {
 
   // Viewability follows the scroll position, so those lists listen to it.
   const tracking = onViewableItemsChanged !== undefined && onViewableItemsChanged !== null
+  // `ScrollViewProps` takes any prop by name, which leaves the rest object's members untyped.
+  const onScroll = scroll.onScroll as ScrollViewProps['onScroll']
+  const onLayout = scroll.onLayout as ScrollViewProps['onLayout']
   const tracked: Partial<ScrollViewProps> = tracking
     ? {
         onScroll(event: NativeScrollEvent) {
@@ -255,19 +258,19 @@ export function FlatList<Item>(props: FlatListProps<Item>) {
           const viewport = horizontal ? native.layoutMeasurement.width : native.layoutMeasurement.height
           if (viewport > 0) metrics.current.viewport = viewport
           reportViewable()
-          scroll.onScroll?.(event)
+          onScroll?.(event)
         },
         onLayout(event: LayoutChangeEvent) {
           metrics.current.viewport = horizontal ? event.nativeEvent.layout.width : event.nativeEvent.layout.height
           reportViewable()
-          scroll.onLayout?.(event)
+          onLayout?.(event)
         },
       }
     : horizontal
       ? {
           onLayout(event: LayoutChangeEvent) {
             metrics.current.viewport = event.nativeEvent.layout.width
-            scroll.onLayout?.(event)
+            onLayout?.(event)
           },
         }
       : {}

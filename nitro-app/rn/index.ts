@@ -9,10 +9,10 @@ export { View, SafeAreaView, type ViewProps } from './View'
 export { Text, type TextProps } from './Text'
 export { Pressable, TouchableOpacity, TouchableHighlight, TouchableWithoutFeedback, type PressableProps } from './Pressable'
 export { ScrollView, RefreshControl, type ScrollViewProps } from './ScrollView'
-export { FlatList, SectionList, VirtualizedList } from './lists'
+export { FlatList, SectionList, VirtualizedList, type FlatListProps, type SectionListProps } from './lists'
 export { TextInput, type TextInputProps } from './TextInput'
-export { Image, ImageBackground } from './Image'
-export { Modal } from './Modal'
+export { Image, ImageBackground, type ImageProps } from './Image'
+export { Modal, type ModalProps } from './Modal'
 export { ActivityIndicator, StatusBar, KeyboardAvoidingView } from './misc'
 export { Animated, useAnimatedValue } from './Animated'
 export { Easing } from './Easing'
@@ -24,3 +24,8 @@ export {
   processColor, requireNativeComponent, Share, StyleSheet, TurboModuleRegistry, UIManager, useColorScheme,
   useWindowDimensions, Vibration,
 } from './apis'
+export type {
+  AnimatableNumericValue, AppStateStatus, ColorSchemeName, ColorValue, DimensionValue, GestureResponderEvent, ImageStyle,
+  KeyboardTypeOptions, LayoutChangeEvent, LayoutRectangle, ListViewToken, NativeScrollEvent, NativeSyntheticEvent,
+  PanResponderGestureState, PressableStateCallbackType, StyleProp, TargetedEvent, TextStyle, ViewStyle, ViewToken,
+} from './types'

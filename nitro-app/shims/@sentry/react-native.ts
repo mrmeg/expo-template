@@ -6,7 +6,7 @@
 import type { ComponentType } from 'react'
 
 export function init(): void {}
-export function captureException(): string {
+export function captureException(_error?: unknown, _hint?: Record<string, unknown>): string {
   return ''
 }
 export function captureMessage(): string {

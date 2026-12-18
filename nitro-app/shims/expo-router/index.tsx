@@ -150,7 +150,8 @@ function focusedRoute(state: AnyState): { name: string; params?: Params } | unde
 /** Call from `NavigationContainer`'s `onStateChange` and `onReady`. */
 export function syncLocation(): void {
   if (!navigationRef.isReady()) return
-  const focused = focusedRoute(navigationRef.getRootState())
+  const root = navigationRef.getRootState()
+  const focused = root === undefined ? undefined : focusedRoute(root)
   if (focused === undefined) return
   const route = routes.find(candidate => candidate.name === focused.name)
   const next: Location = route === undefined
@@ -198,12 +199,13 @@ const PUSH_SETTLES_MS = 600
  */
 function replaceTop(name: string, params: Params | undefined): void {
   const before = navigationRef.getRootState()
-  const replaced = before.routes[before.index]
+  const replaced = before?.routes[before.index]
   navigationRef.dispatch(StackActions.push(name, params))
   if (replaced === undefined) return
   setTimeout(() => {
     if (!navigationRef.isReady()) return
     const state = navigationRef.getRootState()
+    if (state === undefined) return
     const routes = state.routes.filter(candidate => candidate.key !== replaced.key)
     // Gone already (the user went back), or it is the screen on top again: leave the stack alone.
     if (routes.length === state.routes.length || state.routes[state.index]?.key === replaced.key) return

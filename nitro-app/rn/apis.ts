@@ -11,7 +11,8 @@ type Subscription = { remove(): void }
 const OS = HostPlatform.OS as 'ios' | 'android'
 
 export const Platform = {
-  OS: OS,
+  /** Typed as React Native types it, so the template's `Platform.OS === "web"` branches compile. Here it is `ios` or `android`. */
+  OS: OS as 'ios' | 'android' | 'web' | 'macos' | 'windows',
   /** The OS major version is not reported by NitroUI; these are the template's minimums. */
   Version: OS === 'ios' ? '26.0' : 36,
   isPad: false,

@@ -7,10 +7,13 @@
  */
 import type { BoxShadow, LayoutLength, LinearGradientBackground } from 'nitro-ui-renderer'
 import type { Corner } from 'nitro-ui-renderer'
-import type { LayoutStyleProps } from 'nitro-ui-renderer/hybrids'
+import type { ComponentProps } from 'react'
+import type { View as HostView } from 'nitro-ui-renderer'
 import type { HostExtras, OriginTransform } from './host'
 import { noteUnsupported } from './unsupported'
 
+/** The renderer does not export the type of its `layout` prop by name. */
+type LayoutStyleProps = NonNullable<ComponentProps<typeof HostView>['layout']>
 type AnyStyle = Record<string, unknown>
 
 export type StyleInput = AnyStyle | false | null | undefined | '' | 0 | readonly StyleInput[]
