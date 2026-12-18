@@ -18,8 +18,10 @@ import {
   type NavigationState,
   type PartialState,
 } from '@react-navigation/core'
+import { Linking } from '~/rn/apis'
 import { Text } from '~/rn/Text'
 import { noteUnsupported } from '~/rn/unsupported'
+import { pathOfLink } from './links'
 
 export { useFocusEffect, useIsFocused, useNavigation }
 
@@ -233,6 +235,23 @@ export const router = {
     if (navigationRef.isReady()) navigationRef.dispatch(CommonActions.setParams(params))
   },
   prefetch(_href: Href) {},
+}
+
+let watchingLinks = false
+
+/**
+ * Opens the link that started the app, then each one that arrives while it runs. Call once
+ * navigation is ready. A link to a screen already in the stack goes back to it, as `navigate` does.
+ */
+export function watchLinks(): void {
+  if (watchingLinks) return
+  watchingLinks = true
+  const open = (url: string | null) => {
+    const path = url === null ? undefined : pathOfLink(url)
+    if (path !== undefined) go(path, 'navigate')
+  }
+  void Linking.getInitialURL().then(open)
+  Linking.addEventListener('url', event => open(event.url))
 }
 
 export function useRouter() {

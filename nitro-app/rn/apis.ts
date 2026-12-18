@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { Appearance as HostAppearance, Keyboard as HostKeyboard, useColorScheme as useHostColorScheme } from 'nitro-ui-renderer'
 import { Platform as HostPlatform } from 'nitro-ui-core'
 import { Linking as HostLinking } from 'nitro-links'
+import { AppEvents } from 'app-host'
 import { flattenStyle } from './style'
 import { getKeyboardInset, getWindowMetrics, subscribeKeyboard, subscribeWindow } from './window'
 
@@ -116,16 +117,17 @@ export const AccessibilityInfo = {
 }
 
 /**
- * NitroUI 0.6.1 opens URLs and nothing else: it cannot ask whether a URL can
- * be opened, and delivers no incoming links (both are on its main branch).
+ * NitroUI 0.6.1 opens URLs and nothing else. It cannot ask whether a URL can be opened (its main
+ * branch can), so every URL reads as openable. It delivers no incoming link on any branch: the
+ * app's native module does (`AppEvents`), from the scene delegate and the Activity's intents.
  */
 export const Linking = {
   openURL: (url: string) => HostLinking.openURL(url),
   canOpenURL: async (_url: string) => true,
   openSettings: () => HostLinking.openURL('app-settings:'),
-  getInitialURL: async (): Promise<string | null> => null,
-  addEventListener(_type: 'url', _handler: (event: { url: string }) => void): Subscription {
-    return { remove() {} }
+  getInitialURL: async (): Promise<string | null> => AppEvents.getInitialURL() ?? null,
+  addEventListener(_type: 'url', handler: (event: { url: string }) => void): Subscription {
+    return { remove: AppEvents.addURLListener(url => handler({ url: url })) }
   },
   sendIntent: async () => {},
 }
@@ -218,12 +220,18 @@ export function runBackHandlers(): boolean {
   return false
 }
 
-/** NitroUI 0.6.1 reports no app state (its main branch does), so the app always reads as active. */
+/**
+ * NitroUI 0.6.1 reports no app state (its main branch does), so the app's native module does.
+ * Only `change` is delivered: Android's `focus` and `blur` and iOS's `memoryWarning` are not.
+ */
 export const AppState = {
-  currentState: 'active' as 'active' | 'background' | 'inactive',
+  get currentState(): 'active' | 'background' | 'inactive' {
+    return AppEvents.state
+  },
   isAvailable: true,
-  addEventListener(_type: 'change' | 'focus' | 'blur' | 'memoryWarning', _handler: (state: 'active' | 'background' | 'inactive') => void): Subscription {
-    return { remove() {} }
+  addEventListener(type: 'change' | 'focus' | 'blur' | 'memoryWarning', handler: (state: 'active' | 'background' | 'inactive') => void): Subscription {
+    if (type !== 'change') return { remove() {} }
+    return { remove: AppEvents.addStateListener(handler) }
   },
 }
 

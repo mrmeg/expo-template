@@ -102,6 +102,14 @@ class HybridHost : HybridHostSpec() {
     return promise
   }
 
+  override fun getAppState(): String = AppEvents.state
+
+  override fun setOnAppStateChange(callback: Callback<(state: String) -> Unit>?) = AppEvents.setOnStateChange(callback)
+
+  override fun getInitialURL(): String? = AppEvents.initialUrl
+
+  override fun setOnOpenURL(callback: Callback<(url: String) -> Unit>?) = AppEvents.setOnOpenURL(callback)
+
   override fun describeView(view: HybridViewSpec): String = ViewDescription.json(NativeViews.of(view))
 
   companion object : HybridHostSpec.Companion {

@@ -13,7 +13,7 @@ import { setTabBarColors, setTintColor } from 'app-host'
 import { createBottomTabNavigator, createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { useSafeAreaInsets } from 'nitro-ui-renderer'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { navigationRef, syncLocation } from 'expo-router'
+import { navigationRef, syncLocation, watchLinks } from 'expo-router'
 import { colors } from '@mrmeg/expo-ui/constants'
 import { useResources, useTheme } from '@mrmeg/expo-ui/hooks'
 import { InitialSchemeProvider, ScreenChromeContext, syncThemeFromEnvironment } from '@mrmeg/expo-ui/state'
@@ -118,6 +118,12 @@ function handleAndroidBack(): void {
   if (navigationRef.isReady() && navigationRef.canGoBack()) navigationRef.goBack()
 }
 
+/** Navigation takes routes from here on: note where it is, then open the link that started the app, if one did. */
+function startNavigation(): void {
+  syncLocation()
+  watchLinks()
+}
+
 function Navigation() {
   const { theme } = useTheme()
   // The bars are native. NitroUI 0.6.1 has no option for the tab bar's colours, and on Android builds
@@ -132,7 +138,7 @@ function Navigation() {
   const listening = useSyncExternalStore(subscribeBackHandlers, hasBackHandlers)
   const chrome: Chrome = { tint: theme.colors.foreground, onAndroidBackPress: listening ? handleAndroidBack : undefined }
   return (
-    <NavigationContainer ref={navigationRef} onReady={syncLocation} onStateChange={syncLocation}>
+    <NavigationContainer ref={navigationRef} onReady={startNavigation} onStateChange={syncLocation}>
       <Stack.Navigator
         initialRouteName={TABS_SCREEN}
         screenLayout={({ children, options, route }) => (

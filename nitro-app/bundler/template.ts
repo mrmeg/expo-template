@@ -47,6 +47,13 @@ function isDirectory(path: string): boolean {
   }
 }
 
+/**
+ * The URL scheme that opens this app, unless `EXPO_PUBLIC_APP_SCHEME` names another. `ios/NitroUI/Info.plist`
+ * (`CFBundleURLSchemes`) and `android/app/src/main/AndroidManifest.xml` (`android:scheme`) register it and must
+ * change with it. It differs from the Expo app's so both can be installed on one device.
+ */
+const APP_SCHEME = 'templatenitro'
+
 /** Reads `KEY=value` lines the way Expo does for `EXPO_PUBLIC_` keys. Later files win. */
 function readPublicEnv(root: string, mode: string): Record<string, string> {
   const values: Record<string, string> = {}
@@ -64,6 +71,8 @@ function readPublicEnv(root: string, mode: string): Record<string, string> {
       values[key] = value
     }
   }
+  // The scheme the native projects register. A blank value counts as unset, as it does in the Expo app.
+  if (!values.EXPO_PUBLIC_APP_SCHEME?.trim()) values.EXPO_PUBLIC_APP_SCHEME = APP_SCHEME
   return values
 }
 

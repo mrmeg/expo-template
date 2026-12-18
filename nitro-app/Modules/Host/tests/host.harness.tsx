@@ -5,6 +5,7 @@ import { ScrollView, ScrollViewContent, TapGestureRecognizer, Text, TextInput, V
 import type { ScrollView as ScrollViewHybrid } from 'nitro-ui-renderer/hybrids'
 import newsreader from '@expo-google-fonts/newsreader/400Regular/Newsreader_400Regular.ttf'
 import {
+  AppEvents,
   Clipboard,
   Haptics,
   PassthroughView,
@@ -349,6 +350,35 @@ describe('setTintColor', () => {
     else expect(description.tint).toBe('#FF3B30FF')
     setTintColor(undefined)
     if (!ios) expect(describeView(view).tint ?? null).toBeNull()
+  })
+})
+
+describe('app events', () => {
+  it('reads the app as active while it is on screen', () => {
+    expect(AppEvents.state).toBe('active')
+  })
+
+  it('gives the launch link as a string or nothing', () => {
+    // The harness may start the app by a link or without one, so only the shape is checked.
+    const url = AppEvents.getInitialURL()
+    console.log('launch link:', url)
+    expect(url === undefined || typeof url === 'string').toBe(true)
+  })
+
+  it('adds and removes listeners, more than one at a time', () => {
+    const states: string[] = []
+    const urls: string[] = []
+    const removeFirst = AppEvents.addStateListener((state) => states.push(state))
+    const removeSecond = AppEvents.addStateListener((state) => states.push(state))
+    const removeLink = AppEvents.addURLListener((url) => urls.push(url))
+    removeFirst()
+    removeFirst()
+    removeSecond()
+    removeLink()
+    // Nothing moved the app or opened a link, so nothing was delivered; the native callbacks were set and cleared.
+    expect(states).toEqual([])
+    expect(urls).toEqual([])
+    expect(AppEvents.state).toBe('active')
   })
 })
 

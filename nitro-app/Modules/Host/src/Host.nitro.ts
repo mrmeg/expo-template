@@ -71,6 +71,16 @@ export declare class Host extends HybridObject {
   // Alert
   showAlert(options: AlertOptions): Promise<number>
 
+  // App events
+  /** `active`, `inactive` or `background`. */
+  getAppState(): string
+  /** Called with each new state. Undefined removes the callback. */
+  setOnAppStateChange(callback: ((state: string) => void) | undefined): void
+  /** The URL that started the app, when a link did. */
+  getInitialURL(): string | undefined
+  /** Called with each URL that opens the app while it runs. Undefined removes the callback. */
+  setOnOpenURL(callback: ((url: string) => void) | undefined): void
+
   /** Testing: a JSON description of the native view's accessibility, text input and scroll settings. */
   describeView(view: View): string
 }

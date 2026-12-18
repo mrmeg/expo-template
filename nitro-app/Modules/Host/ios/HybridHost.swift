@@ -124,6 +124,22 @@ final class HybridHost: HybridHostSpec {
     return promise
   }
 
+  func getAppState() throws -> String {
+    return AppEvents.state
+  }
+
+  func setOnAppStateChange(callback: (any Callback<String, Void>)?) throws {
+    AppEvents.setOnStateChange(callback)
+  }
+
+  func getInitialURL() throws -> String? {
+    return AppEvents.initialURL
+  }
+
+  func setOnOpenURL(callback: (any Callback<String, Void>)?) throws {
+    AppEvents.setOnOpenURL(callback)
+  }
+
   func describeView(view: any HybridViewSpec) throws -> String {
     return ViewDescription.json(for: view.view)
   }

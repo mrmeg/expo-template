@@ -194,6 +194,51 @@ export function showAlert(options: AlertOptions): Promise<number> {
   return host.showAlert(options)
 }
 
+// App events
+
+export type AppStateStatus = 'active' | 'inactive' | 'background'
+
+const stateListeners = new Set<(state: AppStateStatus) => void>()
+const urlListeners = new Set<(url: string) => void>()
+
+/**
+ * The app's foreground state and the URLs that open it. The native side holds one callback of each kind, so
+ * the listeners are kept here and the callback is set while there is at least one.
+ */
+export const AppEvents = {
+  get state(): AppStateStatus {
+    return host.getAppState() as AppStateStatus
+  },
+  /** Returns the function that removes the listener. */
+  addStateListener(listener: (state: AppStateStatus) => void): () => void {
+    if (stateListeners.size === 0) {
+      host.setOnAppStateChange(state => {
+        for (const each of [...stateListeners]) each(state as AppStateStatus)
+      })
+    }
+    stateListeners.add(listener)
+    return () => {
+      if (stateListeners.delete(listener) && stateListeners.size === 0) host.setOnAppStateChange(undefined)
+    }
+  },
+  /** The URL that started the app, when a link did. It stays the same for the life of the process. */
+  getInitialURL(): string | undefined {
+    return host.getInitialURL()
+  },
+  /** Called with each URL that opens the app while it runs. Returns the function that removes the listener. */
+  addURLListener(listener: (url: string) => void): () => void {
+    if (urlListeners.size === 0) {
+      host.setOnOpenURL(url => {
+        for (const each of [...urlListeners]) each(url)
+      })
+    }
+    urlListeners.add(listener)
+    return () => {
+      if (urlListeners.delete(listener) && urlListeners.size === 0) host.setOnOpenURL(undefined)
+    }
+  },
+}
+
 /** Testing: the native settings this module changes on a view, as an object. */
 export function describeView(view: View): Record<string, unknown> {
   return JSON.parse(host.describeView(view)) as Record<string, unknown>
