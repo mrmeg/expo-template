@@ -82,6 +82,12 @@ stacked on web still close together on Escape or a drag with `@expo/ui` up to
   a radio's circle or on a toggle. A press on a radio's label still changed the
   value, and no item was dimmed; each item read only its own `disabled`. Both
   now follow the group's as well.
+- **Web: `keyboardType` on a `TextInput` reaches the browser.** The web field
+  always passed `inputMode="text"` unless you set `inputMode`, and
+  react-native-web reads `keyboardType` only when `inputMode` is unset, so
+  `keyboardType="email-address"` rendered `type="text"` with the plain
+  keyboard on a phone. `inputMode` now defaults to `"text"` only when neither
+  prop is passed. iOS and Android were not affected.
 - **Android: pressing an `InputOTP` cell brings the keyboard back after Back hid
   it.** Back hides the keyboard but leaves the hidden input focused, and focusing
   a focused input does nothing, so no press on a cell could bring the keyboard
