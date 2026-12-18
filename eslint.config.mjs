@@ -38,6 +38,8 @@ export default [
       // Agent eval fixtures: reference and deliberately bad solutions that
       // import packages only the eval fixture app installs.
       "evals/**/*",
+      // The NitroUI app: its own package, tsconfig and typecheck (nitro-app/README.md).
+      "nitro-app/**/*",
     ],
   },
   ...compat.extends(

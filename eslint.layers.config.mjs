@@ -27,6 +27,8 @@ export default [
       "node_modules/**/*",
       "workers/**/*",
       "evals/**/*",
+      // The NitroUI app: its own package, tsconfig and typecheck (nitro-app/README.md).
+      "nitro-app/**/*",
     ],
   },
   {

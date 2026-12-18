@@ -27,6 +27,17 @@ const path = require("path");
 // resolves zod's locale barrel to an empty module in client bundles (see
 // docs/bundle-analysis.md); the resolvers below chain to it.
 const config = withBundleOptimizations(getDefaultConfig(__dirname));
+
+// nitro-app/ is the NitroUI app: its own bundler, native projects and install
+// (nitro-app/README.md). Nothing here imports from it, so its files, build
+// output and second copy of React stay out of Metro's file map.
+const nitroAppPattern = new RegExp(
+  `^${path.resolve(__dirname, "nitro-app").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[/\\\\].*`
+);
+config.resolver.blockList = [
+  ...[].concat(config.resolver.blockList ?? []),
+  nitroAppPattern,
+];
 const appNodeModules = path.resolve(__dirname, "node_modules");
 const resolveAppPackage = (packageName) =>
   fs.realpathSync(path.resolve(appNodeModules, packageName));

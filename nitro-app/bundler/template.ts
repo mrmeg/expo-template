@@ -336,7 +336,18 @@ const template: BundlerPluginFactory = ({ root, platform, mode }) => {
 
       // npm packages imported from repository source come from this app's install.
       if (insideRepoSource(importerPath)) {
-        return this.resolve(source, appPackage, { skipSelf: true })
+        return this.resolve(source, appPackage, { skipSelf: true }).then(resolved => {
+          // Resolution walks up, and above this directory is the Expo app's install: packages built for
+          // React Native. One of those in the bundle would be a second copy of React, or code that
+          // needs native modules this host does not have.
+          if (resolved !== null && isAbsolute(resolved.id) && !insideApp(resolved.id)) {
+            this.error(
+              `${source} is not installed in the NitroUI app and has no shim (imported by ${importerPath}). `
+              + `It resolved to ${resolved.id}. Add it to nitro-app/package.json if it runs without React Native, or write shims/${source}.`,
+            )
+          }
+          return resolved
+        })
       }
       return null
     },
