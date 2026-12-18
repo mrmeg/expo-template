@@ -53,8 +53,8 @@ Run from this directory.
 | Command | What it does |
 |---|---|
 | `bun run start` | The dev server. A saved file reaches a running app as a hot update |
-| `bun run ios --device <UDID>` | Build, install and launch on a simulator |
-| `bun run android --device <adb serial>` | Build, install and launch on an emulator or phone |
+| `bun run ios --device <UDID>` | Build, install and launch on a simulator. `--release` builds without the dev client |
+| `bun run android --device <adb serial>` | Build, install and launch on an emulator or phone. `--release` as above |
 | `bun run typecheck` | Type-checks this app's files (see [Type checking](#type-checking)) |
 | `bun run test` | `tests/`: the Cognito client against a scripted pool, link parsing, `data:` images, the browser hand-off |
 | `bun run nitro-ui prepare` | Regenerates `.nitro/` after a module's spec (`*.nitro.ts`) changes |
@@ -338,6 +338,10 @@ covered text input, the keyboard, overlays, the drawer's swipe, carousels,
 links and app state. The browser hand-off and the module's tests ran on the
 simulator and the emulator.
 
+A release build of each platform was built, installed and launched there with
+no dev server running: the home screen, a component page and a template opened
+by link, a dialog, and Android's Back closing it.
+
 ## Findings
 
 What worked:
@@ -427,6 +431,8 @@ What bit, and is written down in `AGENTS.md`:
   a "Full width" button is in the Button page's preview.
 - **A screen reader in use.** The module's tests read back what was set on each
   view. VoiceOver and TalkBack were not run.
-- **A release build.** Everything was run as a development build.
+- **A release build beyond that smoke run.** Everything else was run as a
+  development build. Android's release build is signed with the debug key
+  (`android/app/build.gradle.kts`), which a store build must replace.
 - **Performance.** No cold start, memory or frame-rate measurement.
 - **A tablet, or the largest text size.**
