@@ -184,7 +184,9 @@ function NativeScroll(props: ScrollViewProps) {
   const insetAdjustment = requested === 'automatic' && !horizontal ? 'always' : requested
 
   // A style that sets `flex` decides growth itself; a default `flexGrow` beside it would override it.
-  const sizing = host.layout.flex !== undefined ? {} : { flexGrow: horizontal ? 0 : 1, flexShrink: 1 }
+  // React Native's scroll view grows in both directions (`baseVertical` and `baseHorizontal` are
+  // both `flexGrow: 1, flexShrink: 1`): a carousel in a column with room to spare fills it.
+  const sizing = host.layout.flex !== undefined ? {} : { flexGrow: 1, flexShrink: 1 }
   const layout = horizontal
     ? { ...sizing, flexDirection: 'row' as const, overflow: 'scroll' as const, ...host.layout }
     : { ...sizing, overflow: 'scroll' as const, ...host.layout }

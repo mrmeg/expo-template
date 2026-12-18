@@ -222,7 +222,7 @@ export function SnapScrollView(props: ScrollViewProps) {
   }
 
   // A style that sets `flex` decides growth itself; a default `flexGrow` beside it would override it.
-  const sizing = flattenStyle(props.style)?.flex === undefined ? { flexGrow: 0, flexShrink: 1 } : undefined
+  const sizing = flattenStyle(props.style)?.flex === undefined ? { flexGrow: 1, flexShrink: 1 } : undefined
 
   return (
     <View

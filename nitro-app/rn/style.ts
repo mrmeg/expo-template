@@ -40,6 +40,8 @@ export interface HostStyle {
   borders: BorderEdges | undefined
   /** `pointerEvents` given as a style. */
   pointerEvents: string | undefined
+  /** `display: "contents"`: the view makes no box, and its children are laid out in its parent. */
+  contents: boolean
 }
 
 export interface TextStyleProps {
@@ -418,6 +420,7 @@ const EMPTY: HostStyle = Object.freeze({
   extras: undefined,
   borders: undefined,
   pointerEvents: undefined,
+  contents: false,
 }) as HostStyle
 
 /**
@@ -439,6 +442,7 @@ function convert(flat: AnyStyle): HostStyle {
   const text: TextStyleProps = {}
   let flexBasis: number | undefined
   let hidden = false
+  let contents = false
   let pointerEvents: string | undefined
   let origin: { x: number; y: number } | undefined
 
@@ -517,6 +521,7 @@ function convert(flat: AnyStyle): HostStyle {
       }
       case 'display':
         if (value === 'none') hidden = true
+        else if (value === 'contents') contents = true
         break
       case 'backgroundColor':
         if (!isTransparent(value)) style.background = value
@@ -708,6 +713,7 @@ function convert(flat: AnyStyle): HostStyle {
       : undefined,
     borders: borders,
     pointerEvents: pointerEvents,
+    contents: contents,
   }
 }
 

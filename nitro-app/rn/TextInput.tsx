@@ -13,13 +13,14 @@ import { configureTextInput, setOnSubmitEditing, type AutoComplete, type Keyboar
 import { Platform } from 'nitro-ui-core'
 import { TextInput as HostTextInput, View as HostView, type TextInputRef } from 'nitro-ui-renderer'
 import type { TextInput as NativeTextInput } from 'nitro-ui-renderer/hybrids'
+import { trackInput } from './focus'
 import { fontFor } from './fonts'
 import { makeHandle, type NativeHandle } from './handle'
 import type { LayoutChangeEvent } from './layoutEvents'
 import { accessibilityOf, rgba, useAccessibility } from './native'
 import { tapRecognizer } from './press'
-import { hostStyle } from './style'
-import { useOnLayout } from './View'
+import { hostStyle, type BorderEdges } from './style'
+import { drawnBorders, useOnLayout } from './View'
 
 const KEYBOARDS: Record<string, KeyboardType> = {
   default: 'default', 'email-address': 'email-address', numeric: 'numeric', 'number-pad': 'number-pad',
@@ -134,6 +135,7 @@ export function TextInput(props: TextInputProps) {
   useLayoutEffect(() => {
     latest.current = props
   })
+  useLayoutEffect(() => trackInput(native), [])
 
   useImperativeHandle(props.ref, () => ({
     ...makeHandle(() => native.current),
@@ -215,7 +217,10 @@ export function TextInput(props: TextInputProps) {
       const now = latest.current
       now.onSubmitEditing?.({ nativeEvent: { text: text } })
       const keepsFocus = now.submitBehavior === 'submit' || (now.submitBehavior === undefined && now.blurOnSubmit === false)
-      if (!keepsFocus) native.current?.blur()
+      // A handler that moved focus to the next field has already taken it from this one. NitroUI's
+      // Android `blur` puts the keyboard away whichever field has focus, so it is called only on the
+      // field that still has it.
+      if (!keepsFocus && native.current?.isFocused === true) native.current.blur()
     })
     return () => setOnSubmitEditing(field as unknown as NativeTextInput, undefined)
   }, [submits, multiline])
@@ -223,16 +228,22 @@ export function TextInput(props: TextInputProps) {
   useAccessibility(native as never, accessibilityOf(props))
   const maxLength = props.maxLength
   const editable = props.editable !== false
-  const holder = useMemo(() => (Platform.OS === 'android' ? [tapRecognizer({ claims: () => true, fire() {} }, true)] : undefined), [])
-  const split = holder === undefined ? undefined : heldLayout(host.layout as Record<string, unknown>)
+  const taps = useMemo(() => (Platform.OS === 'android' ? [tapRecognizer({ claims: () => true, fire() {} }, true)] : undefined), [])
+  // A border that differs per side (the kit's filled and underlined fields: a line under the field)
+  // is drawn as strips, which need a view around the field to sit in. Once a field has that view it
+  // keeps it, so a later style without such a border does not replace the field and lose its focus.
+  const bordered = host.borders !== undefined
+  const wrapped = useRef(taps !== undefined || bordered)
+  if (bordered) wrapped.current = true
+  const split = wrapped.current ? heldLayout(host.layout as Record<string, unknown>) : undefined
 
   const field = (
     <HostTextInput
       key={multiline ? 'multiline' : 'line'}
       ref={native}
       layout={split === undefined ? { ...SIZED_BY_TEXT, ...host.layout } : split.field as never}
-      style={host.style as never}
-      rn={host.extras}
+      style={(bordered ? CLEAR : host.style) as never}
+      rn={bordered ? undefined : host.extras}
       multiline={multiline}
       defaultValue={held.current}
       placeholder={props.placeholder}
@@ -250,8 +261,18 @@ export function TextInput(props: TextInputProps) {
     />
   )
   if (split === undefined) return field
-  return <HostView layout={split.holder as never} gestureRecognizers={holder}>{field}</HostView>
+  if (!bordered) return <HostView layout={split.holder as never} gestureRecognizers={taps}>{field}</HostView>
+  // The view takes the field's fill, corners and border room, and clips the strips to its corners.
+  return (
+    <HostView layout={{ ...split.holder, overflow: 'hidden' } as never} style={host.style as never} rn={host.extras} gestureRecognizers={taps}>
+      {field}
+      {drawnBorders(host.borders as BorderEdges, host.style)}
+    </HostView>
+  )
 }
+
+/** The field's own fill when the view around it draws the fill. */
+const CLEAR = { background: '#00000000' }
 
 /**
  * NitroUI gives an input a height of 44 points, or 120 for several lines, unless its layout names

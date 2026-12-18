@@ -5,7 +5,7 @@ import type { LayoutChangeEvent } from './layoutEvents'
 import { usePress, type PressEvent } from './press'
 import { hostStyle } from './style'
 import { accessibilityOf, useAccessibility } from './native'
-import { borderStrips, hostFor, interactionFor, touchBlocker, useOnLayout } from './View'
+import { drawnBorders, hostFor, interactionFor, touchBlocker, useOnLayout } from './View'
 
 export interface PressableState {
   pressed: boolean
@@ -66,7 +66,7 @@ export function Pressable(props: PressableProps) {
       gestureRecognizers={recognizers ?? (pointerEvents === 'box-none' ? undefined : touchBlocker())}
     >
       {children}
-      {host.borders === undefined ? null : borderStrips(host.borders)}
+      {host.borders === undefined ? null : drawnBorders(host.borders, host.style)}
     </Host>
   )
 }

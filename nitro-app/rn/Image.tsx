@@ -1,12 +1,14 @@
 /**
  * React Native's `Image`. A bundled image is the number a `require` of a
  * `.png`, `.jpg` or `.svg` file gives (`assets.ts`) or the `ImageLoader` an
- * import of it gives; a `{ uri }` source is fetched and decoded.
+ * import of it gives; a `{ uri }` source is fetched, or read from the URI itself
+ * when it is a `data:` one, and decoded.
  */
 import { useMemo, type Ref } from 'react'
 import { Image as HostImage } from 'nitro-ui-renderer'
 import { ImageLoader } from 'nitro-ui-renderer/hybrids'
 import { ASSET_SCHEME, assetFor } from './assets'
+import { decodeDataUri, isDataUri } from './dataUri'
 import { hostStyle, flattenStyle } from './style'
 
 type Source = ImageLoader | { uri?: string | null; headers?: Record<string, string> } | number | null | undefined
@@ -18,6 +20,8 @@ export function loaderFor(uri: string, headers?: Record<string, string>): ImageL
   let loader = remote.get(uri)
   if (loader === undefined) {
     loader = new ImageLoader(async () => {
+      // NitroUI's fetch reads http and https only.
+      if (isDataUri(uri)) return decodeDataUri(uri)
       const response = await fetch(uri, headers === undefined ? undefined : { headers: headers })
       if (!response.ok) throw new Error(`Image ${uri} answered ${response.status}.`)
       return response.arrayBuffer()

@@ -74,6 +74,57 @@ export function borderStrips(borders: BorderEdges): ReactNode[] {
   return strips
 }
 
+type CornerName = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'
+const CORNER_SIDES: Record<CornerName, readonly ['top' | 'bottom', 'left' | 'right']> = {
+  topLeft: ['top', 'left'], topRight: ['top', 'right'], bottomLeft: ['bottom', 'left'], bottomRight: ['bottom', 'right'],
+}
+const ALL_CORNERS: CornerName[] = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight']
+
+/**
+ * Per-side borders of a view with rounded corners, where a native border can draw them.
+ *
+ * A strip is straight, so around a rounded corner it leaves the corner square: the last item of an
+ * outline ToggleGroup (no left border, right corners rounded) showed a rounded fill in a square
+ * frame. When the sides that have a border share one width and colour, and every rounded corner
+ * lies between two of them, a native border draws them: a view the size of this one, pushed out
+ * past each side that has no border, inside a view that cuts those sides off.
+ */
+function borderFrame(borders: BorderEdges, style: { cornerRadius?: unknown; maskedCorners?: unknown } | undefined): ReactNode | undefined {
+  const radius = typeof style?.cornerRadius === 'number' ? style.cornerRadius : 0
+  if (radius <= 0) return undefined
+  const sides = [
+    { width: borders.top, color: borders.topColor },
+    { width: borders.right, color: borders.rightColor },
+    { width: borders.bottom, color: borders.bottomColor },
+    { width: borders.left, color: borders.leftColor },
+  ].filter(side => side.width > 0)
+  const first = sides[0]
+  if (first === undefined || first.color == null) return undefined
+  if (sides.some(side => side.width !== first.width || side.color !== first.color)) return undefined
+  const rounded = Array.isArray(style?.maskedCorners) ? style.maskedCorners as CornerName[] : ALL_CORNERS
+  if (rounded.some(corner => CORNER_SIDES[corner].some(side => borders[side] <= 0))) return undefined
+  const width = first.width
+  const past = (side: number) => (side > 0 ? 0 : -width)
+  return (
+    <HostView
+      key="rn-border-frame"
+      isUserInteractionEnabled={false}
+      layout={{ position: 'absolute', top: -borders.top, right: -borders.right, bottom: -borders.bottom, left: -borders.left, overflow: 'hidden' }}
+    >
+      <HostView
+        isUserInteractionEnabled={false}
+        layout={{ position: 'absolute', top: past(borders.top), right: past(borders.right), bottom: past(borders.bottom), left: past(borders.left), borderWidth: width }}
+        style={{ borderColor: first.color as string, cornerRadius: radius, maskedCorners: rounded }}
+      />
+    </HostView>
+  )
+}
+
+/** Per-side borders: one native border where that can draw them (`borderFrame`), else strips. */
+export function drawnBorders(borders: BorderEdges, style: unknown): ReactNode {
+  return borderFrame(borders, style as { cornerRadius?: unknown; maskedCorners?: unknown } | undefined) ?? borderStrips(borders)
+}
+
 /** Whether touches reach the view, from React Native's `pointerEvents`. */
 export function interactionFor(pointerEvents: unknown): boolean | undefined {
   if (pointerEvents === 'none') return false
@@ -117,6 +168,31 @@ export function hostFor(pointerEvents: unknown, style: { background?: unknown; b
   return PassthroughView as unknown as typeof HostView
 }
 
+/** How far a drag is taken to have gone when a view is asked whether it wants the drag. */
+const CLAIM_TRAVEL = 24
+
+type PanState = { dx: number; dy: number; vx: number; vy: number }
+
+/**
+ * The gesture state a view is asked about, once, when the drag starts.
+ *
+ * React Native asks `onMoveShouldSetPanResponder` on every move, so a rule such as the Drawer's
+ * "more than 10 points sideways" passes a few moves in. A NitroUI pan recognizer asks once, at the
+ * moment the system decides the finger is dragging, and its translation is then close to zero (iOS
+ * measures from that moment; Android from the touch, a slop's width away). The direction is known
+ * all the same, from the velocity. So the question is put as React Native would put it a few moves
+ * later: the same direction, `CLAIM_TRAVEL` points along it. The moves and the release that follow
+ * carry the recognizer's real translation.
+ */
+function claimState<State extends PanState>(state: State): State {
+  const travelled = Math.hypot(state.dx, state.dy)
+  if (travelled >= CLAIM_TRAVEL) return state
+  const speed = Math.hypot(state.vx, state.vy)
+  if (speed > 0) return { ...state, dx: (state.vx / speed) * CLAIM_TRAVEL, dy: (state.vy / speed) * CLAIM_TRAVEL }
+  if (travelled > 0) return { ...state, dx: (state.dx / travelled) * CLAIM_TRAVEL, dy: (state.dy / travelled) * CLAIM_TRAVEL }
+  return state
+}
+
 function usePanResponder(config: PanResponderConfig | undefined): PanGestureRecognizer[] | undefined {
   const latest = useRef(config)
   useLayoutEffect(() => {
@@ -141,7 +217,7 @@ function usePanResponder(config: PanResponderConfig | undefined): PanGestureReco
     pan.gestureRecognizerShouldBegin = (recognizer, view) => {
       const handlers = latest.current
       if (handlers === undefined) return false
-      const state = stateOf(recognizer, view)
+      const state = claimState(stateOf(recognizer, view))
       if (handlers.onMoveShouldSetPanResponder !== undefined) return handlers.onMoveShouldSetPanResponder(event, state) === true
       if (handlers.onMoveShouldSetPanResponderCapture !== undefined) return handlers.onMoveShouldSetPanResponderCapture(event, state) === true
       if (handlers.onStartShouldSetPanResponder !== undefined) return handlers.onStartShouldSetPanResponder(event, state) === true
@@ -218,6 +294,10 @@ export function View(props: ViewProps) {
   const pointerEvents = props.pointerEvents ?? host.pointerEvents
   const interactive = interactionFor(pointerEvents)
   const Host = hostFor(pointerEvents, host.style as { background?: unknown; boxShadow?: unknown } | undefined)
+  // `display: "contents"`: no box. NitroUI's layout has no such mode, and leaving the view out gives
+  // the same result: its children are laid out in its parent. The kit wraps a Button, Badge and
+  // ThemeSelector in such a view, so that `fullWidth` and `flex: 1` reach the parent row or column.
+  if (host.contents) return <>{props.children}</>
   return (
     <Host
       ref={native as Ref<never>}
@@ -228,7 +308,7 @@ export function View(props: ViewProps) {
       gestureRecognizers={recognizers ?? (pointerEvents === 'box-none' ? undefined : touchBlocker())}
     >
       {props.children}
-      {host.borders === undefined ? null : borderStrips(host.borders)}
+      {host.borders === undefined ? null : drawnBorders(host.borders, host.style)}
     </Host>
   )
 }
