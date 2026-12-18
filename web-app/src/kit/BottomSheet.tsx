@@ -52,6 +52,7 @@ import styles from './BottomSheet.module.css'
 import { cx } from './cx'
 import { DialogAfterExit, useDialogReturnFocus } from './Dialog'
 import { Icon } from './Icon'
+import { isToastPress } from './toastPress'
 
 export type BottomSheetSnapPoint = number | `${number}%`
 
@@ -354,7 +355,7 @@ export function BottomSheetContent({
         style={{ '--sheet-height': snapCss(snapPoint), ...style } as CSSProperties}
         onPointerDownOutside={event => {
           onPointerDownOutside?.(event)
-          if (!dismissible) event.preventDefault()
+          if (!dismissible || isToastPress(event)) event.preventDefault()
         }}
         onEscapeKeyDown={event => {
           onEscapeKeyDown?.(event)

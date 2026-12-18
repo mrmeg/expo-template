@@ -1,7 +1,7 @@
 /**
  * Change password while signed in, through the provider's reset flow: a code
  * goes to the account's email, and the reset form collects it with the new
- * password.
+ * password. `ChangePasswordDialog` draws it.
  *
  * COPIED LOGIC, pending extraction. This is `useChangePassword` from the Expo
  * app's `client/features/profile/ChangePasswordSheet.tsx`, which shares a file
@@ -30,10 +30,10 @@ export interface ChangePasswordFlow {
   phase: Phase
   error: string | undefined
   submitting: boolean
-  /** Send the reset code and open the form. */
+  /** Send the reset code and open the dialog. A row's `onClick`. */
   start: () => Promise<void>
   submit: (params: { code: string; newPassword: string }) => Promise<void>
-  close: () => void
+  setOpen: (open: boolean) => void
 }
 
 export function useChangePassword(email: string | undefined): ChangePasswordFlow {
@@ -81,7 +81,5 @@ export function useChangePassword(email: string | undefined): ChangePasswordFlow
     [email, resetPassword, t],
   )
 
-  const close = useCallback(() => setOpen(false), [])
-
-  return { open, phase, error, submitting, start, submit, close }
+  return { open, phase, error, submitting, start, submit, setOpen }
 }

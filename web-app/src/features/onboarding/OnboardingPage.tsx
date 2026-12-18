@@ -5,9 +5,10 @@
  * Back, Next and Skip as buttons, and the dots as buttons that jump to a step.
  *
  * The web app has no onboarding gate, so finishing or skipping writes no
- * "seen" flag (the Expo store, `onboardingStore.ts`, imports AsyncStorage and
- * cannot load here). It goes back where the visitor came from, or to Explore
- * when the flow was the first page they opened.
+ * "seen" flag. The Expo store (`onboardingStore.ts`) loads here, but nothing
+ * in this app reads its flag or its cookie, so writing them would change
+ * nothing on this site. It goes back where the visitor came from, or
+ * to Explore when the flow was the first page they opened.
  *
  * The position is announced on each change ("Step 2 of 3: …"). Focus stays on
  * the button that was pressed; Back is not drawn on the first step, so going

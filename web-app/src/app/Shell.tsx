@@ -14,9 +14,7 @@ import { useTranslation } from 'react-i18next'
 
 import { navRailCookieString } from '@/shared/ssrNavRail'
 
-import { cx, Icon, IconButton, Notifications } from '~/kit'
-import { AlertHost } from '~/kit/Alert'
-import { TooltipProvider } from '~/kit/Tooltip'
+import { AlertHost, cx, Icon, IconButton, Notifications, TooltipProvider } from '~/kit'
 import { Route as RootRoute } from '~/routes/__root'
 
 import { destinationFor, DESTINATIONS } from './destinations'

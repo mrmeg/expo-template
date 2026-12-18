@@ -12,7 +12,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "esModuleInterop": true,
-    "types": ["vite/client", "node"],
+    "types": ["vite/client", "node", "bun"],
     "paths": {
       "~/*": ["./src/*"],
       "@/*": ["../*"],
@@ -25,6 +25,10 @@
       "@mrmeg/ops": ["../packages/ops/src/index.ts"],
       "@mrmeg/ops/*": ["../packages/ops/src/*"],
       "@mrmeg/expo-media": ["../packages/media/src/index.ts"],
+      "@mrmeg/expo-media/processing/image-compression": ["../packages/media/src/processing/imageCompression/index.ts"],
+      "@mrmeg/expo-media/processing/image-compression/config": ["../packages/media/src/processing/imageCompression/config.ts"],
+      "@mrmeg/expo-media/processing/video-conversion": ["../packages/media/src/processing/videoConversion/index.ts"],
+      "@mrmeg/expo-media/processing/video-thumbnails": ["../packages/media/src/processing/videoThumbnails.ts"],
       "@mrmeg/expo-media/upload-queue": ["../packages/media/src/uploadQueue/index.ts"],
       "@mrmeg/expo-media/*": ["../packages/media/src/*"],
       "*": ["./node_modules/@types/*", "./node_modules/*"]

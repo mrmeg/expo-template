@@ -27,6 +27,16 @@ async function queryFn(): Promise<BillingSummary> {
   throw new Error(`billing-summary:${result.problem.kind}`);
 }
 
+/**
+ * One object for every render. `freeBillingSummary()` stamps the time it was
+ * made, so a placeholder built per render differs from the last one, the
+ * observer reports a change, and the component renders again: on a slow
+ * device, where a render outlasts a millisecond, that never settles ("Maximum
+ * update depth exceeded" after a retry, while the query is pending with no
+ * data).
+ */
+const FREE_PLACEHOLDER: BillingSummary = freeBillingSummary();
+
 export function useBillingSummary(): UseQueryResult<BillingSummary, Error> {
   const userId = useAuthStore((s) => s.user?.userId ?? null);
   const authState = useAuthStore((s) => s.state);
@@ -37,6 +47,6 @@ export function useBillingSummary(): UseQueryResult<BillingSummary, Error> {
     queryFn,
     enabled,
     staleTime: 60_000,
-    placeholderData: () => freeBillingSummary(),
+    placeholderData: FREE_PLACEHOLDER,
   });
 }

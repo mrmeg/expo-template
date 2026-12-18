@@ -8,9 +8,14 @@
  *
  * Focus: `focusOnMount` moves focus to the title when the flow switches
  * views, so a keyboard or screen reader user lands on the new form instead of
- * the page body. A flow error takes focus only when nothing holds it (the
- * pressed button was disabled while the request ran), so typing is never
+ * the page body. A flow error takes focus only when nothing holds it (a code
+ * field's cells are disabled while the request runs, so focus falls to the
+ * page); otherwise focus stays where it was, on the pressed button or in a
+ * field, and the error's `role="alert"` reads it out. Typing is never
  * interrupted.
+ *
+ * Inside a dialog, which has its own title, leave `title` out and name the
+ * form with `labelledBy` (the dialog title's id).
  */
 import { useEffect, useId, useRef, type FormEventHandler, type ReactNode } from 'react'
 
@@ -19,7 +24,10 @@ import { Text } from '~/kit'
 import styles from './AuthForm.module.css'
 
 export interface AuthFormProps {
-  title: ReactNode
+  /** The form's heading. Leave it out where a dialog's title already names the form, and pass `labelledBy`. */
+  title?: ReactNode
+  /** The id of what names the form when it draws no title of its own. */
+  labelledBy?: string
   description?: ReactNode
   /** The flow's message for this form, above the fields. */
   error?: string
@@ -33,14 +41,15 @@ export interface AuthFormProps {
   'data-testid'?: string
 }
 
-export function AuthForm({ title, description, error, footer, onSubmit, focusOnMount = false, titleAs = 'h1', children, ...rest }: AuthFormProps) {
+export function AuthForm({ title, labelledBy, description, error, footer, onSubmit, focusOnMount = false, titleAs = 'h1', children, ...rest }: AuthFormProps) {
   const id = useId()
   const titleId = `${id}-title`
+  const hasTitle = title !== undefined && title !== null && title !== false
   const errorRef = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
-    if (focusOnMount) document.getElementById(titleId)?.focus()
-  }, [focusOnMount, titleId])
+    if (focusOnMount && hasTitle) document.getElementById(titleId)?.focus()
+  }, [focusOnMount, hasTitle, titleId])
 
   useEffect(() => {
     if (!error) return
@@ -50,12 +59,14 @@ export function AuthForm({ title, description, error, footer, onSubmit, focusOnM
 
   const body = (
     <>
-      <div className={styles.header}>
-        <Text as={titleAs} semantic={titleAs === 'h1' ? 'heading' : 'subheading'} id={titleId} tabIndex={-1} className={styles.title}>
-          {title}
-        </Text>
-        {description !== undefined && description !== '' && <Text tone="dim">{description}</Text>}
-      </div>
+      {hasTitle && (
+        <div className={styles.header}>
+          <Text as={titleAs} semantic={titleAs === 'h1' ? 'heading' : 'subheading'} id={titleId} tabIndex={-1} className={styles.title}>
+            {title}
+          </Text>
+          {description !== undefined && description !== '' && <Text tone="dim">{description}</Text>}
+        </div>
+      )}
       {error ? (
         <p ref={errorRef} role="alert" tabIndex={-1} className={styles.error}>
           {error}
@@ -68,13 +79,13 @@ export function AuthForm({ title, description, error, footer, onSubmit, focusOnM
 
   if (onSubmit === undefined) {
     return (
-      <section className={styles.form} aria-labelledby={titleId} data-testid={rest['data-testid']}>
+      <section className={styles.form} aria-labelledby={hasTitle ? titleId : labelledBy} data-testid={rest['data-testid']}>
         {body}
       </section>
     )
   }
   return (
-    <form className={styles.form} aria-labelledby={titleId} onSubmit={onSubmit} noValidate data-testid={rest['data-testid']}>
+    <form className={styles.form} aria-labelledby={hasTitle ? titleId : labelledBy} onSubmit={onSubmit} noValidate data-testid={rest['data-testid']}>
       {body}
     </form>
   )

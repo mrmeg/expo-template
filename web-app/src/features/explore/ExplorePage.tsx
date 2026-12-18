@@ -106,7 +106,9 @@ function Directory({ demoLabel }: { demoLabel: (demo: WebDemo) => string }) {
             <ItemContent>
               <ItemTitle>{t('web.explore.components')}</ItemTitle>
               <ItemDescription>
-                {t('web.explore.componentsDescription', { built: BUILT_COMPONENT_COUNT, count: COMPONENT_COUNT })}
+                {BUILT_COMPONENT_COUNT === COMPONENT_COUNT
+                  ? t('web.explore.componentsAll', { count: COMPONENT_COUNT })
+                  : t('web.explore.componentsDescription', { built: BUILT_COMPONENT_COUNT, count: COMPONENT_COUNT })}
               </ItemDescription>
             </ItemContent>
             <ItemChevron />

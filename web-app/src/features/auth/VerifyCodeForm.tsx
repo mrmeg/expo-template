@@ -1,17 +1,19 @@
 /**
  * Collect an emailed code: the sign-up confirmation (6 digits) or the email
  * sign-in code (8), as the Expo app's `VerifyEmailForm` does, with its resend
- * cooldown and "Wrong email? Change it".
+ * cooldown and "Wrong email? Change it". The code is one cell per digit
+ * (`CodeField`), where the Expo form has one text field.
  */
-import { useEffect, useState, type ChangeEvent } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useState } from 'react'
+import { useController, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
-import { Button, TextInput } from '~/kit'
+import { Button } from '~/kit'
 
 import { AuthForm, AuthPrompt } from './AuthForm'
 import styles from './AuthForm.module.css'
-import { CODE_INPUT, rule, useTranslate } from './fields'
+import { CodeField } from './CodeField'
+import { rule, useTranslate } from './fields'
 import { CONFIRMATION_CODE_LENGTH } from './useAuthFlow'
 
 export interface VerifyCodeFormProps {
@@ -59,7 +61,7 @@ export function VerifyCodeForm({
     return () => clearTimeout(timer)
   }, [cooldown])
 
-  const { register, handleSubmit, formState: { errors } } = useForm<{ code: string }>({
+  const { control, handleSubmit } = useForm<{ code: string }>({
     // Checked on submit, then as the visitor types. Not on blur: an error line that appears on
     // mousedown pushes the submit button out from under the pointer, and the click is lost.
     mode: 'onSubmit',
@@ -67,22 +69,19 @@ export function VerifyCodeForm({
     defaultValues: { code: '' },
   })
 
-  // The Expo form's check: every digit present, and nothing but digits.
-  const codeField = register('code', rule((value) => {
-    if (value.length !== codeLength) return tr('auth.enterAllDigits', { count: codeLength })
-    if (!/^\d+$/.test(value)) return tr('auth.codeDigitsOnly')
-    return ''
-  }))
+  // The Expo form's check: every digit present, and nothing but digits (the cells already take digits only).
+  const code = useController({
+    control,
+    name: 'code',
+    rules: rule((value) => {
+      if (value.length !== codeLength) return tr('auth.enterAllDigits', { count: codeLength })
+      if (!/^\d+$/.test(value)) return tr('auth.codeDigitsOnly')
+      return ''
+    }),
+  })
 
-  /** Digits only, cut to the code's length, whether typed, pasted or filled from the keyboard's suggestion. */
-  const onChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const normalized = event.target.value.replace(/[^0-9]/g, '').slice(0, codeLength)
-    if (normalized !== event.target.value) event.target.value = normalized
-    void codeField.onChange(event)
-  }
-
-  const submit = handleSubmit(async ({ code }) => {
-    await onVerify(code)
+  const submit = handleSubmit(async ({ code: value }) => {
+    await onVerify(value)
   })
 
   const resend = async () => {
@@ -96,21 +95,18 @@ export function VerifyCodeForm({
       title={title ?? t('auth.verifyEmailTitle')}
       description={description ?? t('auth.verifyEmailDescription', { email })}
       error={error}
-      onSubmit={submit}
+      // Enter in a cell submits through `requestSubmit()`, which a disabled submit button does not stop.
+      onSubmit={event => (loading ? event.preventDefault() : void submit(event))}
       focusOnMount={focusOnMount}
       data-testid="verify-code-form"
       footer={onBack !== undefined ? <Button preset="link" onClick={onBack} disabled={loading}>{t('auth.backToSignIn')}</Button> : null}
     >
-      <TextInput
-        {...codeField}
-        {...CODE_INPUT}
-        onChange={onChange}
-        maxLength={codeLength}
+      <CodeField
+        field={code.field}
+        error={code.fieldState.error?.message}
+        length={codeLength}
         label={t('auth.verificationCode')}
-        placeholder={t('auth.enterDigitCode', { count: codeLength })}
-        enterKeyHint="go"
-        readOnly={loading}
-        errorText={errors.code?.message}
+        disabled={loading}
         data-testid="verify-email-code-input"
       />
 

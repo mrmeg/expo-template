@@ -1,32 +1,40 @@
 /**
- * The signed-in Profile page: the Expo profile tab's account rows, through
- * its shared logic: the auth store and `useAuth` (sign out, delete, social
- * sign-in), `useAccountCapabilities` (which rows this provider and session
- * may offer), and the billing client (`~/features/billing`).
+ * The Profile page's account: the Expo profile tab (`app/(main)/(tabs)/profile.tsx`)
+ * group for group, through its shared logic: the auth store and `useAuth`
+ * (sign out, delete, social sign-in), `useAccountCapabilities` (which rows
+ * this provider and session may offer), the profile store (the display name
+ * and the switches, kept on this device), and the billing client
+ * (`~/features/billing`).
  *
- * Not here yet, because their state lives in `client/features/profile/
- * profileStore.ts`, which imports AsyncStorage and so cannot load on the web:
- * Edit profile (the display name), and the privacy and notification switches.
+ * With sign-in not configured it draws as the Expo tab does then, signed out
+ * but whole: the name, the preferences and the free plan, and in place of the
+ * danger zone a row that says what to set. That branch is drawn on the
+ * server, so the stored preferences show only once read
+ * (`useHydrateProfile`, called by the page): until then their rows hold
+ * skeletons, on the server and in the first client render alike.
  *
- * Sign out and Delete account confirm in place: the row turns into the
- * question and its two answers. The Expo app asks in an alert; the web kit has
- * no dialog yet.
+ * Sign out and Delete account ask first in the kit's `Alert`, as the Expo tab
+ * does; Cancel (or Escape) puts focus back on the row.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAuth } from '@/client/features/auth/hooks/useAuth'
 import { isAuthError, type SocialAuthProviderName } from '@/client/features/auth/provider'
 import { useAuthStore } from '@/client/features/auth/stores/authStore'
+import { useProfileStore, type ProfilePreferences } from '@/client/features/profile/profileStore'
 import { useAccountCapabilities } from '@/client/features/profile/useAccountCapabilities'
 
-import { ResetPasswordForm } from '~/features/auth/ResetPasswordForm'
 import { BillingSection } from '~/features/billing/BillingSection'
 import {
+  Alert,
   Button,
+  Collapsible,
+  CollapsibleContent,
   Icon,
   Item,
   ItemActions,
+  ItemChevron,
   ItemContent,
   ItemDescription,
   ItemGroup,
@@ -35,18 +43,28 @@ import {
   notify,
   Page,
   PageHeader,
+  Skeleton,
   Spinner,
+  Switch,
   Text,
-  type IconName,
 } from '~/kit'
 
+import { ChangePasswordDialog } from './ChangePasswordDialog'
+import { EditProfileDialog } from './EditProfileDialog'
 import styles from './ProfilePage.module.css'
 import { useChangePassword } from './useChangePassword'
 
 export function AccountView() {
   const { t } = useTranslation()
   const user = useAuthStore(s => s.user)
+  const authenticated = useAuthStore(s => s.state) === 'authenticated'
   const capabilities = useAccountCapabilities(user?.email)
+  const loaded = useProfileStore(s => s.hasLoadedProfile)
+  const displayName = useProfileStore(s => s.displayName)
+  const [editOpen, setEditOpen] = useState(false)
+
+  const fallbackName = user?.username || t('web.profile.fallbackName')
+  const showDangerZone = authenticated || capabilities.canDeleteAccount
 
   return (
     <Page data-testid="profile-account">
@@ -57,8 +75,21 @@ export function AccountView() {
           <Icon name="user" size={32} />
         </div>
         <div className={styles.identityText}>
-          <Text semantic="subheading" as="p" truncate>{user?.username || t('web.profile.fallbackName')}</Text>
+          {loaded
+            ? <Text semantic="subheading" as="p" truncate data-testid="profile-name">{displayName || fallbackName}</Text>
+            : <Skeleton width="12em" height="1.5rem" />}
           {user?.email ? <Text tone="dim" truncate>{user.email}</Text> : null}
+          <Button
+            preset="outline"
+            size="sm"
+            leftIcon="pencil"
+            className={styles.editButton}
+            onClick={() => setEditOpen(true)}
+            aria-haspopup="dialog"
+            data-testid="profile-edit"
+          >
+            {t('web.profile.editProfile')}
+          </Button>
         </div>
       </div>
 
@@ -71,61 +102,118 @@ export function AccountView() {
         </Item>
       </BillingSection>
 
-      {capabilities.canResetPassword && user?.email ? <AccountSettings email={user.email} /> : null}
+      <AccountSettings email={capabilities.canResetPassword ? user?.email : undefined} />
+
+      <ItemGroup title={t('web.profile.notifications')} data-testid="profile-notifications">
+        <PreferenceRow preference="emailNotifications" title={t('web.profile.emailNotifications')} />
+        <PreferenceRow preference="pushNotifications" title={t('web.profile.pushNotifications')} />
+        <PreferenceRow preference="marketingEmails" title={t('web.profile.marketingEmails')} />
+      </ItemGroup>
 
       {capabilities.socialProviders.length > 0 && <ConnectedAccounts providers={capabilities.socialProviders} />}
 
-      <DangerZone canDeleteAccount={capabilities.canDeleteAccount} />
+      {showDangerZone && <DangerZone canSignOut={authenticated} canDeleteAccount={capabilities.canDeleteAccount} />}
+
+      {!capabilities.authEnabled && (
+        <ItemGroup data-testid="profile-not-configured">
+          <Item>
+            <ItemMedia><Icon name="lock" size={20} className={styles.muted} /></ItemMedia>
+            <ItemContent>
+              <ItemTitle>{t('web.profile.notConfiguredTitle')}</ItemTitle>
+              <ItemDescription>{t('web.profile.notConfiguredDescription')}</ItemDescription>
+            </ItemContent>
+          </Item>
+        </ItemGroup>
+      )}
+
+      <EditProfileDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        authEnabled={capabilities.authEnabled}
+        fallbackName={fallbackName}
+      />
     </Page>
   )
 }
 
-function AccountSettings({ email }: { email: string }) {
+/** Change password (when the provider can email a code to the account) and the privacy switches behind their row. */
+function AccountSettings({ email }: { email: string | undefined }) {
   const { t } = useTranslation()
   const flow = useChangePassword(email)
-  const panelId = useId()
+  const [privacyOpen, setPrivacyOpen] = useState(false)
+  const privacyId = useId()
 
   return (
-    <div className={styles.panel}>
+    <Collapsible open={privacyOpen} onOpenChange={setPrivacyOpen}>
       <ItemGroup title={t('web.profile.accountSettings')}>
+        {email !== undefined && (
+          <Item onClick={() => void flow.start()} aria-haspopup="dialog" data-testid="profile-change-password">
+            <ItemContent>
+              <ItemTitle>{t('web.profile.changePassword')}</ItemTitle>
+              <ItemDescription>{t('web.profile.changePasswordDescription', { email })}</ItemDescription>
+            </ItemContent>
+            <ItemChevron />
+          </Item>
+        )}
+        {/* `Item` draws its own button, so the disclosure's state is wired here rather than through `CollapsibleTrigger`. */}
         <Item
-          onClick={() => (flow.open ? flow.close() : void flow.start())}
-          aria-expanded={flow.open}
-          aria-controls={flow.open ? panelId : undefined}
-          data-testid="profile-change-password"
+          onClick={() => setPrivacyOpen(open => !open)}
+          aria-expanded={privacyOpen}
+          aria-controls={privacyId}
+          data-testid="profile-privacy-toggle"
         >
-          <ItemContent>
-            <ItemTitle>{t('web.profile.changePassword')}</ItemTitle>
-            <ItemDescription>{t('web.profile.changePasswordDescription', { email })}</ItemDescription>
-          </ItemContent>
-          <ItemActions><Icon name={flow.open ? 'chevron-up' : 'chevron-down'} size={18} /></ItemActions>
+          <ItemContent><ItemTitle>{t('web.profile.privacySettings')}</ItemTitle></ItemContent>
+          <ItemActions><Icon name={privacyOpen ? 'chevron-up' : 'chevron-down'} size={18} className={styles.muted} /></ItemActions>
         </Item>
       </ItemGroup>
-      {flow.open && (
-        <div id={panelId} className={styles.panel}>
-          {flow.phase === 'sending'
-            ? (
-                <p className={styles.pending} role="status">
-                  <Spinner size={16} />
-                  {t('web.profile.sendingCode', { email })}
-                </p>
-              )
-            : (
-                <ResetPasswordForm
-                  titleAs="h2"
-                  title={t('web.profile.newPasswordTitle')}
-                  description={t('web.profile.newPasswordDescription', { email })}
-                  onSubmit={flow.submit}
-                  onBack={flow.close}
-                  backLabel={t('web.profile.cancel')}
-                  loading={flow.submitting}
-                  error={flow.error}
-                  focusOnMount
-                />
-              )}
-        </div>
-      )}
-    </div>
+      <CollapsibleContent id={privacyId}>
+        <ItemGroup data-testid="profile-privacy-settings">
+          <PreferenceRow
+            preference="publicProfile"
+            title={t('web.profile.publicProfile')}
+            description={t('web.profile.publicProfileDescription')}
+          />
+          <PreferenceRow
+            preference="analytics"
+            title={t('web.profile.shareAnalytics')}
+            description={t('web.profile.shareAnalyticsDescription')}
+          />
+        </ItemGroup>
+      </CollapsibleContent>
+      {email !== undefined && <ChangePasswordDialog flow={flow} email={email} />}
+    </Collapsible>
+  )
+}
+
+type SwitchPreference = { [K in keyof ProfilePreferences]: ProfilePreferences[K] extends boolean ? K : never }[keyof ProfilePreferences]
+
+/** A switch row over one profile preference, named by its title. A skeleton until the store has read this device's values. */
+function PreferenceRow({ preference, title, description }: { preference: SwitchPreference; title: ReactNode; description?: ReactNode }) {
+  const id = useId()
+  const loaded = useProfileStore(s => s.hasLoadedProfile)
+  const checked = useProfileStore(s => s[preference])
+  const setPreference = useProfileStore(s => s.setPreference)
+
+  return (
+    <Item>
+      <ItemContent>
+        <ItemTitle id={`${id}-title`}>{title}</ItemTitle>
+        {description !== undefined && <ItemDescription id={`${id}-description`}>{description}</ItemDescription>}
+      </ItemContent>
+      <ItemActions>
+        {loaded
+          ? (
+              <Switch
+                checked={checked}
+                onCheckedChange={value => setPreference(preference, value)}
+                aria-labelledby={`${id}-title`}
+                aria-describedby={description !== undefined ? `${id}-description` : undefined}
+                data-testid={`profile-switch-${preference}`}
+              />
+            )
+          : <Skeleton width={44} height={24} radius="full" />}
+      </ItemActions>
+    </Item>
   )
 }
 
@@ -160,139 +248,92 @@ function ConnectedAccounts({ providers }: { providers: readonly SocialAuthProvid
   )
 }
 
-type Confirming = 'sign-out' | 'delete' | null
+type DangerAction = 'sign-out' | 'delete'
 
-function DangerZone({ canDeleteAccount }: { canDeleteAccount: boolean }) {
+/**
+ * Sign out and Delete account, each behind the kit's `Alert` with Cancel and
+ * a button that names the action. The alert closes before the action runs, so
+ * the row shows the wait and takes no second press until it ends.
+ */
+function DangerZone({ canSignOut, canDeleteAccount }: { canSignOut: boolean; canDeleteAccount: boolean }) {
   const { t } = useTranslation()
   const { signOut, deleteAccount } = useAuth()
-  const [confirming, setConfirming] = useState<Confirming>(null)
-  const [pending, setPending] = useState(false)
-  const id = useId()
-  const rowId = (which: Exclude<Confirming, null>) => `${id}-${which}`
+  const [pending, setPending] = useState<DangerAction | null>(null)
 
-  const ask = (which: Exclude<Confirming, null>) => setConfirming(which)
-  const cancel = () => {
-    const which = confirming
-    setConfirming(null)
-    // Back to the row that asked, once it is drawn again.
-    if (which) requestAnimationFrame(() => document.getElementById(rowId(which))?.focus())
-  }
-
-  const confirmSignOut = async () => {
-    setPending(true)
+  const run = async (action: DangerAction) => {
+    setPending(action)
     try {
-      await signOut()
-      notify.success(t('web.profile.signedOut'))
-    } catch {
-      notify.error(t('web.profile.signOutFailed'))
-    } finally {
-      setPending(false)
-    }
-  }
-
-  const confirmDelete = async () => {
-    setPending(true)
-    try {
-      await deleteAccount()
-      notify.success(t('web.profile.accountDeleted'))
+      if (action === 'sign-out') {
+        await signOut()
+        notify.success(t('web.profile.signedOut'))
+      } else {
+        await deleteAccount()
+        notify.success(t('web.profile.accountDeleted'))
+      }
     } catch (err) {
-      notify.error(isAuthError(err) && err.message ? err.message : t('web.profile.deleteFailed'))
+      if (action === 'sign-out') notify.error(t('web.profile.signOutFailed'))
+      else notify.error(isAuthError(err) && err.message ? err.message : t('web.profile.deleteFailed'))
     } finally {
-      setPending(false)
+      setPending(null)
     }
+  }
+
+  const ask = (action: DangerAction) => {
+    if (pending !== null) return
+    const label = action === 'sign-out' ? t('web.profile.signOut') : t('web.profile.deleteAccount')
+    Alert.show({
+      title: label,
+      message: action === 'sign-out' ? t('web.profile.signOutConfirm') : t('web.profile.deleteConfirm'),
+      buttons: [
+        { text: t('web.profile.cancel'), style: 'cancel' },
+        { text: label, style: 'destructive', onPress: () => void run(action) },
+      ],
+    })
   }
 
   return (
     <ItemGroup title={t('web.profile.dangerZone')} data-testid="profile-danger-zone">
-      {confirming === 'sign-out'
-        ? (
-            <ConfirmRow
-              icon="log-out"
-              title={t('web.profile.signOut')}
-              message={t('web.profile.signOutConfirm')}
-              confirmLabel={t('web.profile.signOut')}
-              pending={pending}
-              onConfirm={() => void confirmSignOut()}
-              onCancel={cancel}
-            />
-          )
-        : (
-            <Item id={rowId('sign-out')} onClick={() => ask('sign-out')} data-testid="profile-sign-out">
-              <ItemMedia><Icon name="log-out" size={20} className={styles.destructiveIcon} /></ItemMedia>
-              <ItemContent><ItemTitle className={styles.destructive}>{t('web.profile.signOut')}</ItemTitle></ItemContent>
-            </Item>
-          )}
-      {canDeleteAccount && (confirming === 'delete'
-        ? (
-            <ConfirmRow
-              icon="trash"
-              title={t('web.profile.deleteAccount')}
-              message={t('web.profile.deleteConfirm')}
-              confirmLabel={t('web.profile.delete')}
-              pending={pending}
-              onConfirm={() => void confirmDelete()}
-              onCancel={cancel}
-            />
-          )
-        : (
-            <Item id={rowId('delete')} onClick={() => ask('delete')} data-testid="profile-delete-account">
-              <ItemMedia><Icon name="trash" size={20} className={styles.destructiveIcon} /></ItemMedia>
-              <ItemContent><ItemTitle className={styles.destructive}>{t('web.profile.deleteAccount')}</ItemTitle></ItemContent>
-            </Item>
-          ))}
+      {canSignOut && (
+        <DangerRow
+          icon="log-out"
+          title={t('web.profile.signOut')}
+          pending={pending === 'sign-out'}
+          onClick={() => ask('sign-out')}
+          data-testid="profile-sign-out"
+        />
+      )}
+      {canDeleteAccount && (
+        <DangerRow
+          icon="trash"
+          title={t('web.profile.deleteAccount')}
+          pending={pending === 'delete'}
+          onClick={() => ask('delete')}
+          data-testid="profile-delete-account"
+        />
+      )}
     </ItemGroup>
   )
 }
 
-/** A destructive row's second step, in place: the question, Cancel (focused, the safe answer) and the action. Escape cancels. */
-function ConfirmRow({
+function DangerRow({
   icon,
   title,
-  message,
-  confirmLabel,
   pending,
-  onConfirm,
-  onCancel,
+  onClick,
+  ...rest
 }: {
-  icon: IconName
+  icon: 'log-out' | 'trash'
   title: string
-  message: string
-  confirmLabel: string
   pending: boolean
-  onConfirm: () => void
-  onCancel: () => void
+  onClick: () => void
+  'data-testid': string
 }) {
-  const { t } = useTranslation()
-  const cancelRef = useRef<HTMLButtonElement>(null)
-  const titleId = useId()
-
-  // The row the visitor pressed is gone; its question takes focus on the safe answer.
-  useEffect(() => {
-    cancelRef.current?.focus()
-  }, [])
-
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Escape' && !pending) {
-      event.stopPropagation()
-      onCancel()
-    }
-  }
-
   return (
-    <Item className={styles.confirm} onKeyDown={onKeyDown} aria-labelledby={titleId} data-testid="profile-confirm">
-      <ItemMedia><Icon name={icon} size={20} className={styles.destructiveIcon} /></ItemMedia>
-      <ItemContent>
-        <ItemTitle id={titleId} className={styles.destructive}>{title}</ItemTitle>
-        <ItemDescription>{message}</ItemDescription>
-        <div className={styles.confirmActions}>
-          <Button ref={cancelRef} preset="outline" disabled={pending} onClick={onCancel}>
-            {t('web.profile.cancel')}
-          </Button>
-          <Button preset="destructive" loading={pending} onClick={onConfirm} data-testid="profile-confirm-action">
-            {confirmLabel}
-          </Button>
-        </div>
-      </ItemContent>
+    // Not `disabled` while pending: the row keeps focus, and `ask` ignores the press.
+    <Item onClick={onClick} aria-haspopup="dialog" aria-busy={pending || undefined} data-testid={rest['data-testid']}>
+      <ItemMedia><Icon name={icon} size={20} className={styles.destructive} /></ItemMedia>
+      <ItemContent><ItemTitle className={styles.destructive}>{title}</ItemTitle></ItemContent>
+      {pending && <ItemActions><Spinner size={16} /></ItemActions>}
     </Item>
   )
 }

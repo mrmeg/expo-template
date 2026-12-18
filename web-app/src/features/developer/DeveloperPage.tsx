@@ -9,20 +9,26 @@
  * that attaches to a native build). The auth demo row opens Profile instead,
  * the web app's sign-in page.
  *
+ * Storage is read and cleared through the Expo screen's helpers
+ * (`client/lib/storage`, see `tools.ts`), and Clear all asks first with the
+ * kit's `Alert`, as the Expo screen asks with its alert dialog.
+ *
  * Everything that reads the browser (the theme preference, the session,
  * storage) starts from the state the server drew and fills in after
  * hydration, so the first render matches the server's.
  */
 import { Link } from '@tanstack/react-router'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import Config from '@/client/config'
 import { getAuthProvider } from '@/client/features/auth/provider'
 import { useAuthStore } from '@/client/features/auth/stores/authStore'
+import { clear } from '@/client/lib/storage'
 
 import { useThemePreference } from '~/app/theme'
 import {
+  Alert,
   Button,
   Icon,
   Item,
@@ -41,7 +47,7 @@ import Constants from '~/platform/expo-constants'
 import { Platform } from '~/platform/react-native'
 
 import styles from './DeveloperPage.module.css'
-import { clearStorage, readStorage, type StoredEntry } from './tools'
+import { readStorage, type StoredEntry } from './tools'
 
 const PROVIDER_LABELS = { clerk: 'Clerk', cognito: 'Cognito' } as const
 
@@ -154,32 +160,33 @@ function StorageGroup() {
   // `null` until the first read, which runs after hydration: the server has no storage.
   const [entries, setEntries] = useState<StoredEntry[] | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
-  const clearButton = useRef<HTMLButtonElement>(null)
-  const cancelButton = useRef<HTMLButtonElement>(null)
-  const returnFocus = useRef(false)
 
-  const refresh = useCallback(() => setEntries(readStorage()), [])
-  useEffect(refresh, [refresh])
-
-  // The confirmation takes focus when it opens and gives it back when it closes.
+  const refresh = useCallback(async () => {
+    setEntries(await readStorage())
+  }, [])
   useEffect(() => {
-    if (confirming) cancelButton.current?.focus()
-    else if (returnFocus.current) clearButton.current?.focus()
-    returnFocus.current = false
-  }, [confirming])
+    void refresh()
+  }, [refresh])
 
-  const cancel = () => {
-    returnFocus.current = true
-    setConfirming(false)
+  const clearAll = async () => {
+    await clear()
+    setExpanded(null)
+    await refresh()
+    notify.success(t('web.developer.cleared'))
   }
 
-  const clear = () => {
-    clearStorage()
-    setConfirming(false)
-    setExpanded(null)
-    refresh()
-    notify.success(t('web.developer.cleared'))
+  // Drawn disabled with nothing saved, but kept focusable: the alert gives focus back to this button when it closes.
+  const empty = entries === null || entries.length === 0
+  const confirmClear = () => {
+    if (empty) return
+    Alert.show({
+      title: t('web.developer.confirmTitle'),
+      message: t('web.developer.confirmDescription'),
+      buttons: [
+        { text: t('web.developer.cancel'), style: 'cancel' },
+        { text: t('web.developer.confirmClear'), style: 'destructive', onPress: () => void clearAll() },
+      ],
+    })
   }
 
   const footer = entries === null
@@ -209,7 +216,7 @@ function StorageGroup() {
               {open && (
                 <Item>
                   <pre id={valueId} className={styles.storedValue}>
-                    {entry.sensitive ? t('web.developer.hiddenValue', { count: entry.length }) : JSON.stringify(entry.value, null, 2)}
+                    {entry.sensitive ? t('web.developer.hiddenValue') : JSON.stringify(entry.value, null, 2)}
                   </pre>
                 </Item>
               )}
@@ -218,44 +225,21 @@ function StorageGroup() {
         })}
       </ItemGroup>
 
-      {confirming
-        ? (
-            <div role="group" aria-labelledby="storage-confirm-title" className={styles.confirm} data-testid="developer-confirm">
-              <Text id="storage-confirm-title" semantic="label">
-                {t('web.developer.confirmTitle')}
-              </Text>
-              <Text size="base" tone="dim">
-                {t('web.developer.confirmDescription')}
-              </Text>
-              <div className={styles.toolbar}>
-                <Button ref={cancelButton} preset="ghost" size="sm" onClick={cancel}>
-                  {t('web.developer.cancel')}
-                </Button>
-                <Button preset="destructive" size="sm" onClick={clear} data-testid="developer-confirm-clear">
-                  {t('web.developer.confirmClear')}
-                </Button>
-              </div>
-            </div>
-          )
-        : (
-            <div className={styles.toolbar}>
-              <Button preset="outline" size="sm" leftIcon="refresh-cw" onClick={refresh}>
-                {t('web.developer.refresh')}
-              </Button>
-              <Button
-                ref={clearButton}
-                preset="destructive"
-                size="sm"
-                leftIcon="trash"
-                disabled={entries === null || entries.length === 0}
-                onClick={() => setConfirming(true)}
-                data-testid="developer-clear-storage"
-              >
-                {t('web.developer.clearAll')}
-              </Button>
-            </div>
-          )}
+      <div className={styles.toolbar}>
+        <Button preset="outline" size="sm" leftIcon="refresh-cw" onClick={() => void refresh()}>
+          {t('web.developer.refresh')}
+        </Button>
+        <Button
+          preset="destructive"
+          size="sm"
+          leftIcon="trash"
+          aria-disabled={empty || undefined}
+          onClick={confirmClear}
+          data-testid="developer-clear-storage"
+        >
+          {t('web.developer.clearAll')}
+        </Button>
+      </div>
     </div>
   )
 }
-

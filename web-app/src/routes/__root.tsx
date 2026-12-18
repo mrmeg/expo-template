@@ -14,6 +14,7 @@ import { getAppName } from '@/client/lib/identity'
 
 import { startAuth } from '~/app/auth'
 import { ErrorPage, NotFoundPage } from '~/app/Fallbacks'
+import { HintsContext } from '~/app/hintsContext'
 import { Shell } from '~/app/Shell'
 import { THEME_BOOT_SCRIPT } from '~/app/theme'
 import { getFontFaceCss, getTokenCss, SANS_LATIN_FONT } from '~/kit/tokens'
@@ -52,6 +53,11 @@ function Document({ children }: { children: ReactNode }) {
       lang={hints.language}
       data-theme={hints.scheme}
       data-contrast={hints.contrast}
+      // What the server knew, which the boot script leaves alone: the hydrating render reads these back.
+      data-server-theme={hints.scheme}
+      data-server-contrast={hints.contrast}
+      data-theme-preference={hints.themePreference}
+      data-contrast-preference={hints.contrastPreference}
       data-rail={hints.railCollapsed ? 'collapsed' : undefined}
       suppressHydrationWarning
     >
@@ -69,14 +75,16 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 function Root() {
-  const { i18n } = Route.useRouteContext()
+  const { i18n, hints } = Route.useRouteContext()
   // In the browser only, after hydration: the session is the visitor's, and the server has no token.
   useEffect(startAuth, [])
   return (
-    <I18nextProvider i18n={i18n}>
-      <Shell>
-        <Outlet />
-      </Shell>
-    </I18nextProvider>
+    <HintsContext value={hints}>
+      <I18nextProvider i18n={i18n}>
+        <Shell>
+          <Outlet />
+        </Shell>
+      </I18nextProvider>
+    </HintsContext>
   )
 }

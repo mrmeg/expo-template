@@ -52,6 +52,7 @@ export function TextInput({
   disabled,
   required,
   type,
+  'aria-describedby': describedByMore,
   ...rest
 }: TextInputProps) {
   const generated = useId()
@@ -60,7 +61,9 @@ export function TextInput({
   const errorId = `${inputId}-error`
   const [revealed, setRevealed] = useState(false)
   const hasError = errorText !== undefined && errorText !== null && errorText !== false && errorText !== ''
-  const describedBy = hasError ? errorId : helperText !== undefined ? helperId : undefined
+  const ownDescription = hasError ? errorId : helperText !== undefined ? helperId : undefined
+  // A caller's own description (a strength meter, a counter) is read with the field's, not instead of it.
+  const describedBy = [ownDescription, describedByMore].filter(Boolean).join(' ') || undefined
 
   return (
     <div className={cx(styles.wrapper, wrapperClassName, className)}>
@@ -95,7 +98,9 @@ export function TextInput({
         {trailing}
       </div>
       {hasError ? (
-        <p id={errorId} className={styles.error} role="alert">
+        // Read as the field's description when focus reaches it. Not an alert: a failed submit
+        // would fire one per field at once, and the form moves focus to the first of them.
+        <p id={errorId} className={styles.error}>
           {errorText}
         </p>
       ) : (

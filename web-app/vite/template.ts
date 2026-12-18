@@ -43,7 +43,7 @@ const SOURCE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.json']
 const REPO_SUFFIXES = ['.web', '']
 
 /** Modules shared logic may import, and the file in `src/platform/` that stands in for each. */
-const PLATFORM_MODULES: Record<string, string> = {
+export const PLATFORM_MODULES: Record<string, string> = {
   'react-native': 'react-native.ts',
   'expo-constants': 'expo-constants.ts',
   'expo-server': 'expo-server.ts',

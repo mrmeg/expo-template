@@ -44,9 +44,3 @@
   overflow-wrap: anywhere;
   color: var(--c-muted-foreground);
 }
-
-.confirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}

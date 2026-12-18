@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DeveloperRouteImport } from './routes/developer'
+import { Route as FormDemoRouteImport } from './routes/form-demo'
 import { Route as MediaRouteImport } from './routes/media'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -37,6 +38,11 @@ const IndexRoute = IndexRouteImport.update({
 const DeveloperRoute = DeveloperRouteImport.update({
   id: '/developer',
   path: '/developer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FormDemoRoute = FormDemoRouteImport.update({
+  id: '/form-demo',
+  path: '/form-demo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MediaRoute = MediaRouteImport.update({
@@ -128,6 +134,7 @@ const ApiTemplateStatusRoute = ApiTemplateStatusRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/developer': typeof DeveloperRoute
+  '/form-demo': typeof FormDemoRoute
   '/media': typeof MediaRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
@@ -149,6 +156,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/developer': typeof DeveloperRoute
+  '/form-demo': typeof FormDemoRoute
   '/media': typeof MediaRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/developer': typeof DeveloperRoute
+  '/form-demo': typeof FormDemoRoute
   '/media': typeof MediaRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/developer'
+    | '/form-demo'
     | '/media'
     | '/onboarding'
     | '/profile'
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/developer'
+    | '/form-demo'
     | '/media'
     | '/onboarding'
     | '/profile'
@@ -236,6 +247,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/developer'
+    | '/form-demo'
     | '/media'
     | '/onboarding'
     | '/profile'
@@ -258,6 +270,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DeveloperRoute: typeof DeveloperRoute
+  FormDemoRoute: typeof FormDemoRoute
   MediaRoute: typeof MediaRoute
   OnboardingRoute: typeof OnboardingRoute
   ProfileRoute: typeof ProfileRoute
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       path: '/developer'
       fullPath: '/developer'
       preLoaderRoute: typeof DeveloperRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/form-demo': {
+      id: '/form-demo'
+      path: '/form-demo'
+      fullPath: '/form-demo'
+      preLoaderRoute: typeof FormDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/media': {
@@ -418,6 +438,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DeveloperRoute: DeveloperRoute,
+  FormDemoRoute: FormDemoRoute,
   MediaRoute: MediaRoute,
   OnboardingRoute: OnboardingRoute,
   ProfileRoute: ProfileRoute,

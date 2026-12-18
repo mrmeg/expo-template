@@ -1,0 +1,13 @@
+/* The label, the cells and the error line up on the start edge, as every other field's do. */
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* The kit centers its cells and error; inside a form they sit under the label. Two classes outrank the kit's one. */
+.field .cells {
+  align-items: flex-start;
+}

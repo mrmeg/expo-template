@@ -15,8 +15,14 @@ import { DEMOS } from '@/client/showcase/registry'
 import { GALLERY, type GalleryComponent } from '~/features/gallery/components'
 import { isIconName, type IconName } from '~/kit'
 
-/** The registry's demos that have a web page, and where each one lives here. */
+/**
+ * The registry's demos that have a web page, and where each one lives here:
+ * the Expo web build's URL for the same screen. Not here, because the web app
+ * has no page for them yet: `media-lab` and `auth` (Profile signs in, but it
+ * is a tab, not the auth demo's state and provider panels).
+ */
 const WEB_ROUTES = {
+  'form-validation': '/form-demo',
   'server-alpha': '/server-alpha',
   'tasks': '/tasks',
   'developer': '/developer',

@@ -8,7 +8,9 @@
  *
  * `disabled` removes the button from the tab order and blocks the press.
  * `aria-disabled` draws it disabled but keeps it focusable and pressable, for
- * a press that explains why (a form that names what is missing).
+ * a press that explains why (a form that names what is missing). `loading`
+ * blocks the press and keeps the button focusable, so focus stays where the
+ * person left it while their request is out.
  */
 import { Slot } from 'radix-ui'
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
@@ -52,6 +54,7 @@ export function Button({
   className,
   children,
   type,
+  onClick,
   ...rest
 }: ButtonProps) {
   const classes = cx(
@@ -65,7 +68,7 @@ export function Button({
 
   if (asChild) {
     return (
-      <Slot.Root className={classes} {...rest}>
+      <Slot.Root className={classes} onClick={onClick} {...rest}>
         {children}
       </Slot.Root>
     )
@@ -75,9 +78,12 @@ export function Button({
     <button
       type={type ?? 'button'}
       className={classes}
-      disabled={disabled === true || loading}
+      disabled={disabled === true}
       aria-busy={loading || undefined}
       {...rest}
+      aria-disabled={loading ? true : rest['aria-disabled']}
+      // A blocked press, not a disabled button: disabling it would drop focus to the page.
+      onClick={loading ? event => event.preventDefault() : onClick}
     >
       {leftIcon !== undefined && <Icon name={leftIcon} size={ICON_SIZE[size]} />}
       <span className={styles.label}>{children}</span>

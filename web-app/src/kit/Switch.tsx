@@ -53,6 +53,7 @@ export function Switch({
   size,
   thumbSize,
   loading = false,
+  required,
   className,
   style,
   ...rest
@@ -73,6 +74,8 @@ export function Switch({
       className={cx(styles.root, className)}
       style={{ ...geometry, ...style } as CSSProperties}
       aria-busy={loading || undefined}
+      // Announced, not enforced: see the note in `Checkbox.tsx`.
+      aria-required={required || undefined}
       {...rest}
     >
       <span aria-hidden className={styles.track} />

@@ -2,15 +2,20 @@
  * The Profile page: the Expo app's Profile tab (`app/(main)/(tabs)/profile.tsx`
  * behind its `AuthGate`), for the DOM.
  *
- *  - Auth not configured (no provider in the env): says what to set. The env
- *    is the same on the server and in the browser, so this state is drawn on
- *    the server and hydrates unchanged.
+ *  - Sign-in not configured (no provider in the env): the account as the
+ *    Expo gate lets it through then, signed out, with a row that says what to
+ *    set (`AccountView`). The env is the same on the server and in the
+ *    browser, so this state is drawn on the server and hydrates unchanged.
  *  - Session unknown: the server and the hydration pass cannot see the
  *    session (it lives in the browser, `src/app/auth.ts`), so they draw a
  *    neutral skeleton, never the sign-in form that a signed-in visitor would
  *    see flash away.
  *  - Signed out: the sign-in flow (`~/features/auth`).
  *  - Signed in: the account (`AccountView`).
+ *
+ * The profile store reads this device's preferences once the page has
+ * hydrated (`useHydrateProfile`), here at the top so the read is done by the
+ * time the session is.
  *
  * The auth store goes back to `loading` whenever it re-reads the session (on
  * every sign-in step that succeeds, on sign out). The Expo gate shows a
@@ -24,10 +29,11 @@ import { useTranslation } from 'react-i18next'
 
 import { getAuthProvider } from '@/client/features/auth/provider'
 import { useAuthStore, type AuthState } from '@/client/features/auth/stores/authStore'
+import { useHydrateProfile } from '@/client/features/profile/profileStore'
 import { useHydrated } from '@mrmeg/expo-ui/hooks'
 
 import { AuthFlow } from '~/features/auth/AuthFlow'
-import { EmptyState, Page, PageHeader, Skeleton } from '~/kit'
+import { Page, Skeleton } from '~/kit'
 
 import { AccountView } from './AccountView'
 import styles from './ProfilePage.module.css'
@@ -45,7 +51,8 @@ function useShownAuthState(): Settled | null {
 }
 
 export function ProfilePage() {
-  if (getAuthProvider() === null) return <NotConfigured />
+  useHydrateProfile()
+  if (getAuthProvider() === null) return <AccountView />
   return <SessionPage />
 }
 
@@ -60,20 +67,6 @@ function SessionPage() {
     )
   }
   return <AccountView />
-}
-
-function NotConfigured() {
-  const { t } = useTranslation()
-  return (
-    <Page>
-      <PageHeader title={t('web.nav.profile')} />
-      <EmptyState
-        icon="lock"
-        title={t('web.profile.notConfiguredTitle')}
-        description={t('web.profile.notConfiguredDescription')}
-      />
-    </Page>
-  )
 }
 
 /** Neither the form nor the account: a title and a few rows, which both views open with. */

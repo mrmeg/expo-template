@@ -68,6 +68,46 @@ changes need only the dev server.
 Restart the dev server after editing `bundler/template.ts` or `.env` (it reads
 both once), and after deleting a source file (it keeps the file in its graph).
 
+### On a phone
+
+The app's identifier is `com.mrmeg.template.nitro` on both platforms, so it
+installs beside the Expo app (`com.mrmeg.template`). Two kinds of build:
+
+- A **development build** loads its JavaScript from the dev server, so it needs
+  `bun run start` running and the phone able to reach it (the `adb reverse`
+  lines above, or the Mac's address in `NITRO_DEV_SERVER_URL` at build time).
+- A **release build** (`--release`) carries its JavaScript and runs on its own.
+  This is the one to hand to someone, or to judge speed with.
+
+**Android.** A phone is a device like any other to the CLI: plug it in, allow
+USB debugging, and build to its serial from `adb devices`.
+
+```sh
+bun run android --device <adb serial> --release
+# or install a build you already have:
+adb -s <adb serial> install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+**iPhone.** `nitro-ui ios` builds for simulators only. For a phone, build the
+Xcode project with your own signing team and install the result. The team id
+is yours: pass it on the command line and keep it out of the project file.
+
+```sh
+xcodebuild -project ios/NitroUI.xcodeproj -scheme NitroUI -configuration Release \
+  -destination 'platform=iOS,id=<phone UDID>' -derivedDataPath .nitro/build-device \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<your team id> build
+xcrun devicectl device install app --device <phone UDID> \
+  .nitro/build-device/Build/Products/Release-iphoneos/NitroUI.app
+```
+
+`xcrun devicectl list devices` prints the UDID. The first launch of a build
+signed with a personal team asks you to trust the developer under Settings,
+General, VPN & Device Management.
+
+Once installed, `templatenitro://<route>` opens a route from anywhere on the
+phone (`templatenitro://components/Dialog`). The first launch shows onboarding;
+Skip leads to the Explore tab.
+
 ### The log sink and dev commands
 
 A development build posts its warnings, errors and unsupported-feature notes to

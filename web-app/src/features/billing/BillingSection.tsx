@@ -6,8 +6,9 @@
  * Stripe and back to `/billing/return`).
  *
  * States: the summary loading (skeleton values), its error (a retry), billing
- * off in this environment (a footer naming what to set), and the plan itself
- * with its warnings and its one action.
+ * off in this environment (a footer naming what to set), no session to ask
+ * for (the free plan), and the plan itself with its warnings and its one
+ * action.
  *
  * With billing off the query is never mounted: every account is on the free
  * plan then, and the Expo hook (gated on sign-in only) would ask a server that
@@ -70,8 +71,10 @@ function LiveBilling({ title, children }: BillingSectionProps) {
   const actions = useBillingActions()
   const hasPricingPage = useHasPricingPage()
 
-  // The placeholder is the free summary, shown by the Expo app as fact; here it is a loading state.
-  const pending = query.isPlaceholderData
+  // The placeholder is the free summary, shown by the Expo app as fact; here it is a loading state
+  // while the summary is on its way. Without a session the query never runs (sign-in not set up,
+  // or signed out), and the free summary is then the answer.
+  const pending = query.isPlaceholderData && query.fetchStatus !== 'idle'
   const billing = pending ? undefined : query.data
   const failed = query.isError && billing === undefined
 

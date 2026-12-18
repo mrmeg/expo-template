@@ -15,15 +15,28 @@
  *    stored preference against the OS and corrects the stamp and the cookies;
  *  - `setThemePreference` / `setContrastPreference` and the OS listeners below
  *    do the same while the page is open.
+ *
+ * The preference itself rides in a cookie too, so the server can draw a
+ * control that shows it (the theme selector's chosen segment, the "matches
+ * your device" line) instead of drawing `system` and correcting it after
+ * hydration. The hooks below hydrate from what the server stamped
+ * (`hints.ts`, through `hintsContext.ts`) and then follow localStorage.
  */
 import { useSyncExternalStore } from 'react'
 
 import { colorSchemeCookieString } from '@/shared/ssrColorScheme'
 
-import { CONTRAST_COOKIE } from './hints'
+import {
+  CONTRAST_COOKIE,
+  CONTRAST_PREFERENCE_COOKIE,
+  THEME_PREFERENCE_COOKIE,
+  type Contrast,
+  type ContrastPreference,
+  type ThemePreference,
+} from './hints'
+import { useHints } from './hintsContext'
 
-export type ThemePreference = 'system' | 'light' | 'dark'
-export type ContrastPreference = 'system' | 'standard' | 'more'
+export type { ContrastPreference, ThemePreference } from './hints'
 
 /** The kit's keys (`THEME_STORAGE_KEY`, `CONTRAST_STORAGE_KEY` in `packages/ui/src/state/themeStore.ts`). */
 const THEME_KEY = 'user-theme-preference'
@@ -36,9 +49,11 @@ export const THEME_BOOT_SCRIPT
   + `var t=localStorage.getItem("${THEME_KEY}");`
   + 'var s=(t==="dark"||(t!=="light"&&m("(prefers-color-scheme:dark)").matches))?"dark":"light";'
   + 'r.dataset.theme=s;document.cookie="color-scheme="+s+"; path=/; max-age=31536000; SameSite=Lax";'
+  + `document.cookie="${THEME_PREFERENCE_COOKIE}="+(t==="light"||t==="dark"?t:"system")+"; path=/; max-age=31536000; SameSite=Lax";`
   + `var c=localStorage.getItem("${CONTRAST_KEY}");`
   + 'var k=(c==="more"||(c!=="standard"&&m("(prefers-contrast:more)").matches))?"more":"standard";'
   + `r.dataset.contrast=k;document.cookie="${CONTRAST_COOKIE}="+k+"; path=/; max-age=31536000; SameSite=Lax";`
+  + `document.cookie="${CONTRAST_PREFERENCE_COOKIE}="+(c==="more"||c==="standard"?c:"system")+"; path=/; max-age=31536000; SameSite=Lax";`
   + '}catch(e){}})()'
 
 type Listener = () => void
@@ -75,6 +90,8 @@ function apply(): void {
   root.dataset.contrast = contrast
   document.cookie = colorSchemeCookieString(scheme)
   document.cookie = `${CONTRAST_COOKIE}=${contrast}; path=/; max-age=${YEAR}; SameSite=Lax`
+  document.cookie = `${THEME_PREFERENCE_COOKIE}=${theme}; path=/; max-age=${YEAR}; SameSite=Lax`
+  document.cookie = `${CONTRAST_PREFERENCE_COOKIE}=${contrastPreference}; path=/; max-age=${YEAR}; SameSite=Lax`
   for (const listener of listeners) listener()
 }
 
@@ -111,21 +128,43 @@ function subscribe(listener: Listener): () => void {
   }
 }
 
-/** The stored theme preference. `system` on the server and during hydration, the stored value after. */
+/** The device's own contrast level, for a control that returns to following it. */
+export function getSystemContrast(): Contrast {
+  return matchMedia('(prefers-contrast: more)').matches ? 'more' : 'standard'
+}
+
+/** The stored theme preference. The server's stamp during hydration, the stored value after. */
 export function useThemePreference(): ThemePreference {
-  return useSyncExternalStore(subscribe, getThemePreference, () => 'system')
+  const hints = useHints()
+  return useSyncExternalStore(subscribe, getThemePreference, () => hints.themePreference)
 }
 
-/** The stored contrast preference. `system` on the server and during hydration, the stored value after. */
+/** The stored contrast preference. The server's stamp during hydration, the stored value after. */
 export function useContrastPreference(): ContrastPreference {
-  return useSyncExternalStore(subscribe, getContrastPreference, () => 'system')
+  const hints = useHints()
+  return useSyncExternalStore(subscribe, getContrastPreference, () => hints.contrastPreference)
 }
 
-/** The scheme the page is drawn with, for the few things CSS cannot do (a canvas, a chart). `undefined` until hydrated. */
+/**
+ * The scheme the page is drawn with, for the few things CSS cannot do (a
+ * canvas, a chart) and for text that names it. `undefined` on a first visit
+ * until hydrated: the server had no cookie, and CSS followed the OS.
+ */
 export function useResolvedScheme(): 'light' | 'dark' | undefined {
+  const hints = useHints()
   return useSyncExternalStore(
     subscribe,
     () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
-    () => undefined,
+    () => hints.scheme,
+  )
+}
+
+/** The contrast level the page is drawn with. `standard` on a first visit until hydrated. */
+export function useResolvedContrast(): Contrast {
+  const hints = useHints()
+  return useSyncExternalStore(
+    subscribe,
+    () => (document.documentElement.dataset.contrast === 'more' ? 'more' : 'standard'),
+    () => hints.contrast ?? 'standard',
   )
 }

@@ -48,6 +48,7 @@ function RadioGroupRoot({
   error = false,
   disabled = false,
   orientation = 'vertical',
+  required,
   className,
   children,
   ...rest
@@ -59,6 +60,8 @@ function RadioGroupRoot({
         disabled={disabled}
         orientation={orientation}
         aria-invalid={error || undefined}
+        // Announced, not enforced: see the note in `Checkbox.tsx`.
+        aria-required={required || undefined}
         {...rest}
       >
         {children}

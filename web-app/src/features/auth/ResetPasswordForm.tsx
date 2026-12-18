@@ -1,9 +1,15 @@
 /**
  * The reset code and a new password, as the Expo app's `ResetPasswordForm`.
  * The sign-in flow uses it after "Forgot password?", and the Profile page's
- * Change password uses it for a signed-in account.
+ * Change password dialog uses it for a signed-in account (`embedded`).
+ *
+ * The code is one cell per digit (`CodeField`), six of them: Cognito's and
+ * Clerk's reset codes are both six digits. Enter in the cells, or the last
+ * digit arriving, moves on to the new password while it is empty, as the Expo
+ * form's "next" key does.
  */
-import { useForm } from 'react-hook-form'
+import type { KeyboardEvent, ReactNode } from 'react'
+import { useController, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { validateConfirmPassword, validatePassword } from '@/client/features/auth/components/validators'
@@ -11,8 +17,9 @@ import { validateConfirmPassword, validatePassword } from '@/client/features/aut
 import { Button, TextInput } from '~/kit'
 
 import { AuthForm } from './AuthForm'
-import { CODE_INPUT, nextOnEnter, rule, useTranslate } from './fields'
-import { NEW_PASSWORD_MIN } from './useAuthFlow'
+import { CodeField } from './CodeField'
+import { nextOnEnter, rule, useTranslate } from './fields'
+import { CONFIRMATION_CODE_LENGTH, NEW_PASSWORD_MIN } from './useAuthFlow'
 
 export interface ResetPasswordFormProps {
   onSubmit: (params: { code: string; newPassword: string }) => Promise<void>
@@ -27,6 +34,14 @@ export interface ResetPasswordFormProps {
   minPasswordLength?: number
   focusOnMount?: boolean
   titleAs?: 'h1' | 'h2'
+  /**
+   * Inside a dialog: no title, description or back link of its own. The
+   * dialog's title names the form (`labelledBy`), `actions` (a footer with the
+   * submit button) replace the full-width submit, and the first code cell
+   * takes focus on mount.
+   */
+  embedded?: { labelledBy: string; actions: ReactNode }
+  'data-testid'?: string
 }
 
 interface Values {
@@ -47,10 +62,12 @@ export function ResetPasswordForm({
   minPasswordLength = NEW_PASSWORD_MIN,
   focusOnMount,
   titleAs,
+  embedded,
+  ...rest
 }: ResetPasswordFormProps) {
   const { t } = useTranslation()
   const tr = useTranslate()
-  const { register, handleSubmit, getValues, setFocus, trigger, formState: { errors } } = useForm<Values>({
+  const { control, register, handleSubmit, getValues, setFocus, trigger, formState: { errors } } = useForm<Values>({
     // Checked on submit, then as the visitor types. Not on blur: an error line that appears on
     // mousedown pushes the submit button out from under the pointer, and the click is lost.
     mode: 'onSubmit',
@@ -58,9 +75,32 @@ export function ResetPasswordForm({
     defaultValues: { code: '', newPassword: '', confirmPassword: '' },
   })
 
-  const submit = handleSubmit(async ({ code, newPassword }) => {
-    await onSubmit({ code, newPassword })
+  // Before any `register` below, so the code is the first field checked when focusing an error.
+  const code = useController({
+    control,
+    name: 'code',
+    rules: rule((value) => {
+      if (value === '') return tr('errors.codeRequired')
+      if (value.length !== CONFIRMATION_CODE_LENGTH) return tr('auth.enterAllDigits', { count: CONFIRMATION_CODE_LENGTH })
+      return ''
+    }),
   })
+
+  const submit = handleSubmit(async ({ code: value, newPassword }) => {
+    await onSubmit({ code: value, newPassword })
+  })
+
+  /** On to the new password while it is empty; once it is filled, Enter submits as usual. */
+  const toPassword = () => {
+    if (getValues('newPassword') === '') setFocus('newPassword')
+  }
+  const onCodeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || getValues('newPassword') !== '') return
+    // Ahead of the cells, which submit the form on Enter.
+    event.preventDefault()
+    event.stopPropagation()
+    setFocus('newPassword')
+  }
 
   if (success) {
     return (
@@ -81,25 +121,27 @@ export function ResetPasswordForm({
 
   return (
     <AuthForm
-      title={title ?? t('auth.resetYourPassword')}
-      description={description ?? t('auth.resetYourPasswordDescription')}
+      title={embedded ? undefined : (title ?? t('auth.resetYourPassword'))}
+      labelledBy={embedded?.labelledBy}
+      description={embedded ? undefined : (description ?? t('auth.resetYourPasswordDescription'))}
       error={error}
-      onSubmit={submit}
+      // Enter in a cell submits through `requestSubmit()`, which a disabled submit button does not stop.
+      onSubmit={event => (loading ? event.preventDefault() : void submit(event))}
       focusOnMount={focusOnMount}
       titleAs={titleAs}
-      data-testid="reset-password-form"
-      footer={onBack !== undefined ? <Button preset="link" onClick={onBack} disabled={loading}>{backLabel ?? t('auth.backToSignIn')}</Button> : null}
+      data-testid={rest['data-testid'] ?? 'reset-password-form'}
+      footer={!embedded && onBack !== undefined ? <Button preset="link" onClick={onBack} disabled={loading}>{backLabel ?? t('auth.backToSignIn')}</Button> : null}
     >
-      <TextInput
-        {...register('code', rule(value => (value ? '' : tr('errors.codeRequired'))))}
-        {...CODE_INPUT}
+      <CodeField
+        field={code.field}
+        error={code.fieldState.error?.message}
+        length={CONFIRMATION_CODE_LENGTH}
         label={t('auth.verificationCode')}
-        placeholder={t('auth.verificationCodePlaceholder')}
-        enterKeyHint="next"
-        onKeyDown={nextOnEnter('newPassword', { getValues, setFocus })}
         required
-        readOnly={loading}
-        errorText={errors.code?.message}
+        disabled={loading}
+        autoFocus={embedded !== undefined}
+        onFilled={toPassword}
+        onKeyDownCapture={onCodeKeyDown}
         data-testid="reset-password-code-input"
       />
       <TextInput
@@ -137,9 +179,13 @@ export function ResetPasswordForm({
         errorText={errors.confirmPassword?.message}
         data-testid="reset-password-confirm-password-input"
       />
-      <Button type="submit" size="lg" fullWidth loading={loading} data-testid="reset-password-submit-button">
-        {t('auth.resetPasswordButton')}
-      </Button>
+      {embedded
+        ? embedded.actions
+        : (
+            <Button type="submit" size="lg" fullWidth loading={loading} data-testid="reset-password-submit-button">
+              {t('auth.resetPasswordButton')}
+            </Button>
+          )}
     </AuthForm>
   )
 }

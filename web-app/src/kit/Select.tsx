@@ -114,7 +114,6 @@ function SelectRoot({
         defaultOpen={defaultOpen}
         onOpenChange={onOpenChange}
         disabled={disabled}
-        required={required}
         name={name}
       >
         <Primitive.Trigger
@@ -122,6 +121,8 @@ function SelectRoot({
           id={triggerId}
           className={cx(styles.trigger, styles[size], invalid && styles.invalid, triggerClassName)}
           aria-invalid={invalid || undefined}
+          // Announced, not enforced: see the note in `Checkbox.tsx`.
+          aria-required={required || undefined}
           aria-describedby={describedBy}
           {...rest}
         >

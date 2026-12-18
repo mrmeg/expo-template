@@ -1,0 +1,117 @@
+/* The fields span the column on the page's inset, with no card around them. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.terms {
+  margin-top: var(--space-xs);
+}
+
+/* The checkbox's error, set in its description slot: the text fields' error type. */
+.error {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-destructive);
+}
+
+/*
+ * The row wraps: at a large text size the two labels are wider than the
+ * column together, so Create account takes its own line under Reset. Each
+ * button starts at its label's width and they share spare room one to two.
+ */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.reset {
+  flex: 1 1 auto;
+}
+
+.submit {
+  flex: 2 1 auto;
+}
+
+/* A line of text under the strength bar: the rules, or the error. */
+.line {
+  display: block;
+}
+
+/* The strength bar and its word, above the rules in the helper line. */
+.strength {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-block: var(--space-xxs) var(--space-xs);
+}
+
+.track {
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: var(--radius-xs);
+  background-color: var(--c-muted);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  width: var(--strength-width, 0%);
+  border-radius: var(--radius-xs);
+  background-color: var(--strength-color, transparent);
+  transition:
+    width var(--duration-fast) var(--ease-move),
+    background-color var(--duration-fast) var(--ease-move);
+}
+
+.strengthLabel {
+  min-width: 3.25rem;
+  font-weight: 500;
+  color: var(--c-foreground);
+}
+
+.weak { --strength-width: 25%; --strength-color: var(--c-destructive); }
+.fair { --strength-width: 50%; --strength-color: var(--c-warning); }
+.good { --strength-width: 75%; --strength-color: var(--c-primary); }
+.strong { --strength-width: 100%; --strength-color: var(--c-success); }
+
+.submitted {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.successIcon {
+  color: var(--c-success);
+}
+
+/* Focused from code when it appears: it is a place to read from, not a control, so it draws no ring. */
+.successHeading:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.startOver {
+  margin-top: var(--space-sm);
+}
+
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-smd);
+}
+
+.featureList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding-inline-start: 1.25em;
+  list-style: disc;
+}

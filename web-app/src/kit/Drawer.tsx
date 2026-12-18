@@ -40,6 +40,7 @@ import {
 import { cx } from './cx'
 import { useDialogReturnFocus } from './Dialog'
 import styles from './Drawer.module.css'
+import { isToastPress } from './toastPress'
 
 export type DrawerSide = 'left' | 'right'
 export type DrawerVariant = 'overlay' | 'rail'
@@ -186,7 +187,7 @@ function DrawerPanel({
         style={{ '--drawer-width': width, ...style } as CSSProperties}
         onPointerDownOutside={event => {
           onPointerDownOutside?.(event)
-          if (!closeOnBackdropPress) event.preventDefault()
+          if (!closeOnBackdropPress || isToastPress(event)) event.preventDefault()
         }}
         {...rest}
         {...focus}

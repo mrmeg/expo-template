@@ -22,6 +22,7 @@ import { createContext, use, useId, useLayoutEffect, useState, type ComponentPro
 
 import { cx } from './cx'
 import styles from './Popover.module.css'
+import { isToastPress } from './toastPress'
 
 interface PopoverLabelContextValue {
   headerId: string
@@ -55,6 +56,7 @@ export function PopoverContent({
   scrollable = true,
   className,
   children,
+  onInteractOutside,
   ...rest
 }: PopoverContentProps) {
   const headerId = useId()
@@ -68,6 +70,10 @@ export function PopoverContent({
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         aria-labelledby={labelled ? headerId : undefined}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event)
+          if (isToastPress(event)) event.preventDefault()
+        }}
         {...rest}
       >
         <PopoverLabelContext value={{ headerId, setHasHeader }}>{children}</PopoverLabelContext>

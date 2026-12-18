@@ -9,17 +9,46 @@
   overflow-wrap: anywhere;
 }
 
+/* The folder filter, with the file count beside it when there is room and under it when not. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+/* Fills a phone's width; on a wide window four segments stay a control, not a bar across the page. */
+.filter {
+  flex: 1 1 320px;
+  max-width: 480px;
+}
+
+/* The selection bar, the grid and "Load more" read as one block. */
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+}
+
 /*
  * Three rows of placeholders at every column count. `MediaGrid` fits
- * floor((width + 8) / 168) columns of at least 160px, at least two, at most
- * five in its 960px column, so the rows break at 496, 664 and 832px.
+ * floor((width + 8) / 168) columns of at least 160px, at least two, in the
+ * page's 1080px column, so the rows break at 496, 664, 832 and 1000px.
  */
 .skeleton {
   container-type: inline-size;
   padding-block: var(--space-sm);
 }
 
-.tile {
+.skeletonTile {
   aspect-ratio: 1;
 }
 
@@ -33,4 +62,32 @@
 
 @container (664px <= width < 832px) {
   .skeleton li:nth-child(n + 13) { display: none; }
+}
+
+@container (832px <= width < 1000px) {
+  .skeleton li:nth-child(n + 16) { display: none; }
+}
+
+/* Files dragged over the window: where they will go. Drawn over the page, never in its flow. */
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  padding: var(--space-md);
+  background: rgba(var(--c-background-rgb), 0.88);
+  pointer-events: none;
+}
+
+.dropTarget {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  border: 2px dashed var(--c-border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--c-foreground);
+  text-align: center;
 }

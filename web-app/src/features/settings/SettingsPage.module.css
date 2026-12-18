@@ -1,0 +1,10 @@
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-spacing);
+}
+
+/* A long API URL gives way to its row's title. */
+.value {
+  max-width: 14rem;
+}

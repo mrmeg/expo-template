@@ -27,10 +27,13 @@ export interface CheckboxProps {
   /** Text beside the box. Without it, pass `aria-label`. */
   label?: ReactNode
   description?: ReactNode
+  /** Shown under the label, and marks the box invalid. Needs `label`. */
+  errorText?: ReactNode
   name?: string
   value?: string
   id?: string
   'aria-label'?: string
+  'aria-describedby'?: string
   className?: string
 }
 
@@ -44,25 +47,37 @@ export function Checkbox({
   size = 'md',
   label,
   description,
+  errorText,
   id,
   className,
+  'aria-describedby': describedByMore,
   ...rest
 }: CheckboxProps) {
   const generated = useId()
   const boxId = id ?? generated
   const descriptionId = `${boxId}-description`
+  const errorId = `${boxId}-error`
+  const hasErrorText = label !== undefined && errorText !== undefined && errorText !== null && errorText !== false && errorText !== ''
+  const invalid = error || hasErrorText
+  const describedBy = [
+    description !== undefined && label !== undefined ? descriptionId : undefined,
+    hasErrorText ? errorId : undefined,
+    describedByMore,
+  ].filter(Boolean).join(' ') || undefined
 
   const box = (
     <Primitive.Root
       id={boxId}
-      className={cx(styles.box, styles[size], error && styles.error, label === undefined && className)}
+      className={cx(styles.box, styles[size], invalid && styles.error, label === undefined && className)}
       checked={checked}
       defaultChecked={defaultChecked}
       onCheckedChange={value => onCheckedChange?.(value === true)}
       disabled={disabled}
-      required={required}
-      aria-invalid={error || undefined}
-      aria-describedby={description !== undefined ? descriptionId : undefined}
+      // `required` is announced, not enforced: the primitive would put it on a hidden input,
+      // and the browser's own validation then blocks the form on a field nobody can focus.
+      aria-required={required || undefined}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       {...rest}
     >
       <Primitive.Indicator className={styles.indicator}>
@@ -83,6 +98,11 @@ export function Checkbox({
         {description !== undefined && (
           <span id={descriptionId} className={styles.description}>
             {description}
+          </span>
+        )}
+        {hasErrorText && (
+          <span id={errorId} className={styles.errorText}>
+            {errorText}
           </span>
         )}
       </div>

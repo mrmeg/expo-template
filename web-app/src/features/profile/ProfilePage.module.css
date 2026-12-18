@@ -16,6 +16,7 @@
   gap: var(--space-md);
 }
 
+/* The Expo tab's avatar: `primary`, with the soft shadow. */
 .avatar {
   display: flex;
   align-items: center;
@@ -32,40 +33,37 @@
 .identityText {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-xxs);
   min-width: 0;
+}
+
+/* The name and email truncate in the column; the button sizes to its label under them. */
+.identityText > * {
+  max-width: 100%;
+}
+
+.editButton {
+  margin-top: var(--space-xs);
 }
 
 .destructive {
   color: var(--c-destructive);
 }
 
-.destructiveIcon {
-  color: var(--c-destructive);
+.muted {
+  color: var(--c-muted-foreground);
 }
 
-/* A row turned into its own confirmation: the question, then the two answers under it. */
-.confirm {
-  align-items: flex-start;
-}
-
-.confirmActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: var(--space-smd);
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.pending {
+/* "Sending a code to …": the spinner beside the words. */
+.dialogStatus {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  padding-block: var(--space-md);
-  color: var(--c-muted-foreground);
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
 }

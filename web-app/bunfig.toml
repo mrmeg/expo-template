@@ -1,3 +1,6 @@
 # Flat node_modules: the built server (dist/server) resolves its externals from here.
 [install]
 linker = "hoisted"
+
+[test]
+preload = ["./tests/setup.ts"]

@@ -19,8 +19,16 @@ export const DESTINATIONS: readonly Destination[] = [
   { to: '/settings', label: 'settings', icon: 'settings' },
 ]
 
+/** Paths that sit outside a destination's own URL but belong to it. */
+const ALSO_UNDER: readonly { prefix: string; to: Destination['to'] }[] = [
+  // Checkout and the customer portal start from Profile and come back here.
+  { prefix: '/billing', to: '/profile' },
+]
+
 /** The destination a path belongs to. Everything outside the other three is under Explore (the gallery, the demos). */
 export function destinationFor(pathname: string): Destination {
-  const match = DESTINATIONS.find(destination => destination.to !== '/' && (pathname === destination.to || pathname.startsWith(`${destination.to}/`)))
+  const under = (prefix: string): boolean => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  const also = ALSO_UNDER.find(entry => under(entry.prefix))
+  const match = DESTINATIONS.find(destination => (also !== undefined ? destination.to === also.to : destination.to !== '/' && under(destination.to)))
   return match ?? (DESTINATIONS[0] as Destination)
 }

@@ -29,6 +29,7 @@ import { useEffect, useRef, type ComponentProps, type HTMLAttributes } from 'rea
 
 import { cx } from './cx'
 import styles from './Dialog.module.css'
+import { isToastPress } from './toastPress'
 
 type FocusEventHandler = (event: Event) => void
 
@@ -124,13 +125,21 @@ export interface DialogContentProps extends ComponentProps<typeof Primitive.Cont
   container?: HTMLElement | null
 }
 
-export function DialogContent({ container, className, onOpenAutoFocus, onCloseAutoFocus, ...rest }: DialogContentProps) {
+export function DialogContent({ container, className, onOpenAutoFocus, onCloseAutoFocus, onInteractOutside, ...rest }: DialogContentProps) {
   const focus = useDialogReturnFocus(onOpenAutoFocus, onCloseAutoFocus)
   return (
     <Primitive.Portal container={container}>
       {/* The card sits inside the backdrop, so it fades with it as the Expo kit's does. */}
       <Primitive.Overlay className={styles.overlay}>
-        <Primitive.Content className={cx(styles.content, className)} {...rest} {...focus} />
+        <Primitive.Content
+          className={cx(styles.content, className)}
+          onInteractOutside={(event) => {
+            onInteractOutside?.(event)
+            if (isToastPress(event)) event.preventDefault()
+          }}
+          {...rest}
+          {...focus}
+        />
       </Primitive.Overlay>
     </Primitive.Portal>
   )

@@ -10,6 +10,7 @@ import { Icon, type IconName } from './Icon'
 import styles from './Notifications.module.css'
 import { getNotification, notify, subscribeToNotification, type NotificationType } from './notify'
 import { Spinner } from './Spinner'
+import { TOAST_HOST } from './toastPress'
 
 const ICONS: Record<NotificationType, IconName> = {
   success: 'circle-check-big',
@@ -28,7 +29,7 @@ export function Notifications({ dismissLabel = 'Dismiss' }: NotificationsProps) 
 
   return (
     // Always in the tree, so assistive tech is already listening when a toast arrives.
-    <div className={styles.region} aria-live="polite" aria-atomic>
+    <div className={styles.region} aria-live="polite" aria-atomic {...{ [TOAST_HOST]: '' }}>
       {alert !== null && (
         <div key={alert.id} className={styles.toast} role={alert.type === 'error' ? 'alert' : 'status'}>
           {alert.loading === true

@@ -59,15 +59,21 @@ export interface SectionProps extends Omit<HTMLAttributes<HTMLElement>, 'title'>
   description?: ReactNode
   /** Beside the title: one action for the section. */
   action?: ReactNode
+  /** The title's heading level: 2 under a page's title, 3 for a section inside another. @default 2 */
+  headingLevel?: 2 | 3
 }
 
-export function Section({ title, description, action, className, children, ...rest }: SectionProps) {
+export function Section({ title, description, action, headingLevel = 2, className, children, ...rest }: SectionProps) {
   return (
     <section className={cx(styles.section, className)} {...rest}>
       {(title !== undefined || action !== undefined) && (
         <div className={styles.sectionHeader}>
           <div className={styles.headerText}>
-            {title !== undefined && <Text semantic="subheading">{title}</Text>}
+            {title !== undefined && (
+              <Text as={headingLevel === 2 ? 'h2' : 'h3'} semantic="subheading">
+                {title}
+              </Text>
+            )}
             {description !== undefined && (
               <Text size="base" tone="dim">
                 {description}

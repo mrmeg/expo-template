@@ -21,10 +21,20 @@ Logic is shared with the Expo and NitroUI apps. Views are not.
 - `vite/template.ts` enforces the line: a file that imports `react-native`,
   an `expo-*` module, `@rn-primitives/*` or any other native view dependency
   fails the build, and the message names the importer. The few modules shared
-  logic reads from them have stand-ins in `src/platform/`. If shared logic
-  you need sits in a file with a view import, move the logic to a file without
-  one in the repository (`client/logic/` is the place) and import that from
-  both apps. Do not copy it.
+  logic reads from them have stand-ins in `src/platform/` (`Platform.OS`, the
+  app version, the request's headers, AsyncStorage over `localStorage`). If
+  shared logic you need sits in a file with a view import, move the logic to a
+  file without one in the repository (`client/logic/` is the place) and import
+  that from both apps. Do not copy it. Three copies exist, each named at the
+  top of its file: `src/features/auth/useAuthFlow.ts` (from `AuthScreen.tsx`),
+  `src/features/profile/useChangePassword.ts` (from `ChangePasswordSheet.tsx`)
+  and `src/features/media/library.ts` (from the Media tab's route file).
+  Change one together with its original until the original moves out of its
+  view file.
+- A file only native can run gets a `.native` sibling in the repository, with
+  the plain file as the web's (`packages/media/src/client/nativeFile.ts`).
+  A lazy `import()` of a native module is not enough: Metro tolerates it, this
+  build has to resolve it.
 - A change to shared source is a change to the Expo app too: run the
   repository's own checks for it (`bun run verify` at the root).
 
@@ -43,7 +53,11 @@ Logic is shared with the Expo and NitroUI apps. Views are not.
   the pattern. The build drops the branch from the browser bundle; a static
   import of `@/server/…` in a page would ship server code to the browser.
 - The server has no DOM, no `localStorage` and no session. Anything the first
-  render needs comes off the request (`src/app/hints.ts`). The session is read
+  render needs comes off the request (`src/app/hints.ts`): the scheme, the
+  contrast level, the preference behind each, the language, the rail. A
+  preference a control has to show on first paint rides in a cookie beside its
+  `localStorage` value (`src/app/theme.ts`), so the server draws the control
+  as the visitor left it. The session is read
   after hydration (`src/app/auth.ts`), so a page's first render is its
   signed-out or session-neutral state, and `useHydrated()` gates what depends
   on the browser.
@@ -79,6 +93,13 @@ Logic is shared with the Expo and NitroUI apps. Views are not.
 - Radii by role, from `docs/brand.md`: 4 for checkboxes and chips, 8 for
   controls and menu items, 14 for tiles and dialogs, 24 for hero media, full
   for pills and avatars.
+- A form control's `required` is announced (`aria-required`), not enforced:
+  Radix would put it on a hidden input, and the browser's own validation then
+  blocks the form on a field nobody can focus. Forms validate themselves and
+  set `noValidate`.
+- The toast floats above every overlay. An overlay that closes on a press
+  outside asks `isToastPress` first (`src/kit/toastPress.ts`), so dismissing a
+  toast does not close the dialog under it.
 - A component with a demo file is in the gallery: add
   `src/features/gallery/demos/<Id>.tsx` (the registry's id, default export, a
   list of `<Example>`s) and export the component from `src/kit/index.ts`.
@@ -108,7 +129,11 @@ Logic is shared with the Expo and NitroUI apps. Views are not.
 ### Checks
 
 - `bun run typecheck` fails only for this app's files and counts the
-  repository's separately. `bun run test` runs the unit tests.
+  repository's separately. `bun run test` runs `tests/`: the request hints,
+  the boot script, the resolver's rule, and every `var(--…)` a stylesheet
+  reads against the names that are defined (a misspelt token fails silently in
+  a browser). `tests/setup.ts` gives a test the same platform stand-ins the
+  build uses.
 - Jest and `tsc` do not exercise server rendering or hydration. Verify a page
   in a browser at phone and desktop width, in light and dark, against `bun run
   dev` and then `bun run build && bun run start`, with the console open: a

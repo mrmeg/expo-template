@@ -2,7 +2,7 @@
  * What every auth form's fields share: the Expo app's validators
  * (`client/features/auth/components/validators.ts`, plain functions, imported
  * unchanged) as react-hook-form rules, the attributes of an email field, and
- * how a flow error reads.
+ * how a flow error reads. A confirmation code is `CodeField`.
  */
 import { useCallback, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -25,15 +25,6 @@ export function rule(check: (value: string) => string) {
 /** The attributes an email field carries everywhere. `autoComplete` differs by form. */
 export const EMAIL_INPUT = {
   type: 'email',
-  autoCapitalize: 'off',
-  autoCorrect: 'off',
-  spellCheck: false,
-} as const
-
-/** A confirmation code: the phone's number pad, and the code that just arrived offered above the keyboard. */
-export const CODE_INPUT = {
-  inputMode: 'numeric',
-  autoComplete: 'one-time-code',
   autoCapitalize: 'off',
   autoCorrect: 'off',
   spellCheck: false,
