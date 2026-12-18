@@ -45,6 +45,15 @@ describe("TextInput on web", () => {
     expect(screen.getByPlaceholderText("Name").props.inputMode).toBe("text");
   });
 
+  it("survives a variant that changes to underlined and back", async () => {
+    const view = await render(<TextInput variant="outline" placeholder="Email address" />);
+
+    await view.rerender(<TextInput variant="underlined" placeholder="Email address" />);
+    await view.rerender(<TextInput variant="filled" placeholder="Email address" />);
+
+    expect(screen.getByPlaceholderText("Email address")).toBeTruthy();
+  });
+
   it("names the input from label", async () => {
     await render(<TextInput label="Email" placeholder="Email address" />);
 

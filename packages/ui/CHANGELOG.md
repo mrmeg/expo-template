@@ -88,6 +88,11 @@ stacked on web still close together on Escape or a drag with `@expo/ui` up to
   `keyboardType="email-address"` rendered `type="text"` with the plain
   keyboard on a phone. `inputMode` now defaults to `"text"` only when neither
   prop is passed. iOS and Android were not affected.
+- **Web: a `TextInput` whose `variant` changes to or from `"underlined"` no
+  longer throws.** The web field called a hook for the other variants only, so
+  the change altered the hook order and React threw ("Rendered fewer hooks
+  than expected"), taking the screen to its error boundary. A fixed `variant`
+  was not affected.
 - **Android: pressing an `InputOTP` cell brings the keyboard back after Back hid
   it.** Back hides the keyboard but leaves the hidden input focused, and focusing
   a focused input does nothing, so no press on a cell could bring the keyboard
