@@ -77,6 +77,11 @@ stacked on web still close together on Escape or a drag with `@expo/ui` up to
   `position: "absolute"`) work as before. Each now sits inside a layout-only
   `View`; tests that read the badge's or track's host parent will see that
   `View`.
+- **A disabled `RadioGroup` or `ToggleGroup` disables and dims every item.**
+  The group's `disabled` reached only the primitive, which refused a press on
+  a radio's circle or on a toggle. A press on a radio's label still changed the
+  value, and no item was dimmed; each item read only its own `disabled`. Both
+  now follow the group's as well.
 - **Android: pressing an `InputOTP` cell brings the keyboard back after Back hid
   it.** Back hides the keyboard but leaves the hidden input focused, and focusing
   a focused input does nothing, so no press on a cell could bring the keyboard
