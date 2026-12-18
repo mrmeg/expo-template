@@ -29,6 +29,8 @@ const SIZE_CONFIGS: Record<RadioGroupSize, { outer: number; inner: number; borde
 interface RadioGroupContextValue {
   size: RadioGroupSize;
   error: boolean;
+  /** The group's own `disabled`, which disables every item. */
+  disabled: boolean;
   value: string | undefined;
   onValueChange: (val: string) => void;
 }
@@ -83,6 +85,7 @@ export interface RadioGroupProps extends Omit<RadioGroupPrimitive.RootProps, "st
 function RadioGroupRoot({
   size = "md",
   error = false,
+  disabled = false,
   value,
   onValueChange,
   style: styleOverride,
@@ -92,14 +95,15 @@ function RadioGroupRoot({
   const flattenedStyle = styleOverride ? StyleSheet.flatten(styleOverride) : undefined;
 
   const contextValue = React.useMemo(
-    () => ({ size, error, value, onValueChange }),
-    [size, error, value, onValueChange]
+    () => ({ size, error, disabled, value, onValueChange }),
+    [size, error, disabled, value, onValueChange]
   );
 
   return (
     <RadioGroupContext.Provider value={contextValue}>
       <RadioGroupPrimitive.Root
         {...props}
+        disabled={disabled}
         value={value}
         onValueChange={onValueChange}
         style={{
@@ -144,16 +148,19 @@ function RadioGroupItem({
   style: styleOverride,
   labelStyle,
   value: itemValue,
-  disabled,
+  disabled: itemDisabled,
   ...props
 }: RadioGroupItemProps) {
   const { theme, getContrastingColor, getFocusRingStyle } = useTheme();
   const reduceMotion = useReducedMotion();
-  const { size, error, value: groupValue, onValueChange } = useRadioGroupContext();
+  const { size, error, disabled: groupDisabled, value: groupValue, onValueChange } = useRadioGroupContext();
+  // A disabled group disables every item: the primitive already refuses the
+  // press on the circle, and the label press and the dimming follow it here.
+  const disabled = groupDisabled || !!itemDisabled;
   const sizeConfig = SIZE_CONFIGS[size];
   const focusRingStyle = getFocusRingStyle();
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
-    disabled: !!disabled,
+    disabled,
     scaleTo: 0.92,
     haptic: false,
     reducedMotionOpacity: true,
