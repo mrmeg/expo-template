@@ -25,6 +25,35 @@ describe("TextInput on web", () => {
     mockHydrated.mockReturnValue(true);
   });
 
+  it("leaves inputMode unset when keyboardType is passed, so the keyboard follows it", async () => {
+    await render(<TextInput keyboardType="email-address" placeholder="Email address" />);
+
+    const input = screen.getByPlaceholderText("Email address");
+    expect(input.props.keyboardType).toBe("email-address");
+    expect(input.props.inputMode).toBeUndefined();
+  });
+
+  it("keeps an inputMode the caller passes, and defaults to text with neither", async () => {
+    await render(
+      <View>
+        <TextInput inputMode="numeric" keyboardType="email-address" placeholder="Amount" />
+        <TextInput placeholder="Name" />
+      </View>
+    );
+
+    expect(screen.getByPlaceholderText("Amount").props.inputMode).toBe("numeric");
+    expect(screen.getByPlaceholderText("Name").props.inputMode).toBe("text");
+  });
+
+  it("survives a variant that changes to underlined and back", async () => {
+    const view = await render(<TextInput variant="outline" placeholder="Email address" />);
+
+    await view.rerender(<TextInput variant="underlined" placeholder="Email address" />);
+    await view.rerender(<TextInput variant="filled" placeholder="Email address" />);
+
+    expect(screen.getByPlaceholderText("Email address")).toBeTruthy();
+  });
+
   it("names the input from label", async () => {
     await render(<TextInput label="Email" placeholder="Email address" />);
 

@@ -428,7 +428,10 @@ function WebTextInput({
 }: TextInputCustomProps) {
   const { theme, getContrastingColor, getFocusRingStyle } = useTheme();
   // Host-app `setShape({ input })`; the underlined variant stays square.
-  const inputRadius = variant === "underlined" ? undefined : shapeRadius(useShape("input"));
+  // The hook runs for every variant: called only for some, a `variant` that
+  // changed to or from "underlined" changed the hook order and threw.
+  const inputShape = useShape("input");
+  const inputRadius = variant === "underlined" ? undefined : shapeRadius(inputShape);
   const styles = themedStyles(theme)[variant][size];
   const inputFont = useFontStyle("regular");
   const [focused, setFocused] = useState(false);
@@ -543,7 +546,11 @@ function WebTextInput({
           ref={ref}
           {...rest}
           editable={editable}
-          inputMode={inputMode || "text"}
+          // react-native-web reads `keyboardType` only when `inputMode` is unset
+          // (React Native does the same), so the "text" default applies only
+          // when neither is passed; otherwise `keyboardType="email-address"`
+          // rendered a plain text field with the plain keyboard.
+          inputMode={inputMode ?? (rest.keyboardType == null ? "text" : undefined)}
           multiline={multiline}
           numberOfLines={rows}
           secureTextEntry={secureTextEntry && !passwordVisible}
