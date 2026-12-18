@@ -1,13 +1,8 @@
 /**
  * `aws-amplify` needs React Native native modules (`@aws-amplify/react-native`)
- * that have no NitroUI build. With the Cognito env set, sign-in calls reject
- * with this message instead of failing somewhere inside the SDK.
+ * that have no NitroUI build. The template uses a small part of it, and
+ * `./cognito.ts` does that part on the user pool's API with `fetch`.
  */
-export const UNAVAILABLE = 'Cognito sign-in through aws-amplify is not available on NitroUI.'
+import { configure, getConfig } from './cognito'
 
-export const Amplify = {
-  configure(): void {},
-  getConfig(): Record<string, never> {
-    return {}
-  },
-}
+export const Amplify = { configure, getConfig }
