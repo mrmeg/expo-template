@@ -137,7 +137,8 @@ describe('configureTextInput', () => {
     }
     console.log('keyboard types', JSON.stringify(results))
     if (ios) {
-      expect(results).toEqual({ default: 0, 'email-address': 7, numeric: 2, 'number-pad': 4, 'decimal-pad': 8, 'phone-pad': 5, url: 3 })
+      // React Native's `numeric` on iOS is the decimal pad, so it shares 8 with `decimal-pad`.
+      expect(results).toEqual({ default: 0, 'email-address': 7, numeric: 8, 'number-pad': 4, 'decimal-pad': 8, 'phone-pad': 5, url: 3 })
     } else {
       expect(results).toEqual({ default: 0x1, 'email-address': 0x21, numeric: 0x3002, 'number-pad': 0x2, 'decimal-pad': 0x2002, 'phone-pad': 0x3, url: 0x11 })
     }

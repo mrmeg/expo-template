@@ -25,6 +25,7 @@ Never edit the repository's source to suit NitroUI: the Expo app runs the same f
 3. **`overlay/<repository path>`** when a repository file needs a different implementation. Import the original as `original:<repository path>` to reuse its types or parts.
 4. **`PATCHES` in `bundler/template.ts`** when one line of a file picks a control that does not exist here. Name the exact text; the build fails when it is gone.
 5. **`Modules/Host`** when the platform can do it and NitroUI exposes no API. Change the spec (`src/*.nitro.ts`), run `bun run nitro-ui prepare`, implement it in Swift and Kotlin, add a test in `tests/`, rebuild both apps.
+6. **`patches/`** only when the bug is inside a NitroUI package and nothing above can work around it. `bun patch <package>`, edit, `bun patch --commit`, then delete `node_modules/<package>` and run `bun install`: the commit leaves a real directory there whose imports no longer resolve. Rebuild both apps, and say in the README what the patch changes and why.
 
 What cannot be drawn is dropped through `noteUnsupported(name, detail)` (`rn/unsupported.ts`), once per name, so the log lists every difference. Do not drop a prop silently.
 
@@ -38,13 +39,20 @@ What cannot be drawn is dropped through `noteUnsupported(name, detail)` (`rn/uns
 - **A `TextInput` needs `height: NaN` in its layout** to size by its text. NitroUI's default is 44 points.
 - **An overlay that covers the window reads the window's insets** (`react-native-safe-area-context`'s shim), not the screen's.
 - **Android layout is rounded to whole pixels**: compare sizes with a one-pixel tolerance.
-- **NitroUI is pinned to 0.6.1.** `rn/host.ts` and `rn/portal.tsx` import renderer files by path. Read those two files before raising the version.
+- **NitroUI is pinned to 0.6.1.** `rn/host.ts` and `rn/portal.tsx` import renderer files by path, and `patches/` names the version. Read those before raising it, and drop a patch once NitroUI has the fix.
+- **The keyboard inset is measured from the bottom safe area**, not from the window's edge. Use `getKeyboardTop()` (`rn/window.ts`) for where the keyboard starts.
+- **Blur a field only while it has focus.** On Android `blur()` puts the keyboard away whichever field has it, so blurring the field the Next key just left closes the keyboard under the next one.
+- **A pan recogniser asks once whether the drag is wanted**, with almost no travel. `PanResponder` answers from the drag's direction (`claimState` in `rn/View.tsx`); a rule that needs real distance must not be added beside it.
 
 ### Running and checking
 
 - `bun run typecheck` and `bun run test` before a commit. Type errors in repository files are counted, not failed: they are where `rn/` declares less than React Native.
 - Check a visual change on **both** an iOS simulator and an Android device. The two differ in touches, insets, rounding and chrome.
 - Start the log sink (`bun scripts/log-sink.ts <file>`) and drive the app with its commands (`push <route>`, `replace`, `back`, `top`, `theme`): README, "The log sink and dev commands". Read the file for `[error]` lines after each check.
+- Build and launch with `NITRO_DEV_SERVER_URL` set to the dev server's address. The app remembers the address it was launched with, and without it looks on port 8081.
+- A fresh install opens onboarding, and the sink's commands land on it: press Skip first.
+- **On an Android emulator, `agent-device open` selects its own input method**, and no on-screen keyboard appears. After it, run `adb shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME`, do not use `agent-device type` or `keyboard`, and read the keyboard's state from `adb shell dumpsys input_method` (`mInputShown`). A hardware Enter is not the keyboard's Next key: press the key on the screen.
+- On iOS, `agent-device open --relaunch` has launched the app with the link of an earlier `--launch-url` in the same session, so the app opened on that route.
 - **Before trusting an Android result, delete the dev client's saved bundle and relaunch**: `adb shell am force-stop <package>`, then `adb shell run-as <package> rm -rf cache/NitroUIDev/Bundles cache/NitroUIDev/Downloads`. The client has kept running an old bundle with nothing logged.
 - Restart the dev server after editing `bundler/template.ts` or `.env`, and after deleting a file.
 - Rebuild the native app after any Swift, Kotlin or native-project change.

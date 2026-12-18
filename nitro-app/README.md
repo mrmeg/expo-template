@@ -15,9 +15,11 @@ directory supplies what that source expects to find underneath it:
 - `Modules/Host` is a native module (Swift and Kotlin) for what NitroUI 0.6.1
   does not expose yet.
 - `bundler/template.ts` is the bundler plugin that wires the four together.
+- `patches/` holds two small fixes to NitroUI itself.
 
 It is built against **NitroUI 0.6.1**, pinned exactly: `rn/` reaches a few
-renderer files by path. NitroUI is pre-1.0 and its API moves.
+renderer files by path, and the patches name that version. NitroUI is pre-1.0
+and its API moves.
 
 ## Setup
 
@@ -54,9 +56,9 @@ Run from this directory.
 | `bun run ios --device <UDID>` | Build, install and launch on a simulator |
 | `bun run android --device <adb serial>` | Build, install and launch on an emulator or phone |
 | `bun run typecheck` | Type-checks this app's files (see [Type checking](#type-checking)) |
-| `bun run test` | The Cognito client against a scripted pool (`tests/`) |
+| `bun run test` | `tests/`: the Cognito client against a scripted pool, link parsing, `data:` images, the browser hand-off |
 | `bun run nitro-ui prepare` | Regenerates `.nitro/` after a module's spec (`*.nitro.ts`) changes |
-| `bun run nitro-ui test --platform ios --device <id> Modules/Host/tests/host` | The native module's tests, on a device |
+| `bun run nitro-ui test --platform ios\|android --device <id> Modules/Host/tests/host` | The native module's tests, on a device (`--skip-build` when the app is already installed) |
 | `bun scripts/log-sink.ts <file>` | Collects the app's log lines in a file and passes it commands |
 
 Rebuild the app (`bun run ios`, `bun run android`) after any change under
@@ -91,6 +93,8 @@ Commands: `push <route>`, `replace <route>`, `back`, `top`,
 | `overlay/<repository path>` | The NitroUI version of that repository file |
 | `Modules/Host/` | The `app-host` native module: spec in `src/*.nitro.ts`, Swift in `ios/`, Kotlin in `android/`, tests in `tests/` |
 | `bundler/template.ts` | Import resolution, the two lists below, env literals, assets, the route table |
+| `patches/` | The two changes to NitroUI's own packages, applied by `bun install` ([Patches to NitroUI](#patches-to-nitroui)) |
+| `tests/` | What runs without a device |
 | `ios/`, `android/` | The native projects. They are source here, not generated |
 | `scripts/` | The log sink and the typecheck wrapper |
 
@@ -145,6 +149,8 @@ Everything the Expo app shows on a phone, from the same source:
   the kit's own portal. Android's Back closes the topmost one first.
 - **Text input.** Keyboard type, return key, autofill hints, secure entry,
   submit on return, and the kit's own field chrome around the native field.
+  The Next key moves to the following field with the keyboard still up, and a
+  keyboard-aware screen scrolls a focused field above the keyboard.
 - **Auth with Cognito.** Password and emailed-code sign-in, sign-up with or
   without a password, confirmation, password reset, sign-out, delete account,
   the kept session and its refresh, and the bearer token on requests to the
@@ -153,6 +159,10 @@ Everything the Expo app shows on a phone, from the same source:
   billing status go to `EXPO_PUBLIC_API_URL` with the app's own client code.
 - **Accessibility.** Labels, roles, states and test ids reach VoiceOver and
   TalkBack through the native module.
+- **Links.** `templatenitro://<route>` opens that route, at launch or while the
+  app runs. A page opened for checkout comes back by `<scheme>://billing/return`
+  and the screen that opened it gets the result.
+- **App state.** Active, inactive and background, as `AppState` reports them.
 - **System pieces.** Alerts, haptics, the clipboard, the keychain, opening links.
 
 With a blank `.env` every optional feature is closed and says why, as in the
@@ -167,18 +177,23 @@ Not available on NitroUI 0.6.1, each with what the app does instead:
   draw their poster, controls and layout and stay idle.
 - **No photo picker, camera or file access.** Upload in the Media tab ends as if
   the person cancelled.
-- **No incoming links.** A link opens in the system browser, and the app is not
-  told when the person comes back. So: no social sign-in, no Clerk (its hosted
-  page returns by link), and the billing return screen is not reached from
-  Stripe. Deep links into the app do not open a route.
-- **No app state.** The app is not told when it goes to the background or returns.
-- **Not drawn:** `zIndex`, `letterSpacing`, radial gradients (the screen glow),
+- **A web page opens in the system browser**, not in a sheet over the app. The
+  hand-off still ends as it should: with the return link, or as dismissed when
+  the person comes back without one (`rn/authSession.ts`).
+- **No social sign-in and no Clerk.** Cognito's Managed Login needs a code
+  exchange the Cognito shim does not have, and Clerk's SDK has no NitroUI build.
+- **Not drawn:** `zIndex`, `letterSpacing`, italic, underline and
+  strikethrough, dashed and dotted borders, radial gradients (the screen glow),
   glass and blur, a different radius per corner, and styled runs inside a
   `Text` (the whole text takes the outer style).
+- **No pull to refresh, sticky headers or header buttons.** A scroll view's
+  `refreshControl` and `stickyHeaderIndices` and a screen's `headerRight` are
+  dropped.
 - **Fonts come only from bundled files.** The code font is a bundled Roboto
   Mono, where the Expo app uses each platform's own monospace.
 - **Lists draw every row.** `FlatList` and `SectionList` are scroll views, which
-  is fine at the template's sizes and wrong for a long feed.
+  is fine at the template's sizes and wrong for a long feed. `scrollToIndex`
+  and `onViewableItemsChanged` do nothing.
 - **Paging is done in JavaScript.** Carousels, the media viewer and onboarding
   snap with the app's own code, because NitroUI's scroll view has no paging.
 - **Animations** that the Expo app runs with Reanimated run with the kit's plain
@@ -196,6 +211,25 @@ Not available on NitroUI 0.6.1, each with what the app does instead:
 - **Language follows the device's first locale.** The ordered list of preferred
   languages needs a native call nothing makes yet.
 
+Every prop `rn/` drops is logged once by name, so the app's log is the full list.
+
+### Known issues
+
+Seen on a device and not fixed:
+
+- The error boundary's details box is empty.
+- SegmentedControl's light and dark examples both follow the app's theme.
+- Going from the surface lab to the themed showcase by `replace` loses the
+  palette: the new screen mounts before the old one's cleanup runs.
+- **Android:** the status bar's icons stay dark over the media viewer's black
+  background.
+- **Android:** focus moved with a hardware keyboard draws the system's grey
+  highlight on plain views.
+- A multiline field is tight under its last line.
+- Once each, not reproduced: the first Accordion trigger drew grey after a
+  relaunch, and pages pushed after a link had opened on a replaced root had no
+  back button.
+
 ## Configuration
 
 `nitro-app/.env` (see `.env.example`), read when the dev server starts. Only
@@ -206,11 +240,16 @@ Not available on NitroUI 0.6.1, each with what the app does instead:
 | `EXPO_PUBLIC_API_URL` | The template server's origin. A phone needs an address it can reach: `adb reverse` for a local server, or a deployed one |
 | `EXPO_PUBLIC_USER_POOL_ID`, `EXPO_PUBLIC_USER_POOL_CLIENT_ID` | The Cognito pool and its public app client (`ALLOW_USER_AUTH`, `ALLOW_REFRESH_TOKEN_AUTH`, no secret) |
 | `EXPO_PUBLIC_BILLING_ENABLED` | `true` shows the billing actions |
-| `EXPO_PUBLIC_APP_NAME`, `EXPO_PUBLIC_APP_SCHEME` | As in the Expo app |
+| `EXPO_PUBLIC_APP_NAME` | As in the Expo app |
+| `EXPO_PUBLIC_APP_SCHEME` | The scheme of links into the app. Defaults to `templatenitro` |
+
+The scheme is also registered in `ios/NitroUI/Info.plist` and
+`android/app/src/main/AndroidManifest.xml`; change all three together. It
+differs from the Expo app's so both can be installed on one device.
 
 Leave `EXPO_PUBLIC_COGNITO_DOMAIN`, `EXPO_PUBLIC_AUTH_SOCIAL_PROVIDERS` and
-`EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` unset here: each turns on a sign-in that
-needs a link back into the app.
+`EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` unset here: each turns on a sign-in this
+app has no client for.
 
 ## The native module
 
@@ -227,6 +266,30 @@ is small and takes a NitroUI view or nothing:
 | Alerts, haptics, clipboard | The system's own |
 | Secure store | The keychain on iOS, the Keystore on Android, for the session |
 | Chrome colours | The window tint on iOS; the tab bar's colours on Android, which NitroUI hardcodes |
+| App events | The link the app was launched with, links while it runs, and active, inactive and background. They come from the scene delegate and the Activity, which hand them to the module |
+
+## Patches to NitroUI
+
+Two fixes that could not be made from outside the packages. `bun install`
+applies them (`patchedDependencies` in `package.json`), and both need a native
+rebuild to take effect.
+
+- **`nitro-ui-renderer`: iOS layout rounds to pixels.** NitroUI created every
+  layout node with a scale of 1, so frames were rounded to whole points and a
+  hairline came out 0 or 1 point thick depending on where it fell: list
+  separators went missing row by row. The patch passes the screen's scale, as
+  Android already does.
+- **`nitro-ui-layout-yoga`: React Native's layout rules.** React Native runs
+  Yoga with every erratum on. NitroUI runs it with Yoga's default, which leaves
+  three out (`StretchFlexBasis`, `AbsolutePositionWithoutInsetsExcludesPadding`,
+  `AbsolutePercentAgainstInnerSize`). The template's screens were written
+  against React Native's set, so the patch turns all of them on. Of 63 screens
+  compared before and after on iOS, one changed (MediaSelectionBar puts "Select
+  all" on its own line).
+
+After `bun patch --commit`, `node_modules/<package>` is a real directory instead
+of a link into Bun's store, and the package's own imports stop resolving
+(`UNRESOLVED_IMPORT`). Delete that directory and run `bun install`.
 
 ## How touches work
 
@@ -250,16 +313,30 @@ A scroll view puts the keyboard away on a tap nothing inside claimed
 (`keyboardShouldPersistTaps` of `never` behaves as `handled`: a button under the
 tap is still pressed).
 
+A drag is asked about once. React Native asks `onMoveShouldSetPanResponder` on
+every move, so a rule such as "more than 10 points sideways" passes a few moves
+in. A NitroUI pan recogniser asks at the moment the drag starts, when it has
+travelled almost nowhere. `PanResponder` here answers with the drag's direction
+(from its velocity) and 24 points of travel, which is what the same rule would
+see a few moves later.
+
 ## Checks
 
-See the pull request or the commit message for the runs behind a change. What
-exists to run:
+What exists to run:
 
 - `bun run typecheck`: this app's files.
-- `bun run test`: 21 tests of the Cognito client.
-- `bun run nitro-ui test … Modules/Host/tests/host`: the native module on a device.
+- `bun run test`: 45 tests that need no device.
+- `bun run nitro-ui test … Modules/Host/tests/host`: the native module, 24 tests
+  on a device.
 - Everything visual is checked by driving the app on a simulator and a phone
   through the log sink's commands and screenshots. There is no UI test suite.
+
+The last pass ran on an iPhone 17e simulator (iOS 27.2), a Pixel 6a (Android
+17) and a Pixel 10 emulator (Android 16). On the simulator it covered all 62
+gallery and demo routes in screenshots. On the simulator and the phone it
+covered text input, the keyboard, overlays, the drawer's swipe, carousels,
+links and app state. The browser hand-off and the module's tests ran on the
+simulator and the emulator.
 
 ## Findings
 
@@ -267,20 +344,34 @@ What worked:
 
 - **The template's source runs unchanged.** 46 components, 17 templates and the
   app shell came across by supplying `react-native` and a few modules underneath
-  them, about 5,400 lines in `rn/` and 1,700 in `shims/`.
+  them, about 5,600 lines in `rn/` and 1,900 in `shims/`.
 - **`@rn-primitives` works as is**, including its portal, once the bundle holds
   one copy of each module.
 - **A local Nitro module is quick to write.** The spec is a TypeScript
   interface; `nitro-ui prepare` generates the Swift and Kotlin glue.
-- **Yoga layout matches** React Native's closely enough that screens laid out
-  for one needed no changes for the other.
+- **Yoga layout matches** React Native's once it runs with the same rules
+  ([Patches to NitroUI](#patches-to-nitroui)): screens laid out for one needed
+  no changes for the other.
+- **The port found two bugs in the kit**, both fixed in `packages/ui`: the web
+  text field ignored `keyboardType`, and changing a field to the underlined
+  variant threw.
 - **The unsupported list writes itself.** `rn/` records each prop it has to drop
   once (`rn/unsupported.ts`) and the log sink collects them.
 
 What NitroUI 0.6.1 lacks, beyond the list under "Where it differs": gesture
 relations between recognisers, the position of a touch, scroll position from
-code, text input options, any accessibility API, `box-none`, colours for
-Android's tab bar and header, and public-env inlining.
+code, text input options, any accessibility API, `box-none`, incoming links,
+app state, colours for Android's tab bar and header, and public-env inlining.
+The native module fills most of these.
+
+What looks like a bug in NitroUI 0.6.1:
+
+- **iOS layout rounds to whole points** (patched here).
+- **Android's `blur()` puts the keyboard away whichever field has focus.** After
+  the Next key moved focus on, blurring the field it left closed the keyboard.
+  `TextInput` blurs on submit only when the field still has focus.
+- **A hot update on Android logs** `Android shadows require a hardware-accelerated
+  Canvas` when a view with a shadow is on screen. The update still applies.
 
 What bit, and is written down in `AGENTS.md`:
 
@@ -299,8 +390,6 @@ What bit, and is written down in `AGENTS.md`:
   stopped fetching the new one partway through a session, with nothing logged,
   and ran old code until the saved bundle was deleted
   (`adb shell run-as <package> rm -rf cache/NitroUIDev/Bundles`).
-- **A hot update on Android logs** `Android shadows require a hardware-accelerated
-  Canvas` and the update still applies.
 - **`replace` on the native stack** pops the screen that replaced the old one.
   The router shim pushes, then removes the screen underneath.
 - **Every text field is 44 points tall** (120 when multiline) unless its layout
@@ -315,6 +404,15 @@ What bit, and is written down in `AGENTS.md`:
 - **Android's night mode is the activity's.** The app theme follows the system
   unless the activity is told otherwise; the tab bar has a hardcoded Material
   theme.
+- **The keyboard inset stops at the safe area.** NitroUI reports how far the
+  keyboard reaches above the bottom safe area, not above the window's edge.
+  `getKeyboardTop()` in `rn/window.ts` is the keyboard's top edge in the window.
+- **A border has one width and colour.** A view with different sides gets them
+  as strips, or, when its corners are rounded, as a native border on a child
+  pushed past the sides that have none (`rn/View.tsx`).
+- **No `display: contents`.** `View` renders such a view's children in its place.
+- **A scroll view grows to fill a row or a column.** React Native's does in
+  both directions; a horizontal one that did not left a carousel one card wide.
 
 ## Not proven
 
@@ -322,6 +420,13 @@ What bit, and is written down in `AGENTS.md`:
   pool and has not signed in to a real one from a device: that needs a test
   account.
 - **Billing and the Media tab's server routes**, which need a signed-in session.
+  The browser hand-off was run with a stand-in page and a return link sent from
+  the shell, not with Stripe.
+- **Layout against the Expo app, side by side.** No Expo build was on the test
+  devices. Two places to compare first: MediaSelectionBar's header, and how wide
+  a "Full width" button is in the Button page's preview.
+- **A screen reader in use.** The module's tests read back what was set on each
+  view. VoiceOver and TalkBack were not run.
 - **A release build.** Everything was run as a development build.
 - **Performance.** No cold start, memory or frame-rate measurement.
 - **A tablet, or the largest text size.**

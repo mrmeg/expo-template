@@ -8,7 +8,8 @@
  * fail and are dropped. On Android, forward that port too: `adb reverse tcp:8091 tcp:8091`.
  *
  * The sink also carries commands the other way (`onDevCommand`), so a screen
- * can be opened from the shell: NitroUI 0.6.1 delivers no incoming URLs.
+ * can be opened from the shell without a link, which the iOS simulator asks
+ * about before it opens one.
  */
 import { Platform } from 'nitro-ui-core'
 import sink from 'virtual:dev-sink'

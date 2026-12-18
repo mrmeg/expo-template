@@ -33,6 +33,7 @@ unless the user asks for a plan.
 | Lint Package | [`packages/lint/README.md`](packages/lint/README.md) | `@mrmeg/eslint-plugin-expo-ui` rules, CLI (`bun lint:ui`), settings, style contracts, adoption in other projects, troubleshooting, release |
 | Metro Package | [`packages/metro/README.md`](packages/metro/README.md) | `@mrmeg/expo-metro` `withBundleOptimizations`: tree-shaking env flags, zod locale stub, composing with other resolver wrappers, opting out |
 | Agent Evals | [`evals/agents/README.md`](evals/agents/README.md) | Does package guidance help agents? Task set, guidance variants, deterministic scoring, isolation probe, spend gate; `node scripts/run-agent-evals.mjs --dry-run`; real runs cost money |
+| NitroUI App | [`nitro-app/README.md`](nitro-app/README.md) | This branch only: the template's own source on Margelo's NitroUI (iOS and Android, no web). Setup, how an import resolves, what is ported and where it differs, the native module, the two patches to NitroUI, findings. Rules for changing it are in [`nitro-app/AGENTS.md`](nitro-app/AGENTS.md) |
 
 ### Tech Stack
 
@@ -71,6 +72,7 @@ unless the user asks for a plan.
 - Web is server-rendered per request, and the server has no DOM: anything the first render needs comes off the request (`shared/ssrViewport.ts`, `shared/ssrOnboarding.ts`), and styles must be registered at module scope for `client/features/app/SsrStyleFlush.tsx` to serialize them ([`docs/server-guide.md`](docs/server-guide.md)). Jest and `tsc` do not exercise that path, so verify web changes in a browser against `bun run build && bun run start`.
 - On web the browser scrolls the page (`<UIProvider webDocumentScroll>`) so mobile toolbars collapse. A screen root that scrolls is `Screen scroll`, not a raw `ScrollView`; chrome that must stay put is `position: sticky`; an overlay that covers the window uses `webFixedFill` and, if modal, `useWebDocumentScrollLock`, and wraps its content in `WebDocumentScrollOff` so a `Screen scroll` inside keeps its own scroller (the kit's overlays already do). Virtualized-list screens keep their own scroller. See [`docs/server-guide.md`](docs/server-guide.md#web-document-scrolling).
 - The gallery routes under `app/(main)/(demos)` are one-line lazy shells; their bodies are in `client/showcase/*Screen.tsx`, and Looks reference values come from `client/showcase/lookReference.ts`, not typed by hand.
+- `nitro-app/` runs `client/`, `core/`, `packages/ui/src` and `app/` unchanged on NitroUI. It is its own package with its own install, outside the workspaces and outside the root `tsc`, ESLint, Jest and Metro, so `bun run verify` says nothing about it. After changing shared source, run `bun run typecheck` and `bun run test` in `nitro-app/`. Never edit shared source to suit NitroUI: the fix goes in `nitro-app/`.
 - Generated files (icon modules, template and block registries, the expo-ui component index and `llms-full.md`, `llms-full.txt`, `llms-examples.txt`) come from sources that `bun run gen --list` names: edit the source and run `bun run gen`, since a hand edit is overwritten and fails `gen --check`. Rasterizing tab icons needs `rsvg-convert`.
 
 ## Agent Workflow

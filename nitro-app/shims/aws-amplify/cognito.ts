@@ -12,8 +12,8 @@
  *  - A password goes as the PASSWORD factor of the choice-based USER_AUTH flow, over TLS, instead of
  *    an SRP proof. The app client needs ALLOW_USER_AUTH and the pool PASSWORD as a first factor,
  *    which `scripts/create-cognito-pool.sh` sets for the email-code path anyway.
- *  - `signInWithRedirect` (Managed Login in a browser) rejects: NitroUI 0.6.1 delivers no incoming URL
- *    for the browser to come back on.
+ *  - `signInWithRedirect` (Managed Login in a browser) rejects: the code exchange with the pool's domain
+ *    is not written. The browser round trip it would use is (`expo-web-browser`'s shim).
  *  - The session is one keychain item (`app-host`'s `SecureStore`). A code or sign-up in progress is
  *    held in memory, so after a relaunch the person asks for a new code, as with Amplify.
  */
@@ -359,7 +359,7 @@ export async function confirmSignIn(input: { challengeResponse: string }): Promi
 export function signInWithRedirect(): Promise<never> {
   return Promise.reject(named(
     'OAuthNotConfigureException',
-    'Sign-in through a browser is not available on NitroUI: the app receives no incoming link to come back on.',
+    'Sign-in through a browser is not built in the NitroUI app.',
   ))
 }
 
