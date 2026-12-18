@@ -1,0 +1,94 @@
+.box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--c-input);
+  border-radius: var(--radius-xs);
+  background-color: var(--c-background);
+  color: var(--c-primary-foreground);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-instant) var(--ease-enter),
+    border-color var(--duration-instant) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+.sm { width: 16px; height: 16px; }
+.md { width: 20px; height: 20px; }
+.lg { width: 24px; height: 24px; }
+
+/* The pressable area: 24px for a pointer, 44px for a finger. */
+.box::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+}
+
+@media (pointer: coarse) {
+  .box::after {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.box[data-state='checked'],
+.box[data-state='indeterminate'] {
+  background-color: var(--c-primary);
+  border-color: var(--c-primary);
+}
+
+.box:active {
+  transform: scale(var(--control-pressed-scale));
+}
+
+.box:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  transform: none;
+}
+
+.error {
+  border-color: var(--c-destructive);
+}
+
+.indicator {
+  display: flex;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-smd);
+  min-height: var(--space-form-row-min-height);
+  padding-block: 6px;
+}
+
+.disabled .label,
+.disabled .description {
+  opacity: var(--disabled-opacity);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.description {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--c-muted-foreground);
+}

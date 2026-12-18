@@ -1,0 +1,112 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  /* Rows carry the inset, so the group reaches the page column's edges. */
+  margin-inline: calc(-1 * var(--page-inset, 0px));
+}
+
+.groupTitle {
+  padding-inline: var(--space-row-padding-x);
+  padding-bottom: var(--space-xs);
+}
+
+.groupFooter {
+  padding-inline: var(--space-row-padding-x);
+  padding-top: var(--space-sm);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.cell {
+  position: relative;
+}
+
+/* The inset hairline between rows: it starts where the text does. */
+.cell + .cell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: var(--space-row-padding-x);
+  height: 1px;
+  background-color: var(--c-border);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-row-gap);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-row-padding-y) var(--space-row-padding-x);
+  color: var(--c-text);
+  text-align: start;
+}
+
+.interactive {
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .interactive:hover {
+    background-color: var(--c-muted);
+  }
+}
+
+.interactive:active {
+  background-color: var(--c-muted);
+}
+
+.interactive:focus-visible {
+  /* Inside the row's box: the ring of an edge-to-edge row would be clipped by the page. */
+  box-shadow: inset var(--focus-ring);
+}
+
+.interactive:disabled {
+  opacity: var(--disabled-opacity);
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .interactive {
+    border-radius: var(--radius-sm);
+  }
+}
+
+.media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--c-muted-foreground);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+.description {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+  color: var(--c-muted-foreground);
+}
+
+.chevron {
+  color: var(--c-muted-foreground);
+}

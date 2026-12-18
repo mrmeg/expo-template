@@ -37,6 +37,7 @@
     "workers",
     "evals",
     ".pg",
-    "nitro-app"
+    "nitro-app",
+    "web-app"
   ]
 }

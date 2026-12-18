@@ -1,0 +1,41 @@
+/** The gallery's web-only strings, under `web.gallery.`. */
+export const strings = {
+  en: {
+    title: 'Components',
+    description: 'The kit, drawn with DOM elements. Names, variants and sizes match the Expo kit.',
+    back: 'Components',
+    useFor: 'Use for',
+    insteadOf: 'Instead of',
+    usage: 'Import',
+    notBuilt: 'Not in the web kit yet',
+    notBuiltDescription: 'The Expo kit has this component. The web kit does not draw it yet.',
+    categories: {
+      form: 'Form',
+      feedback: 'Feedback',
+      navigation: 'Navigation',
+      overlay: 'Overlay',
+      layout: 'Layout',
+      media: 'Media',
+      typography: 'Typography',
+    },
+  },
+  es: {
+    title: 'Componentes',
+    description: 'El kit, dibujado con elementos del DOM. Los nombres, variantes y tamaños coinciden con el kit de Expo.',
+    back: 'Componentes',
+    useFor: 'Úsalo para',
+    insteadOf: 'En lugar de',
+    usage: 'Importar',
+    notBuilt: 'Aún no está en el kit web',
+    notBuiltDescription: 'El kit de Expo tiene este componente. El kit web todavía no lo dibuja.',
+    categories: {
+      form: 'Formularios',
+      feedback: 'Estado',
+      navigation: 'Navegación',
+      overlay: 'Superposición',
+      layout: 'Diseño',
+      media: 'Multimedia',
+      typography: 'Tipografía',
+    },
+  },
+}

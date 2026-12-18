@@ -34,9 +34,15 @@ const config = withBundleOptimizations(getDefaultConfig(__dirname));
 const nitroAppPattern = new RegExp(
   `^${path.resolve(__dirname, "nitro-app").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[/\\\\].*`
 );
+// web-app/ is the React DOM web app: its own bundler (Vite) and install
+// (web-app/README.md). It imports from this app; nothing here imports from it.
+const webAppPattern = new RegExp(
+  `^${path.resolve(__dirname, "web-app").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[/\\\\].*`
+);
 config.resolver.blockList = [
   ...[].concat(config.resolver.blockList ?? []),
   nitroAppPattern,
+  webAppPattern,
 ];
 const appNodeModules = path.resolve(__dirname, "node_modules");
 const resolveAppPackage = (packageName) =>

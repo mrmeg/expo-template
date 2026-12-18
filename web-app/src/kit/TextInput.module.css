@@ -1,0 +1,90 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  border: 1px solid var(--c-input);
+  border-radius: var(--radius-sm);
+  background-color: var(--c-background);
+  color: var(--c-foreground);
+  transition:
+    border-color var(--duration-fast) var(--ease-enter),
+    box-shadow var(--duration-fast) var(--ease-enter);
+}
+
+.sm { min-height: 32px; padding-inline: var(--space-sm); font-size: 0.8125rem; }
+.md { min-height: 36px; padding-inline: var(--space-sm); font-size: 0.875rem; }
+.lg { min-height: 40px; padding-inline: var(--space-md); font-size: 0.9375rem; }
+
+/* The ring belongs to the field, not the bare input inside it. */
+.field:focus-within {
+  border-color: var(--c-ring);
+  box-shadow: var(--focus-ring);
+}
+
+.invalid,
+.invalid:focus-within {
+  border-color: var(--c-destructive);
+}
+
+.disabled {
+  opacity: var(--disabled-opacity);
+}
+
+.input {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+  line-height: 1.5;
+  outline: none;
+}
+
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.input::placeholder {
+  color: var(--c-muted-foreground);
+  opacity: 1;
+}
+
+/* iOS Safari zooms the page for a focused field under 16px. */
+@media (pointer: coarse) {
+  .sm,
+  .md,
+  .lg { font-size: 1rem; min-height: 44px; }
+}
+
+.leftIcon {
+  color: var(--c-muted-foreground);
+}
+
+.reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-inline-end: -4px;
+  border-radius: var(--radius-xs);
+  color: var(--c-muted-foreground);
+}
+
+.helper,
+.error {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.helper { color: var(--c-muted-foreground); }
+.error { color: var(--c-destructive); }

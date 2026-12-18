@@ -49,13 +49,15 @@ module.exports = {
     "<rootDir>/evals/",
     "<rootDir>/.pg/",
     "<rootDir>/nitro-app/",
+    "<rootDir>/web-app/",
   ],
 
   // Keep the eval fixtures, and the scratch Postgres data directory
   // (`bun run db:local`, `.pg/`), out of the haste map as well.
   // `nitro-app/` is the NitroUI app: its own install (a second copy of React and
   // of every package name it shares with this one) and its own tests (`bun test`).
-  modulePathIgnorePatterns: ["<rootDir>/evals/", "<rootDir>/.pg/", "<rootDir>/nitro-app/"],
+  // `web-app/` is the React DOM web app, for the same two reasons.
+  modulePathIgnorePatterns: ["<rootDir>/evals/", "<rootDir>/.pg/", "<rootDir>/nitro-app/", "<rootDir>/web-app/"],
 
   // Coverage configuration
   //

@@ -40,6 +40,8 @@ export default [
       "evals/**/*",
       // The NitroUI app: its own package, tsconfig and typecheck (nitro-app/README.md).
       "nitro-app/**/*",
+      // The web app: its own package, tsconfig and typecheck (web-app/README.md).
+      "web-app/**/*",
     ],
   },
   ...compat.extends(

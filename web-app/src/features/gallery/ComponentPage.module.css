@@ -1,0 +1,27 @@
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.fact dd {
+  margin: 0;
+}
+
+.code {
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-smd);
+}

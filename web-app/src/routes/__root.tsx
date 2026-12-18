@@ -1,0 +1,82 @@
+/**
+ * The document every page is drawn in.
+ *
+ * The head carries the tokens as one `<style>` (`src/kit/tokens.ts`), the font
+ * faces, and the script that resolves the visitor's theme before first paint
+ * (`src/app/theme.ts`). `<html>` carries the request hints the server drew
+ * with; the browser's first render reads them back (`src/app/hints.ts`).
+ */
+import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import { useEffect, type ReactNode } from 'react'
+import { I18nextProvider } from 'react-i18next'
+
+import { getAppName } from '@/client/lib/identity'
+
+import { startAuth } from '~/app/auth'
+import { ErrorPage, NotFoundPage } from '~/app/Fallbacks'
+import { Shell } from '~/app/Shell'
+import { THEME_BOOT_SCRIPT } from '~/app/theme'
+import { getFontFaceCss, getTokenCss, SANS_LATIN_FONT } from '~/kit/tokens'
+import type { RouterContext } from '~/router'
+import globalCss from '~/styles/global.css?url'
+import favicon from '@/assets/brand/favicon.svg?url'
+
+/** Pure strings: the same for every request, so built once. */
+const TOKEN_CSS = `${getFontFaceCss()}\n${getTokenCss()}`
+
+export const Route = createRootRouteWithContext<RouterContext>()({
+  head: () => ({
+    meta: [
+      { charSet: 'utf-8' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+      { title: getAppName() },
+    ],
+    links: [
+      // Only Latin is preloaded; the other file loads when a page uses a character in its range.
+      { rel: 'preload', href: SANS_LATIN_FONT, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
+      { rel: 'stylesheet', href: globalCss },
+      { rel: 'icon', type: 'image/svg+xml', href: favicon },
+    ],
+  }),
+  shellComponent: Document,
+  component: Root,
+  notFoundComponent: NotFoundPage,
+  errorComponent: ErrorPage,
+})
+
+function Document({ children }: { children: ReactNode }) {
+  const { hints } = Route.useRouteContext()
+  return (
+    // The boot script may correct the stamps before React hydrates: they are the visitor's, not the tree's.
+    <html
+      lang={hints.language}
+      data-theme={hints.scheme}
+      data-contrast={hints.contrast}
+      data-rail={hints.railCollapsed ? 'collapsed' : undefined}
+      suppressHydrationWarning
+    >
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: TOKEN_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  )
+}
+
+function Root() {
+  const { i18n } = Route.useRouteContext()
+  // In the browser only, after hydration: the session is the visitor's, and the server has no token.
+  useEffect(startAuth, [])
+  return (
+    <I18nextProvider i18n={i18n}>
+      <Shell>
+        <Outlet />
+      </Shell>
+    </I18nextProvider>
+  )
+}

@@ -1,0 +1,43 @@
+/* The Expo kit's type scale (StyledText), in rem so the browser's text size setting scales it. */
+.text {
+  margin: 0;
+  min-width: 0;
+}
+
+.xs { font-size: 0.6875rem; line-height: 1.5; letter-spacing: 0.01em; }
+.sm { font-size: 0.75rem; line-height: 1.5; letter-spacing: 0.005em; }
+.base { font-size: 0.875rem; line-height: 1.5; }
+.body { font-size: 0.9375rem; line-height: 1.65; }
+.lg { font-size: 1.125rem; line-height: 1.5; letter-spacing: -0.005em; }
+.xl { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.01em; }
+.xxl { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.015em; }
+.display { font-size: 2.125rem; line-height: 1.2; letter-spacing: -0.02em; }
+/* 13 medium, sentence case: the kit's eyebrow treatment. */
+.eyebrow { font-size: 0.8125rem; line-height: 1.5; }
+
+.light { font-weight: 300; }
+.regular { font-weight: 400; }
+.medium { font-weight: 500; }
+.semibold { font-weight: 600; }
+.bold { font-weight: 700; }
+
+.tone-default { color: var(--c-text); }
+.tone-dim { color: var(--c-muted-foreground); }
+.tone-link { color: var(--c-link); }
+.tone-destructive { color: var(--c-destructive); }
+.tone-success { color: var(--c-success); }
+.tone-inherit { color: inherit; }
+
+.sans { font-family: var(--font-sans); }
+.serif { font-family: var(--font-serif); }
+.mono { font-family: var(--font-mono); }
+
+.left { text-align: left; }
+.center { text-align: center; }
+.right { text-align: right; }
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

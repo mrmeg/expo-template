@@ -1,0 +1,7 @@
+.separator {
+  flex-shrink: 0;
+  background-color: var(--c-border);
+}
+
+.horizontal { height: 1px; width: 100%; }
+.vertical { width: 1px; align-self: stretch; }

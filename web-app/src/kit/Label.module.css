@@ -1,0 +1,11 @@
+.label {
+  display: inline-flex;
+  gap: var(--space-xxs);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.disabled { opacity: var(--disabled-opacity); }
+.required { color: var(--c-destructive); }

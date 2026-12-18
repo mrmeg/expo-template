@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "~/*": ["./src/*"],
+      "@/*": ["../*"],
+      "react-native": ["./src/platform/react-native.ts"],
+      "expo-constants": ["./src/platform/expo-constants.ts"],
+      "expo-server": ["./src/platform/expo-server.ts"],
+      "@mrmeg/expo-ui/hooks": ["./src/platform/expo-ui-hooks.ts"],
+      "@mrmeg/expo-ui/*": ["../packages/ui/src/*"],
+      "@mrmeg/ops": ["../packages/ops/src/index.ts"],
+      "@mrmeg/ops/*": ["../packages/ops/src/*"],
+      "@mrmeg/expo-media": ["../packages/media/src/index.ts"],
+      "@mrmeg/expo-media/upload-queue": ["../packages/media/src/uploadQueue/index.ts"],
+      "@mrmeg/expo-media/*": ["../packages/media/src/*"],
+      "*": ["./node_modules/@types/*", "./node_modules/*"]
+    }
+  },
+  "include": ["src", "vite", "tests", "scripts", "*.ts"]
+}

@@ -1,0 +1,18 @@
+.skeleton {
+  flex-shrink: 0;
+  background-color: var(--c-muted);
+  animation: pulse 1600ms ease-in-out infinite;
+}
+
+.xs { border-radius: var(--radius-xs); }
+.sm { border-radius: var(--radius-sm); }
+.lg { border-radius: var(--radius-lg); }
+.full { border-radius: var(--radius-full); }
+
+@keyframes pulse {
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

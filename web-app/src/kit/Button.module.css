@@ -1,0 +1,138 @@
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-enter),
+    opacity var(--duration-fast) var(--ease-enter),
+    transform var(--duration-fast) var(--ease-enter);
+}
+
+.sm { min-height: 28px; padding: 3px 10px; font-size: 0.75rem; }
+.md { min-height: 32px; padding: 4px 12px; font-size: 0.875rem; }
+.lg { min-height: 40px; padding: 8px 16px; font-size: 0.9375rem; }
+
+/* A finger gets 44px whatever the drawn height. A pointer gets the drawn size, which is never under 24px. */
+@media (pointer: coarse) {
+  .button::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+.fullWidth {
+  display: flex;
+  width: 100%;
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.default {
+  background-color: var(--c-primary);
+  color: var(--c-primary-foreground);
+  box-shadow: var(--shadow-subtle);
+}
+
+.secondary {
+  background-color: var(--c-secondary);
+  color: var(--c-secondary-foreground);
+}
+
+.destructive {
+  background-color: var(--c-destructive);
+  color: var(--c-destructive-foreground);
+}
+
+.outline {
+  background-color: transparent;
+  border-color: var(--c-input);
+  color: var(--c-foreground);
+}
+
+.ghost {
+  background-color: transparent;
+  color: var(--c-text);
+}
+
+.link {
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--radius-xs);
+  background-color: transparent;
+  color: var(--c-link);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .default:hover,
+  .destructive:hover { opacity: 0.9; }
+  .secondary:hover { background-color: var(--c-border); }
+  .outline:hover,
+  .ghost:hover { background-color: var(--c-muted); }
+  .link:hover { text-decoration-color: currentColor; }
+}
+
+.button:active {
+  opacity: var(--pressed-opacity);
+  transform: scale(var(--pressed-scale));
+}
+
+.outline:active,
+.ghost:active {
+  background-color: var(--c-muted);
+}
+
+.link:active {
+  transform: none;
+}
+
+/* The shadow of a default button would hide the ring: draw both. */
+.button:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  transform: none;
+  /* Chrome draws a half-transparent button's label through its own layer; one layer draws fill and label together. */
+  will-change: opacity;
+}
+
+.button:disabled {
+  pointer-events: none;
+}
+
+.loading > :not(.loader) {
+  visibility: hidden;
+}
+
+.loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
