@@ -97,7 +97,7 @@ import {
   Video,
   type IconName,
   type UploadQueueEntry,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './previews.module.css'
 

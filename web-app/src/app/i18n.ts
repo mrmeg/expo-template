@@ -17,7 +17,7 @@ import { initReactI18next } from 'react-i18next'
 import en from '@/client/features/i18n/translations/en'
 import es from '@/client/features/i18n/translations/es'
 
-import { FALLBACK_LANGUAGE, LANGUAGE_COOKIE, type Language } from './hints'
+import { FALLBACK_LANGUAGE, LANGUAGE_COOKIE, type Language } from '@mrmeg/web-ui/ssr'
 import webEn from './translations/en'
 import webEs from './translations/es'
 

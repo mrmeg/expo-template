@@ -12,8 +12,8 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { setThemePreference, useThemePreference, type ThemePreference } from '~/app/theme'
-import { ALL_CATEGORIES, type CategoryFilter } from '~/features/blocks/filters'
+import { ALL_CATEGORIES, type CategoryFilter } from '@/client/logic/showcase/filters'
+import { setThemePreference, useThemePreference, type ThemePreference } from '@mrmeg/web-ui/ssr'
 import { GalleryChips, type GalleryChip } from '~/features/blocks/GalleryChips'
 import {
   Badge,
@@ -33,7 +33,7 @@ import {
   Text,
   type BadgeProps,
   type IconName,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import { probeMediaAvailability } from './availability'
 import {

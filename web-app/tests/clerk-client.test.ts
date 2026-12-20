@@ -13,8 +13,8 @@ import {
   createClerkAuthClient,
   type ClerkBrowserInstance,
   type ClerkBrowserSession,
-} from '../src/platform/clerk-client'
-import { isClerkSelected } from '../vite/template'
+} from '@mrmeg/web-ui/platform/clerk-client'
+import { isClerkSelected } from '@mrmeg/web-ui/vite'
 
 function createMockClerk(overrides: Partial<ClerkBrowserInstance> = {}) {
   const listeners = new Set<(emission: { session?: ClerkBrowserSession | null }) => void>()

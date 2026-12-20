@@ -12,7 +12,7 @@ import type { i18n as I18n } from 'i18next'
 
 import { createQueryClient } from '@/client/lib/queryClient'
 
-import { readRequestHints, type RequestHints } from './app/hints'
+import { readRequestHints, type RequestHints } from '@mrmeg/web-ui/ssr'
 import { createI18n } from './app/i18n'
 import { routeTree } from './routeTree.gen'
 

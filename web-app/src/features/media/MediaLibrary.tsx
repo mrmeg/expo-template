@@ -29,16 +29,17 @@ import { useKeySelection } from '@mrmeg/expo-ui/hooks/useKeySelection'
 import { isMediaError, type MediaItem } from '@mrmeg/expo-media/client'
 import { useUploadQueue, useVideoThumbnailBackfill } from '@mrmeg/expo-media/upload-queue'
 
-import { Alert, Button, Icon, IconButton, notify, SegmentedControl, Text } from '~/kit'
-import { MediaGrid } from '~/kit/MediaGrid'
-import { MediaSelectionBar } from '~/kit/MediaSelectionBar'
-import { MediaTile } from '~/kit/MediaTile'
-import { MediaViewer, type MediaViewerItem } from '~/kit/MediaViewer'
-import { UploadQueue, type UploadQueueEntry } from '~/kit/UploadQueue'
+import { Alert, Button, Icon, IconButton, notify, SegmentedControl, Text } from '@mrmeg/web-ui'
+import { MediaGrid } from '@mrmeg/web-ui/kit/MediaGrid'
+import { MediaSelectionBar } from '@mrmeg/web-ui/kit/MediaSelectionBar'
+import { MediaTile } from '@mrmeg/web-ui/kit/MediaTile'
+import { MediaViewer, type MediaViewerItem, type MediaViewerLabels } from '@mrmeg/web-ui/kit/MediaViewer'
+import { UploadQueue, type UploadQueueEntry } from '@mrmeg/web-ui/kit/UploadQueue'
 
 import { fileToPickedAsset } from './fileAssets'
 import {
   MEDIA_FILTERS,
+  buildThumbnailKeyMap,
   buildViewerItems,
   fileNameOf,
   formatDate,
@@ -126,8 +127,7 @@ export function MediaLibrary() {
   const isUploadsActive = filter === 'all' || filter === 'uploads'
 
   const avatars = useMediaFolderPages({ mediaType: 'avatars', enabled: ready && isAvatarsActive })
-  // Videos come joined to their thumbnails by ID, so the thumbnails themselves
-  // never show as files of their own. One page of each, as on the Expo screen.
+  // Videos come joined to their thumbnails by ID, paged via `usePairedVideoList`.
   const videosQuery = usePairedVideoList({
     videoMediaType: 'videos',
     thumbnailMediaType: 'thumbnails',
@@ -137,10 +137,14 @@ export function MediaLibrary() {
   const uploads = useMediaFolderPages({ mediaType: 'uploads', enabled: ready && isUploadsActive })
 
   const pairedVideos = videosQuery.data?.videos
-  const videoItems = useMemo(() => pairedVideos?.map(paired => paired.video), [pairedVideos])
+  const pairedVideoPages = videosQuery.data?.pages
+  const videoPages = useMemo(
+    () => pairedVideoPages?.map(page => page.map(paired => paired.video)),
+    [pairedVideoPages],
+  )
   // Each video's stored thumbnail key, for the ones that have one.
   const thumbnailKeyByVideo = useMemo(
-    () => new Map((pairedVideos ?? []).flatMap(paired => (paired.thumbnail ? [[paired.video.key, paired.thumbnail.key] as const] : []))),
+    () => buildThumbnailKeyMap(pairedVideos),
     [pairedVideos],
   )
 
@@ -170,26 +174,37 @@ export function MediaLibrary() {
     if (isUploadsActive) refetchUploads()
   }, [isAvatarsActive, isVideosActive, isUploadsActive, refetchAvatars, refetchVideos, refetchUploads])
 
-  // Paging. Videos are read one page deep, as `usePairedVideoList` reads them.
-  const hasMore = (isAvatarsActive && avatars.hasMore) || (isUploadsActive && uploads.hasMore)
-  const loadingMore = (isAvatarsActive && avatars.loadingMore) || (isUploadsActive && uploads.loadingMore)
-  const moreError = (isAvatarsActive ? avatars.moreError : null) ?? (isUploadsActive ? uploads.moreError : null) ?? null
+  const hasMore
+    = (isAvatarsActive && avatars.hasMore)
+      || (isVideosActive && videosQuery.hasMore)
+      || (isUploadsActive && uploads.hasMore)
+  const loadingMore
+    = (isAvatarsActive && avatars.loadingMore)
+      || (isVideosActive && videosQuery.isLoadingMore)
+      || (isUploadsActive && uploads.loadingMore)
+  const moreError
+    = (isAvatarsActive ? avatars.moreError : null)
+      ?? (isVideosActive ? videosQuery.moreError : null)
+      ?? (isUploadsActive ? uploads.moreError : null)
+      ?? null
   const loadMoreAvatars = avatars.loadMore
+  const loadMoreVideos = videosQuery.loadMore
   const loadMoreUploads = uploads.loadMore
   const loadMore = useCallback(() => {
     if (isAvatarsActive) loadMoreAvatars()
+    if (isVideosActive) void loadMoreVideos()
     if (isUploadsActive) loadMoreUploads()
-  }, [isAvatarsActive, isUploadsActive, loadMoreAvatars, loadMoreUploads])
+  }, [isAvatarsActive, isVideosActive, isUploadsActive, loadMoreAvatars, loadMoreVideos, loadMoreUploads])
 
   const avatarPages = avatars.pages
   const uploadPages = uploads.pages
   const mediaItems = useMemo(
     () => mergeFolderPages([
       isAvatarsActive ? avatarPages : NO_PAGES,
-      isVideosActive && videoItems ? [videoItems] : NO_PAGES,
+      isVideosActive && videoPages ? videoPages : NO_PAGES,
       isUploadsActive ? uploadPages : NO_PAGES,
     ]),
-    [isAvatarsActive, isVideosActive, isUploadsActive, avatarPages, videoItems, uploadPages],
+    [isAvatarsActive, isVideosActive, isUploadsActive, avatarPages, videoPages, uploadPages],
   )
 
   const mediaDisabled = isMediaError(error) && error.problem.kind === 'disabled'
@@ -347,6 +362,29 @@ export function MediaLibrary() {
     if (start >= 0) setViewer({ items: viewerItems, start, open: true })
   }, [viewerItems])
   const handleCloseViewer = useCallback(() => setViewer(current => (current ? { ...current, open: false } : current)), [])
+
+  const viewerLabels = useMemo<MediaViewerLabels>(() => ({
+    viewer: t('web.media.viewer.title'),
+    close: t('web.media.viewer.close'),
+    previous: t('web.media.viewer.previous'),
+    next: t('web.media.viewer.next'),
+    counter: (n, total) => t('web.media.viewer.counter', { n, total }),
+    imageError: t('web.media.viewer.imageError'),
+    video: t('web.media.viewer.video'),
+    videoError: t('web.media.viewer.videoError'),
+    play: t('web.media.viewer.play'),
+    pause: t('web.media.viewer.pause'),
+    replay: t('web.media.viewer.replay'),
+    mute: t('web.media.viewer.mute'),
+    unmute: t('web.media.viewer.unmute'),
+    seek: t('web.media.viewer.seek'),
+    loading: t('web.media.viewer.loading'),
+    retry: t('web.media.viewer.retry'),
+    captionsOn: t('web.media.viewer.captionsOn'),
+    captionsOff: t('web.media.viewer.captionsOff'),
+    enterFullscreen: t('web.media.viewer.enterFullscreen'),
+    exitFullscreen: t('web.media.viewer.exitFullscreen'),
+  }), [t])
 
   // --- Tiles ---------------------------------------------------------------------
   const tileLabels = useMemo(() => ({
@@ -597,6 +635,7 @@ export function MediaLibrary() {
         visible={viewer?.open ?? false}
         initialIndex={viewer?.start ?? 0}
         onClose={handleCloseViewer}
+        labels={viewerLabels}
         autoPlay
       />
 

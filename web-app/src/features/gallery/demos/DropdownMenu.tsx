@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Button, Icon, notify } from '~/kit'
-import { AlertDialog } from '~/kit/Dialog'
+import { Button, Icon, notify } from '@mrmeg/web-ui'
+import { AlertDialog } from '@mrmeg/web-ui/kit/Dialog'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -17,7 +17,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '~/kit/DropdownMenu'
+} from '@mrmeg/web-ui/kit/DropdownMenu'
 
 import { Example } from '../Example'
 

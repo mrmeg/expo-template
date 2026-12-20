@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Button, Text } from '~/kit'
-import { InputOTP } from '~/kit/InputOTP'
+import { Button, Text } from '@mrmeg/web-ui'
+import { InputOTP } from '@mrmeg/web-ui/kit/InputOTP'
 
 import { Example } from '../Example'
 

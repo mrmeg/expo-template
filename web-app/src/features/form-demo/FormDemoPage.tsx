@@ -5,14 +5,21 @@
  * toast on submit, and validation features list.
  */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useCallback, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
-import { Button, Checkbox, cx, notify, Text, TextInput } from '~/kit'
+import {
+  createFormDemoSchema,
+  passwordStrength,
+  type FormDemoMessages,
+  type FormDemoValues,
+  type PasswordRule,
+  type PasswordStrength,
+} from '@/client/logic/forms/formDemo'
+import { Button, Checkbox, cx, notify, Text, TextInput } from '@mrmeg/web-ui'
 
 import styles from './FormDemoPage.module.css'
-import { createFormDemoSchema, passwordStrength, type FormDemoValues, type PasswordStrength } from './schema'
 
 /** The fields in the page's order: a submit with errors focuses the first that has one. */
 const FIELDS = ['name', 'email', 'password', 'confirmPassword', 'agreeToTerms'] as const
@@ -47,16 +54,29 @@ export function FormDemoPage() {
   )
 }
 
-/** `t`, narrowed to what the schema takes. */
-function useTranslate() {
+/** Builds localized form demo validation messages from `t`. */
+function useFormDemoMessages(): FormDemoMessages {
   const { t } = useTranslation()
-  return useCallback((key: string, options?: Record<string, unknown>) => String(options === undefined ? t(key) : t(key, options)), [t])
+  return useMemo(() => ({
+    nameRequired: t('errors.nameRequired'),
+    nameTooShort: t('errors.nameTooShort'),
+    emailRequired: t('errors.emailRequired'),
+    invalidEmail: t('errors.invalidEmail'),
+    passwordRequired: t('errors.passwordRequired'),
+    passwordNeeds: (rules: readonly PasswordRule[]) =>
+      t('web.form-demo.passwordNeeds', {
+        needs: rules.map(rule => t(`web.form-demo.rules.${rule}`)).join(', '),
+      }),
+    confirmPasswordRequired: t('errors.confirmPasswordRequired'),
+    passwordMismatch: t('errors.passwordMismatch'),
+    termsRequired: t('web.form-demo.termsRequired'),
+  }), [t])
 }
 
 function DemoForm() {
   const { t } = useTranslation()
-  const translate = useTranslate()
-  const schema = useMemo(() => createFormDemoSchema(translate), [translate])
+  const messages = useFormDemoMessages()
+  const schema = useMemo(() => createFormDemoSchema(messages), [messages])
   const baseId = useId()
   const idOf = (field: Field) => `${baseId}-${field}`
   const focusField = (field: Field) => document.getElementById(idOf(field))?.focus()

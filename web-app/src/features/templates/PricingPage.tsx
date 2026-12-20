@@ -10,7 +10,7 @@ import { derivePricingPlan, type PlanDisplay } from '@/client/features/billing/l
 import type { BillingProblem } from '@/client/features/billing/lib/problem'
 import { FREE_PLAN_ID, type BillingInterval, type BillingSummary, type PlanDefinition } from '@/client/features/billing/types'
 
-import { Badge, Button, Icon, notify, SectionHeader, Separator, Text, ToggleGroup, ToggleGroupItem } from '~/kit'
+import { Badge, Button, Icon, notify, SectionHeader, Separator, Text, ToggleGroup, ToggleGroupItem } from '@mrmeg/web-ui'
 
 import styles from './PricingPage.module.css'
 

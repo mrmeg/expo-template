@@ -4,15 +4,13 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { COMPONENTS } from '@/client/showcase/registry'
-
 import {
   ALL_CATEGORIES,
-  blocksUsingComponent,
   COMPONENT_CATEGORIES,
+  EXPLORE_RAIL_IDS,
+  blocksUsingComponent,
   componentsInGalleryOrder,
   countByCategory,
-  EXPLORE_RAIL_IDS,
   filterComponents,
   groupComponentsByCategory,
   neighbours,
@@ -21,11 +19,14 @@ import {
   pickSpotlightBlock,
   searchRegistries,
   toWebRoute,
-} from '../src/features/explore/filters'
-import { DEMO_LOOKS, lookStrip } from '../src/features/explore/looksData'
+} from '@/client/logic/showcase/filters'
+import { choice, initialValues, jsx, number, raw, text, toggle } from '@/client/logic/showcase/playground'
+import { lookStrip } from '@/client/showcase/lookReference'
+import { DEMO_LOOKS } from '@/client/showcase/looks'
+import { COMPONENTS } from '@/client/showcase/registry'
+
 import { matchComponents, parseCategoryParam, validateComponentsSearch } from '../src/features/gallery/ComponentsPage'
 import { groupVariants, importSnippet } from '../src/features/gallery/details'
-import { choice, initialValues, jsx, number, raw, text, toggle } from '../src/features/gallery/playgroundEngine'
 
 describe('Explore search and registries', () => {
   test('blank query returns no hits', () => {
@@ -34,20 +35,21 @@ describe('Explore search and registries', () => {
   })
 
   test('searches across components, blocks, templates, looks, and tools in order', () => {
-    const heroHits = searchRegistries('hero')
+    const search = (q: string) => searchRegistries(q, { looks: DEMO_LOOKS, normalizeRoute: toWebRoute })
+    const heroHits = search('hero')
     expect(heroHits.some(h => h.kind === 'block' && h.id === 'hero')).toBe(true)
     expect(heroHits.some(h => h.kind === 'template' && h.id === 'hero')).toBe(true)
 
-    const buttonHits = searchRegistries('button')
+    const buttonHits = search('button')
     expect(buttonHits[0]).toMatchObject({ kind: 'component', id: 'Button', route: '/components/Button' })
     expect(buttonHits.some(h => h.kind === 'block' && h.id === 'hero')).toBe(true)
 
-    const meridianHits = searchRegistries('meridian')
+    const meridianHits = search('meridian')
     expect(meridianHits).toEqual([
       expect.objectContaining({ kind: 'look', id: 'meridian', route: '/looks/meridian' }),
     ])
 
-    const surfaceHits = searchRegistries('surface lab')
+    const surfaceHits = search('surface lab')
     expect(surfaceHits).toEqual([
       expect.objectContaining({ kind: 'tool', id: 'surface-lab', route: '/looks/surface-lab' }),
     ])
@@ -66,9 +68,9 @@ describe('Explore search and registries', () => {
 
   test('DEMO_LOOKS resolves 5 light and dark swatch strips', () => {
     expect(DEMO_LOOKS).toHaveLength(5)
-    for (const look of DEMO_LOOKS) {
-      expect(lookStrip(look, 'light')).toHaveLength(5)
-      expect(lookStrip(look, 'dark')).toHaveLength(5)
+    for (const demo of DEMO_LOOKS) {
+      expect(lookStrip(demo.look, 'light')).toHaveLength(5)
+      expect(lookStrip(demo.look, 'dark')).toHaveLength(5)
     }
   })
 })

@@ -12,9 +12,9 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { IconButton, SegmentedControl, Text } from '~/kit'
+import { MEDIA_FILTERS, type MediaFilter } from '@/client/logic/media/library'
+import { IconButton, SegmentedControl, Text } from '@mrmeg/web-ui'
 
-import { MEDIA_FILTERS, type MediaFilter } from './library'
 import type { MediaStorageStatus } from './loader'
 import { MediaLibrary } from './MediaLibrary'
 import styles from './MediaPage.module.css'

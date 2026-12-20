@@ -10,12 +10,12 @@ import { useTranslation } from 'react-i18next'
 import { getSocialLabel, validateEmail, validatePassword } from '@/client/features/auth/components/validators'
 import type { SocialAuthProviderName } from '@/client/features/auth/provider'
 
-import { Button, TextInput } from '~/kit'
+import { Button, TextInput } from '@mrmeg/web-ui'
 
 import { AuthDivider, AuthForm, AuthPrompt } from './AuthForm'
 import styles from './AuthForm.module.css'
 import { EMAIL_INPUT, nextOnEnter, rule, useTranslate } from './fields'
-import { SIGN_IN_PASSWORD_MIN } from './useAuthFlow'
+import { SIGN_IN_PASSWORD_MIN } from '@/client/logic/auth/authFlow'
 
 export interface SignInFormProps {
   onSignIn: (data: { email: string; password: string }) => Promise<void>

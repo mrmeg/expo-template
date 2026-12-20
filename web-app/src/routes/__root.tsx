@@ -10,21 +10,25 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useLocation }
 import { useEffect, type ReactNode } from 'react'
 import { I18nextProvider } from 'react-i18next'
 
+import { appIcons } from '@/client/icons.generated'
 import { getAppName } from '@/client/lib/identity'
+import { registerIcons } from '@mrmeg/web-ui'
+import { HintsContext, THEME_BOOT_SCRIPT } from '@mrmeg/web-ui/ssr'
+import globalCss from '@mrmeg/web-ui/styles/global.css?url'
+import { SANS_LATIN_FONT } from '@mrmeg/web-ui/tokens'
 
 import { startAuth } from '~/app/auth'
 import { ErrorPage, NotFoundPage } from '~/app/Fallbacks'
-import { HintsContext } from '~/app/hintsContext'
 import { Shell } from '~/app/Shell'
-import { THEME_BOOT_SCRIPT } from '~/app/theme'
+import { APP_HEAD_CSS } from '~/app/tokens'
 import { OnboardingGate, useOnboardingGateSeen } from '~/features/onboarding/OnboardingGate'
-import { getFontFaceCss, getTokenCss, SANS_LATIN_FONT } from '~/kit/tokens'
 import type { RouterContext } from '~/router'
-import globalCss from '~/styles/global.css?url'
 import favicon from '@/assets/brand/favicon.svg?url'
 
+registerIcons(appIcons)
+
 /** Pure strings: the same for every request, so built once. */
-const TOKEN_CSS = `${getFontFaceCss()}\n${getTokenCss()}`
+const TOKEN_CSS = APP_HEAD_CSS
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({

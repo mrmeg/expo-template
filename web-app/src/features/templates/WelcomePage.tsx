@@ -1,4 +1,4 @@
-import { Button, SectionHeader, Separator, Text } from '~/kit'
+import { Button, SectionHeader, Separator, Text } from '@mrmeg/web-ui'
 
 import styles from './WelcomePage.module.css'
 

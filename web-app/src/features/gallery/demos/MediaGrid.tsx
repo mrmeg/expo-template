@@ -5,8 +5,8 @@ import { useKeySelection } from '@mrmeg/expo-ui/hooks/useKeySelection'
 import landscape from '@/assets/media/landscape.jpg?url'
 import portrait from '@/assets/media/portrait.jpg?url'
 import square from '@/assets/media/square.jpg?url'
-import { MediaGrid } from '~/kit/MediaGrid'
-import { MediaTile } from '~/kit/MediaTile'
+import { MediaGrid } from '@mrmeg/web-ui/kit/MediaGrid'
+import { MediaTile } from '@mrmeg/web-ui/kit/MediaTile'
 
 import { Stage } from '../Stage'
 

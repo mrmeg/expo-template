@@ -29,8 +29,8 @@ import {
   ItemTitle,
   StackHeader,
   Text,
-} from '~/kit'
-import type { IconName } from '~/kit'
+} from '@mrmeg/web-ui'
+import type { IconName } from '@mrmeg/web-ui'
 
 import styles from './LooksPage.module.css'
 import { LookSwatchStrip } from './LookSwatches'

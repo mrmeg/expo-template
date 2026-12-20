@@ -17,7 +17,7 @@ import squarePhoto from '@/assets/media/square.jpg?url'
 import { SKIES, SKY_INK_ON_FILL, type Sky } from '@/client/showcase/materialLabSkies'
 import type { GlassMaterial } from '@mrmeg/expo-ui/constants'
 
-import { setThemePreference, useThemePreference, type ThemePreference } from '~/app/theme'
+import { setThemePreference, useThemePreference, type ThemePreference } from '@mrmeg/web-ui/ssr'
 import {
   AmbientGlow,
   cx,
@@ -34,7 +34,7 @@ import {
   Switch,
   Text,
   type IconName,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './MaterialLabPage.module.css'
 

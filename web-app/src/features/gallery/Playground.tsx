@@ -1,17 +1,19 @@
 /**
  * Interactive component playground (`client/showcase/playground.tsx`).
  */
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useViewport } from '~/app/viewport'
-import { cx, Slider, Switch, TextInput } from '~/kit'
+import { initialValues, type AnyPlayground as GenericAnyPlayground, type Control } from '@/client/logic/showcase/playground'
+import { cx, Slider, Switch, TextInput } from '@mrmeg/web-ui'
+import { useViewport } from '@mrmeg/web-ui/ssr'
 
 import { CodeSnippet } from './CodeSnippet'
 import { GalleryChips } from './GalleryChips'
 import styles from './Playground.module.css'
-import { initialValues, type AnyPlayground, type Control } from './playgroundEngine'
 import { Stage } from './Stage'
+
+type AnyPlayground = GenericAnyPlayground<ReactElement>
 
 const SIDE_BY_SIDE_MIN_WIDTH = 1100
 

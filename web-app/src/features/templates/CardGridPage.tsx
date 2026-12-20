@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 
-import { Card, EmptyState, Icon, Text, ToggleGroup, ToggleGroupItem } from '~/kit'
+import { Card, EmptyState, Icon, Text, ToggleGroup, ToggleGroupItem } from '@mrmeg/web-ui'
 
 import styles from './CardGridPage.module.css'
 

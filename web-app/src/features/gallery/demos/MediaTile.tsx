@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react'
 
 import landscape from '@/assets/media/landscape.jpg?url'
 import portrait from '@/assets/media/portrait.jpg?url'
-import { Button } from '~/kit'
-import { MediaTile } from '~/kit/MediaTile'
+import { Button } from '@mrmeg/web-ui'
+import { MediaTile } from '@mrmeg/web-ui/kit/MediaTile'
 
 import { Stage } from '../Stage'
 

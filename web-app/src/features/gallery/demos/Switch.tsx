@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '~/kit'
-import { Switch, type SwitchProps } from '~/kit/Switch'
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@mrmeg/web-ui'
+import { Switch, type SwitchProps } from '@mrmeg/web-ui/kit/Switch'
 
 import { Example } from '../Example'
 

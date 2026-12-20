@@ -1,6 +1,6 @@
 import splashIcon from '@/assets/images/splash-icon.png?url'
 
-import { Button, SectionHeader, Text } from '~/kit'
+import { Button, SectionHeader, Text } from '@mrmeg/web-ui'
 
 import styles from './HeroPage.module.css'
 

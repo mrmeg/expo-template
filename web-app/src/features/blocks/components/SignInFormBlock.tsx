@@ -1,6 +1,6 @@
 import { useId, useState, type CSSProperties, type FormEvent } from 'react'
 
-import { Button, cx, Separator, Text, TextInput } from '~/kit'
+import { Button, cx, Separator, Text, TextInput } from '@mrmeg/web-ui'
 
 import styles from './SignInFormBlock.module.css'
 

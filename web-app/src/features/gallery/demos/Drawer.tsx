@@ -13,8 +13,8 @@ import {
   notify,
   Text,
   type IconName,
-} from '~/kit'
-import { Drawer, useDrawerExpanded } from '~/kit/Drawer'
+} from '@mrmeg/web-ui'
+import { Drawer, useDrawerExpanded } from '@mrmeg/web-ui/kit/Drawer'
 
 import { Example } from '../Example'
 

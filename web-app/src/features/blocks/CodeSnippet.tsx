@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { cx, Icon, Text } from '~/kit'
+import { cx, Icon, Text } from '@mrmeg/web-ui'
 
 import styles from './CodeSnippet.module.css'
 

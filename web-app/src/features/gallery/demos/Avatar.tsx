@@ -1,6 +1,6 @@
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '~/kit'
-import { Avatar, AvatarGroup } from '~/kit/Avatar'
-import { Badge } from '~/kit/Badge'
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@mrmeg/web-ui'
+import { Avatar, AvatarGroup } from '@mrmeg/web-ui/kit/Avatar'
+import { Badge } from '@mrmeg/web-ui/kit/Badge'
 
 import { Example } from '../Example'
 

@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { Badge, Card, CardDescription, CardHeader, CardTitle, IconButton, Text } from '~/kit'
-import { Image } from '~/kit/Image'
-import { Video } from '~/kit/Video'
+import { Badge, Card, CardDescription, CardHeader, CardTitle, IconButton, Text } from '@mrmeg/web-ui'
+import { Image } from '@mrmeg/web-ui/kit/Image'
+import { Video } from '@mrmeg/web-ui/kit/Video'
 
 import { CORE_ASSETS, type MediaFixture } from './mediaFixtures'
 import styles from './MediaLabVideo.module.css'

@@ -12,7 +12,7 @@ import {
   RadioGroupItem,
   Switch,
   ThemeSelector,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './SettingsPage.module.css'
 

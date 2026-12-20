@@ -1,4 +1,4 @@
-import { Avatar, Card, Carousel, SectionHeader, Text } from '~/kit'
+import { Avatar, Card, Carousel, SectionHeader, Text } from '@mrmeg/web-ui'
 
 import styles from './TestimonialsPage.module.css'
 

@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
-import { Checkbox, Label } from '~/kit'
-import { Select, SelectItem } from '~/kit/Select'
+import { Checkbox, Label } from '@mrmeg/web-ui'
+import { Select, SelectItem } from '@mrmeg/web-ui/kit/Select'
 
 import { Example } from '../Example'
 

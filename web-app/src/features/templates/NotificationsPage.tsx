@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 import { useHydrated } from '@mrmeg/expo-ui/hooks'
 
-import { Button, EmptyState, Icon, IconButton, notify, Skeleton, Text, type IconName } from '~/kit'
+import { Button, EmptyState, Icon, IconButton, notify, Skeleton, Text, type IconName } from '@mrmeg/web-ui'
 
 import styles from './NotificationsPage.module.css'
 

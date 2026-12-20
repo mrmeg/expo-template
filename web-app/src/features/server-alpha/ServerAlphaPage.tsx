@@ -19,7 +19,7 @@ import {
   ItemTitle,
   Skeleton,
   Text,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import {
   CATALOG_ENDPOINT,

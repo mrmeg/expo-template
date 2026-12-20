@@ -210,4 +210,94 @@ describe("usePairedVideoList", () => {
     expect(result.current.data).toBeUndefined();
     expect(fake.list).not.toHaveBeenCalled();
   });
+
+  it("loads additional pages with loadMore and pairs thumbnails across pages", async () => {
+    const pagedList = jest.fn(async (options: MediaListOptions = {}) => {
+      if (options.mediaType === "videos") {
+        if (!options.cursor) {
+          return { items: [item("videos/A.mov")], totalCount: 1, nextCursor: "v-page-2" };
+        }
+        return { items: [item("videos/B.mov")], totalCount: 1 };
+      }
+      if (!options.cursor) {
+        return { items: [item("thumbnails/A.jpg")], totalCount: 1, nextCursor: "t-page-2" };
+      }
+      return { items: [item("thumbnails/B.jpg")], totalCount: 1 };
+    });
+    const client = {
+      list: pagedList,
+      getSignedUrls: jest.fn(),
+      getUploadUrl: jest.fn(),
+      upload: jest.fn(),
+      deleteOne: jest.fn(),
+      deleteMany: jest.fn(),
+    } as unknown as MediaClient;
+
+    const hooks = createMediaQueryHooks({ client });
+    const { result } = await renderPaired(hooks);
+    await waitFor(() => expect(result.current.data).toBeDefined());
+
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.data!.nextCursor).toBe("v-page-2");
+    expect(result.current.data!.videos.map((v) => v.video.key)).toEqual(["videos/A.mov"]);
+    expect(result.current.data!.pages).toHaveLength(1);
+
+    await act(async () => {
+      await result.current.loadMore();
+    });
+
+    await waitFor(() => expect(result.current.data!.videos).toHaveLength(2));
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.data!.pages).toHaveLength(2);
+    expect(result.current.data!.videos).toEqual([
+      { video: item("videos/A.mov"), thumbnailKey: "thumbnails/A.jpg", thumbnail: item("thumbnails/A.jpg") },
+      { video: item("videos/B.mov"), thumbnailKey: "thumbnails/B.jpg", thumbnail: item("thumbnails/B.jpg") },
+    ]);
+  });
+
+  it("keeps loaded pages when a subsequent page fails and lets loadMore retry", async () => {
+    let failSecondPage = true;
+    const pagedList = jest.fn(async (options: MediaListOptions = {}) => {
+      if (options.mediaType === "videos") {
+        if (!options.cursor) {
+          return { items: [item("videos/A.mov")], totalCount: 1, nextCursor: "v-page-2" };
+        }
+        if (failSecondPage) {
+          throw new MediaError({ kind: "forbidden", message: "page 2 failed" });
+        }
+        return { items: [item("videos/B.mov")], totalCount: 1 };
+      }
+      return { items: [item("thumbnails/A.jpg"), item("thumbnails/B.jpg")], totalCount: 2 };
+    });
+    const client = {
+      list: pagedList,
+      getSignedUrls: jest.fn(),
+      getUploadUrl: jest.fn(),
+      upload: jest.fn(),
+      deleteOne: jest.fn(),
+      deleteMany: jest.fn(),
+    } as unknown as MediaClient;
+
+    const hooks = createMediaQueryHooks({ client });
+    const { result } = await renderPaired(hooks);
+    await waitFor(() => expect(result.current.data).toBeDefined());
+
+    await act(async () => {
+      await result.current.loadMore();
+    });
+
+    await waitFor(() => expect(result.current.moreError).toBeInstanceOf(MediaError));
+    expect(result.current.error).toBeNull();
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.data!.videos.map((v) => v.video.key)).toEqual(["videos/A.mov"]);
+
+    failSecondPage = false;
+    await act(async () => {
+      await result.current.loadMore();
+    });
+
+    await waitFor(() => expect(result.current.data!.videos).toHaveLength(2));
+    expect(result.current.moreError).toBeNull();
+    expect(result.current.hasMore).toBe(false);
+  });
 });

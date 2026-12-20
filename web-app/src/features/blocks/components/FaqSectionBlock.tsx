@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, cx, SectionHeader, Text } from '~/kit'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, cx, SectionHeader, Text } from '@mrmeg/web-ui'
 
 import styles from './FaqSectionBlock.module.css'
 

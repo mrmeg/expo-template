@@ -6,24 +6,23 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { COMPONENT_PURPOSE } from '@/client/showcase/docs.generated'
-import { COMPONENTS, type ComponentCategory, type ComponentEntry } from '@/client/showcase/registry'
-
-import { useViewport } from '~/app/viewport'
 import {
   ALL_CATEGORIES,
   COMPONENT_CATEGORIES,
   COMPONENT_CATEGORY_DESCRIPTIONS,
   COMPONENT_CATEGORY_LABELS,
-  componentDetailRoute,
   countByCategory,
   filterComponents,
   groupComponentsByCategory,
   packGalleryRows,
+  webComponentDetailRoute as componentDetailRoute,
   type CategoryFilter,
   type GalleryRow,
-} from '~/features/explore/filters'
-import { cx, EmptyState, Icon, IconButton, TextInput } from '~/kit'
+} from '@/client/logic/showcase/filters'
+import { COMPONENT_PURPOSE } from '@/client/showcase/docs.generated'
+import { COMPONENTS, type ComponentCategory, type ComponentEntry } from '@/client/showcase/registry'
+import { cx, EmptyState, Icon, IconButton, TextInput } from '@mrmeg/web-ui'
+import { useViewport } from '@mrmeg/web-ui/ssr'
 
 import styles from './ComponentsPage.module.css'
 import { buildCategoryChips, GalleryChips } from './GalleryChips'

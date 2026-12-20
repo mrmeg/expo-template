@@ -15,7 +15,7 @@ import { useAuth } from '@/client/features/auth/hooks/useAuth'
 import { useAuthStore, type AuthState } from '@/client/features/auth/stores/authStore'
 import { useHydrated } from '@mrmeg/expo-ui/hooks'
 
-import { Page, Spinner } from '~/kit'
+import { Page, Spinner } from '@mrmeg/web-ui'
 
 import { AuthFlow } from './AuthFlow'
 import styles from './AuthWrapper.module.css'

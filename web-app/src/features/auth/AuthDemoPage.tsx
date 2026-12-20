@@ -26,7 +26,7 @@ import {
   Page,
   Text,
   type IconName,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './AuthDemoPage.module.css'
 import { AuthFlow } from './AuthFlow'

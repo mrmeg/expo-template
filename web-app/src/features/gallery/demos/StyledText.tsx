@@ -1,4 +1,4 @@
-import { Text, type TextFamily, type TextSemantic, type TextSize, type TextTone, type TextWeight } from '~/kit'
+import { Text, type TextFamily, type TextSemantic, type TextSize, type TextTone, type TextWeight } from '@mrmeg/web-ui'
 
 import { Example } from '../Example'
 

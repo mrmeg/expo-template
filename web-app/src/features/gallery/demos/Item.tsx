@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { Checkbox, Icon, Item, ItemActions, ItemChevron, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '~/kit'
-import { Badge } from '~/kit/Badge'
+import { Checkbox, Icon, Item, ItemActions, ItemChevron, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@mrmeg/web-ui'
+import { Badge } from '@mrmeg/web-ui/kit/Badge'
 
 import { Example } from '../Example'
 

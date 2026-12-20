@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Button, Icon, Text, TextInput } from '~/kit'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/kit/Collapsible'
+import { Button, Icon, Text, TextInput } from '@mrmeg/web-ui'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@mrmeg/web-ui/kit/Collapsible'
 
 import { Example } from '../Example'
 

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import { Button, Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '~/kit'
-import { MediaViewer, type MediaViewerItem } from '~/kit/MediaViewer'
+import { Button, Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '@mrmeg/web-ui'
+import { MediaViewer, type MediaViewerItem } from '@mrmeg/web-ui/kit/MediaViewer'
 
 import { CORE_ASSETS } from './mediaFixtures'
 import styles from './MediaLabViewer.module.css'

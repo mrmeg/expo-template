@@ -39,7 +39,7 @@ import {
   notify,
   Skeleton,
   TextInput,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import type { TasksLoaderData } from './loader'
 import styles from './TasksPage.module.css'

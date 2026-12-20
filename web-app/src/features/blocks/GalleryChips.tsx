@@ -1,6 +1,6 @@
-import { cx } from '~/kit'
+import { ALL_CATEGORIES, type CategoryFilter } from '@/client/logic/showcase/filters'
+import { cx } from '@mrmeg/web-ui'
 
-import { ALL_CATEGORIES, type CategoryFilter } from './filters'
 import styles from './GalleryChips.module.css'
 
 export interface GalleryChip<C extends string> {

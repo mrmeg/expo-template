@@ -3,8 +3,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import landscape from '@/assets/media/landscape.jpg?url'
 import portrait from '@/assets/media/portrait.jpg?url'
 import square from '@/assets/media/square.jpg?url'
-import { Text } from '~/kit'
-import { Image, type ImageFit } from '~/kit/Image'
+import { Text } from '@mrmeg/web-ui'
+import { Image, type ImageFit } from '@mrmeg/web-ui/kit/Image'
 
 import { Stage } from '../Stage'
 
@@ -12,6 +12,8 @@ import { Stage } from '../Stage'
 const BROKEN = 'data:image/jpeg;base64,bm90IGFuIGltYWdl'
 /** The sample hash from the blurhash project, which has a bright top and a dark bottom. */
 const BLURHASH = 'L6PZfSi_.AyE_3t7t7R**0o#DgR4'
+/** Sample landscape ThumbHash from Evan Wallace's reference corpus. */
+const THUMBHASH = 'thumbhash:/3OcRJYB4d3h/iIeHeEh3eIhw+j2w'
 const IMAGE_FITS: ImageFit[] = ['cover', 'contain', 'fill', 'none', 'scale-down']
 
 function Captioned({ caption, style, children }: { caption: string; style?: CSSProperties; children: ReactNode }) {
@@ -67,6 +69,9 @@ export default function ImageDemo() {
           </Captioned>
           <Captioned caption="blurhash placeholder">
             <Image source={square} alt="" placeholder={BLURHASH} transition={800} radius="sm" style={{ width: 72, height: 72 }} />
+          </Captioned>
+          <Captioned caption="thumbhash placeholder">
+            <Image source={landscape} alt="" placeholder={THUMBHASH} transition={800} radius="sm" style={{ width: 72, height: 72 }} />
           </Captioned>
           <Captioned caption="error state">
             <Image source={BROKEN} alt="" radius="sm" style={{ width: 72, height: 72 }} />

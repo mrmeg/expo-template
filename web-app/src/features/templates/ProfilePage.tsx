@@ -10,7 +10,7 @@ import {
   ItemGroup,
   ItemTitle,
   SectionHeader,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './ProfilePage.module.css'
 

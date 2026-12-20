@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import { cx, Icon, SectionHeader, Text, type StatCardChange } from '~/kit'
+import { cx, Icon, SectionHeader, Text, type StatCardChange } from '@mrmeg/web-ui'
 
 import styles from './StatRowBlock.module.css'
 

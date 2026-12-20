@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 import Config from '@/client/config'
 import { APP_STYLES } from '@/client/features/app/appStyleStore'
 
-import { LANGUAGES, type Language } from '~/app/hints'
+import { LANGUAGES, type Language } from '@mrmeg/web-ui/ssr'
 import { setLanguage } from '~/app/i18n'
 import {
   getSystemContrast,
@@ -23,7 +23,7 @@ import {
   useResolvedContrast,
   useResolvedScheme,
   useThemePreference,
-} from '~/app/theme'
+} from '@mrmeg/web-ui/ssr'
 import {
   Item,
   ItemActions,
@@ -37,7 +37,7 @@ import {
   Switch,
   Text,
   ThemeSelector,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './SettingsPage.module.css'
 

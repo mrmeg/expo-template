@@ -1,5 +1,5 @@
-import { Text } from '~/kit'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '~/kit/Accordion'
+import { Text } from '@mrmeg/web-ui'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@mrmeg/web-ui/kit/Accordion'
 
 import { Example } from '../Example'
 

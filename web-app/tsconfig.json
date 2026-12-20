@@ -16,11 +16,11 @@
     "paths": {
       "~/*": ["./src/*"],
       "@/*": ["../*"],
-      "react-native": ["./src/platform/react-native.ts"],
-      "expo-constants": ["./src/platform/expo-constants.ts"],
-      "@react-native-async-storage/async-storage": ["./src/platform/async-storage.ts"],
-      "expo-server": ["./src/platform/expo-server.ts"],
-      "@mrmeg/expo-ui/hooks": ["./src/platform/expo-ui-hooks.ts"],
+      "react-native": ["./packages/web-ui/src/platform/react-native.ts"],
+      "expo-constants": ["./packages/web-ui/src/platform/expo-constants.ts"],
+      "@react-native-async-storage/async-storage": ["./packages/web-ui/src/platform/async-storage.ts"],
+      "expo-server": ["./packages/web-ui/src/platform/expo-server.ts"],
+      "@mrmeg/expo-ui/hooks": ["./packages/web-ui/src/platform/expo-ui-hooks.ts"],
       "@mrmeg/expo-ui/*": ["../packages/ui/src/*"],
       "@mrmeg/ops": ["../packages/ops/src/index.ts"],
       "@mrmeg/ops/*": ["../packages/ops/src/*"],
@@ -34,5 +34,5 @@
       "*": ["./node_modules/@types/*", "./node_modules/*"]
     }
   },
-  "include": ["src", "vite", "tests", "scripts", "*.ts"]
+  "include": ["src", "packages/web-ui/src", "tests", "scripts", "*.ts"]
 }

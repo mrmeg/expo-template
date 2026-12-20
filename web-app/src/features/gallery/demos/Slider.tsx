@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 
-import { Icon, Label, Text } from '~/kit'
-import { Slider } from '~/kit/Slider'
+import { Icon, Label, Text } from '@mrmeg/web-ui'
+import { Slider } from '@mrmeg/web-ui/kit/Slider'
 
 import { Example } from '../Example'
 

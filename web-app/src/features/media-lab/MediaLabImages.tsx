@@ -1,7 +1,7 @@
 import { memo, useMemo, type ReactNode } from 'react'
 
-import { Card, CardDescription, CardHeader, CardTitle, Text } from '~/kit'
-import { Image, type ImageFit, type ImageRadius } from '~/kit/Image'
+import { Card, CardDescription, CardHeader, CardTitle, Text } from '@mrmeg/web-ui'
+import { Image, type ImageFit, type ImageRadius } from '@mrmeg/web-ui/kit/Image'
 
 import type { MediaFixture } from './mediaFixtures'
 import styles from './MediaLabImages.module.css'

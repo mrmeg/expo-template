@@ -4,9 +4,9 @@ import landscape from '@/assets/media/landscape.jpg?url'
 import landscapeClip from '@/assets/media/landscape.mp4?url'
 import portrait from '@/assets/media/portrait.jpg?url'
 import portraitClip from '@/assets/media/portrait.mp4?url'
-import { Icon, Text } from '~/kit'
-import { Image } from '~/kit/Image'
-import { MediaViewer, type MediaViewerItem } from '~/kit/MediaViewer'
+import { Icon, Text } from '@mrmeg/web-ui'
+import { Image } from '@mrmeg/web-ui/kit/Image'
+import { MediaViewer, type MediaViewerItem } from '@mrmeg/web-ui/kit/MediaViewer'
 
 import { Stage } from '../Stage'
 

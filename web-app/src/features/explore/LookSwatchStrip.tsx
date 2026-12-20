@@ -1,9 +1,10 @@
 /**
  * A look's light or dark palette strip (`client/showcase/LookSwatches.tsx`).
  */
-import { cx } from '~/kit'
+import { lookStrip } from '@/client/showcase/lookReference'
+import type { DemoLook, Scheme } from '@/client/showcase/looks'
+import { cx } from '@mrmeg/web-ui'
 
-import { lookStrip, type LookScheme, type LookSummary } from './looksData'
 import styles from './LookSwatchStrip.module.css'
 
 export function LookSwatchStrip({
@@ -11,8 +12,8 @@ export function LookSwatchStrip({
   scheme,
   height = 22,
 }: {
-  look: LookSummary
-  scheme: LookScheme
+  look: DemoLook['look']
+  scheme: Scheme
   height?: number
 }) {
   const colors = lookStrip(look, scheme)

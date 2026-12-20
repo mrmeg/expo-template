@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { getAppName } from '@/client/lib/identity'
 import mark from '@/assets/brand/mark.svg?url'
 
-import { Text } from '~/kit'
+import { Text } from '@mrmeg/web-ui'
 
 import styles from './AuthFlow.module.css'
 import { flowMessage, useTranslate } from './fields'
@@ -17,7 +17,7 @@ import { ForgotPasswordForm } from './ForgotPasswordForm'
 import { ResetPasswordForm } from './ResetPasswordForm'
 import { SignInForm } from './SignInForm'
 import { SignUpForm } from './SignUpForm'
-import { EMAIL_OTP_CODE_LENGTH, useAuthFlow, type AuthView, type UseAuthFlowOptions } from './useAuthFlow'
+import { EMAIL_OTP_CODE_LENGTH, useAuthFlow, type AuthView, type UseAuthFlowOptions } from '@/client/features/auth/hooks/useAuthFlow'
 import { VerifyCodeForm } from './VerifyCodeForm'
 
 export function AuthFlow(options: UseAuthFlowOptions) {

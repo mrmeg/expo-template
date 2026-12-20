@@ -16,17 +16,16 @@ import { Link } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { COMPONENT_PURPOSE } from '@/client/showcase/docs.generated'
-import { COMPONENTS } from '@/client/showcase/registry'
-
 import {
-  blockDetailRoute,
+  WEB_SHOWCASE_ROUTES as SHOWCASE_ROUTES,
   blocksUsingComponent,
-  componentDetailRoute,
   componentsInGalleryOrder,
   neighbours,
-  SHOWCASE_ROUTES,
-} from '~/features/explore/filters'
+  webBlockDetailRoute as blockDetailRoute,
+  webComponentDetailRoute as componentDetailRoute,
+} from '@/client/logic/showcase/filters'
+import { COMPONENT_PURPOSE } from '@/client/showcase/docs.generated'
+import { COMPONENTS } from '@/client/showcase/registry'
 import {
   EmptyState,
   Item,
@@ -35,7 +34,7 @@ import {
   ItemGroup,
   ItemTitle,
   Skeleton,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import { CodeSnippet } from './CodeSnippet'
 import styles from './ComponentPage.module.css'

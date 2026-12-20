@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 
 import { getAppName } from '@/client/lib/identity'
 
-import { Button, EmptyState, ItemGroup, Text } from '~/kit'
+import { Button, EmptyState, ItemGroup, Text } from '@mrmeg/web-ui'
 
 import { CATALOG_ENDPOINT } from './api'
 import { InfoRow } from './InfoRow'

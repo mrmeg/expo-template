@@ -1,4 +1,4 @@
-import { Button, EmptyState } from '~/kit'
+import { Button, EmptyState } from '@mrmeg/web-ui'
 
 import { Example } from '../Example'
 

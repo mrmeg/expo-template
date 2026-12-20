@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import { Button, cx, SectionHeader } from '~/kit'
+import { Button, cx, SectionHeader } from '@mrmeg/web-ui'
 
 import styles from './HeroBlock.module.css'
 

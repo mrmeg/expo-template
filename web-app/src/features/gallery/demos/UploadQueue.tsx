@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 
-import { Button } from '~/kit'
-import { UploadQueue, type UploadQueueEntry } from '~/kit/UploadQueue'
+import { Button } from '@mrmeg/web-ui'
+import { UploadQueue, type UploadQueueEntry } from '@mrmeg/web-ui/kit/UploadQueue'
 
 import { Stage } from '../Stage'
 

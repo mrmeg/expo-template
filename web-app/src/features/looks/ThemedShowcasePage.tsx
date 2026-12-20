@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, type ReactNode } from '
 import { spacing, type ThemeColors } from '@mrmeg/expo-ui/constants'
 import type { ShapeOverrides } from '@mrmeg/expo-ui/state'
 
-import { useResolvedScheme } from '~/app/theme'
+import { useResolvedScheme } from '@mrmeg/web-ui/ssr'
 import {
   Badge,
   Button,
@@ -33,7 +33,7 @@ import {
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import { LabThemeToggle } from './LabThemeToggle'
 import {

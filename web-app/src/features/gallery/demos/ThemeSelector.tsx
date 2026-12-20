@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
 
-import type { ThemePreference } from '~/app/theme'
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '~/kit'
-import { ThemeSelector } from '~/kit/ThemeSelector'
+import type { ThemePreference } from '@mrmeg/web-ui/ssr'
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '@mrmeg/web-ui'
+import { ThemeSelector } from '@mrmeg/web-ui/kit/ThemeSelector'
 
 import { Example } from '../Example'
 

@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 
-import type { ImageFit } from '~/kit/Image'
-import type { VideoControls, VideoFit } from '~/kit/Video'
+import type { ImageFit } from '@mrmeg/web-ui/kit/Image'
+import type { VideoControls, VideoFit } from '@mrmeg/web-ui/kit/Video'
 
 import type { MediaFixture } from './mediaFixtures'
 

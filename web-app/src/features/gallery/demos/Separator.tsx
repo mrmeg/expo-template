@@ -1,4 +1,4 @@
-import { Button, Separator, Text } from '~/kit'
+import { Button, Separator, Text } from '@mrmeg/web-ui'
 
 import { Example } from '../Example'
 

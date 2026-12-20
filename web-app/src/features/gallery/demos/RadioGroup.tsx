@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 
-import { Button, Label, Text } from '~/kit'
-import { RadioGroup, RadioGroupItem } from '~/kit/RadioGroup'
+import { Button, Label, Text } from '@mrmeg/web-ui'
+import { RadioGroup, RadioGroupItem } from '@mrmeg/web-ui/kit/RadioGroup'
 
 import { Example } from '../Example'
 

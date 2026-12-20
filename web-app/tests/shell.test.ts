@@ -8,17 +8,22 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import {
+  hintsFromHeaders,
+  roundViewportWidth,
+  SCREEN_SIZES,
+  viewportCookieString,
+  WEB_TOP_BAR_HIDDEN_ATTRIBUTE,
+} from '@mrmeg/web-ui/ssr'
+
+import {
   APP_DESTINATIONS,
   LIBRARY_DESTINATIONS,
   stackHeaderTitleFor,
   WEB_SHELL_ALWAYS_HEADERLESS,
   WEB_SHELL_RAIL_HEADERLESS,
 } from '../src/app/destinations'
-import { hintsFromHeaders } from '../src/app/hints'
 import { WEB_NAV_RAIL_WIDTH, WEB_NAV_TEST_IDS, WEB_TOP_BAR_HEIGHT } from '../src/app/Shell'
 import { WEB_STACK_HEADER_ATTRIBUTE } from '../src/app/StackHeader'
-import { roundViewportWidth, SCREEN_SIZES, viewportCookieString } from '../src/app/viewport'
-import { WEB_TOP_BAR_HIDDEN_ATTRIBUTE } from '../src/app/webPageScroll'
 
 const shellCss = readFileSync(resolve(import.meta.dir, '../src/app/Shell.module.css'), 'utf8')
 const shellSource = readFileSync(resolve(import.meta.dir, '../src/app/Shell.tsx'), 'utf8')

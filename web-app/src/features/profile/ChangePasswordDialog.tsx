@@ -13,11 +13,12 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { ChangePasswordFlow } from '@/client/features/profile/hooks/useChangePassword'
+
 import { ResetPasswordForm } from '~/features/auth/ResetPasswordForm'
-import { Button, Dialog, Spinner } from '~/kit'
+import { Button, Dialog, Spinner } from '@mrmeg/web-ui'
 
 import styles from './ProfilePage.module.css'
-import type { ChangePasswordFlow } from './useChangePassword'
 
 export function ChangePasswordDialog({ flow, email }: { flow: ChangePasswordFlow; email: string }) {
   const { t } = useTranslation()

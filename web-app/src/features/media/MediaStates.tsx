@@ -7,8 +7,8 @@
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { Button, EmptyState, Skeleton } from '~/kit'
-import { MediaGrid } from '~/kit/MediaGrid'
+import { Button, EmptyState, Skeleton } from '@mrmeg/web-ui'
+import { MediaGrid } from '@mrmeg/web-ui/kit/MediaGrid'
 
 import styles from './MediaPage.module.css'
 

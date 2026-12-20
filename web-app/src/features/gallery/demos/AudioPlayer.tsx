@@ -1,7 +1,7 @@
 import square from '@/assets/media/square.jpg?url'
 import tone from '@/assets/media/tone.m4a?url'
-import { Text } from '~/kit'
-import { AudioPlayer } from '~/kit/AudioPlayer'
+import { Text } from '@mrmeg/web-ui'
+import { AudioPlayer } from '@mrmeg/web-ui/kit/AudioPlayer'
 
 import { Stage } from '../Stage'
 

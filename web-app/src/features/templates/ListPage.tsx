@@ -12,7 +12,7 @@ import {
   ItemMedia,
   ItemTitle,
   TextInput,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './ListPage.module.css'
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { IconButton, notify, Text } from '~/kit'
+import { IconButton, notify, Text } from '@mrmeg/web-ui'
 
 import { Example } from '../Example'
 

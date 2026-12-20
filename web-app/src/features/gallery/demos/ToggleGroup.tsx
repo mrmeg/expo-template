@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Text } from '~/kit'
-import { ToggleGroup, ToggleGroupIcon, ToggleGroupItem } from '~/kit/ToggleGroup'
+import { Text } from '@mrmeg/web-ui'
+import { ToggleGroup, ToggleGroupIcon, ToggleGroupItem } from '@mrmeg/web-ui/kit/ToggleGroup'
 
 import { Example } from '../Example'
 

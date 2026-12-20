@@ -3,7 +3,7 @@ import { Fragment, useState } from 'react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
 import * as z from 'zod/mini'
 
-import { Button, Checkbox, cx, Icon, SectionHeader, TextInput } from '~/kit'
+import { Button, Checkbox, cx, Icon, SectionHeader, TextInput } from '@mrmeg/web-ui'
 
 import styles from './FormPage.module.css'
 

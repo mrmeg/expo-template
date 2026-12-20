@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
-import { cx, Icon, IconButton, Text } from '~/kit'
+import { cx, Icon, IconButton, Text } from '@mrmeg/web-ui'
 
 import styles from './ChatPage.module.css'
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import AsyncStorage from '../src/platform/async-storage'
+import AsyncStorage from '@mrmeg/web-ui/platform/async-storage'
 
 test('on the server every read finds nothing and every write is dropped', async () => {
   expect(typeof window).toBe('undefined')

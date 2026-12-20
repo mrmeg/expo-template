@@ -3,8 +3,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import landscape from '@/assets/media/landscape.jpg?url'
 import landscapeClip from '@/assets/media/landscape.mp4?url'
 import portraitClip from '@/assets/media/portrait.mp4?url'
-import { Text } from '~/kit'
-import { Video } from '~/kit/Video'
+import { Text } from '@mrmeg/web-ui'
+import { Video } from '@mrmeg/web-ui/kit/Video'
 
 import { Stage } from '../Stage'
 

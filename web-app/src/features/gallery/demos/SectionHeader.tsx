@@ -1,6 +1,6 @@
-import { Button, EmptyState, Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '~/kit'
-import { Badge } from '~/kit/Badge'
-import { SectionHeader } from '~/kit/SectionHeader'
+import { Button, EmptyState, Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@mrmeg/web-ui'
+import { Badge } from '@mrmeg/web-ui/kit/Badge'
+import { SectionHeader } from '@mrmeg/web-ui/kit/SectionHeader'
 
 import { Example } from '../Example'
 

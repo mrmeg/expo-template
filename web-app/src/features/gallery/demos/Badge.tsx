@@ -1,5 +1,5 @@
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '~/kit'
-import { Badge } from '~/kit/Badge'
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '@mrmeg/web-ui'
+import { Badge } from '@mrmeg/web-ui/kit/Badge'
 
 import { Example } from '../Example'
 

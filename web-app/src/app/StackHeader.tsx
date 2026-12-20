@@ -9,7 +9,7 @@
 import { useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { Icon } from '~/kit'
+import { Icon } from '@mrmeg/web-ui'
 
 import styles from './Shell.module.css'
 

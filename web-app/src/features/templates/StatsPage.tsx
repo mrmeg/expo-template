@@ -1,4 +1,4 @@
-import { SectionHeader, Text } from '~/kit'
+import { SectionHeader, Text } from '@mrmeg/web-ui'
 
 import styles from './StatsPage.module.css'
 

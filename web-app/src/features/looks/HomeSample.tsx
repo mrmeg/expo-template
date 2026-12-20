@@ -21,7 +21,7 @@ import {
   StatCard,
   Text,
   type IconName,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './HomeSample.module.css'
 import {

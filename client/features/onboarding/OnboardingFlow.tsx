@@ -58,7 +58,7 @@ function getOnboardingPageKey(page: OnboardingPage): string {
 
 export interface OnboardingFlowProps {
   /** Array of page data */
-  pages: OnboardingPage[];
+  pages: readonly OnboardingPage[];
   /** Called when the flow completes (user taps Done on last page) */
   onComplete: () => void;
   /** Called when user taps Skip */

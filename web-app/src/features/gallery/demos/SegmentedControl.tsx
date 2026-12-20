@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Text } from '~/kit'
-import { SegmentedControl } from '~/kit/SegmentedControl'
+import { Text } from '@mrmeg/web-ui'
+import { SegmentedControl } from '@mrmeg/web-ui/kit/SegmentedControl'
 
 import { Example } from '../Example'
 

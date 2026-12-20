@@ -1,10 +1,10 @@
 import landscape from '@/assets/media/landscape.jpg?url'
 import portrait from '@/assets/media/portrait.jpg?url'
 import square from '@/assets/media/square.jpg?url'
-import { Text } from '~/kit'
-import { Card, CardContent } from '~/kit/Card'
-import { Carousel } from '~/kit/Carousel'
-import { Image } from '~/kit/Image'
+import { Text } from '@mrmeg/web-ui'
+import { Card, CardContent } from '@mrmeg/web-ui/kit/Card'
+import { Carousel } from '@mrmeg/web-ui/kit/Carousel'
+import { Image } from '@mrmeg/web-ui/kit/Image'
 
 import { Stage } from '../Stage'
 

@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useProfileStore } from '@/client/features/profile/profileStore'
 
-import { Button, Dialog, notify, TextInput } from '~/kit'
+import { Button, Dialog, notify, TextInput } from '@mrmeg/web-ui'
 
 import styles from './ProfilePage.module.css'
 

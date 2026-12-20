@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react'
 
 import { useKeySelection } from '@mrmeg/expo-ui/hooks/useKeySelection'
 
-import { Button } from '~/kit'
-import { MediaSelectionBar } from '~/kit/MediaSelectionBar'
+import { Button } from '@mrmeg/web-ui'
+import { MediaSelectionBar } from '@mrmeg/web-ui/kit/MediaSelectionBar'
 
 import { Stage } from '../Stage'
 

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 
-import { StatCard } from '~/kit/StatCard'
+import { StatCard } from '@mrmeg/web-ui/kit/StatCard'
 
 import { Example } from '../Example'
 

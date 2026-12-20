@@ -1,28 +1,13 @@
-import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-import { loadEnvFiles } from './env.ts'
-import { template } from './vite/template.ts'
+import { createWebTemplatePlugin, loadEnvFiles, readExpoSdkVersion } from '@mrmeg/web-ui/vite'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const repo = resolve(root, '..')
-
-/** Matches `@expo/config`'s `getExpoSDKVersionFromPackage`: `<major>.0.0` from the installed `expo` package. */
-function readExpoSdkVersion(repoRoot: string): string | undefined {
-  try {
-    const requireFromRepo = createRequire(join(repoRoot, 'package.json'))
-    const pkg = requireFromRepo('expo/package.json') as { version?: string }
-    const major = pkg.version?.split('.')[0]
-    return major ? `${major}.0.0` : undefined
-  } catch {
-    return undefined
-  }
-}
-
 const expoSdkVersion = readExpoSdkVersion(repo)
 
 export default defineConfig(({ mode }) => {
@@ -41,7 +26,7 @@ export default defineConfig(({ mode }) => {
       __EXPO_SDK_VERSION__: JSON.stringify(expoSdkVersion),
     },
     plugins: [
-      template({ root, mode }),
+      createWebTemplatePlugin({ root, repoRoot: repo, mode }),
       tanstackStart(),
       // React's plugin must come after Start's.
       viteReact(),

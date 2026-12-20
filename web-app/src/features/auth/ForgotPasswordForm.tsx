@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { validateEmail } from '@/client/features/auth/components/validators'
 
-import { Button, Text, TextInput } from '~/kit'
+import { Button, Text, TextInput } from '@mrmeg/web-ui'
 
 import { AuthForm } from './AuthForm'
 import { EMAIL_INPUT, rule, useTranslate } from './fields'

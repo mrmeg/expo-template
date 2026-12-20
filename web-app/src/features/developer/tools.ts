@@ -1,19 +1,9 @@
 /**
  * What the developer page reads in the browser: what this site keeps in
- * storage, through the Expo screen's own helpers (`client/lib/storage`:
- * `getAllKeys` and `load`; the page clears with its `clear`). They read
- * AsyncStorage, which on the web is `localStorage`
- * (`src/platform/async-storage.ts`).
- *
- * One read the helpers do not cover: `load` parses JSON and answers `null`
- * for a value that is not JSON, and some values here are plain strings (the
- * theme preference is `dark`, not `"dark"`; an auth SDK's tokens). For those
- * this reads the raw string from the same AsyncStorage. A raw getter in
- * `client/lib/storage` would make that read shared too.
+ * storage, through the shared `client/lib/storage` helpers (`getAllKeys`,
+ * `load`, `loadString`; the page clears with `clear`).
  */
-import { getAllKeys, load } from '@/client/lib/storage'
-
-import AsyncStorage from '~/platform/async-storage'
+import { getAllKeys, load, loadString } from '@/client/lib/storage'
 
 export interface StoredEntry {
   key: string
@@ -35,7 +25,7 @@ async function readEntry(key: string): Promise<StoredEntry> {
   const sensitive = SENSITIVE_KEY.test(key)
   const parsed = await load<unknown>(key)
   if (parsed !== null) return { key, value: parsed, sensitive }
-  // `load` answers `null` for a stored `null` and for a value that is not JSON: the raw string tells them apart.
-  const raw = await AsyncStorage.getItem(key)
+  // `load` answers `null` for a stored `null` and for a value that is not JSON: `loadString` tells them apart.
+  const raw = await loadString(key)
   return { key, value: raw === null || raw === 'null' ? null : raw, sensitive }
 }

@@ -20,15 +20,13 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
+import {
+  passwordStrength as computePasswordStrength,
+  validateFormDemoField,
+  type FormDemoValues,
+} from "@/client/logic/forms/formDemo";
 
-// Form field types
-interface FormData {
-  name: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-  agreeToTerms: boolean;
-}
+type FormData = FormDemoValues;
 
 interface FormErrors {
   name?: string;
@@ -37,21 +35,6 @@ interface FormErrors {
   confirmPassword?: string;
   agreeToTerms?: string;
 }
-
-// Validation rules
-const validateEmail = (email: string): boolean => {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
-};
-
-const validatePassword = (password: string): string[] => {
-  const errors: string[] = [];
-  if (password.length < 8) errors.push("At least 8 characters");
-  if (!/[A-Z]/.test(password)) errors.push("One uppercase letter");
-  if (!/[a-z]/.test(password)) errors.push("One lowercase letter");
-  if (!/[0-9]/.test(password)) errors.push("One number");
-  return errors;
-};
 
 /**
  * Form validation demo screen.
@@ -86,51 +69,7 @@ export default function FormDemoScreen() {
 
   // Validate single field
   const validateField = useCallback((field: keyof FormData): boolean => {
-    let error: string | undefined;
-
-    switch (field) {
-    case "name":
-      if (!formData.name.trim()) {
-        error = "Name is required";
-      } else if (formData.name.trim().length < 2) {
-        error = "Name must be at least 2 characters";
-      }
-      break;
-
-    case "email":
-      if (!formData.email.trim()) {
-        error = "Email is required";
-      } else if (!validateEmail(formData.email)) {
-        error = "Please enter a valid email address";
-      }
-      break;
-
-    case "password":
-      if (!formData.password) {
-        error = "Password is required";
-      } else {
-        const passwordErrors = validatePassword(formData.password);
-        if (passwordErrors.length > 0) {
-          error = `Password needs: ${passwordErrors.join(", ")}`;
-        }
-      }
-      break;
-
-    case "confirmPassword":
-      if (!formData.confirmPassword) {
-        error = "Please confirm your password";
-      } else if (formData.password !== formData.confirmPassword) {
-        error = "Passwords do not match";
-      }
-      break;
-
-    case "agreeToTerms":
-      if (!formData.agreeToTerms) {
-        error = "You must agree to the terms";
-      }
-      break;
-    }
-
+    const error = validateFormDemoField(field, formData);
     setErrors((prev) => ({ ...prev, [field]: error }));
     return !error;
   }, [formData]);
@@ -206,12 +145,11 @@ export default function FormDemoScreen() {
 
   const passwordStrength = useMemo((): { label: string; color: string; width: `${number}%` } => {
     if (!formData.password) return { label: "", color: theme.colors.muted, width: "0%" };
-    const errors = validatePassword(formData.password);
-    const score = 4 - errors.length;
+    const strength = computePasswordStrength(formData.password);
 
-    if (score <= 1) return { label: "Weak", color: theme.colors.destructive, width: "25%" };
-    if (score === 2) return { label: "Fair", color: theme.colors.warning, width: "50%" };
-    if (score === 3) return { label: "Good", color: theme.colors.primary, width: "75%" };
+    if (strength === "weak") return { label: "Weak", color: theme.colors.destructive, width: "25%" };
+    if (strength === "fair") return { label: "Fair", color: theme.colors.warning, width: "50%" };
+    if (strength === "good") return { label: "Good", color: theme.colors.primary, width: "75%" };
     return { label: "Strong", color: theme.colors.success, width: "100%" };
   }, [
     formData.password,

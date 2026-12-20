@@ -5,7 +5,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import { THEME_BOOT_SCRIPT } from '../src/app/theme'
+import { THEME_BOOT_SCRIPT } from '@mrmeg/web-ui/ssr'
 
 interface Visitor {
   storedTheme?: string

@@ -1,5 +1,5 @@
-import { Button, notify } from '~/kit'
-import { Alert } from '~/kit/Alert'
+import { Button, notify } from '@mrmeg/web-ui'
+import { Alert } from '@mrmeg/web-ui/kit/Alert'
 
 import { Example } from '../Example'
 

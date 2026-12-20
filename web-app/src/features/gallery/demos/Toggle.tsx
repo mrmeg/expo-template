@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Toggle, ToggleIcon, type ToggleProps } from '~/kit/Toggle'
+import { Toggle, ToggleIcon, type ToggleProps } from '@mrmeg/web-ui/kit/Toggle'
 
 import { Example } from '../Example'
 

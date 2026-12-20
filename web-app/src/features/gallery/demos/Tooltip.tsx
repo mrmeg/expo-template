@@ -1,5 +1,5 @@
-import { Button, IconButton, notify } from '~/kit'
-import { Tooltip, type TooltipVariant } from '~/kit/Tooltip'
+import { Button, IconButton, notify } from '@mrmeg/web-ui'
+import { Tooltip, type TooltipVariant } from '@mrmeg/web-ui/kit/Tooltip'
 
 import { Example } from '../Example'
 

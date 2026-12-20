@@ -8,13 +8,13 @@ import { useEffect, useState } from 'react'
 import { useController, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '~/kit'
+import { Button } from '@mrmeg/web-ui'
 
 import { AuthForm, AuthPrompt } from './AuthForm'
 import styles from './AuthForm.module.css'
 import { CodeField } from './CodeField'
 import { rule, useTranslate } from './fields'
-import { CONFIRMATION_CODE_LENGTH } from './useAuthFlow'
+import { CONFIRMATION_CODE_LENGTH } from '@/client/logic/auth/authFlow'
 
 export interface VerifyCodeFormProps {
   email: string

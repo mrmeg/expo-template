@@ -2,8 +2,8 @@
  * Shared light / dark / system switcher for the Looks lab screens, matching
  * Expo's `client/showcase/ThemeToggle.tsx`.
  */
-import { setThemePreference, useThemePreference, type ThemePreference } from '~/app/theme'
-import { SegmentedControl } from '~/kit'
+import { setThemePreference, useThemePreference, type ThemePreference } from '@mrmeg/web-ui/ssr'
+import { SegmentedControl } from '@mrmeg/web-ui'
 
 const OPTIONS: readonly { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },

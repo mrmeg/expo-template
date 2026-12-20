@@ -1,5 +1,5 @@
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '~/kit'
-import { Tabs, TabsContent, TabsList, TabsTrigger, TabsTriggerText } from '~/kit/Tabs'
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '@mrmeg/web-ui'
+import { Tabs, TabsContent, TabsList, TabsTrigger, TabsTriggerText } from '@mrmeg/web-ui/kit/Tabs'
 
 import { Example } from '../Example'
 

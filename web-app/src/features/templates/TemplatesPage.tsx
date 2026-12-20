@@ -2,9 +2,17 @@ import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import {
+  ALL_CATEGORIES,
+  TEMPLATE_CATEGORIES,
+  TEMPLATE_CATEGORY_LABELS,
+  countByCategory,
+  filterTemplates,
+  toWebRoute as templateWebPath,
+  type CategoryFilter,
+} from '@/client/logic/showcase/filters'
 import { SCREEN_TEMPLATES } from '@/client/showcase/registry'
 import type { ScreenTemplateCategory } from '@/client/templates/types'
-
 import {
   cx,
   EmptyState,
@@ -16,17 +24,8 @@ import {
   ItemGroup,
   ItemTitle,
   Text,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
-import {
-  ALL_CATEGORIES,
-  countByCategory,
-  filterTemplates,
-  TEMPLATE_CATEGORIES,
-  TEMPLATE_CATEGORY_LABELS,
-  templateWebPath,
-  type CategoryFilter,
-} from './filters'
 import styles from './TemplatesPage.module.css'
 
 export function TemplatesPage() {

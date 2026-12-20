@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { SSR_VIEWPORT } from '@/shared/ssrViewport'
-
-import { DEFAULT_APP_STYLE, hintsFromHeaders, languageFromAcceptHeader } from '../src/app/hints'
+import { DEFAULT_APP_STYLE, hintsFromHeaders, languageFromAcceptHeader, SSR_VIEWPORT } from '@mrmeg/web-ui/ssr'
 
 describe('hintsFromHeaders', () => {
   test('a first visit knows only the language the browser asked for', () => {

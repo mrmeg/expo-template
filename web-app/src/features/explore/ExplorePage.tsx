@@ -17,6 +17,20 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
+  EXPLORE_BLOCK_SPOTLIGHT_ID,
+  EXPLORE_RAIL_IDS,
+  EXPLORE_TEMPLATE_PREVIEW_COUNT,
+  WEB_SHOWCASE_ROUTES as SHOWCASE_ROUTES,
+  pickComponents,
+  pickSpotlightBlock,
+  searchRegistries,
+  toWebRoute,
+  webComponentDetailRoute as componentDetailRoute,
+  webLookRoute as lookRoute,
+  type SearchHit,
+} from '@/client/logic/showcase/filters'
+import { DEMO_LOOKS, type DemoLook } from '@/client/showcase/looks'
+import {
   BLOCKS,
   COMPONENTS,
   DEMOS,
@@ -36,23 +50,9 @@ import {
   ItemGroup,
   ItemTitle,
   TextInput,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './ExplorePage.module.css'
-import {
-  EXPLORE_BLOCK_SPOTLIGHT_ID,
-  EXPLORE_RAIL_IDS,
-  EXPLORE_TEMPLATE_PREVIEW_COUNT,
-  SHOWCASE_ROUTES,
-  componentDetailRoute,
-  lookRoute,
-  pickComponents,
-  pickSpotlightBlock,
-  searchRegistries,
-  toWebRoute,
-  type SearchHit,
-} from './filters'
-import { DEMO_LOOKS, type LookSummary } from './looksData'
 import { LookSwatchStrip } from './LookSwatchStrip'
 import { StatRowSpotlight } from './StatRowSpotlight'
 
@@ -88,7 +88,10 @@ export function ExplorePage({ query }: { query: string }) {
   }
 
   const searching = draft.trim().length > 0
-  const hits = useMemo(() => searchRegistries(draft), [draft])
+  const hits = useMemo(
+    () => searchRegistries(draft, { looks: DEMO_LOOKS, normalizeRoute: toWebRoute }),
+    [draft],
+  )
   const rail = useMemo(() => pickComponents(EXPLORE_RAIL_IDS), [])
   const spotlight = useMemo(() => pickSpotlightBlock(EXPLORE_BLOCK_SPOTLIGHT_ID), [])
   const templates = useMemo(() => SCREEN_TEMPLATES.slice(0, EXPLORE_TEMPLATE_PREVIEW_COUNT), [])
@@ -198,8 +201,8 @@ export function ExplorePage({ query }: { query: string }) {
               testID="explore-looks-link"
             />
             <div className={styles.rail} data-testid="explore-look-rail">
-              {DEMO_LOOKS.map(look => (
-                <LookRailCard key={look.id} look={look} />
+              {DEMO_LOOKS.map(demo => (
+                <LookRailCard key={demo.look.id} look={demo.look} />
               ))}
             </div>
           </section>
@@ -282,7 +285,7 @@ function RailCard({ entry }: { entry: ComponentEntry }) {
   )
 }
 
-function LookRailCard({ look }: { look: LookSummary }) {
+function LookRailCard({ look }: { look: DemoLook['look'] }) {
   return (
     <Link
       to={lookRoute(look.id) as never}

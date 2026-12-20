@@ -2,8 +2,8 @@ import { memo, useCallback, useState } from 'react'
 
 import { formatMediaTime } from '@/packages/ui/src/lib/mediaTime'
 
-import { Button, Card, CardDescription, CardHeader, CardTitle, Text } from '~/kit'
-import { AudioPlayer } from '~/kit/AudioPlayer'
+import { Button, Card, CardDescription, CardHeader, CardTitle, Text } from '@mrmeg/web-ui'
+import { AudioPlayer } from '@mrmeg/web-ui/kit/AudioPlayer'
 
 import { CORE_ASSETS, type MediaFixture } from './mediaFixtures'
 import styles from './MediaLabAudio.module.css'

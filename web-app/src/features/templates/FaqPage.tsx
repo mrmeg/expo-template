@@ -6,7 +6,7 @@ import {
   Button,
   SectionHeader,
   Text,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './FaqPage.module.css'
 

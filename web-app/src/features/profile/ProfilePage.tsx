@@ -18,7 +18,7 @@ import { useHydrateProfile } from '@/client/features/profile/profileStore'
 import { useHydrated } from '@mrmeg/expo-ui/hooks'
 
 import { AuthFlow } from '~/features/auth/AuthFlow'
-import { Skeleton } from '~/kit'
+import { Skeleton } from '@mrmeg/web-ui'
 
 import { AccountView } from './AccountView'
 import styles from './ProfilePage.module.css'

@@ -1,7 +1,7 @@
 /**
  * Spotlight block for the Overview page (`client/blocks/stat-row/Block.tsx`).
  */
-import { SectionHeader, Text } from '~/kit'
+import { SectionHeader, Text } from '@mrmeg/web-ui'
 
 import styles from './StatRowSpotlight.module.css'
 

@@ -2,7 +2,7 @@
 import { Link, type ErrorComponentProps, useRouter } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { Button, EmptyState, Page } from '~/kit'
+import { Button, EmptyState, Page } from '@mrmeg/web-ui'
 
 export function NotFoundPage() {
   const { t } = useTranslation()

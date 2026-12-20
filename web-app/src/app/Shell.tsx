@@ -20,15 +20,15 @@ import { useTranslation } from 'react-i18next'
 
 import { navRailCookieString } from '@/shared/ssrNavRail'
 
-import { AlertHost, Drawer, Icon, Notifications, TooltipProvider } from '~/kit'
+import { AlertHost, Drawer, Icon, Notifications, TooltipProvider } from '@mrmeg/web-ui'
 import { Route as RootRoute } from '~/routes/__root'
 
 import { stackHeaderTitleFor } from './destinations'
 import { DrawerNavContent } from './DrawerNavContent'
 import styles from './Shell.module.css'
 import { StackHeader } from './StackHeader'
-import { useViewport } from './viewport'
-import { useWebPageScroll } from './webPageScroll'
+import { useViewport } from '@mrmeg/web-ui/ssr'
+import { useWebPageScroll } from '@mrmeg/web-ui/ssr'
 
 /** Rail width, matching Expo's `WEB_NAV_RAIL_WIDTH`. */
 export const WEB_NAV_RAIL_WIDTH = 248

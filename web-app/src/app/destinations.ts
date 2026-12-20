@@ -4,11 +4,11 @@
  * `client/features/navigation/mainStackScreens.tsx`, and
  * `client/features/navigation/WebMainLayout.tsx`.
  */
+import { WEB_SHOWCASE_ROUTES as SHOWCASE_ROUTES } from '@/client/logic/showcase/filters'
+import { getDemoLook } from '@/client/showcase/lookReference'
+import { DEMO_LOOKS } from '@/client/showcase/looks'
 import { BLOCKS, COMPONENTS, SCREEN_TEMPLATES } from '@/client/showcase/registry'
-
-import { DEMO_LOOKS, getDemoLook } from '~/features/explore/looksData'
-import { SHOWCASE_ROUTES } from '~/features/explore/filters'
-import type { IconName } from '~/kit'
+import type { IconName } from '@mrmeg/web-ui'
 
 export interface Destination {
   to: '/' | '/media' | '/profile' | '/settings'
@@ -142,7 +142,7 @@ export function stackHeaderTitleFor(pathname: string, isLargeScreen: boolean): s
   const lookMatch = /^\/looks\/([^/]+)$/.exec(path)
   if (lookMatch) {
     const id = decodeURIComponent(lookMatch[1] as string)
-    return getDemoLook(id)?.name ?? 'Look'
+    return getDemoLook(id)?.look.name ?? 'Look'
   }
 
   if (/^\/server-alpha\/[^/]+$/.test(path)) return 'Server pattern'

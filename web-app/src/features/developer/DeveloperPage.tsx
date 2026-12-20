@@ -12,7 +12,7 @@ import Config from '@/client/config'
 import { getAuthProvider } from '@/client/features/auth/provider'
 import { clear } from '@/client/lib/storage'
 
-import { useResolvedScheme } from '~/app/theme'
+import { useResolvedScheme } from '@mrmeg/web-ui/ssr'
 import {
   Alert,
   Button,
@@ -26,9 +26,9 @@ import {
   ItemTitle,
   notify,
   Text,
-} from '~/kit'
-import Constants from '~/platform/expo-constants'
-import { Platform } from '~/platform/react-native'
+} from '@mrmeg/web-ui'
+import Constants from '@mrmeg/web-ui/platform/expo-constants'
+import { Platform } from '@mrmeg/web-ui/platform/react-native'
 
 import styles from './DeveloperPage.module.css'
 import { readStorage, type StoredEntry } from './tools'

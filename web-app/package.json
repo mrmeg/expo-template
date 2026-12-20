@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "sideEffects": [
     "**/*.css"
   ],
@@ -15,6 +18,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.21",
+    "@mrmeg/web-ui": "workspace:*",
     "@tanstack/react-query": "^5.108.8",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-router-ssr-query": "^1.167.3",

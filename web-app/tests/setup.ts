@@ -1,11 +1,7 @@
 /**
  * Lets a test import a module that reaches shared source: the platform
- * modules resolve to the same stand-ins the build uses (`vite/template.ts`).
+ * modules resolve to the same stand-ins the build uses (`@mrmeg/web-ui/vite`).
  * Loaded before every test file (`bunfig.toml`).
- *
- * A file in this app already gets them through `tsconfig.json`'s `paths`. A
- * repository file is read with its own package's settings and would load the
- * real module, so each real module is replaced where it is installed.
  */
 import { plugin } from 'bun'
 import { mock } from 'bun:test'
@@ -13,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
-import { PLATFORM_MODULES } from '../vite/template'
+import { PLATFORM_DIR, PLATFORM_MODULES } from '@mrmeg/web-ui/vite'
 
 const app = resolve(import.meta.dir, '..')
 const repo = resolve(app, '..')
@@ -36,12 +32,12 @@ for (const [name, file] of Object.entries(PLATFORM_MODULES)) {
   }
   // A workspace package resolves to its own source, which is the stand-in's subject, not something to replace.
   if (!installed.includes('/node_modules/')) continue
-  mock.module(installed, () => require(join(app, 'src/platform', file)) as Record<string, unknown>)
+  mock.module(installed, () => require(join(PLATFORM_DIR, file)) as Record<string, unknown>)
 }
 
 // Repository files outside `web-app/` do not see `web-app/tsconfig.json`'s paths,
 // so workspace subpaths they import resolve against `packages/*/dist` (unbuilt in a
-// fresh worktree) unless pointed at source here, matching `vite/template.ts`.
+// fresh worktree) unless pointed at source here, matching `@mrmeg/web-ui/vite`.
 const uiStatePath = JSON.stringify(join(repo, 'packages/ui/src/state/index.ts'))
 const uiConstantsPath = JSON.stringify(join(repo, 'packages/ui/src/constants/index.ts'))
 

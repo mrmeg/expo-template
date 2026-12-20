@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Button, notify, Text, TextInput } from '~/kit'
-import { Popover } from '~/kit/Popover'
+import { Button, notify, Text, TextInput } from '@mrmeg/web-ui'
+import { Popover } from '@mrmeg/web-ui/kit/Popover'
 
 import { Example } from '../Example'
 

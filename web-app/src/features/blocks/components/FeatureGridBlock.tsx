@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import { cx, Icon, Text, type IconName } from '~/kit'
+import { cx, Icon, Text, type IconName } from '@mrmeg/web-ui'
 
 import styles from './FeatureGridBlock.module.css'
 

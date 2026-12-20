@@ -2,19 +2,18 @@ import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { BLOCKS, COMPONENTS, type BlockCategory, type BlockEntry } from '@/client/showcase/registry'
-
-import { EmptyState, Icon, Text } from '~/kit'
-
-import styles from './BlocksGalleryPage.module.css'
-import { renderBlockStage } from './components/blockStages'
 import {
   ALL_CATEGORIES,
   BLOCK_CATEGORIES,
   countByCategory,
   filterBlocks,
   type CategoryFilter,
-} from './filters'
+} from '@/client/logic/showcase/filters'
+import { BLOCKS, COMPONENTS, type BlockCategory, type BlockEntry } from '@/client/showcase/registry'
+import { EmptyState, Icon, Text } from '@mrmeg/web-ui'
+
+import styles from './BlocksGalleryPage.module.css'
+import { renderBlockStage } from './components/blockStages'
 import { buildCategoryChips, GalleryChips } from './GalleryChips'
 import { Stage } from './Stage'
 

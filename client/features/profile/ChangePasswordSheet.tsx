@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useState } from "react";
+import React, { Suspense, useCallback } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { BottomSheet } from "@mrmeg/expo-ui/components/BottomSheet";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
@@ -6,31 +6,18 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { hapticSuccess } from "@mrmeg/expo-ui/lib";
 import { notify } from "@mrmeg/expo-ui/state";
-import { useAuth } from "@/client/features/auth/hooks/useAuth";
-import { isAuthError } from "@/client/features/auth/provider";
+import {
+  useChangePasswordFlow,
+  type ChangePasswordFlow,
+} from "./hooks/useChangePassword";
+
+export type { ChangePasswordFlow };
 
 // The auth forms stay behind their one split point (see the barrel's note):
 // this sheet loads the reset form only when a person opens it.
 const ResetPasswordForm = React.lazy(async () => ({
   default: (await import("@/client/features/auth/components")).ResetPasswordForm,
 }));
-
-type Phase = "sending" | "code";
-
-export interface ChangePasswordFlow {
-  open: boolean;
-  phase: Phase;
-  error: string | undefined;
-  submitting: boolean;
-  /** Send the reset code and open the sheet. A row's `onPress`. */
-  start: () => Promise<void>;
-  submit: (params: { code: string; newPassword: string }) => Promise<void>;
-  setOpen: (open: boolean) => void;
-}
-
-function describe(error: unknown, fallback: string): string {
-  return isAuthError(error) && error.message ? error.message : fallback;
-}
 
 /**
  * Change Password while signed in, through the provider's reset flow: a code
@@ -39,51 +26,24 @@ function describe(error: unknown, fallback: string): string {
  * signed out, so the form is hosted here instead of routed to.
  */
 export function useChangePassword(email: string | undefined): ChangePasswordFlow {
-  const { forgotPassword, resetPassword } = useAuth();
-  const [open, setOpen] = useState(false);
-  const [phase, setPhase] = useState<Phase>("sending");
-  const [error, setError] = useState<string | undefined>(undefined);
-  const [submitting, setSubmitting] = useState(false);
+  const onEmailCheckRequired = useCallback(() => {
+    notify({ type: "info", messages: ["Check your email to finish changing your password."], duration: 3000 });
+  }, []);
 
-  const start = useCallback(async () => {
-    if (!email) return;
-    setOpen(true);
-    setPhase("sending");
-    setError(undefined);
-    try {
-      const result = await forgotPassword(email);
-      if (result.status === "codeSent") {
-        setPhase("code");
-        return;
-      }
-      setOpen(false);
-      notify({ type: "info", messages: ["Check your email to finish changing your password."], duration: 3000 });
-    } catch (err) {
-      setOpen(false);
-      notify({ type: "error", messages: [describe(err, "We couldn't send a reset code. Try again.")], duration: 3000 });
-    }
-  }, [email, forgotPassword]);
+  const onStartError = useCallback((message: string) => {
+    notify({ type: "error", messages: [message], duration: 3000 });
+  }, []);
 
-  const submit = useCallback(
-    async ({ code, newPassword }: { code: string; newPassword: string }) => {
-      if (!email) return;
-      setSubmitting(true);
-      setError(undefined);
-      try {
-        await resetPassword({ email, code, newPassword });
-        hapticSuccess();
-        notify({ type: "success", messages: ["Password updated"], duration: 2000 });
-        setOpen(false);
-      } catch (err) {
-        setError(describe(err, "We couldn't update your password. Check the code and try again."));
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [email, resetPassword],
-  );
+  const onSuccess = useCallback(() => {
+    hapticSuccess();
+    notify({ type: "success", messages: ["Password updated"], duration: 2000 });
+  }, []);
 
-  return { open, phase, error, submitting, start, submit, setOpen };
+  return useChangePasswordFlow(email, {
+    onEmailCheckRequired,
+    onStartError,
+    onSuccess,
+  });
 }
 
 export interface ChangePasswordSheetProps {

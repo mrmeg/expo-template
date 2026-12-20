@@ -3,12 +3,13 @@
  * group for group, through its shared logic: centered 100px avatar header,
  * 640px column, no top page header, and the five flat groups.
  */
-import { useId, useState, type ReactNode } from 'react'
+import { useCallback, useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAuth } from '@/client/features/auth/hooks/useAuth'
 import { isAuthError, type SocialAuthProviderName } from '@/client/features/auth/provider'
 import { useAuthStore } from '@/client/features/auth/stores/authStore'
+import { useChangePasswordFlow } from '@/client/features/profile/hooks/useChangePassword'
 import { useProfileStore, type ProfilePreferences } from '@/client/features/profile/profileStore'
 import { useAccountCapabilities } from '@/client/features/profile/useAccountCapabilities'
 
@@ -33,12 +34,11 @@ import {
   Spinner,
   Switch,
   Text,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { EditProfileDialog } from './EditProfileDialog'
 import styles from './ProfilePage.module.css'
-import { useChangePassword } from './useChangePassword'
 
 export function AccountView() {
   const { t } = useTranslation()
@@ -138,7 +138,28 @@ export function AccountView() {
 /** Change password (when the provider can email a code to the account) and the privacy switches behind their row. */
 function AccountSettings({ email }: { email: string | undefined }) {
   const { t } = useTranslation()
-  const flow = useChangePassword(email)
+  const onEmailCheckRequired = useCallback(() => {
+    notify.info(t('web.profile.checkEmailToFinish'))
+  }, [t])
+  const onStartError = useCallback((message: string) => {
+    notify.error(message)
+  }, [])
+  const onSuccess = useCallback(() => {
+    notify.success(t('web.profile.passwordUpdated'))
+  }, [t])
+  const messages = useMemo(
+    () => ({
+      resetCodeFailed: t('web.profile.resetCodeFailed'),
+      passwordUpdateFailed: t('web.profile.passwordUpdateFailed'),
+    }),
+    [t],
+  )
+  const flow = useChangePasswordFlow(email, {
+    onEmailCheckRequired,
+    onStartError,
+    onSuccess,
+    messages,
+  })
   const [privacyOpen, setPrivacyOpen] = useState(false)
   const privacyId = useId()
 

@@ -52,7 +52,7 @@ import {
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 export interface ComponentVariant {
   label: string

@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/client/features/auth/stores/authStore'
 import { billingSummaryQueryKey } from '@/client/features/billing/hooks/useBillingSummary'
 
-import { Button, cx, Icon, Text, type IconName } from '~/kit'
+import { Button, cx, Icon, Text, type IconName } from '@mrmeg/web-ui'
 
 import styles from './BillingReturnPage.module.css'
 import { PRICING_PATH, useHasPricingPage } from './pricing'

@@ -16,7 +16,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { cx, Text } from '~/kit'
+import { cx, Text } from '@mrmeg/web-ui'
 
 import styles from './Example.module.css'
 

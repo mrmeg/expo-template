@@ -27,7 +27,6 @@ import type { MediaViewerItem } from "@mrmeg/expo-ui/components/MediaViewer";
 import { LazyMediaViewer } from "@/client/components/LazyMediaViewer";
 import { useMediaList, formatBytes } from "@/client/features/media/hooks/useMediaList";
 import { usePairedVideoList } from "@/client/features/media/hooks/usePairedVideoList";
-import { withVideoThumbnailKeys } from "@mrmeg/expo-media";
 import type { MediaItem } from "@mrmeg/expo-media/client";
 import { useMediaPicker } from "@mrmeg/expo-media/picker";
 import {
@@ -47,7 +46,6 @@ import { isMediaOriginUnconfigured } from "@/client/features/media/mediaClient";
 import { useCompressionStore } from "@/client/features/media/stores/compressionStore";
 import {
   MEDIA_CONTENT_TYPE_ALLOWLIST,
-  MEDIA_PATHS,
   VIDEO_THUMBNAIL_PAIRING,
   isVideoKey,
   isImageKey,
@@ -57,6 +55,18 @@ import {
   MEDIA_APP_SETTINGS,
   resolveMediaUploadPolicy,
 } from "@/client/features/media/mediaSettings";
+import {
+  MEDIA_FILTER_OPTIONS,
+  buildThumbnailKeyMap,
+  buildViewerEntries,
+  fileNameOf,
+  formatMediaDate,
+  getDeletePayloadKeys,
+  summarizeBackfillRun,
+  summarizeUploadRun,
+  tileKindOf,
+  type MediaFilter,
+} from "@/client/logic/media/library";
 import { notify, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { logDev } from "@/client/lib/devtools";
@@ -68,8 +78,7 @@ import { NativeHeaderScrollView, useNativeHeaderScrollRef } from "@/client/lib/n
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
 
-/** Thumbnails are not a filter: they show on their videos' tiles. */
-type FilterType = "all" | Exclude<keyof typeof MEDIA_PATHS, "thumbnails">;
+type FilterType = MediaFilter;
 /**
  * Stand-in for the server's 503 `media-disabled` problem, used when native has
  * no API origin configured. Built once at module scope so the screen's memoized
@@ -82,13 +91,7 @@ const UNCONFIGURED_MEDIA_ERROR = new MediaError({
 
 const NO_VIEWER_ITEMS: MediaViewerItem[] = [];
 
-const MEDIA_FILTERS: { key: FilterType; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "avatars", label: "Avatars" },
-  { key: "videos", label: "Videos" },
-  { key: "uploads", label: "Uploads" },
-];
-const MEDIA_FILTER_LABELS = MEDIA_FILTERS.map((f) => f.label);
+const MEDIA_FILTER_LABELS = MEDIA_FILTER_OPTIONS.map((f) => f.label);
 
 /** Rows of placeholder tiles while the first list loads: enough to fill a phone. */
 const SKELETON_ROWS = 3;
@@ -109,56 +112,43 @@ const MAX_VISIBLE_UPLOADS = 3;
 /** The app's glyphs for the kit's media components, whose built-in defaults are generic. */
 const QUEUE_KIND_ICONS = { image: "image", video: "video" } as const;
 
-/**
- * What a delete sends: the keys, plus each video's thumbnail. The server also
- * deletes thumbnails with their videos (`deleteCompanions`); sending them here
- * as well keeps the pair together against a server that predates that, and a
- * thumbnail that is already gone deletes as a no-op.
- */
-function getDeletePayloadKeys(keys: readonly string[]) {
-  return MEDIA_APP_SETTINGS.uploads.deleteVideoThumbnailWithVideo
-    ? withVideoThumbnailKeys(keys, { pairing: VIDEO_THUMBNAIL_PAIRING, isVideoKey })
-    : [...keys];
-}
-
 /** Toasts for one backfill run. */
 function notifyBackfillRun(results: readonly BackfillVideoThumbnailResult[]) {
-  const failed = results.filter((result) => result.status === "failed");
-  const created = results.length - failed.length;
-  if (failed.length === 0) {
+  const outcome = summarizeBackfillRun(results);
+  if (outcome.kind === "allSucceeded") {
     notify.success("Thumbnails created", {
-      messages: [created === 1 ? "1 thumbnail created" : `${created} thumbnails created`],
+      messages: [outcome.created === 1 ? "1 thumbnail created" : `${outcome.created} thumbnails created`],
       duration: 3000,
     });
     return;
   }
-  notify.warning(created === 0 ? "Thumbnails failed" : "Some thumbnails failed", {
+  notify.warning(outcome.created === 0 ? "Thumbnails failed" : "Some thumbnails failed", {
     messages: [
-      `${created} of ${results.length} thumbnails created`,
-      ...failed.slice(0, 2).map((result) => (result.status === "failed" ? result.errorMessage : "")),
+      `${outcome.created} of ${outcome.total} thumbnails created`,
+      ...outcome.failedMessages,
     ],
     duration: 6000,
   });
 }
 
 /** Toasts for one drained upload run; the per-file detail is on the queue rows. */
-function notifyUploadRun({ uploaded, failed }: { uploaded: UploadQueueItem[]; failed: UploadQueueItem[] }) {
-  const total = uploaded.length + failed.length;
-  if (total === 0) return;
+function notifyUploadRun(summary: { uploaded: UploadQueueItem[]; failed: UploadQueueItem[] }) {
+  const outcome = summarizeUploadRun(summary);
+  if (outcome.kind === "empty") return;
 
-  if (uploaded.length === 0) {
-    notify.error(failed.length === 1 ? "Upload failed" : `${failed.length} uploads failed`, {
-      messages: failed.slice(0, 3).map((item) => `${item.fileName}: ${item.errorMessage ?? "Failed"}`),
+  if (outcome.kind === "allFailed") {
+    notify.error(outcome.failed.length === 1 ? "Upload failed" : `${outcome.failed.length} uploads failed`, {
+      messages: outcome.failed.slice(0, 3).map((item) => `${item.fileName}: ${item.errorMessage ?? "Failed"}`),
       duration: 6000,
     });
     return;
   }
 
-  if (failed.length > 0) {
+  if (outcome.kind === "partial") {
     notify.warning("Upload incomplete", {
       messages: [
-        `${uploaded.length} of ${total} files uploaded`,
-        `Failed: ${failed.map((item) => item.fileName).join(", ")}`,
+        `${outcome.uploaded.length} of ${outcome.total} files uploaded`,
+        `Failed: ${outcome.failed.map((item) => item.fileName).join(", ")}`,
       ],
       duration: 6000,
     });
@@ -167,11 +157,11 @@ function notifyUploadRun({ uploaded, failed }: { uploaded: UploadQueueItem[]; fa
 
   notify.success("Uploaded", {
     messages: [
-      uploaded.length === 1
-        ? uploaded[0].kind === "video"
+      outcome.uploaded.length === 1
+        ? outcome.uploaded[0].kind === "video"
           ? "Video uploaded successfully"
           : "File uploaded successfully"
-        : `${uploaded.length} files uploaded successfully`,
+        : `${outcome.uploaded.length} files uploaded successfully`,
     ],
     duration: 3000,
   });
@@ -223,12 +213,7 @@ function useMediaScreenContent() {
   const videoItems = useMemo(() => pairedVideos?.map((paired) => paired.video), [pairedVideos]);
   // Each video's stored thumbnail key, for the ones that have one.
   const thumbnailKeyByVideo = useMemo(
-    () =>
-      new Map(
-        (pairedVideos ?? []).flatMap((paired) =>
-          paired.thumbnail ? [[paired.video.key, paired.thumbnail.key] as const] : [],
-        ),
-      ),
+    () => buildThumbnailKeyMap(pairedVideos),
     [pairedVideos],
   );
 
@@ -502,36 +487,27 @@ function useMediaScreenContent() {
   // URL yet. Thumbnails are cached under their object key, not the re-signed URL (see renderMediaItem).
   const viewerItems = useMemo<MediaViewerItem[]>(
     () =>
-      mediaItems.flatMap((item): MediaViewerItem[] => {
-        const signedUrl = signedUrlData?.urls?.[item.key];
-        if (!signedUrl) return [];
-        const filename = item.key.split("/").pop() || item.key;
-        if (isVideoKey(item.key)) {
-          const thumbnailKey = thumbnailKeyByVideo.get(item.key);
-          const thumbnailUrl = thumbnailKey ? thumbnailUrlData?.urls?.[thumbnailKey] : undefined;
-          return [
-            {
+      buildViewerEntries(mediaItems, signedUrlData?.urls, thumbnailUrlData?.urls, thumbnailKeyByVideo).map(
+        (entry): MediaViewerItem =>
+          entry.type === "video"
+            ? {
               type: "video",
-              key: item.key,
-              source: signedUrl,
-              title: filename,
-              poster: thumbnailKey && thumbnailUrl ? { uri: thumbnailUrl, cacheKey: thumbnailKey } : undefined,
-            },
-          ];
-        }
-        if (isImageKey(item.key)) {
-          return [
-            {
+              key: entry.key,
+              source: entry.uri,
+              title: entry.title,
+              poster:
+                  entry.thumbnailKey && entry.posterUri
+                    ? { uri: entry.posterUri, cacheKey: entry.thumbnailKey }
+                    : undefined,
+            }
+            : {
               type: "image",
-              key: item.key,
-              source: { uri: signedUrl, cacheKey: item.key },
-              alt: filename,
-              title: filename,
+              key: entry.key,
+              source: { uri: entry.uri, cacheKey: entry.key },
+              alt: entry.alt,
+              title: entry.title,
             },
-          ];
-        }
-        return [];
-      }),
+      ),
     [mediaItems, signedUrlData, thumbnailUrlData, thumbnailKeyByVideo]
   );
 
@@ -565,8 +541,9 @@ function useMediaScreenContent() {
   // re-rendering when selection or sibling tiles change.
   const renderMediaItem = useCallback(
     ({ item, size }: { item: MediaItem; size: number }) => {
-      const isVideo = isVideoKey(item.key);
-      const filename = item.key.split("/").pop() || item.key;
+      const kind = tileKindOf(item.key);
+      const isVideo = kind === "video";
+      const filename = fileNameOf(item.key);
       const signedUrl = signedUrlData?.urls?.[item.key];
       const thumbnailKey = isVideo ? thumbnailKeyByVideo.get(item.key) : undefined;
       const thumbnailUrl = thumbnailKey ? thumbnailUrlData?.urls?.[thumbnailKey] : undefined;
@@ -579,10 +556,9 @@ function useMediaScreenContent() {
         ? thumbnailKey && thumbnailUrl
           ? { uri: thumbnailUrl, cacheKey: thumbnailKey }
           : undefined
-        : isImageKey(item.key) && signedUrl
+        : kind === "image" && signedUrl
           ? { uri: signedUrl, cacheKey: item.key }
           : undefined;
-      const kind = isVideo ? "video" : isImageKey(item.key) ? "image" : "file";
 
       return (
         <MediaTile
@@ -591,7 +567,7 @@ function useMediaScreenContent() {
           source={source}
           size={size}
           title={filename}
-          subtitle={`${formatBytes(item.size)} • ${formatDate(item.lastModified)}`}
+          subtitle={`${formatBytes(item.size)} • ${formatMediaDate(item.lastModified)}`}
           selected={selectedKeys.has(item.key)}
           // A tile opens the viewer only once it has a signed URL to show.
           onPress={signedUrl && kind !== "file" ? handleOpenViewer : undefined}
@@ -624,9 +600,9 @@ function useMediaScreenContent() {
           style={styles.filter}
           size="lg"
           values={MEDIA_FILTER_LABELS}
-          value={MEDIA_FILTERS.find((f) => f.key === filter)?.label}
+          value={MEDIA_FILTER_OPTIONS.find((f) => f.key === filter)?.label}
           onValueChange={(label) => {
-            const next = MEDIA_FILTERS.find((f) => f.label === label);
+            const next = MEDIA_FILTER_OPTIONS.find((f) => f.label === label);
             if (!next) return;
             setFilter(next.key);
             clearSelection();
@@ -860,17 +836,6 @@ function MediaGridSkeleton() {
       ))}
     </View>
   );
-}
-
-function formatDate(isoString: string): string {
-  if (!isoString) return "";
-  const date = new Date(isoString);
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 const createStyles = (theme: Theme) =>

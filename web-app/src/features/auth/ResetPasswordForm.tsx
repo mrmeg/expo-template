@@ -14,12 +14,12 @@ import { useTranslation } from 'react-i18next'
 
 import { validateConfirmPassword, validatePassword } from '@/client/features/auth/components/validators'
 
-import { Button, TextInput } from '~/kit'
+import { Button, TextInput } from '@mrmeg/web-ui'
 
 import { AuthForm } from './AuthForm'
 import { CodeField } from './CodeField'
 import { nextOnEnter, rule, useTranslate } from './fields'
-import { CONFIRMATION_CODE_LENGTH, NEW_PASSWORD_MIN } from './useAuthFlow'
+import { CONFIRMATION_CODE_LENGTH, NEW_PASSWORD_MIN } from '@/client/logic/auth/authFlow'
 
 export interface ResetPasswordFormProps {
   onSubmit: (params: { code: string; newPassword: string }) => Promise<void>

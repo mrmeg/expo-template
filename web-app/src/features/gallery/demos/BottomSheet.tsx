@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Button, Icon, Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle, notify, Text, type IconName } from '~/kit'
-import { BottomSheet } from '~/kit/BottomSheet'
+import { Button, Icon, Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle, notify, Text, type IconName } from '@mrmeg/web-ui'
+import { BottomSheet } from '@mrmeg/web-ui/kit/BottomSheet'
 
 import { Example } from '../Example'
 

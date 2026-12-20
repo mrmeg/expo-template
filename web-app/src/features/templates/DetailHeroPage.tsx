@@ -14,7 +14,7 @@ import {
   ItemGroup,
   ItemTitle,
   Text,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './DetailHeroPage.module.css'
 

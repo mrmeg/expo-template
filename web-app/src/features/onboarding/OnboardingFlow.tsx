@@ -6,10 +6,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, cx, Icon, Text } from '~/kit'
+import { ONBOARDING_STEPS, type OnboardingStep } from '@/client/logic/onboarding/pages'
+import { Button, cx, Icon, Text } from '@mrmeg/web-ui'
 
 import styles from './OnboardingPage.module.css'
-import { ONBOARDING_STEPS, type OnboardingStep } from './pages'
 
 export interface OnboardingFlowProps {
   onComplete: () => void

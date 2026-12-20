@@ -15,7 +15,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
   type IconName,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './DashboardPage.module.css'
 

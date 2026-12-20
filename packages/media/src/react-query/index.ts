@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -52,12 +53,18 @@ export interface UsePairedVideoListOptions {
   pairing: VideoThumbnailPairing;
   /** Page size for both lists. Defaults to the list default (100). */
   limit?: number;
+  /** Optional starting cursor for the video list. */
+  cursor?: string;
   enabled?: boolean;
 }
 
 export interface PairedVideoListData {
   videos: PairedVideo<MediaItem>[];
+  /** Loaded video pages, each paired against all loaded thumbnails, for page-by-page merging. */
+  pages: PairedVideo<MediaItem>[][];
   orphanThumbnails: MediaItem[];
+  /** Cursor for the next page of videos, when the server reported one. */
+  nextCursor?: string;
 }
 
 export interface UsePairedVideoListResult {
@@ -69,14 +76,22 @@ export interface UsePairedVideoListResult {
   data: PairedVideoListData | undefined;
   isLoading: boolean;
   isRefetching: boolean;
-  /** The video list's error. */
+  /** The video list's first-page error. */
   error: unknown;
   /**
    * The thumbnail list's error. While it is set every video reads as having no
    * thumbnail, so don't offer a backfill on that basis.
    */
   thumbnailsError: unknown;
-  /** Refetches both lists. */
+  /** Whether another page of videos can be loaded (or a failed next page retried). */
+  hasMore: boolean;
+  /** True while `loadMore()` is fetching the next page. */
+  isLoadingMore: boolean;
+  /** Error from the most recent `loadMore()` page, leaving loaded pages intact. */
+  moreError: unknown;
+  /** Loads the next page of videos (and thumbnails when more exist), or retries a failed page. */
+  loadMore: () => Promise<void>;
+  /** Refetches all loaded pages of both lists. */
   refetch: () => Promise<unknown>;
 }
 
@@ -334,49 +349,199 @@ export function createMediaQueryHooks({
    * delete mutation that invalidates the lists refreshes this too, and a list
    * another hook already fetched is shared rather than requested again.
    *
-   * `data` is `undefined` until both lists load, and stays the same object while
-   * neither list's data nor the pairing's `thumbnailPrefix` and `extension`
-   * change, so an inline `pairing` object is fine. Only the first page of each
-   * list is read (`limit`, at most 1000 on the server): with more objects than
-   * that, a video can look thumbnail-less and a thumbnail can look orphaned.
+   * `data` is `undefined` until the first page of both lists loads, and stays the
+   * same object while neither list's data nor the pairing's `thumbnailPrefix` and
+   * `extension` change, so an inline `pairing` object is fine. Call `loadMore()`
+   * to append subsequent pages when `hasMore` is true.
    */
   function usePairedVideoList({
     videoMediaType,
     thumbnailMediaType,
     pairing,
     limit,
+    cursor,
     enabled = true,
   }: UsePairedVideoListOptions): UsePairedVideoListResult {
-    const videos = useMediaList({ mediaType: videoMediaType, limit, enabled });
+    const scope = `${videoMediaType}\0${thumbnailMediaType}\0${limit ?? 100}\0${cursor ?? ""}`;
+    const [paging, setPaging] = useState<{
+      scope: string;
+      videoCursors: string[];
+      thumbnailCursors: string[];
+    }>({ scope, videoCursors: [], thumbnailCursors: [] });
+
+    const videoCursors = paging.scope === scope ? paging.videoCursors : [];
+    const thumbnailCursors = paging.scope === scope ? paging.thumbnailCursors : [];
+
+    const videos = useMediaList({ mediaType: videoMediaType, limit, cursor, enabled });
     const thumbnails = useMediaList({ mediaType: thumbnailMediaType, limit, enabled });
 
-    const videoItems = videos.data?.items;
-    const thumbnailsFailed = !thumbnails.data && Boolean(thumbnails.error);
-    // A failed thumbnail list degrades to "no thumbnails"; a loading one is
-    // waited for, so a video is never shown as missing one it has.
-    const thumbnailItems = thumbnails.data?.items ?? (thumbnailsFailed ? NO_ITEMS : undefined);
+    const extraVideoQueries = useQueries({
+      queries: videoCursors.map((pageCursor) => ({
+        queryKey: mediaListKey({ prefix: "", mediaType: videoMediaType, limit, cursor: pageCursor }),
+        queryFn: () => client.list({ prefix: "", mediaType: videoMediaType, limit, cursor: pageCursor }),
+        enabled,
+        retry: shouldRetryMediaError,
+      })),
+    });
+
+    const extraThumbnailQueries = useQueries({
+      queries: thumbnailCursors.map((pageCursor) => ({
+        queryKey: mediaListKey({ prefix: "", mediaType: thumbnailMediaType, limit, cursor: pageCursor }),
+        queryFn: () => client.list({ prefix: "", mediaType: thumbnailMediaType, limit, cursor: pageCursor }),
+        enabled,
+        retry: shouldRetryMediaError,
+      })),
+    });
+
+    const firstVideoData = videos.data;
+    const firstThumbnailData = thumbnails.data;
+    const thumbnailsFailed = !firstThumbnailData && Boolean(thumbnails.error);
     const { thumbnailPrefix, extension } = pairing;
-    const data = useMemo(
-      () =>
-        videoItems && thumbnailItems
-          ? pairVideoThumbnails(videoItems, thumbnailItems, { thumbnailPrefix, extension })
-          : undefined,
-      [videoItems, thumbnailItems, thumbnailPrefix, extension],
-    );
+
+    // Extract page lists only when extra pages exist so single-page calls keep
+    // exact referential stability across rerenders.
+    const extraVideoPages = videoCursors.length > 0 ? extraVideoQueries : null;
+    const extraThumbnailPages = thumbnailCursors.length > 0 ? extraThumbnailQueries : null;
+
+    const data = useMemo(() => {
+      if (!firstVideoData) return undefined;
+      const baseThumbnails = firstThumbnailData?.items ?? (thumbnailsFailed ? NO_ITEMS : undefined);
+      if (!baseThumbnails) return undefined;
+
+      const rawVideoPages: MediaItem[][] = [firstVideoData.items];
+      let nextCursor = firstVideoData.nextCursor || undefined;
+      if (extraVideoPages) {
+        for (const query of extraVideoPages) {
+          if (query.data) {
+            rawVideoPages.push(query.data.items);
+            nextCursor = query.data.nextCursor || undefined;
+          }
+        }
+      }
+
+      const seenVideos = new Set<string>();
+      const dedupedPages: MediaItem[][] = [];
+      const flatVideos: MediaItem[] = [];
+      for (const page of rawVideoPages) {
+        const pageItems: MediaItem[] = [];
+        for (const video of page) {
+          if (seenVideos.has(video.key)) continue;
+          seenVideos.add(video.key);
+          pageItems.push(video);
+          flatVideos.push(video);
+        }
+        dedupedPages.push(pageItems);
+      }
+
+      let allThumbnails: MediaItem[] = baseThumbnails;
+      if (extraThumbnailPages) {
+        const seenThumbs = new Set<string>(baseThumbnails.map((item) => item.key));
+        const mergedThumbs = [...baseThumbnails];
+        for (const query of extraThumbnailPages) {
+          for (const thumb of query.data?.items ?? []) {
+            if (seenThumbs.has(thumb.key)) continue;
+            seenThumbs.add(thumb.key);
+            mergedThumbs.push(thumb);
+          }
+        }
+        allThumbnails = mergedThumbs;
+      }
+
+      const paired = pairVideoThumbnails(flatVideos, allThumbnails, { thumbnailPrefix, extension });
+      const pairedByKey = new Map(paired.videos.map((entry) => [entry.video.key, entry]));
+      const pages = dedupedPages.map((page) =>
+        page.flatMap((video) => {
+          const entry = pairedByKey.get(video.key);
+          return entry ? [entry] : [];
+        }),
+      );
+
+      return {
+        videos: paired.videos,
+        pages,
+        orphanThumbnails: paired.orphanThumbnails,
+        ...(nextCursor ? { nextCursor } : {}),
+      };
+    }, [
+      firstVideoData,
+      firstThumbnailData,
+      thumbnailsFailed,
+      extraVideoPages,
+      extraThumbnailPages,
+      thumbnailPrefix,
+      extension,
+    ]);
+
+    const lastExtraVideo = extraVideoQueries[extraVideoQueries.length - 1];
+    const lastExtraThumb = extraThumbnailQueries[extraThumbnailQueries.length - 1];
+    const lastVideoError = lastExtraVideo && !lastExtraVideo.data ? lastExtraVideo.error ?? null : null;
+    const isLoadingMore =
+      extraVideoQueries.some((q) => q.isPending && q.fetchStatus === "fetching") ||
+      extraThumbnailQueries.some((q) => q.isPending && q.fetchStatus === "fetching");
+    const lastVideoNextCursor =
+      extraVideoQueries.length > 0
+        ? lastExtraVideo?.data?.nextCursor || undefined
+        : firstVideoData?.nextCursor || undefined;
+    const lastThumbNextCursor =
+      extraThumbnailQueries.length > 0
+        ? lastExtraThumb?.data?.nextCursor || undefined
+        : firstThumbnailData?.nextCursor || undefined;
+    const hasMore = Boolean(lastVideoNextCursor) || Boolean(lastVideoError);
+
+    const extraThumbError = extraThumbnailQueries.find((q) => !q.data && q.error)?.error ?? null;
+
+    const loadMore = useCallback(async () => {
+      if (isLoadingMore) return;
+      if (lastVideoError && lastExtraVideo) {
+        const tasks: Promise<unknown>[] = [lastExtraVideo.refetch()];
+        if (lastExtraThumb && !lastExtraThumb.data && lastExtraThumb.error) {
+          tasks.push(lastExtraThumb.refetch());
+        }
+        await Promise.all(tasks);
+        return;
+      }
+      if (!lastVideoNextCursor) return;
+      setPaging((current) => {
+        const baseVideo = current.scope === scope ? current.videoCursors : [];
+        const baseThumb = current.scope === scope ? current.thumbnailCursors : [];
+        const nextVideo = baseVideo.includes(lastVideoNextCursor)
+          ? baseVideo
+          : [...baseVideo, lastVideoNextCursor];
+        const nextThumb =
+          lastThumbNextCursor && !baseThumb.includes(lastThumbNextCursor)
+            ? [...baseThumb, lastThumbNextCursor]
+            : baseThumb;
+        return { scope, videoCursors: nextVideo, thumbnailCursors: nextThumb };
+      });
+    }, [isLoadingMore, lastVideoError, lastExtraVideo, lastExtraThumb, lastVideoNextCursor, lastThumbNextCursor, scope]);
 
     const refetchVideos = videos.refetch;
     const refetchThumbnails = thumbnails.refetch;
     const refetch = useCallback(
-      () => Promise.all([refetchVideos(), refetchThumbnails()]),
-      [refetchVideos, refetchThumbnails],
+      () =>
+        Promise.all([
+          refetchVideos(),
+          refetchThumbnails(),
+          ...extraVideoQueries.map((q) => q.refetch()),
+          ...extraThumbnailQueries.map((q) => q.refetch()),
+        ]),
+      [refetchVideos, refetchThumbnails, extraVideoQueries, extraThumbnailQueries],
     );
+
+    const isRefetchingExtra =
+      extraVideoQueries.some((q) => q.isRefetching) ||
+      extraThumbnailQueries.some((q) => q.isRefetching);
 
     return {
       data,
       isLoading: videos.isLoading || (thumbnails.isLoading && !thumbnailsFailed),
-      isRefetching: videos.isRefetching || thumbnails.isRefetching,
+      isRefetching: videos.isRefetching || thumbnails.isRefetching || isRefetchingExtra,
       error: videos.error ?? null,
-      thumbnailsError: thumbnails.error ?? null,
+      thumbnailsError: thumbnails.error ?? extraThumbError ?? null,
+      hasMore,
+      isLoadingMore,
+      moreError: lastVideoError,
+      loadMore,
       refetch,
     };
   }

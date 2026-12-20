@@ -7,14 +7,21 @@ has no web target, so an app that moves its phones to NitroUI needs its web
 build from somewhere else.
 
 It shares everything that is not a view with the Expo and NitroUI apps, and
-draws with its own DOM component kit:
+draws with the reusable `@mrmeg/web-ui` workspace package (`packages/web-ui/`):
 
-- **Shared, imported unchanged:** `core/`, `client/logic/`, the operations
-  client and its React Query bindings, the auth, billing and media clients and
-  stores, the translations, the showcase registry, the icon glyphs, the kit's
-  tokens, and all of `server/`.
-- **Written here:** the components (`src/kit/`, on Radix primitives and CSS
-  Modules) and the pages (`src/features/`).
+- **Shared, imported unchanged:** `core/`, `client/logic/` (including auth flow,
+  media library, form demo validation, onboarding steps, showcase filters and
+  playgrounds), `client/features/*/hooks/`, the operations client and its React
+  Query bindings, the auth, billing and media clients and stores, the
+  translations, the showcase registry, the icon glyphs, the kit's tokens, and
+  all of `server/`.
+- **Reusable package (`packages/web-ui`, `@mrmeg/web-ui`):** all 53 Radix and
+  CSS Modules components (including BlurHash and lazy ThumbHash placeholders,
+  i18n labels, high-contrast focus rings), token CSS generator, parameterized
+  Vite plugin (`createWebTemplatePlugin`), SSR hints/theme helpers, platform
+  stand-ins, and Bun server factory (`createWebServer`).
+- **Written here (`src/`):** the template's own routes (`src/routes/`), pages
+  (`src/features/`), and thin `vite.config.ts` / `server.ts`.
 
 The build enforces that line. A file that imports `react-native`, an `expo-*`
 module or any other native view dependency fails, and the message names who

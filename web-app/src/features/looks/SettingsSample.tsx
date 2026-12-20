@@ -17,7 +17,7 @@ import {
   Switch,
   Text,
   TextInput,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import { ActionButton, ListPanel, MockTabBar, SampleFrame, ScreenHeader, SectionLabel } from './SampleParts'
 import styles from './SettingsSample.module.css'

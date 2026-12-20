@@ -5,7 +5,7 @@
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { cx, Icon } from '~/kit'
+import { cx, Icon } from '@mrmeg/web-ui'
 
 import styles from './Pager.module.css'
 

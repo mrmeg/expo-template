@@ -4,7 +4,7 @@
  */
 import type { CSSProperties, ReactNode } from 'react'
 
-import { cx } from '~/kit'
+import { cx } from '@mrmeg/web-ui'
 
 import styles from './Stage.module.css'
 

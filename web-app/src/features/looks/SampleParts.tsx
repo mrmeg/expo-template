@@ -10,7 +10,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useLookDisplay, type SampleScreen } from '@/client/showcase/looks/context'
 import type { FontVariant } from '@mrmeg/expo-ui/constants'
 
-import { Button, Card, cx, Icon, Text, type IconName, type TextFamily, type TextSize, type TextWeight } from '~/kit'
+import { Button, Card, cx, Icon, Text, type IconName, type TextFamily, type TextSize, type TextWeight } from '@mrmeg/web-ui'
 
 import styles from './SampleParts.module.css'
 

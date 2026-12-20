@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 
-import { Button, Skeleton, Text } from '~/kit'
-import { AnimatedView, type AnimationType } from '~/kit/AnimatedView'
-import { Card, CardDescription, CardHeader, CardTitle } from '~/kit/Card'
+import { Button, Skeleton, Text } from '@mrmeg/web-ui'
+import { AnimatedView, type AnimationType } from '@mrmeg/web-ui/kit/AnimatedView'
+import { Card, CardDescription, CardHeader, CardTitle } from '@mrmeg/web-ui/kit/Card'
 
 import { Example } from '../Example'
 

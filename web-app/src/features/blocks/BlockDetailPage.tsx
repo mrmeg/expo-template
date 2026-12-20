@@ -1,15 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { neighbours } from '@/client/logic/showcase/filters'
 import { BLOCK_USAGE, COMPONENT_PURPOSE } from '@/client/showcase/docs.generated'
 import { BLOCKS, COMPONENTS } from '@/client/showcase/registry'
-
-import { Button, EmptyState, Item, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '~/kit'
+import { Button, EmptyState, Item, ItemContent, ItemDescription, ItemGroup, ItemTitle, Text } from '@mrmeg/web-ui'
 
 import styles from './BlockDetailPage.module.css'
 import { CodeSnippet } from './CodeSnippet'
 import { renderBlockStage } from './components/blockStages'
-import { neighbours } from './filters'
 import { Pager } from './Pager'
 import { Stage } from './Stage'
 

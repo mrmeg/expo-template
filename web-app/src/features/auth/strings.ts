@@ -8,6 +8,7 @@ export const strings = {
   en: {
     showPassword: 'Show password',
     hidePassword: 'Hide password',
+    codeDigit: 'Digit {{n}} of {{total}}',
     verifyFirstTitle: 'Verify your email first',
     verifyFirstDescription: "Your email needs to be verified before you can reset your password. We've sent a verification code.",
     resetDescription: 'Enter the code sent to {{email}} and choose a new password.',
@@ -81,6 +82,7 @@ export const strings = {
   es: {
     showPassword: 'Mostrar contraseña',
     hidePassword: 'Ocultar contraseña',
+    codeDigit: 'Dígito {{n}} de {{total}}',
     verifyFirstTitle: 'Primero verifica tu correo',
     verifyFirstDescription: 'Tienes que verificar tu correo antes de restablecer la contraseña. Te enviamos un código de verificación.',
     resetDescription: 'Escribe el código que enviamos a {{email}} y elige una contraseña nueva.',

@@ -19,7 +19,7 @@
  */
 import { useEffect, useId, useRef, type FormEventHandler, type ReactNode } from 'react'
 
-import { Text } from '~/kit'
+import { Text } from '@mrmeg/web-ui'
 
 import styles from './AuthForm.module.css'
 

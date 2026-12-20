@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Button, Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle, Skeleton, Text } from '~/kit'
-import { Avatar } from '~/kit/Avatar'
+import { Button, Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle, Skeleton, Text } from '@mrmeg/web-ui'
+import { Avatar } from '@mrmeg/web-ui/kit/Avatar'
 
 import { Example } from '../Example'
 

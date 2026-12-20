@@ -9,7 +9,7 @@
  */
 import type { DemoLook } from '@/client/showcase/looks'
 
-import { setPreviewLook } from '~/app/theme'
+import { setPreviewLook } from '@mrmeg/web-ui/ssr'
 
 const STYLESHEET_TIMEOUT_MS = 4000
 

@@ -30,7 +30,7 @@ import {
   type ShadowTreatment,
 } from '@/client/showcase/surfaceLabShadows'
 
-import { useResolvedScheme } from '~/app/theme'
+import { useResolvedScheme } from '@mrmeg/web-ui/ssr'
 import {
   Badge,
   Card,
@@ -56,7 +56,7 @@ import {
   Text,
   TextInput,
   type IconName,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import { LabThemeToggle } from './LabThemeToggle'
 import {

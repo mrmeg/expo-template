@@ -3,7 +3,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 
-import { Icon, Text } from '~/kit'
+import { Icon, Text } from '@mrmeg/web-ui'
 
 import styles from './CodeSnippet.module.css'
 

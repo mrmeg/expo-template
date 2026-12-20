@@ -20,7 +20,7 @@ import {
   ToggleGroup,
   ToggleGroupIcon,
   ToggleGroupItem,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './SearchPage.module.css'
 

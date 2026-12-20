@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { Button } from '~/kit'
-import { Progress } from '~/kit/Progress'
+import { Button } from '@mrmeg/web-ui'
+import { Progress } from '@mrmeg/web-ui/kit/Progress'
 
 import { Example } from '../Example'
 

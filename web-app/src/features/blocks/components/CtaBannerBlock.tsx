@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import { Button, cx, Text } from '~/kit'
+import { Button, cx, Text } from '@mrmeg/web-ui'
 
 import styles from './CtaBannerBlock.module.css'
 

@@ -66,18 +66,30 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '~/kit'
+} from '@mrmeg/web-ui'
+
+import type { ReactElement } from 'react'
 
 import {
   choice,
-  definePlayground,
+  definePlayground as defineGenericPlayground,
   jsx,
   number,
   raw,
   text,
   toggle,
-  type AnyPlayground,
-} from './playgroundEngine'
+  type AnyPlayground as GenericAnyPlayground,
+  type Control,
+  type PlaygroundSpec,
+} from '@/client/logic/showcase/playground'
+
+type AnyPlayground = GenericAnyPlayground<ReactElement>
+
+function definePlayground<const C extends Record<string, Control>>(
+  spec: PlaygroundSpec<C, ReactElement>,
+): AnyPlayground {
+  return defineGenericPlayground(spec)
+}
 
 const round2 = (value: number) => Math.round(value * 100) / 100
 const indent = (code: string, levels = 1) =>

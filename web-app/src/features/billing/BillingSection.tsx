@@ -37,7 +37,7 @@ import {
   ItemTitle,
   notify,
   Skeleton,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import styles from './BillingSection.module.css'
 import { PRICING_PATH, useHasPricingPage } from './pricing'

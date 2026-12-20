@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Text } from '~/kit'
-import { Select, SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '~/kit/Select'
+import { Text } from '@mrmeg/web-ui'
+import { Select, SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '@mrmeg/web-ui/kit/Select'
 
 import { Example } from '../Example'
 

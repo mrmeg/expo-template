@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Button, Icon, Text, ToggleGroup, ToggleGroupItem, type IconName } from '~/kit'
+import { Button, Icon, Text, ToggleGroup, ToggleGroupItem, type IconName } from '@mrmeg/web-ui'
 
 import styles from './ErrorPage.module.css'
 

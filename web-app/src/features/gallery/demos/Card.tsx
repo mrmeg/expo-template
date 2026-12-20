@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { Button, Text } from '~/kit'
-import { Badge } from '~/kit/Badge'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '~/kit/Card'
+import { Button, Text } from '@mrmeg/web-ui'
+import { Badge } from '@mrmeg/web-ui/kit/Badge'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@mrmeg/web-ui/kit/Card'
 
 import { Example } from '../Example'
 

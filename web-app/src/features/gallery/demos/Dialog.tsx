@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Button, notify, Text, TextInput } from '~/kit'
-import { AlertDialog, Dialog } from '~/kit/Dialog'
+import { Button, notify, Text, TextInput } from '@mrmeg/web-ui'
+import { AlertDialog, Dialog } from '@mrmeg/web-ui/kit/Dialog'
 
 import { Example } from '../Example'
 

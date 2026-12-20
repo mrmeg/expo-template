@@ -17,23 +17,22 @@ import { Link, useLocation } from '@tanstack/react-router'
 import { Fragment, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { BLOCKS, COMPONENTS } from '@/client/showcase/registry'
-
 import {
   ALL_CATEGORIES,
   COMPONENT_CATEGORIES,
   COMPONENT_CATEGORY_LABELS,
-  SHOWCASE_ROUTES,
-  blockDetailRoute,
-  componentDetailRoute,
+  WEB_SHOWCASE_ROUTES as SHOWCASE_ROUTES,
   countByCategory,
   groupComponentsByCategory,
-} from '~/features/explore/filters'
-import { cx, Icon } from '~/kit'
+  webBlockDetailRoute as blockDetailRoute,
+  webComponentDetailRoute as componentDetailRoute,
+} from '@/client/logic/showcase/filters'
+import { BLOCKS, COMPONENTS } from '@/client/showcase/registry'
+import { cx, Icon } from '@mrmeg/web-ui'
 
 import { APP_DESTINATIONS, LIBRARY_DESTINATIONS } from './destinations'
 import styles from './Shell.module.css'
-import { toggleThemePreference, useResolvedScheme, useThemePreference } from './theme'
+import { toggleThemePreference, useResolvedScheme, useThemePreference } from '@mrmeg/web-ui/ssr'
 
 export interface DrawerNavContentProps {
   /** Called after any nav link is activated (overlay drawer uses this to close). */

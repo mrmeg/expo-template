@@ -1,31 +1,8 @@
 import React from "react";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
-import {
-  OnboardingFlow,
-  type OnboardingPage,
-} from "@/client/features/onboarding/OnboardingFlow";
+import { OnboardingFlow } from "@/client/features/onboarding/OnboardingFlow";
 import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
-
-const PAGES: OnboardingPage[] = [
-  {
-    icon: "layers",
-    title: "A component library",
-    description:
-      "Buttons, forms, lists, dialogs and navigation, built on one set of design tokens, with light and dark themes.",
-  },
-  {
-    icon: "panels-top-left",
-    title: "Screens to start from",
-    description:
-      "Templates for sign-in, settings, pricing, dashboards and lists. Copy one into your app and change its content.",
-  },
-  {
-    icon: "server",
-    title: "Auth, billing and media wired in",
-    description:
-      "Sign-in, Stripe checkout and file uploads work once you add your keys. Without keys, each one stays off.",
-  },
-];
+import { ONBOARDING_STEPS } from "@/client/logic/onboarding/pages";
 
 /**
  * First-launch onboarding rendered inline above the main Stack by
@@ -46,7 +23,7 @@ export function OnboardingGate() {
   return (
     <Screen edges={["top", "bottom"]} padded={false} testID="onboarding-gate">
       <OnboardingFlow
-        pages={PAGES}
+        pages={ONBOARDING_STEPS}
         onComplete={handleComplete}
         onSkip={handleComplete}
         doneLabel="Get started"

@@ -5,43 +5,47 @@
 import { describe, expect, test } from 'bun:test'
 import { join, resolve } from 'node:path'
 
-import { template } from '../vite/template'
+import { createWebTemplatePlugin, PLATFORM_DIR, template } from '@mrmeg/web-ui/vite'
 
 const app = resolve(import.meta.dir, '..')
 const repo = resolve(app, '..')
-const plugin = template({ root: app, mode: 'test' })
+const plugin = createWebTemplatePlugin({ root: app, repoRoot: repo, mode: 'test' })
 
-function resolveId(request: string, importer: string): string | null {
+function resolveId(request: string, importer: string, instance = plugin): string | null {
   const context = {
     error(message: string): never {
       throw new Error(message)
     },
   }
-  const hook = plugin.resolveId as unknown as (this: typeof context, request: string, importer: string) => string | null
+  const hook = instance.resolveId as unknown as (this: typeof context, request: string, importer: string) => string | null
   return hook.call(context, request, importer)
 }
 
 const appFile = join(app, 'src/features/tasks/TasksPage.tsx')
+const pkgFile = join(app, 'packages/web-ui/src/kit/Image.tsx')
 const repoFile = join(repo, 'client/features/profile/profileStore.ts')
 
 describe('what resolves', () => {
   test('~/ is this app, @/ is the repository', () => {
-    expect(resolveId('~/app/hints', appFile)).toBe(join(app, 'src/app/hints.ts'))
+    expect(resolveId('~/app/destinations', appFile)).toBe(join(app, 'src/app/destinations.ts'))
     expect(resolveId('@/core/tasks/operations', appFile)).toBe(join(repo, 'core/tasks/operations.ts'))
   })
 
   test('a query rides along', () => {
-    expect(resolveId('~/styles/global.css?url', appFile)).toBe(`${join(app, 'src/styles/global.css')}?url`)
+    expect(resolveId('~/app/Shell.module.css?url', appFile)).toBe(`${join(app, 'src/app/Shell.module.css')}?url`)
   })
 
-  test('a workspace package is its source', () => {
+  test('a configured workspace package is its source, while @mrmeg/web-ui is left to Vite', () => {
     expect(resolveId('@mrmeg/expo-media/client', appFile)).toBe(join(repo, 'packages/media/src/client/index.ts'))
+    expect(resolveId('@mrmeg/web-ui', appFile)).toBeNull()
+    expect(resolveId('@mrmeg/web-ui/tokens', appFile)).toBeNull()
   })
 
   test('the platform modules shared logic reads are the stand-ins', () => {
-    expect(resolveId('react-native', repoFile)).toBe(join(app, 'src/platform/react-native.ts'))
-    expect(resolveId('@react-native-async-storage/async-storage', repoFile)).toBe(join(app, 'src/platform/async-storage.ts'))
-    expect(resolveId('expo-constants', repoFile)).toBe(join(app, 'src/platform/expo-constants.ts'))
+    expect(resolveId('react-native', repoFile)).toBe(join(PLATFORM_DIR, 'react-native.ts'))
+    expect(resolveId('@react-native-async-storage/async-storage', repoFile)).toBe(join(PLATFORM_DIR, 'async-storage.ts'))
+    expect(resolveId('expo-constants', repoFile)).toBe(join(PLATFORM_DIR, 'expo-constants.ts'))
+    expect(resolveId('react-native', pkgFile)).toBe(join(PLATFORM_DIR, 'react-native.ts'))
   })
 
   test('a repository file never resolves to its .native sibling', () => {
@@ -50,40 +54,46 @@ describe('what resolves', () => {
   })
 
   test('the Clerk client resolves to the browser implementation in test/dev and when Clerk is selected in production', () => {
-    expect(resolveId('@/client/features/auth/provider/clerkClient', appFile)).toBe(join(app, 'src/platform/clerk-client.ts'))
+    expect(resolveId('@/client/features/auth/provider/clerkClient', appFile)).toBe(join(PLATFORM_DIR, 'clerk-client.ts'))
 
-    const prodClerk = template({
+    const prodClerk = createWebTemplatePlugin({
       root: app,
+      repoRoot: repo,
       mode: 'production',
       publicEnv: { EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_123' },
     })
-    const resolveWith = (p: typeof prodClerk, req: string) => {
-      const ctx = { error(msg: string): never { throw new Error(msg) } }
-      return (p.resolveId as unknown as (this: typeof ctx, r: string, i: string) => string | null).call(ctx, req, appFile)
-    }
-    expect(resolveWith(prodClerk, '@/client/features/auth/provider/clerkClient')).toBe(join(app, 'src/platform/clerk-client.ts'))
+    expect(resolveId('@/client/features/auth/provider/clerkClient', appFile, prodClerk)).toBe(
+      join(PLATFORM_DIR, 'clerk-client.ts'),
+    )
   })
 
   test('the Clerk client resolves to the zero-SDK stub in auth-off and Cognito-only production builds', () => {
     const resolveWith = (publicEnv: Record<string, string>) => {
       const p = template({ root: app, mode: 'production', publicEnv })
-      const ctx = { error(msg: string): never { throw new Error(msg) } }
-      return (p.resolveId as unknown as (this: typeof ctx, r: string, i: string) => string | null).call(
-        ctx,
-        '@/client/features/auth/provider/clerkClient',
-        appFile,
-      )
+      return resolveId('@/client/features/auth/provider/clerkClient', appFile, p)
     }
-    expect(resolveWith({})).toBe(join(app, 'src/platform/clerk-client-stub.ts'))
+    expect(resolveWith({})).toBe(join(PLATFORM_DIR, 'clerk-client-stub.ts'))
     expect(resolveWith({
       EXPO_PUBLIC_USER_POOL_ID: 'us-east-1_abc',
       EXPO_PUBLIC_USER_POOL_CLIENT_ID: 'client_123',
-    })).toBe(join(app, 'src/platform/clerk-client-stub.ts'))
+    })).toBe(join(PLATFORM_DIR, 'clerk-client-stub.ts'))
     expect(resolveWith({
       EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_123',
       EXPO_PUBLIC_USER_POOL_ID: 'us-east-1_abc',
       EXPO_PUBLIC_USER_POOL_CLIENT_ID: 'client_123',
-    })).toBe(join(app, 'src/platform/clerk-client-stub.ts'))
+    })).toBe(join(PLATFORM_DIR, 'clerk-client-stub.ts'))
+  })
+
+  test('custom workspacePackages skips non-existent folders gracefully', () => {
+    const custom = createWebTemplatePlugin({
+      root: app,
+      repoRoot: repo,
+      mode: 'test',
+      workspacePackages: ['ops', 'does-not-exist'],
+    })
+    expect(resolveId('@mrmeg/ops/client', appFile, custom)).toBe(join(repo, 'packages/ops/src/client/index.ts'))
+    // Media was not listed, so Vite handles it instead of throwing.
+    expect(resolveId('@mrmeg/expo-media/client', appFile, custom)).toBeNull()
   })
 })
 

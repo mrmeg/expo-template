@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { TranslateFn } from '@/client/features/auth/components/validators'
 
-import type { FlowError } from './useAuthFlow'
+import type { FlowError } from '@/client/logic/auth/authFlow'
 
 /** `t`, narrowed to what the shared validators take. */
 export function useTranslate(): TranslateFn {

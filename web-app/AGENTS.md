@@ -15,22 +15,22 @@ Logic is shared with the Expo and NitroUI apps. Views are not.
   `client/features/`, hooks there that hold no view (`useTasksBoard`), the
   translations, the showcase registry, the icon glyphs, the kit's constants
   (`@mrmeg/expo-ui/constants`), `shared/`, and all of `server/`.
-- **Written here**: every component and page. `src/kit/` is the component kit,
-  `src/features/<name>/` holds a feature's pages, `src/routes/` the route
-  files, `src/app/` the shell and what every page needs.
-- `vite/template.ts` enforces the line: a file that imports `react-native`,
-  an `expo-*` module, `@rn-primitives/*` or any other native view dependency
-  fails the build, and the message names the importer. The few modules shared
-  logic reads from them have stand-ins in `src/platform/` (`Platform.OS`, the
-  app version, the request's headers, AsyncStorage over `localStorage`). If
-  shared logic you need sits in a file with a view import, move the logic to a
-  file without one in the repository (`client/logic/` is the place) and import
-  that from both apps. Do not copy it. Three copies exist, each named at the
-  top of its file: `src/features/auth/useAuthFlow.ts` (from `AuthScreen.tsx`),
-  `src/features/profile/useChangePassword.ts` (from `ChangePasswordSheet.tsx`)
-  and `src/features/media/library.ts` (from the Media tab's route file).
-  Change one together with its original until the original moves out of its
-  view file.
+- **Written here**: `@mrmeg/web-ui` (`packages/web-ui/`) holds the reusable
+  component kit (`src/kit/`), design tokens, SSR preference helpers (`src/ssr/`),
+  platform stand-ins (`src/platform/`), Vite resolver plugin (`src/vite/`), and
+  Bun server wrapper (`src/server/`). The app itself (`src/`) is a thin consumer:
+  `src/features/<name>/` holds a feature's pages, `src/routes/` the route files,
+  and `src/app/` the shell and app-level wiring.
+- `@mrmeg/web-ui/vite` (`createWebTemplatePlugin`) enforces the line: a file
+  that imports `react-native`, an `expo-*` module, `@rn-primitives/*` or any
+  other native view dependency fails the build, and the message names the
+  importer. The few modules shared logic reads from them have stand-ins in
+  `packages/web-ui/src/platform/` (`Platform.OS`, the app version, the
+  request's headers, AsyncStorage over `localStorage`). If shared logic you
+  need sits in a file with a view import, move the logic to a file without one
+  in the repository (`client/logic/` for framework-free modules, or
+  `client/features/<name>/hooks/` for view-free React hooks) and import that
+  from both apps. Do not copy it.
 - A file only native can run gets a `.native` sibling in the repository, with
   the plain file as the web's (`packages/media/src/client/nativeFile.ts`).
   A lazy `import()` of a native module is not enough: Metro tolerates it, this
@@ -64,7 +64,7 @@ Logic is shared with the Expo and NitroUI apps. Views are not.
 - The router, the query client and the i18n instance are made per request
   (`src/router.tsx`). Never hold response data at module scope.
 
-### The kit (`src/kit/`)
+### The kit (`packages/web-ui/src/kit/`, imported from `@mrmeg/web-ui`)
 
 - One component per file: `Name.tsx` with `Name.module.css` beside it. Names,
   variants and sizes are the Expo kit's (`packages/ui/src/components`,

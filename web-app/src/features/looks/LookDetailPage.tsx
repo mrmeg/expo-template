@@ -23,7 +23,7 @@ import { LookDisplayContext, type SampleScreen } from '@/client/showcase/looks/c
 import type { FontVariant } from '@mrmeg/expo-ui/constants'
 import { defaultShapeRadius, defaultTreatments, refinedLook } from '@mrmeg/expo-ui/state'
 
-import { setThemePreference, useResolvedScheme } from '~/app/theme'
+import { setThemePreference, useResolvedScheme } from '@mrmeg/web-ui/ssr'
 import {
   Badge,
   Button,
@@ -41,7 +41,7 @@ import {
   Text,
   type TextFamily,
   type TextSemantic,
-} from '~/kit'
+} from '@mrmeg/web-ui'
 
 import { CodeSnippet } from './CodeSnippet'
 import { HomeSample } from './HomeSample'

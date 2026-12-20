@@ -2,8 +2,8 @@
  * Horizontal category filter chips & wrapping playground option chips,
  * ported from `client/showcase/GalleryChips.tsx`.
  */
-import { ALL_CATEGORIES, type CategoryFilter } from '~/features/explore/filters'
-import { cx } from '~/kit'
+import { ALL_CATEGORIES, type CategoryFilter } from '@/client/logic/showcase/filters'
+import { cx } from '@mrmeg/web-ui'
 
 import styles from './GalleryChips.module.css'
 
