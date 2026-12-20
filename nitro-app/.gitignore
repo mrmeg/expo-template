@@ -6,8 +6,13 @@ node_modules/
 android/.gradle/
 android/.kotlin/
 android/local.properties
+android/keystore.properties
 android/**/build/
 android/**/.cxx/
+*.jks
+*.keystore
+!android/app/debug.keystore
+dist-release/
 
 # The repository root ignores ios/ and android/ (Expo generates its own). NitroUI's are source files.
 !ios/

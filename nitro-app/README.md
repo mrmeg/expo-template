@@ -5,17 +5,30 @@ is React and TypeScript on its own renderer: UIKit views on iOS, Android views
 on Android, Hermes underneath. It is not React Native, and it has no web target.
 
 Nothing was rewritten. The screens are the repository's own source (`client/`,
-`core/`, `packages/ui/src`, the routes under `app/`), imported unchanged. This
-directory supplies what that source expects to find underneath it:
+`core/`, `packages/ui/src`, the routes under `app/`), imported unchanged. The
+reusable pieces now live in workspace packages under `packages/` so another
+Expo app can install them without copying them:
 
-- `rn/` is the part of `react-native` the template uses, drawn with NitroUI views.
-- `shims/` stands in for each Expo or third-party module with no NitroUI build.
-- `overlay/` replaces a repository file, by path, where a kit component needs a
-  native piece.
-- `Modules/Host` is a native module (Swift and Kotlin) for what NitroUI 0.6.1
-  does not expose yet.
-- `bundler/template.ts` is the bundler plugin that wires the four together.
-- `patches/` holds two small fixes to NitroUI itself.
+- `packages/nitro-compat` (`@mrmeg/nitro-compat`): the React Native stand-in
+  layer (`src/rn/`), Expo/Reanimated/WebView/Sentry/Cognito shims (`src/shims/`),
+  kit overlays (`src/overlay/`), and parameterized Rolldown bundler plugin
+  (`createNitroCompatPlugin` in `src/bundler/`).
+- `packages/nitro-host` (`@mrmeg/nitro-host`): native Swift and Kotlin module
+  filling what NitroUI 0.6.1 does not expose yet (accessibility, text styling
+  and attributed runs, text input options, ScrollView pull-to-refresh, header
+  buttons, media picker/upload/processing/AVPlayer/Media3, embedded WebView,
+  status bar icons, preferred locales, native crash persistence).
+- `packages/nitro-notifications` (`nitro-notifications`): standalone
+  Margelo-style push and local notifications package (`UNUserNotificationCenter`
+  / APNs on iOS, `NotificationManagerCompat` / channels / `POST_NOTIFICATIONS` /
+  optional FCM on Android) plus an `expo-notifications` compatibility adapter.
+- `packages/nitro-updates` (`nitro-updates`): standalone Margelo-style OTA
+  updates package with Ed25519 manifest signing, SHA-256 verification, atomic
+  staging, two-phase crash-rollback watchdog, OTA asset fallback bundler plugin,
+  self-hostable CLI publisher, and an `expo-updates` compatibility adapter.
+- `bundler/template.ts`: thin app-specific call to `createNitroCompatPlugin`.
+- `patches/`: three minimal fixes to NitroUI itself (`nitro-ui-renderer`,
+  `nitro-ui-layout-yoga`, and the `BundleLoader` hook in `nitro-ui-runtime`).
 
 It is built against **NitroUI 0.6.1**, pinned exactly: `rn/` reaches a few
 renderer files by path, and the patches name that version. NitroUI is pre-1.0
@@ -220,46 +233,45 @@ Expo app.
 ### Where it differs from the Expo app
 
 NitroUI 0.6.1 does not ship these out of the box, and the port does not add
-them yet — each with what the app does instead:
+them yet:
 
-- **No web.** NitroUI targets iOS and Android only.
+- **No web.** NitroUI targets iOS and Android only (paired with `web-app/` on React DOM + Vite).
 - **No camera capture, Picture in Picture or lock-screen media controls.** The
   template app itself uses the photo library rather than the camera; calling
   `launchCameraAsync` ends as cancelled, `isPictureInPictureSupported()` returns
   `false`, and `setActiveForLockScreen` is a no-op.
 - **A web page opens in the system browser**, not in a sheet over the app. The
   hand-off still ends as it should: with the return link, or as dismissed when
-  the person comes back without one (`rn/authSession.ts`).
-- **No social sign-in and no Clerk.** Cognito's Managed Login needs a code
-  exchange the Cognito shim does not have, and Clerk's SDK has no NitroUI build.
-- **Not drawn:** `zIndex`, `letterSpacing`, italic, underline and
-  strikethrough, dashed and dotted borders, radial gradients (the screen glow),
-  glass and blur, a different radius per corner, and styled runs inside a
-  `Text` (the whole text takes the outer style).
-- **No pull to refresh, sticky headers or header buttons.** A scroll view's
-  `refreshControl` and `stickyHeaderIndices` and a screen's `headerRight` are
-  dropped.
-- **Fonts come only from bundled files.** The code font is a bundled Roboto
-  Mono, where the Expo app uses each platform's own monospace.
-- **Lists draw every row.** `FlatList` and `SectionList` are scroll views, which
-  is fine at the template's sizes and wrong for a long feed. `scrollToIndex`
-  and `onViewableItemsChanged` do nothing.
+  the person comes back without one (`rn/authSession.ts`), including Cognito
+  Managed Login PKCE (`signInWithRedirect`).
+- **No Clerk SDK.** Clerk's SDK has no NitroUI build.
+- **Not drawn:** `zIndex`, dashed and dotted borders, radial gradients (the
+  screen glow), glass and blur, and a different radius per corner.
+- **Fonts come only from bundled files** (plus dynamically registered OTA fonts).
+  The code font is a bundled Roboto Mono, where the Expo app uses each platform's own monospace.
 - **Paging is done in JavaScript.** Carousels, the media viewer and onboarding
   snap with the app's own code, because NitroUI's scroll view has no paging.
-- **Animations** that the Expo app runs with Reanimated run with the kit's plain
-  `Animated` paths, drawn straight to the view.
 - **`@expo/ui` controls** (the native text field, segmented control and slider)
   are the kit's own view-drawn versions.
 - **Navigation bars are the platform's.** The header's scroll-driven behaviour
-  in the Expo app is UIKit's large title and Android's app bar here. On iOS 26
-  and later the back button keeps the system colour.
+  in the Expo app is UIKit's large title and Android's app bar here, with native
+  `headerLeft`/`headerRight` buttons wired through `@mrmeg/nitro-host`. On iOS
+  26 and later the back button keeps the system colour.
 - **A password is sent as Cognito's `USER_AUTH` PASSWORD factor**, over TLS,
   where Amplify sends an SRP proof. The pool from `scripts/create-cognito-pool.sh`
-  allows it.
-- **Sentry reports nothing.** The SDK has no NitroUI build; its shim accepts a
-  DSN and does nothing.
-- **Language follows the device's first locale.** The ordered list of preferred
-  languages needs a native call nothing makes yet.
+  allows it. Social sign-in uses Cognito Managed Login with PKCE (`S256`).
+
+What is now closed on top of NitroUI 0.6.1:
+- **Push and local notifications** (`nitro-notifications` + `expo-notifications` shim).
+- **Over-the-air updates** (`nitro-updates` + `expo-updates` shim + `nitro-ui-runtime` `BundleLoader` patch).
+- **Production release signing and store pipeline** (`android/app/build.gradle.kts` env/`keystore.properties` signing, `scripts/generate-android-keystore.sh`, `scripts/release.ts`, `docs/release-pipeline.md`).
+- **Crash and error reporting** (`@sentry/react-native` HTTP Envelope client + native uncaught exception persistence).
+- **Recycled long lists, pull to refresh, sticky headers, and header buttons** (`FlatList`/`SectionList` on NitroUI `List`, native `RefreshControl` on both `List` and `ScrollView`, `scrollToIndex`, `onViewableItemsChanged`, sticky headers, native `UIBarButtonItem`/`Toolbar` buttons).
+- **Rich text styling** (`letterSpacing`, italic, underline, strikethrough, and styled nested `<Text>` runs).
+- **Direct-mode `react-native-reanimated` shim** (shared values, animated styles, `withTiming`/`withSpring`/sequence/repeat, entering builders).
+- **Embedded native `WebView`** (`react-native-webview` backed by `WKWebView` / Android `WebView`).
+- **Ordered preferred device locales** (`expo-localization` via `Locale.preferredLanguages` / `LocaleList`).
+- **Known UI fixes** (ErrorBoundary details box sizing, SegmentedControl light/dark examples, `replace` palette guard, Android light status bar icons over MediaViewer, multiline field bottom padding, portrait video `maxHeight` clipping).
 
 Every prop `rn/` drops is logged once by name, so the app's log is the full list.
 

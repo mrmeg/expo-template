@@ -14,6 +14,14 @@ final class SceneDelegate: NitroUISceneDelegate {
     if let url = connectionOptions.urlContexts.first?.url {
       Thread.main.threadDictionary["AppHost.initialURL"] = url.absoluteString
     }
+    if let response = connectionOptions.notificationResponse {
+      Thread.main.threadDictionary["NitroNotifications.initialResponse"] = response
+      NotificationCenter.default.post(
+        name: Notification.Name("NitroNotifications.didReceiveNotificationResponse"),
+        object: nil,
+        userInfo: ["response": response]
+      )
+    }
     super.scene(scene, willConnectTo: session, options: connectionOptions)
   }
 

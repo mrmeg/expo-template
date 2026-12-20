@@ -9,7 +9,8 @@
  */
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react'
 import { View } from 'react-native'
-import { setTabBarColors, setTintColor } from 'app-host'
+import { setTabBarColors, setTintColor } from '@mrmeg/nitro-host'
+import { confirmUpdateReady } from 'nitro-updates'
 import { createBottomTabNavigator, createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { useSafeAreaInsets } from 'nitro-ui-renderer'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -176,6 +177,11 @@ function AppContent() {
   }, [])
 
   useEffect(() => syncThemeFromEnvironment(), [])
+
+  // Confirm healthy boot once startup finishes so any staged OTA update is promoted to verified.
+  useEffect(() => {
+    if (ready) confirmUpdateReady()
+  }, [ready])
 
   const background = colors[scheme ?? 'light'].colors.background
 

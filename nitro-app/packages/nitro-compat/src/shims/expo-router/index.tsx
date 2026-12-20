@@ -1,0 +1,961 @@
+/**
+ * `expo-router`, for screens written against it, on NitroUI's navigation.
+ *
+ * Expo Router finds routes in `app/`. Here the app registers them
+ * (`src/routes.tsx` calls `configureRoutes`), and this module turns an href
+ * such as `/components/button` into the screen name and params that
+ * React Navigation, which NitroUI's navigators are built on, navigates by.
+ */
+import {
+  Children,
+  cloneElement,
+  Fragment,
+  isValidElement,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
+import {
+  CommonActions,
+  createNavigationContainerRef,
+  StackActions,
+  useFocusEffect,
+  useIsFocused,
+  useNavigation as useCoreNavigation,
+  useRoute,
+  type NavigationState,
+  type PartialState,
+} from '@react-navigation/core'
+import {
+  clearHeaderButtons,
+  setHeaderButtons,
+  type HeaderButton,
+  type HeaderButtonSide,
+} from '@mrmeg/nitro-host'
+import { ViewControllerContext } from 'nitro-ui-renderer'
+import type { View as NativeView } from 'nitro-ui-renderer/hybrids'
+import { useThemeStore } from '@mrmeg/expo-ui/state/themeStore'
+import { Linking } from '~/rn/apis'
+import { rgba } from '~/rn/native'
+import { flattenStyle } from '~/rn/style'
+import { Text } from '~/rn/Text'
+import { pathOfLink } from './links'
+
+export { useFocusEffect, useIsFocused }
+
+type Params = Record<string, string | string[] | undefined>
+type HrefObject = { pathname: string; params?: Record<string, unknown> }
+export type Href = string | HrefObject
+
+export interface RouteDefinition {
+  /** The screen name in the navigator, as Expo Router names it: `(demos)/components/[id]`. */
+  name: string
+  /** The tab navigator's screen this route is a tab of, when it is one. */
+  tabOf?: string
+}
+
+interface CompiledRoute extends RouteDefinition {
+  /** The URL segments, without groups: `['components', '[id]']`. */
+  segments: string[]
+  path: string
+}
+
+let routes: CompiledRoute[] = []
+
+function segmentsOf(name: string): string[] {
+  return name.split('/').filter(segment => segment !== '' && segment !== 'index' && !(segment.startsWith('(') && segment.endsWith(')')))
+}
+
+/** Registers the app's routes. Static segments are matched before dynamic ones. */
+export function configureRoutes(definitions: readonly RouteDefinition[]): void {
+  routes = definitions.map(definition => {
+    const segments = segmentsOf(definition.name)
+    return { ...definition, segments: segments, path: `/${segments.join('/')}` }
+  })
+  routes.sort((a, b) => a.segments.filter(segment => segment.startsWith('[')).length - b.segments.filter(segment => segment.startsWith('[')).length)
+}
+
+interface Target {
+  route: CompiledRoute
+  params: Params
+}
+
+function matchPath(pathname: string): Target | undefined {
+  const parts = segmentsOf(pathname.split('#')[0] as string)
+  for (const route of routes) {
+    const params: Params = {}
+    let matched = true
+    let index = 0
+    for (; index < route.segments.length; index++) {
+      const segment = route.segments[index] as string
+      if (segment.startsWith('[...')) {
+        params[segment.slice(4, -1)] = parts.slice(index).map(decodeURIComponent)
+        index = parts.length
+        break
+      }
+      const part = parts[index]
+      if (part === undefined) {
+        matched = false
+        break
+      }
+      if (segment.startsWith('[')) params[segment.slice(1, -1)] = decodeURIComponent(part)
+      else if (segment !== part) {
+        matched = false
+        break
+      }
+    }
+    if (matched && index >= parts.length && (index === route.segments.length || route.segments[index - 1]?.startsWith('[...') === true)) {
+      return { route: route, params: params }
+    }
+  }
+  return undefined
+}
+
+/** The route and params an href names, or undefined when no route matches. */
+export function resolveHref(href: Href): Target | undefined {
+  const pathname = typeof href === 'string' ? href : href.pathname
+  const [path = '', query = ''] = pathname.split('?')
+  const target = matchPath(path)
+  if (target === undefined) return undefined
+  for (const [key, value] of new URLSearchParams(query)) target.params[key] = value
+  if (typeof href !== 'string' && href.params !== undefined) {
+    for (const key in href.params) {
+      const value = href.params[key]
+      if (value === undefined || value === null) continue
+      target.params[key] = Array.isArray(value) ? value.map(String) : String(value)
+    }
+  }
+  return target
+}
+
+/** The path of a route with its params filled in, for `usePathname`. */
+function pathFor(route: CompiledRoute, params: Params | undefined): string {
+  const parts = route.segments.map(segment => {
+    if (segment.startsWith('[...')) {
+      const value = params?.[segment.slice(4, -1)]
+      return Array.isArray(value) ? value.join('/') : String(value ?? '')
+    }
+    if (segment.startsWith('[')) return String(params?.[segment.slice(1, -1)] ?? segment)
+    return segment
+  })
+  return `/${parts.join('/')}`
+}
+
+export const navigationRef = createNavigationContainerRef()
+
+interface Location {
+  pathname: string
+  params: Params
+  segments: string[]
+}
+
+const HOME: Location = { pathname: '/', params: {}, segments: [] }
+let location: Location = HOME
+const locationListeners = new Set<() => void>()
+
+type AnyState = NavigationState | PartialState<NavigationState>
+
+function focusedRoute(state: AnyState): { name: string; params?: Params } | undefined {
+  let current: AnyState | undefined = state
+  let found: { name: string; params?: Params } | undefined
+  while (current !== undefined) {
+    const route = current.routes[current.index ?? current.routes.length - 1] as { name: string; params?: Params; state?: AnyState } | undefined
+    if (route === undefined) break
+    found = route
+    current = route.state
+  }
+  return found
+}
+
+/** Call from `NavigationContainer`'s `onStateChange` and `onReady`. */
+export function syncLocation(): void {
+  if (!navigationRef.isReady()) return
+  const root = navigationRef.getRootState()
+  const focused = root === undefined ? undefined : focusedRoute(root)
+  if (focused === undefined) return
+  const route = routes.find(candidate => candidate.name === focused.name)
+  const next: Location = route === undefined
+    ? { pathname: `/${focused.name}`, params: focused.params ?? {}, segments: [focused.name] }
+    : { pathname: pathFor(route, focused.params), params: focused.params ?? {}, segments: route.name.split('/') }
+  if (next.pathname === location.pathname && JSON.stringify(next.params) === JSON.stringify(location.params)) return
+  location = next
+  for (const listener of [...locationListeners]) listener()
+}
+
+function subscribeLocation(listener: () => void): () => void {
+  locationListeners.add(listener)
+  return () => {
+    locationListeners.delete(listener)
+  }
+}
+
+function go(href: Href, how: 'push' | 'navigate' | 'replace'): void {
+  if (!navigationRef.isReady()) return
+  const target = resolveHref(href)
+  if (target === undefined) {
+    console.warn(`[router] no route matches ${typeof href === 'string' ? href : href.pathname}`)
+    return
+  }
+  const { route, params } = target
+  if (route.tabOf !== undefined) {
+    // A tab is reached through the screen that holds the tab bar.
+    navigationRef.dispatch(CommonActions.navigate(route.tabOf, { screen: route.name, params: params }))
+    return
+  }
+  if (how === 'push') navigationRef.dispatch(StackActions.push(route.name, params))
+  else if (how === 'replace') replaceTop(route.name, params)
+  else navigationRef.dispatch(CommonActions.navigate(route.name, params))
+}
+
+// ---------------------------------------------------------------------------
+// Replace palette guard
+// ---------------------------------------------------------------------------
+
+/** How long NitroUI's native push takes, with room to spare. */
+const PUSH_SETTLES_MS = 600
+/** Window after `CommonActions.reset` during which outgoing unmount `useEffect` cleanups flush. */
+const UNMOUNT_FLUSH_MS = 100
+
+export interface ThemeOverrideSnapshot {
+  colorOverrides: Record<string, unknown>
+  shapeOverrides: Record<string, unknown>
+  treatmentOverrides: Record<string, unknown>
+  fontOverrides: Record<string, unknown>
+}
+
+export interface ThemeOverrideStoreLike {
+  getState(): ThemeOverrideSnapshot & {
+    setColors(next: Record<string, unknown>): void
+    setShape(next: Record<string, unknown>): void
+    setTreatments(next: Record<string, unknown>): void
+    setFonts(next: Record<string, unknown>): void
+  }
+  subscribe(listener: (state: ThemeOverrideSnapshot) => void): () => void
+}
+
+function hasEntries(value: Record<string, unknown> | undefined | null): boolean {
+  return value !== undefined && value !== null && Object.keys(value).length > 0
+}
+
+function snapshotOverrides(store: ThemeOverrideStoreLike): ThemeOverrideSnapshot {
+  const s = store.getState()
+  return {
+    colorOverrides: s.colorOverrides,
+    shapeOverrides: s.shapeOverrides,
+    treatmentOverrides: s.treatmentOverrides,
+    fontOverrides: s.fontOverrides,
+  }
+}
+
+/**
+ * Protects theme overrides installed by an incoming screen during `replaceTop`'s delayed removal
+ * of the outgoing screen: if the outgoing screen's unmount cleanup resets an override slot to `{}`
+ * even though the incoming screen wrote its own override after push, that override is immediately
+ * restored. Slots the incoming screen did NOT touch are left to clear back to package defaults.
+ */
+export function runGuardedReplaceReset(
+  before: ThemeOverrideSnapshot,
+  store: ThemeOverrideStoreLike,
+  runReset: () => void,
+  flushWindowMs = UNMOUNT_FLUSH_MS,
+): () => void {
+  const incoming = snapshotOverrides(store)
+  let keepColors =
+    incoming.colorOverrides !== before.colorOverrides && hasEntries(incoming.colorOverrides)
+      ? incoming.colorOverrides
+      : undefined
+  let keepShape =
+    incoming.shapeOverrides !== before.shapeOverrides && hasEntries(incoming.shapeOverrides)
+      ? incoming.shapeOverrides
+      : undefined
+  let keepTreatments =
+    incoming.treatmentOverrides !== before.treatmentOverrides && hasEntries(incoming.treatmentOverrides)
+      ? incoming.treatmentOverrides
+      : undefined
+  let keepFonts =
+    incoming.fontOverrides !== before.fontOverrides && hasEntries(incoming.fontOverrides)
+      ? incoming.fontOverrides
+      : undefined
+
+  if (
+    keepColors === undefined &&
+    keepShape === undefined &&
+    keepTreatments === undefined &&
+    keepFonts === undefined
+  ) {
+    runReset()
+    return () => {}
+  }
+
+  let restoring = false
+  let active = true
+
+  const reconcile = (state: ThemeOverrideSnapshot) => {
+    if (!active || restoring) return
+    restoring = true
+    try {
+      const api = store.getState()
+      if (keepColors !== undefined) {
+        if (!hasEntries(state.colorOverrides)) api.setColors(keepColors)
+        else if (state.colorOverrides !== keepColors) keepColors = undefined
+      }
+      if (keepShape !== undefined) {
+        if (!hasEntries(state.shapeOverrides)) api.setShape(keepShape)
+        else if (state.shapeOverrides !== keepShape) keepShape = undefined
+      }
+      if (keepTreatments !== undefined) {
+        if (!hasEntries(state.treatmentOverrides)) api.setTreatments(keepTreatments)
+        else if (state.treatmentOverrides !== keepTreatments) keepTreatments = undefined
+      }
+      if (keepFonts !== undefined) {
+        if (!hasEntries(state.fontOverrides)) api.setFonts(keepFonts)
+        else if (state.fontOverrides !== keepFonts) keepFonts = undefined
+      }
+    } finally {
+      restoring = false
+    }
+  }
+
+  const unsubscribe = store.subscribe(reconcile)
+  runReset()
+  reconcile(store.getState())
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const cancel = () => {
+    if (!active) return
+    active = false
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+    unsubscribe()
+  }
+  timer = setTimeout(cancel, flushWindowMs)
+  return cancel
+}
+
+let cancelActiveReplaceGuard: (() => void) | undefined
+
+/**
+ * `replace`, as a push followed by taking the old screen out from under the new one.
+ *
+ * React Navigation's own REPLACE swaps the top route in one step. NitroUI 0.6.1's
+ * native stack reads a top screen that went away as the user going back, and
+ * answers by popping the screen that replaced it.
+ */
+function replaceTop(name: string, params: Params | undefined): void {
+  const before = navigationRef.getRootState()
+  const replaced = before?.routes[before.index]
+  const themeStore = useThemeStore as unknown as ThemeOverrideStoreLike
+  const beforeTheme = snapshotOverrides(themeStore)
+  cancelActiveReplaceGuard?.()
+  cancelActiveReplaceGuard = undefined
+
+  navigationRef.dispatch(StackActions.push(name, params))
+  if (replaced === undefined) return
+  setTimeout(() => {
+    if (!navigationRef.isReady()) return
+    const state = navigationRef.getRootState()
+    if (state === undefined) return
+    const routes = state.routes.filter(candidate => candidate.key !== replaced.key)
+    // Gone already (the user went back), or it is the screen on top again: leave the stack alone.
+    if (routes.length === state.routes.length || state.routes[state.index]?.key === replaced.key) return
+    cancelActiveReplaceGuard = runGuardedReplaceReset(beforeTheme, themeStore, () => {
+      navigationRef.dispatch({ ...CommonActions.reset({ ...state, routes: routes, index: routes.length - 1 } as never), target: state.key })
+    })
+  }, PUSH_SETTLES_MS)
+}
+
+export const router = {
+  push: (href: Href) => go(href, 'push'),
+  navigate: (href: Href) => go(href, 'navigate'),
+  replace: (href: Href) => go(href, 'replace'),
+  back() {
+    if (navigationRef.isReady() && navigationRef.canGoBack()) navigationRef.goBack()
+  },
+  canGoBack: () => navigationRef.isReady() && navigationRef.canGoBack(),
+  canDismiss: () => navigationRef.isReady() && navigationRef.canGoBack(),
+  dismiss() {
+    router.back()
+  },
+  dismissAll() {
+    if (navigationRef.isReady()) navigationRef.dispatch(StackActions.popToTop())
+  },
+  dismissTo: (href: Href) => go(href, 'navigate'),
+  setParams(params: Record<string, unknown>) {
+    if (navigationRef.isReady()) navigationRef.dispatch(CommonActions.setParams(params))
+  },
+  prefetch(_href: Href) {},
+}
+
+let watchingLinks = false
+
+/**
+ * Opens the link that started the app, then each one that arrives while it runs. Call once
+ * navigation is ready. A link to a screen already in the stack goes back to it, as `navigate` does.
+ */
+export function watchLinks(): void {
+  if (watchingLinks) return
+  watchingLinks = true
+  const open = (url: string | null) => {
+    const path = url === null ? undefined : pathOfLink(url)
+    if (path !== undefined) go(path, 'navigate')
+  }
+  void Linking.getInitialURL().then(open)
+  Linking.addEventListener('url', event => open(event.url))
+}
+
+export function useRouter() {
+  return router
+}
+
+export function usePathname(): string {
+  return useSyncExternalStore(subscribeLocation, () => location.pathname)
+}
+
+export function useSegments(): string[] {
+  return useSyncExternalStore(subscribeLocation, () => location).segments
+}
+
+export function useGlobalSearchParams<Shape extends Params = Params>(): Shape {
+  return useSyncExternalStore(subscribeLocation, () => location).params as Shape
+}
+
+const NO_PARAMS: Params = {}
+
+export function useLocalSearchParams<Shape extends Params = Params>(): Shape {
+  const route = useRoute()
+  return ((route.params as Params | undefined) ?? NO_PARAMS) as Shape
+}
+
+export function useRootNavigationState(): NavigationState | undefined {
+  return useSyncExternalStore(subscribeLocation, () => (navigationRef.isReady() ? navigationRef.getRootState() : undefined))
+}
+
+export function useNavigationContainerRef() {
+  return navigationRef
+}
+
+/** Loaders run on the web server. A native screen fetches its data itself, so there is nothing to read. */
+export function useLoaderData<Data>(): Data {
+  return undefined as Data
+}
+
+export interface LinkProps {
+  href: Href
+  asChild?: boolean
+  replace?: boolean
+  push?: boolean
+  children?: ReactNode
+  onPress?: (event: unknown) => void
+  style?: unknown
+  [prop: string]: unknown
+}
+
+export function Link({ href, asChild, replace, children, onPress, style }: LinkProps) {
+  const open = (event: unknown) => {
+    onPress?.(event)
+    go(href, replace === true ? 'replace' : 'push')
+  }
+  if (asChild === true && isValidElement(children)) {
+    const child = children as ReactElement<{ onPress?: (event: unknown) => void }>
+    const childPress = child.props.onPress
+    return cloneElement(child, {
+      onPress: (event: unknown) => {
+        childPress?.(event)
+        open(event)
+      },
+    })
+  }
+  return <Text style={style} onPress={open}>{children}</Text>
+}
+
+// ---------------------------------------------------------------------------
+// Native header button extraction (`headerRight` / `headerLeft`)
+// ---------------------------------------------------------------------------
+
+const ICON_TO_SF_SYMBOL: Record<string, string> = {
+  plus: 'plus',
+  add: 'plus',
+  'plus-circle': 'plus.circle',
+  x: 'xmark',
+  close: 'xmark',
+  xmark: 'xmark',
+  cancel: 'xmark',
+  search: 'magnifyingglass',
+  'magnifying-glass': 'magnifyingglass',
+  magnifyingglass: 'magnifyingglass',
+  share: 'square.and.arrow.up',
+  'share-2': 'square.and.arrow.up',
+  upload: 'square.and.arrow.up',
+  settings: 'gearshape',
+  cog: 'gearshape',
+  gear: 'gearshape',
+  gearshape: 'gearshape',
+  trash: 'trash',
+  'trash-2': 'trash',
+  delete: 'trash',
+  pencil: 'pencil',
+  edit: 'pencil',
+  'edit-2': 'pencil',
+  'edit-3': 'pencil',
+  'square-pen': 'pencil',
+  info: 'info.circle',
+  'info-circle': 'info.circle',
+  'more-horizontal': 'ellipsis',
+  'more-vertical': 'ellipsis',
+  ellipsis: 'ellipsis',
+  'ellipsis-vertical': 'ellipsis',
+  more: 'ellipsis',
+  check: 'checkmark',
+  checkmark: 'checkmark',
+  refresh: 'arrow.clockwise',
+  'refresh-cw': 'arrow.clockwise',
+  'rotate-cw': 'arrow.clockwise',
+  filter: 'line.3.horizontal.decrease.circle',
+  sliders: 'line.3.horizontal.decrease.circle',
+  'sliders-horizontal': 'line.3.horizontal.decrease.circle',
+  bell: 'bell',
+  notifications: 'bell',
+  heart: 'heart',
+  bookmark: 'bookmark',
+  star: 'star',
+  download: 'arrow.down.circle',
+  send: 'paperplane',
+  calendar: 'calendar',
+  camera: 'camera',
+  folder: 'folder',
+  mail: 'envelope',
+  menu: 'line.3.horizontal',
+  'chevron-left': 'chevron.left',
+  'chevron-right': 'chevron.right',
+  'arrow-left': 'arrow.left',
+}
+
+export function mapHeaderIconName(name: string | undefined): string | undefined {
+  if (name === undefined) return undefined
+  const trimmed = name.trim()
+  if (trimmed === '') return undefined
+  const mapped = ICON_TO_SF_SYMBOL[trimmed.toLowerCase()]
+  if (mapped !== undefined) return mapped
+  // Already an SF Symbol name (e.g. "square.and.arrow.up" or "info.circle").
+  if (trimmed.includes('.')) return trimmed
+  return trimmed
+}
+
+function collectNodeText(node: unknown, depth = 0): string {
+  if (depth > 8 || node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string') return node
+  if (typeof node === 'number' || typeof node === 'bigint') return String(node)
+  if (Array.isArray(node)) {
+    return node.map(child => collectNodeText(child, depth + 1)).filter(s => s !== '').join(' ').trim()
+  }
+  if (isValidElement(node)) {
+    const props = node.props as Record<string, unknown>
+    if (typeof props.text === 'string' && props.text.trim() !== '') return props.text.trim()
+    if (typeof props.title === 'string' && props.title.trim() !== '') return props.title.trim()
+    if (typeof props.label === 'string' && props.label.trim() !== '') return props.label.trim()
+    if (props.children !== undefined && typeof props.children !== 'function') {
+      return collectNodeText(props.children, depth + 1)
+    }
+  }
+  return ''
+}
+
+function collectNodeIcon(node: unknown, depth = 0): string | undefined {
+  if (depth > 8 || node === null || node === undefined || typeof node === 'boolean') return undefined
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = collectNodeIcon(child, depth + 1)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (isValidElement(node)) {
+    const props = node.props as Record<string, unknown>
+    const direct =
+      typeof props.systemIcon === 'string'
+        ? props.systemIcon
+        : typeof props.icon === 'string'
+          ? props.icon
+          : typeof props.iconName === 'string'
+            ? props.iconName
+            : typeof props.name === 'string'
+              ? props.name
+              : undefined
+    if (direct !== undefined) return mapHeaderIconName(direct)
+    if (props.children !== undefined && typeof props.children !== 'function') {
+      return collectNodeIcon(props.children, depth + 1)
+    }
+  }
+  return undefined
+}
+
+function collectNodeTintColor(
+  node: unknown,
+  resolveColor: (color: unknown) => number | undefined,
+  depth = 0,
+): number | undefined {
+  if (depth > 6 || node === null || node === undefined || typeof node === 'boolean') return undefined
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = collectNodeTintColor(child, resolveColor, depth + 1)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (isValidElement(node)) {
+    const props = node.props as Record<string, unknown>
+    if (props.tintColor !== undefined) {
+      const resolved = resolveColor(props.tintColor)
+      if (resolved !== undefined) return resolved
+    }
+    const flat = flattenStyle(props.style)
+    if (flat?.color !== undefined) {
+      const resolved = resolveColor(flat.color)
+      if (resolved !== undefined) return resolved
+    }
+    if (props.children !== undefined && typeof props.children !== 'function') {
+      return collectNodeTintColor(props.children, resolveColor, depth + 1)
+    }
+  }
+  return undefined
+}
+
+export interface ExtractedHeaderButtons {
+  buttons: HeaderButton[]
+  dispatch: (buttonId: string) => void
+}
+
+/**
+ * Extracts native `HeaderButton[]` descriptors and a button-press dispatcher from a React
+ * Navigation `headerRight` or `headerLeft` render function or element tree.
+ */
+export function extractHeaderButtons(
+  renderer: unknown,
+  side: HeaderButtonSide,
+  options?: {
+    tintColor?: string
+    canGoBack?: boolean
+    resolveColor?: (color: unknown) => number | undefined
+  },
+): ExtractedHeaderButtons {
+  const buttons: HeaderButton[] = []
+  const handlers = new Map<string, () => void>()
+  const seenIds = new Set<string>()
+  const resolveColor = options?.resolveColor ?? rgba
+
+  let root: unknown = renderer
+  if (typeof renderer === 'function') {
+    try {
+      root = (renderer as (props: { tintColor?: string; canGoBack?: boolean }) => unknown)({
+        tintColor: options?.tintColor,
+        canGoBack: options?.canGoBack ?? false,
+      })
+    } catch {
+      root = undefined
+    }
+  }
+
+  function makeId(raw: unknown): string {
+    const base = typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : `${side}-${buttons.length}`
+    if (!seenIds.has(base)) {
+      seenIds.add(base)
+      return base
+    }
+    let suffix = 1
+    while (seenIds.has(`${base}-${suffix}`)) suffix++
+    const unique = `${base}-${suffix}`
+    seenIds.add(unique)
+    return unique
+  }
+
+  function isButtonElement(props: Record<string, unknown>): boolean {
+    if (typeof props.onPress === 'function' || typeof props.onAction === 'function') return true
+    if (props.accessibilityRole === 'button' || props.role === 'button') return true
+    if (
+      props.disabled !== undefined &&
+      (typeof props.title === 'string' ||
+        typeof props.text === 'string' ||
+        typeof props.label === 'string' ||
+        typeof props.icon === 'string' ||
+        typeof props.systemIcon === 'string' ||
+        typeof props.accessibilityLabel === 'string')
+    ) {
+      return true
+    }
+    return false
+  }
+
+  function walk(node: unknown, depth = 0): void {
+    if (depth > 8 || node === null || node === undefined || typeof node === 'boolean') return
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child, depth + 1)
+      return
+    }
+    if (!isValidElement(node)) return
+    if (node.type === Fragment) {
+      walk((node.props as { children?: unknown }).children, depth + 1)
+      return
+    }
+    const props = node.props as Record<string, unknown>
+    if (isButtonElement(props)) {
+      const id = makeId(props.testID)
+      const explicitTitle =
+        typeof props.title === 'string' && props.title.trim() !== ''
+          ? props.title.trim()
+          : typeof props.text === 'string' && props.text.trim() !== ''
+            ? props.text.trim()
+            : typeof props.label === 'string' && props.label.trim() !== ''
+              ? props.label.trim()
+              : undefined
+      const childTitle =
+        explicitTitle ??
+        (props.children !== undefined && typeof props.children !== 'function'
+          ? collectNodeText(props.children) || undefined
+          : undefined)
+      const a11yLabel =
+        typeof props.accessibilityLabel === 'string' && props.accessibilityLabel.trim() !== ''
+          ? props.accessibilityLabel.trim()
+          : typeof props['aria-label'] === 'string' && props['aria-label'].trim() !== ''
+            ? props['aria-label'].trim()
+            : undefined
+      const systemIcon = collectNodeIcon(node)
+      const a11yState = props.accessibilityState as { disabled?: boolean } | undefined
+      const disabled = Boolean(props.disabled === true || a11yState?.disabled === true || props['aria-disabled'] === true)
+      const tintColor = collectNodeTintColor(node, resolveColor)
+      const title = childTitle ?? (systemIcon === undefined ? a11yLabel : undefined)
+
+      if (title === undefined && systemIcon === undefined) return
+
+      const button: HeaderButton = { id: id }
+      if (title !== undefined) button.title = title
+      if (systemIcon !== undefined) button.systemIcon = systemIcon
+      if (tintColor !== undefined) button.tintColor = tintColor
+      if (disabled) button.disabled = true
+      if (a11yLabel !== undefined) button.accessibilityLabel = a11yLabel
+      buttons.push(button)
+
+      const handler =
+        typeof props.onPress === 'function'
+          ? (props.onPress as () => void)
+          : typeof props.onAction === 'function'
+            ? (props.onAction as () => void)
+            : undefined
+      if (handler !== undefined && !disabled) {
+        handlers.set(id, handler)
+      }
+      return
+    }
+
+    if (props.children !== undefined && typeof props.children !== 'function') {
+      Children.forEach(props.children as ReactNode, child => walk(child, depth + 1))
+    }
+  }
+
+  walk(root)
+  return {
+    buttons: buttons,
+    dispatch(buttonId: string) {
+      handlers.get(buttonId)?.()
+    },
+  }
+}
+
+function applyNativeHeaderSide(
+  anchorView: NativeView | null,
+  side: HeaderButtonSide,
+  extracted: ExtractedHeaderButtons | undefined,
+  dispatchRef: { current: (id: string) => void },
+  activeRef: { current: { view: NativeView | null; set: boolean } },
+): void {
+  if (anchorView === null) return
+  if (extracted !== undefined && extracted.buttons.length > 0) {
+    dispatchRef.current = extracted.dispatch
+    activeRef.current = { view: anchorView, set: true }
+    if (typeof setHeaderButtons === 'function') {
+      setHeaderButtons(anchorView, side, extracted.buttons, id => dispatchRef.current(id))
+    }
+  } else if (activeRef.current.set && activeRef.current.view !== null) {
+    const prevView = activeRef.current.view
+    activeRef.current = { view: null, set: false }
+    dispatchRef.current = () => {}
+    if (typeof clearHeaderButtons === 'function') {
+      clearHeaderButtons(prevView, side)
+    }
+  }
+}
+
+function clearNativeHeaderSide(
+  side: HeaderButtonSide,
+  dispatchRef: { current: (id: string) => void },
+  activeRef: { current: { view: NativeView | null; set: boolean } },
+): void {
+  if (activeRef.current.set && activeRef.current.view !== null) {
+    const prevView = activeRef.current.view
+    activeRef.current = { view: null, set: false }
+    dispatchRef.current = () => {}
+    if (typeof clearHeaderButtons === 'function') {
+      clearHeaderButtons(prevView, side)
+    }
+  }
+}
+
+interface ScreenOptions {
+  title?: string
+  headerShown?: boolean
+  headerTitle?: unknown
+  headerRight?: unknown
+  headerLeft?: unknown
+  headerTintColor?: string
+  [option: string]: unknown
+}
+
+/**
+ * Wraps `@react-navigation/core`'s `useNavigation` so `navigation.setOptions({ headerRight, headerLeft })`
+ * also wires native bar buttons through `app-host`'s `setHeaderButtons`.
+ */
+export function useNavigation<T = ReturnType<typeof useCoreNavigation>>(): T {
+  const base = useCoreNavigation()
+  const viewController = useContext(ViewControllerContext)
+  const anchorView = viewController?.view ?? null
+  const rightDispatch = useRef<(id: string) => void>(() => {})
+  const leftDispatch = useRef<(id: string) => void>(() => {})
+  const rightActive = useRef<{ view: NativeView | null; set: boolean }>({ view: null, set: false })
+  const leftActive = useRef<{ view: NativeView | null; set: boolean }>({ view: null, set: false })
+
+  useEffect(() => {
+    return () => {
+      clearNativeHeaderSide('right', rightDispatch, rightActive)
+      clearNativeHeaderSide('left', leftDispatch, leftActive)
+    }
+  }, [])
+
+  return useMemo(() => {
+    const wrapped = Object.create(base) as typeof base
+    wrapped.setOptions = (options: Partial<ScreenOptions>) => {
+      if (options !== null && typeof options === 'object') {
+        const hasRight = 'headerRight' in options
+        const hasLeft = 'headerLeft' in options
+        if (hasRight || hasLeft) {
+          const { headerRight, headerLeft, ...rest } = options
+          if (hasRight) {
+            const extracted = headerRight === undefined || headerRight === null
+              ? undefined
+              : extractHeaderButtons(headerRight, 'right', {
+                  tintColor: typeof options.headerTintColor === 'string' ? options.headerTintColor : undefined,
+                  canGoBack: router.canGoBack(),
+                })
+            applyNativeHeaderSide(anchorView, 'right', extracted, rightDispatch, rightActive)
+          }
+          if (hasLeft) {
+            const extracted = headerLeft === undefined || headerLeft === null
+              ? undefined
+              : extractHeaderButtons(headerLeft, 'left', {
+                  tintColor: typeof options.headerTintColor === 'string' ? options.headerTintColor : undefined,
+                  canGoBack: router.canGoBack(),
+                })
+            applyNativeHeaderSide(anchorView, 'left', extracted, leftDispatch, leftActive)
+          }
+          if (Object.keys(rest).length > 0) base.setOptions(rest)
+          return
+        }
+      }
+      base.setOptions(options as never)
+    }
+    return wrapped as unknown as T
+  }, [base, anchorView])
+}
+
+/** `<Stack.Screen options>` inside a screen: sets title, visibility, and native header buttons. */
+function StackScreen({ options }: { options?: ScreenOptions | ((props: unknown) => ScreenOptions); name?: string }) {
+  const navigation = useCoreNavigation()
+  const viewController = useContext(ViewControllerContext)
+  const anchorView = viewController?.view ?? null
+  const resolved = typeof options === 'function' ? undefined : options
+  const title = resolved?.title ?? (typeof resolved?.headerTitle === 'string' ? resolved.headerTitle : undefined)
+  const headerShown = resolved?.headerShown
+  const headerTintColor = typeof resolved?.headerTintColor === 'string' ? resolved.headerTintColor : undefined
+  const headerRight = resolved?.headerRight
+  const headerLeft = resolved?.headerLeft
+
+  const rightDispatch = useRef<(id: string) => void>(() => {})
+  const leftDispatch = useRef<(id: string) => void>(() => {})
+  const rightActive = useRef<{ view: NativeView | null; set: boolean }>({ view: null, set: false })
+  const leftActive = useRef<{ view: NativeView | null; set: boolean }>({ view: null, set: false })
+
+  useLayoutEffect(() => {
+    const next: Record<string, unknown> = {}
+    if (title !== undefined) next.title = title
+    if (headerShown !== undefined) next.headerShown = headerShown
+    if (Object.keys(next).length > 0) navigation.setOptions(next)
+  }, [navigation, title, headerShown])
+
+  const rightExtracted = headerRight === undefined || headerRight === null
+    ? undefined
+    : extractHeaderButtons(headerRight, 'right', { tintColor: headerTintColor, canGoBack: router.canGoBack() })
+  const leftExtracted = headerLeft === undefined || headerLeft === null
+    ? undefined
+    : extractHeaderButtons(headerLeft, 'left', { tintColor: headerTintColor, canGoBack: router.canGoBack() })
+
+  const rightKey = rightExtracted === undefined ? '' : JSON.stringify(rightExtracted.buttons)
+  const leftKey = leftExtracted === undefined ? '' : JSON.stringify(leftExtracted.buttons)
+  if (rightExtracted !== undefined) rightDispatch.current = rightExtracted.dispatch
+  if (leftExtracted !== undefined) leftDispatch.current = leftExtracted.dispatch
+
+  useLayoutEffect(() => {
+    applyNativeHeaderSide(anchorView, 'right', rightExtracted, rightDispatch, rightActive)
+  }, [anchorView, rightKey])
+
+  useLayoutEffect(() => {
+    applyNativeHeaderSide(anchorView, 'left', leftExtracted, leftDispatch, leftActive)
+  }, [anchorView, leftKey])
+
+  useLayoutEffect(() => {
+    return () => {
+      clearNativeHeaderSide('right', rightDispatch, rightActive)
+      clearNativeHeaderSide('left', leftDispatch, leftActive)
+    }
+  }, [])
+
+  return null
+}
+
+function StackNavigator({ children }: { children?: ReactNode }) {
+  return children
+}
+
+export const Stack = Object.assign(StackNavigator, { Screen: StackScreen })
+export const Tabs = Object.assign(StackNavigator, { Screen: StackScreen })
+
+export function Slot() {
+  return null
+}
+
+export function Redirect({ href }: { href: Href }) {
+  useLayoutEffect(() => {
+    go(href, 'replace')
+  }, [href])
+  return null
+}
+
+/** React Navigation's theme provider: NitroUI's native bars take their colours from the app. */
+export function ThemeProvider({ children }: { children?: ReactNode; value?: unknown }) {
+  return children
+}
+
+export function ErrorBoundary() {
+  return null
+}
+
+export const SplashScreen = {
+  preventAutoHideAsync: async () => true,
+  hideAsync: async () => {},
+  hide() {},
+  setOptions() {},
+}

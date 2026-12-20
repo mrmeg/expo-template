@@ -1,4 +1,5 @@
 import { createElement } from 'react'
+import { installCrashHandler } from '@mrmeg/nitro-host'
 import { Application, renderRoot, ViewController, Window, type FontAsset } from 'nitro-ui-renderer'
 import { router } from 'expo-router'
 import { useThemeStore } from '@mrmeg/expo-ui/state'
@@ -12,6 +13,7 @@ import { Appearance, Platform } from '~/rn/apis'
 import { App } from './App'
 
 installHostExtras()
+installCrashHandler()
 guardConsole()
 
 // The kit's code font is each platform's own monospace, by name. NitroUI draws fonts only from

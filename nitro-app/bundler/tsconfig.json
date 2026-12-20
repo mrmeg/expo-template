@@ -3,5 +3,11 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["."]
+  "include": [
+    ".",
+    "../packages/nitro-compat/src/bundler",
+    "../packages/nitro-updates/src/bundlerPlugin.ts",
+    "../packages/nitro-updates/src/manifest.ts",
+    "../packages/nitro-updates/src/cli.ts"
+  ]
 }

@@ -2,17 +2,30 @@
   "extends": "nitro-ui-cli/tsconfig.json",
   "compilerOptions": {
     "allowImportingTsExtensions": true,
-    "rootDirs": ["./overlay", ".."],
+    "rootDirs": ["./packages/nitro-compat/src/overlay", ".."],
     "paths": {
-      "~/*": ["./*"],
-      "react-native": ["./rn/index.ts"],
+      "~/*": ["./packages/nitro-compat/src/*", "./*"],
+      "nitro-ui-renderer-internal/ViewRegistry": ["./node_modules/nitro-ui-renderer/src/ViewRegistry.ts"],
+      "nitro-ui-renderer-internal/RendererContext": ["./node_modules/nitro-ui-renderer/src/contexts/RendererContext.ts"],
+      "react-native": ["./packages/nitro-compat/src/rn/index.ts"],
       "original:*": ["../*"],
       "@/*": ["../*"],
       "@mrmeg/expo-ui/*": ["../packages/ui/src/*"],
       "@mrmeg/expo-media/*": ["../packages/media/src/*"],
       "@mrmeg/ops/*": ["../packages/ops/src/*"],
-      "*": ["./shims/*", "./node_modules/@types/*", "./node_modules/*"]
+      "*": ["./packages/nitro-compat/src/shims/*", "./node_modules/@types/*", "./node_modules/*"]
     }
   },
-  "include": ["src", "rn", "shims", "overlay", "Modules/Host/src"]
+  "include": [
+    "src",
+    "packages/nitro-compat/src/rn",
+    "packages/nitro-compat/src/shims",
+    "packages/nitro-compat/src/overlay",
+    "packages/nitro-host/src",
+    "packages/nitro-notifications/src",
+    "packages/nitro-updates/src/index.ts",
+    "packages/nitro-updates/src/expoCompat.ts",
+    "packages/nitro-updates/src/manifestCore.ts",
+    "packages/nitro-updates/src/specs"
+  ]
 }

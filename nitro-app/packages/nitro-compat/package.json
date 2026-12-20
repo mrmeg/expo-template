@@ -1,0 +1,34 @@
+{
+  "name": "@mrmeg/nitro-compat",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Reusable React Native, Expo, and Reanimated compatibility layer and Rolldown bundler plugin for NitroUI.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/rn/index.ts",
+    "./rn": "./src/rn/index.ts",
+    "./rn/*": "./src/rn/*",
+    "./shims/*": "./src/shims/*",
+    "./overlay/*": "./src/overlay/*",
+    "./bundler": "./src/bundler/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "@mrmeg/nitro-host": "^0.1.0",
+    "nitro-links": "0.6.1",
+    "nitro-mmkv": "0.6.1",
+    "nitro-notifications": "^0.1.0",
+    "nitro-ui-bundler": "0.6.1",
+    "nitro-ui-core": "0.6.1",
+    "nitro-ui-glass": "0.6.1",
+    "nitro-ui-navigation": "0.6.1",
+    "nitro-ui-renderer": "0.6.1",
+    "nitro-updates": "^0.1.0",
+    "react": "^19.3.0"
+  }
+}

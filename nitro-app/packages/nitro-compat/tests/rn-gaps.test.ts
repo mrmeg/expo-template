@@ -1,0 +1,1057 @@
+/**
+ * Unit tests for Wave 1 native RN / Expo shim gap closures:
+ * - Rich styled Text (`letterSpacing`, `italic`, `underline`, `line-through`) & nested `<Text>` runs
+ * - Virtualized `FlatList` & `SectionList` data-source mapping, viewability & sticky section headers
+ * - `ScrollView` `<RefreshControl>` prop extraction & `stickyHeaderIndices` offset math
+ * - `expo-router` `headerRight`/`headerLeft` element extraction & `replace` palette guard
+ * - `react-native-webview` source resolution, event wrapping & ref methods
+ * - `expo-localization` ordered multi-locale parsing & graceful fallback
+ * - `StatusBar` style mapping & stacking, and `TextInput` multiline layout
+ */
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { existsSync, statSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
+import * as React from 'react'
+import { createContext, createElement, useRef, type ReactNode } from 'react'
+import * as ReactJsxDevRuntime from 'react/jsx-dev-runtime'
+import * as ReactJsxRuntime from 'react/jsx-runtime'
+import * as ReactNavigationCore from '@react-navigation/core'
+
+// Resolve `react-reconciler` from nitro-app's own `nitro-ui-renderer` so it shares the exact
+// `react@19.3.0` instance as `nitro-app` (same pattern as `tests/reanimated.test.ts`).
+const appRequire = createRequire(import.meta.url)
+const Reconciler = appRequire(
+  appRequire.resolve('react-reconciler', { paths: [appRequire.resolve('nitro-ui-renderer')] }),
+) as typeof import('react-reconciler')
+
+const APP_ROOT = resolve(import.meta.dir, '..', 'src')
+
+const unsupportedNotes: Array<{ name: string; detail?: string }> = []
+let preferredLocalesResult: string[] = ['en-US']
+let preferredLocalesShouldThrow = false
+const statusBarCalls: string[] = []
+const webViewInvocations: string[] = []
+let lastWebViewProps: Record<string, unknown> | undefined
+
+function parseHexRgba(color: unknown): number {
+  if (typeof color === 'number') return color
+  if (typeof color !== 'string') throw new Error('not a color')
+  const trimmed = color.trim().toLowerCase()
+  const named: Record<string, number> = {
+    red: 0xff0000ff,
+    blue: 0x0000ffff,
+    green: 0x008000ff,
+    white: 0xffffffff,
+    black: 0x000000ff,
+  }
+  if (named[trimmed] !== undefined) return named[trimmed]!
+  if (trimmed.startsWith('#')) {
+    let hex = trimmed.slice(1)
+    if (hex.length === 3) hex = hex[0]! + hex[0]! + hex[1]! + hex[1]! + hex[2]! + hex[2]! + 'ff'
+    else if (hex.length === 6) hex += 'ff'
+    if (hex.length === 8) return Number.parseInt(hex, 16) >>> 0
+  }
+  throw new Error(`unparsed color: ${color}`)
+}
+
+const ViewControllerContext = createContext<{ view: unknown } | undefined>(undefined)
+
+function stubHost(name: string) {
+  return function StubHost(props: Record<string, unknown>) {
+    return createElement(name, props, props.children as ReactNode)
+  }
+}
+
+const mockNativeWebViewInstance = {
+  getFrame: () => ({ x: 0, y: 0, width: 320, height: 480 }),
+  injectJavaScript(script: string) {
+    webViewInvocations.push(`inject:${script}`)
+  },
+  goBack() {
+    webViewInvocations.push('goBack')
+  },
+  goForward() {
+    webViewInvocations.push('goForward')
+  },
+  reload() {
+    webViewInvocations.push('reload')
+  },
+}
+
+const REGISTRY_KEY = '__rnGapsTestModules__'
+const MOCK_MODULES: Record<string, Record<string, unknown>> = {
+  react: { ...React, default: React },
+  'react/jsx-runtime': { ...ReactJsxRuntime },
+  'react/jsx-dev-runtime': { ...ReactJsxDevRuntime },
+  '@react-navigation/core': { ...ReactNavigationCore },
+  'virtual:dev-sink': { default: '' },
+  'nitro-ui-core': { Platform: { OS: 'ios' } },
+  'nitro-links': {
+    Linking: {
+      openURL: async () => {},
+      canOpenURL: async () => true,
+    },
+  },
+  'nitro-ui-renderer/hybrids': {
+    ImageLoader: class MockImageLoader {},
+    Application: {},
+  },
+  'nitro-ui-renderer': {
+    View: stubHost('HostView'),
+    Text: stubHost('HostText'),
+    Image: stubHost('HostImage'),
+    TextInput: stubHost('HostTextInput'),
+    ScrollView: stubHost('HostScrollView'),
+    ScrollViewContent: stubHost('HostScrollViewContent'),
+    List: stubHost('HostList'),
+    ListDataSource: class MockListDataSource {
+      replaceData() {}
+      release() {}
+    },
+    Keyboard: { dismiss: async () => {} },
+    Appearance: { getColorScheme: () => 'light', setColorScheme() {} },
+    useColorScheme: () => 'light',
+    AnimationCurve: { Linear: 0, EaseInOut: 1 },
+    GestureRecognizerState: { Began: 1, Changed: 2, Ended: 3, Cancelled: 4, Failed: 5 },
+    PanGestureRecognizer: class MockPan {
+      isEnabled = true
+    },
+    TapGestureRecognizer: class MockTap {},
+    LongPressGestureRecognizer: class MockLongPress {},
+    ViewControllerContext,
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+    processColor: parseHexRgba,
+    getViewLayoutNode: () => ({}),
+    viewPropsSetters: { style() {}, layout() {} },
+    viewRegistry: { propSetters: {} },
+  },
+  '@mrmeg/expo-ui/state/themeStore': {
+    useThemeStore: {
+      getState: () => ({
+        colorOverrides: {},
+        shapeOverrides: {},
+        treatmentOverrides: {},
+        fontOverrides: {},
+        setColors() {},
+        setShape() {},
+        setTreatments() {},
+        setFonts() {},
+      }),
+      subscribe: () => () => {},
+    },
+  },
+  '@mrmeg/nitro-host': {
+    getPreferredLocales() {
+      if (preferredLocalesShouldThrow) throw new Error('native unavailable')
+      return preferredLocalesResult
+    },
+    setStatusBarStyle(style: string) {
+      statusBarCalls.push(style)
+    },
+    configureText() {},
+    clearTextFormatting() {},
+    configureTextInput() {},
+    setOnSubmitEditing() {},
+    scrollTo() {},
+    configureScroll() {},
+    setScrollEdgeEffectsHidden() {},
+    setScrollRefreshControl() {},
+    clearScrollRefreshControl() {},
+    setHeaderButtons() {},
+    clearHeaderButtons() {},
+    setAccessibility() {},
+    FileSystem: {},
+    MediaProcessing: {},
+    AppEvents: {
+      state: 'active',
+      addStateListener: () => () => {},
+      getInitialURL: () => undefined,
+      addURLListener: () => () => {},
+    },
+    PassthroughView: stubHost('PassthroughView'),
+    WebViewHost(props: Record<string, unknown>) {
+      lastWebViewProps = props
+      return createElement('HostWebViewHost', props)
+    },
+  },
+  'rn-gaps-unsupported': {
+    noteUnsupported(name: string, detail?: string) {
+      unsupportedNotes.push({ name, detail })
+    },
+  },
+}
+
+;(globalThis as Record<string, unknown>)[REGISTRY_KEY] = MOCK_MODULES
+
+function resolveAppSourceFile(base: string): string | undefined {
+  if (existsSync(base) && statSync(base).isFile()) return base
+  for (const ext of ['.tsx', '.ts', '.jsx', '.js']) {
+    if (existsSync(base + ext)) return base + ext
+  }
+  if (existsSync(base) && statSync(base).isDirectory()) {
+    for (const ext of ['.tsx', '.ts', '.jsx', '.js']) {
+      const idx = join(base, `index${ext}`)
+      if (existsSync(idx)) return idx
+    }
+  }
+  return undefined
+}
+
+function generateMockModuleSource(id: string): string {
+  const mod = MOCK_MODULES[id]!
+  const lines = [`const __m = globalThis[${JSON.stringify(REGISTRY_KEY)}][${JSON.stringify(id)}];`]
+  for (const key of Object.keys(mod)) {
+    if (key === 'default') lines.push('export default __m.default;')
+    else lines.push(`export const ${key} = __m[${JSON.stringify(key)}];`)
+  }
+  return lines.join('\n')
+}
+
+// Compile the real `rn/*` and `shims/*` modules in memory with `Bun.build` so they never collide
+// with `mock.module` entries registered by sibling test files in the same `bun test` process.
+const LOADED_KEY = '__rnGapsTestLoaded__'
+const ENTRY_SOURCE = `
+  import * as styleMod from ${JSON.stringify(join(APP_ROOT, 'rn/style.ts'))};
+  import * as textMod from ${JSON.stringify(join(APP_ROOT, 'rn/Text.tsx'))};
+  import * as scrollMod from ${JSON.stringify(join(APP_ROOT, 'rn/ScrollView.tsx'))};
+  import * as listsMod from ${JSON.stringify(join(APP_ROOT, 'rn/lists.tsx'))};
+  import * as inputMod from ${JSON.stringify(join(APP_ROOT, 'rn/TextInput.tsx'))};
+  import * as miscMod from ${JSON.stringify(join(APP_ROOT, 'rn/misc.tsx'))};
+  import * as routerMod from ${JSON.stringify(join(APP_ROOT, 'shims/expo-router/index.tsx'))};
+  import * as locMod from ${JSON.stringify(join(APP_ROOT, 'shims/expo-localization.ts'))};
+  import * as webViewMod from ${JSON.stringify(join(APP_ROOT, 'shims/react-native-webview.tsx'))};
+  globalThis[${JSON.stringify(LOADED_KEY)}] = {
+    styleMod, textMod, scrollMod, listsMod, inputMod, miscMod, routerMod, locMod, webViewMod,
+  };
+`
+
+const buildResult = await Bun.build({
+  entrypoints: [join(import.meta.dir, '__rn_gaps_virtual_entry.ts')],
+  target: 'bun',
+  format: 'iife',
+  plugins: [
+    {
+      name: 'rn-gaps-hermetic',
+      setup(build) {
+        build.onResolve({ filter: /__rn_gaps_virtual_entry\.ts$/ }, args => ({
+          path: args.path,
+          namespace: 'rn-gaps-entry',
+        }))
+        build.onLoad({ filter: /.*/, namespace: 'rn-gaps-entry' }, () => ({
+          contents: ENTRY_SOURCE,
+          loader: 'ts',
+        }))
+        build.onResolve({ filter: /.*/ }, args => {
+          if (args.path in MOCK_MODULES) {
+            return { path: args.path, namespace: 'rn-gaps-mock' }
+          }
+          if (args.path.includes('node_modules/nitro-ui-renderer/') || args.path.startsWith('nitro-ui-renderer-internal/')) {
+            return { path: 'nitro-ui-renderer', namespace: 'rn-gaps-mock' }
+          }
+          if (args.path.startsWith('~/')) {
+            const file = resolveAppSourceFile(join(APP_ROOT, args.path.slice(2)))
+            if (file === join(APP_ROOT, 'rn/unsupported.ts')) {
+              return { path: 'rn-gaps-unsupported', namespace: 'rn-gaps-mock' }
+            }
+            if (file !== undefined) return { path: file }
+          }
+          if (args.path.startsWith('.') && args.importer.startsWith(APP_ROOT)) {
+            const file = resolveAppSourceFile(resolve(dirname(args.importer), args.path))
+            if (file === join(APP_ROOT, 'rn/unsupported.ts')) {
+              return { path: 'rn-gaps-unsupported', namespace: 'rn-gaps-mock' }
+            }
+          }
+          return undefined
+        })
+        build.onLoad({ filter: /.*/, namespace: 'rn-gaps-mock' }, args => ({
+          contents: generateMockModuleSource(args.path),
+          loader: 'js',
+        }))
+      },
+    },
+  ],
+})
+
+if (!buildResult.success) {
+  throw new Error(`Failed to bundle rn-gaps modules: ${buildResult.logs.map(l => l.message).join('\n')}`)
+}
+
+const bundledJs = await buildResult.outputs[0]!.text()
+new Function(bundledJs)()
+const loaded = (globalThis as Record<string, unknown>)[LOADED_KEY] as {
+  styleMod: typeof import('../src/rn/style')
+  textMod: typeof import('../src/rn/Text')
+  scrollMod: typeof import('../src/rn/ScrollView')
+  listsMod: typeof import('../src/rn/lists')
+  inputMod: typeof import('../src/rn/TextInput')
+  miscMod: typeof import('../src/rn/misc')
+  routerMod: typeof import('../src/shims/expo-router/index')
+  locMod: typeof import('../src/shims/expo-localization')
+  webViewMod: typeof import('../src/shims/react-native-webview')
+}
+
+const { hostStyle } = loaded.styleMod
+const { buildTextFormatOptions, extractTextRuns, Text } = loaded.textMod
+const { computeStickyOffsets, extractRefreshControl, RefreshControl } = loaded.scrollMod
+const {
+  buildFlatListItems,
+  buildSectionListItems,
+  computeViewableIndices,
+  diffViewableIndices,
+  extractListContentBox,
+  findActiveStickySection,
+} = loaded.listsMod
+const { multilineLayout } = loaded.inputMod
+const { mapStatusBarStyle, StatusBar } = loaded.miscMod
+const { extractHeaderButtons, mapHeaderIconName, runGuardedReplaceReset } = loaded.routerMod
+const { getLocales, parseLocaleTag, parseLocaleTags } = loaded.locMod
+const { resolveWebViewSource, WebView } = loaded.webViewMod
+
+// --- Minimal headless React reconciler for component mount/unmount checks -----------------------
+
+const reconciler = Reconciler({
+  supportsMutation: true,
+  supportsPersistence: false,
+  supportsHydration: false,
+  isPrimaryRenderer: false,
+  createInstance: (type, props) => ({ type, props, children: [] as unknown[] }),
+  createTextInstance: text => ({ text }),
+  appendInitialChild: (parent: { children: unknown[] }, child: unknown) => { parent.children.push(child) },
+  appendChild: (parent: { children: unknown[] }, child: unknown) => { parent.children.push(child) },
+  appendChildToContainer: (container: { children: unknown[] }, child: unknown) => { container.children.push(child) },
+  removeChild: (parent: { children: unknown[] }, child: unknown) => {
+    const idx = parent.children.indexOf(child)
+    if (idx !== -1) parent.children.splice(idx, 1)
+  },
+  removeChildFromContainer: (container: { children: unknown[] }, child: unknown) => {
+    const idx = container.children.indexOf(child)
+    if (idx !== -1) container.children.splice(idx, 1)
+  },
+  insertBefore: () => {},
+  insertInContainerBefore: () => {},
+  commitUpdate: (instance: { props: unknown }, _type: unknown, _oldProps: unknown, newProps: unknown) => {
+    instance.props = newProps
+  },
+  commitTextUpdate: () => {},
+  finalizeInitialChildren: () => false,
+  prepareForCommit: () => null,
+  resetAfterCommit: () => {},
+  getRootHostContext: () => ({}),
+  getChildHostContext: () => ({}),
+  shouldSetTextContent: () => false,
+  getPublicInstance: (instance: { type?: string }) =>
+    instance.type === 'HostWebViewHost' ? mockNativeWebViewInstance : instance,
+  clearContainer: (container: { children: unknown[] }) => { container.children.length = 0 },
+  preparePortalMount: () => {},
+  scheduleTimeout: setTimeout,
+  cancelTimeout: clearTimeout,
+  noTimeout: -1,
+  getCurrentUpdatePriority: () => 2,
+  setCurrentUpdatePriority: () => {},
+  resolveUpdatePriority: () => 2,
+  maySuspendCommit: () => false,
+  preloadInstance: () => true,
+  startSuspendingCommit: () => {},
+  suspendInstance: () => {},
+  waitForCommitToBeReady: () => null,
+  NotPendingTransition: null,
+  HostTransitionContext: createContext(null) as never,
+  resetFormInstance: () => {},
+  requestPostPaintCallback: () => {},
+  shouldAttemptEagerTransition: () => false,
+  trackSchedulerEvent: () => {},
+  resolveEventType: () => null,
+  resolveEventTimeStamp: () => -1.1,
+  detachDeletedInstance: () => {},
+})
+
+function mountTree(element: ReactNode) {
+  const container = { children: [] as unknown[] }
+  const root = reconciler.createContainer(container, 0, null, false, null, '', () => {}, () => {}, () => {}, null)
+  const update = (next: ReactNode) => {
+    reconciler.flushSyncFromReconciler(() => {
+      reconciler.updateContainer(next, root, null, () => {})
+    })
+  }
+  update(element)
+  return {
+    rerender: update,
+    unmount: () => update(null),
+  }
+}
+
+function PressableStub(props: Record<string, unknown>) {
+  return createElement('Pressable', props, props.children as ReactNode)
+}
+
+function ViewStub(props: Record<string, unknown>) {
+  return createElement('View', props, props.children as ReactNode)
+}
+
+function IconStub(props: Record<string, unknown>) {
+  return createElement('Icon', props)
+}
+
+function ButtonStub(props: Record<string, unknown>) {
+  return createElement('Button', props, props.children as ReactNode)
+}
+
+beforeEach(() => {
+  unsupportedNotes.length = 0
+  statusBarCalls.length = 0
+  webViewInvocations.length = 0
+  lastWebViewProps = undefined
+  preferredLocalesResult = ['en-US']
+  preferredLocalesShouldThrow = false
+})
+
+afterEach(() => {
+  preferredLocalesShouldThrow = false
+})
+
+// ---------------------------------------------------------------------------
+// 1. Rich styled Text & nested `<Text>` run extraction
+// ---------------------------------------------------------------------------
+
+describe('Text styling and nested Text run extraction', () => {
+  test('hostStyle parses letterSpacing, fontStyle, and textDecorationLine without noteUnsupported', () => {
+    const converted = hostStyle({
+      color: '#112233',
+      fontSize: 16,
+      letterSpacing: 1.25,
+      fontStyle: 'italic',
+      textDecorationLine: 'underline line-through',
+    })
+
+    expect(converted.text.letterSpacing).toBe(1.25)
+    expect(converted.text.fontStyle).toBe('italic')
+    expect(converted.text.textDecorationLine).toBe('underline line-through')
+    expect(unsupportedNotes).toEqual([])
+  })
+
+  test('buildTextFormatOptions returns undefined for plain text (including letterSpacing 0)', () => {
+    const plain = hostStyle({
+      color: '#111111',
+      fontSize: 14,
+      letterSpacing: 0,
+      fontStyle: 'normal',
+      textDecorationLine: 'none',
+    }).text
+    const result = buildTextFormatOptions(plain, false, ['Hello ', 'world'], parseHexRgba)
+    expect(result.plainText).toBe('Hello world')
+    expect(result.formatOptions).toBeUndefined()
+  })
+
+  test('buildTextFormatOptions builds top-level rich typography options', () => {
+    const rich = hostStyle({
+      color: '#112233',
+      fontSize: 18,
+      fontWeight: '600',
+      lineHeight: 26,
+      letterSpacing: 0.96,
+      fontStyle: 'italic',
+      textDecorationLine: 'underline',
+      textAlign: 'center',
+    }).text
+
+    const result = buildTextFormatOptions(rich, false, 'Heading', parseHexRgba)
+    expect(result.plainText).toBe('Heading')
+    expect(result.formatOptions).toEqual({
+      fontSize: 18,
+      letterSpacing: 0.96,
+      italic: true,
+      underline: true,
+      lineHeight: 26,
+      textAlign: 'center',
+      color: 0x112233ff,
+      fontWeight: 'semibold',
+    })
+  })
+
+  test('extractTextRuns inherits parent typography and flattens deeply nested styled Text spans', () => {
+    const tree = [
+      'Read ',
+      createElement(
+        Text,
+        { style: { fontWeight: 'bold', color: '#e11d48', textDecorationLine: 'underline' } },
+        'Terms ',
+        createElement(
+          Text,
+          { style: { fontStyle: 'italic', textDecorationLine: 'none', letterSpacing: 0.5 } },
+          'and Privacy',
+        ),
+      ),
+      ' now',
+    ]
+
+    const extracted = extractTextRuns(
+      tree,
+      { color: 0x111111ff, fontSize: 15, fontWeight: 'regular' },
+      parseHexRgba,
+    )
+
+    expect(extracted.plainText).toBe('Read Terms and Privacy now')
+    expect(extracted.hasStyledNestedRuns).toBe(true)
+    expect(extracted.runs).toEqual([
+      { text: 'Read ', color: 0x111111ff, fontSize: 15, fontWeight: 'regular' },
+      { text: 'Terms ', color: 0xe11d48ff, fontSize: 15, fontWeight: 'bold', underline: true, strikethrough: false },
+      {
+        text: 'and Privacy',
+        color: 0xe11d48ff,
+        fontSize: 15,
+        fontWeight: 'bold',
+        italic: true,
+        underline: false,
+        strikethrough: false,
+        letterSpacing: 0.5,
+      },
+      { text: ' now', color: 0x111111ff, fontSize: 15, fontWeight: 'regular' },
+    ])
+    expect(unsupportedNotes).toEqual([])
+  })
+
+  test('extractTextRuns handles wrapper props like StyledText fontWeight/italic and textTransform', () => {
+    function FakeStyledText(props: Record<string, unknown>) {
+      return createElement('StyledText', props, props.children as ReactNode)
+    }
+
+    const tree = [
+      'Email',
+      createElement(
+        FakeStyledText,
+        { fontWeight: 'bold', italic: true, style: { color: '#dc2626', textTransform: 'uppercase' } },
+        ' *req',
+      ),
+    ]
+
+    const result = buildTextFormatOptions(
+      hostStyle({ color: '#09090b', fontSize: 14 }).text,
+      false,
+      tree,
+      parseHexRgba,
+    )
+
+    expect(result.plainText).toBe('Email *REQ')
+    expect(result.formatOptions?.runs).toEqual([
+      { text: 'Email', color: 0x09090bff, fontSize: 14 },
+      { text: ' *REQ', color: 0xdc2626ff, fontSize: 14, fontWeight: 'bold', italic: true },
+    ])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 2. Virtualized FlatList & SectionList data-source mapping & viewability
+// ---------------------------------------------------------------------------
+
+describe('FlatList and SectionList data-source mapping', () => {
+  test('buildFlatListItems maps header, rows, footer, and deduplicates keys', () => {
+    const items = [
+      { id: 'a', label: 'First' },
+      { id: 'a', label: 'Duplicate key' },
+      { id: 'b', label: 'Third' },
+    ]
+    const built = buildFlatListItems({
+      items,
+      keyExtractor: item => item.id,
+      hasHeader: true,
+      hasFooter: true,
+      hasEmpty: true,
+    })
+
+    expect(built.entries.map(e => `${e.type}:${e.key}`)).toEqual([
+      'header:__header__',
+      'row:a',
+      'row:a#1',
+      'row:b',
+      'footer:__footer__',
+    ])
+    expect(built.indexToAnchor.get(0)).toEqual({ type: 'row', key: 'a' })
+    expect(built.indexToAnchor.get(1)).toEqual({ type: 'row', key: 'a#1' })
+    expect(built.indexToAnchor.get(2)).toEqual({ type: 'row', key: 'b' })
+  })
+
+  test('buildFlatListItems chunks rows for numColumns > 1 and maps every item index to its row anchor', () => {
+    const items = ['A', 'B', 'C', 'D', 'E']
+    const built = buildFlatListItems({
+      items,
+      numColumns: 2,
+      keyExtractor: item => item,
+      hasHeader: false,
+      hasFooter: false,
+      hasEmpty: true,
+    })
+
+    expect(built.entries.length).toBe(3)
+    expect(built.entries.map(e => (e.type === 'row' ? e.data.items : []))).toEqual([
+      ['A', 'B'],
+      ['C', 'D'],
+      ['E'],
+    ])
+    expect(built.entries[0]!.type === 'row' && built.entries[0]!.data.isLast).toBe(false)
+    expect(built.entries[2]!.type === 'row' && built.entries[2]!.data.isLast).toBe(true)
+    expect(built.indexToAnchor.get(0)).toEqual({ type: 'row', key: 'A|B' })
+    expect(built.indexToAnchor.get(1)).toEqual({ type: 'row', key: 'A|B' })
+    expect(built.indexToAnchor.get(4)).toEqual({ type: 'row', key: 'E' })
+  })
+
+  test('buildFlatListItems renders empty entry when data is empty while keeping header and footer', () => {
+    const built = buildFlatListItems({
+      items: [],
+      hasHeader: true,
+      hasFooter: true,
+      hasEmpty: true,
+    })
+
+    expect(built.entries.map(e => e.type)).toEqual(['header', 'empty', 'footer'])
+  })
+
+  test('buildSectionListItems maps header, sectionHeader, item, sectionFooter, empty, footer', () => {
+    const sections = [
+      { key: 'today', title: 'Today', data: [{ id: '1' }, { id: '2' }] },
+      { key: 'earlier', title: 'Earlier', data: [{ id: '3' }] },
+    ]
+    const built = buildSectionListItems({
+      sections,
+      keyExtractor: item => item.id,
+      hasHeader: true,
+      hasFooter: true,
+      hasEmpty: true,
+      hasSectionHeader: true,
+      hasSectionFooter: true,
+    })
+
+    expect(built.entries.map(e => `${e.type}:${e.key}`)).toEqual([
+      'header:__header__',
+      'sectionHeader:sh-today',
+      'item:today:1',
+      'item:today:2',
+      'sectionFooter:sf-today',
+      'sectionHeader:sh-earlier',
+      'item:earlier:3',
+      'sectionFooter:sf-earlier',
+      'footer:__footer__',
+    ])
+    expect(built.sectionHeaderIndices).toEqual([
+      { sectionIndex: 0, snapshotIndex: 1, key: 'sh-today' },
+      { sectionIndex: 1, snapshotIndex: 5, key: 'sh-earlier' },
+    ])
+    expect(built.locationToAnchor.get('1:0')).toEqual({ type: 'item', key: 'earlier:3' })
+
+    const emptyBuilt = buildSectionListItems({
+      sections: [],
+      hasHeader: false,
+      hasFooter: false,
+      hasEmpty: true,
+      hasSectionHeader: true,
+      hasSectionFooter: false,
+    })
+    expect(emptyBuilt.entries.map(e => e.type)).toEqual(['empty'])
+  })
+
+  test('extractListContentBox maps vertical and horizontal padding, gap, and centering', () => {
+    const vertical = extractListContentBox(
+      { paddingTop: 20, paddingBottom: 32, paddingHorizontal: 16, gap: 12, maxWidth: 960, flexGrow: 1 },
+      false,
+    )
+    expect(vertical.contentPadding).toEqual({ top: 20, right: 0, bottom: 32, left: 0 })
+    expect(vertical.cellPaddingLeft).toBe(16)
+    expect(vertical.cellPaddingRight).toBe(16)
+    expect(vertical.itemGap).toBe(12)
+    expect(vertical.maxWidth).toBe(960)
+    expect(vertical.flexGrowEmpty).toBe(true)
+
+    const horizontal = extractListContentBox({ paddingHorizontal: 12, columnGap: 8 }, true)
+    expect(horizontal.contentPadding).toEqual({ top: 0, right: 12, bottom: 0, left: 12 })
+    expect(horizontal.itemGap).toBe(8)
+  })
+
+  test('computeViewableIndices and diffViewableIndices report entered and exited items accurately', () => {
+    const getItemExtent = (index: number) => ({ offset: index * 100, length: 100 })
+    const initial = computeViewableIndices({ offset: 0, viewport: 250, count: 10, getItemExtent })
+    expect(initial).toEqual([0, 1, 2])
+
+    const strict = computeViewableIndices({ offset: 0, viewport: 240, count: 10, getItemExtent, thresholdPercent: 50 })
+    expect(strict).toEqual([0, 1])
+
+    const scrolled = computeViewableIndices({ offset: 150, viewport: 250, count: 10, getItemExtent })
+    expect(scrolled).toEqual([1, 2, 3])
+
+    const diff = diffViewableIndices(initial, scrolled, (index, isViewable) => ({
+      item: `item-${index}`,
+      key: String(index),
+      index,
+      isViewable,
+    }))
+    expect(diff?.viewableItems.map(t => t.index)).toEqual([1, 2, 3])
+    expect(diff?.changed).toEqual([
+      { item: 'item-3', key: '3', index: 3, isViewable: true },
+      { item: 'item-0', key: '0', index: 0, isViewable: false },
+    ])
+    expect(
+      diffViewableIndices(scrolled, scrolled, (index, isViewable) => ({ item: index, key: String(index), index, isViewable })),
+    ).toBeUndefined()
+  })
+
+  test('findActiveStickySection pins active section header and pushes it up as the next header arrives', () => {
+    const headers = [
+      { sectionIndex: 0, y: 100, height: 40 },
+      { sectionIndex: 1, y: 300, height: 40 },
+      { sectionIndex: 2, y: 600, height: 40 },
+    ]
+    expect(findActiveStickySection(50, headers)).toBeUndefined()
+    expect(findActiveStickySection(100, headers)).toEqual({ sectionIndex: 0, translateY: 0 })
+    expect(findActiveStickySection(200, headers)).toEqual({ sectionIndex: 0, translateY: 0 })
+    expect(findActiveStickySection(275, headers)).toEqual({ sectionIndex: 0, translateY: -15 })
+    expect(findActiveStickySection(300, headers)).toEqual({ sectionIndex: 1, translateY: 0 })
+    expect(findActiveStickySection(700, headers)).toEqual({ sectionIndex: 2, translateY: 0 })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 3. ScrollView RefreshControl extraction & stickyHeaderIndices
+// ---------------------------------------------------------------------------
+
+describe('ScrollView RefreshControl and stickyHeaderIndices', () => {
+  test('extractRefreshControl reads refreshing, onRefresh, tintColor, colors fallback, and enabled', () => {
+    let refreshed = false
+    const el = createElement(RefreshControl, {
+      refreshing: true,
+      onRefresh: () => {
+        refreshed = true
+      },
+      tintColor: '#0ea5e9',
+      progressViewOffset: 44,
+    })
+
+    const extracted = extractRefreshControl(el)
+    expect(extracted?.refreshing).toBe(true)
+    expect(extracted?.tintColor).toBe('#0ea5e9')
+    expect(extracted?.progressViewOffset).toBe(44)
+    extracted?.onRefresh()
+    expect(refreshed).toBe(true)
+
+    const androidEl = createElement(RefreshControl, {
+      refreshing: false,
+      colors: ['#6d28d9', '#f59e0b'],
+    })
+    expect(extractRefreshControl(androidEl)?.tintColor).toBe('#6d28d9')
+
+    const disabledEl = createElement(RefreshControl, { refreshing: true, enabled: false })
+    expect(extractRefreshControl(disabledEl)).toBeUndefined()
+    expect(extractRefreshControl(null)).toBeUndefined()
+  })
+
+  test('computeStickyOffsets pins headers on scroll and clamps before the next sticky header', () => {
+    const frames = [
+      { index: 1, y: 80, height: 44 },
+      { index: 4, y: 260, height: 44 },
+    ]
+
+    expect(computeStickyOffsets(40, frames).get(1)).toBe(0)
+    expect(computeStickyOffsets(40, frames).get(4)).toBe(0)
+    expect(computeStickyOffsets(150, frames).get(1)).toBe(70)
+    expect(computeStickyOffsets(150, frames).get(4)).toBe(0)
+    expect(computeStickyOffsets(240, frames).get(1)).toBe(136)
+    expect(computeStickyOffsets(240, frames).get(4)).toBe(0)
+    expect(computeStickyOffsets(320, frames).get(1)).toBe(136)
+    expect(computeStickyOffsets(320, frames).get(4)).toBe(60)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 4. expo-router headerRight / headerLeft extraction & replace palette guard
+// ---------------------------------------------------------------------------
+
+describe('expo-router header button extraction and replace palette guard', () => {
+  test('extractHeaderButtons extracts Pressable title, accessibilityLabel, icon, disabled, and dispatches onPress', () => {
+    const pressed: string[] = []
+    const renderer = () =>
+      createElement(
+        ViewStub,
+        { style: { flexDirection: 'row' } },
+        createElement(
+          PressableStub,
+          { testID: 'done-btn', onPress: () => pressed.push('done'), accessibilityLabel: 'Finish editing' },
+          createElement(Text, null, 'Done'),
+        ),
+        createElement(
+          PressableStub,
+          { testID: 'settings-btn', onPress: () => pressed.push('settings'), accessibilityLabel: 'Settings' },
+          createElement(IconStub, { name: 'settings' }),
+        ),
+        createElement(ButtonStub, {
+          testID: 'save-btn',
+          text: 'Save',
+          disabled: true,
+          onPress: () => pressed.push('disabled-save'),
+        }),
+      )
+
+    const extracted = extractHeaderButtons(renderer, 'right', { resolveColor: parseHexRgba })
+    expect(extracted.buttons).toEqual([
+      { id: 'done-btn', title: 'Done', accessibilityLabel: 'Finish editing' },
+      { id: 'settings-btn', systemIcon: 'gearshape', accessibilityLabel: 'Settings' },
+      { id: 'save-btn', title: 'Save', disabled: true },
+    ])
+
+    extracted.dispatch('done-btn')
+    extracted.dispatch('settings-btn')
+    extracted.dispatch('save-btn')
+    expect(pressed).toEqual(['done', 'settings'])
+    expect(mapHeaderIconName('share-2')).toBe('square.and.arrow.up')
+    expect(mapHeaderIconName('magnifying-glass')).toBe('magnifyingglass')
+    expect(mapHeaderIconName('info.circle')).toBe('info.circle')
+  })
+
+  test('runGuardedReplaceReset preserves incoming screen palette when outgoing screen clears colors on unmount', () => {
+    type State = {
+      colorOverrides: Record<string, unknown>
+      shapeOverrides: Record<string, unknown>
+      treatmentOverrides: Record<string, unknown>
+      fontOverrides: Record<string, unknown>
+    }
+    const surfaceColors = { light: { background: '#f8fafc' }, dark: { background: '#0b0c10' } }
+    const violetColors = { light: { primary: '#6d28d9' }, dark: { primary: '#a78bfa' } }
+    const roundedShape = { button: { borderRadius: 999 } }
+
+    let state: State = {
+      colorOverrides: surfaceColors,
+      shapeOverrides: roundedShape,
+      treatmentOverrides: {},
+      fontOverrides: {},
+    }
+    const listeners = new Set<(next: State) => void>()
+    const emit = () => {
+      for (const fn of [...listeners]) fn(state)
+    }
+    const store = {
+      getState: () => ({
+        ...state,
+        setColors(next: Record<string, unknown>) {
+          state = { ...state, colorOverrides: next }
+          emit()
+        },
+        setShape(next: Record<string, unknown>) {
+          state = { ...state, shapeOverrides: next }
+          emit()
+        },
+        setTreatments(next: Record<string, unknown>) {
+          state = { ...state, treatmentOverrides: next }
+          emit()
+        },
+        setFonts(next: Record<string, unknown>) {
+          state = { ...state, fontOverrides: next }
+          emit()
+        },
+      }),
+      subscribe(listener: (next: State) => void) {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+    }
+
+    const before = { ...state }
+    store.getState().setColors(violetColors)
+
+    const cancel = runGuardedReplaceReset(before, store, () => {
+      store.getState().setColors({})
+      store.getState().setShape({})
+    })
+
+    expect(state.colorOverrides).toBe(violetColors)
+    expect(state.shapeOverrides).toEqual({})
+    cancel()
+  })
+
+  test('runGuardedReplaceReset lets outgoing screen clear colors when incoming screen set no palette', () => {
+    const surfaceColors = { light: { background: '#f8fafc' } }
+    let state = {
+      colorOverrides: surfaceColors as Record<string, unknown>,
+      shapeOverrides: {} as Record<string, unknown>,
+      treatmentOverrides: {} as Record<string, unknown>,
+      fontOverrides: {} as Record<string, unknown>,
+    }
+    const store = {
+      getState: () => ({
+        ...state,
+        setColors(next: Record<string, unknown>) { state = { ...state, colorOverrides: next } },
+        setShape(next: Record<string, unknown>) { state = { ...state, shapeOverrides: next } },
+        setTreatments(next: Record<string, unknown>) { state = { ...state, treatmentOverrides: next } },
+        setFonts(next: Record<string, unknown>) { state = { ...state, fontOverrides: next } },
+      }),
+      subscribe: () => () => {},
+    }
+
+    const before = { ...state }
+    const cancel = runGuardedReplaceReset(before, store, () => {
+      store.getState().setColors({})
+    })
+    expect(state.colorOverrides).toEqual({})
+    cancel()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 5. WebView shim
+// ---------------------------------------------------------------------------
+
+describe('react-native-webview shim', () => {
+  test('exports WebView as both named and default export and resolves uri/html sources', () => {
+    expect(loaded.webViewMod.default).toBe(WebView)
+    expect(resolveWebViewSource({ uri: 'https://example.com/docs' })).toEqual({
+      uri: 'https://example.com/docs',
+      html: undefined,
+      baseUrl: undefined,
+    })
+    expect(resolveWebViewSource({ html: '<h1>Hello</h1>', baseUrl: 'https://example.com' })).toEqual({
+      uri: undefined,
+      html: '<h1>Hello</h1>',
+      baseUrl: 'https://example.com',
+    })
+    expect(resolveWebViewSource({ html: '<p>Plain</p>' })).toEqual({
+      uri: undefined,
+      html: '<p>Plain</p>',
+      baseUrl: undefined,
+    })
+    expect(resolveWebViewSource(undefined)).toEqual({
+      uri: undefined,
+      html: undefined,
+      baseUrl: undefined,
+    })
+  })
+
+  test('forwards WebView props, wraps nativeEvent onMessage/onLoadStart/onError, and wires ref methods', () => {
+    const messages: string[] = []
+    const loadStarts: string[] = []
+    const errors: number[] = []
+    let handle: import('../src/shims/react-native-webview').WebViewHandle | null = null
+
+    function Harness() {
+      const ref = useRef<import('../src/shims/react-native-webview').WebViewHandle | null>(null)
+      return createElement(WebView, {
+        ref: (value: import('../src/shims/react-native-webview').WebViewHandle | null) => {
+          ref.current = value
+          handle = value
+        },
+        source: { html: '<p>Hi</p>', baseUrl: 'https://app.example' },
+        javaScriptEnabled: true,
+        allowsBackForwardNavigationGestures: true,
+        userAgent: 'TemplateNitro/1.0',
+        onMessage: event => messages.push(event.nativeEvent.data),
+        onLoadStart: event => loadStarts.push(event.nativeEvent.url),
+        onError: event => errors.push(event.nativeEvent.code),
+      })
+    }
+
+    const mounted = mountTree(createElement(Harness))
+    expect(lastWebViewProps?.html).toBe('<p>Hi</p>')
+    expect(lastWebViewProps?.baseUrl).toBe('https://app.example')
+    expect(lastWebViewProps?.allowsBackForwardNavigationGestures).toBe(true)
+    expect(lastWebViewProps?.userAgent).toBe('TemplateNitro/1.0')
+
+    ;(lastWebViewProps?.onMessage as (data: string) => void)('{"ok":true}')
+    ;(lastWebViewProps?.onLoadStart as (ev: unknown) => void)({
+      url: 'https://app.example',
+      title: 'App',
+      loading: true,
+      canGoBack: false,
+      canGoForward: false,
+    })
+    ;(lastWebViewProps?.onError as (ev: unknown) => void)({
+      url: 'https://app.example',
+      code: -1009,
+      description: 'offline',
+    })
+
+    expect(messages).toEqual(['{"ok":true}'])
+    expect(loadStarts).toEqual(['https://app.example'])
+    expect(errors).toEqual([-1009])
+
+    handle!.injectJavaScript('window.x = 1;')
+    handle!.goBack()
+    handle!.goForward()
+    handle!.reload()
+    expect(webViewInvocations).toEqual(['inject:window.x = 1;', 'goBack', 'goForward', 'reload'])
+    mounted.unmount()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 6. expo-localization multi-locale parsing
+// ---------------------------------------------------------------------------
+
+describe('expo-localization multi-locale parsing', () => {
+  test('parseLocaleTags parses ordered BCP-47 tags, script tags, UN M.49 regions, RTL, and deduplicates', () => {
+    const locales = parseLocaleTags(['en-US', 'es-419', 'zh-Hans-CN', 'ar-EG', 'fr_CA', 'EN-us', ''])
+    expect(locales.map(l => l.languageTag)).toEqual(['en-US', 'es-419', 'zh-Hans-CN', 'ar-EG', 'fr-CA'])
+    expect(locales.map(l => l.languageCode)).toEqual(['en', 'es', 'zh', 'ar', 'fr'])
+    expect(locales.map(l => l.regionCode)).toEqual(['US', '419', 'CN', 'EG', 'CA'])
+    expect(locales.map(l => l.textDirection)).toEqual(['ltr', 'ltr', 'ltr', 'rtl', 'ltr'])
+    expect(parseLocaleTag('de-DE').decimalSeparator).toBe(',')
+  })
+
+  test('getLocales reads full ordered list from getPreferredLocales and falls back gracefully on error', () => {
+    preferredLocalesResult = ['ja-JP', 'en-US', 'he-IL']
+    const fromHost = getLocales()
+    expect(fromHost.map(l => l.languageTag)).toEqual(['ja-JP', 'en-US', 'he-IL'])
+    expect(fromHost[2]?.textDirection).toBe('rtl')
+
+    preferredLocalesShouldThrow = true
+    const fallback = getLocales()
+    expect(fallback.length).toBeGreaterThanOrEqual(1)
+    expect(fallback[0]?.languageCode).toBeTruthy()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 7. StatusBar style mapping & stacking, and TextInput multiline layout
+// ---------------------------------------------------------------------------
+
+describe('StatusBar style mapping and TextInput multiline layout', () => {
+  test('mapStatusBarStyle maps RN barStyle values and StatusBar.setBarStyle forwards to app-host', () => {
+    expect(mapStatusBarStyle('light-content')).toBe('light')
+    expect(mapStatusBarStyle('dark-content')).toBe('dark')
+    expect(mapStatusBarStyle('default')).toBe('auto')
+    expect(mapStatusBarStyle(undefined)).toBe('auto')
+
+    StatusBar.setBarStyle('light-content', true)
+    StatusBar.setBarStyle('dark-content')
+    StatusBar.setBarStyle('default')
+    expect(statusBarCalls).toEqual(['light', 'dark', 'auto'])
+  })
+
+  test('StatusBar mounts, stacks light-content over dark-content, and restores on unmount', () => {
+    const mounted = mountTree(
+      createElement(
+        React.Fragment,
+        null,
+        createElement(StatusBar, { barStyle: 'dark-content' }),
+        createElement(StatusBar, { barStyle: 'light-content' }),
+      ),
+    )
+    expect(statusBarCalls).toEqual(['dark', 'light'])
+
+    // Closing MediaViewer unmounts the top light-content bar -> restores dark-content underneath.
+    mounted.rerender(createElement(StatusBar, { barStyle: 'dark-content' }))
+    expect(statusBarCalls).toEqual(['dark', 'light', 'dark'])
+
+    // Unmounting the last StatusBar restores 'auto'.
+    mounted.unmount()
+    expect(statusBarCalls).toEqual(['dark', 'light', 'dark', 'auto'])
+  })
+
+  test('multilineLayout adds bottom breathing room and respects numberOfLines when height is unset', () => {
+    const padded = multilineLayout({ paddingVertical: 4 }, { fontSize: 14 }, undefined)
+    expect(padded.paddingBottom).toBe(10)
+    expect(padded.minHeight).toBeUndefined()
+
+    const withRows = multilineLayout({ paddingTop: 6, paddingBottom: 4 }, { fontSize: 14 }, 4)
+    expect(withRows.paddingBottom).toBe(10)
+    expect(withRows.minHeight).toBe(4 * Math.ceil(14 * 1.4) + 6 + 10)
+
+    const withExplicitMin = multilineLayout({ paddingVertical: 4, minHeight: 88 }, { fontSize: 14 }, 4)
+    expect(withExplicitMin.minHeight).toBe(88)
+    expect(withExplicitMin.paddingBottom).toBe(10)
+  })
+})

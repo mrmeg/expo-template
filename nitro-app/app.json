@@ -2,6 +2,9 @@
   "name": "TemplateNitro",
   "layoutEngine": "nitro-ui-layout-yoga",
   "bundler": {
-    "plugins": ["./bundler/template.ts"]
+    "plugins": [
+      "./bundler/template.ts",
+      "nitro-updates/bundler-plugin"
+    ]
   }
 }
