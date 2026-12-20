@@ -5,14 +5,25 @@
   margin-inline: calc(-1 * var(--page-inset, 0px));
 }
 
-.groupTitle {
+.groupHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
   padding-inline: var(--space-row-padding-x);
   padding-bottom: var(--space-xs);
 }
 
+.groupTitle {
+  padding: 0;
+}
+
+.groupDescription {
+  padding: 0;
+}
+
 .groupFooter {
   padding-inline: var(--space-row-padding-x);
-  padding-top: var(--space-sm);
+  padding-top: var(--space-xs);
 }
 
 .rows {
@@ -29,7 +40,8 @@
   content: '';
   position: absolute;
   top: 0;
-  inset-inline: var(--space-row-padding-x);
+  inset-inline-start: var(--space-row-padding-x);
+  inset-inline-end: 0;
   height: 1px;
   background-color: var(--c-border);
 }
@@ -88,6 +100,7 @@
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
+  gap: var(--space-xxs);
   min-width: 0;
 }
 

@@ -1,3 +1,75 @@
+/* Matches Expo's MediaScreen: full-height flex column, 960px centered content. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  width: 100%;
+  padding-bottom: var(--space-lg);
+}
+
+@media (max-width: 768px) {
+  .screen {
+    min-height: calc(100dvh - 53px);
+  }
+}
+
+.column {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+.filterRow {
+  padding: var(--space-sm) var(--space-screen-padding);
+}
+
+/* Fills a phone's width; on a wide window four segments stay a control, not a bar across the page. */
+.filter {
+  width: 100%;
+  max-width: 480px;
+}
+
+.summaryRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-screen-padding);
+}
+
+.stat {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.statValue {
+  color: var(--c-foreground);
+}
+
+.summaryActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-shrink: 0;
+}
+
+.backfillRow {
+  display: flex;
+  padding: 0 var(--space-screen-padding) var(--space-sm);
+}
+
+.uploadQueue {
+  padding-top: var(--space-sm);
+}
+
+/* Centers non-grid states vertically under the controls block, matching Expo. */
+.stateContainer {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-inline: var(--space-screen-padding);
+}
+
 /* The env names are long unbroken words: they wrap anywhere rather than widen the page. */
 .missing {
   max-width: 44ch;
@@ -9,25 +81,21 @@
   overflow-wrap: anywhere;
 }
 
-/* The folder filter, with the file count beside it when there is room and under it when not. */
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm) var(--space-md);
-}
-
-/* Fills a phone's width; on a wide window four segments stay a control, not a bar across the page. */
-.filter {
-  flex: 1 1 320px;
-  max-width: 480px;
-}
-
-/* The selection bar, the grid and "Load more" read as one block. */
+/* The selection bar, the grid and "Load more" in the 960px column. */
 .library {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+.selectionBar {
+  padding-inline: var(--space-screen-padding);
+}
+
+.gridWrap {
+  padding: var(--space-md) var(--space-screen-padding) 0;
 }
 
 .more {
@@ -35,17 +103,16 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-sm);
-  padding-top: var(--space-sm);
+  padding: var(--space-md) var(--space-screen-padding) 0;
 }
 
-/*
- * Three rows of placeholders at every column count. `MediaGrid` fits
- * floor((width + 8) / 168) columns of at least 160px, at least two, in the
- * page's 1080px column, so the rows break at 496, 664, 832 and 1000px.
- */
+/* Three rows of placeholders at every column count in the 960px column (2 to 5). */
 .skeleton {
   container-type: inline-size;
-  padding-block: var(--space-sm);
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  padding: var(--space-md) var(--space-screen-padding) 0;
 }
 
 .skeletonTile {
@@ -62,10 +129,6 @@
 
 @container (664px <= width < 832px) {
   .skeleton li:nth-child(n + 13) { display: none; }
-}
-
-@container (832px <= width < 1000px) {
-  .skeleton li:nth-child(n + 16) { display: none; }
 }
 
 /* Files dragged over the window: where they will go. Drawn over the page, never in its flow. */

@@ -1,0 +1,33 @@
+.gutter {
+  padding-inline: var(--space-screen-padding);
+}
+
+.grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  padding-inline: var(--space-screen-padding);
+}
+
+.tile {
+  flex-grow: 1;
+  flex-basis: 320px;
+  min-width: 0;
+  max-width: 560px;
+}
+
+.tileMedia {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-card-padding) var(--space-card-padding);
+  gap: var(--space-sm);
+}
+
+.loadRow {
+  display: flex;
+}
+
+.reached {
+  color: var(--c-success);
+}

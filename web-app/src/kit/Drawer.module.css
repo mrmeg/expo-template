@@ -29,6 +29,7 @@
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background-color: var(--c-surface-sunken);
+  background-image: var(--lit-panel-bg);
   color: var(--c-foreground);
   box-shadow: var(--shadow-soft);
   outline: none;
@@ -69,6 +70,7 @@
   width: var(--rail-collapsed);
   overflow: hidden;
   background-color: var(--c-surface-sunken);
+  background-image: var(--lit-panel-bg);
   color: var(--c-foreground);
   transition:
     width var(--duration-normal) var(--ease-move),

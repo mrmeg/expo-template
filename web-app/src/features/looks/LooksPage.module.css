@@ -1,0 +1,65 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* Matches Expo's WEB_SHELL_RAIL_HEADERLESS: hidden beside the docked rail, shown below it. */
+@media (min-width: 769px) {
+  .mobileHeader {
+    display: none;
+  }
+}
+
+.scrollContent {
+  --page-inset: var(--space-screen-padding);
+  padding: var(--space-md) var(--space-screen-padding) var(--space-xxl);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-spacing);
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+
+@media (min-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tileLink {
+  display: flex;
+  border-radius: var(--shape-card-radius);
+}
+
+.tileCard {
+  width: 100%;
+  transition: opacity var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .tileLink:hover .tileCard {
+    opacity: 0.92;
+  }
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.swatches {
+  gap: var(--space-xs);
+  padding-top: var(--space-sm);
+}

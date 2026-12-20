@@ -1,0 +1,194 @@
+.root {
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-xxl);
+}
+
+.searchWrapper {
+  margin: 0 var(--space-screen-padding) var(--space-xs);
+  background-color: var(--c-card);
+  border-radius: var(--radius-md);
+}
+
+.section {
+  margin-top: var(--space-lg);
+}
+
+.insetSection {
+  margin-top: var(--space-lg);
+  padding-inline: var(--space-screen-padding);
+}
+
+.sectionHead {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-sm);
+  padding-inline: var(--space-screen-padding);
+  margin-bottom: var(--space-xxs);
+}
+
+.sectionTitle {
+  flex-shrink: 1;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--c-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  padding-inline: var(--space-xs);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--c-link);
+  border-radius: var(--radius-sm);
+}
+
+@media (hover: hover) {
+  .sectionLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.sectionLink:active {
+  opacity: var(--pressed-opacity);
+}
+
+/* ── Horizontal rails (Components + Looks) ───────────────────────────── */
+
+.rail {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  padding: var(--space-xxs) var(--space-screen-padding);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.rail::-webkit-scrollbar {
+  display: none;
+}
+
+.railCard {
+  width: 124px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--c-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--c-border);
+  overflow: hidden;
+  transition: border-color var(--duration-fast) var(--ease-enter);
+}
+
+.lookCard {
+  width: 148px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--c-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--c-border);
+  overflow: hidden;
+  transition: border-color var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .railCard:hover,
+  .lookCard:hover,
+  .spotlight:hover {
+    border-color: var(--c-border-strong);
+  }
+}
+
+.railCard:active,
+.lookCard:active,
+.spotlight:active {
+  opacity: var(--pressed-opacity);
+}
+
+.railPreview {
+  height: 68px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--space-sm);
+  background-color: var(--c-surface-sunken);
+  border-bottom: 1px solid var(--c-border);
+  pointer-events: none;
+}
+
+.railPreviewInner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.railName {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--c-foreground);
+  padding: 5px var(--space-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lookSwatches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  background-color: var(--c-surface-sunken);
+  border-bottom: 1px solid var(--c-border);
+}
+
+/* ── Block spotlight ─────────────────────────────────────────────────── */
+
+.spotlight {
+  display: block;
+  margin-inline: var(--space-screen-padding);
+  background-color: var(--c-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--c-border);
+  overflow: hidden;
+  padding-bottom: 10px;
+  transition: border-color var(--duration-fast) var(--ease-enter);
+}
+
+.spotlightWell {
+  min-height: 246px;
+  pointer-events: none;
+}
+
+.spotlightRecipe {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  color: var(--c-muted-foreground);
+  margin-inline: var(--space-md);
+}
+
+.rowTitle {
+  font-weight: 500;
+}
+
+.rowDesc {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

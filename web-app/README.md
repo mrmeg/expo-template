@@ -60,10 +60,12 @@ and the database each show a not-configured state that says what to set.
 |---|---|
 | `/` | Explore: the gallery and the demos, with search |
 | `/components`, `/components/<Name>` | The kit's gallery, one page per component, from the shared registry |
+| `/looks`, `/looks/<id>`, `/looks/material-lab` | Looks gallery, live look previews with reference tables, and the Material Lab |
 | `/media` | The media library: list, view, select, delete, upload |
-| `/profile` | Sign-in and sign-up flows (Cognito), the account, preferences, billing |
+| `/profile` | Sign-in and sign-up flows (Cognito or Clerk), the account, preferences, billing |
+| `/auth-demo` | AuthWrapper demo, live auth state monitor, and signed-in user details |
 | `/billing/return` | Where checkout and the customer portal come back to |
-| `/settings` | Theme, contrast, language, and what this build is |
+| `/settings` | Theme, contrast, style (Refined, Lumen, Lumen lit), language, and what this build is |
 | `/tasks` | The Tasks demo, on operations, with its board loaded during the page request |
 | `/form-demo` | Form validation |
 | `/server-alpha`, `/server-alpha/<pattern>` | Server rendering patterns |
@@ -76,14 +78,11 @@ other on a domain.
 
 ### Not ported
 
-- **Screen templates, blocks, looks and labs** from the Expo gallery.
-- **The Style setting** (Refined, Lumen, Lumen lit): the web kit draws one look.
-- **Clerk.** Sign-in is Cognito's. With Clerk configured, the forms report it
-  as unsupported.
-- **Video conversion** before upload, and the system file picker
-  (`expo-image-picker`): a browser picks files with a file input or a drop.
-- **The onboarding gate.** The flow is a demo page; a first visit is not sent
-  to it.
+- **Screen templates, blocks, and the Themed showcase / Surface lab tools** from the Expo gallery.
+- **The native system file picker** (`expo-image-picker`): a browser picks files
+  with a file input or drag-and-drop; image compression, HEIC conversion,
+  FFmpeg.wasm video conversion, thumbnails, and the upload queue run the same
+  pipeline as Expo web.
 
 ## How it is put together
 

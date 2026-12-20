@@ -30,7 +30,7 @@
   max-height: 85dvh;
   padding: var(--space-dialog-padding);
   border: 1px solid var(--overlay-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--shape-dialog-radius);
   background-color: var(--c-popover);
   color: var(--c-popover-foreground);
   box-shadow: var(--shadow-soft);

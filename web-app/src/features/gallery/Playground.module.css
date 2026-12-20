@@ -1,0 +1,110 @@
+.rowLayout {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: var(--space-lg);
+}
+
+.stageBeside {
+  flex: 3 1 0;
+  min-width: 0;
+}
+
+.centerRow {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.centerColumn {
+  min-width: 0;
+}
+
+.controls {
+  margin-top: var(--space-sm);
+}
+
+.controlsBeside {
+  flex: 2 1 0;
+  min-width: 0;
+}
+
+.control {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-row-gap);
+  padding-block: var(--space-xs);
+}
+
+.controlDivider {
+  border-top: 1px solid var(--c-border);
+}
+
+.controlLabel {
+  width: 100px;
+  min-height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--c-text-dim);
+}
+
+.controlInput {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.textField {
+  width: 100%;
+}
+
+.numberRow {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.numberSlider {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.numberValue {
+  min-width: 32px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-muted-foreground);
+}
+
+.reset {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-link);
+}
+
+@media (hover: hover) {
+  .reset:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.code {
+  margin-top: var(--space-md);
+}

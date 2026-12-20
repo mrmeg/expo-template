@@ -24,13 +24,17 @@ export interface EmptyStateProps {
 export function EmptyState({ icon, title, description, action, tone = 'default', className }: EmptyStateProps) {
   return (
     <div className={cx(styles.empty, className)} role={tone === 'error' ? 'alert' : undefined}>
-      {icon !== undefined && <Icon name={icon} size={24} className={tone === 'error' ? styles.errorIcon : styles.icon} />}
+      {icon !== undefined && (
+        <div className={styles.iconWrapper}>
+          <Icon name={icon} size={24} className={tone === 'error' ? styles.errorIcon : styles.icon} />
+        </div>
+      )}
       <div className={styles.text}>
-        <Text as="h2" semantic="subheading" align="center">
+        <Text as="h2" size="lg" weight="bold" align="center">
           {title}
         </Text>
         {description !== undefined && (
-          <Text tone="dim" align="center">
+          <Text size="base" tone="dim" align="center" className={styles.description}>
             {description}
           </Text>
         )}

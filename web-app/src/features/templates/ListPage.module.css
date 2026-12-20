@@ -1,0 +1,12 @@
+.screen {
+  width: 100%;
+  padding-bottom: var(--space-xxl);
+}
+
+.searchContainer {
+  padding: var(--space-md) var(--space-screen-padding) var(--space-sm);
+}
+
+.rowTitle {
+  font-weight: 500;
+}

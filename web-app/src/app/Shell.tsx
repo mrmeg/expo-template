@@ -1,98 +1,223 @@
 /**
- * The frame around every page: a rail on a wide screen, a tab bar on a narrow
- * one, both drawing the same four destinations. CSS picks which shows
- * (`Shell.module.css`), so the server needs no viewport hint and nothing moves
- * at hydration.
+ * Web navigation shell, ported from Expo's `WebNavShell.tsx`,
+ * `WebMainLayout.tsx`, `TabLayoutWeb.tsx`, and `webPageScroll.ts`.
  *
- * The browser scrolls the page. The rail is `position: sticky` at the window's
- * height and the tab bar is `position: fixed`; `--tabbar-height` tells the
- * rest of the app how much of the window's bottom the bar covers.
+ * - Above `SCREEN_SIZES.SMALL` (768px): docks a persistent 248px left rail
+ *   beside the content pane, with a collapse toggle in its header. Collapsing
+ *   swaps in the 53px sticky top bar whose button docks the rail again,
+ *   persisted in the `nav-rail-collapsed` cookie (`shared/ssrNavRail.ts`).
+ * - At or below 768px: renders the 53px sticky top bar (menu button +
+ *   wordmark) that opens the same navigation content in a left modal overlay
+ *   `Drawer`.
+ * - Breakpoint is SSR-aware via the `mrmeg-vw` cookie (`shared/ssrViewport.ts`)
+ *   and `useViewport()`, so server HTML and first client render agree.
+ * - Sticky stack headers follow `WebMainLayout.tsx`'s header policy and slide
+ *   away with the top bar on scroll down via `useWebPageScroll`.
  */
-import { Link, useLocation } from '@tanstack/react-router'
+import { useLocation } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { navRailCookieString } from '@/shared/ssrNavRail'
 
-import { AlertHost, cx, Icon, IconButton, Notifications, TooltipProvider } from '~/kit'
+import { AlertHost, Drawer, Icon, Notifications, TooltipProvider } from '~/kit'
 import { Route as RootRoute } from '~/routes/__root'
 
-import { destinationFor, DESTINATIONS } from './destinations'
+import { stackHeaderTitleFor } from './destinations'
+import { DrawerNavContent } from './DrawerNavContent'
 import styles from './Shell.module.css'
+import { StackHeader } from './StackHeader'
+import { useViewport } from './viewport'
+import { useWebPageScroll } from './webPageScroll'
+
+/** Rail width, matching Expo's `WEB_NAV_RAIL_WIDTH`. */
+export const WEB_NAV_RAIL_WIDTH = 248
+
+/** Top bar height: 8px * 2 + 36px button + 1px border, matching `WEB_TOP_BAR_HEIGHT`. */
+export const WEB_TOP_BAR_HEIGHT = 53
+
+/** Test IDs matching Expo's `WEB_NAV_TEST_IDS`. */
+export const WEB_NAV_TEST_IDS = {
+  overlayShell: 'web-nav-shell-overlay',
+  collapsedShell: 'web-nav-shell-collapsed',
+  railShell: 'web-nav-shell-rail',
+  rail: 'web-nav-rail',
+  topBar: 'web-nav-top-bar',
+  pane: 'web-nav-pane',
+} as const
+
+function Wordmark() {
+  return (
+    <div className={styles.wordmark}>
+      <span className={styles.wordmarkDot} aria-hidden />
+      <span className={styles.wordmarkText}>@mrmeg/expo-ui</span>
+    </div>
+  )
+}
+
+function TopBar({
+  onOpen,
+  icon,
+  label,
+  testID,
+}: {
+  onOpen: () => void
+  icon: 'menu' | 'panel-left'
+  label: string
+  testID: string
+}) {
+  return (
+    <div
+      className={styles.topBar}
+      data-chrome="top-bar"
+      data-testid={WEB_NAV_TEST_IDS.topBar}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={label}
+        data-testid={testID}
+        className={styles.menuButton}
+      >
+        <Icon name={icon} size={18} />
+      </button>
+      <Wordmark />
+    </div>
+  )
+}
 
 export function Shell({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const { hints } = RootRoute.useRouteContext()
-  const [collapsed, setCollapsed] = useState(hints.railCollapsed)
-  const active = destinationFor(useLocation({ select: location => location.pathname }))
+  const { isSmallScreen, isLargeScreen } = useViewport()
+  const canDock = !isSmallScreen
+  const pathname = useLocation({ select: location => location.pathname })
 
-  function toggleRail(): void {
-    const next = !collapsed
-    setCollapsed(next)
-    // The next request draws the rail as it was left.
-    document.cookie = navRailCookieString(next)
-    if (next) document.documentElement.dataset.rail = 'collapsed'
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [railCollapsed, setRailCollapsed] = useState(hints.railCollapsed)
+
+  // Close the overlay drawer on route change during render (no extra effect paint).
+  const [drawerPathname, setDrawerPathname] = useState(pathname)
+  if (drawerPathname !== pathname) {
+    setDrawerPathname(pathname)
+    setDrawerOpen(false)
+  }
+
+  function setRailCollapsedPersisted(collapsed: boolean): void {
+    setRailCollapsed(collapsed)
+    document.cookie = navRailCookieString(collapsed)
+    if (collapsed) document.documentElement.dataset.rail = 'collapsed'
     else delete document.documentElement.dataset.rail
   }
 
+  useWebPageScroll({
+    autoHideTopBar: true,
+    pinned: drawerOpen,
+    revealZone: WEB_TOP_BAR_HEIGHT,
+  })
+
+  const stackTitle = stackHeaderTitleFor(pathname, isLargeScreen)
+  // `LooksPage` and `LookDetailPage` render their own `kit/StackHeader`.
+  const pageOwnsStackHeader =
+    pathname === '/looks'
+    || pathname === '/looks/'
+    || (/^\/looks\/[^/]+$/.test(pathname) && pathname !== '/looks/themed-showcase' && pathname !== '/looks/surface-lab')
+
+  const paneContent = (
+    <main id="content" className={styles.pane} data-testid={WEB_NAV_TEST_IDS.pane} tabIndex={-1}>
+      {stackTitle !== null && !pageOwnsStackHeader && <StackHeader title={stackTitle} />}
+      <TooltipProvider>{children}</TooltipProvider>
+    </main>
+  )
+
+  const hosts = (
+    <>
+      <Notifications dismissLabel={t('web.notification.dismiss')} />
+      <AlertHost />
+    </>
+  )
+
+  if (canDock && railCollapsed) {
+    return (
+      <div
+        className={styles.collapsedShell}
+        data-shell-mode="collapsed"
+        data-testid={WEB_NAV_TEST_IDS.collapsedShell}
+      >
+        <a href="#content" className={styles.skip}>
+          {t('web.nav.skip')}
+        </a>
+        <TopBar
+          onOpen={() => setRailCollapsedPersisted(false)}
+          icon="panel-left"
+          label={t('web.nav.expand')}
+          testID="web-nav-rail-open"
+        />
+        {paneContent}
+        {hosts}
+      </div>
+    )
+  }
+
+  if (canDock) {
+    return (
+      <div
+        className={styles.railShell}
+        data-shell-mode="rail"
+        data-testid={WEB_NAV_TEST_IDS.railShell}
+      >
+        <a href="#content" className={styles.skip}>
+          {t('web.nav.skip')}
+        </a>
+        <aside
+          aria-label={t('web.nav.primary')}
+          className={styles.rail}
+          data-testid={WEB_NAV_TEST_IDS.rail}
+        >
+          <DrawerNavContent
+            onToggleSidebar={() => setRailCollapsedPersisted(true)}
+            toggleSidebarLabel={t('web.nav.collapse')}
+          />
+        </aside>
+        {paneContent}
+        {hosts}
+      </div>
+    )
+  }
+
   return (
-    <div className={cx(styles.shell, collapsed && styles.collapsed)}>
+    <div
+      className={styles.overlayShell}
+      data-shell-mode="overlay"
+      data-testid={WEB_NAV_TEST_IDS.overlayShell}
+    >
       <a href="#content" className={styles.skip}>
         {t('web.nav.skip')}
       </a>
-
-      <nav className={styles.rail} aria-label={t('web.nav.primary')}>
-        <div className={styles.railHeader}>
-          <Link to="/" className={styles.wordmark}>
-            <span className={styles.dot} aria-hidden />
-            <span className={styles.wordmarkText}>@mrmeg/expo-ui</span>
-          </Link>
-          <IconButton
-            icon="panel-left"
-            label={collapsed ? t('web.nav.expand') : t('web.nav.collapse')}
-            aria-expanded={!collapsed}
-            onClick={toggleRail}
-          />
-        </div>
-        <ul role="list" className={styles.railList}>
-          {DESTINATIONS.map(destination => (
-            <li key={destination.to}>
-              <Link
-                to={destination.to}
-                className={cx(styles.railLink, destination === active && styles.active)}
-                aria-current={destination === active ? 'page' : undefined}
-                // Collapsed, the label is hidden: the link still needs its name.
-                aria-label={collapsed ? t(`web.nav.${destination.label}`) : undefined}
-                title={collapsed ? t(`web.nav.${destination.label}`) : undefined}
-              >
-                <Icon name={destination.icon} size={18} />
-                <span className={styles.railLabel}>{t(`web.nav.${destination.label}`)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <main id="content" className={styles.main} tabIndex={-1}>
-        <TooltipProvider>{children}</TooltipProvider>
-      </main>
-
-      <nav className={styles.tabbar} aria-label={t('web.nav.primary')}>
-        {DESTINATIONS.map(destination => (
-          <Link
-            key={destination.to}
-            to={destination.to}
-            className={cx(styles.tab, destination === active && styles.active)}
-            aria-current={destination === active ? 'page' : undefined}
-          >
-            <Icon name={destination.icon} size={22} />
-            <span className={styles.tabLabel}>{t(`web.nav.${destination.label}`)}</span>
-          </Link>
-        ))}
-      </nav>
-
-      <Notifications dismissLabel={t('web.notification.dismiss')} />
-      <AlertHost />
+      <TopBar
+        onOpen={() => setDrawerOpen(true)}
+        icon="menu"
+        label={t('web.nav.openNavigation')}
+        testID="web-nav-menu-button"
+      />
+      {paneContent}
+      <Drawer
+        variant="overlay"
+        side="left"
+        width={WEB_NAV_RAIL_WIDTH}
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+      >
+        <Drawer.Content
+          className={styles.overlayDrawerContent}
+          aria-describedby={undefined}
+          data-testid="web-nav-overlay"
+        >
+          <Drawer.Title className="visually-hidden">{t('web.nav.primary')}</Drawer.Title>
+          <DrawerNavContent onNavigate={() => setDrawerOpen(false)} />
+        </Drawer.Content>
+      </Drawer>
+      {hosts}
     </div>
   )
 }

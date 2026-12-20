@@ -1,19 +1,31 @@
 /**
- * `/`: Explore, the web app's home. The Expo screen
- * (`app/(main)/(tabs)/index.tsx`) leads with a search field and then one
- * section per scale; this page lists what the web app has: the component
- * gallery and the demos with a web page (`explore.ts`).
+ * `/`: Overview (Explore), the three-scale home ported from Expo's
+ * `app/(main)/(tabs)/index.tsx`.
  *
- * The query lives in the URL (`?q=`), so a search survives a reload and can
- * be shared, and the server draws the filtered list. Typing replaces the
- * history entry rather than adding one per key.
+ * Structure:
+ * 1. Full-width "Search the library…" field (filters across components, blocks,
+ *    templates, looks, and tools; typing replaces the scale sections with
+ *    results, clearing restores them).
+ * 2. Components horizontal rail (8 live preview cards) with "46 →".
+ * 3. Blocks spotlight (`stat-row` with recipe) with "6 →".
+ * 4. Templates preview rows (first 4 screen templates) with "17 →".
+ * 5. Looks horizontal rail (5 swatch cards) with "5 →".
+ * 6. Demos & tools flat rows (all 7 demos).
  */
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
-  Button,
+  BLOCKS,
+  COMPONENTS,
+  DEMOS,
+  SCREEN_TEMPLATES,
+  type ComponentEntry,
+} from '@/client/showcase/registry'
+
+import { renderCardPreview } from '~/features/gallery/previews'
+import {
   EmptyState,
   Icon,
   Item,
@@ -22,23 +34,43 @@ import {
   ItemContent,
   ItemDescription,
   ItemGroup,
-  ItemMedia,
   ItemTitle,
-  Page,
-  PageHeader,
-  Text,
   TextInput,
 } from '~/kit'
 
-import { BUILT_COMPONENT_COUNT, COMPONENT_COUNT, searchExplore, WEB_DEMOS, type ExploreHits, type WebDemo } from './explore'
+import styles from './ExplorePage.module.css'
+import {
+  EXPLORE_BLOCK_SPOTLIGHT_ID,
+  EXPLORE_RAIL_IDS,
+  EXPLORE_TEMPLATE_PREVIEW_COUNT,
+  SHOWCASE_ROUTES,
+  componentDetailRoute,
+  lookRoute,
+  pickComponents,
+  pickSpotlightBlock,
+  searchRegistries,
+  toWebRoute,
+  type SearchHit,
+} from './filters'
+import { DEMO_LOOKS, type LookSummary } from './looksData'
+import { LookSwatchStrip } from './LookSwatchStrip'
+import { StatRowSpotlight } from './StatRowSpotlight'
+
+const RAIL_CARD_WIDTH = 124
+const RAIL_WELL_WIDTH = RAIL_CARD_WIDTH - 2 - 16
+const RAIL_PREVIEW_WIDTH: Partial<Record<string, number>> = {
+  Badge: 150,
+  Button: 160,
+  InputOTP: 212,
+  Skeleton: 136,
+  Tabs: 248,
+}
 
 export function ExplorePage({ query }: { query: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [draft, setDraft] = useState(query)
-  // The status line speaks for a search the visitor typed, not for one the page opened with: that one is on screen.
   const [typed, setTyped] = useState(false)
-  // The last query this page wrote to the URL. A URL that differs from it was changed from outside (back, forward, a link).
   const written = useRef(query)
 
   useEffect(() => {
@@ -47,7 +79,7 @@ export function ExplorePage({ query }: { query: string }) {
     setDraft(query)
   }, [query])
 
-  const change = (value: string) => {
+  function handleQueryChange(value: string): void {
     setDraft(value)
     setTyped(true)
     const q = value.trim() === '' ? undefined : value
@@ -55,141 +87,252 @@ export function ExplorePage({ query }: { query: string }) {
     void navigate({ to: '/', search: q === undefined ? {} : { q }, replace: true, resetScroll: false })
   }
 
-  const demoLabel = (demo: WebDemo) => t(`web.explore.demoLabels.${demo.id}`, { defaultValue: demo.label })
-  const searching = draft.trim() !== ''
-  const hits = searching ? searchExplore(draft, demoLabel) : undefined
-  const hitCount = hits === undefined ? 0 : hits.components.length + hits.demos.length
+  const searching = draft.trim().length > 0
+  const hits = useMemo(() => searchRegistries(draft), [draft])
+  const rail = useMemo(() => pickComponents(EXPLORE_RAIL_IDS), [])
+  const spotlight = useMemo(() => pickSpotlightBlock(EXPLORE_BLOCK_SPOTLIGHT_ID), [])
+  const templates = useMemo(() => SCREEN_TEMPLATES.slice(0, EXPLORE_TEMPLATE_PREVIEW_COUNT), [])
 
   return (
-    <Page data-testid="explore-page">
-      <PageHeader title={t('web.nav.explore')} description={t('web.explore.description')} />
+    <div className={styles.root} data-testid="explore-screen">
+      <div className={styles.searchWrapper}>
+        <form role="search" onSubmit={event => event.preventDefault()}>
+          <TextInput
+            type="search"
+            leftIcon="search"
+            aria-label={t('web.explore.searchLabel')}
+            placeholder={t('web.explore.searchPlaceholder')}
+            value={draft}
+            onChange={event => handleQueryChange(event.target.value)}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="search"
+            data-testid="explore-search"
+          />
+        </form>
+      </div>
 
-      <form role="search" onSubmit={event => event.preventDefault()}>
-        <TextInput
-          type="search"
-          leftIcon="search"
-          aria-label={t('web.explore.searchLabel')}
-          placeholder={t('web.explore.searchPlaceholder')}
-          value={draft}
-          onChange={event => change(event.target.value)}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          enterKeyHint="search"
-          data-testid="explore-search"
-        />
-      </form>
-
-      {/* What a search found, for a screen reader: the list itself changes silently. */}
       <p className="visually-hidden" role="status">
-        {typed && searching ? (hitCount === 0 ? t('web.explore.noMatches') : t('web.explore.results', { count: hitCount })) : ''}
+        {typed && searching
+          ? (hits.length === 0 ? t('web.explore.noMatches') : t('web.explore.results', { count: hits.length }))
+          : ''}
       </p>
 
-      {hits === undefined
-        ? <Directory demoLabel={demoLabel} />
-        : <Results hits={hits} count={hitCount} query={draft.trim()} demoLabel={demoLabel} onClear={() => change('')} />}
-    </Page>
+      {searching ? (
+        <SearchResults hits={hits} query={draft} />
+      ) : (
+        <>
+          {/* ── Scale 01 · Components ───────────────────────────── */}
+          <section className={styles.section}>
+            <SectionHead
+              title={t('web.explore.components')}
+              count={COMPONENTS.length}
+              to={SHOWCASE_ROUTES.components}
+              testID="explore-components-link"
+            />
+            <div className={styles.rail} data-testid="explore-component-rail">
+              {rail.map(entry => (
+                <RailCard key={entry.id} entry={entry} />
+              ))}
+            </div>
+          </section>
+
+          {/* ── Scale 02 · Blocks ───────────────────────────────── */}
+          {spotlight !== undefined && (
+            <section className={styles.section}>
+              <SectionHead
+                title={t('web.explore.blocks')}
+                count={BLOCKS.length}
+                to={SHOWCASE_ROUTES.blocks}
+                testID="explore-blocks-link"
+              />
+              <Link
+                to={SHOWCASE_ROUTES.blocks as never}
+                aria-label={`${spotlight.label} block, ${spotlight.description}`}
+                data-testid={`explore-block-${spotlight.id}`}
+                className={styles.spotlight}
+              >
+                <div className={styles.spotlightWell} inert>
+                  <StatRowSpotlight />
+                </div>
+                <span className={styles.spotlightRecipe}>{spotlight.recipe.join(' + ')}</span>
+              </Link>
+            </section>
+          )}
+
+          {/* ── Scale 03 · Templates ────────────────────────────── */}
+          <section className={styles.section}>
+            <SectionHead
+              title={t('web.explore.templates')}
+              count={SCREEN_TEMPLATES.length}
+              to={SHOWCASE_ROUTES.templates}
+              testID="explore-templates-link"
+            />
+            <ItemGroup data-testid="explore-template-rows">
+              {templates.map(item => (
+                <Item key={item.id} asChild>
+                  <Link to={toWebRoute(item.route) as never} data-testid={`explore-template-${item.id}`}>
+                    <ItemContent>
+                      <ItemTitle className={styles.rowTitle}>{item.label}</ItemTitle>
+                      {item.description !== undefined && (
+                        <ItemDescription className={styles.rowDesc}>{item.description}</ItemDescription>
+                      )}
+                    </ItemContent>
+                    <ItemActions>
+                      <ItemChevron />
+                    </ItemActions>
+                  </Link>
+                </Item>
+              ))}
+            </ItemGroup>
+          </section>
+
+          {/* ── Looks ───────────────────────────────────────────── */}
+          <section className={styles.section}>
+            <SectionHead
+              title={t('web.explore.looks')}
+              count={DEMO_LOOKS.length}
+              to={SHOWCASE_ROUTES.looks}
+              testID="explore-looks-link"
+            />
+            <div className={styles.rail} data-testid="explore-look-rail">
+              {DEMO_LOOKS.map(look => (
+                <LookRailCard key={look.id} look={look} />
+              ))}
+            </div>
+          </section>
+
+          {/* ── Demos & tools ───────────────────────────────────── */}
+          <ItemGroup title={t('web.explore.demos')} className={styles.section}>
+            {DEMOS.map(item => (
+              <Item key={item.id} asChild>
+                <Link to={toWebRoute(item.route) as never} data-testid={`explore-demo-${item.id}`}>
+                  <ItemContent>
+                    <ItemTitle className={styles.rowTitle}>{item.label}</ItemTitle>
+                  </ItemContent>
+                  <ItemActions>
+                    <ItemChevron />
+                  </ItemActions>
+                </Link>
+              </Item>
+            ))}
+          </ItemGroup>
+        </>
+      )}
+    </div>
   )
 }
 
-function Directory({ demoLabel }: { demoLabel: (demo: WebDemo) => string }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <ItemGroup>
-        <Item asChild>
-          <Link to="/components" data-testid="explore-components">
-            <ItemMedia>
-              <Icon name="layout-grid" />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>{t('web.explore.components')}</ItemTitle>
-              <ItemDescription>
-                {BUILT_COMPONENT_COUNT === COMPONENT_COUNT
-                  ? t('web.explore.componentsAll', { count: COMPONENT_COUNT })
-                  : t('web.explore.componentsDescription', { built: BUILT_COMPONENT_COUNT, count: COMPONENT_COUNT })}
-              </ItemDescription>
-            </ItemContent>
-            <ItemChevron />
-          </Link>
-        </Item>
-      </ItemGroup>
-
-      <ItemGroup title={t('web.explore.demos')}>
-        {WEB_DEMOS.map(demo => (
-          <Item key={demo.id} asChild>
-            <Link to={demo.to} data-testid={`explore-demo-${demo.id}`}>
-              {demo.icon !== undefined && (
-                <ItemMedia>
-                  <Icon name={demo.icon} />
-                </ItemMedia>
-              )}
-              <ItemContent>
-                <ItemTitle>{demoLabel(demo)}</ItemTitle>
-              </ItemContent>
-              <ItemChevron />
-            </Link>
-          </Item>
-        ))}
-      </ItemGroup>
-    </>
-  )
-}
-
-function Results({
-  hits,
+function SectionHead({
+  title,
   count,
-  query,
-  demoLabel,
-  onClear,
+  to,
+  testID,
 }: {
-  hits: ExploreHits
+  title: string
   count: number
-  query: string
-  demoLabel: (demo: WebDemo) => string
-  onClear: () => void
+  to: string
+  testID: string
 }) {
   const { t } = useTranslation()
-  if (count === 0) {
+  return (
+    <div className={styles.sectionHead}>
+      <h2 className={styles.sectionTitle}>{title}</h2>
+      <Link
+        to={to as never}
+        aria-label={t('web.explore.allCount', { count, section: title.toLowerCase() })}
+        data-testid={testID}
+        className={styles.sectionLink}
+      >
+        <span>{count}</span>
+        <Icon name="arrow-right" size={13} />
+      </Link>
+    </div>
+  )
+}
+
+function RailCard({ entry }: { entry: ComponentEntry }) {
+  const needs = RAIL_PREVIEW_WIDTH[entry.id]
+  const scale = needs !== undefined ? RAIL_WELL_WIDTH / needs : 1
+  const preview = useMemo(() => renderCardPreview(entry.id), [entry.id])
+
+  return (
+    <Link
+      to={componentDetailRoute(entry.id) as never}
+      aria-label={entry.id}
+      data-testid={`explore-rail-${entry.id}`}
+      className={styles.railCard}
+    >
+      <div className={styles.railPreview} inert>
+        <div
+          className={styles.railPreviewInner}
+          style={
+            needs !== undefined
+              ? { width: needs, transform: `scale(${scale})`, transformOrigin: 'center center' }
+              : undefined
+          }
+        >
+          {preview ?? <Icon name="box" size={20} />}
+        </div>
+      </div>
+      <span className={styles.railName}>{entry.id}</span>
+    </Link>
+  )
+}
+
+function LookRailCard({ look }: { look: LookSummary }) {
+  return (
+    <Link
+      to={lookRoute(look.id) as never}
+      aria-label={`${look.name} look`}
+      data-testid={`explore-look-${look.id}`}
+      className={styles.lookCard}
+    >
+      <div className={styles.lookSwatches}>
+        <LookSwatchStrip look={look} scheme="light" height={22} />
+        <LookSwatchStrip look={look} scheme="dark" height={22} />
+      </div>
+      <span className={styles.railName}>{look.name}</span>
+    </Link>
+  )
+}
+
+function SearchResults({ hits, query }: { hits: SearchHit[]; query: string }) {
+  const { t } = useTranslation()
+
+  if (hits.length === 0) {
     return (
-      <EmptyState
-        icon="search"
-        title={t('web.explore.noMatches')}
-        description={t('web.explore.noMatchesDescription', { query })}
-        action={<Button preset="outline" onClick={onClear}>{t('web.explore.clearSearch')}</Button>}
-      />
+      <div className={styles.insetSection} data-testid="explore-search-empty">
+        <EmptyState
+          icon="search"
+          title={t('web.explore.noMatches')}
+          description={t('web.explore.noMatchesDescription', { query: query.trim() })}
+        />
+      </div>
     )
   }
-  const kind = (label: string) => (
-    <Text as="span" semantic="caption">
-      {label}
-    </Text>
-  )
+
   return (
-    <ItemGroup title={t('web.explore.results', { count })} data-testid="explore-results">
-      {hits.components.map(component => (
-        <Item key={`component:${component.id}`} asChild>
-          <Link to="/components/$id" params={{ id: component.id }}>
+    <ItemGroup
+      title={t('web.explore.results', { count: hits.length })}
+      className={styles.section}
+      data-testid="explore-search-results"
+    >
+      {hits.map(hit => (
+        <Item key={`${hit.kind}:${hit.id}`} asChild>
+          <Link to={hit.route as never} data-testid={`explore-hit-${hit.kind}-${hit.id}`}>
             <ItemContent>
-              <ItemTitle>{component.name}</ItemTitle>
-              {component.purpose !== undefined && <ItemDescription>{component.purpose.useFor}</ItemDescription>}
+              <ItemTitle className={styles.rowTitle}>{hit.label}</ItemTitle>
+              {hit.description !== undefined && (
+                <ItemDescription className={styles.rowDesc}>{hit.description}</ItemDescription>
+              )}
             </ItemContent>
             <ItemActions>
-              {kind(t('web.explore.kinds.component'))}
-              <ItemChevron />
-            </ItemActions>
-          </Link>
-        </Item>
-      ))}
-      {hits.demos.map(demo => (
-        <Item key={`demo:${demo.id}`} asChild>
-          <Link to={demo.to}>
-            <ItemContent>
-              <ItemTitle>{demoLabel(demo)}</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              {kind(t('web.explore.kinds.demo'))}
+              <ItemDescription className={styles.rowDesc}>
+                {t(`web.explore.kinds.${hit.kind}`)}
+              </ItemDescription>
               <ItemChevron />
             </ItemActions>
           </Link>

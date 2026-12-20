@@ -67,7 +67,7 @@
 }
 
 .chip {
-  border-radius: var(--radius-sm);
+  border-radius: var(--shape-button-radius);
 }
 
 /* outline shares the edge between neighbours. */

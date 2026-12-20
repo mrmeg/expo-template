@@ -4,44 +4,88 @@ import landscape from '@/assets/media/landscape.jpg?url'
 import landscapeClip from '@/assets/media/landscape.mp4?url'
 import portrait from '@/assets/media/portrait.jpg?url'
 import portraitClip from '@/assets/media/portrait.mp4?url'
-import square from '@/assets/media/square.jpg?url'
-import { Text } from '~/kit'
-import { MediaTile } from '~/kit/MediaTile'
+import { Icon, Text } from '~/kit'
+import { Image } from '~/kit/Image'
 import { MediaViewer, type MediaViewerItem } from '~/kit/MediaViewer'
 
-import { Example } from '../Example'
+import { Stage } from '../Stage'
 
-/** Pictures and clips together, so paging crosses between image and video. The same bundled files as the other media demos. */
-const ITEMS: MediaViewerItem[] = [
-  { type: 'image', key: 'landscape', source: landscape, alt: 'Color bar test pattern', title: 'landscape.jpg' },
+const VIEWER_ITEMS: MediaViewerItem[] = [
+  { type: 'image', key: 'landscape', source: landscape, alt: 'Color bars, landscape', title: 'landscape.jpg' },
   { type: 'video', key: 'landscape-video', source: landscapeClip, poster: landscape, title: 'landscape.mp4' },
-  { type: 'image', key: 'square', source: square, alt: 'Fractal pattern in green, red and pastel colors', title: 'square.jpg' },
   { type: 'video', key: 'portrait-video', source: portraitClip, poster: portrait, title: 'portrait.mp4' },
-  { type: 'image', key: 'portrait', source: portrait, alt: 'Vertical color bars crossed by a diagonal gradient line', title: 'portrait.jpg' },
 ]
 
 export default function MediaViewerDemo() {
   const [open, setOpen] = useState<number | null>(null)
   const close = useCallback(() => setOpen(null), [])
-  const openAt = useCallback((key: string) => setOpen(ITEMS.findIndex(item => item.key === key)), [])
 
   return (
-    <>
-      <Example title="Open at the one pressed" description="Page with the arrows, a sideways swipe or the edge buttons. Double-click or Ctrl and the wheel zoom a picture; Esc leaves zoom, then closes.">
-        {ITEMS.map(item => (
-          <MediaTile
-            key={item.key}
-            id={item.key}
-            kind={item.type}
-            source={item.type === 'image' ? item.source : item.poster}
-            size={96}
-            accessibilityLabel={item.title}
-            onPress={openAt}
-          />
-        ))}
-      </Example>
-      <Text semantic="caption">Focus returns to the tile that opened the viewer when it closes.</Text>
-      <MediaViewer items={ITEMS} visible={open !== null} initialIndex={open ?? 0} onClose={close} />
-    </>
+    <Stage minHeight={176} testID="component-detail-preview">
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-md)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 'var(--space-sm)' }}>
+          {VIEWER_ITEMS.map((item, index) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setOpen(index)}
+              aria-label={`Open ${item.title}`}
+              data-testid={`viewer-thumb-${item.key}`}
+              style={{
+                position: 'relative',
+                padding: 0,
+                border: 0,
+                background: 'transparent',
+                cursor: 'pointer',
+                borderRadius: 'var(--radius-md)',
+                overflow: 'hidden',
+                width: 88,
+                height: 88,
+              }}
+            >
+              <Image
+                source={item.type === 'image' ? item.source : (item.poster ?? null)}
+                alt=""
+                fit="cover"
+                radius="md"
+                style={{ width: 88, height: 88 }}
+              />
+              {item.type === 'video' && (
+                <span
+                  aria-hidden
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 'var(--radius-full)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: 'rgba(0, 0, 0, 0.45)',
+                      color: '#ffffff',
+                    }}
+                  >
+                    <Icon name="play" size={14} />
+                  </span>
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <Text semantic="caption" align="center">
+          Tap one to open the viewer, then swipe, pinch or press ← →
+        </Text>
+      </div>
+      <MediaViewer items={VIEWER_ITEMS} visible={open !== null} initialIndex={open ?? 0} onClose={close} />
+    </Stage>
   )
 }

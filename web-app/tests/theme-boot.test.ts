@@ -10,6 +10,8 @@ import { THEME_BOOT_SCRIPT } from '../src/app/theme'
 interface Visitor {
   storedTheme?: string
   storedContrast?: string
+  storedLook?: string
+  serverLook?: string
   prefersDark?: boolean
   prefersMoreContrast?: boolean
   storageThrows?: boolean
@@ -17,10 +19,12 @@ interface Visitor {
 
 function boot(visitor: Visitor) {
   const dataset: Record<string, string> = {}
+  if (visitor.serverLook !== undefined) dataset.look = visitor.serverLook
   const cookies: Record<string, string> = {}
   const stored: Record<string, string | undefined> = {
     'user-theme-preference': visitor.storedTheme,
     'user-contrast-preference': visitor.storedContrast,
+    'app-style': visitor.storedLook,
   }
   const document = {
     documentElement: { dataset },
@@ -47,26 +51,41 @@ function boot(visitor: Visitor) {
 
 test('with nothing stored it follows the device and says so to the server', () => {
   const { dataset, cookies } = boot({ prefersDark: true })
-  expect(dataset).toEqual({ theme: 'dark', contrast: 'standard' })
+  expect(dataset).toEqual({ theme: 'dark', contrast: 'standard', look: 'lumen' })
   expect(cookies).toEqual({
     'color-scheme': 'dark',
     'contrast': 'standard',
     'theme-preference': 'system',
     'contrast-preference': 'system',
+    'app-style': 'lumen',
   })
 })
 
-test('a stored choice wins over the device', () => {
-  const { dataset, cookies } = boot({ storedTheme: 'light', storedContrast: 'more', prefersDark: true })
-  expect(dataset).toEqual({ theme: 'light', contrast: 'more' })
+test('a stored choice wins over the device and over a stale server look', () => {
+  const { dataset, cookies } = boot({
+    storedTheme: 'light',
+    storedContrast: 'more',
+    storedLook: 'lumen-lit',
+    serverLook: 'refined',
+    prefersDark: true,
+  })
+  expect(dataset).toEqual({ theme: 'light', contrast: 'more', look: 'lumen-lit' })
   expect(cookies['theme-preference']).toBe('light')
   expect(cookies['contrast-preference']).toBe('more')
+  expect(cookies['app-style']).toBe('lumen-lit')
 })
 
-test('a stored value it does not know counts as system', () => {
-  const { dataset, cookies } = boot({ storedTheme: 'sepia', prefersMoreContrast: true })
-  expect(dataset).toEqual({ theme: 'light', contrast: 'more' })
+test('with no stored look it keeps a valid server-stamped look cookie', () => {
+  const { dataset, cookies } = boot({ serverLook: 'refined' })
+  expect(dataset.look).toBe('refined')
+  expect(cookies['app-style']).toBe('refined')
+})
+
+test('a stored value it does not know counts as system / default look', () => {
+  const { dataset, cookies } = boot({ storedTheme: 'sepia', storedLook: 'neon', prefersMoreContrast: true })
+  expect(dataset).toEqual({ theme: 'light', contrast: 'more', look: 'lumen' })
   expect(cookies['theme-preference']).toBe('system')
+  expect(cookies['app-style']).toBe('lumen')
 })
 
 test('blocked storage leaves the server\'s stamp alone and does not throw', () => {

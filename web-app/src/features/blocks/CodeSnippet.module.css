@@ -1,0 +1,73 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: var(--space-touch-target);
+  padding: 0 0 0 var(--space-sm);
+  border: 0;
+  background: transparent;
+  color: var(--c-muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .copy:hover {
+    color: var(--c-foreground);
+  }
+}
+
+.copy:active {
+  opacity: var(--pressed-opacity);
+}
+
+.copy:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-xs);
+}
+
+.copiedIcon {
+  color: var(--c-success);
+}
+
+.block {
+  margin: 0;
+  padding: 10px;
+  background: var(--c-muted);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--c-border-strong);
+  color: var(--c-foreground);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  overflow-x: auto;
+}
+
+.blockSingle {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.blockMulti {
+  white-space: pre;
+}
+
+.block:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

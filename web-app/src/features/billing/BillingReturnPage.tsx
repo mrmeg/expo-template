@@ -1,8 +1,8 @@
 /**
  * Where Stripe Checkout and the Billing Portal send the browser back to
  * (`/billing/return?status=…`), as the Expo app's `app/billing/return.tsx`:
- * it marks the billing summary stale so the next read is the server's, says
- * what is happening, and offers the way on.
+ * centered in the viewport, marks the billing summary stale so the next read
+ * is the server's, says what is happening, and offers the way on.
  *
  * The status is a hint from the URL, not proof of payment: the webhook is the
  * source of truth, and this page changes nothing on its word. The way on is
@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/client/features/auth/stores/authStore'
 import { billingSummaryQueryKey } from '@/client/features/billing/hooks/useBillingSummary'
 
-import { Button, cx, Icon, Page, Text, type IconName } from '~/kit'
+import { Button, cx, Icon, Text, type IconName } from '~/kit'
 
 import styles from './BillingReturnPage.module.css'
 import { PRICING_PATH, useHasPricingPage } from './pricing'
@@ -53,18 +53,20 @@ export function BillingReturnPage({ status }: { status: ReturnStatus }) {
   const { icon, tone } = ICONS[status]
 
   return (
-    <Page width="narrow">
-      <div className={styles.body} data-testid={`billing-return-${status}`}>
+    <div className={styles.screen} data-testid={`billing-return-${status}`}>
+      <div className={styles.iconWrap}>
         <Icon name={icon} size={40} className={cx(styles.icon, tone)} />
-        <div className={styles.text}>
-          <Text as="h1" semantic="heading" align="center">{t(`web.billing.return.${status}.title`)}</Text>
-          <Text tone="dim" align="center" className={styles.description}>{t(`web.billing.return.${status}.description`)}</Text>
-        </div>
-        <Button asChild size="lg" className={styles.cta}>
-          {/* The pricing page is another route's, found at run time, so it is a plain link. */}
-          {toPricing ? <a href={PRICING_PATH}>{cta}</a> : <Link to="/profile">{cta}</Link>}
-        </Button>
       </div>
-    </Page>
+      <Text as="h1" size="xl" weight="bold" align="center" className={styles.title}>
+        {t(`web.billing.return.${status}.title`)}
+      </Text>
+      <Text size="base" tone="dim" align="center" className={styles.description}>
+        {t(`web.billing.return.${status}.description`)}
+      </Text>
+      <Button asChild size="md" className={styles.cta}>
+        {/* The pricing page is another route's, found at run time, so it is a plain link. */}
+        {toPricing ? <a href={PRICING_PATH}>{cta}</a> : <Link to="/profile">{cta}</Link>}
+      </Button>
+    </div>
   )
 }

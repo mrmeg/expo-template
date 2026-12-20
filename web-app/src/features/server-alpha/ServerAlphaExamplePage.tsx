@@ -1,22 +1,20 @@
 /**
  * `/server-alpha/<example>`: one pattern from the catalog, picked by the route
- * param, as the Expo build's `ServerAlphaExampleScreen`. The Expo screen
- * fetches `/api/template/examples` after it mounts, because its static export
- * cannot serve a loader for a route with a param; this server renders every
- * request, so the catalog comes from the same loader as the overview and the
- * first HTML already carries the pattern.
+ * param, matching the Expo build's `ServerAlphaExampleScreen`: stack header,
+ * full-width flat sections, and exact rows.
  */
-import { Link, useRouter } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import type { i18n as I18n } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
 import { getAppName } from '@/client/lib/identity'
 
-import { Button, EmptyState, ItemGroup, Page, PageHeader } from '~/kit'
+import { Button, EmptyState, ItemGroup, Text } from '~/kit'
 
+import { CATALOG_ENDPOINT } from './api'
 import { InfoRow } from './InfoRow'
 import type { ServerAlphaLoaderData } from './loader'
-import { sourceLabel } from './ServerAlphaPage'
+import styles from './ServerAlpha.module.css'
 
 function findExample(loaded: ServerAlphaLoaderData | undefined, example: string) {
   return loaded?.ok === true ? loaded.catalog.examples.find(entry => entry.id === example) : undefined
@@ -42,63 +40,66 @@ export function ServerAlphaExamplePage({ loaded, example }: { loaded: ServerAlph
   const none = t('web.server-alpha.none')
 
   return (
-    <Page data-testid="server-alpha-example-page">
-      <PageHeader
-        back={(
-          <Button asChild preset="link">
-            <Link to="/server-alpha">{t('web.server-alpha.back')}</Link>
-          </Button>
+    <div className={styles.screen} data-testid="server-alpha-example-page">
+      <div className={styles.content}>
+        <div className={styles.header}>
+          <Text as="h2" semantic="heading" weight="bold" className={styles.title}>
+            {title}
+          </Text>
+          <Text size="base" tone="dim">
+            {t('web.server-alpha.exampleDescription')}
+          </Text>
+        </div>
+
+        {!loaded.ok && (
+          <div className={styles.failure} data-testid="server-alpha-example-error">
+            <EmptyState
+              tone="error"
+              icon="triangle-exclamation-point"
+              title={t('web.server-alpha.catalogFailed')}
+              description={t('web.server-alpha.requestFailedDescription', { message: loaded.message })}
+              action={<Button onClick={() => void router.invalidate()}>{t('web.server-alpha.tryAgain')}</Button>}
+            />
+          </div>
         )}
-        title={title}
-        description={t('web.server-alpha.exampleDescription')}
-      />
 
-      {!loaded.ok && (
-        <EmptyState
-          tone="error"
-          icon="triangle-exclamation-point"
-          title={t('web.server-alpha.catalogFailed')}
-          description={t('web.server-alpha.requestFailedDescription', { message: loaded.message })}
-          action={<Button preset="outline" onClick={() => void router.invalidate()}>{t('web.server-alpha.tryAgain')}</Button>}
-        />
-      )}
+        {entry !== undefined
+          ? (
+              <>
+                <ItemGroup title={t('web.server-alpha.pattern')}>
+                  <InfoRow label={t('web.server-alpha.route')} value={entry.route} />
+                  <InfoRow label={t('web.server-alpha.loaderEndpoint')} value={entry.loaderPath ?? none} />
+                  <InfoRow label={t('web.server-alpha.apiEndpoint')} value={entry.apiPath ?? none} />
+                  <InfoRow label={t('web.server-alpha.pattern')} value={entry.pattern} />
+                  <InfoRow label={t('web.server-alpha.useCase')} value={entry.useCase} />
+                </ItemGroup>
 
-      {entry !== undefined
-        ? (
+                <ItemGroup title={t('web.server-alpha.codePointers')}>
+                  {entry.codePointers.map(pointer => (
+                    <InfoRow key={pointer} label={t('web.server-alpha.file')} value={pointer} />
+                  ))}
+                </ItemGroup>
+              </>
+            )
+          : loaded.ok && (
+            <ItemGroup title={t('web.server-alpha.notFound')} data-testid="server-alpha-not-found">
+              <InfoRow label={t('web.server-alpha.requested')} value={example} />
+            </ItemGroup>
+          )}
+
+        <ItemGroup title={t('web.server-alpha.dataSource')}>
+          <InfoRow label={t('web.server-alpha.routeParam')} value={example === '' ? t('web.server-alpha.missing') : example} />
+          <InfoRow label={t('web.server-alpha.fetchedFrom')} value={CATALOG_ENDPOINT} />
+          <InfoRow label={t('web.server-alpha.whyNotLoader')} value={t('web.server-alpha.whyNotLoaderValue')} />
+          {loaded.ok && (
             <>
-              <ItemGroup title={t('web.server-alpha.pattern')} footer={t('web.server-alpha.expoPaths')}>
-                <InfoRow label={t('web.server-alpha.route')} value={entry.route} code />
-                <InfoRow label={t('web.server-alpha.loaderEndpoint')} value={entry.loaderPath ?? none} code={entry.loaderPath !== null} />
-                <InfoRow label={t('web.server-alpha.apiEndpoint')} value={entry.apiPath ?? none} code={entry.apiPath !== null} />
-                <InfoRow label={t('web.server-alpha.pattern')} value={entry.pattern} />
-                <InfoRow label={t('web.server-alpha.useCase')} value={entry.useCase} />
-              </ItemGroup>
-
-              <ItemGroup title={t('web.server-alpha.codePointers')}>
-                {entry.codePointers.map(pointer => (
-                  <InfoRow key={pointer} label={t('web.server-alpha.file')} value={pointer} code />
-                ))}
-              </ItemGroup>
+              <InfoRow label={t('web.server-alpha.servedAt')} value={loaded.catalog.status.servedAt} />
+              <InfoRow label={t('web.server-alpha.requestPath')} value={loaded.catalog.status.request.path ?? t('web.server-alpha.noRequest')} />
+              <InfoRow label={t('web.server-alpha.mode')} value={loaded.catalog.status.runtime.mode} />
             </>
-          )
-        : loaded.ok && (
-          <ItemGroup title={t('web.server-alpha.notFound')} data-testid="server-alpha-not-found">
-            <InfoRow label={t('web.server-alpha.requested')} value={example} code />
-          </ItemGroup>
-        )}
-
-      <ItemGroup title={t('web.server-alpha.dataSource')}>
-        <InfoRow label={t('web.server-alpha.routeParam')} value={example === '' ? t('web.server-alpha.missing') : example} code />
-        {loaded.ok && (
-          <>
-            <InfoRow label={t('web.server-alpha.loadedBy')} value={sourceLabel(t, loaded.source)} />
-            <InfoRow label={t('web.server-alpha.servedAt')} value={loaded.catalog.status.servedAt} code />
-            <InfoRow label={t('web.server-alpha.requestPath')} value={loaded.catalog.status.request.path ?? t('web.server-alpha.staticExport')} code />
-            <InfoRow label={t('web.server-alpha.mode')} value={loaded.catalog.status.runtime.mode} />
-          </>
-        )}
-        <InfoRow label={t('web.server-alpha.whyLoader')} value={t('web.server-alpha.whyLoaderValue')} />
-      </ItemGroup>
-    </Page>
+          )}
+        </ItemGroup>
+      </div>
+    </div>
   )
 }

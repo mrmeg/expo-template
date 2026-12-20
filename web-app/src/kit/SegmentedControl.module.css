@@ -7,8 +7,6 @@
  * token of each scheme.
  */
 .track {
-  --raised: var(--c-background);
-  --raised-shadow: 0 1px 3px rgba(var(--c-foreground-rgb), 0.1), 0 1px 2px rgba(var(--c-foreground-rgb), 0.06);
   --inset: 2px;
 
   position: relative;
@@ -18,18 +16,6 @@
   padding-inline: var(--inset);
   border-radius: var(--radius-md);
   background-color: var(--c-muted);
-}
-
-:global(html[data-theme='dark']) .track {
-  --raised: var(--c-border-strong);
-  --raised-shadow: 0 1px 2px rgba(var(--c-background-rgb), 0.4);
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(html:not([data-theme])) .track {
-    --raised: var(--c-border-strong);
-    --raised-shadow: 0 1px 2px rgba(var(--c-background-rgb), 0.4);
-  }
 }
 
 .md { min-height: 32px; }
@@ -45,9 +31,9 @@
   bottom: var(--inset);
   left: var(--inset);
   width: calc((100% - 2 * var(--inset)) / var(--count));
-  border-radius: var(--radius-sm);
-  background-color: var(--raised);
-  box-shadow: var(--raised-shadow);
+  border-radius: var(--segment-pill-radius);
+  background-color: var(--segment-pill-bg);
+  box-shadow: var(--segment-pill-shadow);
   transform: translateX(calc(var(--index) * 100%));
   transition: transform var(--duration-normal) var(--ease-move);
   pointer-events: none;
@@ -83,7 +69,7 @@
   min-width: 0;
   /* The Expo kit's sizer pads each label by 8 plus the inset, so a track sized by its labels never cuts one. */
   padding-inline: calc(var(--space-sm) + var(--inset));
-  border-radius: var(--radius-sm);
+  border-radius: var(--segment-pill-radius);
 }
 
 .label {
@@ -99,11 +85,11 @@
 }
 
 .segment[data-state='checked'] .label {
-  color: var(--c-text);
+  color: var(--segment-active-color);
 }
 
 @media (hover: hover) {
-  .segment:not([data-disabled]):hover .label {
+  .segment:not([data-disabled]):not([data-state='checked']):hover .label {
     color: var(--c-text);
   }
 }

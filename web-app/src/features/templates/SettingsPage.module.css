@@ -1,0 +1,23 @@
+.screen {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-xxl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-spacing);
+}
+
+.rowTitle {
+  font-weight: 500;
+}
+
+.destructive {
+  color: var(--c-destructive);
+  font-weight: 500;
+}
+
+.radioRow {
+  padding: var(--space-xs) var(--space-row-padding-x);
+}

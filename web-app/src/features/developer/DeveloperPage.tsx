@@ -1,32 +1,18 @@
 /**
  * `/developer`: the Expo app's developer tools
- * (`app/(main)/(demos)/developer.tsx`), as far as they mean something in a
- * browser: the build's environment and configuration, the session, this
- * site's `localStorage`, and a test error for the error screen.
- *
- * Left out, because a browser has no such thing: the OS version and the Expo
- * SDK version (native build facts), and the Reactotron note (a desktop app
- * that attaches to a native build). The auth demo row opens Profile instead,
- * the web app's sign-in page.
- *
- * Storage is read and cleared through the Expo screen's helpers
- * (`client/lib/storage`, see `tools.ts`), and Clear all asks first with the
- * kit's `Alert`, as the Expo screen asks with its alert dialog.
- *
- * Everything that reads the browser (the theme preference, the session,
- * storage) starts from the state the server drew and fills in after
- * hydration, so the first render matches the server's.
+ * (`app/(main)/(demos)/developer.tsx`) on the web kit: stack header, 640px
+ * centered column, and the same five groups (Environment, Configuration,
+ * Storage inspector, Auth demo, Debug tools).
  */
 import { Link } from '@tanstack/react-router'
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import Config from '@/client/config'
 import { getAuthProvider } from '@/client/features/auth/provider'
-import { useAuthStore } from '@/client/features/auth/stores/authStore'
 import { clear } from '@/client/lib/storage'
 
-import { useThemePreference } from '~/app/theme'
+import { useResolvedScheme } from '~/app/theme'
 import {
   Alert,
   Button,
@@ -39,8 +25,6 @@ import {
   ItemGroup,
   ItemTitle,
   notify,
-  Page,
-  PageHeader,
   Text,
 } from '~/kit'
 import Constants from '~/platform/expo-constants'
@@ -58,33 +42,34 @@ export function DeveloperPage() {
   if (throwTestError) throw new Error(t('web.developer.testError'))
 
   return (
-    <Page data-testid="developer-page">
-      <PageHeader title={t('web.developer.title')} description={t('web.developer.description')} />
-      <EnvironmentGroup />
-      <ConfigurationGroup />
-      <SessionGroup />
-      <StorageGroup />
-      <ItemGroup title={t('web.developer.debug')} footer={t('web.developer.debugFooter')}>
-        <Item onClick={() => setThrowTestError(true)} data-testid="developer-trigger-error">
-          <ItemContent>
-            <ItemTitle className={styles.destructive}>{t('web.developer.triggerError')}</ItemTitle>
-            <ItemDescription>{t('web.developer.triggerErrorDescription')}</ItemDescription>
-          </ItemContent>
-        </Item>
-      </ItemGroup>
-    </Page>
+    <div className={styles.screen} data-testid="developer-page">
+      <div className={styles.content}>
+        <EnvironmentGroup />
+        <ConfigurationGroup />
+        <StorageGroup />
+        <AuthDemoGroup />
+        <ItemGroup title={t('web.developer.debug')} footer={t('web.developer.debugFooter')}>
+          <Item onClick={() => setThrowTestError(true)} data-testid="developer-trigger-error">
+            <ItemContent>
+              <ItemTitle className={styles.destructive}>{t('web.developer.triggerError')}</ItemTitle>
+              <ItemDescription>{t('web.developer.triggerErrorDescription')}</ItemDescription>
+            </ItemContent>
+          </Item>
+        </ItemGroup>
+      </div>
+    </div>
   )
 }
 
 /** A label with its value beside it, as the Expo screen's `InfoRow`. The value wraps rather than being cut. */
-function ValueRow({ label, value, code = false }: { label: string; value: string; code?: boolean }) {
+function ValueRow({ label, value }: { label: string; value: string }) {
   return (
     <Item>
       <ItemContent>
         <ItemTitle>{label}</ItemTitle>
       </ItemContent>
       <ItemActions className={styles.value}>
-        <Text as="span" size="base" tone="dim" family={code ? 'mono' : undefined}>
+        <Text as="span" size="base" tone="dim">
           {value}
         </Text>
       </ItemActions>
@@ -94,59 +79,44 @@ function ValueRow({ label, value, code = false }: { label: string; value: string
 
 function EnvironmentGroup() {
   const { t } = useTranslation()
-  const theme = useThemePreference()
+  const scheme = useResolvedScheme()
+  const sdkVersion = (Constants.expoConfig as { sdkVersion?: string }).sdkVersion ?? 'N/A'
   return (
     <ItemGroup title={t('web.developer.environment')}>
       <ValueRow label={t('web.developer.mode')} value={__DEV__ ? t('web.developer.development') : t('web.developer.production')} />
-      <ValueRow label={t('web.developer.platform')} value={Platform.OS} code />
-      <ValueRow label={t('web.developer.theme')} value={t(`web.developer.themes.${theme}`)} />
-      <ValueRow label={t('web.developer.appVersion')} value={Constants.expoConfig.version} code />
+      <ValueRow label={t('web.developer.platform')} value={Platform.OS} />
+      <ValueRow label={t('web.developer.version')} value={Platform.Version ?? '0.0.0'} />
+      <ValueRow label={t('web.developer.theme')} value={scheme ?? 'system'} />
+      <ValueRow label={t('web.developer.expoSdk')} value={sdkVersion} />
+      <ValueRow label={t('web.developer.appVersion')} value={Constants.expoConfig.version} />
     </ItemGroup>
   )
 }
 
 function ConfigurationGroup() {
   const { t } = useTranslation()
-  const provider = getAuthProvider()
   return (
     <ItemGroup title={t('web.developer.configuration')}>
-      <ValueRow label={t('web.developer.apiUrl')} value={Config.apiUrl || t('web.developer.notSet')} code={Config.apiUrl !== ''} />
-      <ValueRow label={t('web.developer.catchErrors')} value={Config.catchErrors} code />
-      <ValueRow label={t('web.developer.signIn')} value={provider === null ? t('web.developer.off') : PROVIDER_LABELS[provider]} />
-      <ValueRow label={t('web.developer.billing')} value={Config.billingEnabled ? t('web.developer.on') : t('web.developer.off')} />
+      <ValueRow label={t('web.developer.apiUrl')} value={Config.apiUrl || t('web.developer.notSet')} />
+      <ValueRow label={t('web.developer.catchErrors')} value={Config.catchErrors} />
     </ItemGroup>
   )
 }
 
-function SessionGroup() {
+function AuthDemoGroup() {
   const { t } = useTranslation()
   const provider = getAuthProvider()
-  const state = useAuthStore(store => store.state)
-  const user = useAuthStore(store => store.user)
-
-  if (provider === null) {
-    return (
-      <ItemGroup title={t('web.developer.session')} footer={t('web.developer.authOff')}>
-        <ValueRow label={t('web.developer.provider')} value={t('web.developer.off')} />
-      </ItemGroup>
-    )
-  }
-
-  const stateLabel = state === 'authenticated' && user !== null
-    ? t('web.developer.signedInAs', { name: user.email ?? user.username })
-    : state === 'unauthenticated'
-      ? t('web.developer.signedOut')
-      : t('web.developer.sessionChecking')
-
   return (
-    <ItemGroup title={t('web.developer.session')}>
-      <ValueRow label={t('web.developer.provider')} value={PROVIDER_LABELS[provider]} />
-      <ValueRow label={t('web.developer.state')} value={stateLabel} />
+    <ItemGroup title={t('web.developer.authDemo')}>
       <Item asChild>
         <Link to="/profile">
           <ItemContent>
-            <ItemTitle>{t('web.developer.openProfile')}</ItemTitle>
-            <ItemDescription>{t('web.developer.openProfileDescription')}</ItemDescription>
+            <ItemTitle>{t('web.developer.openAuthDemo')}</ItemTitle>
+            <ItemDescription>
+              {provider === null
+                ? t('web.developer.authOff')
+                : t('web.developer.openAuthDemoDescription', { provider: PROVIDER_LABELS[provider] })}
+            </ItemDescription>
           </ItemContent>
           <ItemChevron />
         </Link>
@@ -157,28 +127,34 @@ function SessionGroup() {
 
 function StorageGroup() {
   const { t } = useTranslation()
-  // `null` until the first read, which runs after hydration: the server has no storage.
-  const [entries, setEntries] = useState<StoredEntry[] | null>(null)
+  const [entries, setEntries] = useState<StoredEntry[]>([])
+  const [loading, setLoading] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    setEntries(await readStorage())
+    setLoading(true)
+    try {
+      setEntries(await readStorage())
+    } finally {
+      setLoading(false)
+    }
   }, [])
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
 
   const clearAll = async () => {
-    await clear()
-    setExpanded(null)
-    await refresh()
-    notify.success(t('web.developer.cleared'))
+    setLoading(true)
+    try {
+      await clear()
+      setExpanded(null)
+      setEntries([])
+      notify.success(t('web.developer.cleared'))
+    } finally {
+      setLoading(false)
+    }
   }
 
-  // Drawn disabled with nothing saved, but kept focusable: the alert gives focus back to this button when it closes.
-  const empty = entries === null || entries.length === 0
+  const empty = entries.length === 0
   const confirmClear = () => {
-    if (empty) return
+    if (empty || loading) return
     Alert.show({
       title: t('web.developer.confirmTitle'),
       message: t('web.developer.confirmDescription'),
@@ -189,57 +165,56 @@ function StorageGroup() {
     })
   }
 
-  const footer = entries === null
-    ? t('web.developer.storageLoading')
-    : entries.length === 0
-      ? t('web.developer.storageEmpty')
-      : t('web.developer.storageDescription')
+  const footer = empty
+    ? loading
+      ? t('web.developer.storageLoading')
+      : t('web.developer.storageEmpty')
+    : undefined
 
   return (
-    <div className={styles.block}>
-      <ItemGroup title={t('web.developer.storage')} footer={footer} data-testid="developer-storage">
-        {entries?.map((entry) => {
-          const open = expanded === entry.key
-          const valueId = `storage-value-${entry.key}`
-          return (
-            <Fragment key={entry.key}>
-              <Item
-                onClick={() => setExpanded(open ? null : entry.key)}
-                aria-expanded={open}
-                aria-controls={open ? valueId : undefined}
-              >
-                <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} className={styles.disclosure} />
-                <ItemContent>
-                  <ItemTitle className={styles.code}>{entry.key}</ItemTitle>
-                </ItemContent>
-              </Item>
-              {open && (
-                <Item>
-                  <pre id={valueId} className={styles.storedValue}>
-                    {entry.sensitive ? t('web.developer.hiddenValue') : JSON.stringify(entry.value, null, 2)}
-                  </pre>
-                </Item>
-              )}
-            </Fragment>
-          )
-        })}
-      </ItemGroup>
-
-      <div className={styles.toolbar}>
-        <Button preset="outline" size="sm" leftIcon="refresh-cw" onClick={() => void refresh()}>
+    <ItemGroup title={t('web.developer.storage')} footer={footer} data-testid="developer-storage">
+      <div className={styles.buttonRow}>
+        <Button preset="outline" size="sm" leftIcon="refresh-cw" disabled={loading} onClick={() => void refresh()}>
           {t('web.developer.refresh')}
         </Button>
         <Button
           preset="destructive"
           size="sm"
           leftIcon="trash"
-          aria-disabled={empty || undefined}
+          aria-disabled={loading || empty || undefined}
           onClick={confirmClear}
           data-testid="developer-clear-storage"
         >
           {t('web.developer.clearAll')}
         </Button>
       </div>
-    </div>
+      {entries.map((entry) => {
+        const open = expanded === entry.key
+        const valueId = `storage-value-${entry.key}`
+        return (
+          <Fragment key={entry.key}>
+            <Item
+              onClick={() => setExpanded(open ? null : entry.key)}
+              aria-expanded={open}
+              aria-controls={open ? valueId : undefined}
+            >
+              <ItemContent>
+                <div className={styles.storageKeyRow}>
+                  <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} className={styles.disclosure} />
+                  <Text as="span" family="mono" size="sm" className={styles.storageKey}>
+                    {entry.key}
+                  </Text>
+                </div>
+                {open && (
+                  <pre id={valueId} className={styles.storedValue}>
+                    {entry.sensitive ? t('web.developer.hiddenValue') : JSON.stringify(entry.value, null, 2)}
+                  </pre>
+                )}
+              </ItemContent>
+            </Item>
+          </Fragment>
+        )
+      })}
+    </ItemGroup>
   )
 }

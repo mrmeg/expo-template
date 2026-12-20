@@ -1,0 +1,102 @@
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+}
+
+.rowXs {
+  gap: var(--space-xs);
+}
+
+.rowMd {
+  gap: var(--space-md);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  width: 100%;
+  gap: var(--space-xs);
+}
+
+.stackSm {
+  gap: var(--space-sm);
+}
+
+.stackMd {
+  gap: var(--space-md);
+}
+
+.stretch {
+  width: 100%;
+}
+
+.centered {
+  display: flex;
+  justify-content: center;
+}
+
+.skeletonRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.skeletonLines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  flex: 1 1 0;
+  min-width: 80px;
+}
+
+.themeSelectorWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: var(--space-md);
+}
+
+.viewerThumb {
+  position: relative;
+  display: inline-flex;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.playBadgeLayer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.playBadge {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--c-overlay);
+  color: var(--c-primary-foreground);
+}
+
+.iconButtonCircle {
+  border-radius: var(--radius-full);
+}
+
+.collapsibleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}

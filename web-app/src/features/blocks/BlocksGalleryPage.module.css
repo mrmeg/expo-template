@@ -1,0 +1,127 @@
+.page {
+  width: 100%;
+  padding: var(--space-md) var(--space-screen-padding) var(--space-xxl);
+}
+
+.column {
+  width: 100%;
+  max-width: 920px;
+}
+
+.intro {
+  color: var(--c-muted-foreground);
+}
+
+.chipRow {
+  margin-top: var(--space-sm);
+}
+
+.block {
+  margin-top: var(--space-lg);
+}
+
+.blockHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--space-touch-target);
+  padding-bottom: var(--space-sm);
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+@media (hover: hover) {
+  .blockHead:hover .blockLabel {
+    color: var(--c-link);
+  }
+}
+
+.blockHead:active {
+  opacity: var(--pressed-opacity);
+}
+
+.blockHead:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.blockHeadText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-xxs);
+}
+
+.blockLabel {
+  color: var(--c-foreground);
+  transition: color var(--duration-fast) var(--ease-move);
+}
+
+.blockDescription {
+  color: var(--c-muted-foreground);
+}
+
+.chevron {
+  color: var(--c-muted-foreground);
+  flex-shrink: 0;
+}
+
+.stageMissing {
+  padding: var(--space-lg);
+  text-align: center;
+  color: var(--c-muted-foreground);
+}
+
+.recipe {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-sm);
+}
+
+.recipeLabel {
+  color: var(--c-muted-foreground);
+}
+
+.recipeTarget {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-touch-target);
+  text-decoration: none;
+}
+
+.recipeTarget:focus-visible {
+  outline: none;
+}
+
+.recipeTarget:focus-visible .recipeChip {
+  box-shadow: var(--focus-ring);
+}
+
+.recipeChip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--c-muted);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
+.recipeChipText {
+  color: var(--c-muted-foreground);
+}
+
+.recipeChipLink {
+  color: var(--c-link);
+}
+
+@media (hover: hover) {
+  .recipeTarget:hover .recipeChipLink {
+    text-decoration: underline;
+  }
+}

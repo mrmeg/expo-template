@@ -20,7 +20,9 @@
  *    dependency: importing one fails the build and names the importer, so a
  *    view can never be shared by accident.
  *  - The Clerk client is `@clerk/clerk-expo`'s; `src/platform/clerk-client.ts`
- *    stands in for it and reports every flow unsupported.
+ *    implements `AuthClient` with Clerk's headless browser SDK, and in
+ *    production builds where Clerk is not selected `clerk-client-stub.ts`
+ *    replaces it so Cognito-only and auth-off builds carry no Clerk code.
  *  - A package this app installs resolves from this app's `node_modules`
  *    whoever imports it (`resolve.dedupe`), so a repository file and an app
  *    file hold one React, one query client, one zod. A package this app does
@@ -123,16 +125,34 @@ export function readPublicEnv(directories: readonly string[], mode: string): Rec
 
 const PUBLIC_ENV = /\bprocess\.env\.(EXPO_PUBLIC_[A-Z0-9_]+|EXPO_OS)\b/g
 
-export function template(options: { root: string; mode: string }): Plugin {
+/**
+ * Matches `getAuthProvider() === 'clerk'` in `client/features/auth/provider/index.ts`.
+ * Cognito wins when both are set unless `EXPO_PUBLIC_AUTH_PROVIDER=clerk`.
+ */
+export function isClerkSelected(env: Record<string, string | undefined>): boolean {
+  const clerkConfigured = Boolean(env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim())
+  const cognitoConfigured = Boolean(env.EXPO_PUBLIC_USER_POOL_ID?.trim()) && Boolean(env.EXPO_PUBLIC_USER_POOL_CLIENT_ID?.trim())
+  const explicit = env.EXPO_PUBLIC_AUTH_PROVIDER
+  if (explicit === 'clerk') return clerkConfigured
+  if (explicit === 'cognito') return false
+  if (cognitoConfigured) return false
+  return clerkConfigured
+}
+
+export function template(options: { root: string; mode: string; publicEnv?: Record<string, string> }): Plugin {
   const root = options.root
   const repo = resolve(root, '..')
   const source = join(root, 'src')
   const platform = join(source, 'platform')
-  const publicEnv = readPublicEnv([repo, root], options.mode)
+  const publicEnv = options.publicEnv ?? readPublicEnv([repo, root], options.mode)
+  const omitClerk = options.mode === 'production' && !isClerkSelected(publicEnv)
 
   /** The stand-in for a resolved repository file, or the file itself. */
   function standIn(file: string): string {
     const key = relative(repo, file).replace(/\.[a-z]+$/, '').split(sep).join('/')
+    if (key === 'client/features/auth/provider/clerkClient') {
+      return join(platform, omitClerk ? 'clerk-client-stub.ts' : 'clerk-client.ts')
+    }
     const replacement = PLATFORM_FILES[key]
     return replacement === undefined ? file : join(platform, replacement)
   }
@@ -204,6 +224,29 @@ export function template(options: { root: string; mode: string }): Plugin {
         // sees it. These are never loaded as installed: this plugin resolves each one, or refuses it.
         ssr: { noExternal: [NATIVE_MODULE, /^@mrmeg\//] },
       }
+    },
+
+    configureServer(server) {
+      // Same-origin FFmpeg worker for web video conversion, matching Metro's
+      // middleware in `metro.config.js` and `server/ffmpegWorker.js`.
+      const requireFromRepo = createRequire(join(repo, 'package.json'))
+      const { FFMPEG_WORKER_URL, loadFfmpegWorker } = requireFromRepo('./server/ffmpegWorker.js') as {
+        FFMPEG_WORKER_URL: string
+        loadFfmpegWorker: (baseDir: string) => { contents: string } | null
+      }
+      const worker = loadFfmpegWorker(repo)
+      if (!worker) return
+      server.middlewares.use((req, res, next) => {
+        const pathname = req.url?.split('?')[0]
+        if (pathname === FFMPEG_WORKER_URL) {
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
+          res.setHeader('Cache-Control', 'no-cache')
+          res.end(req.method === 'HEAD' ? undefined : worker.contents)
+          return
+        }
+        next()
+      })
     },
 
     resolveId(request, importer) {

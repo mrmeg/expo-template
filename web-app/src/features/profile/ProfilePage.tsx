@@ -3,26 +3,11 @@
  * behind its `AuthGate`), for the DOM.
  *
  *  - Sign-in not configured (no provider in the env): the account as the
- *    Expo gate lets it through then, signed out, with a row that says what to
- *    set (`AccountView`). The env is the same on the server and in the
- *    browser, so this state is drawn on the server and hydrates unchanged.
- *  - Session unknown: the server and the hydration pass cannot see the
- *    session (it lives in the browser, `src/app/auth.ts`), so they draw a
- *    neutral skeleton, never the sign-in form that a signed-in visitor would
- *    see flash away.
- *  - Signed out: the sign-in flow (`~/features/auth`).
+ *    Expo gate lets it through then (`AccountView`).
+ *  - Session unknown: neutral skeleton until hydrated and settled.
+ *  - Signed out: vertically centered sign-in flow (`~/features/auth`), 400px
+ *    content column matching Expo's `AuthScreen`.
  *  - Signed in: the account (`AccountView`).
- *
- * The profile store reads this device's preferences once the page has
- * hydrated (`useHydrateProfile`), here at the top so the read is done by the
- * time the session is.
- *
- * The auth store goes back to `loading` whenever it re-reads the session (on
- * every sign-in step that succeeds, on sign out). The Expo gate shows a
- * spinner then, which unmounts the sign-in flow mid-step; this page keeps the
- * last settled view on screen instead, so the form's pending button carries
- * the wait and a flow that continues after the re-read (a sign-up that needs
- * a code next) keeps its state.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -33,7 +18,7 @@ import { useHydrateProfile } from '@/client/features/profile/profileStore'
 import { useHydrated } from '@mrmeg/expo-ui/hooks'
 
 import { AuthFlow } from '~/features/auth/AuthFlow'
-import { Page, Skeleton } from '~/kit'
+import { Skeleton } from '~/kit'
 
 import { AccountView } from './AccountView'
 import styles from './ProfilePage.module.css'
@@ -61,9 +46,9 @@ function SessionPage() {
   if (shown === null) return <ProfileSkeleton />
   if (shown === 'unauthenticated') {
     return (
-      <Page width="narrow">
+      <div className={styles.authWrap}>
         <AuthFlow />
-      </Page>
+      </div>
     )
   }
   return <AccountView />
@@ -73,7 +58,7 @@ function SessionPage() {
 function ProfileSkeleton() {
   const { t } = useTranslation()
   return (
-    <Page>
+    <div className={styles.screen}>
       <div className={styles.skeleton} role="status" aria-label={t('web.profile.loading')} data-testid="profile-loading">
         <Skeleton width="40%" height={32} />
         <div className={styles.skeletonRows}>
@@ -82,6 +67,6 @@ function ProfileSkeleton() {
           <Skeleton height={44} />
         </div>
       </div>
-    </Page>
+    </div>
   )
 }

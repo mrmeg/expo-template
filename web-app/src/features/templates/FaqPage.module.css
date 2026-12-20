@@ -1,0 +1,33 @@
+.screen {
+  width: 100%;
+  padding: var(--space-xl) var(--space-screen-padding) var(--space-xxl);
+}
+
+.header {
+  margin-bottom: var(--space-lg);
+}
+
+.accordion {
+  border-top: 1px solid var(--c-border);
+}
+
+.question {
+  color: var(--c-foreground);
+}
+
+.answer {
+  color: var(--c-muted-foreground);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: var(--space-xxl);
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--c-border);
+}
+
+.footerButton {
+  margin-top: var(--space-lg);
+}

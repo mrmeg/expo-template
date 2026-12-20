@@ -1,0 +1,39 @@
+.screen {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-top: var(--space-xl);
+  padding-bottom: var(--space-xxl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-spacing);
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-inline: var(--space-screen-padding);
+}
+
+.avatar {
+  margin-bottom: var(--space-md);
+}
+
+.badge {
+  margin-top: var(--space-sm);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-sm);
+  padding-inline: var(--space-screen-padding);
+}
+
+.actionButton {
+  flex-shrink: 0;
+}
+
+.rowTitle {
+  font-weight: 500;
+}

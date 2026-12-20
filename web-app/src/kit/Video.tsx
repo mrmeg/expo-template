@@ -199,7 +199,7 @@ export function Video({
   muted = false,
   allowsFullscreen = true,
   allowsPictureInPicture = true,
-  preload = 'metadata',
+  preload,
   title,
   onPlayingChange,
   onEnd,
@@ -485,7 +485,7 @@ export function Video({
         style={{ objectFit: fit }}
         src={uri}
         poster={poster}
-        preload={preload}
+        preload={preload ?? (poster === undefined ? 'auto' : 'metadata')}
         controls={controls === 'native'}
         controlsList={controls === 'native' && !allowsFullscreen ? 'nofullscreen' : undefined}
         disablePictureInPicture={!allowsPictureInPicture || undefined}

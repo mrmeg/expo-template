@@ -17,7 +17,7 @@
   width: min(100%, 420px);
   padding: var(--space-smd) var(--space-md);
   border: 1px solid var(--overlay-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--shape-card-radius);
   background-color: var(--c-popover);
   color: var(--c-popover-foreground);
   box-shadow: var(--shadow-elevated);

@@ -10,6 +10,24 @@
 import { contentTypeFromFileName } from '@mrmeg/expo-media/processing'
 import type { PickedMediaAsset } from '@mrmeg/expo-media/upload-queue'
 
+/**
+ * Convertible video extensions that browsers often hand over with a blank MIME
+ * type and that `contentTypeFromFileName` does not list, matching
+ * `FORMATS_NEEDING_CONVERSION` in `@mrmeg/expo-media/processing/video-conversion`.
+ */
+const EXTRA_VIDEO_MIME_BY_EXTENSION: Record<string, string> = {
+  ogv: 'video/ogv',
+  wmv: 'video/wmv',
+  flv: 'video/x-flv',
+  '3gp': 'video/3gp',
+}
+
+function extraVideoTypeFromFileName(fileName: string): string | null {
+  const match = /\.([a-z0-9]+)$/i.exec(fileName.trim())
+  const ext = match?.[1]?.toLowerCase()
+  return ext ? (EXTRA_VIDEO_MIME_BY_EXTENSION[ext] ?? null) : null
+}
+
 function newAssetId(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -17,15 +35,26 @@ function newAssetId(): string {
 
 /** One `File` as a picked asset. The queue revokes its `blob:` URL when the row is removed or cleared. */
 export function fileToPickedAsset(file: File, index: number): PickedMediaAsset {
-  const declared = file.type === '' ? contentTypeFromFileName(file.name) ?? '' : file.type
+  const rawType = file.type.trim()
+  const rawName = typeof file.name === 'string' ? file.name : ''
+  const isOpaque = rawType === '' || rawType === 'application/octet-stream' || rawType === 'binary/octet-stream'
+  const extraVideoType = isOpaque ? extraVideoTypeFromFileName(rawName) : null
+  const inferred = isOpaque ? (contentTypeFromFileName(rawName) ?? extraVideoType ?? '') : rawType
+  const kind = inferred.startsWith('video/')
+    ? 'video'
+    : inferred.startsWith('image/')
+      ? 'image'
+      : undefined
   return {
     id: newAssetId(),
     uri: URL.createObjectURL(file),
     blob: file,
-    contentType: file.type === '' ? null : file.type,
-    fileName: file.name === '' ? `file-${index + 1}` : file.name,
+    // Keep extra convertible video types when the browser gave a blank type so
+    // `needsConversion` recognizes them; otherwise let `processAsset` sniff bytes.
+    contentType: isOpaque ? extraVideoType : rawType,
+    fileName: rawName === '' ? `file-${index + 1}` : rawName,
     size: file.size,
-    kind: declared.startsWith('video/') ? 'video' : 'image',
+    ...(kind !== undefined ? { kind } : {}),
   }
 }
 

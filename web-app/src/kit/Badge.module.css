@@ -10,7 +10,7 @@
   /* With the 1px border every variant carries (transparent but the outline's), 2 × 10 as drawn. */
   padding: 1px 9px;
   border: 1px solid transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--shape-badge-radius);
   font-size: 0.75rem;
   line-height: 1.5;
   letter-spacing: 0.005em;

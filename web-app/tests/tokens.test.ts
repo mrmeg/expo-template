@@ -44,8 +44,14 @@ describe('the token stylesheet', () => {
   })
 
   test('carries the scales every stylesheet reads', () => {
-    for (const name of ['--space-md', '--space-screen-padding', '--radius-md', '--duration-fast', '--ease-enter', '--shadow-soft', '--overlay-border', '--focus-ring', '--font-sans']) {
+    for (const name of ['--space-md', '--space-screen-padding', '--radius-md', '--duration-fast', '--ease-enter', '--shadow-soft', '--overlay-border', '--focus-ring', '--font-sans', '--screen-glow', '--chrome-bg', '--lit-card-bg', '--lit-panel-bg', '--shape-button-radius', '--shape-card-radius']) {
       expect(defined.has(name)).toBe(true)
+    }
+  })
+
+  test('emits rules for every app style and gallery look', () => {
+    for (const look of ['lumen', 'lumen-lit', 'classic', 'meridian', 'glass', 'editorial']) {
+      expect(tokenCss).toContain(`html[data-look="${look}"]`)
     }
   })
 })

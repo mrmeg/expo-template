@@ -1,0 +1,123 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.scrollContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-spacing);
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-xxl);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-spacing);
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.gutter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-inline: var(--space-screen-padding);
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.previewControls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-inline: var(--space-screen-padding);
+}
+
+.narrowOnly {
+  margin-top: var(--space-xs);
+}
+
+@media (min-width: 900px) {
+  .narrowOnly {
+    display: none;
+  }
+}
+
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-xl);
+  padding-inline: var(--space-screen-padding);
+}
+
+.sampleItem {
+  width: 100%;
+  max-width: 480px;
+}
+
+@media (max-width: 899px) {
+  .hiddenOnNarrow {
+    display: none;
+  }
+
+  .samples {
+    padding-inline: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .sampleItem {
+    width: 390px;
+    max-width: 390px;
+  }
+}
+
+.swatchPair {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--c-border-strong);
+}
+
+.corner {
+  width: 28px;
+  height: 28px;
+  border-top: 2px solid var(--c-foreground);
+  border-left: 2px solid var(--c-foreground);
+}
+
+.roles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-screen-padding);
+}
+
+.role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.missing {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-screen-padding);
+}

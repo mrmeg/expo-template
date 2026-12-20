@@ -1,0 +1,53 @@
+.container {
+  background: var(--c-background);
+  padding: var(--space-xl) var(--space-screen-padding);
+}
+
+.header {
+  margin-bottom: var(--space-md);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-md);
+  row-gap: var(--space-lg);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--c-border);
+  padding-top: var(--space-smd);
+  gap: var(--space-xs);
+}
+
+.valueRow {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-xxs);
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+}
+
+.change {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.up {
+  color: var(--c-success);
+}
+
+.down {
+  color: var(--c-destructive);
+}
+
+.neutral {
+  color: var(--c-text-dim);
+}

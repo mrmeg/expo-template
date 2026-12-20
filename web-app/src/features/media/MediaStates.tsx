@@ -12,15 +12,11 @@ import { MediaGrid } from '~/kit/MediaGrid'
 
 import styles from './MediaPage.module.css'
 
-/** Placeholder tiles: three rows at every column count the grid reaches in the page's column (2 to 6). */
-const SKELETON_TILES = Array.from({ length: 18 }, (_, index) => index)
+/** Placeholder tiles: three rows at every column count the grid reaches in the 960px column (2 to 5). */
+const SKELETON_TILES = Array.from({ length: 15 }, (_, index) => index)
 
-/**
- * The grid fills the page's `wide` column (1080px). The Expo screen caps its
- * grid at 960; the page column is the cap here, so the header rows and the
- * grid share both edges.
- */
-export const MEDIA_GRID_MAX_WIDTH = 1080
+/** Matches Expo's `MAX_CONTENT_WIDTH = 960`. */
+export const MEDIA_GRID_MAX_WIDTH = 960
 
 export function MediaDisabledState({ missing }: { missing: readonly string[] | undefined }) {
   const { t } = useTranslation()
@@ -65,7 +61,7 @@ interface RetryProps {
 function RetryButton({ onRetry, retrying }: Omit<RetryProps, 'message'>) {
   const { t } = useTranslation()
   return (
-    <Button preset="outline" onClick={onRetry} loading={retrying}>
+    <Button onClick={onRetry} loading={retrying}>
       {t('web.media.retry')}
     </Button>
   )
@@ -103,7 +99,7 @@ export function MediaEmptyState({ onUpload, disabled }: { onUpload: () => void; 
         icon="folder"
         title={t('web.media.emptyTitle')}
         description={t('web.media.emptyDescription')}
-        action={<Button leftIcon="upload" onClick={onUpload} disabled={disabled}>{t('web.media.uploadMedia')}</Button>}
+        action={<Button onClick={onUpload} disabled={disabled}>{t('web.media.uploadMedia')}</Button>}
       />
     </div>
   )

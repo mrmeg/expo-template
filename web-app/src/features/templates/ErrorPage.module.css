@@ -1,0 +1,48 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--topbar-height, 0px) - 64px);
+  padding-inline: var(--space-screen-padding);
+  padding-bottom: var(--space-xxl);
+}
+
+.picker {
+  padding-top: var(--space-md);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-block: var(--space-lg);
+}
+
+.icon {
+  color: var(--c-muted-foreground);
+  margin-bottom: var(--space-md);
+}
+
+.title {
+  margin-bottom: var(--space-xs);
+}
+
+.description {
+  max-width: 44ch;
+}
+
+.estimatedReturn {
+  margin-top: var(--space-xs);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xl);
+}

@@ -1,0 +1,71 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-full);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.badgeLoading {
+  color: var(--c-warning);
+  background-color: rgba(var(--c-warning-rgb), 0.13);
+}
+
+.badgeAuthenticated {
+  color: var(--c-success);
+  background-color: rgba(var(--c-success-rgb), 0.13);
+}
+
+.badgeUnauthenticated {
+  color: var(--c-destructive);
+  background-color: rgba(var(--c-destructive-rgb), 0.13);
+}
+
+.successIcon {
+  color: var(--c-success);
+}
+
+.successTitle {
+  color: var(--c-success);
+}
+
+.warningIcon {
+  color: var(--c-warning);
+}
+
+.warningTitle {
+  color: var(--c-warning);
+}
+
+.destructiveIcon {
+  color: var(--c-destructive);
+}
+
+.destructiveTitle {
+  color: var(--c-destructive);
+}
+
+.infoValue {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.codeBlock {
+  margin: 0;
+  padding: var(--space-md);
+  border-radius: var(--radius-sm);
+  background-color: var(--c-muted);
+  color: var(--c-foreground);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-x: auto;
+}

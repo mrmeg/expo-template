@@ -1,20 +1,19 @@
 /**
- * The form demo's web-only strings, under `web.form-demo.`. The Expo screen
- * (`app/(main)/(demos)/form-demo.tsx`) writes its words in English in place.
- * Where the Expo app already has a key for the same words, the page uses it:
- * the field labels and placeholders under `auth.`, the messages under
- * `errors.`. These are the rest.
+ * The form demo's web-only strings, under `web.form-demo.`. Matches the Expo
+ * screen (`app/(main)/(demos)/form-demo.tsx`) in English and Spanish.
  */
 export const strings = {
   en: {
     title: 'Form validation',
-    description: 'Demonstrates client-side validation patterns.',
+    heading: 'Form validation demo',
+    description: 'Demonstrates client-side validation patterns',
     seoDescription: 'A sign-up form that checks each field in the browser and says what to fix.',
     fullName: 'Full name',
+    namePlaceholder: 'John Doe',
+    emailPlaceholder: 'john@example.com',
     passwordPlaceholder: 'Enter a strong password',
     showPassword: 'Show password',
     hidePassword: 'Hide password',
-    passwordHint: 'Use 8 or more characters with an uppercase letter, a lowercase letter and a number.',
     passwordNeeds: 'Password needs: {{needs}}',
     rules: {
       length: 'At least 8 characters',
@@ -33,14 +32,13 @@ export const strings = {
     termsRequired: 'You must agree to the terms',
     reset: 'Reset',
     submitting: 'Creating account…',
+    fixErrors: 'Fix the errors before submitting',
     submitted: 'Form submitted',
     welcome: 'Welcome, {{name}}!',
-    demoNote: 'This is a demo: nothing was sent and no account was created.',
-    startOver: 'Start over',
+    accountCreated: 'Your account has been created.',
     features: 'Validation features',
     featureList: {
-      timing: 'Checked when you submit, then again as you type',
-      focus: 'Focus moves to the first field to fix',
+      blur: 'Real-time validation on blur',
       strength: 'Password strength indicator',
       match: 'Password confirmation matching',
       email: 'Email format validation',
@@ -50,13 +48,15 @@ export const strings = {
   },
   es: {
     title: 'Validación de formularios',
-    description: 'Muestra patrones de validación en el cliente.',
+    heading: 'Demo de validación de formularios',
+    description: 'Muestra patrones de validación en el cliente',
     seoDescription: 'Un formulario de registro que revisa cada campo en el navegador y dice qué corregir.',
     fullName: 'Nombre completo',
+    namePlaceholder: 'Juan Pérez',
+    emailPlaceholder: 'juan@ejemplo.com',
     passwordPlaceholder: 'Ingresa una contraseña segura',
     showPassword: 'Mostrar contraseña',
     hidePassword: 'Ocultar contraseña',
-    passwordHint: 'Usa 8 caracteres o más, con una mayúscula, una minúscula y un número.',
     passwordNeeds: 'La contraseña necesita: {{needs}}',
     rules: {
       length: 'Al menos 8 caracteres',
@@ -75,14 +75,13 @@ export const strings = {
     termsRequired: 'Debes aceptar los términos',
     reset: 'Restablecer',
     submitting: 'Creando la cuenta…',
+    fixErrors: 'Corrige los errores antes de enviar',
     submitted: 'Formulario enviado',
     welcome: '¡Te damos la bienvenida, {{name}}!',
-    demoNote: 'Esto es una demo: no se envió nada ni se creó ninguna cuenta.',
-    startOver: 'Empezar de nuevo',
+    accountCreated: 'Se ha creado tu cuenta.',
     features: 'Funciones de validación',
     featureList: {
-      timing: 'Se revisa al enviar y de nuevo mientras escribes',
-      focus: 'El foco va al primer campo que hay que corregir',
+      blur: 'Validación en tiempo real al salir del campo',
       strength: 'Indicador de seguridad de la contraseña',
       match: 'Comprobación de que las contraseñas coinciden',
       email: 'Validación del formato del correo',

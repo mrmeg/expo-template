@@ -1,0 +1,63 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: var(--space-touch-target);
+  padding-inline-start: var(--space-sm);
+  border-radius: var(--radius-xs);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-muted-foreground);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .copy:hover {
+    color: var(--c-text);
+  }
+}
+
+.copiedIcon {
+  color: var(--c-success);
+}
+
+.block {
+  padding: 10px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--c-muted);
+  overflow-x: auto;
+}
+
+.pre {
+  margin: 0;
+}
+
+.code,
+.single {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-foreground);
+}
+
+.code {
+  white-space: pre;
+}
+
+.single {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

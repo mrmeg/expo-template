@@ -17,6 +17,7 @@ import { ErrorPage, NotFoundPage } from '~/app/Fallbacks'
 import { HintsContext } from '~/app/hintsContext'
 import { Shell } from '~/app/Shell'
 import { THEME_BOOT_SCRIPT } from '~/app/theme'
+import { OnboardingGate, useOnboardingGateSeen } from '~/features/onboarding/OnboardingGate'
 import { getFontFaceCss, getTokenCss, SANS_LATIN_FONT } from '~/kit/tokens'
 import type { RouterContext } from '~/router'
 import globalCss from '~/styles/global.css?url'
@@ -53,12 +54,16 @@ function Document({ children }: { children: ReactNode }) {
       lang={hints.language}
       data-theme={hints.scheme}
       data-contrast={hints.contrast}
+      data-look={hints.look}
       // What the server knew, which the boot script leaves alone: the hydrating render reads these back.
       data-server-theme={hints.scheme}
       data-server-contrast={hints.contrast}
+      data-server-look={hints.look}
       data-theme-preference={hints.themePreference}
       data-contrast-preference={hints.contrastPreference}
       data-rail={hints.railCollapsed ? 'collapsed' : undefined}
+      data-onboarding-seen={hints.hasSeenOnboarding ? '1' : undefined}
+      data-viewport-width={hints.viewportWidth}
       suppressHydrationWarning
     >
       <head>
@@ -76,14 +81,19 @@ function Document({ children }: { children: ReactNode }) {
 
 function Root() {
   const { i18n, hints } = Route.useRouteContext()
+  const hasSeenOnboarding = useOnboardingGateSeen(hints.hasSeenOnboarding)
   // In the browser only, after hydration: the session is the visitor's, and the server has no token.
   useEffect(startAuth, [])
   return (
     <HintsContext value={hints}>
       <I18nextProvider i18n={i18n}>
-        <Shell>
-          <Outlet />
-        </Shell>
+        {hasSeenOnboarding
+          ? (
+              <Shell>
+                <Outlet />
+              </Shell>
+            )
+          : <OnboardingGate />}
       </I18nextProvider>
     </HintsContext>
   )

@@ -1,26 +1,105 @@
 /*
- * The flow fills the window below the page's own padding (and above the tab
- * bar on a phone): the Back and Skip row at the top, the step centred, the
- * dots and the button at the bottom. A step that does not fit (a large text
- * size) grows the page, which scrolls.
+ * Full-bleed onboarding layout and ambient glow, matching Expo's
+ * `OnboardingFlow.tsx` + `ScreenGlow.tsx` + `AmbientGlow` (`Glass.tsx`).
+ *
+ * The glow draws three broad radial gradients from the top edge (accent +
+ * violet + peach companions), switching with `<html data-theme>` and OS
+ * preference in CSS so no markup branches on the scheme.
  */
-.flow {
+.container {
+  position: relative;
   display: flex;
   flex-direction: column;
-  min-height: calc(
-    100dvh - var(--tabbar-height, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-xl) - var(--space-xxl)
-  );
+  width: 100%;
+  min-height: calc(100dvh - var(--tabbar-height, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-x: clip;
+  overflow-y: visible;
+  background-color: var(--c-background);
+}
+
+/* First-visit gate rendered at the root without Shell (no rail or tab bar). */
+.fullViewport {
+  min-height: 100dvh;
+}
+
+.glow {
+  --glow-a-0: rgba(var(--c-accent-rgb), 0.1);
+  --glow-a-42: rgba(var(--c-accent-rgb), 0.046);
+  --glow-a-74: rgba(var(--c-accent-rgb), 0.012);
+  --glow-a-100: rgba(var(--c-accent-rgb), 0);
+  --glow-b-0: rgba(167, 139, 250, 0.07);
+  --glow-b-42: rgba(167, 139, 250, 0.032);
+  --glow-b-74: rgba(167, 139, 250, 0.008);
+  --glow-b-100: rgba(167, 139, 250, 0);
+  --glow-c-0: rgba(253, 186, 116, 0.045);
+  --glow-c-42: rgba(253, 186, 116, 0.021);
+  --glow-c-74: rgba(253, 186, 116, 0.005);
+  --glow-c-100: rgba(253, 186, 116, 0);
+
+  position: absolute;
+  top: calc(var(--space-xxl) * -1);
+  right: 0;
+  left: 0;
+  height: 860px;
+  max-height: calc(100% + var(--space-xxl));
+  pointer-events: none;
+  background-image:
+    radial-gradient(135% 94% at 18% 4%, var(--glow-a-0) 0%, var(--glow-a-42) 42%, var(--glow-a-74) 74%, var(--glow-a-100) 100%),
+    radial-gradient(125% 90% at 86% 6%, var(--glow-b-0) 0%, var(--glow-b-42) 42%, var(--glow-b-74) 74%, var(--glow-b-100) 100%),
+    radial-gradient(145% 76% at 52% 22%, var(--glow-c-0) 0%, var(--glow-c-42) 42%, var(--glow-c-74) 74%, var(--glow-c-100) 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .glow {
+    --glow-a-0: rgba(var(--c-accent-rgb), 0.075);
+    --glow-a-42: rgba(var(--c-accent-rgb), 0.035);
+    --glow-a-74: rgba(var(--c-accent-rgb), 0.009);
+    --glow-a-100: rgba(var(--c-accent-rgb), 0);
+    --glow-b-0: rgba(124, 108, 240, 0.055);
+    --glow-b-42: rgba(124, 108, 240, 0.025);
+    --glow-b-74: rgba(124, 108, 240, 0.007);
+    --glow-b-100: rgba(124, 108, 240, 0);
+    --glow-c-0: rgba(245, 158, 107, 0.04);
+    --glow-c-42: rgba(245, 158, 107, 0.018);
+    --glow-c-74: rgba(245, 158, 107, 0.005);
+    --glow-c-100: rgba(245, 158, 107, 0);
+  }
+}
+
+:global(html[data-theme='dark']) .glow {
+  --glow-a-0: rgba(var(--c-accent-rgb), 0.075);
+  --glow-a-42: rgba(var(--c-accent-rgb), 0.035);
+  --glow-a-74: rgba(var(--c-accent-rgb), 0.009);
+  --glow-a-100: rgba(var(--c-accent-rgb), 0);
+  --glow-b-0: rgba(124, 108, 240, 0.055);
+  --glow-b-42: rgba(124, 108, 240, 0.025);
+  --glow-b-74: rgba(124, 108, 240, 0.007);
+  --glow-b-100: rgba(124, 108, 240, 0);
+  --glow-c-0: rgba(245, 158, 107, 0.04);
+  --glow-c-42: rgba(245, 158, 107, 0.018);
+  --glow-c-74: rgba(245, 158, 107, 0.005);
+  --glow-c-100: rgba(245, 158, 107, 0);
+}
+
+.flow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
 }
 
 .topBar {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   min-height: 44px;
+  padding-inline: var(--space-md);
+  padding-top: var(--space-sm);
 }
 
-/* Skip sits at the trailing edge whether or not Back is drawn. */
 .skip {
-  margin-inline-start: auto;
+  color: var(--c-muted-foreground);
 }
 
 .step {
@@ -29,17 +108,27 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-sm);
-  padding-block: var(--space-xl);
+  padding: var(--space-xl);
 }
 
 .icon {
-  margin-bottom: var(--space-md);
+  margin-bottom: var(--space-xl);
   color: var(--c-accent);
 }
 
+.title {
+  margin-bottom: var(--space-sm);
+}
+
 .description {
-  max-width: 34ch;
+  max-width: 300px;
+}
+
+.bottomControls {
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--space-screen-padding);
+  padding-bottom: var(--space-xxl);
 }
 
 .controls {
@@ -48,12 +137,12 @@
   gap: var(--space-lg);
   width: 100%;
   max-width: 420px;
-  margin-inline: auto;
 }
 
 .dots {
   display: flex;
   justify-content: center;
+  align-items: center;
 }
 
 /* A 44px target around an 8px dot. */
@@ -71,9 +160,8 @@
   width: 8px;
   height: 8px;
   border-radius: var(--radius-full);
-  /* The control-edge color, held at 3:1 on the page: a step you can go to has to be seen. */
-  background-color: var(--c-input);
-  transition: width var(--duration-normal) var(--ease-move);
+  background-color: var(--c-muted);
+  transition: width var(--duration-normal) var(--ease-move), background-color var(--duration-normal) var(--ease-move);
 }
 
 @media (hover: hover) {
@@ -86,10 +174,10 @@
   background-color: var(--c-muted-foreground);
 }
 
-/* The current step: wider, and in the text color (the icon carries the view's one accent). */
+/* Active step pill in the accent color, matching Expo's OnboardingFlow. */
 .activeDot,
 .dotButton:hover .activeDot,
 .dotButton:active .activeDot {
   width: 24px;
-  background-color: var(--c-foreground);
+  background-color: var(--c-accent);
 }

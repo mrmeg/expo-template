@@ -63,7 +63,7 @@ export function Text({
       className={cx(
         styles.text,
         semantic === 'eyebrow' && size === undefined ? styles.eyebrow : styles[size ?? role.size],
-        styles[weight ?? role.weight],
+        !(semantic === 'eyebrow' && weight === undefined) && styles[weight ?? role.weight],
         styles[`tone-${resolvedTone}`],
         family !== undefined && styles[family],
         align !== undefined && styles[align],

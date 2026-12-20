@@ -49,8 +49,41 @@ describe('what resolves', () => {
     expect(resolveId('./nativeFile', importer)).toBe(join(repo, 'packages/media/src/client/nativeFile.ts'))
   })
 
-  test('the Clerk client is the stand-in that reports every flow unsupported', () => {
+  test('the Clerk client resolves to the browser implementation in test/dev and when Clerk is selected in production', () => {
     expect(resolveId('@/client/features/auth/provider/clerkClient', appFile)).toBe(join(app, 'src/platform/clerk-client.ts'))
+
+    const prodClerk = template({
+      root: app,
+      mode: 'production',
+      publicEnv: { EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_123' },
+    })
+    const resolveWith = (p: typeof prodClerk, req: string) => {
+      const ctx = { error(msg: string): never { throw new Error(msg) } }
+      return (p.resolveId as unknown as (this: typeof ctx, r: string, i: string) => string | null).call(ctx, req, appFile)
+    }
+    expect(resolveWith(prodClerk, '@/client/features/auth/provider/clerkClient')).toBe(join(app, 'src/platform/clerk-client.ts'))
+  })
+
+  test('the Clerk client resolves to the zero-SDK stub in auth-off and Cognito-only production builds', () => {
+    const resolveWith = (publicEnv: Record<string, string>) => {
+      const p = template({ root: app, mode: 'production', publicEnv })
+      const ctx = { error(msg: string): never { throw new Error(msg) } }
+      return (p.resolveId as unknown as (this: typeof ctx, r: string, i: string) => string | null).call(
+        ctx,
+        '@/client/features/auth/provider/clerkClient',
+        appFile,
+      )
+    }
+    expect(resolveWith({})).toBe(join(app, 'src/platform/clerk-client-stub.ts'))
+    expect(resolveWith({
+      EXPO_PUBLIC_USER_POOL_ID: 'us-east-1_abc',
+      EXPO_PUBLIC_USER_POOL_CLIENT_ID: 'client_123',
+    })).toBe(join(app, 'src/platform/clerk-client-stub.ts'))
+    expect(resolveWith({
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_123',
+      EXPO_PUBLIC_USER_POOL_ID: 'us-east-1_abc',
+      EXPO_PUBLIC_USER_POOL_CLIENT_ID: 'client_123',
+    })).toBe(join(app, 'src/platform/clerk-client-stub.ts'))
   })
 })
 

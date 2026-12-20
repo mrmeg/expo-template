@@ -41,8 +41,11 @@ export type ImageFit = 'cover' | 'contain' | 'fill' | 'none' | 'scale-down'
 /** Corner radius, from the `spacing.radius*` scale. */
 export type ImageRadius = MediaRadius
 
-/** A URL, or `{ uri, cacheKey }`. `cacheKey` names the picture when its URL changes (re-signed URLs), so a new signature is not a new picture. */
-export type ImageSource = string | { uri: string; cacheKey?: string }
+/** A URL, `{ uri, cacheKey }`, or an array of responsive `{ uri, width, height }` candidates. `cacheKey` names the picture when its URL changes (re-signed URLs), so a new signature is not a new picture. */
+export type ImageSource =
+  | string
+  | { uri: string; cacheKey?: string; width?: number; height?: number }
+  | readonly { uri: string; width?: number; height?: number }[]
 
 export interface ImageProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onLoad' | 'onError' | 'children' | 'placeholder'> {
   /** What to draw. `null` leaves the frame in its loading look. */
@@ -95,14 +98,34 @@ type Status = 'loading' | 'loaded' | 'error'
 function sourceKey(source: ImageProps['source']): string | null {
   if (source === null || source === undefined) return null
   if (typeof source === 'string') return source === '' ? null : source
-  if (source.uri === '') return null
-  return source.cacheKey === undefined ? source.uri : `${source.uri}#${source.cacheKey}`
+  if (Array.isArray(source)) {
+    const valid = source.filter(item => item.uri !== '')
+    return valid.length === 0 ? null : valid.map(item => `${item.uri}@${item.width ?? ''}`).join('|')
+  }
+  const single = source as { uri: string; cacheKey?: string }
+  if (single.uri === '') return null
+  return single.cacheKey === undefined ? single.uri : `${single.uri}#${single.cacheKey}`
 }
 
 function sourceUri(source: ImageProps['source']): string | undefined {
   if (source === null || source === undefined) return undefined
-  const uri = typeof source === 'string' ? source : source.uri
-  return uri === '' ? undefined : uri
+  if (typeof source === 'string') return source === '' ? undefined : source
+  if (Array.isArray(source)) {
+    const valid = source.filter(item => item.uri !== '')
+    if (valid.length === 0) return undefined
+    // Fallback src: largest candidate if widths are present, otherwise the first.
+    const sorted = [...valid].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))
+    return sorted[0]?.uri
+  }
+  const single = source as { uri: string }
+  return single.uri === '' ? undefined : single.uri
+}
+
+function sourceSrcSet(source: ImageProps['source']): string | undefined {
+  if (!Array.isArray(source)) return undefined
+  const entries = source.filter(item => item.uri !== '' && item.width !== undefined && item.width > 0)
+  if (entries.length === 0) return undefined
+  return entries.map(item => `${item.uri} ${item.width}w`).join(', ')
 }
 
 /** A string that is a location, not a hash: the only placeholders an `<img>` can draw. */
@@ -137,6 +160,8 @@ export function Image({
   const { ratio, reportNaturalSize } = useMediaAspectRatio(aspectRatio, fallbackAspectRatio)
   const key = sourceKey(source)
   const uri = sourceUri(source)
+  const derivedSrcSet = srcSet ?? sourceSrcSet(source)
+  const derivedSizes = sizes ?? (derivedSrcSet !== undefined ? '100vw' : undefined)
 
   // Keyed by the source's content, so a new source starts from "loading" without an effect,
   // and an inline `{ uri }` does not reset itself on every render.
@@ -221,8 +246,8 @@ export function Image({
               key={key}
               ref={imgRef}
               src={uri}
-              srcSet={srcSet}
-              sizes={sizes}
+              srcSet={derivedSrcSet}
+              sizes={derivedSizes}
               alt={described ? alt : ''}
               crossOrigin={crossOrigin}
               loading={loading ?? (priority === 'high' ? 'eager' : 'lazy')}

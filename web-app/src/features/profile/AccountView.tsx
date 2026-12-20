@@ -1,20 +1,7 @@
 /**
  * The Profile page's account: the Expo profile tab (`app/(main)/(tabs)/profile.tsx`)
- * group for group, through its shared logic: the auth store and `useAuth`
- * (sign out, delete, social sign-in), `useAccountCapabilities` (which rows
- * this provider and session may offer), the profile store (the display name
- * and the switches, kept on this device), and the billing client
- * (`~/features/billing`).
- *
- * With sign-in not configured it draws as the Expo tab does then, signed out
- * but whole: the name, the preferences and the free plan, and in place of the
- * danger zone a row that says what to set. That branch is drawn on the
- * server, so the stored preferences show only once read
- * (`useHydrateProfile`, called by the page): until then their rows hold
- * skeletons, on the server and in the first client render alike.
- *
- * Sign out and Delete account ask first in the kit's `Alert`, as the Expo tab
- * does; Cancel (or Escape) puts focus back on the row.
+ * group for group, through its shared logic: centered 100px avatar header,
+ * 640px column, no top page header, and the five flat groups.
  */
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -31,6 +18,7 @@ import {
   Button,
   Collapsible,
   CollapsibleContent,
+  cx,
   Icon,
   Item,
   ItemActions,
@@ -41,8 +29,6 @@ import {
   ItemMedia,
   ItemTitle,
   notify,
-  Page,
-  PageHeader,
   Skeleton,
   Spinner,
   Switch,
@@ -67,18 +53,43 @@ export function AccountView() {
   const showDangerZone = authenticated || capabilities.canDeleteAccount
 
   return (
-    <Page data-testid="profile-account">
-      <PageHeader title={t('web.nav.profile')} />
+    <div className={styles.screen} data-testid="profile-account">
+      <h1 className="visually-hidden">{t('web.nav.profile')}</h1>
 
-      <div className={styles.identity}>
-        <div className={styles.avatar} aria-hidden>
-          <Icon name="user" size={32} />
-        </div>
-        <div className={styles.identityText}>
+      <div className={styles.column}>
+        <div className={styles.headerSection}>
+          <button
+            type="button"
+            className={styles.avatarButton}
+            onClick={() => setEditOpen(true)}
+            aria-label={t('web.profile.editProfile')}
+            aria-haspopup="dialog"
+            data-testid="profile-avatar"
+          >
+            <Icon name="user" size={48} />
+          </button>
           {loaded
-            ? <Text semantic="subheading" as="p" truncate data-testid="profile-name">{displayName || fallbackName}</Text>
-            : <Skeleton width="12em" height="1.5rem" />}
-          {user?.email ? <Text tone="dim" truncate>{user.email}</Text> : null}
+            ? (
+                <Text
+                  size="xl"
+                  weight="bold"
+                  as="p"
+                  align="center"
+                  truncate
+                  className={cx(styles.name, !user?.email && styles.nameSpaced)}
+                  data-testid="profile-name"
+                >
+                  {displayName || fallbackName}
+                </Text>
+              )
+            : <Skeleton width="12em" height="1.5rem" className={styles.nameSpaced} />}
+          {user?.email
+            ? (
+                <Text size="base" tone="dim" align="center" truncate className={styles.email}>
+                  {user.email}
+                </Text>
+              )
+            : null}
           <Button
             preset="outline"
             size="sm"
@@ -91,40 +102,28 @@ export function AccountView() {
             {t('web.profile.editProfile')}
           </Button>
         </div>
-      </div>
 
-      <BillingSection title={t('web.profile.accountInfo')}>
-        <Item>
-          <ItemContent><ItemTitle>{t('web.profile.userId')}</ItemTitle></ItemContent>
-          <ItemActions>
-            <ItemDescription data-testid="profile-user-id">{user?.userId ? `${user.userId.slice(0, 8)}…` : '—'}</ItemDescription>
-          </ItemActions>
-        </Item>
-      </BillingSection>
-
-      <AccountSettings email={capabilities.canResetPassword ? user?.email : undefined} />
-
-      <ItemGroup title={t('web.profile.notifications')} data-testid="profile-notifications">
-        <PreferenceRow preference="emailNotifications" title={t('web.profile.emailNotifications')} />
-        <PreferenceRow preference="pushNotifications" title={t('web.profile.pushNotifications')} />
-        <PreferenceRow preference="marketingEmails" title={t('web.profile.marketingEmails')} />
-      </ItemGroup>
-
-      {capabilities.socialProviders.length > 0 && <ConnectedAccounts providers={capabilities.socialProviders} />}
-
-      {showDangerZone && <DangerZone canSignOut={authenticated} canDeleteAccount={capabilities.canDeleteAccount} />}
-
-      {!capabilities.authEnabled && (
-        <ItemGroup data-testid="profile-not-configured">
+        <BillingSection title={t('web.profile.accountInfo')}>
           <Item>
-            <ItemMedia><Icon name="lock" size={20} className={styles.muted} /></ItemMedia>
-            <ItemContent>
-              <ItemTitle>{t('web.profile.notConfiguredTitle')}</ItemTitle>
-              <ItemDescription>{t('web.profile.notConfiguredDescription')}</ItemDescription>
-            </ItemContent>
+            <ItemContent><ItemTitle>{t('web.profile.userId')}</ItemTitle></ItemContent>
+            <ItemActions>
+              <ItemDescription data-testid="profile-user-id">{user?.userId ? `${user.userId.slice(0, 8)}…` : '—'}</ItemDescription>
+            </ItemActions>
           </Item>
+        </BillingSection>
+
+        <AccountSettings email={capabilities.canResetPassword ? user?.email : undefined} />
+
+        <ItemGroup title={t('web.profile.notifications')} data-testid="profile-notifications">
+          <PreferenceRow preference="emailNotifications" title={t('web.profile.emailNotifications')} />
+          <PreferenceRow preference="pushNotifications" title={t('web.profile.pushNotifications')} />
+          <PreferenceRow preference="marketingEmails" title={t('web.profile.marketingEmails')} />
         </ItemGroup>
-      )}
+
+        {capabilities.socialProviders.length > 0 && <ConnectedAccounts providers={capabilities.socialProviders} />}
+
+        {showDangerZone && <DangerZone canSignOut={authenticated} canDeleteAccount={capabilities.canDeleteAccount} />}
+      </div>
 
       <EditProfileDialog
         open={editOpen}
@@ -132,7 +131,7 @@ export function AccountView() {
         authEnabled={capabilities.authEnabled}
         fallbackName={fallbackName}
       />
-    </Page>
+    </div>
   )
 }
 
@@ -155,7 +154,6 @@ function AccountSettings({ email }: { email: string | undefined }) {
             <ItemChevron />
           </Item>
         )}
-        {/* `Item` draws its own button, so the disclosure's state is wired here rather than through `CollapsibleTrigger`. */}
         <Item
           onClick={() => setPrivacyOpen(open => !open)}
           aria-expanded={privacyOpen}
@@ -240,7 +238,7 @@ function ConnectedAccounts({ providers }: { providers: readonly SocialAuthProvid
               <ItemTitle>{label}</ItemTitle>
               <ItemDescription>{t('web.profile.connectWith', { provider: label })}</ItemDescription>
             </ItemContent>
-            <ItemActions><Icon name="link-2" size={18} /></ItemActions>
+            <ItemActions><Icon name="link-2" size={18} className={styles.primaryIcon} /></ItemActions>
           </Item>
         )
       })}
@@ -250,11 +248,6 @@ function ConnectedAccounts({ providers }: { providers: readonly SocialAuthProvid
 
 type DangerAction = 'sign-out' | 'delete'
 
-/**
- * Sign out and Delete account, each behind the kit's `Alert` with Cancel and
- * a button that names the action. The alert closes before the action runs, so
- * the row shows the wait and takes no second press until it ends.
- */
 function DangerZone({ canSignOut, canDeleteAccount }: { canSignOut: boolean; canDeleteAccount: boolean }) {
   const { t } = useTranslation()
   const { signOut, deleteAccount } = useAuth()
@@ -329,7 +322,6 @@ function DangerRow({
   'data-testid': string
 }) {
   return (
-    // Not `disabled` while pending: the row keeps focus, and `ask` ignores the press.
     <Item onClick={onClick} aria-haspopup="dialog" aria-busy={pending || undefined} data-testid={rest['data-testid']}>
       <ItemMedia><Icon name={icon} size={20} className={styles.destructive} /></ItemMedia>
       <ItemContent><ItemTitle className={styles.destructive}>{title}</ItemTitle></ItemContent>

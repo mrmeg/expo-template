@@ -5,15 +5,20 @@
  */
 import { createContext, useContext } from 'react'
 
-import type { RequestHints } from './hints'
+import { SSR_VIEWPORT } from '@/shared/ssrViewport'
+
+import { DEFAULT_APP_STYLE, type RequestHints } from './hints'
 
 const FIRST_VISIT: RequestHints = {
   scheme: undefined,
   contrast: undefined,
   themePreference: 'system',
   contrastPreference: 'system',
+  look: DEFAULT_APP_STYLE,
   language: 'en',
   railCollapsed: false,
+  hasSeenOnboarding: false,
+  viewportWidth: SSR_VIEWPORT.DESKTOP,
 }
 
 export const HintsContext = createContext<RequestHints>(FIRST_VISIT)

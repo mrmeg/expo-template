@@ -2,22 +2,10 @@
  * The media library: the Expo screen (`app/(main)/(tabs)/media.tsx`) on the
  * DOM, drawn once the loader says storage is configured.
  *
- * The data and the upload pipeline are the Expo app's, imported unchanged:
- * the shared media client and its React Query hooks (`usePairedVideoList`,
- * `useSignedUrls`, `useMediaUpload`, `useMediaDelete`,
- * `useMediaDeleteBatch`), the upload queue and thumbnail backfill
- * (`@mrmeg/expo-media/upload-queue`, which processes each file with
- * `@mrmeg/expo-media/processing`), the compression store and the upload
- * policy (`client/features/media/`), and the kit's `useKeySelection`.
- *
- * Written here, because the Expo screen keeps it in its view or its picker
- * does not load: the folder paging (`useMediaFolderPages`), files from an
- * input and a drop instead of `expo-image-picker` (`fileAssets.ts`,
- * `useFileDrop.ts`), and the rules in `library.ts`.
- *
- * States follow the Expo screen's order, read off the list queries' errors:
- * not configured, then signed out or access denied, then an error with a
- * retry, then loading, then empty or the grid.
+ * Layout matches Expo's MediaScreen: no page header, 960px centered column,
+ * always-visible filter segmented control + Files / Total size stat row with
+ * refresh & upload icon buttons, optional backfill button and upload queue,
+ * then either the selection bar + grid or the vertically centered state view.
  */
 import { useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
@@ -41,7 +29,7 @@ import { useKeySelection } from '@mrmeg/expo-ui/hooks/useKeySelection'
 import { isMediaError, type MediaItem } from '@mrmeg/expo-media/client'
 import { useUploadQueue, useVideoThumbnailBackfill } from '@mrmeg/expo-media/upload-queue'
 
-import { Alert, Button, Icon, IconButton, notify, Page, PageHeader, SegmentedControl, Text } from '~/kit'
+import { Alert, Button, Icon, IconButton, notify, SegmentedControl, Text } from '~/kit'
 import { MediaGrid } from '~/kit/MediaGrid'
 import { MediaSelectionBar } from '~/kit/MediaSelectionBar'
 import { MediaTile } from '~/kit/MediaTile'
@@ -212,27 +200,17 @@ export function MediaLibrary() {
 
   const { mutateAsync: deleteFile, isPending: isDeleting } = useMediaDelete()
   const { mutateAsync: deleteFiles, isPending: isDeletingBatch } = useMediaDeleteBatch()
-  // The mutation invalidates the list queries after every upload, so new files
-  // appear without a manual refetch.
   const { mutateAsync: uploadFile } = useMediaUpload()
   const getCompressionConfig = useCompressionStore(state => state.getConfig)
 
-  // Each file is processed and uploaded inside the queue, so its row appears
-  // the moment it is picked. Options are read at each step, so the inline
-  // `resolve` always sees the current filter.
   const queue = useUploadQueue<MediaType>({
     upload: uploadFile,
     allowlist: MEDIA_CONTENT_TYPE_ALLOWLIST,
     concurrency: MEDIA_APP_SETTINGS.processing.concurrency,
-    // The upload policy is resolved per asset and before processing, so a
-    // mixed selection compresses images, leaves videos alone, and the Avatars
-    // filter gets the avatar preset and prefix.
     resolve: (asset) => {
       const { policy } = resolveMediaUploadPolicy({ type: asset.kind, mimeType: asset.contentType }, filter)
       return { mediaType: policy.mediaType, compression: getCompressionConfig(policy.compression) }
     },
-    // Thumbnails take their video's ID (`thumbnails/<ID>.jpg`), which is the
-    // queue's default and `VIDEO_THUMBNAIL_PAIRING`.
     videoThumbnail: MEDIA_APP_SETTINGS.uploads.uploadVideoThumbnails ? { mediaType: 'thumbnails' } : false,
     onItemSettled: (item) => {
       if (item.status === 'failed') logDev(`Upload failed for ${item.fileName}: ${String(item.error)}`)
@@ -240,8 +218,6 @@ export function MediaLibrary() {
     },
     onSettled: (summary) => {
       notifyUploadRun(t, summary)
-      // Uploaded rows have done their job once the toast and the grid show the
-      // files; failed rows stay for retry or remove.
       queue.clearFinished()
     },
   })
@@ -256,7 +232,6 @@ export function MediaLibrary() {
   const inputRef = useRef<HTMLInputElement>(null)
   const addToQueue = queue.add
   const addFiles = useCallback((files: readonly File[]) => {
-    // The Expo picker stops at the limit itself; a browser hands over whatever was chosen or dropped.
     const limit = MEDIA_APP_SETTINGS.uploads.selectionLimit
     const taken = limit > 0 ? files.slice(0, limit) : files
     if (taken.length < files.length) {
@@ -267,7 +242,6 @@ export function MediaLibrary() {
   const openPicker = useCallback(() => inputRef.current?.click(), [])
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.currentTarget.files ?? [])
-    // Cleared, so choosing the same file again is a change.
     event.currentTarget.value = ''
     if (files.length > 0) addFiles(files)
   }
@@ -276,7 +250,6 @@ export function MediaLibrary() {
   // --- Delete ------------------------------------------------------------------
   const handleDelete = useCallback(async (key: string) => {
     try {
-      // A video goes with its thumbnail, in one request.
       const payloadKeys = getDeletePayloadKeys([key])
       if (payloadKeys.length > 1) await deleteFiles(payloadKeys)
       else await deleteFile(key)
@@ -315,7 +288,6 @@ export function MediaLibrary() {
     }
   }
 
-  // The Expo screen deletes from a tile's chip at once; a browser page asks first, as it does for a selection.
   const confirmDelete = useCallback((key: string) => {
     Alert.show({
       title: t('web.media.confirm.deleteOneTitle', { name: fileNameOf(key) }),
@@ -340,29 +312,22 @@ export function MediaLibrary() {
   }
 
   // --- Signed URLs ---------------------------------------------------------------
-  // Signed URLs for every image and video, by their full keys.
   const mediaKeys = mediaItems.flatMap(item => (isImageKey(item.key) || isVideoKey(item.key) ? [item.key] : []))
   const { data: signedUrlData } = useSignedUrls({
     mediaKeys,
     enabled: mediaKeys.length > 0 && !isMediaOriginUnconfigured,
   })
-  // Signed URLs for the thumbnails that exist, by their own object keys. A
-  // video without one is never asked for, so nothing 404s.
   const thumbnailKeys = [...thumbnailKeyByVideo.values()]
   const { data: thumbnailUrlData } = useSignedUrls({
     mediaKeys: thumbnailKeys,
     enabled: thumbnailKeys.length > 0 && !isMediaOriginUnconfigured,
   })
 
-  // Videos uploaded before thumbnails worked (or whose thumbnail failed) can
-  // get one now: a frame is read from the stored video and uploaded under its
-  // ID. It downloads video data, so it runs only when asked.
   const backfill = useVideoThumbnailBackfill<MediaType>({
     upload: uploadFile,
     thumbnailMediaType: 'thumbnails',
     onSettled: results => notifyBackfillRun(t, results),
   })
-  // An unreadable thumbnail list makes every video look bare; offer nothing then.
   const backfillInputs = videosQuery.thumbnailsError || !isVideosActive
     ? []
     : (pairedVideos ?? []).flatMap((paired) => {
@@ -396,8 +361,6 @@ export function MediaLibrary() {
     const signedUrl = signedUrls?.[item.key]
     const thumbnailKey = kind === 'video' ? thumbnailKeyByVideo.get(item.key) : undefined
     const thumbnailUrl = thumbnailKey ? thumbnailUrls?.[thumbnailKey] : undefined
-    // Pictures are named by their object key, not the signed URL: every
-    // refetch re-signs the URL (new query string, same object).
     const source = kind === 'video'
       ? thumbnailKey && thumbnailUrl ? { uri: thumbnailUrl, cacheKey: thumbnailKey } : undefined
       : kind === 'image' && signedUrl ? { uri: signedUrl, cacheKey: item.key } : undefined
@@ -409,7 +372,6 @@ export function MediaLibrary() {
         title={fileNameOf(item.key)}
         subtitle={`${formatBytes(item.size)} • ${formatDate(item.lastModified, language)}`}
         selected={selectedKeys.has(item.key)}
-        // A tile opens the viewer only once it has a signed URL to show.
         onPress={signedUrl && kind !== 'file' ? handleOpenViewer : undefined}
         onToggleSelect={toggleSelectedKey}
         onDelete={confirmDelete}
@@ -457,77 +419,64 @@ export function MediaLibrary() {
   }, [t])
 
   // --- Layout --------------------------------------------------------------------
-  const showControls = !mediaDisabled && !mediaAccessError
-  const showGrid = showControls && !fetchError && !isLoading && mediaItems.length > 0
+  const showGrid = !mediaDisabled && !mediaAccessError && !fetchError && !isLoading && mediaItems.length > 0
   const totalBytes = mediaItems.reduce((sum, item) => sum + item.size, 0)
   const filterLabels = MEDIA_FILTERS.map(key => t(`web.media.filters.${key}`))
 
-  const stateView = mediaDisabled
-    ? <MediaDisabledState missing={missingEnvVars} />
-    : mediaAccessError
-      ? mediaAccessError.problem.kind === 'unauthorized' && authConfigured
-        // Signing in is the only way past a 401, so that is the action.
-        ? <MediaSignedOutState />
-        : <MediaDeniedState message={mediaAccessError.message} onRetry={refetch} retrying={isRefetching} />
-      : fetchError
-        ? (
-            <MediaErrorState
-              message={fetchError instanceof Error ? fetchError.message : t('web.media.errorDescription')}
-              onRetry={refetch}
-              retrying={isRefetching}
-            />
-          )
-        : isLoading
-          ? <MediaSkeleton />
-          : <MediaEmptyState onUpload={openPicker} disabled={!uploadsEnabled} />
+  const controlsBlock = (
+    <div className={styles.column}>
+      <div className={styles.filterRow}>
+        <SegmentedControl
+          className={styles.filter}
+          size="lg"
+          aria-label={t('web.media.filterLabel')}
+          values={filterLabels}
+          value={t(`web.media.filters.${filter}`)}
+          onValueChange={(label) => {
+            const next = MEDIA_FILTERS.find(key => t(`web.media.filters.${key}`) === label)
+            if (next === undefined) return
+            setFilter(next)
+            clearSelection()
+          }}
+        />
+      </div>
 
-  return (
-    <Page width="wide">
-      <PageHeader
-        title={t('web.nav.media')}
-        actions={showControls
-          ? (
-              <>
-                <IconButton icon="refresh-cw" label={t('web.media.refresh')} preset="ghost" onClick={refetch} disabled={!ready || isRefetching} />
-                <Button leftIcon="upload" onClick={openPicker} disabled={!uploadsEnabled}>{t('web.media.upload')}</Button>
-              </>
-            )
-          : undefined}
-      />
-      <input ref={inputRef} type="file" accept={ACCEPT} multiple hidden onChange={handleInputChange} data-testid="media-file-input" />
+      <div className={styles.summaryRow} data-testid="media-summary">
+        <div className={styles.stat}>
+          <Text size="lg" weight="bold" className={styles.statValue}>
+            {mediaItems.length}
+          </Text>
+          <Text size="sm" tone="dim">{t('web.media.statFiles')}</Text>
+        </div>
+        <div className={styles.stat}>
+          <Text size="lg" weight="bold" className={styles.statValue}>
+            {formatBytes(totalBytes)}
+          </Text>
+          <Text size="sm" tone="dim">{t('web.media.statTotalSize')}</Text>
+        </div>
+        <div className={styles.summaryActions}>
+          <IconButton
+            icon="refresh-cw"
+            label={t('web.media.refresh')}
+            preset="ghost"
+            size="sm"
+            onClick={refetch}
+            disabled={!ready || isRefetching}
+          />
+          <IconButton
+            icon="upload"
+            label={t('web.media.uploadMedia')}
+            preset="default"
+            size="sm"
+            onClick={openPicker}
+            disabled={mediaDisabled}
+          />
+        </div>
+      </div>
 
-      {showControls
+      {backfill.running || backfillInputs.length > 0
         ? (
-            <div className={styles.controls}>
-              {/* Which folder the grid shows. */}
-              <SegmentedControl
-                className={styles.filter}
-                size="lg"
-                aria-label={t('web.media.filterLabel')}
-                values={filterLabels}
-                value={t(`web.media.filters.${filter}`)}
-                onValueChange={(label) => {
-                  const next = MEDIA_FILTERS.find(key => t(`web.media.filters.${key}`) === label)
-                  if (next === undefined) return
-                  setFilter(next)
-                  clearSelection()
-                }}
-              />
-              {showGrid
-                ? (
-                    <Text size="sm" tone="dim" data-testid="media-summary">
-                      {t(hasMore ? 'web.media.summaryMore' : 'web.media.summary', { count: mediaItems.length, size: formatBytes(totalBytes) })}
-                    </Text>
-                  )
-                : null}
-            </div>
-          )
-        : null}
-
-      {/* Videos without a thumbnail: one flat action. */}
-      {showControls && (backfill.running || backfillInputs.length > 0)
-        ? (
-            <div>
+            <div className={styles.backfillRow}>
               <Button
                 preset="outline"
                 size="sm"
@@ -543,24 +492,67 @@ export function MediaLibrary() {
           )
         : null}
 
-      {/* Files being processed and uploaded, and any that failed. */}
-      <UploadQueue
-        title={t('web.media.uploads.title')}
-        entries={queue.items}
-        onRetry={queue.retry}
-        onRemove={queue.remove}
-        kindIcons={QUEUE_KIND_ICONS}
-        maxVisible={MAX_VISIBLE_UPLOADS}
-        statusLabel={queueStatusLabel}
-        retryLabel={name => t('web.media.uploads.retry', { name })}
-        removeLabel={name => t('web.media.uploads.remove', { name })}
-        moreLabel={count => t('web.media.uploads.more', { count })}
-      />
+      <div className={queue.items.length > 0 ? styles.uploadQueue : undefined}>
+        <UploadQueue
+          title={t('web.media.uploads.title')}
+          entries={queue.items}
+          onRetry={queue.retry}
+          onRemove={queue.remove}
+          kindIcons={QUEUE_KIND_ICONS}
+          maxVisible={MAX_VISIBLE_UPLOADS}
+          statusLabel={queueStatusLabel}
+          retryLabel={name => t('web.media.uploads.retry', { name })}
+          removeLabel={name => t('web.media.uploads.remove', { name })}
+          moreLabel={count => t('web.media.uploads.more', { count })}
+        />
+      </div>
+    </div>
+  )
+
+  const stateView = mediaDisabled
+    ? (
+        <div className={styles.stateContainer}>
+          <MediaDisabledState missing={missingEnvVars} />
+        </div>
+      )
+    : mediaAccessError
+      ? (
+          <div className={styles.stateContainer}>
+            {mediaAccessError.problem.kind === 'unauthorized' && authConfigured
+              ? <MediaSignedOutState />
+              : <MediaDeniedState message={mediaAccessError.message} onRetry={refetch} retrying={isRefetching} />}
+          </div>
+        )
+      : fetchError
+        ? (
+            <div className={styles.stateContainer}>
+              <MediaErrorState
+                message={fetchError instanceof Error ? fetchError.message : t('web.media.errorDescription')}
+                onRetry={refetch}
+                retrying={isRefetching}
+              />
+            </div>
+          )
+        : isLoading
+          ? <MediaSkeleton />
+          : (
+              <div className={styles.stateContainer}>
+                <MediaEmptyState onUpload={openPicker} disabled={!uploadsEnabled} />
+              </div>
+            )
+
+  return (
+    <div className={styles.screen}>
+      <h1 className="visually-hidden">{t('web.nav.media')}</h1>
+      <input ref={inputRef} type="file" accept={ACCEPT} multiple hidden onChange={handleInputChange} data-testid="media-file-input" />
+
+      {controlsBlock}
 
       {showGrid
         ? (
             <section className={styles.library} aria-label={t('web.nav.media')}>
               <MediaSelectionBar
+                className={styles.selectionBar}
                 selectedCount={selection.count}
                 totalCount={visibleKeys.length}
                 onToggleAll={selection.toggleAll}
@@ -576,13 +568,15 @@ export function MediaLibrary() {
                 clearLabel={t('web.media.selection.clear')}
                 deleteLabel={count => (count > 0 ? t('web.media.selection.deleteCount', { count }) : t('web.media.selection.delete'))}
               />
-              <MediaGrid
-                data={mediaItems}
-                keyExtractor={item => item.key}
-                renderTile={renderTile}
-                maxWidth={MEDIA_GRID_MAX_WIDTH}
-                data-testid="media-grid"
-              />
+              <div className={styles.gridWrap}>
+                <MediaGrid
+                  data={mediaItems}
+                  keyExtractor={item => item.key}
+                  renderTile={renderTile}
+                  maxWidth={MEDIA_GRID_MAX_WIDTH}
+                  data-testid="media-grid"
+                />
+              </div>
               {hasMore || moreError !== null
                 ? (
                     <div className={styles.more}>
@@ -617,6 +611,6 @@ export function MediaLibrary() {
             </div>
           )
         : null}
-    </Page>
+    </div>
   )
 }

@@ -1,0 +1,59 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding-top: var(--space-md);
+}
+
+.gutter {
+  padding-inline: var(--space-screen-padding);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-smd);
+  padding-inline: var(--space-screen-padding);
+}
+
+.accountText {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-smd);
+  padding-inline: var(--space-screen-padding);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.appearance {
+  width: 216px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-smd);
+  padding-inline: var(--space-screen-padding);
+}
+
+.buttonRow {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.spacer {
+  flex: 1 1 auto;
+  min-height: var(--space-lg);
+}

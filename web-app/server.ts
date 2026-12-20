@@ -8,6 +8,7 @@
  * answers the pages and the `/api` routes, while `dist/client` holds the
  * static files.
  */
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,16 +25,25 @@ interface StartServer {
 
 const root = dirname(fileURLToPath(import.meta.url))
 
+const repo = join(root, '..')
+
 // The repository's settings (DATABASE_URL, Stripe, …), then this app's own. Before the build loads: it reads them.
-loadEnvFiles([join(root, '..'), root], 'production')
+loadEnvFiles([repo, root], 'production')
 
 const build = join(root, 'dist', 'server', 'server.js')
 const app = ((await import(build)) as { default: StartServer }).default
+const requireFromHere = createRequire(import.meta.url)
+const { FFMPEG_WORKER_URL, loadFfmpegWorker } = requireFromHere('../server/ffmpegWorker.js') as {
+  FFMPEG_WORKER_URL: string
+  loadFfmpegWorker: (baseDir: string) => { contents: string } | null
+}
+const ffmpegWorker = loadFfmpegWorker(repo)
 
 const handler = createHandler({
   clientDir: join(root, 'dist', 'client'),
   // `createHandler` names this for the Expo adapter; any fetch handler fits.
   expoHandler: request => app.fetch(request),
+  ffmpegWorker: ffmpegWorker ? { url: FFMPEG_WORKER_URL, contents: ffmpegWorker.contents } : null,
 })
 
 const port = Number(process.env.PORT || 3000)

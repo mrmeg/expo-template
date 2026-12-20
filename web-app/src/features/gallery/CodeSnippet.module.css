@@ -1,0 +1,70 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.label {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--c-muted-foreground);
+}
+
+.copy {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  padding-left: var(--space-sm);
+  color: var(--c-muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  border-radius: var(--radius-xs);
+}
+
+@media (hover: hover) {
+  .copy:hover {
+    color: var(--c-foreground);
+  }
+}
+
+.copiedIcon {
+  color: var(--c-success);
+}
+
+.block {
+  background-color: var(--c-muted);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--c-border-strong);
+  padding: 10px;
+}
+
+.blockScroll {
+  overflow-x: auto;
+}
+
+.code {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-foreground);
+}
+
+.codeMultiline {
+  white-space: pre;
+}
+
+.codeSingle {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

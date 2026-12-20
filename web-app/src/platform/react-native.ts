@@ -18,3 +18,26 @@ export const Platform = {
     return 'web' in spec ? spec.web : spec.default
   },
 }
+
+/** Non-view runtime modules imported by `@mrmeg/expo-ui/state/themeStore.ts` behind `Platform.OS !== "web"` guards. */
+export const Appearance = {
+  getColorScheme(): 'light' | 'dark' | null {
+    return null
+  },
+  setColorScheme(_scheme: 'light' | 'dark' | 'unspecified' | null): void {},
+  addChangeListener(_listener: (preferences: { colorScheme?: 'light' | 'dark' | null }) => void): { remove: () => void } {
+    return { remove() {} }
+  },
+}
+
+export const AccessibilityInfo = {
+  isDarkerSystemColorsEnabled(): Promise<boolean> {
+    return Promise.resolve(false)
+  },
+  isHighTextContrastEnabled(): Promise<boolean> {
+    return Promise.resolve(false)
+  },
+  addEventListener(_event: string, _handler: (enabled: boolean) => void): { remove: () => void } {
+    return { remove() {} }
+  },
+}

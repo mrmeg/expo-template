@@ -1,31 +1,51 @@
-/* A group and the buttons that act on it, kept together inside the page's wider section gap. */
-.block {
+.screen {
   display: flex;
   flex-direction: column;
-  gap: var(--space-smd);
+  width: 100%;
 }
 
-/* Wraps, so at a large text size the second button moves under the first. */
-.toolbar {
+/* Matches Expo's developer.tsx: 640px centered column, 16px top, 24px bottom, 24px gap. */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-spacing);
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-lg);
+}
+
+/* Matches Expo's buttonRow inside the Storage inspector group. */
+.buttonRow {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-screen-padding);
 }
 
-/* The value beside its label: it may take most of the row, and wraps instead of being cut. */
+/* Matches Expo's infoValue: maxWidth 180, right-aligned, wraps rather than truncates. */
 .value {
   flex-shrink: 1;
-  max-width: 60%;
+  max-width: 180px;
   text-align: end;
   overflow-wrap: anywhere;
 }
 
-.code {
-  font-family: var(--font-mono);
-}
-
 .destructive {
   color: var(--c-destructive);
+}
+
+.storageKeyRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.storageKey {
+  flex: 1 1 0;
+  color: var(--c-foreground);
+  overflow-wrap: anywhere;
 }
 
 .disclosure {
@@ -35,10 +55,10 @@
 
 .storedValue {
   width: 100%;
-  margin: 0;
+  margin: var(--space-xs) 0 0;
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

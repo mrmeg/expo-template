@@ -1,0 +1,139 @@
+.screen {
+  width: 100%;
+  padding-bottom: var(--space-xxl);
+}
+
+.markAll {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-sm) var(--space-screen-padding) 0;
+}
+
+.sectionHeader {
+  padding: var(--space-lg) var(--space-screen-padding) var(--space-xs);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.rowCell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--space-row-padding-x);
+}
+
+.rowCell + .rowCell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: var(--space-row-padding-x);
+  height: 1px;
+  background-color: var(--c-border);
+}
+
+.rowButton {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-row-gap);
+  min-height: 44px;
+  padding: var(--space-row-padding-y) var(--space-sm) var(--space-row-padding-y) var(--space-row-padding-x);
+  text-align: start;
+  color: var(--c-text);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .rowButton:hover {
+    background-color: var(--c-muted);
+  }
+}
+
+.rowButton:focus-visible {
+  box-shadow: inset var(--focus-ring);
+}
+
+.media {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--c-foreground);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.titleUnread {
+  font-weight: 600;
+}
+
+.titleRead {
+  font-weight: 500;
+}
+
+.time {
+  flex-shrink: 0;
+}
+
+.body {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
+.unreadDot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--c-link);
+  flex-shrink: 0;
+}
+
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md) var(--space-screen-padding) 0;
+  gap: var(--space-md);
+}
+
+.skeletonItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding-block: var(--space-sm);
+}
+
+.skeletonText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}

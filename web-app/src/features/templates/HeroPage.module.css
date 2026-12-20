@@ -1,0 +1,77 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-bottom: var(--space-section-spacing);
+}
+
+.label {
+  padding: var(--space-lg) var(--space-screen-padding) var(--space-sm);
+}
+
+.centeredHero {
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--c-background);
+  padding: var(--space-xxl) var(--space-screen-padding);
+  gap: var(--space-lg);
+}
+
+.fullBleedHero {
+  position: relative;
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--c-background);
+  overflow: hidden;
+}
+
+.fullBleedImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(var(--c-background-rgb), 0.6);
+  pointer-events: none;
+}
+
+html[data-theme='dark'] .scrim {
+  background-color: rgba(var(--c-background-rgb), 0.55);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .scrim {
+    background-color: rgba(var(--c-background-rgb), 0.55);
+  }
+}
+
+.fullBleedContent {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xxl) var(--space-screen-padding) var(--space-xl);
+  gap: var(--space-lg);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}

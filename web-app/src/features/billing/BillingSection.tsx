@@ -30,7 +30,6 @@ import {
   Icon,
   Item,
   ItemActions,
-  ItemChevron,
   ItemContent,
   ItemDescription,
   ItemGroup,
@@ -55,9 +54,8 @@ export function BillingSection(props: BillingSectionProps) {
 }
 
 function BillingOff({ title, children }: BillingSectionProps) {
-  const { t } = useTranslation()
   return (
-    <ItemGroup title={title} footer={t('web.billing.notConfigured')} data-testid="billing-section">
+    <ItemGroup title={title} data-testid="billing-section">
       {children}
       <PlanRows billing={FREE_SUMMARY} />
     </ItemGroup>
@@ -137,7 +135,7 @@ function LiveBilling({ title, children }: BillingSectionProps) {
           <ItemContent>
             <ItemTitle className={styles.action}>{opening ? t('web.billing.opening') : t('web.billing.manage')}</ItemTitle>
           </ItemContent>
-          <ItemChevron />
+          <ItemActions><Icon name="chevron-right" size={18} className={styles.action} /></ItemActions>
         </Item>
       )}
       {action === 'upgrade' && (
@@ -145,7 +143,7 @@ function LiveBilling({ title, children }: BillingSectionProps) {
         <Item asChild>
           <a href={PRICING_PATH} data-testid="billing-upgrade">
             <ItemContent><ItemTitle className={styles.action}>{t('web.billing.upgrade')}</ItemTitle></ItemContent>
-            <ItemChevron />
+            <ItemActions><Icon name="chevron-right" size={18} className={styles.action} /></ItemActions>
           </a>
         </Item>
       )}

@@ -143,3 +143,64 @@ input:-webkit-autofill:active {
   white-space: nowrap;
   border: 0;
 }
+
+/*
+ * Look hooks (`chrome: "glass"` and `surface: "lit"`, from `src/kit/tokens.ts`).
+ *
+ * The content pane (`#content`) carries Lumen's ambient glow behind the top of
+ * every screen (`ScreenGlow.tsx` in Expo: lifted 48px, 860px tall, bounded so
+ * short pages never grow a scrollbar). A full-bleed page that draws its own
+ * glow (Material Lab) sets `data-screen-glow="off"` on a descendant.
+ *
+ * Shell chrome (sticky top bar, headers, docked rail, wordmark dot) can apply
+ * these classes or read `--chrome-*`, `--lit-panel-bg`, `--wordmark-dot-shadow`
+ * directly.
+ */
+#content {
+  position: relative;
+  isolation: isolate;
+}
+
+#content::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--space-xxl));
+  left: 0;
+  right: 0;
+  height: 860px;
+  max-height: 100%;
+  background-image: var(--screen-glow);
+  pointer-events: none;
+  z-index: -1;
+}
+
+#content:has([data-screen-glow='off'])::before {
+  display: none;
+}
+
+.glass-chrome {
+  background-color: var(--chrome-bg);
+  border-color: var(--chrome-border);
+  -webkit-backdrop-filter: var(--chrome-backdrop-filter);
+  backdrop-filter: var(--chrome-backdrop-filter);
+}
+
+html[data-look='lumen'] [data-stack-header='sticky'],
+html[data-look='lumen-lit'] [data-stack-header='sticky'] {
+  background-color: var(--chrome-bg);
+  -webkit-backdrop-filter: var(--chrome-backdrop-filter);
+  backdrop-filter: var(--chrome-backdrop-filter);
+}
+
+.lit-panel {
+  background-image: var(--lit-panel-bg);
+}
+
+.lit-card {
+  background-image: var(--lit-card-bg);
+  box-shadow: var(--card-shadow);
+}
+
+.wordmark-dot-glow {
+  box-shadow: var(--wordmark-dot-shadow);
+}

@@ -16,7 +16,7 @@
   height: 40px;
   padding: 0;
   border: 1px solid var(--c-input);
-  border-radius: var(--radius-sm);
+  border-radius: var(--shape-input-radius);
   background-color: transparent;
   color: var(--c-text);
   font-size: 1.25rem;

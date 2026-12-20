@@ -1,0 +1,160 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: var(--space-md) 0 var(--space-xxl);
+  gap: var(--space-section-spacing);
+}
+
+.topBar {
+  width: 100%;
+  padding-inline: var(--space-screen-padding);
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--space-touch-target);
+  color: var(--c-foreground);
+  text-decoration: none;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+}
+
+@media (hover: hover) {
+  .backLink:hover {
+    color: var(--c-link);
+  }
+}
+
+.backLink:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.chrome {
+  --page-inset: var(--space-screen-padding);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-inline: var(--space-screen-padding);
+  gap: var(--space-section-spacing);
+}
+
+.groupIntro {
+  padding-inline: var(--space-row-padding-x);
+  padding-bottom: var(--space-xs);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin-inline: auto;
+  gap: var(--space-section-spacing);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.gutter {
+  padding-inline: var(--space-screen-padding);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.chips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.choiceRow {
+  padding-block: var(--space-xs);
+}
+
+.choices {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-row-gap);
+  row-gap: var(--space-xs);
+}
+
+.selectAction {
+  min-width: 112px;
+}
+
+.fixtureGroup {
+  --page-inset: var(--space-screen-padding);
+  padding-inline: var(--space-screen-padding);
+}
+
+.statusRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-smd);
+  margin-top: var(--space-xs);
+}
+
+.badgeRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.tagColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.tagRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.toneMuted {
+  color: var(--c-muted-foreground);
+}
+
+.toneSuccess {
+  color: var(--c-success);
+}
+
+.toneWarning {
+  color: var(--c-warning);
+}
+
+.toneDestructive {
+  color: var(--c-destructive);
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.chevron {
+  color: var(--c-muted-foreground);
+}

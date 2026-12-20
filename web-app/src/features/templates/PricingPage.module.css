@@ -1,0 +1,88 @@
+.screen {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-bottom: var(--space-xxl);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-xl) var(--space-screen-padding) var(--space-md);
+}
+
+.toggle {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-md);
+}
+
+.plans {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding-inline: var(--space-screen-padding);
+}
+
+.planSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.planHeader {
+  margin-bottom: var(--space-md);
+}
+
+.planNameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.planNameHighlighted {
+  color: var(--c-link);
+}
+
+.priceRow {
+  display: flex;
+  align-items: baseline;
+}
+
+.period {
+  margin-left: var(--space-xxs);
+}
+
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+}
+
+.featureRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.featureIncludedIcon {
+  color: var(--c-link);
+  flex-shrink: 0;
+}
+
+.featureExcludedIcon {
+  color: var(--c-muted-foreground);
+  flex-shrink: 0;
+}
+
+.disabledReason {
+  margin-top: var(--space-sm);
+}
+
+.footer {
+  padding: var(--space-lg) var(--space-screen-padding) 0;
+  text-align: center;
+}

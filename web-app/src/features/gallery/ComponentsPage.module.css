@@ -1,0 +1,126 @@
+.root {
+  padding: var(--space-md) var(--space-screen-padding) var(--space-xxl);
+}
+
+.column {
+  width: 100%;
+  max-width: 1120px;
+}
+
+.chips {
+  margin-top: var(--space-sm);
+}
+
+.empty {
+  margin-top: var(--space-xl);
+}
+
+.section {
+  margin-top: var(--space-lg);
+}
+
+.sectionHead {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-sm);
+}
+
+.sectionTitle {
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--c-foreground);
+}
+
+.sectionCount {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-muted-foreground);
+}
+
+.sectionDesc {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-muted-foreground);
+  margin-top: var(--space-xxs);
+  margin-bottom: var(--space-smd);
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-smd);
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: var(--space-smd);
+}
+
+.cell {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.spacer {
+  border: 1px solid transparent;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--c-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--c-border);
+  overflow: hidden;
+  transition: border-color var(--duration-fast) var(--ease-enter);
+}
+
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--c-border-strong);
+  }
+}
+
+.card:active {
+  opacity: var(--pressed-opacity);
+}
+
+.cardPreview {
+  pointer-events: none;
+  flex-grow: 1;
+  min-height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md);
+  background-color: var(--c-surface-sunken);
+  background-image: var(--lit-card-bg, none);
+}
+
+.cardMeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  padding: var(--space-smd);
+}
+
+.cardName {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--c-foreground);
+}
+
+.cardPurpose {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--c-muted-foreground);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

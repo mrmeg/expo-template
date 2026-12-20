@@ -1,0 +1,30 @@
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface-sunken);
+  overflow: hidden;
+  width: 100%;
+}
+
+.padded {
+  padding: var(--space-lg);
+}
+
+.bleed {
+  align-items: stretch;
+  padding: 0;
+}
+
+.fill {
+  width: 100%;
+  max-width: 420px;
+}
+
+.start {
+  align-self: stretch;
+  width: 100%;
+}

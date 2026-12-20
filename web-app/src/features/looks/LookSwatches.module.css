@@ -1,0 +1,16 @@
+.strip {
+  display: flex;
+  flex-direction: row;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--c-border);
+  overflow: hidden;
+}
+
+/* The background leads and runs wider: it is what the screen looks like. */
+.lead {
+  flex: 2 1 0;
+}
+
+.cell {
+  flex: 1 1 0;
+}

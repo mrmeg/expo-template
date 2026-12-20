@@ -31,7 +31,7 @@
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   border: 1px solid var(--overlay-border);
   border-bottom: 0;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-radius: var(--shape-sheet-radius) var(--shape-sheet-radius) 0 0;
   background-color: var(--c-card);
   color: var(--c-card-foreground);
   box-shadow: var(--shadow-soft);

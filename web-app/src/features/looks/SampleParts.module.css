@@ -1,0 +1,179 @@
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--c-background);
+}
+
+/* On desktop (>= 900px) both samples sit side by side as 390x844 phone frames. */
+@media (min-width: 900px) {
+  .frame {
+    width: 390px;
+    min-height: 844px;
+    border-radius: 28px;
+    border: 1px solid var(--c-border-strong);
+  }
+}
+
+.frameContent {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.orb {
+  position: absolute;
+  border-radius: var(--radius-full);
+  background-color: var(--orb-light);
+  pointer-events: none;
+  z-index: 0;
+}
+
+:global(html[data-theme='dark']) .orb {
+  background-color: var(--orb-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .orb {
+    background-color: var(--orb-dark);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-inline: var(--space-screen-padding);
+  padding-top: var(--space-lg);
+}
+
+.headerText {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.glassListPanel {
+  margin-inline: var(--space-screen-padding);
+  padding-block: var(--space-xs);
+  border-radius: var(--shape-card-radius);
+  border: 1px solid var(--panel-border-light);
+  background-color: var(--c-card);
+  -webkit-backdrop-filter: var(--panel-backdrop);
+  backdrop-filter: var(--panel-backdrop);
+  overflow: hidden;
+}
+
+:global(html[data-theme='dark']) .glassListPanel {
+  border-color: var(--panel-border-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .glassListPanel {
+    border-color: var(--panel-border-dark);
+  }
+}
+
+.destructiveText {
+  color: var(--c-destructive);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-card-padding);
+}
+
+.tileLabel {
+  text-transform: uppercase;
+  letter-spacing: 0.96px;
+}
+
+.figureRow {
+  display: flex;
+  align-items: flex-end;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  margin-left: var(--space-xxs);
+  margin-bottom: var(--space-xxs);
+}
+
+.changeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.success { color: var(--c-success); }
+.destructive { color: var(--c-destructive); }
+
+.tabBar {
+  display: flex;
+  padding: var(--space-sm);
+}
+
+.tabBarPlain {
+  border-top: 1px solid var(--c-border);
+  background-color: var(--c-background);
+}
+
+.tabBarFloating {
+  margin-inline: var(--space-screen-padding);
+  margin-bottom: var(--space-lg);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--tabbar-border-light);
+  background-color: var(--tabbar-bg-light);
+  -webkit-backdrop-filter: var(--tabbar-backdrop);
+  backdrop-filter: var(--tabbar-backdrop);
+}
+
+:global(html[data-theme='dark']) .tabBarFloating {
+  border-color: var(--tabbar-border-dark);
+  background-color: var(--tabbar-bg-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .tabBarFloating {
+    border-color: var(--tabbar-border-dark);
+    background-color: var(--tabbar-bg-dark);
+  }
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-top: var(--space-xs);
+  padding-bottom: var(--space-sm);
+  color: var(--c-text-dim);
+  border-radius: var(--radius-sm);
+  user-select: none;
+}
+
+.tabActive {
+  color: var(--c-foreground);
+}
+
+.tabDot {
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background-color: var(--c-accent);
+}

@@ -1,3 +1,27 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* Matches Expo's form-demo.tsx: 640px centered column with 16px screen padding. */
+.content {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-inline: var(--space-screen-padding);
+  padding-bottom: var(--space-xxl);
+}
+
+.header {
+  padding-block: var(--space-lg);
+}
+
+.title {
+  color: var(--c-foreground);
+  margin-bottom: var(--space-xs);
+}
+
 /* The fields span the column on the page's inset, with no card around them. */
 .form {
   display: flex;
@@ -17,32 +41,29 @@
   color: var(--c-destructive);
 }
 
-/*
- * The row wraps: at a large text size the two labels are wider than the
- * column together, so Create account takes its own line under Reset. Each
- * button starts at its label's width and they share spare room one to two.
- */
+/* Matches Expo's compact button row: left-aligned natural widths, 8px gap, 24px top margin. */
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-sm);
   margin-top: var(--space-sm);
 }
 
 .reset {
-  flex: 1 1 auto;
+  color: var(--c-muted-foreground);
 }
 
 .submit {
-  flex: 2 1 auto;
+  font-weight: 700;
 }
 
-/* A line of text under the strength bar: the rules, or the error. */
+/* A line of text under the strength bar: the error. */
 .line {
   display: block;
 }
 
-/* The strength bar and its word, above the rules in the helper line. */
+/* The strength bar and its word. */
 .strength {
   display: flex;
   align-items: center;
@@ -70,9 +91,9 @@
 }
 
 .strengthLabel {
-  min-width: 3.25rem;
+  min-width: 50px;
   font-weight: 500;
-  color: var(--c-foreground);
+  color: var(--strength-color, var(--c-foreground));
 }
 
 .weak { --strength-width: 25%; --strength-color: var(--c-destructive); }
@@ -80,31 +101,13 @@
 .good { --strength-width: 75%; --strength-color: var(--c-primary); }
 .strong { --strength-width: 100%; --strength-color: var(--c-success); }
 
-.submitted {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-sm);
-}
-
-.successIcon {
-  color: var(--c-success);
-}
-
-/* Focused from code when it appears: it is a place to read from, not a control, so it draws no ring. */
-.successHeading:focus {
-  outline: none;
-  box-shadow: none;
-}
-
-.startOver {
-  margin-top: var(--space-sm);
-}
-
 .features {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-smd);
+  padding-block: var(--space-xl);
+}
+
+.featuresTitle {
+  color: var(--c-foreground);
+  margin-bottom: var(--space-md);
 }
 
 .featureList {
@@ -112,6 +115,6 @@
   flex-direction: column;
   gap: var(--space-xs);
   margin: 0;
-  padding-inline-start: 1.25em;
-  list-style: disc;
+  padding: 0;
+  list-style: none;
 }

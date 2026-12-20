@@ -1,0 +1,84 @@
+.screen {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  padding-bottom: var(--space-xxl);
+}
+
+.title {
+  margin: var(--space-md) var(--space-screen-padding);
+}
+
+.dateRange {
+  padding: 0 var(--space-screen-padding) var(--space-md);
+}
+
+.metricsRail {
+  display: flex;
+  gap: var(--space-sm);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 var(--space-screen-padding) var(--space-md);
+}
+
+.metricsRail::-webkit-scrollbar {
+  display: none;
+}
+
+.metricCard {
+  min-width: 140px;
+  flex-shrink: 0;
+}
+
+.metricsNote {
+  margin-inline: var(--space-screen-padding);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding-inline: var(--space-screen-padding);
+  margin-top: var(--space-md);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.placeholder {
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+}
+
+.activity {
+  margin-top: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.activityHeader {
+  padding-inline: var(--space-screen-padding);
+}
+
+.activityIcon {
+  width: 32px;
+  height: 32px;
+  color: var(--c-foreground);
+}
+
+.rowTitle {
+  font-weight: 500;
+}

@@ -10,18 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthDemoRouteImport } from './routes/auth-demo'
+import { Route as DetailHeroRouteImport } from './routes/detail-hero'
 import { Route as DeveloperRouteImport } from './routes/developer'
 import { Route as FormDemoRouteImport } from './routes/form-demo'
 import { Route as MediaRouteImport } from './routes/media'
+import { Route as MediaLabRouteImport } from './routes/media-lab'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ScreenCardGridRouteImport } from './routes/screen-card-grid'
+import { Route as ScreenChatRouteImport } from './routes/screen-chat'
+import { Route as ScreenDashboardRouteImport } from './routes/screen-dashboard'
+import { Route as ScreenErrorRouteImport } from './routes/screen-error'
+import { Route as ScreenFaqRouteImport } from './routes/screen-faq'
+import { Route as ScreenFormRouteImport } from './routes/screen-form'
+import { Route as ScreenHeroRouteImport } from './routes/screen-hero'
+import { Route as ScreenListRouteImport } from './routes/screen-list'
+import { Route as ScreenNotificationsRouteImport } from './routes/screen-notifications'
+import { Route as ScreenPricingRouteImport } from './routes/screen-pricing'
+import { Route as ScreenProfileRouteImport } from './routes/screen-profile'
+import { Route as ScreenSearchRouteImport } from './routes/screen-search'
+import { Route as ScreenSettingsRouteImport } from './routes/screen-settings'
+import { Route as ScreenStatsRouteImport } from './routes/screen-stats'
+import { Route as ScreenTestimonialsRouteImport } from './routes/screen-testimonials'
+import { Route as ScreenWelcomeRouteImport } from './routes/screen-welcome'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as BillingReturnRouteImport } from './routes/billing/return'
+import { Route as BlocksIndexRouteImport } from './routes/blocks/index'
+import { Route as BlocksIdRouteImport } from './routes/blocks/$id'
 import { Route as ComponentsIndexRouteImport } from './routes/components/index'
 import { Route as ComponentsIdRouteImport } from './routes/components/$id'
+import { Route as LooksIndexRouteImport } from './routes/looks/index'
+import { Route as LooksIdRouteImport } from './routes/looks/$id'
+import { Route as LooksMaterialLabRouteImport } from './routes/looks/material-lab'
 import { Route as ServerAlphaIndexRouteImport } from './routes/server-alpha/index'
 import { Route as ServerAlphaExampleRouteImport } from './routes/server-alpha/$example'
+import { Route as TemplatesIndexRouteImport } from './routes/templates/index'
 import { Route as ApiBillingActionRouteImport } from './routes/api/billing/$action'
 import { Route as ApiBillingWebhookRouteImport } from './routes/api/billing/webhook'
 import { Route as ApiMediaActionRouteImport } from './routes/api/media/$action'
@@ -33,6 +58,16 @@ import { Route as ApiTemplateStatusRouteImport } from './routes/api/template/sta
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthDemoRoute = AuthDemoRouteImport.update({
+  id: '/auth-demo',
+  path: '/auth-demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DetailHeroRoute = DetailHeroRouteImport.update({
+  id: '/detail-hero',
+  path: '/detail-hero',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeveloperRoute = DeveloperRouteImport.update({
@@ -50,6 +85,11 @@ const MediaRoute = MediaRouteImport.update({
   path: '/media',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MediaLabRoute = MediaLabRouteImport.update({
+  id: '/media-lab',
+  path: '/media-lab',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
@@ -58,6 +98,86 @@ const OnboardingRoute = OnboardingRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenCardGridRoute = ScreenCardGridRouteImport.update({
+  id: '/screen-card-grid',
+  path: '/screen-card-grid',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenChatRoute = ScreenChatRouteImport.update({
+  id: '/screen-chat',
+  path: '/screen-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenDashboardRoute = ScreenDashboardRouteImport.update({
+  id: '/screen-dashboard',
+  path: '/screen-dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenErrorRoute = ScreenErrorRouteImport.update({
+  id: '/screen-error',
+  path: '/screen-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenFaqRoute = ScreenFaqRouteImport.update({
+  id: '/screen-faq',
+  path: '/screen-faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenFormRoute = ScreenFormRouteImport.update({
+  id: '/screen-form',
+  path: '/screen-form',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenHeroRoute = ScreenHeroRouteImport.update({
+  id: '/screen-hero',
+  path: '/screen-hero',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenListRoute = ScreenListRouteImport.update({
+  id: '/screen-list',
+  path: '/screen-list',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenNotificationsRoute = ScreenNotificationsRouteImport.update({
+  id: '/screen-notifications',
+  path: '/screen-notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenPricingRoute = ScreenPricingRouteImport.update({
+  id: '/screen-pricing',
+  path: '/screen-pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenProfileRoute = ScreenProfileRouteImport.update({
+  id: '/screen-profile',
+  path: '/screen-profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenSearchRoute = ScreenSearchRouteImport.update({
+  id: '/screen-search',
+  path: '/screen-search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenSettingsRoute = ScreenSettingsRouteImport.update({
+  id: '/screen-settings',
+  path: '/screen-settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenStatsRoute = ScreenStatsRouteImport.update({
+  id: '/screen-stats',
+  path: '/screen-stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenTestimonialsRoute = ScreenTestimonialsRouteImport.update({
+  id: '/screen-testimonials',
+  path: '/screen-testimonials',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenWelcomeRoute = ScreenWelcomeRouteImport.update({
+  id: '/screen-welcome',
+  path: '/screen-welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -75,6 +195,16 @@ const BillingReturnRoute = BillingReturnRouteImport.update({
   path: '/billing/return',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlocksIndexRoute = BlocksIndexRouteImport.update({
+  id: '/blocks/',
+  path: '/blocks/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlocksIdRoute = BlocksIdRouteImport.update({
+  id: '/blocks/$id',
+  path: '/blocks/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ComponentsIndexRoute = ComponentsIndexRouteImport.update({
   id: '/components/',
   path: '/components/',
@@ -85,6 +215,21 @@ const ComponentsIdRoute = ComponentsIdRouteImport.update({
   path: '/components/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LooksIndexRoute = LooksIndexRouteImport.update({
+  id: '/looks/',
+  path: '/looks/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LooksIdRoute = LooksIdRouteImport.update({
+  id: '/looks/$id',
+  path: '/looks/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LooksMaterialLabRoute = LooksMaterialLabRouteImport.update({
+  id: '/looks/material-lab',
+  path: '/looks/material-lab',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServerAlphaIndexRoute = ServerAlphaIndexRouteImport.update({
   id: '/server-alpha/',
   path: '/server-alpha/',
@@ -93,6 +238,11 @@ const ServerAlphaIndexRoute = ServerAlphaIndexRouteImport.update({
 const ServerAlphaExampleRoute = ServerAlphaExampleRouteImport.update({
   id: '/server-alpha/$example',
   path: '/server-alpha/$example',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TemplatesIndexRoute = TemplatesIndexRouteImport.update({
+  id: '/templates/',
+  path: '/templates/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBillingActionRoute = ApiBillingActionRouteImport.update({
@@ -133,18 +283,43 @@ const ApiTemplateStatusRoute = ApiTemplateStatusRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth-demo': typeof AuthDemoRoute
+  '/detail-hero': typeof DetailHeroRoute
   '/developer': typeof DeveloperRoute
   '/form-demo': typeof FormDemoRoute
   '/media': typeof MediaRoute
+  '/media-lab': typeof MediaLabRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
+  '/screen-card-grid': typeof ScreenCardGridRoute
+  '/screen-chat': typeof ScreenChatRoute
+  '/screen-dashboard': typeof ScreenDashboardRoute
+  '/screen-error': typeof ScreenErrorRoute
+  '/screen-faq': typeof ScreenFaqRoute
+  '/screen-form': typeof ScreenFormRoute
+  '/screen-hero': typeof ScreenHeroRoute
+  '/screen-list': typeof ScreenListRoute
+  '/screen-notifications': typeof ScreenNotificationsRoute
+  '/screen-pricing': typeof ScreenPricingRoute
+  '/screen-profile': typeof ScreenProfileRoute
+  '/screen-search': typeof ScreenSearchRoute
+  '/screen-settings': typeof ScreenSettingsRoute
+  '/screen-stats': typeof ScreenStatsRoute
+  '/screen-testimonials': typeof ScreenTestimonialsRoute
+  '/screen-welcome': typeof ScreenWelcomeRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/billing/return': typeof BillingReturnRoute
+  '/blocks/$id': typeof BlocksIdRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/looks/$id': typeof LooksIdRoute
+  '/looks/material-lab': typeof LooksMaterialLabRoute
   '/server-alpha/$example': typeof ServerAlphaExampleRoute
+  '/blocks/': typeof BlocksIndexRoute
   '/components/': typeof ComponentsIndexRoute
+  '/looks/': typeof LooksIndexRoute
   '/server-alpha/': typeof ServerAlphaIndexRoute
+  '/templates/': typeof TemplatesIndexRoute
   '/api/billing/$action': typeof ApiBillingActionRoute
   '/api/billing/webhook': typeof ApiBillingWebhookRoute
   '/api/media/$action': typeof ApiMediaActionRoute
@@ -155,18 +330,43 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth-demo': typeof AuthDemoRoute
+  '/detail-hero': typeof DetailHeroRoute
   '/developer': typeof DeveloperRoute
   '/form-demo': typeof FormDemoRoute
   '/media': typeof MediaRoute
+  '/media-lab': typeof MediaLabRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
+  '/screen-card-grid': typeof ScreenCardGridRoute
+  '/screen-chat': typeof ScreenChatRoute
+  '/screen-dashboard': typeof ScreenDashboardRoute
+  '/screen-error': typeof ScreenErrorRoute
+  '/screen-faq': typeof ScreenFaqRoute
+  '/screen-form': typeof ScreenFormRoute
+  '/screen-hero': typeof ScreenHeroRoute
+  '/screen-list': typeof ScreenListRoute
+  '/screen-notifications': typeof ScreenNotificationsRoute
+  '/screen-pricing': typeof ScreenPricingRoute
+  '/screen-profile': typeof ScreenProfileRoute
+  '/screen-search': typeof ScreenSearchRoute
+  '/screen-settings': typeof ScreenSettingsRoute
+  '/screen-stats': typeof ScreenStatsRoute
+  '/screen-testimonials': typeof ScreenTestimonialsRoute
+  '/screen-welcome': typeof ScreenWelcomeRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/billing/return': typeof BillingReturnRoute
+  '/blocks/$id': typeof BlocksIdRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/looks/$id': typeof LooksIdRoute
+  '/looks/material-lab': typeof LooksMaterialLabRoute
   '/server-alpha/$example': typeof ServerAlphaExampleRoute
+  '/blocks': typeof BlocksIndexRoute
   '/components': typeof ComponentsIndexRoute
+  '/looks': typeof LooksIndexRoute
   '/server-alpha': typeof ServerAlphaIndexRoute
+  '/templates': typeof TemplatesIndexRoute
   '/api/billing/$action': typeof ApiBillingActionRoute
   '/api/billing/webhook': typeof ApiBillingWebhookRoute
   '/api/media/$action': typeof ApiMediaActionRoute
@@ -178,18 +378,43 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/auth-demo': typeof AuthDemoRoute
+  '/detail-hero': typeof DetailHeroRoute
   '/developer': typeof DeveloperRoute
   '/form-demo': typeof FormDemoRoute
   '/media': typeof MediaRoute
+  '/media-lab': typeof MediaLabRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
+  '/screen-card-grid': typeof ScreenCardGridRoute
+  '/screen-chat': typeof ScreenChatRoute
+  '/screen-dashboard': typeof ScreenDashboardRoute
+  '/screen-error': typeof ScreenErrorRoute
+  '/screen-faq': typeof ScreenFaqRoute
+  '/screen-form': typeof ScreenFormRoute
+  '/screen-hero': typeof ScreenHeroRoute
+  '/screen-list': typeof ScreenListRoute
+  '/screen-notifications': typeof ScreenNotificationsRoute
+  '/screen-pricing': typeof ScreenPricingRoute
+  '/screen-profile': typeof ScreenProfileRoute
+  '/screen-search': typeof ScreenSearchRoute
+  '/screen-settings': typeof ScreenSettingsRoute
+  '/screen-stats': typeof ScreenStatsRoute
+  '/screen-testimonials': typeof ScreenTestimonialsRoute
+  '/screen-welcome': typeof ScreenWelcomeRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/billing/return': typeof BillingReturnRoute
+  '/blocks/$id': typeof BlocksIdRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/looks/$id': typeof LooksIdRoute
+  '/looks/material-lab': typeof LooksMaterialLabRoute
   '/server-alpha/$example': typeof ServerAlphaExampleRoute
+  '/blocks/': typeof BlocksIndexRoute
   '/components/': typeof ComponentsIndexRoute
+  '/looks/': typeof LooksIndexRoute
   '/server-alpha/': typeof ServerAlphaIndexRoute
+  '/templates/': typeof TemplatesIndexRoute
   '/api/billing/$action': typeof ApiBillingActionRoute
   '/api/billing/webhook': typeof ApiBillingWebhookRoute
   '/api/media/$action': typeof ApiMediaActionRoute
@@ -202,18 +427,43 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth-demo'
+    | '/detail-hero'
     | '/developer'
     | '/form-demo'
     | '/media'
+    | '/media-lab'
     | '/onboarding'
     | '/profile'
+    | '/screen-card-grid'
+    | '/screen-chat'
+    | '/screen-dashboard'
+    | '/screen-error'
+    | '/screen-faq'
+    | '/screen-form'
+    | '/screen-hero'
+    | '/screen-list'
+    | '/screen-notifications'
+    | '/screen-pricing'
+    | '/screen-profile'
+    | '/screen-search'
+    | '/screen-settings'
+    | '/screen-stats'
+    | '/screen-testimonials'
+    | '/screen-welcome'
     | '/settings'
     | '/tasks'
     | '/billing/return'
+    | '/blocks/$id'
     | '/components/$id'
+    | '/looks/$id'
+    | '/looks/material-lab'
     | '/server-alpha/$example'
+    | '/blocks/'
     | '/components/'
+    | '/looks/'
     | '/server-alpha/'
+    | '/templates/'
     | '/api/billing/$action'
     | '/api/billing/webhook'
     | '/api/media/$action'
@@ -224,18 +474,43 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth-demo'
+    | '/detail-hero'
     | '/developer'
     | '/form-demo'
     | '/media'
+    | '/media-lab'
     | '/onboarding'
     | '/profile'
+    | '/screen-card-grid'
+    | '/screen-chat'
+    | '/screen-dashboard'
+    | '/screen-error'
+    | '/screen-faq'
+    | '/screen-form'
+    | '/screen-hero'
+    | '/screen-list'
+    | '/screen-notifications'
+    | '/screen-pricing'
+    | '/screen-profile'
+    | '/screen-search'
+    | '/screen-settings'
+    | '/screen-stats'
+    | '/screen-testimonials'
+    | '/screen-welcome'
     | '/settings'
     | '/tasks'
     | '/billing/return'
+    | '/blocks/$id'
     | '/components/$id'
+    | '/looks/$id'
+    | '/looks/material-lab'
     | '/server-alpha/$example'
+    | '/blocks'
     | '/components'
+    | '/looks'
     | '/server-alpha'
+    | '/templates'
     | '/api/billing/$action'
     | '/api/billing/webhook'
     | '/api/media/$action'
@@ -246,18 +521,43 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/auth-demo'
+    | '/detail-hero'
     | '/developer'
     | '/form-demo'
     | '/media'
+    | '/media-lab'
     | '/onboarding'
     | '/profile'
+    | '/screen-card-grid'
+    | '/screen-chat'
+    | '/screen-dashboard'
+    | '/screen-error'
+    | '/screen-faq'
+    | '/screen-form'
+    | '/screen-hero'
+    | '/screen-list'
+    | '/screen-notifications'
+    | '/screen-pricing'
+    | '/screen-profile'
+    | '/screen-search'
+    | '/screen-settings'
+    | '/screen-stats'
+    | '/screen-testimonials'
+    | '/screen-welcome'
     | '/settings'
     | '/tasks'
     | '/billing/return'
+    | '/blocks/$id'
     | '/components/$id'
+    | '/looks/$id'
+    | '/looks/material-lab'
     | '/server-alpha/$example'
+    | '/blocks/'
     | '/components/'
+    | '/looks/'
     | '/server-alpha/'
+    | '/templates/'
     | '/api/billing/$action'
     | '/api/billing/webhook'
     | '/api/media/$action'
@@ -269,18 +569,43 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthDemoRoute: typeof AuthDemoRoute
+  DetailHeroRoute: typeof DetailHeroRoute
   DeveloperRoute: typeof DeveloperRoute
   FormDemoRoute: typeof FormDemoRoute
   MediaRoute: typeof MediaRoute
+  MediaLabRoute: typeof MediaLabRoute
   OnboardingRoute: typeof OnboardingRoute
   ProfileRoute: typeof ProfileRoute
+  ScreenCardGridRoute: typeof ScreenCardGridRoute
+  ScreenChatRoute: typeof ScreenChatRoute
+  ScreenDashboardRoute: typeof ScreenDashboardRoute
+  ScreenErrorRoute: typeof ScreenErrorRoute
+  ScreenFaqRoute: typeof ScreenFaqRoute
+  ScreenFormRoute: typeof ScreenFormRoute
+  ScreenHeroRoute: typeof ScreenHeroRoute
+  ScreenListRoute: typeof ScreenListRoute
+  ScreenNotificationsRoute: typeof ScreenNotificationsRoute
+  ScreenPricingRoute: typeof ScreenPricingRoute
+  ScreenProfileRoute: typeof ScreenProfileRoute
+  ScreenSearchRoute: typeof ScreenSearchRoute
+  ScreenSettingsRoute: typeof ScreenSettingsRoute
+  ScreenStatsRoute: typeof ScreenStatsRoute
+  ScreenTestimonialsRoute: typeof ScreenTestimonialsRoute
+  ScreenWelcomeRoute: typeof ScreenWelcomeRoute
   SettingsRoute: typeof SettingsRoute
   TasksRoute: typeof TasksRoute
   BillingReturnRoute: typeof BillingReturnRoute
+  BlocksIdRoute: typeof BlocksIdRoute
   ComponentsIdRoute: typeof ComponentsIdRoute
+  LooksIdRoute: typeof LooksIdRoute
+  LooksMaterialLabRoute: typeof LooksMaterialLabRoute
   ServerAlphaExampleRoute: typeof ServerAlphaExampleRoute
+  BlocksIndexRoute: typeof BlocksIndexRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
+  LooksIndexRoute: typeof LooksIndexRoute
   ServerAlphaIndexRoute: typeof ServerAlphaIndexRoute
+  TemplatesIndexRoute: typeof TemplatesIndexRoute
   ApiBillingActionRoute: typeof ApiBillingActionRoute
   ApiBillingWebhookRoute: typeof ApiBillingWebhookRoute
   ApiMediaActionRoute: typeof ApiMediaActionRoute
@@ -297,6 +622,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth-demo': {
+      id: '/auth-demo'
+      path: '/auth-demo'
+      fullPath: '/auth-demo'
+      preLoaderRoute: typeof AuthDemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/detail-hero': {
+      id: '/detail-hero'
+      path: '/detail-hero'
+      fullPath: '/detail-hero'
+      preLoaderRoute: typeof DetailHeroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/developer': {
@@ -320,6 +659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MediaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/media-lab': {
+      id: '/media-lab'
+      path: '/media-lab'
+      fullPath: '/media-lab'
+      preLoaderRoute: typeof MediaLabRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onboarding': {
       id: '/onboarding'
       path: '/onboarding'
@@ -332,6 +678,118 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-card-grid': {
+      id: '/screen-card-grid'
+      path: '/screen-card-grid'
+      fullPath: '/screen-card-grid'
+      preLoaderRoute: typeof ScreenCardGridRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-chat': {
+      id: '/screen-chat'
+      path: '/screen-chat'
+      fullPath: '/screen-chat'
+      preLoaderRoute: typeof ScreenChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-dashboard': {
+      id: '/screen-dashboard'
+      path: '/screen-dashboard'
+      fullPath: '/screen-dashboard'
+      preLoaderRoute: typeof ScreenDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-error': {
+      id: '/screen-error'
+      path: '/screen-error'
+      fullPath: '/screen-error'
+      preLoaderRoute: typeof ScreenErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-faq': {
+      id: '/screen-faq'
+      path: '/screen-faq'
+      fullPath: '/screen-faq'
+      preLoaderRoute: typeof ScreenFaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-form': {
+      id: '/screen-form'
+      path: '/screen-form'
+      fullPath: '/screen-form'
+      preLoaderRoute: typeof ScreenFormRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-hero': {
+      id: '/screen-hero'
+      path: '/screen-hero'
+      fullPath: '/screen-hero'
+      preLoaderRoute: typeof ScreenHeroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-list': {
+      id: '/screen-list'
+      path: '/screen-list'
+      fullPath: '/screen-list'
+      preLoaderRoute: typeof ScreenListRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-notifications': {
+      id: '/screen-notifications'
+      path: '/screen-notifications'
+      fullPath: '/screen-notifications'
+      preLoaderRoute: typeof ScreenNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-pricing': {
+      id: '/screen-pricing'
+      path: '/screen-pricing'
+      fullPath: '/screen-pricing'
+      preLoaderRoute: typeof ScreenPricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-profile': {
+      id: '/screen-profile'
+      path: '/screen-profile'
+      fullPath: '/screen-profile'
+      preLoaderRoute: typeof ScreenProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-search': {
+      id: '/screen-search'
+      path: '/screen-search'
+      fullPath: '/screen-search'
+      preLoaderRoute: typeof ScreenSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-settings': {
+      id: '/screen-settings'
+      path: '/screen-settings'
+      fullPath: '/screen-settings'
+      preLoaderRoute: typeof ScreenSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-stats': {
+      id: '/screen-stats'
+      path: '/screen-stats'
+      fullPath: '/screen-stats'
+      preLoaderRoute: typeof ScreenStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-testimonials': {
+      id: '/screen-testimonials'
+      path: '/screen-testimonials'
+      fullPath: '/screen-testimonials'
+      preLoaderRoute: typeof ScreenTestimonialsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen-welcome': {
+      id: '/screen-welcome'
+      path: '/screen-welcome'
+      fullPath: '/screen-welcome'
+      preLoaderRoute: typeof ScreenWelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -355,6 +813,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BillingReturnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blocks/': {
+      id: '/blocks/'
+      path: '/blocks'
+      fullPath: '/blocks/'
+      preLoaderRoute: typeof BlocksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blocks/$id': {
+      id: '/blocks/$id'
+      path: '/blocks/$id'
+      fullPath: '/blocks/$id'
+      preLoaderRoute: typeof BlocksIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/components/': {
       id: '/components/'
       path: '/components'
@@ -369,6 +841,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComponentsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/looks/': {
+      id: '/looks/'
+      path: '/looks'
+      fullPath: '/looks/'
+      preLoaderRoute: typeof LooksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/looks/$id': {
+      id: '/looks/$id'
+      path: '/looks/$id'
+      fullPath: '/looks/$id'
+      preLoaderRoute: typeof LooksIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/looks/material-lab': {
+      id: '/looks/material-lab'
+      path: '/looks/material-lab'
+      fullPath: '/looks/material-lab'
+      preLoaderRoute: typeof LooksMaterialLabRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/server-alpha/': {
       id: '/server-alpha/'
       path: '/server-alpha'
@@ -381,6 +874,13 @@ declare module '@tanstack/react-router' {
       path: '/server-alpha/$example'
       fullPath: '/server-alpha/$example'
       preLoaderRoute: typeof ServerAlphaExampleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/templates/': {
+      id: '/templates/'
+      path: '/templates'
+      fullPath: '/templates/'
+      preLoaderRoute: typeof TemplatesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/billing/$action': {
@@ -437,18 +937,43 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthDemoRoute: AuthDemoRoute,
+  DetailHeroRoute: DetailHeroRoute,
   DeveloperRoute: DeveloperRoute,
   FormDemoRoute: FormDemoRoute,
   MediaRoute: MediaRoute,
+  MediaLabRoute: MediaLabRoute,
   OnboardingRoute: OnboardingRoute,
   ProfileRoute: ProfileRoute,
+  ScreenCardGridRoute: ScreenCardGridRoute,
+  ScreenChatRoute: ScreenChatRoute,
+  ScreenDashboardRoute: ScreenDashboardRoute,
+  ScreenErrorRoute: ScreenErrorRoute,
+  ScreenFaqRoute: ScreenFaqRoute,
+  ScreenFormRoute: ScreenFormRoute,
+  ScreenHeroRoute: ScreenHeroRoute,
+  ScreenListRoute: ScreenListRoute,
+  ScreenNotificationsRoute: ScreenNotificationsRoute,
+  ScreenPricingRoute: ScreenPricingRoute,
+  ScreenProfileRoute: ScreenProfileRoute,
+  ScreenSearchRoute: ScreenSearchRoute,
+  ScreenSettingsRoute: ScreenSettingsRoute,
+  ScreenStatsRoute: ScreenStatsRoute,
+  ScreenTestimonialsRoute: ScreenTestimonialsRoute,
+  ScreenWelcomeRoute: ScreenWelcomeRoute,
   SettingsRoute: SettingsRoute,
   TasksRoute: TasksRoute,
   BillingReturnRoute: BillingReturnRoute,
+  BlocksIdRoute: BlocksIdRoute,
   ComponentsIdRoute: ComponentsIdRoute,
+  LooksIdRoute: LooksIdRoute,
+  LooksMaterialLabRoute: LooksMaterialLabRoute,
   ServerAlphaExampleRoute: ServerAlphaExampleRoute,
+  BlocksIndexRoute: BlocksIndexRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,
+  LooksIndexRoute: LooksIndexRoute,
   ServerAlphaIndexRoute: ServerAlphaIndexRoute,
+  TemplatesIndexRoute: TemplatesIndexRoute,
   ApiBillingActionRoute: ApiBillingActionRoute,
   ApiBillingWebhookRoute: ApiBillingWebhookRoute,
   ApiMediaActionRoute: ApiMediaActionRoute,

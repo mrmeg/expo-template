@@ -27,18 +27,29 @@ import { Text } from './Text'
 export interface ItemGroupProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   /** A label above the rows. */
   title?: ReactNode
+  /** A supporting line under the title. */
+  description?: ReactNode
   /** A sentence under the rows. */
   footer?: ReactNode
   children?: ReactNode
 }
 
-export function ItemGroup({ title, footer, className, children, ...rest }: ItemGroupProps) {
+export function ItemGroup({ title, description, footer, className, children, ...rest }: ItemGroupProps) {
   return (
     <section className={cx(styles.group, className)} {...rest}>
-      {title !== undefined && (
-        <Text as="h2" semantic="eyebrow" className={styles.groupTitle}>
-          {title}
-        </Text>
+      {(title !== undefined || description !== undefined) && (
+        <div className={styles.groupHeader}>
+          {title !== undefined && (
+            <Text as="h2" semantic="eyebrow" className={styles.groupTitle}>
+              {title}
+            </Text>
+          )}
+          {description !== undefined && (
+            <Text semantic="caption" className={styles.groupDescription}>
+              {description}
+            </Text>
+          )}
+        </div>
       )}
       <div role="list" className={styles.rows}>
         {children}
@@ -96,11 +107,11 @@ export function ItemContent({ className, ...rest }: HTMLAttributes<HTMLDivElemen
 }
 
 export function ItemTitle({ className, ...rest }: HTMLAttributes<HTMLElement>) {
-  return <Text as="span" semantic="label" weight="regular" size="body" className={cx(styles.title, className)} {...rest} />
+  return <Text as="span" semantic="label" weight="medium" size="body" className={cx(styles.title, className)} {...rest} />
 }
 
 export function ItemDescription({ className, ...rest }: HTMLAttributes<HTMLElement>) {
-  return <Text as="span" semantic="caption" size="base" className={cx(styles.description, className)} {...rest} />
+  return <Text as="span" semantic="caption" size="sm" className={cx(styles.description, className)} {...rest} />
 }
 
 /** The trailing slot: a value, a switch, a button. */

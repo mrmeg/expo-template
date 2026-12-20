@@ -3,7 +3,7 @@
   flex-direction: column;
   min-width: 0;
   border: 1px solid transparent;
-  border-radius: var(--radius-lg);
+  border-radius: var(--shape-card-radius);
   color: var(--c-text);
   text-align: start;
 }
@@ -11,7 +11,9 @@
 /* One edge each: the fill and a hairline, the hairline alone, or nothing. */
 .default {
   background-color: var(--c-card);
+  background-image: var(--lit-card-bg);
   border-color: var(--c-border);
+  box-shadow: var(--card-shadow);
 }
 
 .outline {

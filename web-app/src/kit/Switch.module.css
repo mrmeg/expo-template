@@ -16,9 +16,6 @@
 
   --track-off: var(--c-input);
   --track-off-edge: var(--c-border-strong);
-  --track-on-edge: rgba(var(--c-primary-rgb), 0.42);
-  --thumb-off: var(--c-background);
-  --thumb-on: var(--c-background);
   --thumb-edge: rgba(var(--c-foreground-rgb), 0.1);
 
   position: relative;
@@ -37,9 +34,6 @@
 :global(html[data-theme='dark']) .root {
   --track-off: rgba(var(--c-foreground-rgb), 0.16);
   --track-off-edge: rgba(var(--c-foreground-rgb), 0.24);
-  --track-on-edge: rgba(var(--c-primary-rgb), 0.55);
-  --thumb-off: var(--c-text-dim);
-  --thumb-on: var(--c-primary-foreground);
   --thumb-edge: rgba(var(--c-background-rgb), 0.36);
 }
 
@@ -47,9 +41,6 @@
   :global(html:not([data-theme])) .root {
     --track-off: rgba(var(--c-foreground-rgb), 0.16);
     --track-off-edge: rgba(var(--c-foreground-rgb), 0.24);
-    --track-on-edge: rgba(var(--c-primary-rgb), 0.55);
-    --thumb-off: var(--c-text-dim);
-    --thumb-on: var(--c-primary-foreground);
     --thumb-edge: rgba(var(--c-background-rgb), 0.36);
   }
 }
@@ -80,8 +71,8 @@
 }
 
 .root[data-state='checked'] .track {
-  border-color: var(--track-on-edge);
-  background-color: var(--c-primary);
+  border-color: var(--switch-on-edge);
+  background-color: var(--switch-on-bg);
 }
 
 .thumb {
@@ -94,7 +85,7 @@
   margin-left: var(--thumb-inset);
   border: 1px solid var(--thumb-edge);
   border-radius: var(--radius-full);
-  background-color: var(--thumb-off);
+  background-color: var(--switch-thumb-off);
   box-shadow: var(--shadow-subtle);
   pointer-events: none;
   transition:
@@ -103,7 +94,7 @@
 }
 
 .thumb[data-state='checked'] {
-  background-color: var(--thumb-on);
+  background-color: var(--switch-thumb-on);
   transform: translateX(var(--thumb-travel));
 }
 
@@ -112,7 +103,7 @@
 }
 
 .thumb[data-state='checked'] .spinner {
-  color: var(--c-primary);
+  color: var(--switch-on-bg);
 }
 
 /*
@@ -137,7 +128,7 @@
 .labelOn {
   left: var(--space-xs);
   right: calc(var(--thumb-inset) + var(--switch-thumb) + var(--label-gap));
-  color: var(--c-primary-foreground);
+  color: var(--switch-on-label);
   opacity: 0;
 }
 
@@ -156,8 +147,8 @@
   }
 
   .root[data-state='checked']:not(:disabled):hover .track {
-    border-color: var(--track-on-edge);
-    background-color: rgba(var(--c-primary-rgb), 0.9);
+    border-color: var(--switch-on-edge);
+    background-color: var(--switch-on-hover-bg);
   }
 }
 

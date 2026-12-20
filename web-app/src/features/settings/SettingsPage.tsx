@@ -1,22 +1,25 @@
 /**
  * `/settings`: the Expo screen's rows (`app/(main)/(tabs)/settings.tsx`), one
- * preference per row with its control trailing.
+ * preference per row with its control trailing, in a centered 640px column
+ * with no page header (top-level tab screens carry no header on web).
  *
  * Every control is drawn by the server as the visitor left it: the theme and
  * contrast preferences ride in cookies (`~/app/theme`), and the language is
- * the request's. The Expo screen's Style row is not here: the web kit draws
- * one look.
+ * the request's.
  */
 import { useTranslation } from 'react-i18next'
 
 import Config from '@/client/config'
+import { APP_STYLES } from '@/client/features/app/appStyleStore'
 
 import { LANGUAGES, type Language } from '~/app/hints'
 import { setLanguage } from '~/app/i18n'
 import {
   getSystemContrast,
   setContrastPreference,
+  setLookPreference,
   useContrastPreference,
+  useLookPreference,
   useResolvedContrast,
   useResolvedScheme,
   useThemePreference,
@@ -28,15 +31,13 @@ import {
   ItemDescription,
   ItemGroup,
   ItemTitle,
-  Page,
-  PageHeader,
+  SegmentedControl,
   Select,
   SelectItem,
   Switch,
   Text,
   ThemeSelector,
 } from '~/kit'
-import Constants from '~/platform/expo-constants'
 
 import styles from './SettingsPage.module.css'
 
@@ -53,6 +54,8 @@ export function SettingsPage() {
   const scheme = useResolvedScheme()
   const contrastPreference = useContrastPreference()
   const contrast = useResolvedContrast()
+  const appStyle = useLookPreference()
+  const appStyleName = APP_STYLES.find(option => option.value === appStyle)?.look.name
   const primary = i18n.language.split('-')[0] ?? ''
   const language: Language = isLanguage(primary) ? primary : 'en'
 
@@ -64,11 +67,11 @@ export function SettingsPage() {
   }
 
   return (
-    <Page>
-      <PageHeader title={t('web.nav.settings')} />
+    <div className={styles.screen} data-testid="settings-screen">
+      <h1 className="visually-hidden">{t('web.nav.settings')}</h1>
 
-      <div className={styles.groups}>
-        <ItemGroup title={t('settings.preferences')} footer={t('web.settings.preferencesFooter')}>
+      <div className={styles.column}>
+        <ItemGroup title={t('settings.preferences')}>
           <Item>
             <ItemContent>
               <ItemTitle id="settings-theme">{t('settings.themeTitle')}</ItemTitle>
@@ -105,6 +108,27 @@ export function SettingsPage() {
 
           <Item>
             <ItemContent>
+              <ItemTitle id="settings-style">{t('settings.styleTitle')}</ItemTitle>
+              {appStyle === 'lumen' && <ItemDescription>{t('settings.styleLumen')}</ItemDescription>}
+              {appStyle === 'lumen-lit' && <ItemDescription>{t('settings.styleLumenLit')}</ItemDescription>}
+              {/* Look names, not translated: Refined, Lumen and Lumen lit are names.
+                  Three of them need the row's full width, so the control sits
+                  under the title rather than beside it. */}
+              <SegmentedControl
+                className={styles.styleControl}
+                aria-labelledby="settings-style"
+                values={APP_STYLES.map(option => option.look.name)}
+                value={appStyleName}
+                onValueChange={(name) => {
+                  const next = APP_STYLES.find(option => option.look.name === name)
+                  if (next) setLookPreference(next.value)
+                }}
+              />
+            </ItemContent>
+          </Item>
+
+          <Item>
+            <ItemContent>
               <ItemTitle id="settings-language">{t('settings.language')}</ItemTitle>
             </ItemContent>
             <ItemActions>
@@ -130,7 +154,7 @@ export function SettingsPage() {
               <ItemTitle>{t('settings.version')}</ItemTitle>
             </ItemContent>
             <ItemActions>
-              <Text tone="dim">{Constants.expoConfig.version}</Text>
+              <Text size="base" tone="dim" className={styles.value}>1.0.0</Text>
             </ItemActions>
           </Item>
           <Item>
@@ -138,7 +162,9 @@ export function SettingsPage() {
               <ItemTitle>{t('settings.environment')}</ItemTitle>
             </ItemContent>
             <ItemActions>
-              <Text tone="dim">{t(__DEV__ ? 'web.settings.development' : 'web.settings.production')}</Text>
+              <Text size="base" tone="dim" className={styles.value}>
+                {t(__DEV__ ? 'web.settings.development' : 'web.settings.production')}
+              </Text>
             </ItemActions>
           </Item>
           <Item>
@@ -153,6 +179,6 @@ export function SettingsPage() {
           </Item>
         </ItemGroup>
       </div>
-    </Page>
+    </div>
   )
 }

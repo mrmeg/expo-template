@@ -7,7 +7,7 @@
   flex-shrink: 0;
   max-width: 100%;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--shape-button-radius);
   font-weight: 500;
   line-height: 1.4;
   text-align: center;
@@ -49,7 +49,7 @@
 .default {
   background-color: var(--c-primary);
   color: var(--c-primary-foreground);
-  box-shadow: var(--shadow-subtle);
+  box-shadow: var(--button-shadow);
 }
 
 .secondary {

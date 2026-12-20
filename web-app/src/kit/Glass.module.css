@@ -1,0 +1,61 @@
+/*
+ * Glass surface and ambient glow: exact material fills, blur/saturate filters,
+ * hairline border, inset top highlight and drop shadow from `@mrmeg/expo-ui/constants`.
+ */
+.glass {
+  position: relative;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+}
+
+.thin {
+  background-color: var(--glass-thin-bg);
+  -webkit-backdrop-filter: var(--glass-thin-blur);
+  backdrop-filter: var(--glass-thin-blur);
+}
+
+.regular {
+  background-color: var(--glass-regular-bg);
+  -webkit-backdrop-filter: var(--glass-regular-blur);
+  backdrop-filter: var(--glass-regular-blur);
+}
+
+.thick {
+  background-color: var(--glass-thick-bg);
+  -webkit-backdrop-filter: var(--glass-thick-blur);
+  backdrop-filter: var(--glass-thick-blur);
+}
+
+.solid.thin {
+  background-color: var(--glass-thin-solid-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.solid.regular {
+  background-color: var(--glass-regular-solid-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.solid.thick {
+  background-color: var(--glass-thick-solid-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.ambientGlow {
+  pointer-events: none;
+  background-image: var(--ambient-glow-light);
+}
+
+:global(html[data-theme='dark']) .ambientGlow {
+  background-image: var(--ambient-glow-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .ambientGlow {
+    background-image: var(--ambient-glow-dark);
+  }
+}

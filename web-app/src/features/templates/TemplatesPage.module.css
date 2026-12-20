@@ -1,0 +1,113 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-xxl);
+}
+
+.gutter {
+  padding-inline: var(--space-screen-padding);
+}
+
+.intro {
+  color: var(--c-muted-foreground);
+  line-height: 1.5;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--c-text-dim);
+}
+
+.chipRow {
+  margin-top: var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+
+.chips {
+  display: flex;
+  flex-direction: row;
+  gap: var(--space-sm);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chipTarget {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-touch-target);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 6px var(--space-smd);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--c-border);
+  background-color: var(--c-card);
+  color: var(--c-text-dim);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 400;
+  transition:
+    background-color var(--duration-fast) var(--ease-enter),
+    border-color var(--duration-fast) var(--ease-enter),
+    color var(--duration-fast) var(--ease-enter);
+}
+
+.chipActive {
+  background-color: var(--c-primary);
+  border-color: var(--c-primary);
+  color: var(--c-primary-foreground);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .chipTarget:hover .chip:not(.chipActive) {
+    background-color: var(--c-muted);
+  }
+}
+
+.chipTarget:focus-visible .chip {
+  box-shadow: var(--focus-ring);
+}
+
+.chipTarget:focus-visible {
+  box-shadow: none;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 5px;
+  border-radius: var(--radius-full);
+  background-color: var(--c-muted);
+  color: var(--c-muted-foreground);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.countActive {
+  background-color: var(--c-background);
+  color: var(--c-foreground);
+}
+
+.rowTitle {
+  font-weight: 500;
+}
+
+.rowId {
+  margin-top: var(--space-xxs);
+  color: var(--c-muted-foreground);
+}

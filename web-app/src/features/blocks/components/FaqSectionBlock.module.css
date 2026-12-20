@@ -1,0 +1,19 @@
+.container {
+  background: var(--c-background);
+  padding: var(--space-xl) var(--space-screen-padding);
+}
+
+.header {
+  margin-bottom: var(--space-lg);
+}
+
+.accordion {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  border-top: 1px solid var(--c-border);
+}
+
+.answer {
+  color: var(--c-muted-foreground);
+}

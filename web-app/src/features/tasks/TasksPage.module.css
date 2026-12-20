@@ -1,11 +1,30 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* Matches Expo's TasksScreen: 640px centered column, 16px vertical padding, 24px gap. */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-spacing);
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-block: var(--space-md);
+}
+
 .loading {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  padding-inline: var(--space-screen-padding);
 }
 
 .form {
   display: flex;
   flex-direction: column;
   gap: var(--space-smd);
+  padding-inline: var(--space-screen-padding);
 }

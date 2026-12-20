@@ -12,8 +12,14 @@
 .xl { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.01em; }
 .xxl { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.015em; }
 .display { font-size: 2.125rem; line-height: 1.2; letter-spacing: -0.02em; }
-/* 13 medium, sentence case: the kit's eyebrow treatment. */
-.eyebrow { font-size: 0.8125rem; line-height: 1.5; }
+/* Driven by the look's `eyebrow` treatment: 13 medium sentence case, or 12 semibold uppercase tracked. */
+.eyebrow {
+  font-size: var(--eyebrow-size);
+  line-height: 1.5;
+  font-weight: var(--eyebrow-weight);
+  text-transform: var(--eyebrow-transform);
+  letter-spacing: var(--eyebrow-tracking);
+}
 
 .light { font-weight: 300; }
 .regular { font-weight: 400; }

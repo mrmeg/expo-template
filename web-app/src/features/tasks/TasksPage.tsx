@@ -1,10 +1,9 @@
 /**
  * The Tasks demo: one domain built on operations end to end. Every read and
  * write is an operation in `core/tasks/operations.ts`, served by `/api/ops`
- * (`server/tasks/`). What this file adds is the DOM view: which state shows,
- * the optimistic changes and Undo are the Expo app's own logic
- * (`client/features/tasks/useTasksBoard.ts`, `client/logic/tasks/board.ts`,
- * `client/lib/ops`), imported unchanged.
+ * (`server/tasks/`). What this file adds is the DOM view matching
+ * `client/features/tasks/TasksScreen.tsx`: stack header, 640px centered
+ * column, flat rows, and shared logic (`useTasksBoard`, `board.ts`, `ops`).
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -38,8 +37,6 @@ import {
   ItemGroup,
   ItemTitle,
   notify,
-  Page,
-  PageHeader,
   Skeleton,
   TextInput,
 } from '~/kit'
@@ -48,13 +45,13 @@ import type { TasksLoaderData } from './loader'
 import styles from './TasksPage.module.css'
 
 export function TasksPage({ loaded }: { loaded: TasksLoaderData }) {
-  const { t } = useTranslation()
   const { view, refetch } = useTasksBoard(loaded)
   return (
-    <Page>
-      <PageHeader title={t('tasks.title')} />
-      <TasksState view={view} onRetry={refetch} />
-    </Page>
+    <div className={styles.screen}>
+      <div className={styles.content}>
+        <TasksState view={view} onRetry={refetch} />
+      </div>
+    </div>
   )
 }
 
@@ -93,7 +90,7 @@ function TasksState({ view, onRetry }: { view: TasksView; onRetry: () => void })
           icon="circle-exclamation-point"
           title={t('tasks.errorTitle')}
           description={view.message}
-          action={<Button preset="outline" onClick={onRetry}>{t('tasks.retry')}</Button>}
+          action={<Button onClick={onRetry}>{t('tasks.retry')}</Button>}
         />
       )
     case 'board':
@@ -238,7 +235,6 @@ function Board({ board }: { board: TasksBoard }) {
               description={t('tasks.emptyDescription')}
               action={(
                 <Button
-                  preset="outline"
                   loading={samples.isPending}
                   onClick={() =>
                     samples.mutate({

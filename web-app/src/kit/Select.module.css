@@ -13,7 +13,7 @@
   gap: var(--space-sm);
   width: 100%;
   border: 1px solid var(--c-input);
-  border-radius: var(--radius-sm);
+  border-radius: var(--shape-input-radius);
   background-color: var(--c-background);
   color: var(--c-text);
   text-align: start;

@@ -1,0 +1,62 @@
+/* Matches Expo Router's web stack header: 64px tall, sticky, full pane width. */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  height: 64px;
+  padding-inline: var(--space-sm) var(--space-md);
+  background-color: var(--c-background);
+}
+
+.back {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: calc(-1 * var(--space-xs));
+  border-radius: var(--radius-sm);
+  color: var(--c-foreground);
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-enter);
+}
+
+/* 44px touch target without shifting the icon's 8px left alignment. */
+.back::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+@media (hover: hover) {
+  .back:hover {
+    opacity: var(--pressed-opacity);
+  }
+}
+
+.back:active {
+  opacity: var(--pressed-opacity);
+}
+
+.back:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.title {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--c-foreground);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
