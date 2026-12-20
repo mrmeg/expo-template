@@ -35,14 +35,14 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type HTMLAttr
 
 import { useMediaKeyboard } from '@mrmeg/expo-ui/hooks/useMediaKeyboard'
 
-import { translateText } from '@/packages/ui/src/lib/i18n'
-import { formatMediaTime } from '@/packages/ui/src/lib/mediaTime'
+import { translateText } from '@mrmeg/expo-ui/lib/i18n'
+import { formatMediaTime } from '@mrmeg/expo-ui/lib/mediaTime'
 import {
   enterElementFullscreen,
   exitElementFullscreen,
   getFullscreenElement,
   subscribeFullscreenChange,
-} from '@/packages/ui/src/lib/webFullscreen'
+} from '@mrmeg/expo-ui/lib/webFullscreen'
 
 import { cx } from './cx'
 import chrome from './mediaChrome.module.css'

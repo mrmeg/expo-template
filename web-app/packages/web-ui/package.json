@@ -10,6 +10,7 @@
     ".": "./src/kit/index.ts",
     "./tokens": "./src/kit/tokens.ts",
     "./ssr": "./src/ssr/index.ts",
+    "./ssr/pageScroll": "./src/ssr/webPageScroll.ts",
     "./vite": "./src/vite/template.ts",
     "./server": "./src/server/createWebServer.ts",
     "./styles/global.css": "./src/styles/global.css",

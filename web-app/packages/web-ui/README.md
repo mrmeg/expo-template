@@ -11,7 +11,8 @@ apps built beside an Expo template repository.
 | `@mrmeg/web-ui` | All DOM components, `cx`, `notify`, `Icon`, `registerIcons`, `IconName` |
 | `@mrmeg/web-ui/kit/<Name>` | Direct single-component subpath imports (e.g. `MediaGrid`, `MediaViewer`, `blurhash`, `thumbhash`) |
 | `@mrmeg/web-ui/tokens` | `getTokenCss`, `buildLookTokenCss`, `getFontFaceCss`, `SANS_LATIN_FONT` |
-| `@mrmeg/web-ui/ssr` | Request hints (`readRequestHints`, `hintsFromHeaders`, `HintsContext`), theme/contrast/look hooks, `THEME_BOOT_SCRIPT`, `useViewport`, `useWebPageScroll` |
+| `@mrmeg/web-ui/ssr` | Request hints (`readRequestHints`, `hintsFromHeaders`, `HintsContext`), theme/contrast/look hooks, `THEME_BOOT_SCRIPT`, `useViewport` |
+| `@mrmeg/web-ui/ssr/pageScroll` | `useWebPageScroll`, which drives the template app's page-scroll state machine (`client/logic/navigation/pageScroll.ts`); only a repository that has that file can import it |
 | `@mrmeg/web-ui/vite` | `createWebTemplatePlugin`, `loadEnvFiles`, `readPublicEnv`, `readExpoSdkVersion`, `isClerkSelected`, `PLATFORM_MODULES`, `PLATFORM_DIR` |
 | `@mrmeg/web-ui/server` | `createWebServer`, `loadEnvFiles` |
 | `@mrmeg/web-ui/styles/global.css` | Base reset, typography, focus-visible ring, reduced-motion rules, and look utility classes |
@@ -62,6 +63,8 @@ export default defineConfig(({ mode }) => {
         repoRoot,
         mode,
         // Optional: restrict or override local workspace packages resolved from source.
+        // An absolute directory outside repoRoot (the template's packages/ui checked out
+        // beside another app) is read as the repository's own source.
         workspacePackages: ['ui', 'ops', 'media', 'email'],
       }),
       tanstackStart(),

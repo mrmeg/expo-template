@@ -28,7 +28,7 @@ import { DrawerNavContent } from './DrawerNavContent'
 import styles from './Shell.module.css'
 import { StackHeader } from './StackHeader'
 import { useViewport } from '@mrmeg/web-ui/ssr'
-import { useWebPageScroll } from '@mrmeg/web-ui/ssr'
+import { useWebPageScroll } from '@mrmeg/web-ui/ssr/pageScroll'
 
 /** Rail width, matching Expo's `WEB_NAV_RAIL_WIDTH`. */
 export const WEB_NAV_RAIL_WIDTH = 248

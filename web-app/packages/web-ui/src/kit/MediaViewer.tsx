@@ -35,7 +35,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 
 import { useMediaKeyboard } from '@mrmeg/expo-ui/hooks/useMediaKeyboard'
 
-import { translateText } from '@/packages/ui/src/lib/i18n'
+import { translateText } from '@mrmeg/expo-ui/lib/i18n'
 import {
   BACKDROP_FLOOR,
   BACKDROP_FADE_FRACTION,
@@ -61,8 +61,8 @@ import {
   type Size,
   type TapSample,
   type ZoomTransform,
-} from '@/packages/ui/src/lib/mediaZoom'
-import { enterElementFullscreen, exitElementFullscreen, getFullscreenElement } from '@/packages/ui/src/lib/webFullscreen'
+} from '@mrmeg/expo-ui/lib/mediaZoom'
+import { enterElementFullscreen, exitElementFullscreen, getFullscreenElement } from '@mrmeg/expo-ui/lib/webFullscreen'
 
 import { cx } from './cx'
 import { Icon } from './Icon'

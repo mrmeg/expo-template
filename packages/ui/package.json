@@ -176,6 +176,11 @@
       "types": "./dist/lib/index.d.ts",
       "default": "./dist/lib/index.js"
     },
+    "./lib/*": {
+      "@mrmeg/source": "./src/lib/*.ts",
+      "types": "./dist/lib/*.d.ts",
+      "default": "./dist/lib/*.js"
+    },
     "./fonts/allo-friendly": {
       "@mrmeg/source": "./src/fonts/alloFriendly.ts",
       "types": "./dist/fonts/alloFriendly.d.ts",

@@ -12,8 +12,8 @@ import {
   roundViewportWidth,
   SCREEN_SIZES,
   viewportCookieString,
-  WEB_TOP_BAR_HIDDEN_ATTRIBUTE,
 } from '@mrmeg/web-ui/ssr'
+import { WEB_TOP_BAR_HIDDEN_ATTRIBUTE } from '@mrmeg/web-ui/ssr/pageScroll'
 
 import {
   APP_DESTINATIONS,

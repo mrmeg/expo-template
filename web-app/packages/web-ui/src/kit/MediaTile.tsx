@@ -29,7 +29,7 @@
  */
 import { memo, useId, type CSSProperties } from 'react'
 
-import { translateText } from '@/packages/ui/src/lib/i18n'
+import { translateText } from '@mrmeg/expo-ui/lib/i18n'
 
 import { Checkbox } from './Checkbox'
 import { cx } from './cx'

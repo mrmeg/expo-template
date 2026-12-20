@@ -24,8 +24,8 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type CSSPrope
 
 import { useMediaKeyboard } from '@mrmeg/expo-ui/hooks/useMediaKeyboard'
 
-import { translateText } from '@/packages/ui/src/lib/i18n'
-import { formatMediaTime } from '@/packages/ui/src/lib/mediaTime'
+import { translateText } from '@mrmeg/expo-ui/lib/i18n'
+import { formatMediaTime } from '@mrmeg/expo-ui/lib/mediaTime'
 
 import styles from './AudioPlayer.module.css'
 import { Button } from './Button'

@@ -15,7 +15,7 @@
 import { Slider } from 'radix-ui'
 import { useRef, useState, type KeyboardEvent } from 'react'
 
-import { mediaTimeA11y } from '@/packages/ui/src/lib/mediaTime'
+import { mediaTimeA11y } from '@mrmeg/expo-ui/lib/mediaTime'
 
 import { cx } from './cx'
 import chrome from './mediaChrome.module.css'

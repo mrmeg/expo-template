@@ -10,9 +10,9 @@
  */
 import type { CSSProperties } from 'react'
 
-import { mediaFrameStyle, type MediaAspectRatio } from '@/packages/ui/src/lib/mediaFrame'
+import { mediaFrameStyle, type MediaAspectRatio } from '@mrmeg/expo-ui/lib/mediaFrame'
 
-export { parseAspectRatio, useMediaAspectRatio, type MediaAspectRatio } from '@/packages/ui/src/lib/mediaFrame'
+export { parseAspectRatio, useMediaAspectRatio, type MediaAspectRatio } from '@mrmeg/expo-ui/lib/mediaFrame'
 
 /** Corner radius, from the `spacing.radius*` scale: 8 for thumbnails, 14 for tiles, 24 (`2xl`) for hero media. */
 export type MediaRadius = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full'

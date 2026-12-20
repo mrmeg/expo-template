@@ -17,7 +17,7 @@
  *  - CommonJS repository config files (like `app.identity.js`) are wrapped as ES modules.
  *  - `process.env.EXPO_OS` and `process.env.EXPO_PUBLIC_*` are statically replaced.
  */
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -162,6 +162,11 @@ export interface WebTemplatePluginOptions {
    * Workspace package directories under `<repoRoot>/packages/<entry>` (or absolute paths)
    * resolved from source via `@mrmeg/source`. Non-existent directories are skipped.
    * Defaults to `['ui', 'ops', 'media', 'email']`.
+   *
+   * An absolute directory may sit outside `repoRoot`, such as the template's
+   * `packages/ui` checked out beside another app. Its files are read as the
+   * repository's own source: `.web` siblings win, the platform stand-ins apply,
+   * and a native module it imports is refused.
    */
   workspacePackages?: readonly string[]
   /** Explicit `EXPO_PUBLIC_*` env map (defaults to reading `.env*` from `[repoRoot, root]` + `process.env`). */
@@ -203,9 +208,19 @@ export function createWebTemplatePlugin(options: WebTemplatePluginOptions): Plug
     return path === PACKAGE_ROOT || path.startsWith(PACKAGE_ROOT + sep)
   }
 
+  /** A file of a source package that lives outside the repository (an absolute `workspacePackages` entry). */
+  function insideExternalPackage(path: string): boolean {
+    for (const directory of externalPackageDirectories) {
+      if (path === directory || path.startsWith(directory + sep)) return true
+    }
+    return false
+  }
+
   /** A file of the repository's own source: not this app, not `@mrmeg/web-ui`, and not an installed package. */
   function insideRepoSource(path: string): boolean {
-    return path.startsWith(repo + sep) && !insideApp(path) && !insidePackage(path) && !path.includes(`${sep}node_modules${sep}`)
+    if (path.includes(`${sep}node_modules${sep}`)) return false
+    if (insideExternalPackage(path)) return true
+    return path.startsWith(repo + sep) && !insideApp(path) && !insidePackage(path)
   }
 
   /**
@@ -214,10 +229,15 @@ export function createWebTemplatePlugin(options: WebTemplatePluginOptions): Plug
    * `@mrmeg/*` from npm work without a local `packages/` tree.
    */
   const workspacePackages = new Map<string, { directory: string; exports: Record<string, unknown> }>()
+  /** Real paths of the absolute entries outside `repo`: Vite hands importers over by their real path. */
+  const externalPackageDirectories: string[] = []
   for (const entry of options.workspacePackages ?? DEFAULT_WORKSPACE_PACKAGES) {
-    const packageDirectory = isAbsolute(entry) ? entry : join(repo, 'packages', entry)
-    const manifestPath = join(packageDirectory, 'package.json')
+    const manifestPath = join(isAbsolute(entry) ? entry : join(repo, 'packages', entry), 'package.json')
     if (!isFile(manifestPath)) continue
+    const packageDirectory = realpathSync(dirname(manifestPath))
+    if (isAbsolute(entry) && !packageDirectory.startsWith(realpathSync(repo) + sep)) {
+      externalPackageDirectories.push(packageDirectory)
+    }
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { name: string; exports?: Record<string, unknown> }
     if (manifest.exports) {
       workspacePackages.set(manifest.name, { directory: packageDirectory, exports: manifest.exports })

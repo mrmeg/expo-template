@@ -22,7 +22,7 @@
 import { Progress } from 'radix-ui'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
-import { translateText } from '@/packages/ui/src/lib/i18n'
+import { translateText } from '@mrmeg/expo-ui/lib/i18n'
 
 import { Button } from './Button'
 import { cx } from './cx'
