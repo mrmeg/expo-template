@@ -1,0 +1,54 @@
+{
+  "name": "nitro-updates",
+  "version": "0.1.0",
+  "description": "Self-hostable over-the-air Hermes bytecode updates for NitroUI apps",
+  "dependencies": {
+    "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8"
+  },
+  "peerDependencies": {
+    "nitro-ui-bundler": ">=0.6.0",
+    "nitro-ui-renderer": ">=0.6.0",
+    "react": ">=19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "nitro-ui-bundler": {
+      "optional": true
+    },
+    "nitro-ui-renderer": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "specs": "bun run --bun nitrogen",
+    "test": "bun test tests"
+  },
+  "publishConfig": {
+    "tag": "latest",
+    "access": "public"
+  },
+  "nitroUI": {
+    "android": {
+      "activityInitializer": "com.margelo.nitro.updates.UpdatesModule"
+    }
+  },
+  "type": "module",
+  "bin": {
+    "nitro-updates": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./expo-compat": "./src/expoCompat.ts",
+    "./manifest": "./src/manifest.ts",
+    "./bundler-plugin": "./src/bundlerPlugin.ts",
+    "./cli": "./src/cli.ts",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "license": "MIT"
+}

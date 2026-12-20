@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["notifications"],
+  "apple": {
+    "moduleName": "NitroNotifications"
+  },
+  "android": {
+    "namespace": ["notifications"],
+    "cxxLibName": "NitroNotifications"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "**/tests"]
+}

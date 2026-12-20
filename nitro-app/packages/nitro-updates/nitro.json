@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["updates"],
+  "apple": {
+    "moduleName": "NitroUpdates"
+  },
+  "android": {
+    "namespace": ["updates"],
+    "cxxLibName": "NitroUpdates"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

@@ -1,0 +1,34 @@
+{
+  "name": "nitro-notifications",
+  "version": "0.1.0",
+  "description": "Local and push notifications for NitroUI on iOS and Android, with an expo-notifications compatibility adapter.",
+  "type": "module",
+  "dependencies": {
+    "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests",
+    "specs": "bun run --bun nitrogen"
+  },
+  "nitroUI": {
+    "android": {
+      "activityInitializer": "com.margelo.nitro.notifications.NotificationsModule"
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./expo-compat": {
+      "types": "./src/expoCompat.ts",
+      "default": "./src/expoCompat.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "license": "MIT"
+}

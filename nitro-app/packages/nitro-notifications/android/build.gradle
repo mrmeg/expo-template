@@ -1,0 +1,6 @@
+// nitro-ui-runtime already supplies androidx.core (via appcompat and fragment-ktx) and androidx.activity.
+// Firebase Messaging is intentionally not declared here so apps without google-services.json compile
+// cleanly. Host apps that want Android FCM push tokens add com.google.firebase:firebase-messaging and
+// apply the google-services plugin in android/app/build.gradle.kts.
+dependencies {
+}

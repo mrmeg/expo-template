@@ -1,0 +1,93 @@
+diff --git a/Sources/NitroUIRuntime/NitroUIAppDelegate.swift b/Sources/NitroUIRuntime/NitroUIAppDelegate.swift
+index 93dd01444ef176ffbdeccef984cd0594f00c96e4..f205d2109db2043dbe553c42b0cec1b3ba8bd66a 100644
+--- a/Sources/NitroUIRuntime/NitroUIAppDelegate.swift
++++ b/Sources/NitroUIRuntime/NitroUIAppDelegate.swift
+@@ -1,9 +1,18 @@
++public import Foundation
+ public import NitroUIRenderer
+ public import UIKit
+ 
++/// Provides an alternate JavaScript bundle for Release builds, such as an over-the-air update.
++@MainActor
++public protocol BundleLoader: AnyObject {
++  func resolveLaunchBundleURL() -> URL?
++  func didFailToLoadBundle(at url: URL, error: Error)
++}
++
+ /// Runs the app's JavaScript and reloads it in a new runtime.
+ open class NitroUIAppDelegate: UIResponder, UIApplicationDelegate, @MainActor RuntimeReloadableAppDelegate {
+   public static var devLoader: (any DevLoader)?
++  public static var bundleLoader: (any BundleLoader)?
+   private lazy var runtime = JSRuntime()
+ 
+   open func application(
+@@ -57,6 +66,15 @@ open class NitroUIAppDelegate: UIResponder, UIApplicationDelegate, @MainActor Ru
+   }
+ 
+   private func runJavaScript() {
++    if let bundleLoader = Self.bundleLoader, let customURL = bundleLoader.resolveLaunchBundleURL() {
++      do {
++        _ = try runtime.runJavaScript(fromFileURL: customURL, sourceURL: customURL)
++        return
++      } catch {
++        bundleLoader.didFailToLoadBundle(at: customURL, error: error)
++        runtime = JSRuntime()
++      }
++    }
+     #if DEBUG
+     let file = "main.js"
+     #else
+diff --git a/android/src/main/java/com/margelo/nitroui/runtime/NitroActivity.kt b/android/src/main/java/com/margelo/nitroui/runtime/NitroActivity.kt
+index a7b16bd8b6aa9c7217cf0bab3f74abb12a127a80..dc89e74ee670251d79dde7dc7b920f55df0f4bfc 100644
+--- a/android/src/main/java/com/margelo/nitroui/runtime/NitroActivity.kt
++++ b/android/src/main/java/com/margelo/nitroui/runtime/NitroActivity.kt
+@@ -1,6 +1,7 @@
+ package com.margelo.nitroui.runtime
+ 
+ import android.content.ComponentCallbacks2
++import android.content.Context
+ import android.os.Build
+ import android.os.Bundle
+ import android.view.View
+@@ -62,9 +63,23 @@ open class NitroActivity : AppCompatActivity() {
+ 
+   private fun startBundled() {
+     session.close()
+-    val runtime = JSRuntime(this)
++    var runtime = JSRuntime(this)
+     session.runtime = runtime
+-    runtime.evaluateAsset(applicationContext.assets, bundleAsset)
++    val loader = bundleLoader
++    val customPath = loader?.resolveLaunchBundlePath(applicationContext)
++    if (customPath != null) {
++      try {
++        runtime.evaluateFile(customPath, customPath)
++      } catch (error: Throwable) {
++        loader.didFailToLoadBundle(applicationContext, customPath, error)
++        session.close()
++        runtime = JSRuntime(this)
++        session.runtime = runtime
++        runtime.evaluateAsset(applicationContext.assets, bundleAsset)
++      }
++    } else {
++      runtime.evaluateAsset(applicationContext.assets, bundleAsset)
++    }
+     val window = HybridApplication.createWindow()
+     session.window = window
+     window.makeKeyAndVisible()
+@@ -103,4 +118,15 @@ open class NitroActivity : AppCompatActivity() {
+     super.onLowMemory()
+     session.runtime?.handleMemoryPressure()
+   }
++
++  /** Provides an alternate JavaScript bundle for Release builds, such as an over-the-air update. */
++  interface BundleLoader {
++    fun resolveLaunchBundlePath(context: Context): String?
++    fun didFailToLoadBundle(context: Context, path: String, error: Throwable)
++  }
++
++  companion object {
++    @Volatile
++    var bundleLoader: BundleLoader? = null
++  }
+ }
