@@ -143,4 +143,114 @@ final class HybridHost: HybridHostSpec {
   func describeView(view: any HybridViewSpec) throws -> String {
     return ViewDescription.json(for: view.view)
   }
+
+  func pickMedia(options: MediaPickerOptions) throws -> any Promise<MediaPickerResult> {
+    let promise = Promise___Host__MediaPickerResult.pending()
+    MediaPicker.present(options) { result in
+      switch result {
+      case .success(let value):
+        promise.resolve(result: value)
+      case .failure(let error):
+        promise.reject(error: error)
+      }
+    }
+    return promise
+  }
+
+  func getCacheDirectory() throws -> String {
+    return FileOps.cacheDirectory
+  }
+
+  func getDocumentDirectory() throws -> String {
+    return FileOps.documentDirectory
+  }
+
+  func statFile(uri: String) throws -> FileStat {
+    return FileOps.stat(uri: uri)
+  }
+
+  func readFileBase64(uri: String) throws -> any Promise<String> {
+    let promise = Promise_swift__String.pending()
+    FileOps.queue.async {
+      do {
+        promise.resolve(result: try FileOps.readBase64(uri: uri))
+      } catch {
+        promise.reject(error: error)
+      }
+    }
+    return promise
+  }
+
+  func writeFileBase64(uri: String, base64: String) throws -> any Promise<Void> {
+    let promise = Promise_void.pending()
+    FileOps.queue.async {
+      do {
+        try FileOps.writeBase64(uri: uri, base64: base64)
+        promise.resolve()
+      } catch {
+        promise.reject(error: error)
+      }
+    }
+    return promise
+  }
+
+  func deleteFile(uri: String) throws {
+    FileOps.delete(uri: uri)
+  }
+
+  func uploadFile(
+    taskId: String,
+    options: FileUploadOptions,
+    onProgress: (any Callback<FileUploadProgress, Void>)?
+  ) throws -> any Promise<FileUploadResult> {
+    let promise = Promise___Host__FileUploadResult.pending()
+    FileUploader.shared.upload(
+      taskId: taskId,
+      options: options,
+      onProgress: onProgress,
+      resolve: { result in promise.resolve(result: result) },
+      reject: { error in promise.reject(error: error) }
+    )
+    return promise
+  }
+
+  func cancelUpload(taskId: String) throws {
+    FileUploader.shared.cancel(taskId: taskId)
+  }
+
+  func probeImageDimensions(uri: String) throws -> any Promise<ImageDimensions> {
+    let promise = Promise___Host__ImageDimensions.pending()
+    ImageProcessor.queue.async {
+      do {
+        promise.resolve(result: try ImageProcessor.probeDimensions(uri: uri))
+      } catch {
+        promise.reject(error: error)
+      }
+    }
+    return promise
+  }
+
+  func manipulateImage(options: ManipulateImageOptions) throws -> any Promise<ManipulatedImageResult> {
+    let promise = Promise___Host__ManipulatedImageResult.pending()
+    ImageProcessor.queue.async {
+      do {
+        promise.resolve(result: try ImageProcessor.manipulate(options))
+      } catch {
+        promise.reject(error: error)
+      }
+    }
+    return promise
+  }
+
+  func extractVideoThumbnail(uri: String, timeSeconds: Double) throws -> any Promise<ManipulatedImageResult> {
+    let promise = Promise___Host__ManipulatedImageResult.pending()
+    VideoThumbnailer.queue.async {
+      do {
+        promise.resolve(result: try VideoThumbnailer.extract(uri: uri, timeSeconds: timeSeconds))
+      } catch {
+        promise.reject(error: error)
+      }
+    }
+    return promise
+  }
 }

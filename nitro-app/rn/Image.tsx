@@ -5,6 +5,7 @@
  * when it is a `data:` one, and decoded.
  */
 import { useMemo, type Ref } from 'react'
+import { FileSystem, MediaProcessing } from 'app-host'
 import { Image as HostImage } from 'nitro-ui-renderer'
 import { ImageLoader } from 'nitro-ui-renderer/hybrids'
 import { ASSET_SCHEME, assetFor } from './assets'
@@ -15,13 +16,18 @@ type Source = ImageLoader | { uri?: string | null; headers?: Record<string, stri
 
 const remote = new Map<string, ImageLoader>()
 
+function isLocalFileUri(uri: string): boolean {
+  return uri.startsWith('file://') || uri.startsWith('/')
+}
+
 /** One loader per URL, so a list of the same image fetches it once. */
 export function loaderFor(uri: string, headers?: Record<string, string>): ImageLoader {
   let loader = remote.get(uri)
   if (loader === undefined) {
     loader = new ImageLoader(async () => {
-      // NitroUI's fetch reads http and https only.
+      // NitroUI's fetch reads http and https only; local files and data URIs bypass it.
       if (isDataUri(uri)) return decodeDataUri(uri)
+      if (isLocalFileUri(uri)) return FileSystem.readBytes(uri)
       const response = await fetch(uri, headers === undefined ? undefined : { headers: headers })
       if (!response.ok) throw new Error(`Image ${uri} answered ${response.status}.`)
       return response.arrayBuffer()
@@ -89,8 +95,18 @@ Image.prefetch = async (uri: string) => {
   await loaderFor(uri).loadImage()
   return true
 }
-Image.getSize = (_uri: string, _success: (width: number, height: number) => void, failure?: (error: unknown) => void) => {
-  failure?.(new Error('Image.getSize is not available on NitroUI.'))
+Image.getSize = (uri: string, success: (width: number, height: number) => void, failure?: (error: unknown) => void) => {
+  if (isLocalFileUri(uri)) {
+    MediaProcessing.probeImageDimensions(uri).then(
+      dims => success(dims.width, dims.height),
+      error => failure?.(error),
+    )
+    return
+  }
+  loaderFor(uri).loadImage().then(
+    image => success(image.width, image.height),
+    error => failure?.(error),
+  )
 }
 
 export const ImageBackground = Image

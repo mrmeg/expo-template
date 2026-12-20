@@ -203,6 +203,15 @@ Everything the Expo app shows on a phone, from the same source:
   app runs. A page opened for checkout comes back by `<scheme>://billing/return`
   and the screen that opened it gets the result.
 - **App state.** Active, inactive and background, as `AppState` reports them.
+- **Media.** Native photo library picker (`PHPickerViewController` on iOS,
+  Android Photo Picker on Android) with multi-select, metadata and EXIF; local
+  file stat, reads/writes and streaming PUT uploads with progress and
+  cancellation; native image probing, orientation-baked resizing, HEIC decoding
+  and JPEG/PNG/WebP compression; video thumbnail extraction; and native video
+  and audio playback (`AVPlayer`/`AVPlayerLayer`/`AVPlayerViewController` on
+  iOS, Media3 `ExoPlayer`/`PlayerView` on Android) driving the kit's `Video` and
+  `AudioPlayer` components with controls, seeking, mute, looping, poster and
+  bundled clips.
 - **System pieces.** Alerts, haptics, the clipboard, the keychain, opening links.
 
 With a blank `.env` every optional feature is closed and says why, as in the
@@ -210,13 +219,14 @@ Expo app.
 
 ### Where it differs from the Expo app
 
-Not available on NitroUI 0.6.1, each with what the app does instead:
+NitroUI 0.6.1 does not ship these out of the box, and the port does not add
+them yet — each with what the app does instead:
 
 - **No web.** NitroUI targets iOS and Android only.
-- **Video and audio do not play.** There is no player view. The kit's players
-  draw their poster, controls and layout and stay idle.
-- **No photo picker, camera or file access.** Upload in the Media tab ends as if
-  the person cancelled.
+- **No camera capture, Picture in Picture or lock-screen media controls.** The
+  template app itself uses the photo library rather than the camera; calling
+  `launchCameraAsync` ends as cancelled, `isPictureInPictureSupported()` returns
+  `false`, and `setActiveForLockScreen` is a no-op.
 - **A web page opens in the system browser**, not in a sheet over the app. The
   hand-off still ends as it should: with the return link, or as dismissed when
   the person comes back without one (`rn/authSession.ts`).
@@ -307,6 +317,10 @@ is small and takes a NitroUI view or nothing:
 | Secure store | The keychain on iOS, the Keystore on Android, for the session |
 | Chrome colours | The window tint on iOS; the tab bar's colours on Android, which NitroUI hardcodes |
 | App events | The link the app was launched with, links while it runs, and active, inactive and background. They come from the scene delegate and the Activity, which hand them to the module |
+| Media picker | `PHPickerViewController` on iOS and Android Photo Picker (`PickVisualMedia` / `PickMultipleVisualMedia`), copying selections to cache with dimensions, MIME type, size, duration and EXIF |
+| File access & upload | Cache/document directories, stat, byte read/write/delete, and streaming disk-to-HTTP uploads with progress callbacks and task cancellation |
+| Image & thumbnail processing | Orientation-aware dimension probing, HEIC decoding, resizing and JPEG/PNG/WebP re-encoding (`ImageIO` / `ImageDecoder`), plus video frame extraction (`AVAssetImageGenerator` / `MediaMetadataRetriever`) |
+| `MediaPlayer` & `VideoSurfaceView` | `AVPlayer` + `AVPlayerLayer` / `AVPlayerViewController` on iOS, Media3 `ExoPlayer` + `PlayerView` (`TextureView`) on Android, backing `expo-video` and `expo-audio` |
 
 ## Patches to NitroUI
 
@@ -365,8 +379,8 @@ see a few moves later.
 What exists to run:
 
 - `bun run typecheck`: this app's files.
-- `bun run test`: 45 tests that need no device.
-- `bun run nitro-ui test … Modules/Host/tests/host`: the native module, 24 tests
+- `bun run test`: 51 tests that need no device.
+- `bun run nitro-ui test … Modules/Host/tests/host`: the native module, 31 tests
   on a device.
 - Everything visual is checked by driving the app on a simulator and a phone
   through the log sink's commands and screenshots. There is no UI test suite.
@@ -463,9 +477,11 @@ What bit, and is written down in `AGENTS.md`:
 - **A real sign-in.** The Cognito client passes its tests against a scripted
   pool and has not signed in to a real one from a device: that needs a test
   account.
-- **Billing and the Media tab's server routes**, which need a signed-in session.
-  The browser hand-off was run with a stand-in page and a return link sent from
-  the shell, not with Stripe.
+- **Billing and live R2 media routes**, which need a signed-in session. The
+  browser hand-off was run with a stand-in page and a return link sent from the
+  shell, not with Stripe. The media picker, image processing, video thumbnail
+  extraction, upload queue and streaming PUT upload (with progress and
+  cancellation) are proven against a local HTTP server, not live R2.
 - **Layout against the Expo app, side by side.** No Expo build was on the test
   devices. Two places to compare first: MediaSelectionBar's header, and how wide
   a "Full width" button is in the Button page's preview.

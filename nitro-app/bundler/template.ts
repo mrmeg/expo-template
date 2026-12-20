@@ -125,8 +125,9 @@ const ROUTES_ID = 'virtual:app-routes'
 const SINK_ID = 'virtual:dev-sink'
 /** Folders of this app whose files opt out of the React Compiler. */
 const UNCOMPILED = ['rn', 'shims', 'overlay']
-const ASSET_REQUIRE = /\brequire\(\s*(["'])([^"']+\.(?:png|jpe?g|webp|svg|ttf|otf))\1\s*\)/g
+const ASSET_REQUIRE = /\brequire\(\s*(["'])([^"']+\.(?:png|jpe?g|webp|svg|ttf|otf|mp4|m4v|mov|webm|m4a|mp3|wav|aac))\1\s*\)/g
 const FONT_FILE = /\.(ttf|otf)$/
+const MEDIA_FILE = /\.(mp4|m4v|mov|webm|m4a|mp3|wav|aac)$/i
 const ROUTE_FILE = /\.(tsx|ts|jsx|js)$/
 const PLATFORM_SUFFIX = /\.(ios|android|native|web)$/
 
@@ -379,10 +380,10 @@ const template: BundlerPluginFactory = ({ root, platform, mode }) => {
       if (path.includes('/node_modules/@rn-primitives/') && /\.m?js$/.test(path)) {
         return { code: readFileSync(path, 'utf8'), moduleType: 'jsx' }
       }
-      // NitroUI packages images and fonts. Video and audio files have no player to go to, so a
-      // `require` of one gives a name that says so in place of the bytes.
+      // Bundled video and audio files from `assets/media/` are copied into each app's native bundle
+      // during Xcode/Gradle builds and resolved by `Modules/Host`'s `MediaSourceResolver`.
       if (/\.(mp4|m4v|mov|webm|m4a|mp3|wav|aac)$/i.test(path)) {
-        return { code: `export default ${JSON.stringify(`unbundled:${basename(path)}`)}\n`, moduleType: 'js' }
+        return { code: `export default ${JSON.stringify(`bundled-media:${basename(path)}`)}\n`, moduleType: 'js' }
       }
       if (insideRepoSource(path) && isLoaderFile(path)) {
         const source = readFileSync(path, 'utf8')
@@ -415,7 +416,7 @@ const template: BundlerPluginFactory = ({ root, platform, mode }) => {
         replaced = replaced.replace(ASSET_REQUIRE, (_match, _quote: string, path: string) => {
           let index = assets.indexOf(path)
           if (index === -1) index = assets.push(path) - 1
-          if (FONT_FILE.test(path)) return `__asset${index}`
+          if (FONT_FILE.test(path) || MEDIA_FILE.test(path)) return `__asset${index}`
           images = true
           return `__assetId(__asset${index})`
         })

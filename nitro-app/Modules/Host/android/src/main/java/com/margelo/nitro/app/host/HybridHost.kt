@@ -112,6 +112,57 @@ class HybridHost : HybridHostSpec() {
 
   override fun describeView(view: HybridViewSpec): String = ViewDescription.json(NativeViews.of(view))
 
+  override fun pickMedia(options: MediaPickerOptions): Promise<MediaPickerResult> {
+    val promise = Promise<MediaPickerResult>()
+    MediaPicker.present(
+      options = options,
+      onSuccess = { result -> promise.resolve(result) },
+      onError = { error -> promise.reject(error) },
+    )
+    return promise
+  }
+
+  override fun getCacheDirectory(): String = FileOps.cacheDirectory(AndroidHost.context)
+
+  override fun getDocumentDirectory(): String = FileOps.documentDirectory(AndroidHost.context)
+
+  override fun statFile(uri: String): FileStat = FileOps.stat(AndroidHost.context, uri)
+
+  override fun readFileBase64(uri: String): Promise<String> =
+    Promise.parallel(FileOps.executor) { FileOps.readBase64(AndroidHost.context, uri) }
+
+  override fun writeFileBase64(uri: String, base64: String): Promise<Unit> =
+    Promise.parallel(FileOps.executor) { FileOps.writeBase64(uri, base64) }
+
+  override fun deleteFile(uri: String) = FileOps.delete(uri)
+
+  override fun uploadFile(
+    taskId: String,
+    options: FileUploadOptions,
+    onProgress: Callback<(progress: FileUploadProgress) -> Unit>?,
+  ): Promise<FileUploadResult> {
+    val promise = Promise<FileUploadResult>()
+    FileUploader.upload(
+      taskId = taskId,
+      options = options,
+      onProgress = onProgress,
+      onSuccess = { result -> promise.resolve(result) },
+      onError = { error -> promise.reject(error) },
+    )
+    return promise
+  }
+
+  override fun cancelUpload(taskId: String) = FileUploader.cancel(taskId)
+
+  override fun probeImageDimensions(uri: String): Promise<ImageDimensions> =
+    Promise.parallel(ImageProcessor.executor) { ImageProcessor.probeDimensions(uri) }
+
+  override fun manipulateImage(options: ManipulateImageOptions): Promise<ManipulatedImageResult> =
+    Promise.parallel(ImageProcessor.executor) { ImageProcessor.manipulate(AndroidHost.context, options) }
+
+  override fun extractVideoThumbnail(uri: String, timeSeconds: Double): Promise<ManipulatedImageResult> =
+    Promise.parallel(VideoThumbnailer.executor) { VideoThumbnailer.extract(AndroidHost.context, uri, timeSeconds) }
+
   companion object : HybridHostSpec.Companion {
     // One thread keeps Keystore and SharedPreferences access in order.
     private val secureStoreExecutor = Executors.newSingleThreadExecutor()

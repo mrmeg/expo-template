@@ -4,16 +4,10 @@
  * The pool is a list of replies, one per expected call, so each test also pins
  * what is sent. The keychain is a map.
  */
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { hostMock } from './hostMock'
 
 const keychain = new Map<string, string>()
-mock.module('app-host', () => ({
-  SecureStore: {
-    getItem: async (key: string) => keychain.get(key),
-    setItem: async (key: string, value: string) => void keychain.set(key, value),
-    removeItem: async (key: string) => void keychain.delete(key),
-  },
-}))
 
 interface Sent {
   target: string
@@ -24,7 +18,8 @@ type Reply = { ok: Record<string, unknown> } | { error: string; message?: string
 let replies: Reply[] = []
 let sent: Sent[] = []
 
-globalThis.fetch = (async (url: string, init: { headers: Record<string, string>; body: string }) => {
+const originalFetch = globalThis.fetch
+const mockFetch = (async (url: string, init: { headers: Record<string, string>; body: string }) => {
   sent.push({ target: init.headers['X-Amz-Target']!.split('.')[1]!, body: JSON.parse(init.body) })
   expect(url).toBe('https://cognito-idp.us-east-1.amazonaws.com/')
   const reply = replies.shift()
@@ -35,6 +30,19 @@ globalThis.fetch = (async (url: string, init: { headers: Record<string, string>;
   }
   return new Response(JSON.stringify(reply.ok), { status: 200 })
 }) as unknown as typeof fetch
+
+beforeAll(() => {
+  globalThis.fetch = mockFetch
+  hostMock.secureStore = {
+    getItem: async (key: string) => keychain.get(key),
+    setItem: async (key: string, value: string) => void keychain.set(key, value),
+    removeItem: async (key: string) => void keychain.delete(key),
+  }
+})
+
+afterAll(() => {
+  globalThis.fetch = originalFetch
+})
 
 function jwt(payload: Record<string, unknown>): string {
   const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')

@@ -1,35 +1,121 @@
 /**
- * `expo-file-system`. NitroUI 0.6.1 has no file API. The media package reads
- * a picked file through this, and nothing can be picked here
- * (`expo-image-picker`), so these are reached only if a caller invents a path.
+ * `expo-file-system` backed by `Modules/Host` (`FileOps`).
+ * Provides synchronous `exists`/`size` stat, async byte/text reads and writes,
+ * file deletion, and `Paths.cache` / `Paths.document`.
  */
-const UNAVAILABLE = 'The file system is not available on NitroUI.'
+import { FileSystem } from 'app-host'
 
-export class File {
-  uri: string
-  exists = false
-  size = 0
-  constructor(...parts: string[]) {
-    this.uri = parts.join('/')
+const FILE_BRAND = Symbol.for('nitro-app.expo-file-system.File')
+
+function joinParts(parts: readonly (string | { uri: string })[]): string {
+  const segments: string[] = []
+  for (const part of parts) {
+    const raw = typeof part === 'string' ? part : part.uri
+    if (!raw) continue
+    if (segments.length === 0) {
+      segments.push(raw.replace(/\/+$/, ''))
+    } else {
+      segments.push(raw.replace(/^\/+/, '').replace(/\/+$/, ''))
+    }
   }
-  bytes(): Promise<Uint8Array> {
-    return Promise.reject(new Error(UNAVAILABLE))
+  return segments.join('/')
+}
+
+function decodeUtf8(bytes: Uint8Array): string {
+  if (typeof TextDecoder !== 'undefined') {
+    return new TextDecoder('utf-8').decode(bytes)
   }
-  arrayBuffer(): Promise<ArrayBuffer> {
-    return Promise.reject(new Error(UNAVAILABLE))
+  let out = ''
+  for (let i = 0; i < bytes.length; i++) {
+    out += String.fromCharCode(bytes[i] as number)
   }
-  text(): Promise<string> {
-    return Promise.reject(new Error(UNAVAILABLE))
+  return out
+}
+
+function encodeUtf8(text: string): ArrayBuffer {
+  if (typeof TextEncoder !== 'undefined') {
+    const encoded = new TextEncoder().encode(text)
+    return encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength)
   }
-  delete(): void {}
+  const bytes = new Uint8Array(text.length)
+  for (let i = 0; i < text.length; i++) {
+    bytes[i] = text.charCodeAt(i) & 0xff
+  }
+  return bytes.buffer
 }
 
 export class Directory {
-  uri: string
-  exists = false
-  constructor(...parts: string[]) {
-    this.uri = parts.join('/')
+  readonly uri: string
+
+  constructor(...parts: (string | { uri: string })[]) {
+    this.uri = joinParts(parts)
+  }
+
+  get exists(): boolean {
+    const stat = FileSystem.stat(this.uri)
+    return stat.exists && stat.isDirectory
   }
 }
 
-export const Paths = { cache: new Directory('cache'), document: new Directory('document') }
+export class File {
+  readonly [FILE_BRAND] = true
+  readonly uri: string
+
+  constructor(...parts: (string | { uri: string })[]) {
+    this.uri = joinParts(parts)
+  }
+
+  get exists(): boolean {
+    const stat = FileSystem.stat(this.uri)
+    return stat.exists && !stat.isDirectory
+  }
+
+  get size(): number {
+    const stat = FileSystem.stat(this.uri)
+    return stat.exists && !stat.isDirectory ? stat.size : 0
+  }
+
+  async arrayBuffer(): Promise<ArrayBuffer> {
+    return FileSystem.readBytes(this.uri)
+  }
+
+  async bytes(): Promise<Uint8Array> {
+    const buffer = await FileSystem.readBytes(this.uri)
+    return new Uint8Array(buffer)
+  }
+
+  async text(): Promise<string> {
+    const data = await this.bytes()
+    return decodeUtf8(data)
+  }
+
+  async write(content: string | Uint8Array | ArrayBuffer): Promise<void> {
+    if (typeof content === 'string') {
+      await FileSystem.writeBytes(this.uri, encodeUtf8(content))
+      return
+    }
+    if (content instanceof ArrayBuffer) {
+      await FileSystem.writeBytes(this.uri, content)
+      return
+    }
+    const sliced = content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength) as ArrayBuffer
+    await FileSystem.writeBytes(this.uri, sliced)
+  }
+
+  delete(): void {
+    FileSystem.delete(this.uri)
+  }
+}
+
+export function isExpoFile(value: unknown): value is File {
+  return typeof value === 'object' && value !== null && FILE_BRAND in value
+}
+
+export const Paths = {
+  get cache(): Directory {
+    return new Directory(FileSystem.cacheDirectory)
+  },
+  get document(): Directory {
+    return new Directory(FileSystem.documentDirectory)
+  },
+}

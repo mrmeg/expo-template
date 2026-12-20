@@ -3,9 +3,18 @@ import type { Label, ScrollView, TextInput, View } from 'nitro-ui-renderer/hybri
 import type { AccessibilityOptions } from './types/AccessibilityOptions'
 import type { AlertOptions } from './types/AlertOptions'
 import type { ContentOffset } from './types/ContentOffset'
+import type { FileStat } from './types/FileStat'
+import type { FileUploadOptions } from './types/FileUploadOptions'
+import type { FileUploadProgress } from './types/FileUploadProgress'
+import type { FileUploadResult } from './types/FileUploadResult'
 import type { HapticImpactStyle } from './types/HapticImpactStyle'
 import type { HapticNotificationType } from './types/HapticNotificationType'
+import type { ImageDimensions } from './types/ImageDimensions'
 import type { KeyboardDismissMode } from './types/KeyboardDismissMode'
+import type { ManipulateImageOptions } from './types/ManipulateImageOptions'
+import type { ManipulatedImageResult } from './types/ManipulatedImageResult'
+import type { MediaPickerOptions } from './types/MediaPickerOptions'
+import type { MediaPickerResult } from './types/MediaPickerResult'
 import type { TextInputOptions } from './types/TextInputOptions'
 
 export * from '#nitro/Host'
@@ -83,4 +92,33 @@ export declare class Host extends HybridObject {
 
   /** Testing: a JSON description of the native view's accessibility, text input and scroll settings. */
   describeView(view: View): string
+
+  // Media picker
+  pickMedia(options: MediaPickerOptions): Promise<MediaPickerResult>
+
+  // File system
+  getCacheDirectory(): string
+  getDocumentDirectory(): string
+  statFile(uri: string): FileStat
+  /**
+   * Uses base64 strings across the bridge rather than `ArrayBuffer` because this module links
+   * `NitroUIRenderer`, whose generated `NitroUIRenderer-Swift.h` already emits `TypeMetadataTrait<ArrayBuffer>`.
+   * Disk uploads, image processing and video playback stay native by file URI.
+   */
+  readFileBase64(uri: string): Promise<string>
+  writeFileBase64(uri: string, base64: string): Promise<void>
+  deleteFile(uri: string): void
+
+  // Streaming file upload with progress and cancellation
+  uploadFile(
+    taskId: string,
+    options: FileUploadOptions,
+    onProgress: ((progress: FileUploadProgress) => void) | undefined,
+  ): Promise<FileUploadResult>
+  cancelUpload(taskId: string): void
+
+  // Image manipulation and video thumbnails
+  probeImageDimensions(uri: string): Promise<ImageDimensions>
+  manipulateImage(options: ManipulateImageOptions): Promise<ManipulatedImageResult>
+  extractVideoThumbnail(uri: string, timeSeconds: number): Promise<ManipulatedImageResult>
 }

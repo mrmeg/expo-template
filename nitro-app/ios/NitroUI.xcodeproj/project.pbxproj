@@ -159,7 +159,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$NITRO_BUN_BINARY\" \"$NITRO_CLI_PATH\" bundle --root \"$NITRO_PROJECT_ROOT\" --xcode\n";
+			shellScript = "\"$NITRO_BUN_BINARY\" \"$NITRO_CLI_PATH\" bundle --root \"$NITRO_PROJECT_ROOT\" --xcode\nMEDIA_SRC=\"$NITRO_PROJECT_ROOT/../assets/media\"\nMEDIA_DST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/media\"\nif [ -d \"$MEDIA_SRC\" ]; then\n  mkdir -p \"$MEDIA_DST\"\n  for f in \"$MEDIA_SRC\"/*.mp4 \"$MEDIA_SRC\"/*.m4v \"$MEDIA_SRC\"/*.mov \"$MEDIA_SRC\"/*.webm \"$MEDIA_SRC\"/*.m4a \"$MEDIA_SRC\"/*.mp3 \"$MEDIA_SRC\"/*.wav \"$MEDIA_SRC\"/*.aac; do\n    if [ -f \"$f\" ]; then cp -f \"$f\" \"$MEDIA_DST/\"; fi\n  done\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

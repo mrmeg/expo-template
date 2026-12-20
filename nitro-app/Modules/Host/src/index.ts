@@ -4,13 +4,25 @@ import { Host } from './Host.nitro'
 import type { AccessibilityOptions } from './types/AccessibilityOptions'
 import type { AlertOptions } from './types/AlertOptions'
 import type { ContentOffset } from './types/ContentOffset'
+import type { FileStat } from './types/FileStat'
+import type { FileUploadOptions } from './types/FileUploadOptions'
+import type { FileUploadProgress } from './types/FileUploadProgress'
+import type { FileUploadResult } from './types/FileUploadResult'
 import type { HapticImpactStyle } from './types/HapticImpactStyle'
 import type { HapticNotificationType } from './types/HapticNotificationType'
+import type { ImageDimensions } from './types/ImageDimensions'
+import type { ManipulateImageOptions } from './types/ManipulateImageOptions'
+import type { ManipulatedImageResult } from './types/ManipulatedImageResult'
+import type { MediaPickerOptions } from './types/MediaPickerOptions'
+import type { MediaPickerResult } from './types/MediaPickerResult'
 import type { ScrollOptions } from './types/ScrollOptions'
 import type { TextInputOptions as NativeTextInputOptions } from './types/TextInputOptions'
 
 export { PassthroughView, type PassthroughViewProps } from './PassthroughView'
 export { PassthroughView as PassthroughViewHybrid } from './PassthroughView.nitro'
+export { MediaPlayer } from './MediaPlayer.nitro'
+export { VideoSurfaceView, type VideoSurfaceViewProps } from './VideoSurfaceView'
+export { VideoSurfaceView as VideoSurfaceViewHybrid } from './VideoSurfaceView.nitro'
 export type { AccessibilityOptions } from './types/AccessibilityOptions'
 export type { AccessibilityRole } from './types/AccessibilityRole'
 export type { AlertButton } from './types/AlertButton'
@@ -19,10 +31,21 @@ export type { AlertOptions } from './types/AlertOptions'
 export type { AutoCapitalize } from './types/AutoCapitalize'
 export type { AutoComplete } from './types/AutoComplete'
 export type { ContentOffset } from './types/ContentOffset'
+export type { FileStat } from './types/FileStat'
+export type { FileUploadOptions } from './types/FileUploadOptions'
+export type { FileUploadProgress } from './types/FileUploadProgress'
+export type { FileUploadResult } from './types/FileUploadResult'
 export type { HapticImpactStyle } from './types/HapticImpactStyle'
 export type { HapticNotificationType } from './types/HapticNotificationType'
+export type { ImageDimensions } from './types/ImageDimensions'
 export type { KeyboardDismissMode } from './types/KeyboardDismissMode'
 export type { KeyboardType } from './types/KeyboardType'
+export type { ManipulateImageOptions } from './types/ManipulateImageOptions'
+export type { ManipulatedImageResult } from './types/ManipulatedImageResult'
+export type { MediaPickerOptions } from './types/MediaPickerOptions'
+export type { MediaPickerResult } from './types/MediaPickerResult'
+export type { MediaPlayerState } from './types/MediaPlayerState'
+export type { PickedMediaItem } from './types/PickedMediaItem'
 export type { ReturnKeyType } from './types/ReturnKeyType'
 export type { ScrollOptions } from './types/ScrollOptions'
 export type { TextAlign } from './types/TextAlign'
@@ -242,4 +265,101 @@ export const AppEvents = {
 /** Testing: the native settings this module changes on a view, as an object. */
 export function describeView(view: View): Record<string, unknown> {
   return JSON.parse(host.describeView(view)) as Record<string, unknown>
+}
+
+// Media picker
+
+export function pickMedia(options: MediaPickerOptions): Promise<MediaPickerResult> {
+  return host.pickMedia(options)
+}
+
+// File system & uploads
+
+const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+const BASE64_LOOKUP = (() => {
+  const table = new Int16Array(128).fill(-1)
+  for (let i = 0; i < BASE64_ALPHABET.length; i++) {
+    table[BASE64_ALPHABET.charCodeAt(i)] = i
+  }
+  return table
+})()
+
+function encodeBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  const chunks: string[] = []
+  const len = bytes.length
+  for (let i = 0; i < len; i += 3) {
+    const a = bytes[i]!
+    const b = i + 1 < len ? bytes[i + 1]! : 0
+    const c = i + 2 < len ? bytes[i + 2]! : 0
+    const triple = (a << 16) | (b << 8) | c
+    chunks.push(
+      BASE64_ALPHABET[(triple >> 18) & 63]! +
+        BASE64_ALPHABET[(triple >> 12) & 63]! +
+        (i + 1 < len ? BASE64_ALPHABET[(triple >> 6) & 63]! : '=') +
+        (i + 2 < len ? BASE64_ALPHABET[triple & 63]! : '='),
+    )
+  }
+  return chunks.join('')
+}
+
+function decodeBase64(base64: string): ArrayBuffer {
+  const cleaned = base64.replace(/[\r\n\s=]/g, '')
+  const out = new Uint8Array(Math.floor((cleaned.length * 3) / 4))
+  let offset = 0
+  for (let i = 0; i < cleaned.length; i += 4) {
+    const a = BASE64_LOOKUP[cleaned.charCodeAt(i)] ?? 0
+    const b = i + 1 < cleaned.length ? (BASE64_LOOKUP[cleaned.charCodeAt(i + 1)] ?? 0) : 0
+    const c = i + 2 < cleaned.length ? (BASE64_LOOKUP[cleaned.charCodeAt(i + 2)] ?? 0) : 0
+    const d = i + 3 < cleaned.length ? (BASE64_LOOKUP[cleaned.charCodeAt(i + 3)] ?? 0) : 0
+    out[offset++] = (a << 2) | (b >> 4)
+    if (i + 2 < cleaned.length) out[offset++] = ((b & 15) << 4) | (c >> 2)
+    if (i + 3 < cleaned.length) out[offset++] = ((c & 3) << 6) | d
+  }
+  return out.buffer
+}
+
+export const FileSystem = {
+  get cacheDirectory(): string {
+    return host.getCacheDirectory()
+  },
+  get documentDirectory(): string {
+    return host.getDocumentDirectory()
+  },
+  stat(uri: string): FileStat {
+    return host.statFile(uri)
+  },
+  async readBytes(uri: string): Promise<ArrayBuffer> {
+    return decodeBase64(await host.readFileBase64(uri))
+  },
+  async writeBytes(uri: string, data: ArrayBuffer): Promise<void> {
+    await host.writeFileBase64(uri, encodeBase64(data))
+  },
+  delete(uri: string): void {
+    host.deleteFile(uri)
+  },
+  upload(
+    taskId: string,
+    options: FileUploadOptions,
+    onProgress?: (progress: FileUploadProgress) => void,
+  ): Promise<FileUploadResult> {
+    return host.uploadFile(taskId, options, onProgress)
+  },
+  cancelUpload(taskId: string): void {
+    host.cancelUpload(taskId)
+  },
+}
+
+// Image processing & video thumbnails
+
+export const MediaProcessing = {
+  probeImageDimensions(uri: string): Promise<ImageDimensions> {
+    return host.probeImageDimensions(uri)
+  },
+  manipulateImage(options: ManipulateImageOptions): Promise<ManipulatedImageResult> {
+    return host.manipulateImage(options)
+  },
+  extractVideoThumbnail(uri: string, timeSeconds: number): Promise<ManipulatedImageResult> {
+    return host.extractVideoThumbnail(uri, timeSeconds)
+  },
 }

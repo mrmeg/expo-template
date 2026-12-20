@@ -7,9 +7,13 @@ import newsreader from '@expo-google-fonts/newsreader/400Regular/Newsreader_400R
 import {
   AppEvents,
   Clipboard,
+  FileSystem,
   Haptics,
+  MediaPlayer,
+  MediaProcessing,
   PassthroughView,
   SecureStore,
+  VideoSurfaceView,
   configureScroll,
   configureTextInput,
   describeView,
@@ -19,7 +23,9 @@ import {
   setAccessibility,
   setOnSubmitEditing,
   setTintColor,
+  type MediaPlayerState,
   type PassthroughViewHybrid,
+  type VideoSurfaceViewHybrid,
 } from 'app-host'
 
 const ios = Platform.OS === 'ios'
@@ -386,3 +392,197 @@ describe('app events', () => {
 // Keeps a reference so the import is used on both platforms.
 void TapGestureRecognizer
 void Text
+
+// Minimal valid 24x16 PNG for image probing and manipulation tests.
+const SAMPLE_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAACXBIWXMAAAABAAAAAQBPJcTWAAABe0lEQVR4nGOsY/jLgA3U/2OGs5mZEGr+MvxHiP9jgrNZsJpCBoAaNI/BAU1iH4qAI5xlz/APIezASDMXDVaDxBkuAMktTUpA8h+LOJDM3/gSSEoxnAWSJ5o1gCT3719AMqnpEViHHk4Xtbe0M/ybXVl3UVWdISFePCHBdcGC3UDxiV0TGH7OKKg9K8vIUFerW1tT29zSjOKiOgZQetkP5hyoZ2D4ncO8j4HBlsGGkWH7jpcHHXd7ejAweHxl+JrK3GjHwGBn8/+ffxPDwfqSdfUMzGBtHm8OZ+cE0zKwXV8wFBWZi/34tnDBZWRxU4ZDE9rSxb5/b25ehCy+Q8R2x4pXtHTRbgmG3ctOAsOIgR9F/DSDnXXVdRtQyrZhYDgCF1f6dhW7QWSA7OxsFINUNzEUFYfd4jna1/dUlg8U/dsF9YDRf+wkNzD6HzUjov/83x5Q9Nvh9lpf7yq3KOmiImnu33+AXEgiAoL8sgJggpzQbAxJkGiJaOrUqQDCyYH/MtCvUAAAAABJRU5ErkJggg=='
+
+function decodeSamplePng(): ArrayBuffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  const clean = SAMPLE_PNG_BASE64.replace(/=+$/, '')
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4))
+  let byteIndex = 0
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = alphabet.indexOf(clean[i]!)
+    const b = alphabet.indexOf(clean[i + 1]!)
+    const c = i + 2 < clean.length ? alphabet.indexOf(clean[i + 2]!) : 0
+    const d = i + 3 < clean.length ? alphabet.indexOf(clean[i + 3]!) : 0
+    out[byteIndex++] = (a << 2) | (b >> 4)
+    if (i + 2 < clean.length) out[byteIndex++] = ((b & 15) << 4) | (c >> 2)
+    if (i + 3 < clean.length) out[byteIndex++] = ((c & 3) << 6) | d
+  }
+  return out.buffer
+}
+
+describe('file system', () => {
+  it('writes, stats, reads and deletes a file in cache', async () => {
+    const cacheDir = FileSystem.cacheDirectory
+    const docDir = FileSystem.documentDirectory
+    expect(cacheDir.startsWith('file://')).toBe(true)
+    expect(docDir.startsWith('file://')).toBe(true)
+
+    const uri = `${cacheDir.replace(/\/+$/, '')}/host-fs-test-${Date.now()}.bin`
+    const payload = new Uint8Array([0, 1, 2, 42, 127, 255])
+    FileSystem.delete(uri)
+    expect(FileSystem.stat(uri).exists).toBe(false)
+
+    await FileSystem.writeBytes(uri, payload.buffer)
+    const stat = FileSystem.stat(uri)
+    expect(stat.exists).toBe(true)
+    expect(stat.isDirectory).toBe(false)
+    expect(stat.size).toBe(payload.byteLength)
+
+    const readBack = new Uint8Array(await FileSystem.readBytes(uri))
+    expect(Array.from(readBack)).toEqual(Array.from(payload))
+
+    FileSystem.delete(uri)
+    expect(FileSystem.stat(uri).exists).toBe(false)
+  })
+
+  it('rejects upload when the local file does not exist', async () => {
+    const missing = `${FileSystem.cacheDirectory.replace(/\/+$/, '')}/missing-${Date.now()}.bin`
+    let failed = false
+    try {
+      await FileSystem.upload('missing-test', {
+        url: 'http://127.0.0.1:9/upload',
+        fileUri: missing,
+        method: 'PUT',
+        contentType: 'application/octet-stream',
+      })
+    } catch {
+      failed = true
+    }
+    expect(failed).toBe(true)
+  })
+})
+
+describe('media processing', () => {
+  it('probes dimensions and resizes/re-encodes an image to JPEG', async () => {
+    const srcUri = `${FileSystem.cacheDirectory.replace(/\/+$/, '')}/host-sample-${Date.now()}.png`
+    await FileSystem.writeBytes(srcUri, decodeSamplePng())
+    try {
+      const dims = await MediaProcessing.probeImageDimensions(srcUri)
+      expect(dims).toEqual({ width: 24, height: 16 })
+
+      const encoded = await MediaProcessing.manipulateImage({
+        uri: srcUri,
+        resizeWidth: 12,
+        resizeHeight: 8,
+        format: 'jpeg',
+        compress: 0.85,
+      })
+      try {
+        expect(encoded.width).toBe(12)
+        expect(encoded.height).toBe(8)
+        const stat = FileSystem.stat(encoded.uri)
+        expect(stat.exists).toBe(true)
+        expect(stat.size).toBeGreaterThan(0)
+        const probed = await MediaProcessing.probeImageDimensions(encoded.uri)
+        expect(probed).toEqual({ width: 12, height: 8 })
+      } finally {
+        FileSystem.delete(encoded.uri)
+      }
+    } finally {
+      FileSystem.delete(srcUri)
+    }
+  })
+
+  it('extracts a video thumbnail from bundled landscape.mp4', async () => {
+    const thumb = await MediaProcessing.extractVideoThumbnail('bundled-media:landscape.mp4', 0.5)
+    try {
+      expect(thumb.width).toBe(640)
+      expect(thumb.height).toBe(360)
+      const stat = FileSystem.stat(thumb.uri)
+      expect(stat.exists).toBe(true)
+      expect(stat.size).toBeGreaterThan(100)
+    } finally {
+      FileSystem.delete(thumb.uri)
+    }
+  })
+})
+
+describe('media playback', () => {
+  it('plays bundled video in VideoSurfaceView, advances time, seeks and pauses', async () => {
+    const player = new MediaPlayer()
+    let latest: MediaPlayerState = player.getState()
+    player.setOnStateChange((state) => { latest = state })
+    player.setTimeUpdateInterval(0.1)
+    player.setMuted(true)
+    player.load('bundled-media:landscape.mp4', undefined)
+
+    try {
+      const surface = await mount<VideoSurfaceViewHybrid>((ref) => (
+        <VideoSurfaceView ref={ref} player={player} contentFit="contain" layout={{ width: 240, height: 135 }} />
+      ))
+      expect(surface.getFrame().width).toBeCloseTo(240, 0)
+
+      await waitFor(() => expect(latest.status).toBe('readyToPlay'), { timeout: 8000 })
+      expect(latest.duration).toBeGreaterThan(5)
+      expect(latest.hasVideoTrack).toBe(true)
+      expect(latest.videoWidth).toBe(640)
+      expect(latest.videoHeight).toBe(360)
+
+      player.play()
+      await waitFor(() => {
+        const s = player.getState()
+        expect(s.playing).toBe(true)
+        expect(s.currentTime).toBeGreaterThan(0.2)
+      }, { timeout: 6000 })
+
+      await player.seekTo(4.0)
+      await waitFor(() => {
+        expect(player.getState().currentTime).toBeGreaterThanOrEqual(3.5)
+      }, { timeout: 4000 })
+
+      player.pause()
+      await waitFor(() => expect(player.getState().playing).toBe(false), { timeout: 4000 })
+    } finally {
+      player.release()
+    }
+  })
+
+  it('plays bundled audio, advances time, seeks and pauses', async () => {
+    const player = new MediaPlayer()
+    let latest: MediaPlayerState = player.getState()
+    player.setOnStateChange((state) => { latest = state })
+    player.setTimeUpdateInterval(0.1)
+    player.setMuted(true)
+    player.load('bundled-media:tone.m4a', undefined)
+
+    try {
+      await waitFor(() => expect(latest.status).toBe('readyToPlay'), { timeout: 8000 })
+      expect(latest.duration).toBeGreaterThan(15)
+
+      player.play()
+      await waitFor(() => {
+        const s = player.getState()
+        expect(s.playing).toBe(true)
+        expect(s.currentTime).toBeGreaterThan(0.2)
+      }, { timeout: 6000 })
+
+      await player.seekTo(5.0)
+      await waitFor(() => {
+        expect(player.getState().currentTime).toBeGreaterThanOrEqual(4.5)
+      }, { timeout: 4000 })
+
+      player.pause()
+      await waitFor(() => expect(player.getState().playing).toBe(false), { timeout: 4000 })
+    } finally {
+      player.release()
+    }
+  })
+
+  it('reports an error state for a missing bundled media file', async () => {
+    const player = new MediaPlayer()
+    let latest: MediaPlayerState = player.getState()
+    player.setOnStateChange((state) => { latest = state })
+    player.load('bundled-media:missing-file.mp4', undefined)
+    try {
+      await waitFor(() => expect(latest.status).toBe('error'), { timeout: 5000 })
+      expect(typeof latest.errorMessage).toBe('string')
+      expect((latest.errorMessage ?? '').length).toBeGreaterThan(0)
+    } finally {
+      player.release()
+    }
+  })
+})

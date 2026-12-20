@@ -36,6 +36,21 @@ android {
       signingConfig = signingConfigs.getByName("debug")
     }
   }
+  androidResources {
+    noCompress += listOf("mp4", "m4v", "mov", "webm", "m4a", "mp3", "wav", "aac")
+  }
+  sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/bundledMedia"))
+}
+
+val copyBundledMedia = tasks.register<Sync>("copyBundledMedia") {
+  from(file("../../../assets/media")) {
+    include("*.mp4", "*.m4v", "*.mov", "*.webm", "*.m4a", "*.mp3", "*.wav", "*.aac")
+  }
+  into(layout.buildDirectory.dir("generated/bundledMedia/media"))
+}
+
+tasks.named("preBuild") {
+  dependsOn(copyBundledMedia)
 }
 
 dependencies {
