@@ -6,7 +6,7 @@
  * (`src/app/theme.ts`). `<html>` carries the request hints the server drew
  * with; the browser's first render reads them back (`src/app/hints.ts`).
  */
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useLocation } from '@tanstack/react-router'
 import { useEffect, type ReactNode } from 'react'
 import { I18nextProvider } from 'react-i18next'
 
@@ -79,21 +79,33 @@ function Document({ children }: { children: ReactNode }) {
   )
 }
 
+/** Routes that render outside the app shell (no rail, no top bar), matching Expo's root stack. */
+const SHELLLESS_PATHS = new Set(['/billing/return'])
+
+function isShelllessPath(pathname: string): boolean {
+  const normalized = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
+  return SHELLLESS_PATHS.has(normalized)
+}
+
 function Root() {
   const { i18n, hints } = Route.useRouteContext()
   const hasSeenOnboarding = useOnboardingGateSeen(hints.hasSeenOnboarding)
+  const pathname = useLocation({ select: location => location.pathname })
+  const shellless = isShelllessPath(pathname)
   // In the browser only, after hydration: the session is the visitor's, and the server has no token.
   useEffect(startAuth, [])
   return (
     <HintsContext value={hints}>
       <I18nextProvider i18n={i18n}>
-        {hasSeenOnboarding
-          ? (
-              <Shell>
-                <Outlet />
-              </Shell>
-            )
-          : <OnboardingGate />}
+        {!hasSeenOnboarding
+          ? <OnboardingGate />
+          : shellless
+            ? <Outlet />
+            : (
+                <Shell>
+                  <Outlet />
+                </Shell>
+              )}
       </I18nextProvider>
     </HintsContext>
   )

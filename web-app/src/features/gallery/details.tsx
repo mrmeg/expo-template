@@ -261,7 +261,9 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   TextInput: {
     summary: 'Labelled field with helper and error text, three variants, three sizes.',
     variants: [
-      { label: 'outline', render: () => <div style={{ minWidth: 200 }}><TextInput size="sm" placeholder="Outline" aria-label="Outline" /></div> },
+      { label: 'outline', render: () => <div style={{ minWidth: 200 }}><TextInput size="sm" variant="outline" placeholder="Outline" aria-label="Outline" /></div> },
+      { label: 'filled', render: () => <div style={{ minWidth: 200 }}><TextInput size="sm" variant="filled" placeholder="Filled" aria-label="Filled" /></div> },
+      { label: 'underlined', render: () => <div style={{ minWidth: 200 }}><TextInput size="sm" variant="underlined" label="Underlined" placeholder="Type here" /></div> },
       { label: 'with label', render: () => <div style={{ minWidth: 200 }}><TextInput size="sm" label="Email" placeholder="you@example.com" /></div> },
       { label: 'leading icon', render: () => <div style={{ minWidth: 220 }}><TextInput size="sm" leftIcon="search" placeholder="Search orders" aria-label="Search orders" /></div> },
       { label: 'error', render: () => <TextInput size="sm" defaultValue="not-an-email" errorText="Enter a valid email" aria-label="Email with error" /> },

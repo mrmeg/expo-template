@@ -1,6 +1,8 @@
-/** The loading mark: the kit's `loader` glyph, turning. A loop is right here: it is live state. */
+/**
+ * The loading ring, matching React Native Web's `ActivityIndicator`: a faint
+ * circular track with a quarter-arc indicator turning in `currentColor`.
+ */
 import { cx } from './cx'
-import { Icon } from './Icon'
 import styles from './Spinner.module.css'
 
 export interface SpinnerProps {
@@ -12,5 +14,18 @@ export interface SpinnerProps {
 }
 
 export function Spinner({ size = 16, label, className }: SpinnerProps) {
-  return <Icon name="loader" size={size} label={label} className={cx(styles.spinner, className)} />
+  return (
+    <span
+      className={cx(styles.root, className)}
+      style={{ width: size, height: size }}
+      {...(label === undefined
+        ? { 'aria-hidden': true }
+        : { 'role': 'progressbar', 'aria-label': label })}
+    >
+      <svg className={styles.spinner} viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true">
+        <circle className={styles.track} cx="16" cy="16" r="14" fill="none" strokeWidth="4" />
+        <circle className={styles.arc} cx="16" cy="16" r="14" fill="none" strokeWidth="4" />
+      </svg>
+    </span>
+  )
 }

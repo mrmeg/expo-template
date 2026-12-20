@@ -36,7 +36,11 @@ import styles from './LooksPage.module.css'
 import { LookSwatchStrip } from './LookSwatches'
 
 /** Tools ported to web-app so every row in the Tools group lands on a real page. */
-const PORTED_TOOL_ROUTES: Readonly<Record<string, '/looks/material-lab'>> = {
+const PORTED_TOOL_ROUTES: Readonly<
+  Record<string, '/looks/themed-showcase' | '/looks/surface-lab' | '/looks/material-lab'>
+> = {
+  'themed-showcase': '/looks/themed-showcase',
+  'surface-lab': '/looks/surface-lab',
   'material-lab': '/looks/material-lab',
 }
 

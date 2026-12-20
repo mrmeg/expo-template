@@ -71,7 +71,11 @@ export interface ImageProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onLoad
   fill?: boolean
   /** @default "none" */
   radius?: ImageRadius
-  /** A low-resolution picture's URL, shown while the picture loads. Blurhash and thumbhash strings need a decoder the web kit does not ship. */
+  /**
+   * Shown while the picture loads: a low-resolution picture URL, or a BlurHash
+   * string (bare, or with a `blurhash:/` prefix). BlurHash decoding loads
+   * lazily so pages without one never pull the decoder.
+   */
   placeholder?: string
   /** How the placeholder fills the frame. Defaults to `fit`, so it does not jump when the picture arrives. */
   placeholderFit?: ImageFit
@@ -128,8 +132,44 @@ function sourceSrcSet(source: ImageProps['source']): string | undefined {
   return entries.map(item => `${item.uri} ${item.width}w`).join(', ')
 }
 
-/** A string that is a location, not a hash: the only placeholders an `<img>` can draw. */
+/** A string that is a location, not a hash: drawn directly in an `<img>`. */
 const LOCATION_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|data:|blob:|\/|\.{1,2}\/)/i
+
+interface BlurhashSpec {
+  hash: string
+  width: number
+  height: number
+}
+
+function clampBlurhashDim(raw: string | undefined): number {
+  if (raw === undefined) return 32
+  const n = Number.parseInt(raw, 10)
+  return Number.isFinite(n) && n >= 1 ? Math.min(128, n) : 32
+}
+
+/**
+ * Classifies a `placeholder` string, matching `packages/ui/src/components/Image.tsx`:
+ * URLs draw directly, `thumbhash:/` is ignored, `blurhash:/<hash>[/<w>/<h>]`
+ * and bare strings decode lazily as BlurHash.
+ */
+function parsePlaceholder(placeholder: string | undefined): { url?: string; blurhash?: BlurhashSpec } {
+  if (placeholder === undefined || placeholder === '') return {}
+  if (placeholder.startsWith('thumbhash:/')) return {}
+  if (placeholder.startsWith('blurhash:/')) {
+    const parts = placeholder.slice('blurhash:/'.length).split('/')
+    const hash = parts[0] ?? ''
+    if (hash === '') return {}
+    return {
+      blurhash: {
+        hash,
+        width: clampBlurhashDim(parts[1]),
+        height: clampBlurhashDim(parts[2]),
+      },
+    }
+  }
+  if (LOCATION_LIKE.test(placeholder)) return { url: placeholder }
+  return { blurhash: { hash: placeholder, width: 32, height: 32 } }
+}
 
 export function Image({
   source,
@@ -201,9 +241,46 @@ export function Image({
     element.decode().then(() => settleLoaded(element), settleError)
   }, [key, settleLoaded, settleError])
 
+  const parsedPlaceholder = parsePlaceholder(placeholder)
+  const blurhashKey = parsedPlaceholder.blurhash === undefined
+    ? null
+    : `${parsedPlaceholder.blurhash.hash}@${parsedPlaceholder.blurhash.width}x${parsedPlaceholder.blurhash.height}`
+
+  const [decodedBlurhash, setDecodedBlurhash] = useState<{ key: string; url: string } | null>(null)
+  const [fadingPlaceholder, setFadingPlaceholder] = useState(false)
+
+  useEffect(() => {
+    if (parsedPlaceholder.blurhash === undefined || blurhashKey === null) return
+    if (status === 'error') return
+    const { hash, width, height } = parsedPlaceholder.blurhash
+    let cancelled = false
+    void import('./blurhash').then(({ blurhashToDataUrl }) => {
+      if (cancelled) return
+      const url = blurhashToDataUrl(hash, width, height)
+      if (url !== null) setDecodedBlurhash({ key: blurhashKey, url })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [blurhashKey, status])
+
+  // Keep the placeholder visible behind the image while a post-mount fade-in runs
+  // so it cross-dissolves cleanly into the loaded image instead of flashing muted.
+  useEffect(() => {
+    if (status === 'loaded' && entering && transition > 0) {
+      setFadingPlaceholder(true)
+      const timer = setTimeout(() => setFadingPlaceholder(false), transition)
+      return () => clearTimeout(timer)
+    }
+    setFadingPlaceholder(false)
+    return undefined
+  }, [status, entering, transition])
+
   const described = alt.trim() !== ''
   const failed = status === 'error'
-  const drawnPlaceholder = placeholder !== undefined && LOCATION_LIKE.test(placeholder) ? placeholder : undefined
+  const drawnPlaceholder = parsedPlaceholder.url
+    ?? (blurhashKey !== null && decodedBlurhash?.key === blurhashKey ? decodedBlurhash.url : undefined)
+  const showPlaceholder = drawnPlaceholder !== undefined && (status === 'loading' || fadingPlaceholder)
 
   const frameStyle: CSSProperties = {
     ...(fill || ratio !== undefined || maxWidth !== undefined || maxHeight !== undefined
@@ -228,7 +305,7 @@ export function Image({
       className={cx(styles.frame, status !== 'loaded' && styles.surface, entering && styles.entering, className)}
       style={frameStyle}
     >
-      {drawnPlaceholder !== undefined && status === 'loading'
+      {showPlaceholder
         ? (
             <img
               src={drawnPlaceholder}

@@ -1,10 +1,9 @@
 /*
  * Full-bleed onboarding layout and ambient glow, matching Expo's
- * `OnboardingFlow.tsx` + `ScreenGlow.tsx` + `AmbientGlow` (`Glass.tsx`).
+ * `OnboardingFlow.tsx` + `ScreenGlow.tsx`.
  *
- * The glow draws three broad radial gradients from the top edge (accent +
- * violet + peach companions), switching with `<html data-theme>` and OS
- * preference in CSS so no markup branches on the scheme.
+ * The glow reads `--screen-glow`, which is `none` under Refined (and other
+ * solid-chrome looks) and Lumen's three-source ambient wash under glass chrome.
  */
 .container {
   position: relative;
@@ -23,62 +22,14 @@
 }
 
 .glow {
-  --glow-a-0: rgba(var(--c-accent-rgb), 0.1);
-  --glow-a-42: rgba(var(--c-accent-rgb), 0.046);
-  --glow-a-74: rgba(var(--c-accent-rgb), 0.012);
-  --glow-a-100: rgba(var(--c-accent-rgb), 0);
-  --glow-b-0: rgba(167, 139, 250, 0.07);
-  --glow-b-42: rgba(167, 139, 250, 0.032);
-  --glow-b-74: rgba(167, 139, 250, 0.008);
-  --glow-b-100: rgba(167, 139, 250, 0);
-  --glow-c-0: rgba(253, 186, 116, 0.045);
-  --glow-c-42: rgba(253, 186, 116, 0.021);
-  --glow-c-74: rgba(253, 186, 116, 0.005);
-  --glow-c-100: rgba(253, 186, 116, 0);
-
   position: absolute;
   top: calc(var(--space-xxl) * -1);
   right: 0;
   left: 0;
   height: 860px;
-  max-height: calc(100% + var(--space-xxl));
+  max-height: 100%;
   pointer-events: none;
-  background-image:
-    radial-gradient(135% 94% at 18% 4%, var(--glow-a-0) 0%, var(--glow-a-42) 42%, var(--glow-a-74) 74%, var(--glow-a-100) 100%),
-    radial-gradient(125% 90% at 86% 6%, var(--glow-b-0) 0%, var(--glow-b-42) 42%, var(--glow-b-74) 74%, var(--glow-b-100) 100%),
-    radial-gradient(145% 76% at 52% 22%, var(--glow-c-0) 0%, var(--glow-c-42) 42%, var(--glow-c-74) 74%, var(--glow-c-100) 100%);
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(html:not([data-theme])) .glow {
-    --glow-a-0: rgba(var(--c-accent-rgb), 0.075);
-    --glow-a-42: rgba(var(--c-accent-rgb), 0.035);
-    --glow-a-74: rgba(var(--c-accent-rgb), 0.009);
-    --glow-a-100: rgba(var(--c-accent-rgb), 0);
-    --glow-b-0: rgba(124, 108, 240, 0.055);
-    --glow-b-42: rgba(124, 108, 240, 0.025);
-    --glow-b-74: rgba(124, 108, 240, 0.007);
-    --glow-b-100: rgba(124, 108, 240, 0);
-    --glow-c-0: rgba(245, 158, 107, 0.04);
-    --glow-c-42: rgba(245, 158, 107, 0.018);
-    --glow-c-74: rgba(245, 158, 107, 0.005);
-    --glow-c-100: rgba(245, 158, 107, 0);
-  }
-}
-
-:global(html[data-theme='dark']) .glow {
-  --glow-a-0: rgba(var(--c-accent-rgb), 0.075);
-  --glow-a-42: rgba(var(--c-accent-rgb), 0.035);
-  --glow-a-74: rgba(var(--c-accent-rgb), 0.009);
-  --glow-a-100: rgba(var(--c-accent-rgb), 0);
-  --glow-b-0: rgba(124, 108, 240, 0.055);
-  --glow-b-42: rgba(124, 108, 240, 0.025);
-  --glow-b-74: rgba(124, 108, 240, 0.007);
-  --glow-b-100: rgba(124, 108, 240, 0);
-  --glow-c-0: rgba(245, 158, 107, 0.04);
-  --glow-c-42: rgba(245, 158, 107, 0.018);
-  --glow-c-74: rgba(245, 158, 107, 0.005);
-  --glow-c-100: rgba(245, 158, 107, 0);
+  background-image: var(--screen-glow);
 }
 
 .flow {

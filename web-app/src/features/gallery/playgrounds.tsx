@@ -470,8 +470,9 @@ export const PLAYGROUNDS: Record<string, AnyPlayground> = {
       error: toggle('Error'),
       disabled: toggle('Disabled'),
     },
-    render: ({ size, label, error, disabled }) => (
+    render: ({ variant, size, label, error, disabled }) => (
       <TextInput
+        variant={variant}
         size={size}
         label={label}
         placeholder="you@example.com"

@@ -90,7 +90,7 @@ export function Button({
       {rightIcon !== undefined && <Icon name={rightIcon} size={ICON_SIZE[size]} />}
       {loading && (
         <span className={styles.loader}>
-          <Spinner size={ICON_SIZE[size]} />
+          <Spinner size={20} />
         </span>
       )}
     </button>

@@ -60,7 +60,10 @@ and the database each show a not-configured state that says what to set.
 |---|---|
 | `/` | Explore: the gallery and the demos, with search |
 | `/components`, `/components/<Name>` | The kit's gallery, one page per component, from the shared registry |
-| `/looks`, `/looks/<id>`, `/looks/material-lab` | Looks gallery, live look previews with reference tables, and the Material Lab |
+| `/looks`, `/looks/<id>`, `/looks/material-lab`, `/looks/themed-showcase`, `/looks/surface-lab` | Looks gallery, live look previews with reference tables, and the Material lab, Themed showcase and Surface lab tools |
+| `/templates`, `/screen-*`, `/detail-hero` | Screen templates, one page per template |
+| `/blocks`, `/blocks/<id>` | Blocks gallery, one page per block |
+| `/media-lab` | Media processing lab: fixtures, compression, conversion, thumbnails |
 | `/media` | The media library: list, view, select, delete, upload |
 | `/profile` | Sign-in and sign-up flows (Cognito or Clerk), the account, preferences, billing |
 | `/auth-demo` | AuthWrapper demo, live auth state monitor, and signed-in user details |
@@ -78,7 +81,6 @@ other on a domain.
 
 ### Not ported
 
-- **Screen templates, blocks, and the Themed showcase / Surface lab tools** from the Expo gallery.
 - **The native system file picker** (`expo-image-picker`): a browser picks files
   with a file input or drag-and-drop; image compression, HEIC conversion,
   FFmpeg.wasm video conversion, thumbnails, and the upload queue run the same

@@ -80,7 +80,7 @@ function ValueRow({ label, value }: { label: string; value: string }) {
 function EnvironmentGroup() {
   const { t } = useTranslation()
   const scheme = useResolvedScheme()
-  const sdkVersion = (Constants.expoConfig as { sdkVersion?: string }).sdkVersion ?? 'N/A'
+  const sdkVersion = Constants.expoConfig.sdkVersion ?? 'N/A'
   return (
     <ItemGroup title={t('web.developer.environment')}>
       <ValueRow label={t('web.developer.mode')} value={__DEV__ ? t('web.developer.development') : t('web.developer.production')} />
@@ -109,7 +109,7 @@ function AuthDemoGroup() {
   return (
     <ItemGroup title={t('web.developer.authDemo')}>
       <Item asChild>
-        <Link to="/profile">
+        <Link to="/auth-demo">
           <ItemContent>
             <ItemTitle>{t('web.developer.openAuthDemo')}</ItemTitle>
             <ItemDescription>

@@ -1,12 +1,33 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .spinner {
-  animation: spin 900ms linear infinite;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: spin 750ms linear infinite;
+}
+
+.track {
+  stroke: currentColor;
+  opacity: 0.2;
+}
+
+.arc {
+  stroke: currentColor;
+  stroke-dasharray: 80;
+  stroke-dashoffset: 60;
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-/* Reduce Motion: a slow turn still says "working"; a frozen glyph would not. */
+/* Reduce Motion: a slow turn still says "working"; a frozen ring would not. */
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation-duration: 2400ms !important;

@@ -68,9 +68,7 @@
   height: 100dvh;
   background-color: var(--c-surface-sunken);
   border-right: 1px solid var(--overlay-border);
-  box-shadow: var(--shadow-elevated);
   background-image: var(--lit-panel-bg, none);
-  z-index: 15;
 }
 
 .overlayDrawerContent {
@@ -329,9 +327,11 @@
 }
 
 .sectionTitle {
-  font-size: 0.8125rem;
+  font-size: var(--eyebrow-size);
   line-height: 1.5;
-  font-weight: 700;
+  font-weight: var(--eyebrow-weight);
+  text-transform: var(--eyebrow-transform);
+  letter-spacing: var(--eyebrow-tracking);
   color: var(--c-text-dim);
   margin: var(--space-md) var(--space-xs) var(--space-xs);
 }

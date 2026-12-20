@@ -44,6 +44,8 @@ import { Route as ComponentsIdRouteImport } from './routes/components/$id'
 import { Route as LooksIndexRouteImport } from './routes/looks/index'
 import { Route as LooksIdRouteImport } from './routes/looks/$id'
 import { Route as LooksMaterialLabRouteImport } from './routes/looks/material-lab'
+import { Route as LooksSurfaceLabRouteImport } from './routes/looks/surface-lab'
+import { Route as LooksThemedShowcaseRouteImport } from './routes/looks/themed-showcase'
 import { Route as ServerAlphaIndexRouteImport } from './routes/server-alpha/index'
 import { Route as ServerAlphaExampleRouteImport } from './routes/server-alpha/$example'
 import { Route as TemplatesIndexRouteImport } from './routes/templates/index'
@@ -230,6 +232,16 @@ const LooksMaterialLabRoute = LooksMaterialLabRouteImport.update({
   path: '/looks/material-lab',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LooksSurfaceLabRoute = LooksSurfaceLabRouteImport.update({
+  id: '/looks/surface-lab',
+  path: '/looks/surface-lab',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LooksThemedShowcaseRoute = LooksThemedShowcaseRouteImport.update({
+  id: '/looks/themed-showcase',
+  path: '/looks/themed-showcase',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServerAlphaIndexRoute = ServerAlphaIndexRouteImport.update({
   id: '/server-alpha/',
   path: '/server-alpha/',
@@ -314,6 +326,8 @@ export interface FileRoutesByFullPath {
   '/components/$id': typeof ComponentsIdRoute
   '/looks/$id': typeof LooksIdRoute
   '/looks/material-lab': typeof LooksMaterialLabRoute
+  '/looks/surface-lab': typeof LooksSurfaceLabRoute
+  '/looks/themed-showcase': typeof LooksThemedShowcaseRoute
   '/server-alpha/$example': typeof ServerAlphaExampleRoute
   '/blocks/': typeof BlocksIndexRoute
   '/components/': typeof ComponentsIndexRoute
@@ -361,6 +375,8 @@ export interface FileRoutesByTo {
   '/components/$id': typeof ComponentsIdRoute
   '/looks/$id': typeof LooksIdRoute
   '/looks/material-lab': typeof LooksMaterialLabRoute
+  '/looks/surface-lab': typeof LooksSurfaceLabRoute
+  '/looks/themed-showcase': typeof LooksThemedShowcaseRoute
   '/server-alpha/$example': typeof ServerAlphaExampleRoute
   '/blocks': typeof BlocksIndexRoute
   '/components': typeof ComponentsIndexRoute
@@ -409,6 +425,8 @@ export interface FileRoutesById {
   '/components/$id': typeof ComponentsIdRoute
   '/looks/$id': typeof LooksIdRoute
   '/looks/material-lab': typeof LooksMaterialLabRoute
+  '/looks/surface-lab': typeof LooksSurfaceLabRoute
+  '/looks/themed-showcase': typeof LooksThemedShowcaseRoute
   '/server-alpha/$example': typeof ServerAlphaExampleRoute
   '/blocks/': typeof BlocksIndexRoute
   '/components/': typeof ComponentsIndexRoute
@@ -458,6 +476,8 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/looks/$id'
     | '/looks/material-lab'
+    | '/looks/surface-lab'
+    | '/looks/themed-showcase'
     | '/server-alpha/$example'
     | '/blocks/'
     | '/components/'
@@ -505,6 +525,8 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/looks/$id'
     | '/looks/material-lab'
+    | '/looks/surface-lab'
+    | '/looks/themed-showcase'
     | '/server-alpha/$example'
     | '/blocks'
     | '/components'
@@ -552,6 +574,8 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/looks/$id'
     | '/looks/material-lab'
+    | '/looks/surface-lab'
+    | '/looks/themed-showcase'
     | '/server-alpha/$example'
     | '/blocks/'
     | '/components/'
@@ -600,6 +624,8 @@ export interface RootRouteChildren {
   ComponentsIdRoute: typeof ComponentsIdRoute
   LooksIdRoute: typeof LooksIdRoute
   LooksMaterialLabRoute: typeof LooksMaterialLabRoute
+  LooksSurfaceLabRoute: typeof LooksSurfaceLabRoute
+  LooksThemedShowcaseRoute: typeof LooksThemedShowcaseRoute
   ServerAlphaExampleRoute: typeof ServerAlphaExampleRoute
   BlocksIndexRoute: typeof BlocksIndexRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
@@ -862,6 +888,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LooksMaterialLabRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/looks/surface-lab': {
+      id: '/looks/surface-lab'
+      path: '/looks/surface-lab'
+      fullPath: '/looks/surface-lab'
+      preLoaderRoute: typeof LooksSurfaceLabRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/looks/themed-showcase': {
+      id: '/looks/themed-showcase'
+      path: '/looks/themed-showcase'
+      fullPath: '/looks/themed-showcase'
+      preLoaderRoute: typeof LooksThemedShowcaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/server-alpha/': {
       id: '/server-alpha/'
       path: '/server-alpha'
@@ -968,6 +1008,8 @@ const rootRouteChildren: RootRouteChildren = {
   ComponentsIdRoute: ComponentsIdRoute,
   LooksIdRoute: LooksIdRoute,
   LooksMaterialLabRoute: LooksMaterialLabRoute,
+  LooksSurfaceLabRoute: LooksSurfaceLabRoute,
+  LooksThemedShowcaseRoute: LooksThemedShowcaseRoute,
   ServerAlphaExampleRoute: ServerAlphaExampleRoute,
   BlocksIndexRoute: BlocksIndexRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,

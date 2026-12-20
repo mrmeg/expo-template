@@ -14,6 +14,7 @@ import { Label } from './Label'
 import styles from './TextInput.module.css'
 
 export type TextInputSize = 'sm' | 'md' | 'lg'
+export type TextInputVariant = 'outline' | 'filled' | 'underlined'
 
 export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: ReactNode
@@ -21,6 +22,8 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   helperText?: ReactNode
   /** Shown under the field, and marks it invalid. */
   errorText?: ReactNode
+  /** @default "outline" */
+  variant?: TextInputVariant
   /** @default "md" */
   size?: TextInputSize
   leftIcon?: IconName
@@ -40,6 +43,7 @@ export function TextInput({
   label,
   helperText,
   errorText,
+  variant = 'outline',
   size = 'md',
   leftIcon,
   secure = false,
@@ -72,7 +76,7 @@ export function TextInput({
           {label}
         </Label>
       )}
-      <div className={cx(styles.field, styles[size], hasError && styles.invalid, disabled && styles.disabled)}>
+      <div className={cx(styles.field, styles[variant], styles[size], hasError && styles.invalid, disabled && styles.disabled)}>
         {leftIcon !== undefined && <Icon name={leftIcon} size={16} className={styles.leftIcon} />}
         <input
           id={inputId}

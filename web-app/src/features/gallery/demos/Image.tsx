@@ -10,6 +10,8 @@ import { Stage } from '../Stage'
 
 /** A data URL that is not a picture: the error state without a request that fails on the network. */
 const BROKEN = 'data:image/jpeg;base64,bm90IGFuIGltYWdl'
+/** The sample hash from the blurhash project, which has a bright top and a dark bottom. */
+const BLURHASH = 'L6PZfSi_.AyE_3t7t7R**0o#DgR4'
 const IMAGE_FITS: ImageFit[] = ['cover', 'contain', 'fill', 'none', 'scale-down']
 
 function Captioned({ caption, style, children }: { caption: string; style?: CSSProperties; children: ReactNode }) {
@@ -64,7 +66,7 @@ export default function ImageDemo() {
             </div>
           </Captioned>
           <Captioned caption="blurhash placeholder">
-            <Image source={square} alt="" transition={800} radius="sm" style={{ width: 72, height: 72 }} />
+            <Image source={square} alt="" placeholder={BLURHASH} transition={800} radius="sm" style={{ width: 72, height: 72 }} />
           </Captioned>
           <Captioned caption="error state">
             <Image source={BROKEN} alt="" radius="sm" style={{ width: 72, height: 72 }} />

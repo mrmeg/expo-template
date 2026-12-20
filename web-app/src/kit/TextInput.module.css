@@ -9,13 +9,30 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  border: 1px solid var(--c-input);
-  border-radius: var(--shape-input-radius);
-  background-color: var(--c-background);
   color: var(--c-foreground);
   transition:
     border-color var(--duration-fast) var(--ease-enter),
     box-shadow var(--duration-fast) var(--ease-enter);
+}
+
+.outline {
+  border: 1px solid var(--c-input);
+  border-radius: var(--shape-input-radius);
+  background-color: transparent;
+}
+
+.filled {
+  border: 0;
+  border-bottom: 2px solid var(--c-input);
+  border-radius: var(--shape-input-radius);
+  background-color: var(--c-card);
+}
+
+.underlined {
+  border: 0;
+  border-bottom: 2px solid var(--c-input);
+  border-radius: 0;
+  background-color: transparent;
 }
 
 .sm { min-height: 32px; padding-inline: var(--space-sm); font-size: 0.8125rem; }
@@ -44,7 +61,9 @@
   border: 0;
   padding: 0;
   background: transparent;
-  font-size: inherit;
+  /* Expo web draws every field at 16px or more, whatever its size, so iOS
+     Safari never zooms on focus. */
+  font-size: max(1rem, 1em);
   line-height: 1.5;
   outline: none;
 }
