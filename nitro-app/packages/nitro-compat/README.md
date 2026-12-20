@@ -26,3 +26,32 @@ export default createNitroCompatPlugin({
 ```
 
 3. Run `bun install` and `bun run nitro-ui prepare`.
+
+### An app outside this repository
+
+An Expo app that installs `@mrmeg/expo-ui` and `@mrmeg/expo-media` from npm has no `packages/` folder,
+and the published packages ship only `dist`. Point the plugin at a checkout of their source instead:
+
+```ts
+export default createNitroCompatPlugin({
+  repoRoot: '..',
+  scheme: 'myappnitro',
+  workspacePackages: [],
+  sourcePackages: [
+    { dir: '../.expo-template/packages/ui' },     // stands at packages/ui: the built-in overlays apply
+    { dir: '../.expo-template/packages/media' },
+  ],
+  extraShimsDir: './shims',
+  extraOverlayDir: './overlay',
+})
+```
+
+A file of a source package stands at `as` (default `packages/<directory name>`) for overlays,
+`plainFiles`, `patches` and `original:`.
+
+The packages themselves can be Bun workspaces outside the app's folder
+(`"workspaces": ["../.expo-template/nitro-app/packages/nitro-compat", …]`). Their own imports
+resolve from the app's install, as if they sat in its `node_modules`, so the bundle keeps one copy
+of React, NitroUI and React Navigation.
+
+Route files under `__tests__/` and `*.test.*` / `*.spec.*` files are not routes.

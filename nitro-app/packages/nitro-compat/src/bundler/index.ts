@@ -51,6 +51,22 @@ export interface NitroCompatPluginOptions {
   extraOverlayDir?: string
   /** Override the `app/` routes directory relative to `repoRoot` (default: `'app'`). */
   appDir?: string
+  /**
+   * Packages whose source sits outside `<repoRoot>/packages/`: a kit the app's repository installs
+   * from npm but this app builds from a checkout of its source. `dir` is the package directory
+   * (holding its `package.json`), absolute or relative to the NitroUI app root. Its files stand at
+   * `as` (default `packages/<directory name>`) for overlays, `plainFiles`, `patches` and
+   * `original:`, so the built-in overlays for `packages/ui/...` apply to that checkout too.
+   * Its `@mrmeg/source` exports win over a same-named package under `<repoRoot>/packages/`.
+   */
+  sourcePackages?: readonly SourcePackage[]
+}
+
+export interface SourcePackage {
+  /** The package directory, absolute or relative to the NitroUI app root. */
+  dir: string
+  /** The repository path its files stand at. Defaults to `packages/<directory name>`. */
+  as?: string
 }
 
 /**
@@ -141,12 +157,14 @@ function findRoutes(appDirectory: string): string[] {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (prefix === '' && entry.name === 'api') continue
+        // Expo Router never makes a route of a test.
+        if (entry.name === '__tests__') continue
         walk(join(directory, entry.name), `${prefix}${entry.name}/`)
         continue
       }
       if (!ROUTE_FILE.test(entry.name)) continue
       const stem = entry.name.replace(ROUTE_FILE, '')
-      if (stem.endsWith('.web') || stem.endsWith('+api')) continue
+      if (stem.endsWith('.web') || stem.endsWith('+api') || /\.(test|spec)$/.test(stem)) continue
       const name = stem.replace(PLATFORM_SUFFIX, '')
       if (name.startsWith('_layout') || name === '+html' || name === '+middleware' || name === '+native-intent') continue
       names.add(`${prefix}${name}`)
@@ -176,6 +194,30 @@ export function createNitroCompatPlugin(config: NitroCompatPluginOptions = {}): 
     const rendererDir = realpathSync(dirname(appRequire.resolve('nitro-ui-renderer/package.json')))
     const publicEnv = readPublicEnv(root, mode, defaultScheme)
     const platformSuffixes = platform === undefined ? ['.native', ''] : [`.${platform}`, '.native', '']
+    const sourcePackages = (config.sourcePackages ?? []).map(entry => {
+      const directory = realpathSync(resolve(root, entry.dir))
+      return { directory, as: (entry.as ?? `packages/${basename(directory)}`).replace(/\/+$/, '') }
+    })
+
+    function insideSourcePackage(path: string): boolean {
+      return sourcePackages.some(({ directory }) => path === directory || path.startsWith(directory + sep))
+    }
+
+    /** The repository path a file stands at: under its external package's `as`, or relative to the repository. */
+    function repoKey(path: string): string {
+      for (const { directory, as } of sourcePackages) {
+        if (path === directory || path.startsWith(directory + sep)) return join(as, relative(directory, path))
+      }
+      return relative(repo, path)
+    }
+
+    /** The file a repository path names: inside an external package when the path starts with its `as`. */
+    function repoPath(key: string): string {
+      for (const { directory, as } of sourcePackages) {
+        if (key === as || key.startsWith(`${as}/`)) return join(directory, key.slice(as.length))
+      }
+      return join(repo, key)
+    }
 
     function resolveFile(base: string, suffixes: readonly string[]): string | undefined {
       if (isFile(base)) return base
@@ -196,24 +238,45 @@ export function createNitroCompatPlugin(config: NitroCompatPluginOptions = {}): 
       return undefined
     }
 
+    // Packages the app installs from a folder outside its own (workspaces elsewhere on disk, such as
+    // these packages linked from a template checkout). Their own imports resolve from this app's
+    // install, as if they sat in its node_modules, so the bundle holds one copy of each module.
+    const linkedRoots: string[] = []
+    const appManifest = JSON.parse(readFileSync(appPackage, 'utf8')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }
+    for (const name of Object.keys({ ...appManifest.dependencies, ...appManifest.devDependencies })) {
+      let directory: string
+      try {
+        directory = realpathSync(dirname(appRequire.resolve(`${name}/package.json`)))
+      } catch {
+        continue
+      }
+      if (directory !== root && !directory.startsWith(root + sep) && !directory.includes(`${sep}node_modules${sep}`)) linkedRoots.push(directory)
+    }
+
+    function insideLinked(path: string): boolean {
+      return linkedRoots.some(directory => path === directory || path.startsWith(directory + sep))
+    }
+
     function insideApp(path: string): boolean {
       return (
         path === root
         || path.startsWith(root + sep)
         || path === COMPAT_SRC_ROOT
         || path.startsWith(COMPAT_SRC_ROOT + sep)
+        || insideLinked(path)
       )
     }
 
     function insideRepoSource(path: string): boolean {
-      return path.startsWith(repo + sep) && !insideApp(path) && !path.includes(`${sep}node_modules${sep}`)
+      if (path.includes(`${sep}node_modules${sep}`)) return false
+      return insideSourcePackage(path) || (path.startsWith(repo + sep) && !insideApp(path))
     }
 
     const overlayRoots = [extraOverlayRoot, compatOverlayRoot].filter((d): d is string => d !== undefined && isDirectory(d))
     const shimRoots = [extraShimsRoot, compatShimsRoot].filter((d): d is string => d !== undefined && isDirectory(d))
 
     function resolveRepoBase(base: string, useOverlay: boolean): string | undefined {
-      const repoRelative = relative(repo, base)
+      const repoRelative = repoKey(base)
       if (useOverlay) {
         const platOnly = ['', ...platformSuffixes.filter(suffix => suffix !== '' && suffix !== '.native')]
         for (const ovRoot of overlayRoots) {
@@ -233,7 +296,7 @@ export function createNitroCompatPlugin(config: NitroCompatPluginOptions = {}): 
 
     const patches = new Map<string, SourcePatch[]>()
     for (const patch of patchList) {
-      const path = join(repo, patch.file)
+      const path = repoPath(patch.file)
       patches.set(path, [...(patches.get(path) ?? []), patch])
     }
 
@@ -244,6 +307,10 @@ export function createNitroCompatPlugin(config: NitroCompatPluginOptions = {}): 
       if (!isFile(manifestPath)) continue
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { name: string; exports: Record<string, unknown> }
       workspacePackages.set(manifest.name, { directory: packageDirectory, exports: manifest.exports })
+    }
+    for (const { directory } of sourcePackages) {
+      const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as { name: string; exports: Record<string, unknown> }
+      workspacePackages.set(manifest.name, { directory, exports: manifest.exports })
     }
 
     function workspaceBase(source: string): string | undefined {
@@ -311,7 +378,7 @@ export function createNitroCompatPlugin(config: NitroCompatPluginOptions = {}): 
         }
 
         if (source.startsWith('original:')) {
-          const base = join(repo, source.slice('original:'.length))
+          const base = repoPath(source.slice('original:'.length))
           const file = resolveRepoBase(base, false)
           if (file === undefined) this.error(`${source} names no repository file.`)
           return file
@@ -373,7 +440,7 @@ export function createNitroCompatPlugin(config: NitroCompatPluginOptions = {}): 
         if (!isAbsolute(importerPath)) return null
 
         const ovRoot = overlayRootOf(importerPath)
-        const standsAt = ovRoot !== undefined ? join(repo, relative(ovRoot, importerPath)) : importerPath
+        const standsAt = ovRoot !== undefined ? repoPath(relative(ovRoot, importerPath)) : importerPath
 
         if (source.startsWith('.')) {
           if (ovRoot === undefined && !insideRepoSource(importerPath)) return null
@@ -385,7 +452,9 @@ export function createNitroCompatPlugin(config: NitroCompatPluginOptions = {}): 
           return file
         }
 
-        if (insideRepoSource(importerPath) || importerPath.startsWith(COMPAT_SRC_ROOT + sep)) {
+        // `#name` is the importing package's own `imports` map, which only it can resolve.
+        if (source.startsWith('#')) return null
+        if (insideRepoSource(importerPath) || importerPath.startsWith(COMPAT_SRC_ROOT + sep) || insideLinked(importerPath)) {
           return this.resolve(source, appPackage, { skipSelf: true }).then(resolved => {
             if (resolved !== null && isAbsolute(resolved.id) && !insideApp(resolved.id)) {
               this.error(
