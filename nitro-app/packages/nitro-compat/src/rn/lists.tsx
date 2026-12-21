@@ -97,6 +97,10 @@ export interface FlatListProps<Item> extends Omit<ScrollViewProps, 'children' | 
   getItemLayout?: (data: readonly Item[] | null | undefined, index: number) => { length: number; offset: number; index: number }
   onViewableItemsChanged?: ((info: { viewableItems: ViewToken<Item>[]; changed: ViewToken<Item>[] }) => void) | null
   viewabilityConfig?: ViewabilityConfig
+  /** Called once when the end comes within `onEndReachedThreshold` viewports, and again once the list has more items. */
+  onEndReached?: ((info: { distanceFromEnd: number }) => void) | null
+  /** How close the end must be, in viewport lengths, to call `onEndReached`. Defaults to 2, as in React Native. */
+  onEndReachedThreshold?: number | null
   extraData?: unknown
   numColumns?: number
   columnWrapperStyle?: unknown
@@ -442,6 +446,62 @@ export function buildSectionListItems<Item, Section extends SectionBase<Item>>(p
 }
 
 // ---------------------------------------------------------------------------
+// onEndReached helpers (pure, exported for unit testing)
+// ---------------------------------------------------------------------------
+
+/** React Native's default `onEndReachedThreshold`, in viewport lengths. */
+export const DEFAULT_END_REACHED_THRESHOLD = 2
+
+/**
+ * The length of a list's content along its scroll axis from what has been measured: measured
+ * rows as they are, unmeasured rows at the measured average (or `estimate` before any row is
+ * measured), the gaps between rows, and `fixed` (padding and the list header).
+ */
+export function estimateContentLength(params: {
+  count: number
+  measured: (index: number) => number | undefined
+  estimate: number
+  gap: number
+  fixed: number
+}): number {
+  let sum = 0
+  let seen = 0
+  for (let index = 0; index < params.count; index++) {
+    const length = params.measured(index)
+    if (length === undefined) continue
+    sum += length
+    seen++
+  }
+  const unmeasured = seen > 0 ? sum / seen : params.estimate
+  return params.fixed + sum + (params.count - seen) * unmeasured + Math.max(0, params.count - 1) * params.gap
+}
+
+export interface EndReachedState {
+  /** The item count `onEndReached` was last called for, or -1 once the list has left the end zone. */
+  sentForCount: number
+}
+
+/**
+ * React Native's `onEndReached` rule: true when the end is within `threshold` viewports, once
+ * per item count. Leaving that zone, or the list gaining items while still in it, allows the
+ * next call.
+ */
+export function shouldCallOnEndReached(
+  state: EndReachedState,
+  params: { distanceFromEnd: number; viewport: number; threshold: number | null | undefined; itemCount: number },
+): boolean {
+  if (params.itemCount === 0 || params.viewport <= 0) return false
+  const threshold = params.threshold ?? DEFAULT_END_REACHED_THRESHOLD
+  if (params.distanceFromEnd > threshold * params.viewport) {
+    state.sentForCount = -1
+    return false
+  }
+  if (state.sentForCount === params.itemCount) return false
+  state.sentForCount = params.itemCount
+  return true
+}
+
+// ---------------------------------------------------------------------------
 // Viewability & sticky section header helpers (pure, exported for unit testing)
 // ---------------------------------------------------------------------------
 
@@ -612,7 +672,7 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
     ListEmptyComponent, ListHeaderComponentStyle, ListFooterComponentStyle, numColumns, columnWrapperStyle,
     CellRendererComponent, getItemLayout, onViewableItemsChanged, viewabilityConfig, extraData,
     estimatedItemSize, refreshControl, showsVerticalScrollIndicator, showsHorizontalScrollIndicator,
-    ref, ...scroll
+    onEndReached, onEndReachedThreshold, ref, ...scroll
   } = props
 
   const items = data ?? []
@@ -676,6 +736,9 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
   const measuredRowExtents = useRef(new Map<number, number>())
   const scrollOffset = useRef({ x: 0, y: 0 })
   const viewableIndices = useRef<number[]>([])
+  const endReached = useRef<EndReachedState>({ sentForCount: -1 })
+  const viewportRef = useRef(viewport)
+  viewportRef.current = viewport
   const [anchorItem, setAnchorItem] = useState<{ type: keyof FlatListItemTypes<Item>; key: string; alignment: number } | undefined>(undefined)
 
   const latest = useRef({
@@ -688,6 +751,8 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
     getItemLayout: getItemLayout,
     onViewableItemsChanged: onViewableItemsChanged,
     viewabilityConfig: viewabilityConfig,
+    onEndReached: onEndReached,
+    onEndReachedThreshold: onEndReachedThreshold,
     keyExtractor: keyExtractor,
     onScroll: scroll.onScroll as ScrollViewProps['onScroll'],
     onLayout: scroll.onLayout as ScrollViewProps['onLayout'],
@@ -711,6 +776,8 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
     getItemLayout: getItemLayout,
     onViewableItemsChanged: onViewableItemsChanged,
     viewabilityConfig: viewabilityConfig,
+    onEndReached: onEndReached,
+    onEndReachedThreshold: onEndReachedThreshold,
     keyExtractor: keyExtractor,
     onScroll: scroll.onScroll as ScrollViewProps['onScroll'],
     onLayout: scroll.onLayout as ScrollViewProps['onLayout'],
@@ -784,8 +851,45 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
     callback(diff)
   }
 
+  // `onEndReached`: the content length comes from the rows measured so far, since the native
+  // list reports only its offset.
+  const reportEndReached = () => {
+    const cur = latest.current
+    const callback = cur.onEndReached
+    if (callback === undefined || callback === null) return
+    const viewSize = cur.horizontal ? viewportRef.current.width : viewportRef.current.height
+    const pos = cur.horizontal ? scrollOffset.current.x : scrollOffset.current.y
+    const padding = cur.horizontal
+      ? cur.box.contentPadding.left + cur.box.contentPadding.right
+      : cur.box.contentPadding.top + cur.box.contentPadding.bottom
+    const leading = padding + (hasSlot(cur.ListHeaderComponent) ? headerExtent.current + cur.box.itemGap : 0)
+    let length: number
+    if (cur.getItemLayout !== undefined && cur.items.length > 0) {
+      const last = cur.getItemLayout(cur.items, cur.items.length - 1)
+      length = leading + last.offset + last.length
+    } else {
+      length = estimateContentLength({
+        count: Math.ceil(cur.items.length / cur.columns),
+        measured: row => measuredRowExtents.current.get(row * cur.columns),
+        estimate: cur.estimate,
+        gap: cur.box.itemGap,
+        fixed: leading,
+      })
+    }
+    const distance = length - (pos + viewSize)
+    if (shouldCallOnEndReached(endReached.current, {
+      distanceFromEnd: distance,
+      viewport: viewSize,
+      threshold: cur.onEndReachedThreshold,
+      itemCount: cur.items.length,
+    })) {
+      callback({ distanceFromEnd: distance })
+    }
+  }
+
   useLayoutEffect(() => {
     reportViewable()
+    reportEndReached()
   })
 
   useImperativeHandle(ref, () => {
@@ -881,6 +985,7 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
     scrollOffset.current = event.contentOffset
     if (moved > 1) releasePresses()
     reportViewable()
+    reportEndReached()
     const onScroll = latest.current.onScroll
     if (onScroll === undefined) return
     const cur = latest.current
@@ -944,9 +1049,10 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
       const gapStyle = !isLast && cur.box.itemGap > 0
         ? (horizontal ? { marginRight: cur.box.itemGap } : { marginBottom: cur.box.itemGap })
         : null
-      const trackLayout = cur.onViewableItemsChanged != null
+      const trackLayout = cur.onViewableItemsChanged != null || cur.onEndReached != null
         ? (event: LayoutChangeEvent) => {
             measuredRowExtents.current.set(startIndex, horizontal ? event.nativeEvent.layout.width : event.nativeEvent.layout.height)
+            reportEndReached()
           }
         : undefined
 
@@ -1035,7 +1141,7 @@ function FallbackFlatList<Item>(props: FlatListProps<Item>) {
     data, renderItem, keyExtractor, ItemSeparatorComponent, ListHeaderComponent, ListFooterComponent,
     ListEmptyComponent, ListHeaderComponentStyle, ListFooterComponentStyle, numColumns, columnWrapperStyle,
     inverted, CellRendererComponent, getItemLayout, onViewableItemsChanged, viewabilityConfig: _vc,
-    extraData: _extra, estimatedItemSize: _est, ref, ...scroll
+    extraData: _extra, estimatedItemSize: _est, onEndReached, onEndReachedThreshold, ref, ...scroll
   } = props
   const items = data ?? []
   const Separator = ItemSeparatorComponent ?? undefined
@@ -1190,10 +1296,49 @@ function FallbackFlatList<Item>(props: FlatListProps<Item>) {
         }
       : {}
 
+  // `onEndReached` from the scroll view's own content size and viewport.
+  const endReached = useRef<EndReachedState>({ sentForCount: -1 })
+  const endMetrics = useRef({ offset: 0, viewport: 0, content: 0 })
+  const latestEnd = useRef({ onEndReached: onEndReached, threshold: onEndReachedThreshold, count: items.length })
+  latestEnd.current = { onEndReached: onEndReached, threshold: onEndReachedThreshold, count: items.length }
+  const reportEndReached = () => {
+    const { onEndReached: callback, threshold, count } = latestEnd.current
+    if (callback === undefined || callback === null) return
+    const { offset, viewport, content } = endMetrics.current
+    if (content <= 0) return
+    const distance = content - (offset + viewport)
+    if (shouldCallOnEndReached(endReached.current, { distanceFromEnd: distance, viewport: viewport, threshold: threshold, itemCount: count })) {
+      callback({ distanceFromEnd: distance })
+    }
+  }
+  const withEndReached: Partial<ScrollViewProps> = onEndReached === undefined || onEndReached === null
+    ? tracked
+    : {
+        ...tracked,
+        onScroll(event: NativeScrollEvent) {
+          const native = event.nativeEvent
+          endMetrics.current.offset = horizontal ? native.contentOffset.x : native.contentOffset.y
+          endMetrics.current.viewport = horizontal ? native.layoutMeasurement.width : native.layoutMeasurement.height
+          endMetrics.current.content = horizontal ? native.contentSize.width : native.contentSize.height
+          reportEndReached()
+          ;(tracked.onScroll ?? onScroll)?.(event)
+        },
+        onLayout(event: LayoutChangeEvent) {
+          endMetrics.current.viewport = horizontal ? event.nativeEvent.layout.width : event.nativeEvent.layout.height
+          reportEndReached()
+          ;(tracked.onLayout ?? onLayout)?.(event)
+        },
+        onContentSizeChange(width: number, height: number) {
+          endMetrics.current.content = horizontal ? width : height
+          reportEndReached()
+          ;(scroll as ScrollViewProps).onContentSizeChange?.(width, height)
+        },
+      }
+
   const header = renderSlot(ListHeaderComponent)
   const footer = renderSlot(ListFooterComponent)
   const list = (
-    <ScrollView {...scroll} {...tracked} style={mirror === undefined ? scroll.style : [FILLS, mirror]} __noEdgeEffects={mirror !== undefined} ref={scroller}>
+    <ScrollView {...scroll} {...withEndReached} style={mirror === undefined ? scroll.style : [FILLS, mirror]} __noEdgeEffects={mirror !== undefined} ref={scroller}>
       {header === null ? null : ListHeaderComponentStyle === undefined && mirror === undefined ? header : <View style={[ListHeaderComponentStyle, mirror]}>{header}</View>}
       {items.length === 0 ? (mirror === undefined ? renderSlot(ListEmptyComponent) : <View style={mirror}>{renderSlot(ListEmptyComponent)}</View>) : rows}
       {footer === null ? null : ListFooterComponentStyle === undefined && mirror === undefined ? footer : <View style={[ListFooterComponentStyle, mirror]}>{footer}</View>}
@@ -1207,6 +1352,9 @@ function FallbackFlatList<Item>(props: FlatListProps<Item>) {
 // ---------------------------------------------------------------------------
 
 export function SectionList<Item, Section extends SectionBase<Item>>(props: SectionListProps<Item, Section>) {
+  if ((props as { onEndReached?: unknown }).onEndReached != null) {
+    noteUnsupported('SectionList onEndReached', 'FlatList calls it; SectionList does not yet')
+  }
   if (usesScrollFallback(props)) {
     return <FallbackSectionList {...props} />
   }

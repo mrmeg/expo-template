@@ -299,8 +299,10 @@ const {
   buildSectionListItems,
   computeViewableIndices,
   diffViewableIndices,
+  estimateContentLength,
   extractListContentBox,
   findActiveStickySection,
+  shouldCallOnEndReached,
 } = loaded.listsMod
 const { multilineLayout } = loaded.inputMod
 const { mapStatusBarStyle, StatusBar } = loaded.miscMod
@@ -664,6 +666,35 @@ describe('FlatList and SectionList data-source mapping', () => {
     const horizontal = extractListContentBox({ paddingHorizontal: 12, columnGap: 8 }, true)
     expect(horizontal.contentPadding).toEqual({ top: 0, right: 12, bottom: 0, left: 12 })
     expect(horizontal.itemGap).toBe(8)
+  })
+
+  test('estimateContentLength counts measured rows as they are and unmeasured rows at the measured average', () => {
+    const measured = new Map([[0, 300], [1, 500]])
+    // 2 measured (800) + 3 unmeasured at their average (400 each) + 4 gaps of 10 + 120 fixed.
+    expect(estimateContentLength({ count: 5, measured: i => measured.get(i), estimate: 44, gap: 10, fixed: 120 })).toBe(800 + 1200 + 40 + 120)
+    // Nothing measured yet: the estimate.
+    expect(estimateContentLength({ count: 3, measured: () => undefined, estimate: 44, gap: 0, fixed: 0 })).toBe(132)
+    expect(estimateContentLength({ count: 0, measured: () => undefined, estimate: 44, gap: 10, fixed: 16 })).toBe(16)
+  })
+
+  test('shouldCallOnEndReached fires once per item count inside the threshold and re-arms on leaving it', () => {
+    const state = { sentForCount: -1 }
+    const at = (distanceFromEnd: number, itemCount: number, threshold?: number | null) =>
+      shouldCallOnEndReached(state, { distanceFromEnd, viewport: 800, threshold, itemCount })
+    // Default threshold is 2 viewports (1600).
+    expect(at(2000, 20)).toBe(false)
+    expect(at(1500, 20)).toBe(true)
+    // Still in the zone with the same items: no repeat while the next page loads.
+    expect(at(900, 20)).toBe(false)
+    expect(at(0, 20)).toBe(false)
+    // More items arrived but the end is still close: ask again.
+    expect(at(300, 40)).toBe(true)
+    // Leave the zone, come back with the same count (say a failed fetch): ask again.
+    expect(at(5000, 40, 0.5)).toBe(false)
+    expect(at(350, 40, 0.5)).toBe(true)
+    // No items or no viewport: never.
+    expect(shouldCallOnEndReached({ sentForCount: -1 }, { distanceFromEnd: 0, viewport: 800, threshold: 1, itemCount: 0 })).toBe(false)
+    expect(shouldCallOnEndReached({ sentForCount: -1 }, { distanceFromEnd: 0, viewport: 0, threshold: 1, itemCount: 5 })).toBe(false)
   })
 
   test('computeViewableIndices and diffViewableIndices report entered and exited items accurately', () => {
