@@ -213,8 +213,11 @@ Everything the Expo app shows on a phone, from the same source:
 - **Accessibility.** Labels, roles, states and test ids reach VoiceOver and
   TalkBack through the native module.
 - **Links.** `templatenitro://<route>` opens that route, at launch or while the
-  app runs. A page opened for checkout comes back by `<scheme>://billing/return`
-  and the screen that opened it gets the result.
+  app runs. The launch link is in navigation's initial state
+  (`initialLinkState`), so its screen is there from the first frame: pushing it
+  once navigation was ready sometimes left the iOS window blank. A page opened
+  for checkout comes back by `<scheme>://billing/return` and the screen that
+  opened it gets the result.
 - **App state.** Active, inactive and background, as `AppState` reports them.
 - **Media.** Native photo library picker (`PHPickerViewController` on iOS,
   Android Photo Picker on Android) with multi-select, metadata and EXIF; local

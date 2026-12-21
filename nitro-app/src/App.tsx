@@ -14,7 +14,7 @@ import { confirmUpdateReady } from 'nitro-updates'
 import { createBottomTabNavigator, createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { useSafeAreaInsets } from 'nitro-ui-renderer'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { navigationRef, syncLocation, watchLinks } from 'expo-router'
+import { initialLinkState, navigationRef, syncLocation, watchLinks } from 'expo-router'
 import { colors } from '@mrmeg/expo-ui/constants'
 import { useResources, useTheme } from '@mrmeg/expo-ui/hooks'
 import { InitialSchemeProvider, ScreenChromeContext, syncThemeFromEnvironment } from '@mrmeg/expo-ui/state'
@@ -119,7 +119,7 @@ function handleAndroidBack(): void {
   if (navigationRef.isReady() && navigationRef.canGoBack()) navigationRef.goBack()
 }
 
-/** Navigation takes routes from here on: note where it is, then open the link that started the app, if one did. */
+/** Navigation takes routes from here on: note where it is, then open each link that arrives. */
 function startNavigation(): void {
   syncLocation()
   watchLinks()
@@ -138,8 +138,10 @@ function Navigation() {
   // NitroUI hands Android Back to the focused screen's `onAndroidBackPress` in place of popping it.
   const listening = useSyncExternalStore(subscribeBackHandlers, hasBackHandlers)
   const chrome: Chrome = { tint: theme.colors.foreground, onAndroidBackPress: listening ? handleAndroidBack : undefined }
+  // The link that started the app is in the first frame, rather than pushed once navigation is ready.
+  const [launchState] = useState(() => initialLinkState(TABS_SCREEN))
   return (
-    <NavigationContainer ref={navigationRef} onReady={startNavigation} onStateChange={syncLocation}>
+    <NavigationContainer ref={navigationRef} initialState={launchState} onReady={startNavigation} onStateChange={syncLocation}>
       <Stack.Navigator
         initialRouteName={TABS_SCREEN}
         screenLayout={({ children, options, route }) => (

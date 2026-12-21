@@ -501,6 +501,23 @@ export function shouldCallOnEndReached(
   return true
 }
 
+/**
+ * The list's last row mounting: true once per item count, counted with `shouldCallOnEndReached`'s
+ * calls, so the two never call `onEndReached` twice for the same items in a row.
+ */
+export function shouldCallOnLastRow(state: EndReachedState, itemCount: number): boolean {
+  if (itemCount === 0 || state.sentForCount === itemCount) return false
+  state.sentForCount = itemCount
+  return true
+}
+
+/** Renders nothing. Mounts with a list's last row, and says so. */
+function LastRowMounted(props: { onMount: () => void }): null {
+  const onMount = props.onMount
+  useLayoutEffect(onMount, [onMount])
+  return null
+}
+
 // ---------------------------------------------------------------------------
 // Viewability & sticky section header helpers (pure, exported for unit testing)
 // ---------------------------------------------------------------------------
@@ -887,6 +904,18 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
     }
   }
 
+  // The native list binds the last row to a cell only as the end comes near, so that row mounting
+  // calls `onEndReached` too. The offset alone is not enough: on iOS the native list counts rows it
+  // has not laid out lately at its estimated size, so once new rows arrive its offset at the end can
+  // sit far short of the measured length (about half of it at the end of a 60-row feed), and the
+  // end never comes within the threshold.
+  const reportLastRowMounted = useRef(() => {
+    const cur = latest.current
+    const callback = cur.onEndReached
+    if (callback === undefined || callback === null) return
+    if (shouldCallOnLastRow(endReached.current, cur.items.length)) callback({ distanceFromEnd: 0 })
+  }).current
+
   useLayoutEffect(() => {
     reportViewable()
     reportEndReached()
@@ -1055,16 +1084,19 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
             reportEndReached()
           }
         : undefined
+      const lastRowMark = isLast && cur.onEndReached != null
+        ? <LastRowMounted key={`last-${cur.items.length}`} onMount={reportLastRowMounted} />
+        : null
 
       if (cur.columns === 1) {
         const single = rowItems[0] as Item
         const rendered = cur.renderItem({ item: single, index: startIndex, separators: separators })
         const divider = !isLast && Separator !== undefined ? <Separator /> : null
         const inner = Cell !== undefined
-          ? <Cell index={startIndex} item={single} style={horizontal ? HORIZONTAL_CELL : undefined}>{rendered}{divider}</Cell>
+          ? <Cell index={startIndex} item={single} style={horizontal ? HORIZONTAL_CELL : undefined}>{rendered}{divider}{lastRowMark}</Cell>
           : horizontal
-            ? <View style={HORIZONTAL_CELL}>{rendered}{divider}</View>
-            : <>{rendered}{divider}</>
+            ? <View style={HORIZONTAL_CELL}>{rendered}{divider}{lastRowMark}</View>
+            : <>{rendered}{divider}{lastRowMark}</>
         if (cellFrameStyle !== undefined || gapStyle !== null || trackLayout !== undefined) {
           return <View style={[cellFrameStyle, gapStyle]} onLayout={trackLayout}>{inner}</View>
         }
@@ -1081,6 +1113,7 @@ function RecycledFlatList<Item>(props: FlatListProps<Item>) {
             ))}
           </View>
           {!isLast && Separator !== undefined ? <Separator /> : null}
+          {lastRowMark}
         </View>
       )
     },

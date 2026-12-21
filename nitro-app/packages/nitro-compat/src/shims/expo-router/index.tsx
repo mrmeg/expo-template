@@ -28,10 +28,12 @@ import {
   useIsFocused,
   useNavigation as useCoreNavigation,
   useRoute,
+  type InitialState,
   type NavigationState,
   type PartialState,
 } from '@react-navigation/core'
 import {
+  AppEvents,
   clearHeaderButtons,
   setHeaderButtons,
   type HeaderButton,
@@ -44,7 +46,7 @@ import { Linking } from '~/rn/apis'
 import { rgba } from '~/rn/native'
 import { flattenStyle } from '~/rn/style'
 import { Text } from '~/rn/Text'
-import { pathOfLink } from './links'
+import { linkState, pathOfLink } from './links'
 
 export { useFocusEffect, useIsFocused }
 
@@ -394,10 +396,31 @@ export const router = {
 }
 
 let watchingLinks = false
+let launchLinkShown = false
 
 /**
- * Opens the link that started the app, then each one that arrives while it runs. Call once
- * navigation is ready. A link to a screen already in the stack goes back to it, as `navigate` does.
+ * The state that shows the link the app was started with, for `NavigationContainer`'s
+ * `initialState`: undefined when it was not started from a link, or when no route matches it.
+ * `root` is the root stack's first screen. Read it once, before navigation mounts; `watchLinks`
+ * then leaves that link alone.
+ *
+ * A screen in the initial state mounts with the first frame. Pushing it once navigation is ready
+ * instead runs a native push while the root screen is still appearing, and on iOS that sometimes
+ * leaves the window blank.
+ */
+export function initialLinkState(root: string): InitialState | undefined {
+  const url = AppEvents.getInitialURL() ?? null
+  const path = url === null ? undefined : pathOfLink(url)
+  const target = path === undefined ? undefined : resolveHref(path)
+  if (target === undefined) return undefined
+  launchLinkShown = true
+  return linkState({ name: target.route.name, tabOf: target.route.tabOf, params: target.params }, root) as InitialState
+}
+
+/**
+ * Opens the link that started the app, unless `initialLinkState` already showed it, then each one
+ * that arrives while it runs. Call once navigation is ready. A link to a screen already in the
+ * stack goes back to it, as `navigate` does.
  */
 export function watchLinks(): void {
   if (watchingLinks) return
@@ -406,7 +429,7 @@ export function watchLinks(): void {
     const path = url === null ? undefined : pathOfLink(url)
     if (path !== undefined) go(path, 'navigate')
   }
-  void Linking.getInitialURL().then(open)
+  if (!launchLinkShown) void Linking.getInitialURL().then(open)
   Linking.addEventListener('url', event => open(event.url))
 }
 

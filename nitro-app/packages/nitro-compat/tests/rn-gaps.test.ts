@@ -303,6 +303,7 @@ const {
   extractListContentBox,
   findActiveStickySection,
   shouldCallOnEndReached,
+  shouldCallOnLastRow,
 } = loaded.listsMod
 const { multilineLayout } = loaded.inputMod
 const { mapStatusBarStyle, StatusBar } = loaded.miscMod
@@ -695,6 +696,20 @@ describe('FlatList and SectionList data-source mapping', () => {
     // No items or no viewport: never.
     expect(shouldCallOnEndReached({ sentForCount: -1 }, { distanceFromEnd: 0, viewport: 800, threshold: 1, itemCount: 0 })).toBe(false)
     expect(shouldCallOnEndReached({ sentForCount: -1 }, { distanceFromEnd: 0, viewport: 0, threshold: 1, itemCount: 5 })).toBe(false)
+  })
+
+  test('shouldCallOnLastRow asks once per item count, even when the offset says the end is far off', () => {
+    const state = { sentForCount: -1 }
+    // The offset puts the end out of reach (iOS after new rows arrive): no call from scrolling.
+    expect(shouldCallOnEndReached(state, { distanceFromEnd: 6000, viewport: 800, threshold: 0.5, itemCount: 60 })).toBe(false)
+    // The last row mounts: ask for more, once.
+    expect(shouldCallOnLastRow(state, 60)).toBe(true)
+    expect(shouldCallOnLastRow(state, 60)).toBe(false)
+    // Scrolling inside the zone with the same items does not ask again.
+    expect(shouldCallOnEndReached(state, { distanceFromEnd: 100, viewport: 800, threshold: 0.5, itemCount: 60 })).toBe(false)
+    // The next page's last row asks again; an empty list never does.
+    expect(shouldCallOnLastRow(state, 80)).toBe(true)
+    expect(shouldCallOnLastRow({ sentForCount: -1 }, 0)).toBe(false)
   })
 
   test('computeViewableIndices and diffViewableIndices report entered and exited items accurately', () => {

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { pathOfLink } from '../src/shims/expo-router/links'
+import { linkState, pathOfLink } from '../src/shims/expo-router/links'
 
 test('the app scheme: everything after it is the path', () => {
   expect(pathOfLink('templatenitro://components/Dialog')).toBe('/components/Dialog')
@@ -27,4 +27,21 @@ test('text that is not a link gives nothing', () => {
   expect(pathOfLink('components/Dialog')).toBeUndefined()
   expect(pathOfLink('mailto:someone@example.com')).toBeUndefined()
   expect(pathOfLink('')).toBeUndefined()
+})
+
+test('a launch link to a stack screen starts with that screen above the root', () => {
+  expect(linkState({ name: 'units/[id]', params: { id: '7' } }, '(tabs)')).toEqual({
+    index: 1,
+    routes: [{ name: '(tabs)' }, { name: 'units/[id]', params: { id: '7' } }],
+  })
+})
+
+test('a launch link to a tab starts with the tab navigator showing it', () => {
+  expect(linkState({ name: 'explore', tabOf: '(tabs)', params: { q: 'x' } }, '(tabs)')).toEqual({
+    routes: [{ name: '(tabs)', state: { routes: [{ name: 'explore', params: { q: 'x' } }] } }],
+  })
+})
+
+test('a launch link to the root screen starts with only the root', () => {
+  expect(linkState({ name: '(tabs)', params: {} }, '(tabs)')).toEqual({ routes: [{ name: '(tabs)', params: {} }] })
 })

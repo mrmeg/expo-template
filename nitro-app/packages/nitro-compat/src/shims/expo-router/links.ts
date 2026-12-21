@@ -16,3 +16,26 @@ export function pathOfLink(url: string): string | undefined {
   }
   return `/${rest.replace(/^\/+/, '')}`
 }
+
+/** A route in the shape React Navigation's `initialState` takes. */
+export interface LinkStateRoute {
+  name: string
+  params?: Record<string, unknown>
+  state?: { routes: LinkStateRoute[] }
+}
+
+/**
+ * The navigation state that shows a link's screen from the first frame: the screen above the
+ * stack's `root`, or, for a tab, the tab navigator showing that tab. React Navigation fills in each
+ * navigator's other routes.
+ */
+export function linkState(
+  target: { name: string; tabOf?: string; params: Record<string, unknown> },
+  root: string,
+): { index?: number; routes: LinkStateRoute[] } {
+  const screen: LinkStateRoute = target.tabOf === undefined
+    ? { name: target.name, params: target.params }
+    : { name: target.tabOf, state: { routes: [{ name: target.name, params: target.params }] } }
+  if (screen.name === root) return { routes: [screen] }
+  return { index: 1, routes: [{ name: root }, screen] }
+}
