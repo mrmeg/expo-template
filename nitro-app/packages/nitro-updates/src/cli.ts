@@ -316,6 +316,19 @@ async function collectPackagedAssets(
 }
 
 /** Builds a self-hostable OTA update directory (`main.hbc`, `assets/`, `manifest.json`, optional `manifest.sig`). */
+/**
+ * The Hermes compiler package. `nitro-hermes` is a dependency of `nitro-ui-bundler`, not of the
+ * app, so an isolated install (bun's default for a workspace) links it only beside the bundler:
+ * the app's own copy wins when it lists one, and the bundler's is used otherwise.
+ */
+export function resolveHermes(requireFromApp: NodeJS.Require, bundlerPkgPath: string): string {
+  try {
+    return requireFromApp.resolve('nitro-hermes')
+  } catch {
+    return createRequire(bundlerPkgPath).resolve('nitro-hermes')
+  }
+}
+
 export async function runBundle(options: BundleCliOptions): Promise<BundleCliResult> {
   const appRoot = resolve(options.appRoot ?? process.cwd())
   const entryPath = resolve(appRoot, options.entry)
@@ -390,7 +403,7 @@ export async function runBundle(options: BundleCliOptions): Promise<BundleCliRes
             sourceMaps?: boolean,
           ) => Promise<{ framework: string; app: string }>
         }
-        const { hermescPath } = (await import(requireFromApp.resolve('nitro-hermes'))) as { hermescPath: string }
+        const { hermescPath } = (await import(resolveHermes(requireFromApp, bundlerPkgPath))) as { hermescPath: string }
         const assetOption = options.platform === 'ios'
           ? { assetCatalog: tempAssetsDir }
           : { androidAssetsDirectory: tempAssetsDir }

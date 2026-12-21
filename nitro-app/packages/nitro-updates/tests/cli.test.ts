@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { main, runKeygen, runSign, runVerify } from '../src/cli'
+import { main, resolveHermes, runKeygen, runSign, runVerify } from '../src/cli'
 import { sha256Hex, type UpdateManifest } from '../src/manifest'
 
 describe('nitro-updates CLI (keygen, sign, verify)', () => {
@@ -182,5 +183,45 @@ describe('nitro-updates CLI (keygen, sign, verify)', () => {
     expect(await main(['keygen', '--out-dir', keysDir])).toBe(0)
     expect(await main(['sign', '--manifest', manifestPath, '--private-key', join(keysDir, 'private.pem')])).toBe(0)
     expect(await main(['verify', '--dir', updateDir, '--public-key', join(keysDir, 'public.base64')])).toBe(0)
+  })
+})
+
+describe('resolveHermes', () => {
+  const tempDirs: string[] = []
+
+  afterEach(async () => {
+    for (const dir of tempDirs.splice(0)) {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  async function writePackage(dir: string, name: string) {
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ name, version: '0.0.0', main: 'index.js' }))
+    await writeFile(join(dir, 'index.js'), 'module.exports = {}\n')
+  }
+
+  async function layout(appHasHermes: boolean) {
+    const root = await mkdtemp(join(tmpdir(), 'nitro-updates-hermes-'))
+    tempDirs.push(root)
+    const app = join(root, 'app')
+    const bundler = join(root, 'store', 'nitro-ui-bundler')
+    await writePackage(app, 'app')
+    await writePackage(bundler, 'nitro-ui-bundler')
+    await writePackage(join(bundler, 'node_modules', 'nitro-hermes'), 'nitro-hermes')
+    if (appHasHermes) await writePackage(join(app, 'node_modules', 'nitro-hermes'), 'nitro-hermes')
+    return { app, bundlerPkg: join(bundler, 'package.json') }
+  }
+
+  it("uses the bundler's nitro-hermes when the app does not list one", async () => {
+    const { app, bundlerPkg } = await layout(false)
+    const resolved = resolveHermes(createRequire(join(app, 'package.json')), bundlerPkg)
+    expect(resolved).toContain(join('store', 'nitro-ui-bundler', 'node_modules', 'nitro-hermes'))
+  })
+
+  it("prefers the app's own nitro-hermes", async () => {
+    const { app, bundlerPkg } = await layout(true)
+    const resolved = resolveHermes(createRequire(join(app, 'package.json')), bundlerPkg)
+    expect(resolved).toContain(join('app', 'node_modules', 'nitro-hermes'))
   })
 })
