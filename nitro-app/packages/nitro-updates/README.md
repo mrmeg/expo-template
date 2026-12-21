@@ -133,6 +133,8 @@ bun run nitro-updates bundle \
   --private-key ./keys/private.pem
 ```
 
+The bundle's static framework id has to equal the installed binary's, and the bundler's output depends on the folder it runs in. `bundle` therefore builds from the folder the native build bundles from: `ios/` for iOS, as Xcode's Bundle JavaScript phase does, and the app root for Android, as the Gradle plugin does. Built from anywhere else, an iOS update is refused with `frameworkId mismatch`.
+
 Verify an update directory before uploading to R2, S3, or any static host:
 
 ```sh

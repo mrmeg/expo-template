@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { main, resolveHermes, runKeygen, runSign, runVerify } from '../src/cli'
+import { main, nativeBundleDir, resolveHermes, runKeygen, runSign, runVerify } from '../src/cli'
 import { sha256Hex, type UpdateManifest } from '../src/manifest'
 
 describe('nitro-updates CLI (keygen, sign, verify)', () => {
@@ -223,5 +223,29 @@ describe('resolveHermes', () => {
     const { app, bundlerPkg } = await layout(true)
     const resolved = resolveHermes(createRequire(join(app, 'package.json')), bundlerPkg)
     expect(resolved).toContain(join('app', 'node_modules', 'nitro-hermes'))
+  })
+})
+
+describe('nativeBundleDir', () => {
+  const tempDirs: string[] = []
+
+  afterEach(async () => {
+    for (const dir of tempDirs.splice(0)) {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("bundles iOS updates from the Xcode project's folder and Android ones from the app root", async () => {
+    const app = await mkdtemp(join(tmpdir(), 'nitro-updates-native-dir-'))
+    tempDirs.push(app)
+    await mkdir(join(app, 'ios'))
+    expect(nativeBundleDir(app, 'ios')).toBe(join(app, 'ios'))
+    expect(nativeBundleDir(app, 'android')).toBe(app)
+  })
+
+  it('falls back to the app root when the app has no ios folder', async () => {
+    const app = await mkdtemp(join(tmpdir(), 'nitro-updates-native-dir-'))
+    tempDirs.push(app)
+    expect(nativeBundleDir(app, 'ios')).toBe(app)
   })
 })

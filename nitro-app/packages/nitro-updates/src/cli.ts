@@ -329,6 +329,18 @@ export function resolveHermes(requireFromApp: NodeJS.Require, bundlerPkgPath: st
   }
 }
 
+/**
+ * The folder the app's native build bundles its JavaScript from. The bundle's text, and so the
+ * static framework's id, depends on the working folder (the bundler records module paths relative
+ * to it), and a phone runs an update only when its framework id matches the binary's. Xcode runs
+ * the Bundle JavaScript phase in the Xcode project's folder, `ios/`; the Android Gradle plugin runs
+ * it in the app root.
+ */
+export function nativeBundleDir(appRoot: string, platform: UpdatePlatform): string {
+  const ios = join(appRoot, 'ios')
+  return platform === 'ios' && existsSync(ios) ? ios : appRoot
+}
+
 export async function runBundle(options: BundleCliOptions): Promise<BundleCliResult> {
   const appRoot = resolve(options.appRoot ?? process.cwd())
   const entryPath = resolve(appRoot, options.entry)
@@ -390,8 +402,11 @@ export async function runBundle(options: BundleCliOptions): Promise<BundleCliRes
   const tempAssetsDir = join(tempDir, options.platform === 'ios' ? 'NitroUIImages.xcassets' : 'android-assets')
   const bundlePath = join(outDir, 'main.hbc')
   let frameworkId = options.frameworkId
+  const previousCwd = process.cwd()
 
   try {
+    // Bundle from the folder the app's native build bundles from, so the framework id matches.
+    process.chdir(nativeBundleDir(appRoot, options.platform))
     if (useStaticFramework) {
       const bundlerPkgPath = requireFromApp.resolve('nitro-ui-bundler/package.json')
       const staticFrameworkModulePath = join(dirname(bundlerPkgPath), 'src/staticFramework.ts')
@@ -460,6 +475,8 @@ export async function runBundle(options: BundleCliOptions): Promise<BundleCliRes
         appPlugins,
       )
     }
+    // Back to the caller's folder before anything reads a path the caller gave relative to it.
+    process.chdir(previousCwd)
 
     const { sha256: bundleSha256, size: bundleSize } = await sha256FileHex(bundlePath)
     const assets = await collectPackagedAssets(tempAssetsDir, options.platform, join(outDir, 'assets'))
@@ -494,6 +511,7 @@ export async function runBundle(options: BundleCliOptions): Promise<BundleCliRes
 
     return { outDir, manifestPath, signaturePath, bundlePath, manifest, signature }
   } finally {
+    process.chdir(previousCwd)
     await rm(tempDir, { recursive: true, force: true })
   }
 }
