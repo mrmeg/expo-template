@@ -20,16 +20,16 @@ interface SearchItem {
 }
 
 const ALL_ITEMS: SearchItem[] = [
-  { id: "1", title: "Getting Started with React Native", description: "A beginner-friendly guide covering setup, components, and navigation.", type: "article", tag: "Guide" },
-  { id: "2", title: "Wireless Earbuds Pro", description: "Noise-cancelling earbuds with 8-hour battery life.", type: "product", tag: "$129.99" },
-  { id: "3", title: "State Management Patterns", description: "Comparing Zustand, Redux, and Jotai for React Native apps.", type: "article", tag: "Tutorial" },
-  { id: "4", title: "Ergonomic Keyboard", description: "Split mechanical keyboard with programmable keys.", type: "product", tag: "$179.99" },
-  { id: "5", title: "Building Accessible Apps", description: "Best practices for screen readers, color contrast, and touch targets.", type: "article", tag: "Guide" },
-  { id: "6", title: "USB-C Monitor Stand", description: "Aluminum stand with built-in hub and 100W charging.", type: "product", tag: "$89.99" },
-  { id: "7", title: "Expo Router Deep Dive", description: "File-based routing, layouts, and typed routes explained.", type: "article", tag: "Tutorial" },
-  { id: "8", title: "Minimalist Desk Mat", description: "Felt desk mat in charcoal gray, 900 x 400 mm.", type: "product", tag: "$34.99" },
-  { id: "9", title: "Animation Performance Tips", description: "How to keep animations smooth with React Native Animated.", type: "article", tag: "Guide" },
-  { id: "10", title: "Portable Charger 20K", description: "Compact power bank with dual USB-C ports.", type: "product", tag: "$49.99" },
+  { id: "1", title: "Getting started with React Native", description: "A beginner-friendly guide covering setup, components, and navigation.", type: "article", tag: "Guide" },
+  { id: "2", title: "Wireless earbuds Pro", description: "Noise-cancelling earbuds with 8-hour battery life.", type: "product", tag: "$129.99" },
+  { id: "3", title: "State management patterns", description: "Comparing Zustand, Redux, and Jotai for React Native apps.", type: "article", tag: "Tutorial" },
+  { id: "4", title: "Ergonomic keyboard", description: "Split mechanical keyboard with programmable keys.", type: "product", tag: "$179.99" },
+  { id: "5", title: "Building accessible apps", description: "Best practices for screen readers, color contrast, and touch targets.", type: "article", tag: "Guide" },
+  { id: "6", title: "USB-C monitor stand", description: "Aluminum stand with built-in hub and 100W charging.", type: "product", tag: "$89.99" },
+  { id: "7", title: "Expo Router deep dive", description: "File-based routing, layouts, and typed routes explained.", type: "article", tag: "Tutorial" },
+  { id: "8", title: "Minimalist desk mat", description: "Felt desk mat in charcoal gray, 900 x 400 mm.", type: "product", tag: "$34.99" },
+  { id: "9", title: "Animation performance tips", description: "How to keep animations smooth with React Native Animated.", type: "article", tag: "Guide" },
+  { id: "10", title: "Portable charger 20K", description: "Compact power bank with dual USB-C ports.", type: "product", tag: "$49.99" },
 ];
 
 const INITIAL_FILTERS: SearchFilter[] = [

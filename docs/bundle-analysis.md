@@ -145,7 +145,7 @@ chunks `/` loads (`__shared-*.js.map`, `entry-*.js.map`) after `bun run build-we
 
 The gallery adds one layer over the auth barrels: `lazyGallery.tsx` holds the ONE
 `import()` of `gallery.tsx` and exposes `React.lazy` wrappers (`LazyPreview`,
-`LazyBlockStage`, `GalleryRoute`). The five gallery route files under
+`LazyBlockStage`, `GalleryRoute`). The ten gallery route files under
 `app/(main)/(demos)` are one-line shells over `GalleryRoute`; their bodies live in
 `client/showcase/*Screen.tsx` and are imported statically only from
 `gallery.tsx`. Server rendering resolves the lazy boundary synchronously, so the

@@ -21,7 +21,7 @@ defaults.
 | Token | Light | Dark | Role |
 |---|---|---|---|
 | `surfaceSunken` | `#FAFAFA` | `#0A0A0A` | App chrome (tab bar, rail) |
-| `background` | `#FFFFFF` | `#0A0A0A` | Content; light is also the launch background (dark launch stays `#09090B` in `app.config.ts`) |
+| `background` | `#FFFFFF` | `#0A0A0A` | Content; light and dark are also the launch backgrounds in `app.config.ts` |
 | `card` / `popover` | `#FFFFFF` | `#171717` | Raised surfaces: collection tiles, popovers, sheets |
 | `muted` | `#F5F5F5` | `#262626` | Chips, insets, skeletons |
 | `text` / `foreground` | `#0A0A0A` | `#FAFAFA` | Body text |
@@ -150,9 +150,9 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `mark.svg` | `assets/images/icon.png` 1024² | `icon`, `ios.icon.light` (dark tile, white frame, teal dot) |
 | `mark-dark.svg` | `icon-dark.png` | `ios.icon.dark` (transparent tile) |
 | `mark-tinted.svg` | `icon-tinted.png` | `ios.icon.tinted` (grayscale for the system tint) |
-| `adaptive-foreground.svg` | `adaptive-icon.png` | Android adaptive foreground, mark at 66 % for the safe zone; background `#09090B` |
+| `adaptive-foreground.svg` | `adaptive-icon.png` | Android adaptive foreground, mark at 66 % for the safe zone; background `#0A0A0A` |
 | `adaptive-monochrome.svg` | `adaptive-icon-monochrome.png` | Android themed icon |
-| `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#09090B` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`; dark is one step off the dark `background`) |
+| `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#0A0A0A` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`) |
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 

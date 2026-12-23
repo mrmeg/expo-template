@@ -38,7 +38,7 @@ export default function ScreenProfileDemo() {
   return (
     <ProfileScreen
       name="Alex Rivera"
-      subtitle="Senior Product Designer"
+      subtitle="Senior product designer"
       badge="Pro member"
       actions={actions}
       sections={sections}

@@ -831,7 +831,7 @@ The built-in values are the Refined look: Allo, neutral greys, 8 / 14 radius,
 hairline elevation. A look bundles colors, fonts, shape, treatments, and the
 sans/serif presets into one `Look` value; `applyLook(look)` sets them through
 `setColors`, `setFonts`, `setShape`, `setTreatments`, and the preset setters, and
-clears any slot the look omits back to the package default. All four come from
+clears any slot the look omits back to the package default. All five come from
 `@mrmeg/expo-ui/state`: `Look`, `applyLook`, `refinedLook` (the defaults),
 `lumenLook` (Refined with `chrome: "glass"`), and `classicLook` (the pre-0.35
 look). Pair `applyLook` with
@@ -863,9 +863,9 @@ const selection = useTreatment("segmentedSelection"); // "surface" | "accent"
 
 The template's Looks section (`/looks`, then `/looks/<id>` per look) previews
 Refined, Classic, Meridian, Glass, and Editorial across the app and shows each
-one's colors, type, shape, treatments, and snippet. Two tools sit under it: the
-Themed Showcase (`/looks/themed-showcase`) and the Surface Lab
-(`/looks/surface-lab`).
+one's colors, type, shape, treatments, and snippet. Three tools sit under it:
+the Themed Showcase (`/looks/themed-showcase`), the Surface Lab
+(`/looks/surface-lab`), and the Material Lab (`/looks/material-lab`).
 
 #### A subtree in another look
 
@@ -1394,9 +1394,9 @@ table nameID 6).
 ## Component Guide
 
 Every component is exported from `@mrmeg/expo-ui/components`, and from
-`@mrmeg/expo-ui/components/<Name>` for a direct import, except the media
-components, which are subpath-only (see [Install](#install)). Check this table
-before building a new primitive.
+`@mrmeg/expo-ui/components/<Name>` for a direct import, except `Glass` and the
+media components, which are subpath-only (see [Install](#install)). Check this
+table before building a new primitive.
 
 | Component | Use For | Examples |
 |-----------|---------|----------|
@@ -1537,7 +1537,7 @@ import { GitHubMark } from "@/client/components/GitHubMark";
 </Button>
 ```
 
-The Lucide snapshot ships as `dist/icons/lucide.json` (Lucide 1.57.0: every
+The Lucide snapshot ships as `dist/icons/lucide.json` (Lucide 1.77.0: every
 icon plus the alias map) and the CLI compiles against it, so adding a name needs
 no package release. Lucide renames about one name in six minor releases and
 sometimes redraws a glyph under a stable name, so the snapshot is pinned
@@ -2029,6 +2029,6 @@ lint rules use. It is exported as
 in projects that install this package instead of checking out its sources — which
 is what lets the design-system rules quote this release's presets and tokens.
 `pkg ui consumer-smoke` asserts the packed tarball carries it and that it parses at
-`schemaVersion: 1` with a non-empty component list. The build fails rather than
+`schemaVersion: 2` with a non-empty component list. The build fails rather than
 writing an empty manifest, so a broken extractor cannot ship as "no rules to
 enforce".

@@ -660,9 +660,10 @@ jobs, no app credentials required:
   `scripts/bundle-baseline.json`, or >5% growth in what `/` downloads against
   `scripts/first-load-baseline.json`.
 
-`.github/workflows/package-compatibility.yml` installs each package's packed
-tarball into Expo SDK consumer profiles on the same events, for changes under
-`packages/` or the compatibility tooling. Publishing is
+`.github/workflows/package-compatibility.yml` installs the packed tarballs of
+`analytics`, `media`, `purchases`, and `ui` into Expo SDK consumer profiles on
+the same events, for changes under those package directories or the
+compatibility tooling. Publishing is
 `.github/workflows/publish-packages.yml` ([Publishing packages](#publishing-packages)).
 Every workflow installs the Bun version pinned in `.bun-version`.
 
