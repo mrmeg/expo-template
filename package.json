@@ -142,7 +142,7 @@
     "heic2any": "^0.0.4",
     "i18next": "^27.2.13",
     "intl-pluralrules": "^2.0.1",
-    "postgres": "^3.4.9",
+    "postgres": "^4.3.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "^7.93.0",
