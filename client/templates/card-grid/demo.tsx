@@ -6,6 +6,7 @@ import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/Styl
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { Card } from "@mrmeg/expo-ui/components/Card";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { notify } from "@mrmeg/expo-ui/state";
 import { CardGridScreen, type CardGridCategory } from "./Screen";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -69,6 +70,8 @@ export default function ScreenCardGridDemo() {
       data={filteredProducts}
       renderCard={renderCard}
       keyExtractor={(item) => item.id}
+      onCardPress={(item) => notify.info(`You pressed ${item.title}`)}
+      cardAccessibilityLabel={(item) => `${item.title}, ${item.price}`}
       categories={CATEGORIES}
       selectedCategory={selectedCategory}
       onCategoryChange={handleCategoryChange}

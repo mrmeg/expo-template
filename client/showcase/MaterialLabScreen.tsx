@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
@@ -12,7 +12,10 @@ import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { spacing, type GlassMaterial, type Theme } from "@mrmeg/expo-ui/constants";
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { webSpacePress } from "@mrmeg/expo-ui/lib/webSpacePress";
+import { notify } from "@mrmeg/expo-ui/state";
+import { goBackOr } from "@/client/features/navigation/backBehavior";
 import { ThemeToggle } from "@/client/showcase";
+import { SHOWCASE_ROUTES } from "@/client/showcase/filters";
 import { SKIES, SKY_INK_ON_FILL, type Sky } from "@/client/showcase/materialLabSkies";
 import {
   NativeHeaderScrollView,
@@ -178,11 +181,11 @@ export default function MaterialLabScreen() {
 
       <View style={[styles.floatingLayer, { top: topInset }]}>
         <View style={styles.floatingRow}>
-          <GlassButton icon="arrow-left" label="Back" blur={blur} onPress={() => router.back()} />
+          <GlassButton icon="arrow-left" label="Back" blur={blur} onPress={() => goBackOr(router, SHOWCASE_ROUTES.looks as Href)} />
           <Glass material={material} blur={blur} style={styles.capsule}>
             <StyledText semantic="label" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE}>Material lab</StyledText>
           </Glass>
-          <GlassButton icon="share" label="Share" blur={blur} />
+          <GlassButton icon="share" label="Share" blur={blur} onPress={() => notify.info("You pressed Share")} />
         </View>
       </View>
 
@@ -198,6 +201,7 @@ export default function MaterialLabScreen() {
             </View>
             <Pressable
               accessibilityRole="button"
+              onPress={() => notify.info("You pressed Get tickets")}
               style={[styles.action, { backgroundColor: sky.color }]}
             >
               <StyledText semantic="label" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE} style={{ color: SKY_INK_ON_FILL }}>Get tickets</StyledText>
@@ -209,7 +213,7 @@ export default function MaterialLabScreen() {
   );
 }
 
-function GlassButton({ icon, label, blur, onPress }: { icon: IconName; label: string; blur: boolean; onPress?: () => void }) {
+function GlassButton({ icon, label, blur, onPress }: { icon: IconName; label: string; blur: boolean; onPress: () => void }) {
   return (
     <Glass variant="control" interactive blur={blur} style={buttonStyle}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={pressFill}>

@@ -2,6 +2,7 @@ import React from "react";
 import { useIsFocused, useRouter, type Href } from "expo-router";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { goBackOr } from "@/client/features/navigation/backBehavior";
 import { DetailHeroScreen } from "./Screen";
 import { SCREEN_TEMPLATES } from "../registry.generated";
 import { BLOCKS } from "@/client/blocks/registry.generated";
@@ -10,6 +11,8 @@ import { BLOCKS } from "@/client/blocks/registry.generated";
 // registries rather than typed in.
 const TEMPLATE_COUNT = SCREEN_TEMPLATES.length;
 const BLOCK_COUNT = BLOCKS.length;
+
+const TEMPLATES_ROUTE = "/(main)/(demos)/templates" as Href;
 
 export default function DetailHeroDemo() {
   const router = useRouter();
@@ -23,7 +26,7 @@ export default function DetailHeroDemo() {
       title="Screen templates"
       subtitle="Whole screens you copy into an app"
       heroIcon="panels-top-left"
-      onBack={() => router.back()}
+      onBack={() => goBackOr(router, TEMPLATES_ROUTE)}
       focused={focused}
       stats={[
         { value: String(TEMPLATE_COUNT), label: TEMPLATE_COUNT === 1 ? "Template" : "Templates" },
@@ -50,7 +53,7 @@ export default function DetailHeroDemo() {
       ]}
       primaryAction={{
         label: "Browse templates",
-        onPress: () => router.push("/(main)/(demos)/templates" as Href),
+        onPress: () => router.push(TEMPLATES_ROUTE),
       }}
     />
   );
