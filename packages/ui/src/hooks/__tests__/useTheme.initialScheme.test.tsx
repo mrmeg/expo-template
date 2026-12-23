@@ -39,6 +39,31 @@ describe("useTheme with an initial scheme hint", () => {
     expect(result.current.scheme).toBe("light");
   });
 
+  it("keeps an outer provider's scheme through a UIProvider without the prop", async () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <InitialSchemeProvider scheme="dark">
+        <UIProvider notification={false} portalHost={false} statusBar={false} keyboardAvoiding={false}>
+          {children}
+        </UIProvider>
+      </InitialSchemeProvider>
+    );
+    const { result } = await renderHook(() => useTheme(), { wrapper });
+    expect(result.current.scheme).toBe("dark");
+    expect(result.current.theme.dark).toBe(true);
+  });
+
+  it("lets UIProvider's own initialScheme win over the outer provider", async () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <InitialSchemeProvider scheme="dark">
+        <UIProvider initialScheme="light" notification={false} portalHost={false} statusBar={false} keyboardAvoiding={false}>
+          {children}
+        </UIProvider>
+      </InitialSchemeProvider>
+    );
+    const { result } = await renderHook(() => useTheme(), { wrapper });
+    expect(result.current.scheme).toBe("light");
+  });
+
   it("reaches useTheme through UIProvider's initialScheme prop", async () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <UIProvider initialScheme="dark" notification={false} portalHost={false} statusBar={false} keyboardAvoiding={false}>

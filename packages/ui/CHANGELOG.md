@@ -45,6 +45,19 @@ an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`.
   Tab stop and its text can be copied.
 - **Web: a `TextInput` keeps the `aria-required` and `aria-invalid` you pass.**
   Its own `required`, `error` and `errorText` overwrote them even when unset.
+- **`haptics="off"` turns every control off.** On iOS and Android a `RadioGroup`,
+  a `Slider` and a `TextInput`'s clear button vibrated whatever `<UIProvider
+  haptics>` or `setHaptics` said. They now follow it like the other controls, and
+  still vibrate under `"selection"` (the default) and `"all"`.
+- **Web: `UIProvider` keeps the scheme of an `InitialSchemeProvider` around it.**
+  Without its own `initialScheme` it reset the hint, so under it a dark-mode
+  visitor's server render and first client render had the light theme's values
+  (`useTheme().scheme`, `theme.dark`, shadows). Nothing changes for an app that
+  passes `initialScheme`.
+- **README and component docs: examples and tables that were wrong.** A `Button`
+  example with a bare string child, which crashes on iOS and Android, now uses
+  `text`. `Video` needs `expo-image` as well as `expo-video`. The tables for
+  `UIProvider` props, hooks, components and shape slots list what was missing.
 - **Web: Escape with a `Modal` open over a `Drawer` closed both.** The drawer
   left the key alone only for a `<dialog>`, such as a `BottomSheet`. A React
   Native `Modal` is a `div` on web and closes when the key comes up, so the

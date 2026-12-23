@@ -74,7 +74,7 @@ Two families at most.
   fall back to the system face. Roles (`StyledText` `semantic`): body
   15/24.75, label 14/21 medium, caption 12/18, subheading 18/27 medium, heading
   22/26.4 semibold, title 28/33.6 semibold; eyebrow 13 medium, sentence case,
-  untracked, `mutedForeground`. Sizes beyond the roles come from the `size`
+  untracked, in the text color unless you pass `mutedForeground`. Sizes beyond the roles come from the `size`
   scale (`xs` 11 … `display` 34).
 - **Serif (display accents):** the `serif` variant. Georgia by default; the
   package's opt-in Newsreader preset (see the package README, Typography) is
@@ -86,8 +86,8 @@ Forks replace faces with `setFonts`, never by patching `node_modules`.
 
 ## Shape, elevation, rhythm
 
-- **Radii** (`spacing.radius*`): 4 chips/checkboxes, 8 controls (Button
-  default, inputs: TextInput, the Select trigger, InputOTP cells) and menu
+- **Radii** (`spacing.radius*`): 4 checkboxes, 8 controls (Button
+  default, filter chips, inputs: TextInput, the Select trigger, InputOTP cells) and menu
   items and thumbnails, 14 collection tiles and dialogs, 24 hero media, full
   for pills and avatars. Sheets keep the platform's corner radius unless an app
   sets one. Forks retune Button (and other slots as the package adds them)

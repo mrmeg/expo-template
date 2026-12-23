@@ -24,8 +24,10 @@ import { translateText } from "../lib/i18n";
  * Pass `showLabels` for a full-width control with text under a group title.
  *
  * Reads and writes `useThemeStore` unless `value` / `onValueChange` are
- * passed. The package has no i18n: pass translated `labels`, which become the
- * visible text (with `showLabels`) and each segment's accessibility label.
+ * passed. The labels come from the app's translations (`theme.system`,
+ * `theme.light`, `theme.dark`, see `configureExpoUiI18n`), in English without
+ * them; `labels` overrides them for one instance. They are the visible text
+ * (with `showLabels`) and each segment's accessibility label.
  *
  * Drawn in RN on every platform (no native segmented control), so the icons
  * render on iOS and Android too and the server render matches the client: the

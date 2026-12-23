@@ -1,7 +1,7 @@
 import { palette } from "../constants/colors";
 import { interaction } from "../constants/interaction";
 import { useTheme } from "../hooks/useTheme";
-import { hapticLight } from "../lib/haptics";
+import { hapticSelection } from "../lib/haptics";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import React, { useCallback, useRef } from "react";
 import { Platform, StyleProp, View, ViewStyle } from "react-native";
@@ -110,7 +110,7 @@ function Slider({
     (next: number) => {
       if (next !== lastValue.current) {
         lastValue.current = next;
-        hapticLight();
+        hapticSelection();
       }
       onValueChange?.(next);
     },

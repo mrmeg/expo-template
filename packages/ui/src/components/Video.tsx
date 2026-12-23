@@ -237,9 +237,10 @@ interface Stage {
 /**
  * Video
  *
- * A video that sizes from its own aspect ratio, built on `expo-video` (an
- * optional peer: `npx expo install expo-video`). Import it from
- * `@mrmeg/expo-ui/components/Video`; it is not in the barrel.
+ * A video that sizes from its own aspect ratio, built on `expo-video`, with
+ * `expo-image` for the poster (optional peers: `npx expo install expo-video
+ * expo-image`). Import it from `@mrmeg/expo-ui/components/Video`; it is not in
+ * the barrel.
  *
  * Pick who draws the controls with `controls`:
  *

@@ -59,7 +59,7 @@ function useCollapsibleState(): CollapsibleState {
 /**
  * Collapsible Component (Root)
  * A wrapper component that provides expand/collapse functionality with smooth animations
- * Using @rn-primitives/collapsible with DaisyUI theme integration
+ * Built on @rn-primitives/collapsible
  *
  * Usage:
  * ```tsx
