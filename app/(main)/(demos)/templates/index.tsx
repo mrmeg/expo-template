@@ -31,6 +31,7 @@ import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
 import { GalleryChips, buildCategoryChips } from "@/client/showcase/GalleryChips";
 import {
   ALL_CATEGORIES,
@@ -90,6 +91,7 @@ export default function TemplatesGalleryScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View style={styles.gutter}>
+          <PageHeading screen="(demos)/templates/index" title="Screen templates" style={styles.pageHeading} />
           <SansSerifText size="base" style={styles.intro}>
             {SCREEN_TEMPLATES.length} finished screens with routing, state, and
             theming wired. Copy a folder from{" "}
@@ -148,12 +150,19 @@ export default function TemplatesGalleryScreen() {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // A list of rows, so the reading width, centred on a wide window.
     scrollContent: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },
     gutter: {
       paddingHorizontal: spacing.screenPadding,
+    },
+    pageHeading: {
+      marginBottom: spacing.xs,
     },
     intro: {
       color: theme.colors.mutedForeground,
