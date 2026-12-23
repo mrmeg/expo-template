@@ -336,7 +336,7 @@ function indexInStack(state: NavigationState, route: CompiledRoute, params: Para
     .filter(segment => segment.startsWith('['))
     .map(segment => (segment.startsWith('[...') ? segment.slice(4, -1) : segment.slice(1, -1)))
   for (let index = state.routes.length - 1; index >= 0; index--) {
-    const each = state.routes[index] as { name: string; params?: Params }
+    const each = state.routes[index] as { key?: string; name: string; params?: Params }
     if (each.name !== route.name || isLeaving(each)) continue
     if (names.every(name => sameParam(each.params?.[name], params[name]))) return index
   }
