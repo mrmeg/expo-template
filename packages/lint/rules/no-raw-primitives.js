@@ -9,7 +9,8 @@
  * listed here: any React Native component the design system exports a
  * component of the same name for (`TextInput`, `Switch`, `Button`,
  * `KeyboardAvoidingView`, `StatusBar` today) is wrapped, so a new wrapper is
- * enforced the release it ships. `Text` is the one wrapper with another name.
+ * enforced the release it ships. Two wrappers have another name: `Text` is
+ * `StyledText`, and `SafeAreaView` is `Screen`, whichever package it comes from.
  */
 
 const { readSettings } = require("../lib/settings");
@@ -70,6 +71,9 @@ function wrappedReactNativeComponents(design) {
   return wrapped;
 }
 
+/** The packages that export a `SafeAreaView`. */
+const SAFE_AREA_VIEW_MODULES = new Set(["react-native", "react-native-safe-area-context"]);
+
 /** `@expo/ui` subpaths the design system wraps, and the wrapper to use. */
 const EXPO_UI_MODULES = {
   "@expo/ui/community/bottom-sheet": "BottomSheet",
@@ -125,7 +129,7 @@ module.exports = {
     type: "problem",
     docs: {
       description:
-        "Import the design-system component instead of the raw primitive it wraps: `react-native` components the design system has a same-named component for, `Text`, `@rn-primitives/*`, and the wrapped `@expo/ui` surfaces.",
+        "Import the design-system component instead of the raw primitive it wraps: `react-native` components the design system has a same-named component for, `Text`, `SafeAreaView`, `@rn-primitives/*`, and the wrapped `@expo/ui` surfaces.",
     },
     schema: [],
     messages: {
@@ -157,6 +161,17 @@ module.exports = {
         const source = node.source && node.source.value;
         if (typeof source !== "string") return;
         if (isTypeOnlyImport(node)) return;
+
+        if (SAFE_AREA_VIEW_MODULES.has(source) && design.components.has("Screen")) {
+          for (const specifier of node.specifiers) {
+            if (importedName(specifier) !== "SafeAreaView") continue;
+            report(
+              specifier,
+              `\`SafeAreaView\` from \`"${source}"\` pads one view for the notch and nothing else. ` +
+                `Use \`Screen\` from \`${COMPONENTS_ENTRY}\`: its \`edges\` add the safe area, and it also sets the background, the side margins and the scrolling.`,
+            );
+          }
+        }
 
         if (source === "react-native") {
           for (const specifier of node.specifiers) {
