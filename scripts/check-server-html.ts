@@ -7,6 +7,9 @@
  * from the server's HTML, and a screen that covers the app on a first visit
  * covers every page for a crawler, because each of its requests is a first visit.
  *
+ * It also fails when a route declares a data loader the build left out: such a
+ * page still answers 200 with a title, but its data never loads.
+ *
  * Usage:
  *   bun run build && bun run server-html
  */
@@ -82,11 +85,33 @@ export function repeatedTitles(pages: Page[]): string[] {
     .map(([title, addresses]) => `"${title}" is the title of ${addresses.join(", ")}`);
 }
 
+type HtmlRoute = { page: string; loader?: string };
+
+/** Whether a route file declares a data loader the export can detect. */
+export function declaresLoader(source: string): boolean {
+  return /^export\s+(?:const\s+loader\b|(?:async\s+)?function\s+loader\b)/m.test(source);
+}
+
+/** Pages whose route file declares a loader the build has no bundle for. */
+export function missingLoaders(routes: HtmlRoute[], sourceOf: (page: string) => string | undefined): string[] {
+  return routes.filter((route) => !route.loader && declaresLoader(sourceOf(route.page) ?? "")).map((route) => route.page);
+}
+
 async function main() {
   const root = process.cwd();
   const manifest = path.join(root, "dist/server/_expo/routes.json");
   if (!fs.existsSync(manifest)) throw new Error("No web build in dist/: run `bun run build` first.");
-  const { htmlRoutes } = JSON.parse(fs.readFileSync(manifest, "utf-8")) as { htmlRoutes: { page: string }[] };
+  const { htmlRoutes } = JSON.parse(fs.readFileSync(manifest, "utf-8")) as { htmlRoutes: HtmlRoute[] };
+
+  const missing = missingLoaders(htmlRoutes, (page) => {
+    const file = path.join(root, "app", `${page}.tsx`);
+    return fs.existsSync(file) ? fs.readFileSync(file, "utf-8") : undefined;
+  });
+  if (missing.length > 0) {
+    console.error(`The build has no data loader for ${missing.join(", ")}.`);
+    console.error("A Metro cache from another checkout can cause this. Clear it with `bunx expo export -p web --output-dir dist --clear`, then build again.");
+    process.exit(1);
+  }
 
   const routes = htmlRoutes.map(({ page }) => addressOf(page)).filter((address) => address !== SITEMAP);
   const addresses = routes.map((address) => {

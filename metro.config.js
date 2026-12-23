@@ -27,6 +27,13 @@ const path = require("path");
 // resolves zod's locale barrel to an empty module in client bundles (see
 // docs/bundle-analysis.md); the resolvers below chain to it.
 const config = withBundleOptimizations(getDefaultConfig(__dirname));
+
+// Each checkout gets its own transform cache entries. Metro keys them by relative
+// path in a temp directory every checkout of this repo shares, but Expo stores a
+// loader route's absolute path in the entry. A second worktree would read the
+// first one's paths, match none, and export a site without its data loaders.
+config.cacheVersion = [config.cacheVersion, __dirname].filter(Boolean).join(":");
+
 const appNodeModules = path.resolve(__dirname, "node_modules");
 const resolveAppPackage = (packageName) =>
   fs.realpathSync(path.resolve(appNodeModules, packageName));
