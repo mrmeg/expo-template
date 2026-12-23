@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ErrorInfo, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { useUnstableGlobalHref } from "expo-router";
 import { ErrorBoundary } from "@mrmeg/expo-ui/components/ErrorBoundary";
 import { ErrorScreen, type ErrorScreenProps } from "@/client/components/ErrorScreen";
@@ -60,7 +60,7 @@ function RootErrorScreen(props: ErrorScreenProps) {
  * down the whole navigator, with anything typed into it.
  */
 function ChunkFailure(props: ErrorScreenProps) {
-  const { error } = props;
+  const { error, resetError } = props;
   const href = useUnstableGlobalHref();
   // The page that failed, in the router's words, from the first render: the
   // address bar may not show it yet, and the router can write another address
@@ -86,6 +86,14 @@ function ChunkFailure(props: ErrorScreenProps) {
       clearTimeout(giveUp);
     };
   }, [error, address]);
+
+  // The browser's Back or Forward leaves the page that failed. The navigator has
+  // to come up again to follow it, and offline this is the only way out.
+  useEffect(() => {
+    if (reloading) return;
+    window.addEventListener("popstate", resetError);
+    return () => window.removeEventListener("popstate", resetError);
+  }, [reloading, resetError]);
 
   if (reloading) return null;
   return (

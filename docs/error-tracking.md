@@ -44,7 +44,8 @@ report it.
 - **When it does not reload.** Offline; for a failure this tab already reloaded for;
   within a minute of any other such reload; when `sessionStorage` is blocked, since
   nothing could then stop a loop. The error screen shows and the error is reported.
-  "Try again" there reloads too, except offline.
+  "Try again" there reloads too, except offline, and the browser's Back leaves the
+  failed page. It does not reload by itself when the connection returns.
 - **Only from the root boundary.** The boundary has already taken the screen down, so
   the reload loses nothing more. A rejected `import()` in an event handler or an
   effect never reloads, because the page still works and may hold unsaved input:

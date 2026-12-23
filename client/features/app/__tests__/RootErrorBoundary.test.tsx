@@ -19,11 +19,14 @@ import { RootErrorBoundary } from "../RootErrorBoundary";
 const TITLE = "Something went wrong";
 const platform = Platform.OS;
 const saved = {
+  addEventListener: Object.getOwnPropertyDescriptor(globalThis, "addEventListener"),
+  removeEventListener: Object.getOwnPropertyDescriptor(globalThis, "removeEventListener"),
   sessionStorage: Object.getOwnPropertyDescriptor(globalThis, "sessionStorage"),
   navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"),
 };
 let online: boolean;
 let store: Map<string, string>;
+let onPopState: Set<() => void>;
 
 const chunkError = () =>
   Object.assign(new Error("Loading module https://app.example/_expo/static/js/web/tasks-1.js failed."), {
@@ -57,6 +60,17 @@ beforeEach(() => {
   Platform.OS = "web";
   online = true;
   store = new Map();
+  onPopState = new Set();
+  Object.defineProperty(globalThis, "addEventListener", {
+    configurable: true,
+    writable: true,
+    value: (type: string, listener: () => void) => type === "popstate" && onPopState.add(listener),
+  });
+  Object.defineProperty(globalThis, "removeEventListener", {
+    configurable: true,
+    writable: true,
+    value: (_type: string, listener: () => void) => onPopState.delete(listener),
+  });
   Object.defineProperty(globalThis, "sessionStorage", {
     configurable: true,
     value: {
@@ -136,6 +150,28 @@ it("does not reload offline, by itself or from Try again, until the connection i
   await screen.unmount();
   mockReload.mockClear();
   await openScreen(chunkError());
+  expect(mockReload).not.toHaveBeenCalled();
+});
+
+it("lets the browser's Back out of the error screen, offline too", async () => {
+  online = false;
+  let failing = true;
+  const Missing = React.lazy(() => Promise.reject(chunkError()));
+  const App = () => (failing ? <Missing /> : <Text>The page before</Text>);
+  await render(
+    <RootErrorBoundary>
+      <Suspense fallback={null}>
+        <App />
+      </Suspense>
+    </RootErrorBoundary>
+  );
+  expect(screen.getByText(TITLE)).toBeTruthy();
+
+  failing = false;
+  await act(async () => onPopState.forEach((listener) => listener()));
+
+  expect(screen.getByText("The page before")).toBeTruthy();
+  expect(onPopState.size).toBe(0);
   expect(mockReload).not.toHaveBeenCalled();
 });
 
