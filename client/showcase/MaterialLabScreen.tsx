@@ -18,6 +18,7 @@ import { goBackOr } from "@/client/features/navigation/backBehavior";
 import { ThemeToggle } from "@/client/showcase";
 import { SHOWCASE_ROUTES } from "@/client/showcase/filters";
 import { SKIES, SKY_INK_ON_FILL, type Sky } from "@/client/showcase/materialLabSkies";
+import { PICTURES } from "@/client/showcase/pictures";
 import {
   NativeHeaderScrollView,
   OverscrollPinnedBackdrop,
@@ -53,9 +54,9 @@ const MATERIALS: { value: GlassMaterial; label: string }[] = [
 ];
 
 const EVENTS = [
-  { id: "walk", title: "Evening walk", venue: "Sample event", photo: require("@/assets/media/landscape.jpg") },
-  { id: "market", title: "Weekend market", venue: "Sample event", photo: require("@/assets/media/portrait.jpg") },
-  { id: "show", title: "Outdoor concert", venue: "Sample event", photo: require("@/assets/media/square.jpg") },
+  { id: "walk", title: "Evening walk", venue: "Sample event", photo: PICTURES.lake.source },
+  { id: "beach", title: "Beach day", venue: "Sample event", photo: PICTURES.coast.source },
+  { id: "river", title: "City river cruise", venue: "Sample event", photo: PICTURES.city.source },
 ] as const;
 
 export default function MaterialLabScreen() {

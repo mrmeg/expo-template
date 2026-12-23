@@ -24,8 +24,7 @@ import { notify } from "@mrmeg/expo-ui/state";
 
 import { useClipboard } from "@/client/hooks/useClipboard";
 import { SHOWCASE_ROUTES } from "@/client/showcase/filters";
-
-const LANDSCAPE = require("@/assets/media/landscape.jpg");
+import { PICTURES } from "@/client/showcase/pictures";
 
 // ---------------------------------------------------------------------------
 // Presses
@@ -79,7 +78,7 @@ export function GlassSample({
     <View style={styles.glassFrame}>
       <GlassScene style={styles.glassScene}>
         <GlassBackdrop style={StyleSheet.absoluteFill}>
-          <Image source={LANDSCAPE} alt="" style={StyleSheet.absoluteFill} />
+          <Image source={PICTURES.lake.source} alt="" style={StyleSheet.absoluteFill} />
         </GlassBackdrop>
         {control ? (
           <Glass variant="control" interactive style={styles.glassControl}>
@@ -212,7 +211,7 @@ export function MediaControlSample({ control, size, disabled }: MediaControlSamp
 export function PictureStage({ children }: { children: React.ReactNode }) {
   return (
     <View style={styles.picture}>
-      <Image source={LANDSCAPE} alt="" style={StyleSheet.absoluteFill} />
+      <Image source={PICTURES.city.source} alt="" style={StyleSheet.absoluteFill} />
       <View style={styles.pictureContent}>{children}</View>
     </View>
   );
