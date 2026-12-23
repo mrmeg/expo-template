@@ -11,11 +11,13 @@ import {
   cloneElement,
   Fragment,
   isValidElement,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ReactElement,
   type ReactNode,
@@ -24,6 +26,7 @@ import {
   CommonActions,
   createNavigationContainerRef,
   NavigationContext,
+  NavigationRouteContext,
   StackActions,
   useFocusEffect,
   useIsFocused,
@@ -1151,18 +1154,76 @@ interface ScreenOptions {
   [option: string]: unknown
 }
 
+function tintOf(options: object | undefined): string | undefined {
+  const tint = (options as ScreenOptions | undefined)?.headerTintColor
+  return typeof tint === 'string' ? tint : undefined
+}
+
+/** Whether this route is the one in front, whose options are those the container answers with. */
+function isInFront(routeKey: string | undefined): boolean {
+  if (routeKey === undefined || !navigationRef.isReady()) return false
+  const front = navigationRef.getCurrentRoute() as { key: string } | undefined
+  return front?.key === routeKey
+}
+
+/**
+ * Tells `changed` the `headerTintColor` this route ends up with (the stack's `screenOptions`, then
+ * its own `options`, then what it set itself), now and whenever it changes. Returns what stops it.
+ *
+ * React Navigation gives a route's merged options to the navigator and not to the screen. The
+ * container has them for the route in front, so one behind another is told when it is back there.
+ */
+function watchTint(routeKey: string | undefined, changed: (tint: string | undefined) => void): () => void {
+  const look = () => {
+    if (isInFront(routeKey)) changed(tintOf(navigationRef.getCurrentOptions()))
+  }
+  look()
+  // A screen's first options are announced before the container can be asked for them, so they are
+  // read from the event; and those of the app's first screen before it knows which is in front.
+  const stopOptions = navigationRef.addListener('options', event => {
+    if (isInFront(routeKey)) changed(tintOf(event.data.options))
+  })
+  const stopReady = navigationRef.addListener('ready', look)
+  return () => {
+    stopOptions()
+    stopReady()
+  }
+}
+
 /**
  * Wraps `@react-navigation/core`'s `useNavigation` so `navigation.setOptions({ headerRight, headerLeft })`
  * also wires native bar buttons through `app-host`'s `setHeaderButtons`.
  */
 export function useNavigation<T = ReturnType<typeof useCoreNavigation>>(): T {
   const base = useCoreNavigation()
+  const routeKey = useContext(NavigationRouteContext)?.key
   const viewController = useContext(ViewControllerContext)
   const anchorView = viewController?.view ?? null
   const rightDispatch = useRef<(id: string) => void>(() => {})
   const leftDispatch = useRef<(id: string) => void>(() => {})
   const rightActive = useRef<{ view: NativeView | null; set: boolean }>({ view: null, set: false })
   const leftActive = useRef<{ view: NativeView | null; set: boolean }>({ view: null, set: false })
+  /** The tint the screen ends up with, and the one set through here, which is in force at once. */
+  const tint = useRef<{ screen?: string; own?: string }>({})
+  /** What each side was last given, to draw again when the tint changes. */
+  const given = useRef<Partial<Record<HeaderButtonSide, unknown>>>({})
+
+  const draw = useCallback((side: HeaderButtonSide) => {
+    const renderer = given.current[side]
+    const extracted = renderer === undefined || renderer === null
+      ? undefined
+      : extractHeaderButtons(renderer, side, { tintColor: tint.current.own ?? tint.current.screen, canGoBack: router.canGoBack() })
+    if (side === 'right') applyNativeHeaderSide(anchorView, side, extracted, rightDispatch, rightActive)
+    else applyNativeHeaderSide(anchorView, side, extracted, leftDispatch, leftActive)
+  }, [anchorView])
+
+  useLayoutEffect(() => watchTint(routeKey, screen => {
+    const { own, screen: before } = tint.current
+    tint.current = { own: own, screen: screen }
+    if (own !== undefined || screen === before) return
+    draw('right')
+    draw('left')
+  }), [routeKey, draw])
 
   useEffect(() => {
     return () => {
@@ -1175,36 +1236,23 @@ export function useNavigation<T = ReturnType<typeof useCoreNavigation>>(): T {
     const wrapped = Object.create(base) as typeof base
     wrapped.setOptions = (options: Partial<ScreenOptions>) => {
       if (options !== null && typeof options === 'object') {
+        const { headerRight, headerLeft, ...rest } = options
+        const own = 'headerTintColor' in options ? tintOf(options) : tint.current.own
+        const recoloured = own !== tint.current.own
+        tint.current = { own: own, screen: tint.current.screen }
         const hasRight = 'headerRight' in options
         const hasLeft = 'headerLeft' in options
-        if (hasRight || hasLeft) {
-          const { headerRight, headerLeft, ...rest } = options
-          if (hasRight) {
-            const extracted = headerRight === undefined || headerRight === null
-              ? undefined
-              : extractHeaderButtons(headerRight, 'right', {
-                  tintColor: typeof options.headerTintColor === 'string' ? options.headerTintColor : undefined,
-                  canGoBack: router.canGoBack(),
-                })
-            applyNativeHeaderSide(anchorView, 'right', extracted, rightDispatch, rightActive)
-          }
-          if (hasLeft) {
-            const extracted = headerLeft === undefined || headerLeft === null
-              ? undefined
-              : extractHeaderButtons(headerLeft, 'left', {
-                  tintColor: typeof options.headerTintColor === 'string' ? options.headerTintColor : undefined,
-                  canGoBack: router.canGoBack(),
-                })
-            applyNativeHeaderSide(anchorView, 'left', extracted, leftDispatch, leftActive)
-          }
-          if (Object.keys(rest).length > 0) base.setOptions(rest)
-          return
-        }
+        if (hasRight) given.current.right = headerRight
+        if (hasLeft) given.current.left = headerLeft
+        if (hasRight || recoloured) draw('right')
+        if (hasLeft || recoloured) draw('left')
+        if (Object.keys(rest).length > 0) base.setOptions(rest)
+        return
       }
       base.setOptions(options as never)
     }
     return wrapped as unknown as T
-  }, [base, anchorView])
+  }, [base, draw])
 }
 
 /** `<Stack.Screen options>` inside a screen: sets title, visibility, and native header buttons. */
@@ -1215,7 +1263,9 @@ function StackScreen({ options }: { options?: ScreenOptions | ((props: unknown) 
   const resolved = typeof options === 'function' ? undefined : options
   const title = resolved?.title ?? (typeof resolved?.headerTitle === 'string' ? resolved.headerTitle : undefined)
   const headerShown = resolved?.headerShown
-  const headerTintColor = typeof resolved?.headerTintColor === 'string' ? resolved.headerTintColor : undefined
+  const routeKey = useContext(NavigationRouteContext)?.key
+  const [screenTint, setScreenTint] = useState(() => (isInFront(routeKey) ? tintOf(navigationRef.getCurrentOptions()) : undefined))
+  const headerTintColor = tintOf(resolved) ?? screenTint
   const headerRight = resolved?.headerRight
   const headerLeft = resolved?.headerLeft
 
@@ -1223,6 +1273,8 @@ function StackScreen({ options }: { options?: ScreenOptions | ((props: unknown) 
   const leftDispatch = useRef<(id: string) => void>(() => {})
   const rightActive = useRef<{ view: NativeView | null; set: boolean }>({ view: null, set: false })
   const leftActive = useRef<{ view: NativeView | null; set: boolean }>({ view: null, set: false })
+
+  useLayoutEffect(() => watchTint(routeKey, setScreenTint), [routeKey])
 
   useLayoutEffect(() => {
     const next: Record<string, unknown> = {}
