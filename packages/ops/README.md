@@ -16,6 +16,11 @@ flags and one public `app.config` read, a minimum-app-version gate,
 per-operation rate limits, ESLint rules for the layers, and a check that
 released definitions only change by addition.
 
+**Status:** not on npm yet. Its first release is pending, so the command below
+does not resolve today. This repo uses it as a workspace package
+(`"@mrmeg/ops": "workspace:*"`), and the template's own server functions run on
+it (`core/`, `server/ops/`, `/api/ops`).
+
 ```bash
 bun add @mrmeg/ops zod
 ```

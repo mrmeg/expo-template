@@ -163,8 +163,12 @@ sizes and the config wiring.
 ## Looks
 
 A look bundles colors, fonts, shape, and treatments (`segmentedSelection`,
-`switchTrack`, `eyebrow`, `focusRing`, `elevation`) as one named value. The
-default is Refined (`refinedLook`, everything on this page). `classicLook` is
+`switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`, `surface`) as one
+named value. The package default is Refined (`refinedLook`, everything on this
+page). `lumenLook` is Refined with the `chrome: "glass"` treatment, which the
+app's navigation reads to draw its tab bar, top bar and headers as glass over a
+soft ambient glow; it is this template's default style, chosen under Settings →
+Style (`client/features/app/appStyleStore.ts`). `classicLook` is
 the pre-0.35 look: Inter, zinc neutrals, teal selection, radius 10 controls,
 uppercase eyebrow, offset focus ring, layered shadows. `applyLook(look)`
 applies one through `setColors`, `setFonts`, `setShape`, and `setTreatments`;
@@ -173,9 +177,11 @@ Components, Blocks and Templates: `/looks` lists the style references (Refined,
 Classic, Meridian, Glass, Editorial) and `/looks/<id>` applies one across the app
 while the page is open, with its colors, type, shape, treatments and a copyable
 snippet. The sources are `client/showcase/LooksScreen.tsx` and
-`client/showcase/LookDetailScreen.tsx`. Two tools for testing your own palette
-live under it, linked from a Tools group on `/looks`: the Themed Showcase
-(`/looks/themed-showcase`) and the Surface Lab (`/looks/surface-lab`). Package details are in
+`client/showcase/LookDetailScreen.tsx`. Three tools live under it, linked from
+a Tools group on `/looks`: the Themed Showcase (`/looks/themed-showcase`) and
+the Surface Lab (`/looks/surface-lab`) for testing your own palette, and the
+Material Lab (`/looks/material-lab`) for comparing glass materials and blur.
+Package details are in
 [`packages/ui/README.md`](../packages/ui/README.md#looks-and-treatments).
 
 ## What a fork replaces
