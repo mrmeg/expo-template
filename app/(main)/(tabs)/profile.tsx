@@ -370,7 +370,7 @@ function ProfileScreen() {
                       <ItemDescription>Connect with {label} sign-in</ItemDescription>
                     </ItemContent>
                     <ItemActions>
-                      <Icon name="link-2" size={18} color={theme.colors.primary} />
+                      <Icon name="link-horizontal" size={18} color={theme.colors.primary} />
                     </ItemActions>
                   </Item>
                 );
