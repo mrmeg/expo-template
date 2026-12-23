@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useRef } from "react";
-import { StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
 import { glassEdges, glassMaterials, type GlassMaterial } from "../constants/materials";
 import { spacing } from "../constants/spacing";
 import { useTheme, withAlpha } from "../hooks/useTheme";
@@ -265,8 +265,21 @@ export function AmbientGlow({ colors, intensity = 1, style }: AmbientGlowProps) 
   );
 }
 
+/**
+ * Web: the tint and the edge go behind everything else in the `Glass`.
+ *
+ * Both are absolutely positioned, and a browser paints positioned boxes over
+ * content that is not positioned, whatever the order in the document. A `View`
+ * child is positioned (react-native-web's reset) and came out on top, but an
+ * `Icon` straight inside `Glass` is a bare `<svg>` and was painted under the
+ * tint. `-1` puts the two layers under in-flow content and still over the
+ * root's own background, since the root is a stacking context (the same
+ * reset gives every `View` `z-index: 0`). Native draws siblings in order.
+ */
+const behindContent: ViewStyle | undefined = Platform.OS === "web" ? { zIndex: -1 } : undefined;
+
 const styles = /*#__PURE__*/ StyleSheet.create({
-  clip: { overflow: "hidden", pointerEvents: "none" },
-  edge: { borderWidth: 1, pointerEvents: "none" },
+  clip: { overflow: "hidden", pointerEvents: "none", ...behindContent },
+  edge: { borderWidth: 1, pointerEvents: "none", ...behindContent },
   glow: { pointerEvents: "none" },
 });
