@@ -519,10 +519,16 @@ function WebTextInput({
 
   const hasSecureToggle = !!(secureTextEntry && showSecureEntryToggle);
   const showClearButton = clearable && !hasSecureToggle && !multiline && !isDisabled && !!value;
-  const clearButtonLabel = clearLabel ?? translateText("input.clear", "Clear input") ?? "Clear input";
-  const passwordToggleLabel = passwordVisible
-    ? (hidePasswordLabel ?? translateText("input.hidePassword", "Hide password") ?? "Hide password")
-    : (showPasswordLabel ?? translateText("input.showPassword", "Show password") ?? "Show password");
+  // Each name is looked up only for a control that is drawn: a field with
+  // neither asks the app's translator for nothing on every keystroke.
+  const clearButtonLabel = showClearButton
+    ? (clearLabel ?? translateText("input.clear", "Clear input") ?? "Clear input")
+    : undefined;
+  const passwordToggleLabel = !hasSecureToggle
+    ? undefined
+    : passwordVisible
+      ? (hidePasswordLabel ?? translateText("input.hidePassword", "Hide password") ?? "Hide password")
+      : (showPasswordLabel ?? translateText("input.showPassword", "Show password") ?? "Show password");
   const hasRightSlot = !!rightElement || hasSecureToggle || showClearButton;
   const showErrorIcon = hasError && !hasRightSlot && !multiline;
 
@@ -885,10 +891,16 @@ function NativeTextInput({
   const showRightElement = !!(rightElement && !hasSecureToggle);
   const hasInlineRow = !!leftElement || showRightElement || showClearButton || hasSecureToggle;
   const effectiveSecureTextEntry = !!secureTextEntry && !passwordVisible;
-  const clearButtonLabel = clearLabel ?? translateText("input.clear", "Clear input") ?? "Clear input";
-  const passwordToggleLabel = passwordVisible
-    ? (hidePasswordLabel ?? translateText("input.hidePassword", "Hide password") ?? "Hide password")
-    : (showPasswordLabel ?? translateText("input.showPassword", "Show password") ?? "Show password");
+  // Each name is looked up only for a control that is drawn: a field with
+  // neither asks the app's translator for nothing on every keystroke.
+  const clearButtonLabel = showClearButton
+    ? (clearLabel ?? translateText("input.clear", "Clear input") ?? "Clear input")
+    : undefined;
+  const passwordToggleLabel = !hasSecureToggle
+    ? undefined
+    : passwordVisible
+      ? (hidePasswordLabel ?? translateText("input.hidePassword", "Hide password") ?? "Hide password")
+      : (showPasswordLabel ?? translateText("input.showPassword", "Show password") ?? "Show password");
   const [handoff, setHandoff] = useState<{ outgoingSecure: boolean } | null>(null);
   const handoffRef = useRef<{ outgoingSecure: boolean; timer: ReturnType<typeof setTimeout> } | null>(
     null

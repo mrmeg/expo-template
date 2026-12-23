@@ -1097,6 +1097,47 @@ describe("TextInput", () => {
       expect(screen.queryByLabelText("Mostrar")).toBeNull();
     });
 
+    it("asks the translator for a control's name only while that control is drawn", async () => {
+
+      const asked: string[] = [];
+
+      configureExpoUiI18n((key) => {
+
+        asked.push(key);
+
+        return key;
+
+      });
+
+      const names = ["input.clear", "input.showPassword", "input.hidePassword"];
+
+      try {
+
+        const { rerender } = await render(<TextInput value="tea" placeholder="Field" />);
+
+        expect(asked.filter((key) => names.includes(key))).toEqual([]);
+
+
+        await rerender(<TextInput value="tea" clearable placeholder="Field" />);
+
+        expect([...new Set(asked.filter((key) => names.includes(key)))]).toEqual(["input.clear"]);
+
+
+        asked.length = 0;
+
+        await rerender(<TextInput value="tea" secureTextEntry showSecureEntryToggle placeholder="Field" />);
+
+        expect([...new Set(asked.filter((key) => names.includes(key)))]).toEqual(["input.showPassword"]);
+
+      } finally {
+
+        configureExpoUiI18n(null);
+
+      }
+
+    });
+
+
     it("keeps the English names with no props and no translator", async () => {
       const { rerender } = await render(<TextInput label="Name" value="Ada" clearable placeholder="Name" />);
       expect(screen.getByLabelText("Clear input")).toBeTruthy();
