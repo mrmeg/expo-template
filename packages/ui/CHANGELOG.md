@@ -36,6 +36,17 @@ server-rendered HTML, none on a closed item or an unselected tab.
   that is the key a keyboard user reaches for first. Enter and the arrow keys
   work as they did. Space on a `Switch` already toggled it, and no longer
   scrolls the page too, nor toggles a switch that a save has just disabled.
+- **Web: arrow keys follow the order on screen in `RadioGroup`, `Tabs`,
+  `ToggleGroup` and `DropdownMenu`.** After focus left a group and came back, an
+  arrow could go to the wrong item: from the second of four, Right went to the
+  first. In `RadioGroup` and `Tabs` the arrows also select, so it chose the wrong
+  radio or opened the wrong tab. A menu item that appeared while the menu was
+  open came last, wherever it was drawn. Radix orders items by a `data-*`
+  attribute that react-native-web drops, and fell back to the order they last
+  rendered; the kit now sets it. An app that turned `rovingFocus` off on a
+  `ToggleGroup` because of this can drop that.
+- **Web: `ThemeSelector` is one Tab stop and the arrow keys choose**, like any
+  radio group. Each of its three options was a stop and the arrows did nothing.
 - **Web: a labeled `RadioGroupItem` or `Checkbox` is one Tab stop.** The row
   around the control was a second one, with no name or role, and so was the
   hidden select target of a `MediaTile`. The kit already marked all three

@@ -11,6 +11,7 @@ import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
 import * as RadioGroupPrimitive from "@rn-primitives/radio-group";
+import { webCollectionItem } from "../lib/webCollectionItem";
 import { targetSlopFor } from "../lib/webHitTarget";
 import { webSpacePress } from "../lib/webSpacePress";
 
@@ -210,6 +211,7 @@ function RadioGroupItem({
       <RadioGroupPrimitive.Item
         {...labelLink}
         {...props}
+        {...webCollectionItem(props)}
         {...webSpacePress(props.onKeyDown)}
         value={itemValue}
         disabled={disabled}
