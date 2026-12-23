@@ -18,7 +18,10 @@
  * The suite loads every kit module with `StyleSheet.create` recorded, once per
  * platform, so module-scope styles and both themes of every
  * `createThemedStyles` are read. It cannot see a pair split across two style
- * objects merged on one element, or a style built during render.
+ * objects merged on one element, or a style built during render. `CardHeader`
+ * keeps one such split pair on iOS and Android on purpose (`headerAll` under
+ * `headerBottom`): native resolves the two by property, so nothing races
+ * there, and its style stays what it was before the web fix.
  */
 import fs from "fs";
 import path from "path";
@@ -182,18 +185,40 @@ function callerOf(stack: string | undefined): string {
   return "unknown";
 }
 
+type Os = "ios" | "android" | "web";
+
+/** `Platform.select` as React Native (and react-native-web) resolve it for `os`. */
+function selectFor(os: Os) {
+  return <T>(spec: Partial<Record<Os | "native" | "default", T>>): T | undefined => {
+    if (os in spec) return spec[os];
+    if (os !== "web" && "native" in spec) return spec.native;
+    return spec.default;
+  };
+}
+
 /**
  * Load every kit module as `os`, recording each object given to
  * `StyleSheet.create`. A file's platform variants are each loaded by name, so
  * `X.android.tsx` and `X.tsx` are both read whatever Jest would resolve `./X`
  * to. A module that cannot load under Jest is returned in `skipped`.
+ *
+ * Both ways a module asks for its platform are switched: `Platform.OS`, and
+ * `Platform.select`, which is its own function and under Jest goes on
+ * answering for iOS whatever `OS` says. `platform` is what the kit's modules
+ * were told, read back after they loaded.
  */
-function recordStaticStyles(os: "ios" | "android" | "web"): { recorded: Recorded[]; skipped: string[] } {
+function recordStaticStyles(os: Os): {
+  recorded: Recorded[];
+  skipped: string[];
+  platform: { os: string; selected: unknown };
+} {
   const recorded: Recorded[] = [];
   const skipped: string[] = [];
+  let platform = { os: "", selected: undefined as unknown };
   jest.isolateModules(() => {
     const reactNative = require("react-native") as typeof import("react-native");
     reactNative.Platform.OS = os;
+    (reactNative.Platform as { select: unknown }).select = selectFor(os);
     const create = reactNative.StyleSheet.create;
     // `create` is typed read-only; the recorder replaces it for this registry only.
     (reactNative.StyleSheet as { create: typeof create }).create = ((styles: Record<string, StyleObject>) => {
@@ -210,8 +235,12 @@ function recordStaticStyles(os: "ios" | "android" | "web"): { recorded: Recorded
         skipped.push(`${path.relative(SRC, file)}: ${String(error).split("\n")[0]}`);
       }
     }
+    platform = {
+      os: reactNative.Platform.OS,
+      selected: reactNative.Platform.select({ ios: "ios", android: "android", web: "web" }),
+    };
   });
-  return { recorded, skipped };
+  return { recorded, skipped, platform };
 }
 
 describe("overlappingPairs", () => {
@@ -240,8 +269,24 @@ describe("overlappingPairs", () => {
   });
 });
 
+describe("selectFor", () => {
+  it("picks the platform's own branch, then native (off the web), then default", () => {
+    expect(selectFor("web")({ ios: 1, android: 2, web: 3 })).toBe(3);
+    expect(selectFor("android")({ ios: 1, android: 2, web: 3 })).toBe(2);
+    expect(selectFor("android")({ native: 1, default: 2 })).toBe(1);
+    expect(selectFor("web")({ native: 1, default: 2 })).toBe(2);
+    expect(selectFor("ios")({ web: 1 })).toBeUndefined();
+  });
+});
+
 describe.each(["ios", "android", "web"] as const)("static styles (%s)", (os) => {
-  const { recorded, skipped } = recordStaticStyles(os);
+  const { recorded, skipped, platform } = recordStaticStyles(os);
+
+  it("loads the kit as this platform, by Platform.OS and by Platform.select", () => {
+    // A style chosen by `Platform.select` is read for this pass only if
+    // `select` answers for it; assigning `Platform.OS` alone leaves it on iOS.
+    expect(platform).toEqual({ os, selected: os });
+  });
 
   it("reads the kit's styles", () => {
     // Card's own header is the case this suite exists for.
