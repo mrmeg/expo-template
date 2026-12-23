@@ -21,6 +21,7 @@ unless the user asks for a plan.
 | Server Guide | [`docs/server-guide.md`](docs/server-guide.md) | Server output, rendering, web document scrolling, API routes, the database, operations (`/api/ops`, the Tasks demo), data loaders, middleware, replication checklist |
 | Bundle Analysis | [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | Bundle-size guard usage and baseline update steps |
 | Brand | [`docs/brand.md`](docs/brand.md) | Positioning, palette, type, radii/elevation/rhythm, the mark and its SVG masters, what a fork replaces |
+| Design System Sync | [`docs/design-system-sync.md`](docs/design-system-sync.md) | Re-syncing the Claude design system artifact from `packages/ui`: `bun run design-system:build` (bundle, types, token check), `bun run design-system:preview` (cards in headless Chrome), what stays by hand, publishing as a separate step |
 | Error Tracking | [`docs/error-tracking.md`](docs/error-tracking.md) | Sentry runtime (native + web) and native upload setup |
 | E2E Tests | [`docs/e2e.md`](docs/e2e.md) | Maestro blank-env smoke suite: flows, setup, selector conventions, CI status |
 | Media Worker Migration | [`docs/media-worker-migration.md`](docs/media-worker-migration.md) | Shared media Worker contract and migration checklist |
