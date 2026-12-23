@@ -3,6 +3,20 @@
 Reusable Expo and React Native UI primitives: design tokens, a theme store, and
 a universal component library for iOS, Android, and web. MIT licensed.
 
+**Status:** on npm.
+
+```sh
+bun add @mrmeg/expo-ui
+```
+
+```tsx
+import { Button, ButtonText } from "@mrmeg/expo-ui/components/Button";
+```
+
+Mount `UIProvider` and call `useResources()` once at the app root
+([App Startup](#app-startup)); the peers are under [Install](#install), and
+each component family has a doc in [`docs/components/`](docs/components/index.md).
+
 ## For LLMs And Coding Agents
 
 Agent docs ship in the tarball: `llms.txt` (the few cross-cutting rules, which

@@ -21,24 +21,24 @@ Self-contained: use this in any Expo app to reach the [mrmeg/expo-template](http
 
 `llms-full.txt` is generated from the repo; where it disagrees with this guide, trust it.
 
-## Target Baseline (October 2026)
+## Target Baseline (December 2026)
 
 | Package | Version |
 |---------|---------|
-| expo | ~58.0.9 (SDK 58 beta) |
-| expo-router | ~58.0.18 |
-| expo-server | ~58.0.5 |
+| expo | ~58.0.26 (SDK 58) |
+| expo-router | ~58.0.32 |
+| expo-server | ~58.1.0 |
 | react / react-dom | 19.3.0 |
-| react-native | 0.88.0-rc.4 |
+| react-native | 0.88.1 |
 | react-native-web | ^0.21.4 |
 | @mrmeg/expo-ui | ^0.48.0 |
 | @mrmeg/expo-media (if using media) | ^0.7.0 |
-| zustand | ^5.0.15 |
-| @tanstack/react-query | ^5.104.2 |
-| react-hook-form | ^7.90.0 |
+| zustand | ^5.1.0 |
+| @tanstack/react-query | ^5.108.2 |
+| react-hook-form | ^7.92.0 |
 | zod | ^4.6.7 |
 | typescript | ~6.0.3 (strict) |
-| jest-expo | ~58.0.9 |
+| jest-expo | ~58.0.15 |
 | @testing-library/react-native | ^14.1.0 |
 | eslint | ^10 (flat config) |
 
