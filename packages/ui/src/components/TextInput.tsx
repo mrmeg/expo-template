@@ -12,7 +12,6 @@ import {
   type Ref,
 } from "react";
 import {
-  AccessibilityInfo,
   StyleSheet,
   TextInput as RNTextInput,
   ViewStyle,
@@ -44,6 +43,8 @@ import { hapticLight } from "../lib/haptics";
 import { useFontSettings } from "../lib/scopeContexts";
 import { createThemedStyles } from "../lib/themedStyles";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { composeRefs } from "../lib/composeRefs";
+import { FieldErrorRegion, useFieldErrorAnnouncement } from "../lib/fieldError";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import type { Theme } from "../constants/colors";
 import { palette } from "../constants/colors";
@@ -259,7 +260,8 @@ interface TextInputCustomProps extends TextInputProps {
    */
   helperText?: string;
   /**
-   * Error message displayed below the input (overrides helperText)
+   * Error message displayed below the input (overrides helperText). Screen
+   * readers hear it when it appears or changes.
    */
   errorText?: string;
   /**
@@ -495,6 +497,34 @@ function WebTextInput({
     : undefined;
   // A consumer's own `aria-describedby` (an IDREF list) is kept, with ours added.
   const describedBy = [rest["aria-describedby"], descriptionId].filter(Boolean).join(" ") || undefined;
+  const description = (text: string) => (
+    <StyledText
+      selectable={false}
+      size="sm"
+      nativeID={descriptionId}
+      style={[styles.helperText, hasError && styles.errorText]}
+    >
+      {text}
+    </StyledText>
+  );
+
+  // The caller's own web states, which React Native's types leave out.
+  const { "aria-required": ariaRequired, "aria-invalid": ariaInvalid, "aria-disabled": ariaDisabled } =
+    rest as { "aria-required"?: boolean; "aria-invalid"?: boolean; "aria-disabled"?: boolean };
+
+  // react-native-web turns `editable={false}` into `readonly` alone, and an
+  // `aria-disabled` prop into the native `disabled` too, which would take the
+  // field out of the Tab order and its text out of reach. So the state is set
+  // on the element itself, after mount.
+  const inputRef = useRef<ComponentRef<typeof RNTextInput> | null>(null);
+  const composedRef = useMemo(() => composeRefs(inputRef, ref), [ref]);
+  const statesDisabled = isDisabled && ariaDisabled === undefined;
+  useLayoutEffect(() => {
+    if (!statesDisabled) return;
+    const node = inputRef.current as unknown as Partial<Pick<Element, "setAttribute" | "removeAttribute">> | null;
+    node?.setAttribute?.("aria-disabled", "true");
+    return () => node?.removeAttribute?.("aria-disabled");
+  }, [statesDisabled]);
 
   // Determine background color
   const backgroundColor = forceLight
@@ -592,7 +622,7 @@ function WebTextInput({
 
         {/* Text Input */}
         <RNTextInput
-          ref={ref}
+          ref={composedRef}
           {...rest}
           editable={editable}
           // react-native-web reads `keyboardType` only when `inputMode` is unset
@@ -645,8 +675,8 @@ function WebTextInput({
           accessibilityLabel={rest.accessibilityLabel ?? label}
           aria-describedby={describedBy}
           accessibilityState={{ disabled: isDisabled }}
-          aria-invalid={hasError}
-          aria-required={required}
+          aria-invalid={hasError || (ariaInvalid ?? false)}
+          aria-required={required ?? ariaRequired}
         />
 
         {/* Right Element, Clear Button, or Password Toggle */}
@@ -715,20 +745,9 @@ function WebTextInput({
         )}
       </View>
 
-      {/* Helper Text or Error Text */}
-      {hasDescription && (
-        <StyledText
-          selectable={false}
-          size="sm"
-          nativeID={descriptionId}
-          style={[
-            styles.helperText,
-            hasError && styles.errorText,
-          ]}
-        >
-          {errorText || helperText}
-        </StyledText>
-      )}
+      {/* Helper Text or Error Text: only the error is in the live region. */}
+      <FieldErrorRegion>{!!errorText && description(errorText)}</FieldErrorRegion>
+      {!errorText && !!helperText && description(helperText)}
     </View>
   );
 }
@@ -768,7 +787,8 @@ function WebTextInput({
  * `errorText` is not in the hint. It stays its own accessibility element, so
  * it is reachable whether or not the user has VoiceOver hints on, and it is
  * announced when it appears or changes (`AccessibilityInfo.
- * announceForAccessibility`; a hint change speaks nothing). It is therefore
+ * announceForAccessibilityWithOptions`, queued behind the errors of other
+ * fields; a hint change speaks nothing). It is therefore
  * read once by the announcement and once as the next element, never as a hint
  * on top of its own element. The helper text it replaces on screen stays in the
  * hint: taking the hint away would rebuild the SwiftUI field and close the
@@ -879,14 +899,8 @@ function NativeTextInput({
   const fieldHint = accessibilityHint ?? (derivedHint || undefined);
 
   // A hint change speaks nothing, so an error that appears (or changes after a
-  // failed submit) is announced. The first render is the baseline: an error
-  // already showing on mount is read when the user reaches it.
-  const announcedErrorRef = useRef(errorText);
-  useEffect(() => {
-    if (announcedErrorRef.current === errorText) return;
-    announcedErrorRef.current = errorText;
-    if (errorText) AccessibilityInfo.announceForAccessibility(errorText);
-  }, [errorText]);
+  // failed submit) is announced.
+  useFieldErrorAnnouncement(errorText);
 
   // Password visibility toggle. Flipping `secureTextEntry` toggles Compose's
   // visualTransformation in place on Android, but on iOS it selects a different
@@ -1475,7 +1489,7 @@ function NativeTextInput({
             </StyledText>
           </View>
         ) : (
-          // The error is its own element, never hidden (see `announcedErrorRef`).
+          // The error is its own element, never hidden (see `useFieldErrorAnnouncement`).
           <StyledText selectable={false} size="sm" style={[styles.helperText, hasError && styles.errorText]}>
             {errorText || helperText}
           </StyledText>

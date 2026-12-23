@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { StyleSheet } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { InputOTP } from "../InputOTP";
 import { configureExpoUiI18n } from "../../lib/i18n";
@@ -118,6 +118,20 @@ describe("InputOTP", () => {
     await render(<InputOTP value="" onChangeText={() => {}} error errorText="Invalid code" />);
 
     expect(screen.getByText("Invalid code")).toBeTruthy();
+  });
+
+  it("announces an error that appears, and not one already there", async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+      .mockImplementation(() => {});
+    const field = (errorText?: string) => <InputOTP value="" onChangeText={() => {}} errorText={errorText} />;
+    const { rerender } = await render(field("Invalid code"));
+    expect(announce).not.toHaveBeenCalled();
+
+    await rerender(field());
+    await rerender(field("That code has expired"));
+    expect(announce.mock.calls).toEqual([["That code has expired", { queue: true }]]);
+    announce.mockRestore();
   });
 
   it("calls onComplete when all cells are filled", async () => {

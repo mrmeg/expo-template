@@ -7,7 +7,7 @@ import { spacing } from "../constants/spacing";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
-import { busyState } from "../lib/busyState";
+import { busyState, webBusy } from "../lib/busyState";
 import { useScalePress } from "../hooks/useScalePress";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useItemControlLabel } from "./Item";
@@ -231,6 +231,7 @@ function Toggle({
         <Animated.View style={scaleStyle}>
         <TogglePrimitive.Root
           {...rowLabel}
+          {...webBusy(loading)}
           {...props}
           disabled={isDisabled}
           onPressedChange={handlePressedChange}

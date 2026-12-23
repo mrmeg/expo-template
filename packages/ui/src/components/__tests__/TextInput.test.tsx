@@ -366,7 +366,8 @@ describe("TextInput", () => {
   describe("Accessibility (iOS native field)", () => {
     const labelModifier = (value: string) => ({ name: "accessibilityLabel", value });
     const hintModifier = (value: string) => ({ name: "accessibilityHint", value });
-    const announce = () => jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+    const announce = () =>
+      jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions").mockImplementation(() => {});
 
     afterEach(() => {
       jest.restoreAllMocks();
@@ -503,7 +504,27 @@ describe("TextInput", () => {
         await rerender(<TextInput label="Email" errorText="Email is required" placeholder="Email address" />);
 
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy).toHaveBeenCalledWith("Email is required");
+        expect(spy).toHaveBeenCalledWith("Email is required", { queue: true });
+      });
+
+      // iOS cuts off a plain announcement when the next one comes, so a submit
+      // that failed three fields was heard as one.
+      it("waits its turn behind the other fields of a failed submit", async () => {
+        const spy = announce();
+        const form = (errors: { email?: string; password?: string }) => (
+          <View>
+            <TextInput label="Email" errorText={errors.email} placeholder="Email address" />
+            <TextInput label="Password" errorText={errors.password} placeholder="Password" />
+          </View>
+        );
+        const { rerender } = await render(form({}));
+
+        await rerender(form({ email: "Email is required", password: "Password is required" }));
+
+        expect(spy.mock.calls).toEqual([
+          ["Email is required", { queue: true }],
+          ["Password is required", { queue: true }],
+        ]);
       });
 
       it("is announced again when the message changes, and not when it clears", async () => {
@@ -516,7 +537,7 @@ describe("TextInput", () => {
 
         await rerender(<TextInput label="Email" errorText="Enter a valid email" placeholder="Email address" />);
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy).toHaveBeenLastCalledWith("Enter a valid email");
+        expect(spy).toHaveBeenLastCalledWith("Enter a valid email", { queue: true });
 
         await rerender(<TextInput label="Email" placeholder="Email address" />);
         expect(spy).toHaveBeenCalledTimes(1);
