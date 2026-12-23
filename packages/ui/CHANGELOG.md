@@ -9,9 +9,10 @@ No app code has to change to upgrade from 0.47.0. On a server-rendered web
 route `Tabs`, `Accordion` and `Collapsible` now link each trigger to its panel
 and can come out of a `Hydrated` gate, and an app that wrapped an `Icon` in a
 `View` inside `Glass`, or set a `CardHeader`'s `paddingBottom` to steady the gap
-under it, can drop that. A test that reads `aria-controls` on a closed
-`Accordion` or `Collapsible` trigger, or on an unselected tab, finds none now:
-it is set only while the panel is in the document.
+under it, can drop that. A test that reads `aria-controls` on an `Accordion`,
+`Collapsible` or `Tabs` trigger finds it only once the panel it names is in
+the document: none in server-rendered HTML, none on a closed item or an
+unselected tab.
 
 ### Fixed
 
@@ -21,11 +22,12 @@ it is set only while the panel is in the document.
   in two style sheets (the one in the server's HTML and the one the page
   builds). While the server had not yet rendered a card, only `padding` was in
   its sheet and it won, so the gap under the header was 16 instead of 4 until
-  some page with a card had been rendered. The header now writes `paddingTop`,
-  `paddingHorizontal` and `paddingBottom`. A `padding`, `paddingVertical` or
-  `paddingHorizontal` in your `style` still sets the top and sides, and the gap
-  under the header still changes only with `paddingBottom`. iOS and Android
-  draw what they drew.
+  some page with a card had been rendered. On web the header now writes
+  `paddingTop`, `paddingHorizontal` and `paddingBottom`. Every `style` you
+  pass resolves as it did: a `padding`, `paddingVertical` or
+  `paddingHorizontal` still sets the top and sides, and `paddingBottom` the
+  gap under the header. iOS and Android keep the header's style as it was,
+  where the two never raced.
 - **Web: the same pair is gone from `TextInput` and `EmptyState`.** An
   underlined or filled web `TextInput` set `borderWidth: 0` and then
   `borderBottomWidth: 2`, so its bottom edge could be missing in the same
@@ -44,9 +46,12 @@ it is set only while the panel is in the document.
   beside the visible one). The same went for a `Collapsible` or a tab opened
   after hydration. Each trigger and its panel now carry the kit's own pair,
   which matches in the server's HTML, after hydration and when a panel opens
-  later, and no id is repeated. `aria-controls` is set only while its panel is
-  in the document: on the open `Accordion` item, the open `Collapsible`, the
-  selected tab. A tab `value` with a space in it no longer splits
+  later, and no id is repeated. A trigger's `aria-controls` is written once
+  the panel it names has mounted, and removed when that panel goes: the
+  server's HTML has none, and a selected tab or an open item whose content is
+  not rendered yet names nothing. An `id`, `aria-controls` or `aria-labelledby`
+  you pass to a trigger or a panel is kept, and the other half's link names
+  the id you gave. A tab `value` with a space in it no longer splits
   `aria-controls` in two. `Tabs` and `Collapsible` no longer log React's
   attribute mismatch in development. `Accordion` still does, for its hidden
   button, whose own id and `aria-controls` the kit removes once the trigger has
@@ -54,8 +59,10 @@ it is set only while the panel is in the document.
 - **Web: an `Icon` straight inside `Glass` is painted over the tint.** The tint
   and the edge are positioned layers, which a browser paints over content that
   is not positioned, so an `Icon` (a bare `<svg>`) with no `View` around it was
-  drawn under them. Both layers now sit behind whatever the `Glass` holds.
-  `View` and text children, and native, look the same as before.
+  drawn under them. Both layers now sit behind whatever the `Glass` holds, and
+  the `Glass` keeps a stacking context of its own (`isolation`) whatever
+  `position` or `zIndex` your `style` gives it. `View` and text children, and
+  native, look the same as before.
 - **`Alert.show`'s default "OK" and `ErrorBoundary`'s fallback can be
   translated.** They were the last built-in strings outside
   `configureExpoUiI18n`. `alert.ok`, `errorBoundary.title`,
@@ -77,9 +84,10 @@ it is set only while the panel is in the document.
   `cellLabel={(position, total) => …}`. The defaults are unchanged.
 - **`lib/*` modules are importable by subpath**, such as
   `@mrmeg/expo-ui/lib/i18n` or `@mrmeg/expo-ui/lib/mediaTime`, for code that
-  should not load the whole `lib` barrel. The modules with a native file
-  (`MotionView`, `overlays`, `loadNativeFonts` and the three Allo font maps)
-  resolve to it on iOS and Android.
+  should not load the whole `lib` barrel: each module the barrel exports, plus
+  `lib/mediaZoom` and `lib/webFullscreen`. `MotionView` and `overlays`
+  resolve to their native file on iOS and Android. The package's internal
+  modules stay private: the export map blocks each one by name.
 
 ## [0.47.0]
 

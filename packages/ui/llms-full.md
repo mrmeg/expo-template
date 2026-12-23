@@ -303,7 +303,7 @@ media components below.
 
 - On native the content is measured out of flow and adds nothing to the accordion's width, so give `Accordion` its width from the parent (stretch); left to shrink-wrap, it collapses to its triggers.
 - Closed content unmounts once the close has run, which drops its state. Pass `forceMount` to keep it mounted, clipped and hidden from assistive tech.
-- On web each trigger and its panel carry one pair of ids (`id` and `aria-controls` on the trigger while its item is open, `id` and `aria-labelledby` on the panel), the same in server-rendered HTML, after hydration and when another item opens. It can be server-rendered as it is. React still logs a `useId` attribute mismatch in development for the hidden button the web primitive renders beside each trigger; wrap the accordion in [`Hydrated`](Hydrated.md) to silence it where the content need not be in the server HTML.
+- On web each trigger and its panel carry one pair of ids in server-rendered HTML, after hydration and when another item opens: an `id` on each, and `aria-labelledby` on the panel naming its trigger. The trigger's `aria-controls` is written once its panel is in the document, so server-rendered HTML has none and it never names an element that is not there. An `id`, `aria-controls` or `aria-labelledby` you pass to `AccordionTrigger` or `AccordionContent` wins, and the other half's link names the id you gave. It can be server-rendered as it is. React still logs a `useId` attribute mismatch in development for the hidden button the web primitive renders beside each trigger; wrap the accordion in [`Hydrated`](Hydrated.md) to silence it where the content need not be in the server HTML.
 
 ---
 
@@ -438,7 +438,7 @@ Not a layout box. Around a section, a form or a row group, and nested in another
 
 The `surface: "lit"` treatment (`useThemeStore.getState().setTreatments`) lights the `default` variant with a soft `accent` wash from its top, plus a 1px top highlight in dark. An app's own tile matches it with `useLitSurface("card")` from `hooks`; never put an `AmbientGlow` behind a card.
 
-`CardHeader` pads its top and sides by `spacing.cardPadding` and its bottom by `spacing.xs`, each edge written once. A `padding`, `paddingVertical` or `paddingHorizontal` in its `style` sets the top and sides it covers; the gap under the header changes only with `paddingBottom`.
+`CardHeader` pads its top and sides by `spacing.cardPadding` and its bottom by `spacing.xs`. A `padding`, `paddingVertical` or `paddingHorizontal` in its `style` sets the top and sides it covers. Set the gap under the header with `paddingBottom`: a `padding` or `paddingVertical` leaves it at `spacing.xs` on iOS and Android, and on web when the style comes from `StyleSheet.create`, but sets it too on web when the style is a plain object, because that becomes the element's `style` attribute.
 
 ---
 
@@ -477,7 +477,7 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - On native the content is measured out of flow and adds nothing to the collapsible's width, so give `Collapsible` its width from the parent (stretch) rather than letting it shrink-wrap.
 - Closed content unmounts once the close has run, which drops its state. Pass `forceMount` to keep it mounted, clipped and hidden from assistive tech.
 - `CollapsibleContent` throws outside this package's `Collapsible`, including another library's.
-- On web the trigger's `aria-controls` names the content's `id` while it is open, the same in server-rendered HTML, after hydration and when it opens later, so it can be server-rendered as it is.
+- On web the trigger's `aria-controls` names the content's `id` once the content is in the document: after hydration and whenever it opens later, never in server-rendered HTML, and never while there is no content to name. An `aria-controls` you pass to `CollapsibleTrigger` or an `id` you pass to `CollapsibleContent` wins, and the trigger then names the id you gave. It can be server-rendered as it is.
 
 ---
 
@@ -1188,7 +1188,7 @@ The on-track is `primary` on every platform, iOS included, so it matches the app
 - Use for: In-page tabbed views
 - Instead of: Custom segmented/tab controls
 
-On web each trigger and the selected tab's panel carry one pair of ids (`aria-controls` on the selected trigger, `aria-labelledby` on its panel), the same in server-rendered HTML, after hydration and when another tab is selected, so it can be server-rendered as it is. Only the selected tab's panel is in the document.
+On web each trigger and the selected tab's panel carry one pair of ids in server-rendered HTML, after hydration and when another tab is selected: an `id` on each, and `aria-labelledby` on the panel naming its trigger. A trigger's `aria-controls` is written once its panel is in the document, so server-rendered HTML has none, and a selected tab whose `TabsContent` is not rendered yet names nothing. An `id`, `aria-controls` or `aria-labelledby` you pass to `TabsTrigger` or `TabsContent` wins, and the other half's link names the id you gave. So it can be server-rendered as it is. Only the selected tab's panel is in the document.
 
 ---
 
