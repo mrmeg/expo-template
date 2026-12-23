@@ -12,8 +12,8 @@ as one tested package so they stop drifting:
   zod. The resolver rule resolves zod's own `../locales/index` import to an empty
   module in client bundles.
 
-Status: publishable, first release pending. Plain CommonJS with `index.d.ts`, no
-build step, no dependencies, MIT-licensed ([`LICENSE`](LICENSE)). What these
+**Status:** on npm. Plain CommonJS with `index.d.ts`, no build step, no
+dependencies, MIT-licensed ([`LICENSE`](LICENSE)). What these
 optimizations save, and what tree shaking breaks, is measured in
 [`docs/bundle-analysis.md`](../../docs/bundle-analysis.md).
 

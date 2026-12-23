@@ -3,6 +3,18 @@
 Reusable RevenueCat purchases client, entitlement state, paywall gating, and
 pure webhook/ledger helpers for Expo apps.
 
+**Status:** not on npm yet. Its first release is pending, so the `bun add`
+under [Install](#install) does not resolve today. In this repo it is a workspace
+package (`"@mrmeg/expo-purchases": "workspace:*"`); the template app does not
+use it.
+
+Use it in three steps ([Client Setup](#client-setup)): create the client and the
+entitlement store once (`createPurchases`, `createEntitlementStore`), mount
+`PurchasesProvider` with the signed-in user's id, and gate a screen with
+`useEntitlement` or `PaywallGate`. On the server, `createWebhookHandler` from
+`/server` verifies and parses RevenueCat's webhook
+([Server Webhook](#server-webhook)).
+
 ## Ownership Boundary
 
 Package-owned: the SDK wrapper (`configure`, identity, restore, dashboard
