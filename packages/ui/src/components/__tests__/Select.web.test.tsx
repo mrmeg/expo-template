@@ -69,6 +69,7 @@ jest.mock("react-native-screens", () => ({
 const { act } = require("react") as typeof import("react");
 const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
 const { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } = require("../Select") as typeof import("../Select");
+const { useThemeStore } = require("../../state/themeStore") as typeof import("../../state/themeStore");
 
 globals.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -199,4 +200,71 @@ it.each([
   expect(opened).toEqual([]);
   expect(trigger().getAttribute("aria-disabled")).toBe("true");
   expect(trigger().tabIndex).toBe(-1);
+});
+
+describe("nothing chosen", () => {
+  let choose: (value: typeof VALUE | undefined) => void;
+  function Fruit({ select, size }: { select?: object; size?: "sm" }) {
+    const [value, setValue] = React.useState<typeof VALUE | undefined>();
+    choose = setValue;
+    return (
+      <Select value={value} onValueChange={setValue as never} {...select}>
+        <SelectTrigger testID="trigger" accessibilityLabel="Fruit">
+          <SelectValue placeholder="Pick a fruit" size={size} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a" label="Apple" />
+          <SelectItem value="b" label="Banana" />
+        </SelectContent>
+      </Select>
+    );
+  }
+  const pick = async (index: number) => {
+    await fire("click");
+    await act(async () => {
+      document.querySelectorAll("[role=option]")[index].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+  };
+
+  it("draws the placeholder and the choice in the kit's font and the trigger's size", async () => {
+    await act(async () => useThemeStore.getState().setFonts({ families: { sansSerif: { regular: "Karla" } } }));
+    await act(async () => root.render(<Fruit size="sm" />));
+    /** The style the text takes: its own, or that of the nearest parent that sets one. */
+    const drawn = () => {
+      const text = document.createTreeWalker(trigger(), dom.window.NodeFilter.SHOW_TEXT).nextNode()!;
+      let node = text.parentElement!;
+      // `css-text-…` is a `Text` with a font of its own; one inside a `Text` inherits.
+      while (!node.style.fontFamily && !/css-text-/.test(node.className) && node !== trigger()) node = node.parentElement!;
+      return { text: text.textContent, fontFamily: node.style.fontFamily, fontSize: node.style.fontSize };
+    };
+    expect(drawn()).toEqual({ text: "Pick a fruit", fontFamily: "Karla", fontSize: "12px" });
+    await pick(1);
+    expect(drawn()).toEqual({ text: "Banana", fontFamily: "Karla", fontSize: "12px" });
+    await act(async () => useThemeStore.getState().setFonts({}));
+  });
+
+  it("a first choice is made without a warning", async () => {
+    await act(async () => root.render(<Fruit />));
+    expect(trigger().textContent).toBe("Pick a fruit");
+    await pick(1);
+    expect(trigger().textContent).toBe("Banana");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("a choice that is cleared goes back to the placeholder, not to the first choice", async () => {
+    await act(async () => root.render(<Fruit />));
+    await pick(0);
+    await pick(1);
+    expect(trigger().textContent).toBe("Banana");
+    await act(async () => choose(undefined));
+
+    expect(trigger().textContent).toBe("Pick a fruit");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("without a `value` it keeps its own", async () => {
+    await act(async () => root.render(<Fruit select={{ value: undefined, onValueChange: undefined }} />));
+    await pick(1);
+    expect(trigger().textContent).toBe("Banana");
+  });
 });

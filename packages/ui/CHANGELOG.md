@@ -29,6 +29,16 @@ development. A test that finds a labeled `Select` on web as a `button` finds a
   `SelectTrigger` that was itself disabled.
 - **iOS and Android: a labeled `Select` says its value.** The label replaced the
   text inside the trigger, so a screen reader read "Language" and not "English".
+- **A `Select` that is cleared shows its placeholder.** Setting `value` back to
+  `undefined`, as a form reset does, showed the first option ever chosen while the
+  form held nothing.
+- **`Select` uses the kit's font.** Its placeholder was in the browser's
+  button font on web, and the text ignored `setFonts` everywhere.
+- **Web: `SelectValue` obeys its `size` and `style`.** Radix dropped both, so a
+  `sm` trigger had the text of a larger one. They now apply to the placeholder and
+  to the choice. Check any style you pass that had no effect before.
+- **Web: a `Select` that starts with no value no longer logs "changing from
+  uncontrolled to controlled"** on its first choice, in production too.
 - **Web: Space and the arrow keys open a `Select` whose code is still loading.**
 - **Web: a disabled tab no longer opens.** Pressing the label of a disabled
   `TabsTrigger` selected it, and so did reaching it with an arrow key, Space or

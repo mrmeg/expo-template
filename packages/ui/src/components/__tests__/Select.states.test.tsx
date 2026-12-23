@@ -58,3 +58,19 @@ it("opens on a press", async () => {
   await fireEvent.press(screen.getByTestId("trigger"));
   expect(onOpenChange).toHaveBeenCalledWith(true);
 });
+
+it("a value that is cleared goes back to the placeholder", async () => {
+  const fruit = (value?: typeof VALUE) => (
+    <Select value={value}>
+      <SelectTrigger testID="trigger" accessibilityLabel="Fruit">
+        <SelectValue placeholder="Pick a fruit" />
+      </SelectTrigger>
+    </Select>
+  );
+  await render(fruit());
+  expect(screen.getByText("Pick a fruit")).toBeTruthy();
+  await screen.rerender(fruit(VALUE));
+  expect(screen.getByText("Apple")).toBeTruthy();
+  await screen.rerender(fruit());
+  expect(screen.getByText("Pick a fruit")).toBeTruthy();
+});

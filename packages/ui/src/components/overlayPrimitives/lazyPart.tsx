@@ -159,7 +159,8 @@ function FallbackSelectValue({
   forwardedRef: React.ForwardedRef<unknown>;
 }) {
   const option = fallback.rootContext.value as { label?: string; value?: string } | undefined;
-  const display = option?.label ?? option?.value ?? (placeholder as string | undefined);
+  // Empty strings are how `Select` says that nothing is chosen.
+  const display = option?.label || option?.value || (placeholder as string | undefined);
   return (
     <Text ref={forwardedRef as never} {...props}>
       {(children as React.ReactNode) ?? display}

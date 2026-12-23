@@ -6,6 +6,7 @@ import {
   Pressable,
   type PressableProps,
   StyleSheet,
+  Text,
   type TextStyle,
   View,
 } from "react-native";
@@ -18,6 +19,7 @@ import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
 import { durations, easings } from "../constants/motion";
+import { useFontStyle } from "../hooks/useFontStyle";
 import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
@@ -35,14 +37,30 @@ const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fr
 /** `Select`'s own `disabled`. The engines keep it from their trigger, which opened all the same. */
 const SelectDisabledContext = React.createContext(false);
 
+type SelectRootProps = React.ComponentProps<typeof SelectPrimitive.Root>;
+
+/** The value each engine shows the placeholder for: `""` to Radix, `null` to the native one. */
+const NOTHING_CHOSEN = (Platform.OS === "web" ? { value: "", label: "" } : null) as SelectRootProps["value"];
+
 /**
  * SelectRoot Component
  * Manages select state and provides context for trigger and content
  */
-function SelectRoot({ disabled = false, ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+function SelectRoot({ disabled = false, value, defaultValue, ...props }: SelectRootProps) {
+  // `undefined` is also how a chosen value is cleared. The engines read it as
+  // "keeps its own value" and went back to the first choice ever made, so once a
+  // value has been given, no value is passed on as one.
+  const [controlled, setControlled] = React.useState(value !== undefined);
+  if (value !== undefined && !controlled) setControlled(true);
   return (
     <SelectDisabledContext.Provider value={disabled}>
-      <SelectPrimitive.Root disabled={disabled} {...props} />
+      <SelectPrimitive.Root
+        disabled={disabled}
+        value={value ?? (controlled ? NOTHING_CHOSEN : undefined)}
+        // From the start on web: Radix warns when a value appears where there was none.
+        defaultValue={defaultValue ?? (Platform.OS === "web" ? NOTHING_CHOSEN : undefined)}
+        {...props}
+      />
     </SelectDisabledContext.Provider>
   );
 }
@@ -251,26 +269,30 @@ function SelectValue({
   ...props
 }: SelectValueProps) {
   const { theme } = useTheme();
-  const sizeConfig = SIZE_CONFIGS[size];
+  const font = useFontStyle("regular");
+  const style: TextStyle = {
+    ...font,
+    fontSize: SIZE_CONFIGS[size].fontSize,
+    color: theme.colors.text,
+    // Grows to fill a stretched trigger, and keeps its own width in a
+    // content-sized one (a toolbar): `flex: 1` has a zero basis, which
+    // collapsed the label there and left a bare chevron.
+    flexGrow: 1,
+    flexShrink: 1,
+    userSelect: "none",
+    ...(styleOverride && typeof styleOverride !== "function"
+      ? StyleSheet.flatten(styleOverride)
+      : {}),
+  };
+  if (Platform.OS !== "web") return <SelectPrimitive.Value placeholder={placeholder} {...props} style={style} />;
 
+  // Radix draws a bare `<span>` and drops its style, so the text took the
+  // browser's font, size and color. It inherits them from this instead, and so
+  // does the chosen item's text, which Radix moves in here (`DefaultItemText`).
   return (
-    <SelectPrimitive.Value
-      placeholder={placeholder}
-      {...props}
-      style={{
-        fontSize: sizeConfig.fontSize,
-        color: theme.colors.text,
-        // Grows to fill a stretched trigger, and keeps its own width in a
-        // content-sized one (a toolbar): `flex: 1` has a zero basis, which
-        // collapsed the label there and left a bare chevron.
-        flexGrow: 1,
-        flexShrink: 1,
-        userSelect: "none",
-        ...(styleOverride && typeof styleOverride !== "function"
-          ? StyleSheet.flatten(styleOverride)
-          : {}),
-      }}
-    />
+    <Text style={style}>
+      <SelectPrimitive.Value placeholder={placeholder} {...props} />
+    </Text>
   );
 }
 
@@ -514,18 +536,29 @@ function SelectItem({
           {hasCustomChildren ? (
             children
           ) : (
-            <SelectPrimitive.ItemText
-              style={{
-                color: theme.colors.popoverForeground,
-                fontSize: 14,
-                lineHeight: 20,
-              }}
-            />
+            <DefaultItemText />
           )}
         </TextSelectabilityContext.Provider>
       </SelectPrimitive.Item>
       </Animated.View>
     </TextClassContext.Provider>
+  );
+}
+
+/** The item's `label`. On web the style is on a parent: see `SelectValue`. */
+function DefaultItemText() {
+  const { theme } = useTheme();
+  const style: TextStyle = {
+    ...useFontStyle("regular"),
+    color: theme.colors.popoverForeground,
+    fontSize: 14,
+    lineHeight: 20,
+  };
+  if (Platform.OS !== "web") return <SelectPrimitive.ItemText style={style} />;
+  return (
+    <Text style={style}>
+      <SelectPrimitive.ItemText />
+    </Text>
   );
 }
 
@@ -562,6 +595,7 @@ function SelectLabel({
   ...props
 }: SelectLabelProps) {
   const { theme } = useTheme();
+  const font = useFontStyle("medium");
 
   return (
     <SelectPrimitive.Label
@@ -569,8 +603,8 @@ function SelectLabel({
       style={{
         paddingHorizontal: spacing.sm,
         paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
+        ...font,
         fontSize: 14,
-        fontWeight: "500" as TextStyle["fontWeight"],
         color: theme.colors.popoverForeground,
         userSelect: "none",
         ...(styleOverride && typeof styleOverride !== "function"
