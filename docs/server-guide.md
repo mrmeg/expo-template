@@ -19,6 +19,7 @@ Reference for replicating this template's server stack — server-rendered web o
 | CORS policy | `server/api/shared/cors.ts` |
 | Server handler tests | `server/http/__tests__/`, `server/__tests__/middleware.test.ts` |
 | Request middleware | `app/+middleware.ts` |
+| Pages left open across a deploy | `client/logic/staleChunk.ts`, `client/features/app/RootErrorBoundary.tsx` ([Stale Chunks After a Deploy](error-tracking.md#stale-chunks-after-a-deploy)) |
 | Data loaders, demo screens, pattern data | `client/features/server-alpha/loader.ts`, `ServerAlphaDemoScreen.tsx`, `ServerAlphaExampleScreen.tsx`, `server/api/template/examples.ts` |
 | Loader export-shape guardrail | `server/__tests__/loaderExportShape.test.ts` |
 | Loader-backed route / param'd route (API-fetched) | `app/(main)/(demos)/server-alpha/index.tsx`, `[example].tsx` |
