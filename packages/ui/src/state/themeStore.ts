@@ -123,7 +123,7 @@ export const defaultButtonShadow = true;
  * | `segmentedSelection` | `"surface"` · `"accent"` | SegmentedControl's selected segment where the kit draws it (web): a raised pill on the `muted` track (`background` in light, `borderStrong` in dark), or an `accent` fill |
  * | `switchTrack` | `"primary"` · `"accent"` | Switch's on-track: `primary` on every platform, or `accent` (iOS keeps the system green) |
  * | `eyebrow` | `"sentence"` · `"uppercase"` | The `eyebrow` role: 13 medium, as written, no tracking; or 12 semibold, UPPERCASE, +0.08em |
- * | `focusRing` | `"soft"` · `"offset"` | Web focus ring: a 3px `ring` halo at 50%; or a 2px `background` gap plus a 2px `ring` |
+ * | `focusRing` | `"soft"` · `"offset"` | Web focus ring: a 3px `ring` halo at 50%, stronger where a lighter `ring` needs it to reach 3:1 on `background`; or a 2px `background` gap plus a 2px `ring` |
  * | `elevation` | `"hairline"` · `"layered"` | `subtle` shadow (default Button, Card): a 1px light shadow and none in dark, the 1px `border` carrying the edge; or the dual-layer shadows with the dark top highlight |
  * | `chrome` | `"solid"` · `"glass"` | The app's floating chrome (tab bar, top bar, headers) and the ambient glow behind its screens. The kit's components do not read it; the host app's navigation does (`useTreatment("chrome")`), drawing `Glass` and `AmbientGlow` |
  * | `surface` | `"flat"` · `"lit"` | Card (default variant) and Drawer panels: flat fills, or a soft `accent` light across the top (`useLitSurface`), with a 1px top highlight on cards in dark |
