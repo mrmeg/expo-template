@@ -157,7 +157,8 @@ const MAX_LOGO_WIDTH = 520;
 /**
  * Every pair of text and the surface it sits on, in either scheme: the button
  * label, body and headings on the card, muted text (labels, fine print, the
- * footer) on the card and on the page, and links on the card.
+ * footer) on the card and on the page, links on the card, and what the code box
+ * and the details panel hold (the code and values, labels, quantities).
  */
 const CONTRAST_PAIRS: readonly (readonly [keyof EmailColors, keyof EmailColors])[] = [
   ["accentText", "accent"],
@@ -166,6 +167,9 @@ const CONTRAST_PAIRS: readonly (readonly [keyof EmailColors, keyof EmailColors])
   ["muted", "card"],
   ["muted", "page"],
   ["link", "card"],
+  ["heading", "inset"],
+  ["text", "inset"],
+  ["muted", "inset"],
 ];
 
 const COLOR_KEYS: readonly (keyof EmailColors)[] = [
@@ -225,7 +229,7 @@ function mix(top: string, bottom: string, amount: number): string {
 /**
  * A callout's tint, border and text for one scheme. The tint starts at 10% of the
  * tone (16% in dark) over the card and steps back toward the card until `heading`
- * on it reads at 4.5:1, which always ends because `heading` on `card` is checked.
+ * and `link` on it read at 4.5:1, which always ends because both are checked on `card`.
  */
 function deriveCallouts(scheme: EmailScheme, colors: EmailColors): Record<CalloutTone, CalloutColors> {
   const bases: Record<CalloutTone, string> = { info: colors.link, ...TONE_BASES[scheme] };
@@ -235,7 +239,7 @@ function deriveCallouts(scheme: EmailScheme, colors: EmailColors): Record<Callou
     const base = bases[tone];
     let amount = start;
     let background = mix(base, colors.card, amount);
-    while (amount > 0 && contrastRatio(colors.heading, background) < MIN_CONTRAST) {
+    while (amount > 0 && [colors.heading, colors.link].some((color) => contrastRatio(color, background) < MIN_CONTRAST)) {
       amount = Math.max(0, amount - 0.02);
       background = mix(base, colors.card, amount);
     }

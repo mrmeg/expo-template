@@ -86,6 +86,12 @@ test("a character outside Cognito's message pattern is named", () => {
   expect(() => cognitoTemplates(defineEmailBrand({ name: "Café Ñandú 日本 & Co.", url: "https://acme.example.com" }))).not.toThrow();
 });
 
+test("spaces outside ASCII are written as character references, and refused raw", () => {
+  const templates = cognitoTemplates(sampleBrand, { copy: { invite: { ignore: "Une question\u00A0? Oui\u202F!" } } });
+  expect(templates.invite.html).toContain("Une question&#160;? Oui&#8239;!");
+  expect(() => assertCognitoTemplates({ ...templates, verification: { subject: "Code", html: "\uFEFF{####}" } })).toThrow(/verification: body contains U\+FEFF/);
+});
+
 test("copy overrides reach both templates", () => {
   const templates = cognitoTemplates(sampleBrand, { copy: { verification: { subject: "Your {product} code" }, invite: { subject: "Welcome to {product}" } } });
   expect(templates.verification.subject).toBe("Your Acme code");

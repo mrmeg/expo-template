@@ -6,7 +6,7 @@
  *   mrmeg-email cognito [--brand <module>] --out <dir>   the two Cognito templates and their subjects
  *
  * `--brand` is a module whose default export is an `EmailBrand` (or the input to
- * `defineEmailBrand`); without it the sample brand, Acme, is used. The only file
+ * `defineEmailBrand`, or a function that returns either); without it the sample brand, Acme, is used. The only file
  * in the package that touches the file system.
  */
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -85,7 +85,8 @@ async function loadBrand(path: string | undefined, io: CliIo): Promise<EmailBran
   const absolute = resolve(io.cwd ?? process.cwd(), path);
   const load = io.importModule ?? ((file: string) => import(pathToFileURL(file).href) as Promise<{ default?: unknown }>);
   const loaded = await load(absolute);
-  const exported = loaded.default;
+  // A function: a brand built on use, so importing its module never throws.
+  const exported: unknown = typeof loaded.default === "function" ? await (loaded.default as () => unknown)() : loaded.default;
   if (isDefinedBrand(exported)) return exported;
   if (exported && typeof exported === "object" && "name" in exported && "url" in exported) {
     return defineEmailBrand(exported as EmailBrandInput);

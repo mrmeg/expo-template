@@ -235,7 +235,8 @@ letters), the Cognito templates, and SES v2 input. It sends nothing;
 
 `EXPO_PUBLIC_APP_URL`, the origin Stripe returns to, is also the origin of every
 email link and the email logo, and no reader can open localhost. While `.env`
-holds `http://localhost:8081`, `bun run email:preview` refuses it, and
+holds `http://localhost:8081`, `bun run email:preview` links to
+`https://example.com` instead, rendering an email in the app throws, and
 `bun run auth:emails` (dry run included) refuses to store the Cognito emails.
 Give it the public origin instead, leaving `.env` as it is:
 
