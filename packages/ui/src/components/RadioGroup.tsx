@@ -12,6 +12,7 @@ import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
 import * as RadioGroupPrimitive from "@rn-primitives/radio-group";
 import { targetSlopFor } from "../lib/webHitTarget";
+import { webSpacePress } from "../lib/webSpacePress";
 
 
 /**
@@ -209,6 +210,7 @@ function RadioGroupItem({
       <RadioGroupPrimitive.Item
         {...labelLink}
         {...props}
+        {...webSpacePress(props.onKeyDown)}
         value={itemValue}
         disabled={disabled}
         onPress={handleRadioPress}
@@ -280,6 +282,9 @@ function RadioGroupItem({
       disabled={disabled}
       accessible={false}
       focusable={false}
+      // react-native-web gives every Pressable a `tabIndex` of 0 and lets it win
+      // over `focusable`, which made each labeled row a second, nameless Tab stop.
+      tabIndex={-1}
     >
       {radioElement}
       <View style={styles.labelContainer}>

@@ -3,6 +3,7 @@ import { Icon } from "./Icon";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { spacing } from "../constants/spacing";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
+import { webSpacePress } from "../lib/webSpacePress";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
 import { useTheme } from "../hooks/useTheme";
@@ -305,6 +306,7 @@ function ToggleGroupItem({
         <ToggleGroupPrimitive.Item
           {...props}
           {...webRole}
+          {...webSpacePress(props.onKeyDown)}
           onPressIn={pressHandlers.onPressIn}
           onPressOut={pressHandlers.onPressOut}
           onFocus={showFocusRing}

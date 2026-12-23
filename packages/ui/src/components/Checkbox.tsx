@@ -229,6 +229,9 @@ function Checkbox({
       disabled={disabled}
       accessible={false}
       focusable={false}
+      // react-native-web gives every Pressable a `tabIndex` of 0 and lets it win
+      // over `focusable`, which made the row a second, nameless Tab stop.
+      tabIndex={-1}
     >
       {checkboxElement}
       <View style={styles.labelContainer}>

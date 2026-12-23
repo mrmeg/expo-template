@@ -91,12 +91,16 @@ function Switch({
   const rowLabel = useItemControlLabel(props);
 
   // Fire haptic on user-initiated toggles (skip initial mount)
+  const disabled = !!props.disabled;
   const wrappedOnCheckedChange = useCallback(
     (checked: boolean) => {
+      // The web primitive toggles on Space without looking at `disabled`, and
+      // a switch keeps focus when a save disables it.
+      if (disabled) return;
       if (hasMounted.current) hapticSelection();
       onCheckedChange?.(checked);
     },
-    [onCheckedChange],
+    [disabled, onCheckedChange],
   );
 
   useEffect(() => {
@@ -159,6 +163,12 @@ function Switch({
       {...rowLabel}
       {...props}
       onCheckedChange={wrappedOnCheckedChange}
+      onKeyDown={(event) => {
+        props.onKeyDown?.(event);
+        // Only the web primitive reads this. Space toggles the switch there and
+        // must not also scroll the page.
+        if (event.key === " ") event.preventDefault();
+      }}
       onPressIn={pressHandlers.onPressIn}
       onPressOut={pressHandlers.onPressOut}
       onFocus={showFocusRing}

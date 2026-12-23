@@ -10,3 +10,4 @@ export * from "./stateSurface";
 export * from "./themedStyles";
 export * from "./webDocumentScroll";
 export * from "./webHitTarget";
+export * from "./webSpacePress";

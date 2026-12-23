@@ -11,6 +11,7 @@ import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { spacing, type GlassMaterial, type Theme } from "@mrmeg/expo-ui/constants";
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { webSpacePress } from "@mrmeg/expo-ui/lib/webSpacePress";
 import { ThemeToggle } from "@/client/showcase";
 import { SKIES, SKY_INK_ON_FILL, type Sky } from "@/client/showcase/materialLabSkies";
 import {
@@ -105,8 +106,10 @@ export default function MaterialLabScreen() {
                       key={entry.id}
                       accessibilityRole="radio"
                       accessibilityLabel={`${entry.label}, ${entry.time}`}
-                      accessibilityState={{ selected }}
+                      accessibilityState={{ checked: selected }}
+                      aria-checked={selected}
                       onPress={() => setSkyId(entry.id)}
+                      {...webSpacePress()}
                       style={styles.swatchCell}
                     >
                       <View
