@@ -5,7 +5,7 @@ import { Platform as HostPlatform } from 'nitro-ui-core'
 import { Linking as HostLinking } from 'nitro-links'
 import { AppEvents } from '@mrmeg/nitro-host'
 import { flattenStyle } from './style'
-import { getKeyboardInset, getWindowMetrics, subscribeKeyboard, subscribeWindow } from './window'
+import { getKeyboardInset, getWindowMetrics, subscribeKeyboard, subscribeWindow, subscribeWindowAttached } from './window'
 
 type Subscription = { remove(): void }
 
@@ -76,24 +76,102 @@ export function useWindowDimensions() {
   return useSyncExternalStore(subscribeWindow, getWindowMetrics)
 }
 
+type ColorScheme = 'light' | 'dark'
+type ColorSchemeListener = (preferences: { colorScheme: ColorScheme }) => void
+
+/**
+ * On iOS NitroUI cannot give the scheme until the app's first window exists, and a window that
+ * opens dark reports no change. A module that asks while the bundle loads (a theme store does) is
+ * answered light. That answer is kept here, and when a window is attached the scheme is read
+ * again and the change listeners are told if the answer was wrong.
+ */
+const schemeListeners = new Set<ColorSchemeListener>()
+let hostSchemeSubscription: Subscription | undefined
+/** What `getColorScheme` answered while NitroUI could not, until it is known to be right or is put right. */
+let assumedScheme: ColorScheme | undefined
+/**
+ * The scheme the listeners go by: the last change they were told, or what an attached window was
+ * found to have. Set only while `hostSchemeSubscription` reports changes, or it would go stale.
+ */
+let toldScheme: ColorScheme | undefined
+
+function hostColorScheme(): ColorScheme | undefined {
+  try {
+    return HostAppearance.getColorScheme()
+  } catch {
+    return undefined
+  }
+}
+
+function tellColorScheme(scheme: ColorScheme): void {
+  assumedScheme = undefined
+  if (hostSchemeSubscription !== undefined) toldScheme = scheme
+  // A copy, so one added on the way waits for the next change; one removed on the way is not told.
+  for (const listener of [...schemeListeners]) {
+    if (schemeListeners.has(listener)) listener({ colorScheme: scheme })
+  }
+}
+
+/** A change NitroUI reports. One the listeners were already told here is not told again. */
+function hostColorSchemeChanged(scheme: ColorScheme): void {
+  if (scheme === toldScheme) assumedScheme = undefined
+  else tellColorScheme(scheme)
+}
+
+/**
+ * Reads the scheme again and tells the listeners if it is not the one they go by: an answer given
+ * before NitroUI knew was wrong, or the phone switched while no window was attached to report it.
+ * False when NitroUI cannot answer yet.
+ */
+function settleColorScheme(): boolean {
+  if (assumedScheme === undefined && hostSchemeSubscription === undefined) return true
+  const scheme = hostColorScheme()
+  if (scheme === undefined) return false
+  const expected = assumedScheme ?? toldScheme
+  if (expected !== undefined && scheme !== expected) {
+    tellColorScheme(scheme)
+  } else {
+    assumedScheme = undefined
+    if (hostSchemeSubscription !== undefined) toldScheme = scheme
+  }
+  return true
+}
+
+subscribeWindowAttached(() => {
+  // NitroUI shows the window after the callback that attached it returns. If it cannot answer
+  // until the window is on screen, the scheme is still unknown here: ask once more on the next turn.
+  if (!settleColorScheme()) setTimeout(settleColorScheme, 0)
+})
+
 export const Appearance = {
-  /** NitroUI knows the scheme once the first window exists; a module that asks while loading gets light. */
-  getColorScheme: (): 'light' | 'dark' => {
-    try {
-      return HostAppearance.getColorScheme()
-    } catch {
-      return 'light'
-    }
+  /**
+   * NitroUI's answer. On iOS it has none until the first window exists: a module that asks while
+   * loading gets the last scheme a change reported, or light, and a change listener is told the
+   * real one once a window is attached.
+   */
+  getColorScheme: (): ColorScheme => {
+    const scheme = hostColorScheme()
+    if (scheme !== undefined) return scheme
+    assumedScheme = toldScheme ?? 'light'
+    return assumedScheme
   },
   setColorScheme(scheme: 'light' | 'dark' | null | undefined | 'unspecified') {
     HostAppearance.setColorScheme(scheme === 'light' || scheme === 'dark' ? scheme : 'auto')
   },
-  addChangeListener(listener: (preferences: { colorScheme: 'light' | 'dark' }) => void): Subscription {
-    const subscription = HostAppearance.addOnColorSchemeChangedListener(colorScheme => listener({ colorScheme: colorScheme }))
-    return { remove: () => subscription.remove() }
+  addChangeListener(listener: ColorSchemeListener): Subscription {
+    // Its own entry, so the same function added twice is told twice and removed one at a time.
+    const entry: ColorSchemeListener = preferences => listener(preferences)
+    schemeListeners.add(entry)
+    // One listener on NitroUI for all of them, kept for the app's life so no change is missed.
+    hostSchemeSubscription ??= HostAppearance.addOnColorSchemeChangedListener(hostColorSchemeChanged)
+    return { remove: () => void schemeListeners.delete(entry) }
   },
 }
 
+/**
+ * NitroUI's hook, which reads the scheme during a render. React renders after the window is on
+ * screen, so it never asks too early and needs none of the above.
+ */
 export const useColorScheme = useHostColorScheme
 
 /** NitroUI reports no accessibility settings, so every query answers "off". */

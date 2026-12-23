@@ -18,6 +18,7 @@ let controller: ViewController | undefined
 let keyboardInset = 0
 const sizeListeners = new Set<() => void>()
 const keyboardListeners = new Set<(inset: number) => void>()
+const attachListeners = new Set<() => void>()
 
 export function getWindowMetrics(): WindowMetrics {
   return metrics
@@ -27,6 +28,17 @@ export function subscribeWindow(listener: () => void): () => void {
   sizeListeners.add(listener)
   return () => {
     sizeListeners.delete(listener)
+  }
+}
+
+/**
+ * Runs `listener` each time a window is attached, once its controller and size are in place.
+ * `rn/apis` reads the colour scheme again then, which NitroUI cannot give on iOS before a window exists.
+ */
+export function subscribeWindowAttached(listener: () => void): () => void {
+  attachListeners.add(listener)
+  return () => {
+    attachListeners.delete(listener)
   }
 }
 
@@ -76,6 +88,7 @@ export function attachWindow(root: ViewController, screen: { size: { width: numb
     keyboardInset = inset
     for (const listener of [...keyboardListeners]) listener(inset)
   })
+  for (const listener of [...attachListeners]) listener()
   return () => {
     size.remove()
     keyboard.remove()

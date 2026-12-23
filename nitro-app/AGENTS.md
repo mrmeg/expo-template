@@ -37,7 +37,7 @@ What cannot be drawn is dropped through `noteUnsupported(name, detail)` (`rn/uns
 - **`rn/`, `shims/` and `overlay/` opt out of the React Compiler** by folder. Code there may read refs during render; code in `src/` may not.
 - **Taps go through `tapRecognizer` in `rn/press.ts`.** A raw `TapGestureRecognizer` on Android fires together with every recogniser above it.
 - **A `TextInput` needs `height: NaN` in its layout** to size by its text. NitroUI's default is 44 points.
-- **An overlay that covers the window reads the window's insets** (`react-native-safe-area-context`'s shim), not the screen's.
+- **An overlay that covers the window reads the window's insets**, not the screen's: `useOverlayInsets` (`rn/portal.tsx`) from the component that opens it, and `react-native-safe-area-context`'s hook inside `WindowPortal`. Outside the portal that hook answers with insets an app has set for its screens (`SafeAreaInsetsContext.Provider`), which are not the overlay's.
 - **Android layout is rounded to whole pixels**: compare sizes with a one-pixel tolerance.
 - **NitroUI is pinned to 0.6.1.** `rn/host.ts` and `rn/portal.tsx` import renderer files by path, and `patches/` names the version. Read those before raising it, and drop a patch once NitroUI has the fix.
 - **The keyboard inset is measured from the bottom safe area**, not from the window's edge. Use `getKeyboardTop()` (`rn/window.ts`) for where the keyboard starts.

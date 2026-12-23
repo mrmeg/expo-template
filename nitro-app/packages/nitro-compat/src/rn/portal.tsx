@@ -8,11 +8,12 @@
  * neither the renderer context nor a public overlay, so this reaches the
  * renderer context by path; see `host.ts` for why the version is pinned.
  */
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
-import { getViewLayoutNode, useRootContext, ViewControllerContext } from 'nitro-ui-renderer'
+import { createContext, useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { getViewLayoutNode, useRootContext, ViewControllerContext, type EdgeInsets } from 'nitro-ui-renderer'
 import { Application, type View as NativeView, type ViewController } from 'nitro-ui-renderer/hybrids'
 import { RendererContext } from 'nitro-ui-renderer-internal/RendererContext'
 import { addLayoutRoot } from './direct'
+import { SafeAreaFrameContext, SafeAreaInsetsContext } from './safeArea'
 import { getWindowController } from './window'
 
 /**
@@ -20,6 +21,38 @@ import { getWindowController } from './window'
  * sits above the window's controller, so it provides its own.
  */
 export const OverlayControllerContext = createContext<ViewController | undefined>(undefined)
+
+const NO_INSETS: EdgeInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+
+/**
+ * The safe-area insets of what overlays cover: the window, or the native modal a screen is
+ * presented in. Insets set for part of the tree (`SafeAreaInsetsContext`) do not change the
+ * answer: those describe where a screen's content is, and an overlay covers the window whichever
+ * screen opened it. A component that pads such an overlay from outside `WindowPortal` reads this.
+ */
+export function useOverlayInsets(): EdgeInsets {
+  const scoped = useContext(OverlayControllerContext)
+  const controller = scoped ?? getWindowController()
+  const store = useMemo(() => {
+    let snapshot = NO_INSETS
+    return {
+      read: () => {
+        if (controller === undefined) return snapshot
+        const now = controller.view.safeAreaInsets
+        if (now.top !== snapshot.top || now.right !== snapshot.right || now.bottom !== snapshot.bottom || now.left !== snapshot.left) {
+          snapshot = { top: now.top, right: now.right, bottom: now.bottom, left: now.left }
+        }
+        return snapshot
+      },
+      subscribe: (changed: () => void) => {
+        if (controller === undefined) return () => {}
+        const subscription = controller.addOnSafeAreaInsetsChangedListener(changed)
+        return () => subscription.remove()
+      },
+    }
+  }, [controller])
+  return useSyncExternalStore(store.subscribe, store.read)
+}
 
 let nextKey = 1
 
@@ -73,9 +106,14 @@ export function WindowPortal({ children, interactive = true }: WindowPortalProps
   }, [root, interactive])
 
   if (root === undefined || renderer === undefined) return null
-  // Inside the overlay, safe-area and keyboard insets are the covered controller's, not the screen's that opened it.
+  // Inside the overlay, safe-area and keyboard insets are the covered controller's: not the screen's
+  // that opened it, and not insets set for that screen's content.
   return renderer.createPortal(
-    <ViewControllerContext.Provider value={controller}>{children}</ViewControllerContext.Provider>,
+    <ViewControllerContext.Provider value={controller}>
+      <SafeAreaInsetsContext.Provider value={null}>
+        <SafeAreaFrameContext.Provider value={null}>{children}</SafeAreaFrameContext.Provider>
+      </SafeAreaInsetsContext.Provider>
+    </ViewControllerContext.Provider>,
     root.container,
     root.key,
   )

@@ -497,7 +497,16 @@ What bit, and is written down in `AGENTS.md`:
 - **Every text field is 44 points tall** (120 when multiline) unless its layout
   names a height. A height of `NaN` sizes it by its text.
 - **Insets belong to the closest view controller.** Under a navigation bar the
-  top inset is 0 on Android. Overlays that cover the window read the window's.
+  top inset is 0 on Android. Overlays that cover the window read the window's
+  (`useOverlayInsets` in `rn/portal.tsx`).
+- **`react-native-safe-area-context` answers for the window.** A bar the app
+  draws itself under the stack stands on the home indicator, and a screen above
+  it that asked `useSafeAreaInsets` left that room a second time. The app sets
+  the insets its screens have with the library's own
+  `SafeAreaInsetsContext.Provider`, and the hook, `useSafeAreaFrame` and
+  `SafeAreaView` under it follow. `SafeAreaProvider` does not measure. Inside
+  `WindowPortal` nothing is set, so a sheet or dialog opened from such a screen
+  still clears the home indicator. The package README has the example.
 - **A mirrored scroll view gets no usable scroll-edge blur** on iOS 26 and
   later, so an inverted list is framed below the bars instead of under them.
 - **Android rounds each frame edge to a pixel**, and text padding per side. A
@@ -506,6 +515,13 @@ What bit, and is written down in `AGENTS.md`:
 - **Android's night mode is the activity's.** The app theme follows the system
   unless the activity is told otherwise; the tab bar has a hardcoded Material
   theme.
+- **iOS has no colour scheme before the first window.** NitroUI throws when
+  asked, `Appearance.getColorScheme()` answers light instead, and a window that
+  opens dark reports no change. The kit's theme store asks while the bundle
+  loads, so on a dark phone it stayed light. `attachWindow` now has the scheme
+  read again, and `Appearance` tells its change listeners when the first answer
+  was wrong, once (`rn/apis.ts`). Nothing in the app calls anything for it.
+  Read from NitroUI's source; not run on a phone.
 - **The keyboard inset stops at the safe area.** NitroUI reports how far the
   keyboard reaches above the bottom safe area, not above the window's edge.
   `getKeyboardTop()` in `rn/window.ts` is the keyboard's top edge in the window.
