@@ -93,9 +93,9 @@ Forks replace faces with `setFonts`, never by patching `node_modules`.
   sets one. Forks retune Button (and other slots as the package adds them)
   through `setShape`.
 - **Controls:** the drawn SegmentedControl (web, and `size="lg"`) marks the
-  selection with a raised `background` segment on the `muted` track, not a teal
-  fill; Switch's on-track is `primary`; the web focus ring is a soft 3px `ring`
-  halo.
+  selection with a raised segment on the `muted` track (`background` in light,
+  `borderStrong` in dark), not a teal fill; Switch's on-track is `primary`; the
+  web focus ring is a soft 3px `ring` halo.
 - **Elevation:** surface tiers first, then a hairline. The `subtle` shadow
   (`getShadowStyle("subtle")`, on the `default` Button and on collection tiles
   (`Card`)) is a 1px light shadow in light and nothing in dark, where the 1px

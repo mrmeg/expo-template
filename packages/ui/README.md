@@ -822,7 +822,7 @@ exported from `state`:
 
 | Treatment | Values (default first) | Changes |
 |---|---|---|
-| `segmentedSelection` | `"surface"`, `"accent"` | The drawn SegmentedControl's selected segment (web, and `size="lg"`): a raised `background` segment on the `muted` track, or an `accent` fill |
+| `segmentedSelection` | `"surface"`, `"accent"` | The drawn SegmentedControl's selected segment (web, and `size="lg"`): a raised segment on the `muted` track (`background` in light, `borderStrong` in dark), or an `accent` fill |
 | `switchTrack` | `"primary"`, `"accent"` | Switch's on-track (`primary` on every platform; `accent` keeps the iOS system green) |
 | `eyebrow` | `"sentence"`, `"uppercase"` | The `eyebrow` role: 13 medium as written, or 12 semibold uppercase with +0.08em tracking |
 | `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, or a 2px `background` gap plus a 2px `ring` |

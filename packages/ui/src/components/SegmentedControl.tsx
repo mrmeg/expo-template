@@ -45,9 +45,11 @@ import { raisedSelectionFill, raisedSelectionShadow } from "../lib/selectionFill
  *
  * Theming: the `segmentedSelection` treatment (`setTreatments`, `applyLook`)
  * picks how the drawn control (web, and `size="lg"` on every platform) marks
- * the selected segment. The default, `"surface"`, raises a `background` pill
- * with a soft shadow on the `muted` track and keeps the label in `text`;
- * `"accent"` fills the pill with the theme accent (or `tintColor`) instead. An
+ * the selected segment. The default, `"surface"`, raises a pill with a soft
+ * shadow on the `muted` track and keeps the label in `text`: `background` in
+ * light, and `borderStrong` in dark, where `background` is darker than the
+ * track (`raisedSelectionFill`). `"accent"` fills the pill with the theme
+ * accent (or `tintColor`) instead. An
  * explicit `tintColor` always fills the pill, whichever treatment is active.
  * The native `md` controls are unaffected by the treatment: Android is
  * accent-tinted via `tintColor` with a contrasting `activeContentColor`, and
@@ -102,8 +104,9 @@ export interface SegmentedControlProps {
   size?: "md" | "lg";
   /**
    * Fill for the selected segment. Defaults to the theme accent on Android and
-   * under the `"accent"` treatment, and to the raised `background` pill under
-   * `"surface"` (an explicit value always wins). Applied on Android, web and
+   * under the `"accent"` treatment, and to the raised pill under `"surface"`:
+   * `background` in light, `borderStrong` in dark, one step lighter than the
+   * `muted` track (an explicit value always wins). Applied on Android, web and
    * `size="lg"`; the native iOS control uses the system style.
    */
   tintColor?: string;
@@ -229,8 +232,9 @@ function DrawnSegmentedControl({
 
   const count = Math.max(1, values.length);
   const segmentWidth = Math.max(0, trackWidth - PILL_INSET * 2) / count;
-  // "surface" raises a `background` pill carrying `text`; an explicit
-  // `tintColor` or the "accent" treatment fills it instead.
+  // "surface" raises a pill carrying `text` (`background` in light,
+  // `borderStrong` in dark); an explicit `tintColor` or the "accent" treatment
+  // fills it instead.
   const raised = selection === "surface" && tintColor === undefined;
   const pillColor = raised ? raisedSelectionFill(theme) : tintColor ?? theme.colors.accent;
   const pillRadius = raised ? SURFACE_PILL_RADIUS : spacing.radiusSm;
