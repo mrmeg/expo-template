@@ -34,6 +34,7 @@ import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
 import { Seo } from "@/client/components/Seo";
+import { headingProps } from "@/client/lib/headingProps";
 import { seoForPath } from "@/client/lib/pageSeo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
@@ -182,7 +183,7 @@ export default function ComponentDetailScreen() {
 
           {detail ? (
             <View style={styles.section} testID="component-detail-variants">
-              <SansSerifBoldText size="lg" style={styles.heading}>Examples</SansSerifBoldText>
+              <SansSerifBoldText size="lg" {...headingProps(2)} style={styles.heading}>Examples</SansSerifBoldText>
               {groupVariants(detail.variants).map(({ group, variants }) => (
                 <View key={group ?? "examples"} style={styles.group}>
                   {group ? (
@@ -212,13 +213,13 @@ export default function ComponentDetailScreen() {
 
           {samples ? (
             <View style={styles.section} testID="component-detail-samples">
-              <SansSerifBoldText size="lg" style={styles.heading}>Examples</SansSerifBoldText>
+              <SansSerifBoldText size="lg" {...headingProps(2)} style={styles.heading}>Examples</SansSerifBoldText>
               <Stage minHeight={0}>{samples}</Stage>
             </View>
           ) : null}
 
           <View style={styles.section}>
-            <SansSerifBoldText size="lg" style={styles.heading}>In your app</SansSerifBoldText>
+            <SansSerifBoldText size="lg" {...headingProps(2)} style={styles.heading}>In your app</SansSerifBoldText>
             <CodeSnippet
               label="Import"
               code={importSnippet(entry.id, entry.importPath)}
@@ -247,7 +248,7 @@ export default function ComponentDetailScreen() {
 
           {usedIn.length > 0 ? (
             <View style={styles.section} testID="component-detail-used-in">
-              <SansSerifBoldText size="lg" style={styles.rowsHeading}>Used in</SansSerifBoldText>
+              <SansSerifBoldText size="lg" {...headingProps(2)} style={styles.rowsHeading}>Used in</SansSerifBoldText>
               <ItemGroup style={styles.rows}>
                 {usedIn.map((block) => (
                   <Item
