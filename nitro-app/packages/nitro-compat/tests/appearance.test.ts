@@ -147,6 +147,83 @@ describe('a dark phone whose scheme is asked for before the window exists', () =
   })
 })
 
+describe('a phone that switches scheme while nothing here follows it', () => {
+  test('before the first listener: the scheme an earlier attach found was told to nobody', async () => {
+    const device = phone('dark')
+    const { apis, window } = await load(device)
+    expect(apis.Appearance.getColorScheme()).toBe('light')
+    device.state.hasWindow = true
+    window.attachWindow(device.root, device.screen)
+    device.report('light')
+
+    const store = consumer(apis.Appearance)
+    expect(store.first).toBe('light')
+    device.report('dark')
+    expect(store.heard).toEqual(['dark'])
+  })
+
+  test('between two windows: the listener is told when the second is attached, and of the next switch', async () => {
+    const device = phone('dark')
+    const { apis, window } = await load(device)
+    const store = consumer(apis.Appearance)
+    device.state.hasWindow = true
+    const detach = window.attachWindow(device.root, device.screen)
+    expect(store.heard).toEqual(['dark'])
+
+    detach()
+    device.state.scheme = 'light'
+    window.attachWindow(device.root, device.screen)
+    expect(store.heard).toEqual(['dark', 'light'])
+    device.report('dark')
+    expect(store.heard).toEqual(['dark', 'light', 'dark'])
+  })
+
+  test('between two windows, when the first answer was right and nothing had been told', async () => {
+    const device = phone('light')
+    const { apis, window } = await load(device)
+    const store = consumer(apis.Appearance)
+    device.state.hasWindow = true
+    const detach = window.attachWindow(device.root, device.screen)
+
+    detach()
+    device.state.scheme = 'dark'
+    window.attachWindow(device.root, device.screen)
+    expect(store.heard).toEqual(['dark'])
+  })
+
+  test('between two windows, when NitroUI cannot answer for the second until it is shown', async () => {
+    const device = phone('dark')
+    const { apis, window } = await load(device)
+    const store = consumer(apis.Appearance)
+    device.state.hasWindow = true
+    const detach = window.attachWindow(device.root, device.screen)
+
+    detach()
+    device.state.scheme = 'light'
+    device.state.hasWindow = false
+    window.attachWindow(device.root, device.screen)
+    expect(store.heard).toEqual(['dark'])
+    device.state.hasWindow = true
+    await nextTurn()
+    expect(store.heard).toEqual(['dark', 'light'])
+  })
+})
+
+test('a listener removed by another one during a change is not told of it', async () => {
+  const device = phone('light', { hasWindow: true })
+  const { apis } = await load(device)
+  const heard: string[] = []
+  apis.Appearance.addChangeListener(() => {
+    heard.push('first')
+    second.remove()
+  })
+  const second = apis.Appearance.addChangeListener(() => heard.push('second'))
+  apis.Appearance.addChangeListener(() => heard.push('third'))
+
+  device.report('dark')
+  expect(heard).toEqual(['first', 'third'])
+})
+
 describe('nothing is told', () => {
   test('on a light phone, where the answer before the window was right', async () => {
     const device = phone('light')

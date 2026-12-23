@@ -89,7 +89,10 @@ const schemeListeners = new Set<ColorSchemeListener>()
 let hostSchemeSubscription: Subscription | undefined
 /** What `getColorScheme` answered while NitroUI could not, until it is known to be right or is put right. */
 let assumedScheme: ColorScheme | undefined
-/** The scheme of the last change the listeners were told. */
+/**
+ * The scheme the listeners go by: the last change they were told, or what an attached window was
+ * found to have. Set only while `hostSchemeSubscription` reports changes, or it would go stale.
+ */
 let toldScheme: ColorScheme | undefined
 
 function hostColorScheme(): ColorScheme | undefined {
@@ -102,8 +105,11 @@ function hostColorScheme(): ColorScheme | undefined {
 
 function tellColorScheme(scheme: ColorScheme): void {
   assumedScheme = undefined
-  toldScheme = scheme
-  for (const listener of [...schemeListeners]) listener({ colorScheme: scheme })
+  if (hostSchemeSubscription !== undefined) toldScheme = scheme
+  // A copy, so one added on the way waits for the next change; one removed on the way is not told.
+  for (const listener of [...schemeListeners]) {
+    if (schemeListeners.has(listener)) listener({ colorScheme: scheme })
+  }
 }
 
 /** A change NitroUI reports. One the listeners were already told here is not told again. */
@@ -112,20 +118,29 @@ function hostColorSchemeChanged(scheme: ColorScheme): void {
   else tellColorScheme(scheme)
 }
 
-/** Reads the scheme again and tells the listeners if an answer given before NitroUI knew was wrong. */
-function settleColorScheme(): void {
-  if (assumedScheme === undefined) return
+/**
+ * Reads the scheme again and tells the listeners if it is not the one they go by: an answer given
+ * before NitroUI knew was wrong, or the phone switched while no window was attached to report it.
+ * False when NitroUI cannot answer yet.
+ */
+function settleColorScheme(): boolean {
+  if (assumedScheme === undefined && hostSchemeSubscription === undefined) return true
   const scheme = hostColorScheme()
-  if (scheme === undefined) return
-  if (scheme === assumedScheme) assumedScheme = undefined
-  else tellColorScheme(scheme)
+  if (scheme === undefined) return false
+  const expected = assumedScheme ?? toldScheme
+  if (expected !== undefined && scheme !== expected) {
+    tellColorScheme(scheme)
+  } else {
+    assumedScheme = undefined
+    if (hostSchemeSubscription !== undefined) toldScheme = scheme
+  }
+  return true
 }
 
 subscribeWindowAttached(() => {
-  settleColorScheme()
   // NitroUI shows the window after the callback that attached it returns. If it cannot answer
   // until the window is on screen, the scheme is still unknown here: ask once more on the next turn.
-  if (assumedScheme !== undefined) setTimeout(settleColorScheme, 0)
+  if (!settleColorScheme()) setTimeout(settleColorScheme, 0)
 })
 
 export const Appearance = {

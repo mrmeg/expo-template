@@ -22,12 +22,13 @@
  * every reader again. Inside `WindowPortal` nothing is set, so an overlay opened
  * from such a screen still clears the home indicator.
  */
-import { useContext, type ReactNode } from 'react'
+import { useContext, useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import { useSafeAreaInsets as useHostInsets, type EdgeInsets } from 'nitro-ui-renderer'
 import { useOverlayInsets } from '~/rn/portal'
 import { SafeAreaFrameContext, SafeAreaInsetsContext, type Rect } from '~/rn/safeArea'
-import { View } from '~/rn/View'
-import { getWindowMetrics } from '~/rn/window'
+import { flattenStyle } from '~/rn/style'
+import { View, type ViewProps } from '~/rn/View'
+import { getWindowMetrics, subscribeWindow } from '~/rn/window'
 
 export type { EdgeInsets, Rect }
 export { SafeAreaFrameContext, SafeAreaInsetsContext }
@@ -42,11 +43,12 @@ export function useSafeAreaInsets(): EdgeInsets {
   return set ?? covered
 }
 
-/** The frame set above with `SafeAreaFrameContext.Provider`, or else the window's. */
+/** The frame set above with `SafeAreaFrameContext.Provider`, or else the window's, one object per size. */
 export function useSafeAreaFrame(): Rect {
   const set = useContext(SafeAreaFrameContext)
-  const metrics = getWindowMetrics()
-  return set ?? { x: 0, y: 0, width: metrics.width, height: metrics.height }
+  const { width, height } = useSyncExternalStore(subscribeWindow, getWindowMetrics)
+  const windowFrame = useMemo(() => ({ x: 0, y: 0, width: width, height: height }), [width, height])
+  return set ?? windowFrame
 }
 
 /**
@@ -60,29 +62,72 @@ export function SafeAreaProvider({ children }: { children?: ReactNode; [prop: st
   return children
 }
 
-type Edge = 'top' | 'right' | 'bottom' | 'left'
+export type Edge = 'top' | 'right' | 'bottom' | 'left'
+export type EdgeMode = 'off' | 'additive' | 'maximum'
+export type EdgeRecord = Partial<Record<Edge, EdgeMode>>
+export type Edges = readonly Edge[] | Readonly<EdgeRecord>
 
-const ALL_EDGES: readonly Edge[] = ['top', 'right', 'bottom', 'left']
+export interface SafeAreaViewProps extends ViewProps {
+  /** Whether the insets go into the view's padding (the default) or its margin. */
+  mode?: 'padding' | 'margin'
+  /** The edges that get their inset added, or a mode for each edge. An edge left out is `off`. */
+  edges?: Edges
+}
+
+const EDGES = [
+  { edge: 'top', side: 'Top', axis: 'Vertical' },
+  { edge: 'right', side: 'Right', axis: 'Horizontal' },
+  { edge: 'bottom', side: 'Bottom', axis: 'Vertical' },
+  { edge: 'left', side: 'Left', axis: 'Horizontal' },
+] as const
+
+function edgeMode(edges: Edges | null | undefined, edge: Edge): EdgeMode {
+  if (edges == null) return 'additive'
+  if (Array.isArray(edges)) return edges.includes(edge) ? 'additive' : 'off'
+  return (edges as EdgeRecord)[edge] ?? 'off'
+}
 
 /**
- * Pads by the insets of the closest view controller (a stack screen's leave out what its
- * navigation bar covers), and by no more than the insets set above, so an edge the app covers
- * itself is not padded again.
+ * Pads by the insets of the closest view controller, less what the insets set above take away from
+ * the window's. A screen's own insets can hold more than the window's (a translucent navigation
+ * bar, a tab bar) or less (nothing at the top under an opaque bar), so the set ones are not a
+ * limit to compare with: the difference they make to the window's is what the app covers itself.
+ * Set insets never add to an edge.
+ *
+ * An inset is added to the caller's own padding for that edge, or with `maximum` the larger of
+ * the two is used. An edge that is `off` or has no inset is not written, so the caller's style
+ * stands there as it is.
  */
-export function SafeAreaView({ style, edges, children }: { style?: unknown; edges?: readonly Edge[]; children?: ReactNode; [prop: string]: unknown }) {
+export function SafeAreaView({ style, edges, mode, ...rest }: SafeAreaViewProps) {
   const insets = useHostInsets()
+  const covered = useOverlayInsets()
   const set = useContext(SafeAreaInsetsContext)
-  const applied = edges ?? ALL_EDGES
-  const inset = (edge: Edge) => {
-    if (!applied.includes(edge)) return 0
-    return set === null ? insets[edge] : Math.min(insets[edge], set[edge])
+  const own = flattenStyle(style)
+  const kind = mode === 'margin' ? 'margin' : 'padding'
+  const applied: Record<string, number> = {}
+  for (const { edge, side, axis } of EDGES) {
+    const edgeIs = edgeMode(edges, edge)
+    if (edgeIs === 'off') continue
+    const reduction = set === null ? 0 : Math.max(0, covered[edge] - set[edge])
+    const inset = Math.max(0, insets[edge] - reduction)
+    if (inset === 0) continue
+    const given = own?.[kind + side] ?? own?.[kind + axis] ?? own?.[kind]
+    const current = typeof given === 'number' ? given : 0
+    applied[kind + side] = edgeIs === 'maximum' ? Math.max(current, inset) : current + inset
   }
-  const padding = { paddingTop: inset('top'), paddingRight: inset('right'), paddingBottom: inset('bottom'), paddingLeft: inset('left') }
-  return <View style={[padding, style]}>{children}</View>
+  return <View {...rest} style={[style, applied]} />
 }
 
 export const initialWindowMetrics = null
 
-export function withSafeAreaInsets<Props>(Component: Props): Props {
-  return Component
+export interface WithSafeAreaInsetsProps {
+  insets: EdgeInsets
+}
+
+/** Gives `Component` the insets `useSafeAreaInsets` answers with, as its `insets` prop. A `ref` goes through to it. */
+export function withSafeAreaInsets<Props>(Component: ComponentType<Props & WithSafeAreaInsetsProps>): ComponentType<Props> {
+  return function WithSafeAreaInsets(props: Props) {
+    const insets = useSafeAreaInsets()
+    return <Component {...props} insets={insets} />
+  }
 }
