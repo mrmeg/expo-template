@@ -199,8 +199,12 @@ SDK is up are buffered and forwarded after `init`. The lazy chunk is ~513 kB raw
 below). See `docs/error-tracking.md`.
 
 Keep the `import("@sentry/react")` namespace. Reaching the SDK through a barrel of
-named re-exports makes the chunk 138 kB smaller, but tree shaking then removes code
-tracing depends on: errors still reach Sentry, while spans silently stop.
+named re-exports makes the chunk about 130 kB smaller, but tree shaking has removed
+code tracing depends on that way: errors still reached Sentry, while spans silently
+stopped. With `@sentry/react` 10.78 on Expo SDK 58 that loss did not reproduce (both
+forms sent page load and navigation transactions in jsdom), so test tracing in a
+browser before switching. `bun run export-check` fails if the tracing integration
+itself leaves the chunk; it cannot tell whether spans are sent.
 
 ## Bare Imports and Tree Shaking
 
