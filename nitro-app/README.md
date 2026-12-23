@@ -238,7 +238,10 @@ Everything the Expo app shows on a phone, from the same source:
   the place of the one on top; `navigate` to a screen lower in the stack pushes
   it again, as Expo Router's does. A link goes back to a screen the stack has
   and is pushed otherwise. "A screen the stack has" is the same route with the
-  same path params: `units/7` is not `units/9`'s screen. A
+  same path params: `units/7` is not `units/9`'s screen. A screen that a
+  `replace` is still to take out (600 ms) does not count: `back`, `dismissTo`,
+  `dismissAll` and links pass over it. It stays after all if the platform's own
+  Back, or a call for one of its tabs, brings it to the front again. A
   catch-all (`docs/[...slug]`) takes one segment or more, and is matched after
   the routes that name more of the path. An href or link that matches no route,
   or whose escapes are malformed, opens the app's `+not-found` screen (a route
