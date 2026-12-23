@@ -199,7 +199,7 @@ it("treats an ordinary render error as before: report, error screen, reset", asy
 
 it("never reloads on native, where the same error is an ordinary crash", async () => {
   Platform.OS = "ios";
-  await openScreen(new Error('Requiring unknown module "12".'));
+  await openScreen(new Error("Requiring unknown module \"12\"."));
 
   expect(mockReload).not.toHaveBeenCalled();
   expect(screen.getByText(/couldn't recover from/)).toBeTruthy();
