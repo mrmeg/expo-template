@@ -3,7 +3,7 @@
  * to `new SendEmailCommand(input)` from `@aws-sdk/client-sesv2`, or JSON-encode it
  * as the body of a signed `POST /v2/email/outbound-emails`. Nothing is sent here.
  */
-import type { RenderedEmail } from "./render";
+import { formatAddress, type RenderedEmail } from "./render";
 import { assertEmailAddress, assertPlainLine } from "./validate";
 
 interface SesContent {
@@ -32,7 +32,7 @@ export interface ToSesV2Options {
    * `List-Unsubscribe` takes exactly one.
    */
   to: string | readonly string[];
-  /** Overrides `rendered.from`; an address, `Name <address>` or `"Name" <address>`. */
+  /** Overrides `rendered.from`; an address, `Name <address>` or `"Name" <address>`. A name outside ASCII is encoded. */
   from?: string;
   /** Overrides `rendered.replyTo`. */
   replyTo?: string | readonly string[];
@@ -59,15 +59,22 @@ function asciiAddress(value: unknown, context: string): string {
 // `Name <address>`: a quoted name (escapes allowed), or an unquoted one without the
 // characters that would make it a list or a second address. RFC 2047 encoded
 // words, which `formatAddress` writes, are unquoted names.
-const NAMED_ADDRESS = /^(?:"(?:[^"\\]|\\.)*"|[^"<>@,;:\\()[\]]*?)\s*<([^<>]*)>$/;
+const NAMED_ADDRESS = /^(?:"((?:[^"\\]|\\.)*)"|([^"<>@,;:\\()[\]]*?))\s*<([^<>]*)>$/;
 
-/** The address inside a From that is an address or `Name <address>`; throws on anything else. */
-function fromAddress(from: string): string {
+/**
+ * A From that is an address or `Name <address>`, ready for the header: as it was
+ * given, unless the name is outside ASCII, which a header holds only encoded.
+ * Throws on any other shape.
+ */
+function fromHeader(from: string): string {
   const value = from.trim();
   if (!/[\s<>"]/.test(value)) return asciiAddress(value, "toSesV2Input: from");
   const named = NAMED_ADDRESS.exec(value);
   if (!named) throw new Error(`toSesV2Input: from must be an address or Name <address>, got ${JSON.stringify(from)}`);
-  return asciiAddress(named[1], "toSesV2Input: from");
+  const address = asciiAddress(named[3], "toSesV2Input: from");
+  const name = named[1] === undefined ? (named[2] ?? "") : named[1].replace(/\\(.)/g, "$1");
+  // eslint-disable-next-line no-control-regex -- ASCII test
+  return /[^\x00-\x7F]/.test(name) ? formatAddress(name, address) : value;
 }
 
 /** Builds the SES v2 `SendEmail` input. Throws when no From is available or an address is malformed. */
@@ -77,7 +84,7 @@ export function toSesV2Input(rendered: RenderedEmail, options: ToSesV2Options): 
     throw new Error("toSesV2Input: no From address; set brand.from in defineEmailBrand or pass options.from");
   }
   assertPlainLine(from, "toSesV2Input: from");
-  fromAddress(from);
+  const fromEmailAddress = fromHeader(from);
 
   const toList = typeof options.to === "string" ? [options.to] : [...(options.to ?? [])];
   if (toList.length === 0) throw new Error("toSesV2Input: options.to needs at least one address");
@@ -102,7 +109,7 @@ export function toSesV2Input(rendered: RenderedEmail, options: ToSesV2Options): 
   });
 
   const input: SesV2SendEmailInput = {
-    FromEmailAddress: from.trim(),
+    FromEmailAddress: fromEmailAddress,
     Destination: { ToAddresses: to },
     Content: {
       Simple: {

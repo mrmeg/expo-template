@@ -5,9 +5,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `mrmeg-email --brand` takes a module whose default export is a function that
+  returns the brand, for a brand built on use.
+
 ### Changed
 
+- `defineEmailBrand` also refuses `heading`, `text` or `muted` under 4.5:1 on
+  `inset`, the fill of the code box and the details panel, and a callout's tint
+  leaves room for links as well as text.
+- `assertCognitoTemplates` counts only ASCII spaces and line breaks as
+  whitespace. `cognitoTemplates` writes a no-break space as `&#160;`, so copy
+  that uses one still passes.
 - `quote` blocks now indent without a left rule and render attribution on its own muted line without an em dash.
+
+### Fixed
+
+- `toSesV2Input` encodes a From name outside ASCII given in `options.from`, as it
+  always did for the brand's.
+- Under `dir="rtl"`, a letter, its footer, the values in `details` and the quote's
+  indent sit on the right sides.
+- A quote's `cite`, a `code` value and `footerNote` stay on one line of the
+  plain-text part.
 
 ## [0.1.0]
 
