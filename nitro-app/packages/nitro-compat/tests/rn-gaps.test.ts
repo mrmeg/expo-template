@@ -45,6 +45,9 @@ function sendLink(url: string) {
   for (const listener of [...urlListeners]) listener(url)
 }
 const statusBarCalls: string[] = []
+/** The kit's palette, as the theme store mock keeps it, and how many listen to that store now. */
+let themeColors: Record<string, unknown> = {}
+let themeListeners = 0
 const webViewInvocations: string[] = []
 let lastWebViewProps: Record<string, unknown> | undefined
 
@@ -143,7 +146,7 @@ const MOCK_MODULES: Record<string, Record<string, unknown>> = {
   '@mrmeg/expo-ui/state/themeStore': {
     useThemeStore: {
       getState: () => ({
-        colorOverrides: {},
+        colorOverrides: themeColors,
         shapeOverrides: {},
         treatmentOverrides: {},
         fontOverrides: {},
@@ -152,7 +155,12 @@ const MOCK_MODULES: Record<string, Record<string, unknown>> = {
         setTreatments() {},
         setFonts() {},
       }),
-      subscribe: () => () => {},
+      subscribe() {
+        themeListeners += 1
+        return () => {
+          themeListeners -= 1
+        }
+      },
     },
   },
   '@mrmeg/nitro-host': {
@@ -397,6 +405,9 @@ const reconciler = Reconciler({
   detachDeletedInstance: () => {},
 })
 
+/** Unmounts what a test left mounted, so one that failed part way does not fail the next. */
+const mountedTrees = new Set<() => void>()
+
 function mountTree(element: ReactNode) {
   const container = { children: [] as unknown[] }
   const root = reconciler.createContainer(container, 0, null, false, null, '', () => {}, () => {}, () => {}, null)
@@ -405,10 +416,15 @@ function mountTree(element: ReactNode) {
       reconciler.updateContainer(next, root, null, () => {})
     })
   }
+  const unmount = () => {
+    mountedTrees.delete(unmount)
+    update(null)
+  }
+  mountedTrees.add(unmount)
   update(element)
   return {
     rerender: update,
-    unmount: () => update(null),
+    unmount: unmount,
   }
 }
 
@@ -439,6 +455,7 @@ beforeEach(() => {
 
 afterEach(() => {
   preferredLocalesShouldThrow = false
+  for (const unmount of [...mountedTrees]) unmount()
 })
 
 // ---------------------------------------------------------------------------
@@ -907,6 +924,68 @@ describe('expo-router header button extraction and replace palette guard', () =>
     ])
   })
 
+  test('a disabled header button is not given the screen\'s tint, and keeps a colour of its own', () => {
+    const renderer = () => [
+      createElement(PressableStub, { key: 'a', testID: 'off', disabled: true, onPress: () => {} }, createElement(IconStub, { name: 'check' })),
+      createElement(
+        PressableStub,
+        { key: 'b', testID: 'off-inked', disabled: true, onPress: () => {} },
+        createElement(IconStub, { name: 'check', color: '#ff0000' }),
+      ),
+      createElement(PressableStub, { key: 'c', testID: 'on', onPress: () => {} }, createElement(IconStub, { name: 'check' })),
+    ]
+    const { buttons } = extractHeaderButtons(renderer, 'right', { tintColor: '#0000ff', resolveColor: parseHexRgba })
+    expect(buttons.map(button => [button.id, button.disabled, button.tintColor])).toEqual([
+      ['off', true, undefined],
+      ['off-inked', true, parseHexRgba('#ff0000')],
+      ['on', undefined, parseHexRgba('#0000ff')],
+    ])
+  })
+
+  test('only the button itself and its icon colour a header button by `color`, and a style beats it', () => {
+    const renderer = () => [
+      // A badge's colour is the badge's: the icon beside it has none.
+      createElement(
+        PressableStub,
+        { key: 'a', testID: 'badged', onPress: () => {} },
+        createElement(ViewStub, { color: '#ef4444' }),
+        createElement(IconStub, { name: 'bell' }),
+      ),
+      // `color` is a variant here that happens to be the name of a colour.
+      createElement(ButtonStub, { key: 'b', testID: 'variant', text: 'Save', color: 'red', style: { color: '#00ff00' }, onPress: () => {} }),
+      createElement(ButtonStub, { key: 'c', testID: 'own', text: 'Save', color: '#ff0000', onPress: () => {} }),
+    ]
+    const { buttons } = extractHeaderButtons(renderer, 'right', { tintColor: '#0000ff', resolveColor: parseHexRgba })
+    expect(buttons.map(button => [button.id, button.tintColor])).toEqual([
+      ['badged', parseHexRgba('#0000ff')],
+      ['variant', parseHexRgba('#00ff00')],
+      ['own', parseHexRgba('#ff0000')],
+    ])
+  })
+
+  test('a `color` that is not a colour is passed over, whether the resolver says so or throws', () => {
+    const renderer = () => [
+      createElement(
+        ButtonStub,
+        { key: 'a', testID: 'inked', color: 'primary', onPress: () => {} },
+        createElement(IconStub, { name: 'settings', color: '#ff0000' }),
+      ),
+      createElement(ButtonStub, { key: 'b', testID: 'plain', text: 'Save', color: 'primary', onPress: () => {} }),
+    ]
+    const expected = [
+      ['inked', parseHexRgba('#ff0000')],
+      ['plain', parseHexRgba('#0000ff')],
+    ]
+    // The default resolver gives undefined for it.
+    const byDefault = extractHeaderButtons(renderer, 'right', { tintColor: '#0000ff' })
+    expect(byDefault.buttons.map(button => [button.id, button.tintColor])).toEqual(expected)
+    // `parseHexRgba` throws, for a button's colour and for the screen's tint.
+    const throwing = extractHeaderButtons(renderer, 'right', { tintColor: '#0000ff', resolveColor: parseHexRgba })
+    expect(throwing.buttons.map(button => [button.id, button.tintColor])).toEqual(expected)
+    const noTint = extractHeaderButtons(renderer, 'right', { tintColor: 'primary', resolveColor: parseHexRgba })
+    expect(noTint.buttons.map(button => [button.id, button.tintColor])).toEqual([expected[0]!, ['plain', undefined]])
+  })
+
   test('runGuardedReplaceReset preserves incoming screen palette when outgoing screen clears colors on unmount', () => {
     type State = {
       colorOverrides: Record<string, unknown>
@@ -1000,9 +1079,9 @@ describe('expo-router header button extraction and replace palette guard', () =>
 // ---------------------------------------------------------------------------
 
 describe('expo-router calls made before the first screen is up', () => {
-  const { configureRoutes, initialLinkState, navigationRef, Redirect, router, watchLinks } = loaded.routerMod
+  const { configureRoutes, initialLinkState, navigationRef, Redirect, resetLinksForTests, resolveHref, router, watchLinks } = loaded.routerMod
   const { Platform } = loaded.apisMod
-  const { BaseNavigationContainer, StackRouter, createNavigatorFactory, useNavigationBuilder } = ReactNavigationCore
+  const { BaseNavigationContainer, StackRouter, createNavigatorFactory, useNavigationBuilder, usePreventRemove } = ReactNavigationCore
 
   // React Navigation's stack router with nothing native under it: the state is what is checked.
   function TestStack(props: Record<string, unknown>) {
@@ -1018,6 +1097,28 @@ describe('expo-router calls made before the first screen is up', () => {
     Screen: (props: Record<string, unknown>) => ReactNode
   }
   const EmptyScreen = () => null
+  /** The unit or screen that refuses to be removed, as one with unsaved changes does, and whether it is up. */
+  let keptOpen: string | undefined
+  let keptOpenIsUp = false
+  function KeepableScreen({ route }: { route: { name: string; params?: { id?: string } } }) {
+    const kept = keptOpen !== undefined && keptOpen === (route.params?.id ?? route.name)
+    usePreventRemove(kept, () => {})
+    React.useEffect(() => {
+      if (kept) keptOpenIsUp = true
+    }, [kept])
+    return null
+  }
+  /** A screen with a stack of its own, whose first screen has the outer screen's name. */
+  function SectionScreen() {
+    return createElement(
+      Stack.Navigator,
+      null,
+      createElement(Stack.Screen, { name: 'section', component: EmptyScreen }),
+      createElement(Stack.Screen, { name: 'section-page', component: EmptyScreen }),
+    )
+  }
+  /** A screen that sends whoever opens it to a route that does not exist. */
+  const LostGateScreen = () => createElement(Redirect, { href: '/nowhere' })
   /** A screen that sends whoever opens it on to Settings. */
   const GateScreen = () => createElement(Redirect, { href: '/settings' })
   /** A screen that sends whoever opens it on to the Media tab. */
@@ -1032,6 +1133,7 @@ describe('expo-router calls made before the first screen is up', () => {
   const ROUTES = [{ name: '(tabs)' }, { name: 'units/[id]' }, { name: 'settings' }]
   const GATES = [{ name: 'gate' }, { name: 'tab-gate' }, { name: 'changing-gate' }, { name: 'media', tabOf: '(tabs)' }]
   const NOT_FOUND = [{ name: '+not-found' }]
+  const SECTION = [{ name: 'section' }]
 
   function mountNavigation(first = '(tabs)') {
     return mountTree(
@@ -1042,11 +1144,14 @@ describe('expo-router calls made before the first screen is up', () => {
           Stack.Navigator,
           { initialRouteName: first },
           createElement(Stack.Screen, { name: '(tabs)', component: EmptyScreen }),
-          createElement(Stack.Screen, { name: 'units/[id]', component: EmptyScreen }),
-          createElement(Stack.Screen, { name: 'settings', component: EmptyScreen }),
+          createElement(Stack.Screen, { name: 'units/[id]', component: KeepableScreen }),
+          createElement(Stack.Screen, { name: 'settings', component: KeepableScreen }),
           createElement(Stack.Screen, { name: 'gate', component: GateScreen }),
           createElement(Stack.Screen, { name: 'tab-gate', component: TabGateScreen }),
           createElement(Stack.Screen, { name: 'changing-gate', component: ChangingGateScreen }),
+          createElement(Stack.Screen, { name: 'lost-gate', component: LostGateScreen }),
+          createElement(Stack.Screen, { name: 'section', component: SectionScreen }),
+          createElement(Stack.Screen, { name: 'docs/[...slug]', component: EmptyScreen }),
           createElement(Stack.Screen, { name: '+not-found', component: EmptyScreen }),
         ),
       ),
@@ -1062,20 +1167,53 @@ describe('expo-router calls made before the first screen is up', () => {
       await pause(5)
     }
   }
-  /** Longer than the wait for the first screen (two frames), shorter than a push settling. */
-  const FIRST_SCREEN_UP_MS = 250
-
+  /**
+   * Waits until the first screen is up and every call made before this one has run. A `back` with
+   * nothing to go back to moves nothing, and asks `canGoBack` when its turn comes.
+   */
+  async function heldCallsHaveRun(): Promise<void> {
+    const canGoBack = navigationRef.canGoBack
+    let asked = false
+    navigationRef.canGoBack = () => {
+      asked = true
+      return false
+    }
+    try {
+      router.back()
+      await until(() => asked)
+    } finally {
+      navigationRef.canGoBack = canGoBack
+    }
+  }
+  /** Runs `body` and returns what it warned. */
+  async function warningsOf(body: () => Promise<void>): Promise<string[]> {
+    const warnings: string[] = []
+    const warn = console.warn
+    console.warn = (message: unknown) => {
+      warnings.push(String(message))
+    }
+    try {
+      await body()
+    } finally {
+      console.warn = warn
+    }
+    return warnings
+  }
   /** A held push, and a replace's two steps, with room to spare. */
   const HELD_CALLS_DONE_MS = 1000
 
   beforeEach(() => {
     configureRoutes(ROUTES)
     setAppState('active')
+    keptOpen = undefined
+    keptOpenIsUp = false
   })
 
   afterEach(() => {
     setAppState('active')
     initialURL = undefined
+    themeColors = {}
+    resetLinksForTests()
   })
 
   test('a push made before navigation mounts opens its screen once the first is up, and once only', async () => {
@@ -1088,7 +1226,7 @@ describe('expo-router calls made before the first screen is up', () => {
     await until(() => screens().length > 1)
     expect(screens()).toEqual(['(tabs)', 'units/[id]'])
     expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '7' })
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     expect(screens()).toEqual(['(tabs)', 'units/[id]'])
     tree.unmount()
   }, 30000)
@@ -1135,7 +1273,7 @@ describe('expo-router calls made before the first screen is up', () => {
     expect(navigationRef.isReady()).toBe(false)
 
     const second = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     expect(screens()).toEqual(['(tabs)'])
     second.unmount()
   }, 30000)
@@ -1149,7 +1287,7 @@ describe('expo-router calls made before the first screen is up', () => {
     empty.unmount()
 
     const next = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     expect(screens()).toEqual(['(tabs)'])
     next.unmount()
   }, 30000)
@@ -1186,7 +1324,7 @@ describe('expo-router calls made before the first screen is up', () => {
   test('a Redirect replaces the screen it is in', async () => {
     configureRoutes([...ROUTES, ...GATES])
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     router.push('/gate')
 
     await until(() => screens().includes('settings'))
@@ -1265,7 +1403,7 @@ describe('expo-router calls made before the first screen is up', () => {
   test('a Redirect to a tab, from a screen over the tab bar\'s, goes back to it and pushes no second copy', async () => {
     configureRoutes([...ROUTES, ...GATES])
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     const tabs = navigationRef.getRootState()?.routes[0]?.key
     router.push('/tab-gate')
 
@@ -1280,7 +1418,7 @@ describe('expo-router calls made before the first screen is up', () => {
   test('a replace to a tab from the tab bar\'s own screen still only changes tab', async () => {
     configureRoutes([...ROUTES, ...GATES])
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     const before = navigationRef.getRootState()?.routes[0]?.key
     router.replace('/media')
     await pause(HELD_CALLS_DONE_MS)
@@ -1309,7 +1447,7 @@ describe('expo-router calls made before the first screen is up', () => {
 
   test('once the first screen is up, calls apply at once as before', async () => {
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     router.push('/settings')
     expect(screens()).toEqual(['(tabs)', 'settings'])
     expect(router.canGoBack()).toBe(true)
@@ -1350,7 +1488,7 @@ describe('expo-router calls made before the first screen is up', () => {
     }
     try {
       const tree = mountNavigation()
-      await pause(FIRST_SCREEN_UP_MS)
+      await heldCallsHaveRun()
       router.push('/nowhere')
       expect(screens()).toEqual(['(tabs)', '+not-found'])
       router.push('/nowhere-else')
@@ -1369,7 +1507,7 @@ describe('expo-router calls made before the first screen is up', () => {
   test('a replace with an href that matches no route takes the screen out for the not-found screen', async () => {
     configureRoutes([...ROUTES, ...NOT_FOUND])
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     router.push('/settings')
     router.replace('/nowhere')
     await until(() => !screens().includes('settings'))
@@ -1388,7 +1526,7 @@ describe('expo-router calls made before the first screen is up', () => {
 
   test('dismissTo goes back to the screen for the same record, with the href\'s other params', async () => {
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     router.push('/units/7')
     router.push('/units/9')
     router.push('/settings')
@@ -1403,7 +1541,7 @@ describe('expo-router calls made before the first screen is up', () => {
 
   test('dismissTo another record of a route in the stack leaves that screen as it is', async () => {
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     router.push('/units/7')
     router.push('/settings')
     const seven = navigationRef.getRootState()?.routes[1]?.key
@@ -1420,7 +1558,7 @@ describe('expo-router calls made before the first screen is up', () => {
 
   test('dismissTo a screen the stack does not have puts it in place of the one on top', async () => {
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     router.push('/units/7')
     router.dismissTo('/settings')
     await until(() => !screens().includes('units/[id]'))
@@ -1430,7 +1568,7 @@ describe('expo-router calls made before the first screen is up', () => {
 
   test('navigate still pushes a screen that is lower in the stack, as Expo Router does', async () => {
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     router.push('/units/7')
     router.push('/settings')
     router.navigate('/units/9')
@@ -1441,7 +1579,7 @@ describe('expo-router calls made before the first screen is up', () => {
   test('navigate and dismissTo a tab, from screens over the tab bar\'s, go back to it', async () => {
     configureRoutes([...ROUTES, ...GATES])
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     const tabs = navigationRef.getRootState()?.routes[0]?.key
     for (const how of ['navigate', 'dismissTo'] as const) {
       router.push('/settings')
@@ -1458,7 +1596,7 @@ describe('expo-router calls made before the first screen is up', () => {
   test('a push to a tab, from a screen over the tab bar\'s, keeps that screen under a new copy', async () => {
     configureRoutes([...ROUTES, ...GATES])
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     router.push('/settings')
     router.push('/media')
     expect(screens()).toEqual(['(tabs)', 'settings', '(tabs)'])
@@ -1469,7 +1607,7 @@ describe('expo-router calls made before the first screen is up', () => {
   test('a link goes back to a screen in the stack, opens one that is not, and shows not-found for nothing', async () => {
     configureRoutes([...ROUTES, ...GATES, ...NOT_FOUND])
     const tree = mountNavigation()
-    await pause(FIRST_SCREEN_UP_MS)
+    await heldCallsHaveRun()
     watchLinks()
     await pause(0)
     router.push('/units/7')
@@ -1514,7 +1652,7 @@ describe('expo-router calls made before the first screen is up', () => {
     }
     try {
       const tree = mountNavigation()
-      await pause(FIRST_SCREEN_UP_MS)
+      await heldCallsHaveRun()
       router.push('/units/%E0%A4')
       expect(screens()).toEqual(['(tabs)'])
       expect(warnings).toEqual(['[router] no route matches /units/%E0%A4'])
@@ -1543,6 +1681,281 @@ describe('expo-router calls made before the first screen is up', () => {
     expect(initialLinkState('(tabs)')).toEqual({ index: 1, routes: [{ name: '(tabs)' }, { name: '+not-found', params: {} }] })
     initialURL = 'nitroapp://units/7'
     expect(initialLinkState('(tabs)')).toEqual({ index: 1, routes: [{ name: '(tabs)' }, { name: 'units/[id]', params: { id: '7' } }] })
+  })
+
+  test('dismissTo leaves the stack alone when a screen above the target refuses to go', async () => {
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    router.push('/units/7')
+    keptOpen = 'settings'
+    router.push('/settings')
+    await until(() => keptOpenIsUp)
+    const before = navigationRef.getRootState()?.routes
+    router.dismissTo('/units/7?tab=photos')
+    // No second unit 7 over the screen that stayed, and the first keeps its params.
+    expect(navigationRef.getRootState()?.routes).toEqual(before!)
+    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'settings'])
+    tree.unmount()
+  }, 30000)
+
+  test('dismissTo does not turn a screen that refuses to go into the one it was going to', async () => {
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    router.push('/units/7')
+    keptOpen = '9'
+    router.push('/units/9')
+    await until(() => keptOpenIsUp)
+    router.dismissTo('/units/7')
+    expect(navigationRef.getRootState()?.routes.map(route => route.params)).toEqual([undefined, { id: '7' }, { id: '9' }])
+    tree.unmount()
+  }, 30000)
+
+  test('dismissTo gives its params to the root stack\'s screen, not to one of that name in a stack inside it', async () => {
+    configureRoutes([...ROUTES, ...SECTION])
+    const tree = mountNavigation()
+    // React Navigation warns of the two screens of one name, which is what this is about.
+    await warningsOf(async () => {
+      await heldCallsHaveRun()
+      router.push('/section')
+      await until(() => navigationRef.getRootState()?.routes[1]?.state !== undefined)
+      router.push('/settings')
+      router.dismissTo('/section?tab=photos')
+    })
+    expect(screens()).toEqual(['(tabs)', 'section'])
+    const section = navigationRef.getRootState()?.routes[1]
+    expect(section?.params).toEqual({ tab: 'photos' })
+    expect(section?.state?.routes.map(route => [route.name, route.params])).toEqual([['section', undefined]])
+    tree.unmount()
+  }, 30000)
+
+  test('dismissTo a tab, with no tab bar\'s screen in the stack, takes the place of the screen on top', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    const tree = mountNavigation('settings')
+    await heldCallsHaveRun()
+    router.dismissTo('/media')
+    await until(() => !screens().includes('settings'))
+    expect(screens()).toEqual(['(tabs)'])
+    expect(navigationRef.getRootState()?.routes[0]?.params).toEqual({ screen: 'media', params: {} })
+    tree.unmount()
+  }, 30000)
+
+  test('the not-found screen\'s own href opens no second copy of it either', async () => {
+    configureRoutes([...ROUTES, ...NOT_FOUND])
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    router.push('/nowhere')
+    const shown = navigationRef.getRootState()?.routes[1]?.key
+    router.push('/+not-found')
+    expect(screens()).toEqual(['(tabs)', '+not-found'])
+    router.replace('/+not-found')
+    await pause(HELD_CALLS_DONE_MS)
+    expect(screens()).toEqual(['(tabs)', '+not-found'])
+    expect(navigationRef.getRootState()?.routes[1]?.key).toBe(shown)
+    tree.unmount()
+  }, 30000)
+
+  test('a catch-all takes one segment or more, and never none', () => {
+    configureRoutes([{ name: 'docs/[...slug]' }])
+    expect(resolveHref('/docs/a')?.params).toEqual({ slug: ['a'] })
+    expect(resolveHref('/docs/a/b/c')?.params).toEqual({ slug: ['a', 'b', 'c'] })
+    expect(resolveHref('/docs')).toBeUndefined()
+    expect(resolveHref('/docs/a/%E0%A4')).toBeUndefined()
+  })
+
+  test('a catch-all is matched after the routes that name more of the path, in whatever order they are registered', () => {
+    const names = ['[...rest]', '[owner]/[repo]', 'docs/[...slug]', 'units/[id]']
+    for (const order of [names, [...names].reverse()]) {
+      configureRoutes(order.map(name => ({ name: name })))
+      expect(resolveHref('/units/7')?.route.name).toBe('units/[id]')
+      expect(resolveHref('/someone/something')?.route.name).toBe('[owner]/[repo]')
+      expect(resolveHref('/docs/a/b')?.route.name).toBe('docs/[...slug]')
+      expect(resolveHref('/a/b/c')?.route.name).toBe('[...rest]')
+    }
+  })
+
+  test('two catch-alls whose segments only read the same joined are two screens', async () => {
+    configureRoutes([...ROUTES, { name: 'docs/[...slug]' }])
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    router.push('/docs/a%2Fb/c')
+    router.push('/settings')
+    router.dismissTo('/docs/a/b/c')
+    await until(() => !screens().includes('settings'))
+    expect(navigationRef.getRootState()?.routes.map(route => route.params)).toEqual([undefined, { slug: ['a/b', 'c'] }, { slug: ['a', 'b', 'c'] }])
+    router.push('/settings')
+    router.dismissTo('/docs/a%2Fb/c')
+    expect(navigationRef.getRootState()?.routes.map(route => route.params)).toEqual([undefined, { slug: ['a/b', 'c'] }])
+    tree.unmount()
+  }, 30000)
+
+  test('after an early dismissTo that replaces, the next call waits for the old screen to be out', async () => {
+    // On Android nothing but a replace is waited for.
+    Platform.OS = 'android'
+    try {
+      router.push('/units/7')
+      router.dismissTo('/settings')
+      router.push('/units/9')
+      const tree = mountNavigation()
+      await until(() => screens().includes('settings'))
+      expect(screens()).toEqual(['(tabs)', 'units/[id]', 'settings'])
+      await until(() => screens().at(-1) === 'units/[id]')
+      expect(screens()).toEqual(['(tabs)', 'settings', 'units/[id]'])
+      tree.unmount()
+    } finally {
+      Platform.OS = 'ios'
+    }
+  }, 30000)
+
+  test('after an early replace that goes back to the tabs, the next call does not wait', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    Platform.OS = 'android'
+    try {
+      router.push('/settings')
+      router.replace('/media')
+      router.push('/units/7')
+      const tree = mountNavigation()
+      await until(() => navigationRef.getRootState()?.routes[0]?.params !== undefined)
+      // Nothing was left to take out: the push had run by the time the tab could be looked at.
+      expect(screens()).toEqual(['(tabs)', 'units/[id]'])
+      tree.unmount()
+    } finally {
+      Platform.OS = 'ios'
+    }
+  }, 30000)
+
+  test('a link that arrives in the background opens once the app is back, and once only', async () => {
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    watchLinks()
+    setAppState('background')
+    sendLink('nitroapp://units/7')
+    router.push('/settings')
+    expect(screens()).toEqual(['(tabs)'])
+    setAppState('active')
+    expect(screens()).toEqual(['(tabs)', 'units/[id]'])
+    await heldCallsHaveRun()
+    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'settings'])
+    tree.unmount()
+  }, 30000)
+
+  test('a Redirect outside a screen that is gone before navigation mounts redirects nowhere', async () => {
+    const outside = mountTree(createElement(Redirect, { href: '/settings' }))
+    outside.unmount()
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    expect(screens()).toEqual(['(tabs)'])
+    tree.unmount()
+
+    // One that is still there replaces the first screen.
+    const staying = mountTree(createElement(Redirect, { href: '/settings' }))
+    const next = mountNavigation()
+    await until(() => screens().includes('settings') && !screens().includes('(tabs)'))
+    next.unmount()
+    staying.unmount()
+  }, 30000)
+
+  test('a Redirect that goes nowhere asks once each time its screen comes to the front', async () => {
+    configureRoutes([...ROUTES, { name: 'lost-gate' }])
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    const first = await warningsOf(async () => {
+      router.push('/lost-gate')
+      await pause(100)
+    })
+    expect(first).toEqual(['[router] no route matches /nowhere'])
+    expect(screens()).toEqual(['(tabs)', 'lost-gate'])
+
+    router.push('/settings')
+    await pause(50)
+    const again = await warningsOf(async () => {
+      router.back()
+      await pause(100)
+    })
+    expect(again).toEqual(['[router] no route matches /nowhere'])
+    tree.unmount()
+  }, 30000)
+
+  test('dismissAll with nothing to dismiss dispatches nothing, and still empties a stack inside the first screen', async () => {
+    configureRoutes([...ROUTES, ...SECTION])
+    const actions: string[] = []
+    const tree = mountNavigation('section')
+    await warningsOf(async () => {
+      await until(() => navigationRef.getRootState()?.routes[0]?.state !== undefined)
+      await heldCallsHaveRun()
+    })
+    const errors: string[] = []
+    const error = console.error
+    console.error = (message: unknown) => {
+      errors.push(String(message))
+    }
+    try {
+      const stopWatching = navigationRef.addListener('__unsafe_action__', event => {
+        actions.push(event.data.action.type)
+      })
+      router.dismissAll()
+      expect(errors).toEqual([])
+      expect(actions).toEqual([])
+
+      const inner = () => navigationRef.getRootState()?.routes[0]?.state?.routes.map(route => route.name)
+      navigationRef.dispatch(ReactNavigationCore.StackActions.push('section-page'))
+      expect(inner()).toEqual(['section', 'section-page'])
+      router.dismissAll()
+      expect(inner()).toEqual(['section'])
+      stopWatching()
+    } finally {
+      console.error = error
+    }
+    tree.unmount()
+  }, 30000)
+
+  test('two replaces close together leave one listener on the theme store at a time', async () => {
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    router.push('/units/7')
+    themeColors = {}
+    router.replace('/units/8')
+    themeColors = { background: '#111111' }
+    router.replace('/units/9')
+    themeColors = { background: '#222222' }
+    let most = 0
+    await until(() => {
+      most = Math.max(most, themeListeners)
+      return screens().length === 2
+    })
+    most = Math.max(most, themeListeners)
+    expect(most).toBe(1)
+    await until(() => themeListeners === 0)
+    tree.unmount()
+  }, 30000)
+
+  test('a replace that opened nothing leaves the screen it was made from alone', async () => {
+    // A route the navigator has no screen for.
+    configureRoutes([...ROUTES, { name: 'unregistered' }])
+    const tree = mountNavigation()
+    await heldCallsHaveRun()
+    router.push('/units/7')
+    const error = console.error
+    console.error = () => {}
+    try {
+      router.replace('/unregistered')
+    } finally {
+      console.error = error
+    }
+    // A later push must not be taken for the replace's new screen.
+    router.push('/settings')
+    await pause(HELD_CALLS_DONE_MS)
+    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'settings'])
+    tree.unmount()
+  }, 30000)
+
+  test('links are watched again after a reset, so each test starts from none', async () => {
+    watchLinks()
+    watchLinks()
+    expect(urlListeners.size).toBe(1)
+    resetLinksForTests()
+    expect(urlListeners.size).toBe(0)
+    watchLinks()
+    expect(urlListeners.size).toBe(1)
   })
 })
 

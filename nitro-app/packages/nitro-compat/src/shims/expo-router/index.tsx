@@ -75,13 +75,28 @@ function segmentsOf(name: string): string[] {
   return name.split('/').filter(segment => segment !== '' && segment !== 'index' && !(segment.startsWith('(') && segment.endsWith(')')))
 }
 
-/** Registers the app's routes. Static segments are matched before dynamic ones. */
+const isCatchAll = (segment: string) => segment.startsWith('[...')
+
+/**
+ * Which of two routes is matched first: the one that names more of the path. A catch-all takes any
+ * number of segments, so it comes after every route that does not, and one with more segments of
+ * its own (`docs/[...slug]`) before one with fewer (`[...rest]`).
+ */
+function byPrecision(a: CompiledRoute, b: CompiledRoute): number {
+  const [aCatches, bCatches] = [a.segments.some(isCatchAll), b.segments.some(isCatchAll)]
+  if (aCatches !== bCatches) return aCatches ? 1 : -1
+  if (aCatches && a.segments.length !== b.segments.length) return b.segments.length - a.segments.length
+  const dynamic = (route: CompiledRoute) => route.segments.filter(segment => segment.startsWith('[')).length
+  return dynamic(a) - dynamic(b)
+}
+
+/** Registers the app's routes. Static segments are matched before dynamic ones, and those before a catch-all. */
 export function configureRoutes(definitions: readonly RouteDefinition[]): void {
   routes = definitions.map(definition => {
     const segments = segmentsOf(definition.name)
     return { ...definition, segments: segments, path: `/${segments.join('/')}` }
   })
-  routes.sort((a, b) => a.segments.filter(segment => segment.startsWith('[')).length - b.segments.filter(segment => segment.startsWith('[')).length)
+  routes.sort(byPrecision)
 }
 
 interface Target {
@@ -106,16 +121,16 @@ function matchPath(pathname: string): Target | undefined {
     let index = 0
     for (; index < route.segments.length; index++) {
       const segment = route.segments[index] as string
-      if (segment.startsWith('[...')) {
+      if (isCatchAll(segment)) {
         const rest = parts.slice(index).map(decoded)
-        // A segment that cannot be decoded names nothing: the href matches no route.
-        if (rest.includes(undefined)) {
+        // It takes one segment or more. One that cannot be decoded names nothing: the href matches
+        // no route.
+        if (rest.length === 0 || rest.includes(undefined)) {
           matched = false
           break
         }
         params[segment.slice(4, -1)] = rest as string[]
-        index = parts.length
-        break
+        return { route: route, params: params }
       }
       const part = parts[index]
       if (part === undefined) {
@@ -134,9 +149,7 @@ function matchPath(pathname: string): Target | undefined {
         break
       }
     }
-    if (matched && index >= parts.length && (index === route.segments.length || route.segments[index - 1]?.startsWith('[...') === true)) {
-      return { route: route, params: params }
-    }
+    if (matched && index === parts.length) return { route: route, params: params }
   }
   return undefined
 }
@@ -266,6 +279,14 @@ function paramText(value: unknown): string | undefined {
   return Array.isArray(value) ? value.map(String).join('/') : String(value)
 }
 
+/** Whether two path params name the same record. Segments are compared one by one: `['a/b']` is not `['a', 'b']`. */
+function sameParam(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((each, index) => String(each) === String(b[index]))
+  }
+  return paramText(a) === paramText(b)
+}
+
 /**
  * Where the root stack has this route with these path params, latest first: the screen for the
  * same record, not only one of the same kind. `units/[id]` is every unit's screen, and going back
@@ -279,7 +300,7 @@ function indexInStack(state: NavigationState, route: CompiledRoute, params: Para
   for (let index = state.routes.length - 1; index >= 0; index--) {
     const each = state.routes[index] as { name: string; params?: Params }
     if (each.name !== route.name) continue
-    if (names.every(name => paramText(each.params?.[name]) === paramText(params[name]))) return index
+    if (names.every(name => sameParam(each.params?.[name], params[name]))) return index
   }
   return -1
 }
@@ -309,6 +330,8 @@ function goNow(href: Href, how: How): boolean {
     return false
   }
   const { route, params } = target
+  // Its own href is one more way to ask for a second copy.
+  if (route.name === NOT_FOUND && top?.name === NOT_FOUND) return false
   if (route.tabOf !== undefined) {
     // A tab is reached through the screen that holds the tab bar.
     const inside = { screen: route.name, params: params }
@@ -321,9 +344,10 @@ function goNow(href: Href, how: How): boolean {
         navigationRef.dispatch(CommonActions.navigate(route.tabOf, inside, { pop: true }))
         return false
       }
-      // No tab bar's screen under this one: a replace has this screen to take out. Navigating
-      // would leave it under the tabs, for Back to return to.
-      if (how === 'replace') {
+      // No tab bar's screen under this one: a replace has this screen to take out, and so has a
+      // `dismissTo` with nothing to go back to. Navigating would leave it under the tabs, for Back
+      // to return to.
+      if (how === 'replace' || how === 'dismissTo') {
         replaceTop(route.tabOf, inside)
         return true
       }
@@ -344,10 +368,17 @@ function goNow(href: Href, how: How): boolean {
     if (state !== undefined && at !== -1) {
       // Back to that screen. React Navigation's `navigate` with `pop` would go back to the latest
       // screen of this name whatever record it shows, so the screens above are popped by count.
+      const targetKey = state.routes[at]?.key
       const above = state.index - at
       if (above > 0) navigationRef.dispatch({ ...StackActions.pop(above), target: state.key })
-      // It is on top now: this gives it the href's other params (a query) and moves nothing.
-      navigationRef.dispatch(CommonActions.navigate(route.name, params))
+      // On top now, it is given the href's other params (a query), which moves nothing. A screen
+      // above it can refuse to be removed (`usePreventRemove`): then nothing was popped, and a
+      // `navigate` would push a second copy, or rewrite the params of the screen that stayed.
+      const after = navigationRef.getRootState()
+      if (after?.routes[after.index]?.key === targetKey) {
+        // Aimed at the root stack: a navigator inside the screen may have a route of this name too.
+        navigationRef.dispatch({ ...CommonActions.navigate(route.name, params), target: after.key })
+      }
       return false
     }
     if (how === 'dismissTo') {
@@ -510,6 +541,9 @@ function replaceTop(name: string, params: object | undefined): void {
 
   navigationRef.dispatch(StackActions.push(name, params))
   if (replaced === undefined) return
+  // Nothing opened (the navigator has no such screen), so there is nothing to take the old one out for.
+  const pushed = navigationRef.getRootState()
+  if (pushed?.routes[pushed.index]?.key === replaced.key) return
   setTimeout(() => {
     if (!navigationRef.isReady()) return
     const state = navigationRef.getRootState()
@@ -517,6 +551,8 @@ function replaceTop(name: string, params: object | undefined): void {
     const routes = state.routes.filter(candidate => candidate.key !== replaced.key)
     // Gone already (the user went back), or it is the screen on top again: leave the stack alone.
     if (routes.length === state.routes.length || state.routes[state.index]?.key === replaced.key) return
+    // A replace made just before this one may still be guarding.
+    cancelActiveReplaceGuard?.()
     cancelActiveReplaceGuard = runGuardedReplaceReset(beforeTheme, themeStore, () => {
       navigationRef.dispatch({ ...CommonActions.reset({ ...state, routes: routes, index: routes.length - 1 } as never), target: state.key })
     })
@@ -539,6 +575,21 @@ function rootScreens(): string {
 }
 
 /**
+ * Whether a stack on the way to the focused screen has a screen to dismiss: the root one, or one
+ * inside its screen. `popToTop` goes to whichever that is, and React Navigation reports it as
+ * unhandled when there is none.
+ */
+function canDismissAll(): boolean {
+  let current: AnyState | undefined = navigationRef.getRootState()
+  while (current !== undefined) {
+    const index: number = current.index ?? current.routes.length - 1
+    if (current.type === 'stack' && index > 0) return true
+    current = current.routes[index]?.state
+  }
+  return false
+}
+
+/**
  * Runs a call. Returns how long the native stack then needs before it can take another.
  *
  * The wait between two changes is for iOS, where each is a UIKit transition. Android's stack
@@ -553,7 +604,7 @@ function perform(call: HeldCall): number {
     replaced = goNow(call.href, call.how)
   } else if (call.how === 'back') {
     if (navigationRef.canGoBack()) navigationRef.goBack()
-  } else {
+  } else if (canDismissAll()) {
     navigationRef.dispatch(StackActions.popToTop())
   }
   if (rootScreens() === before) return 0
@@ -619,6 +670,7 @@ export const router = {
 
 let watchingLinks = false
 let launchLinkShown = false
+let linkSubscription: { remove(): void } | undefined
 
 /**
  * The state that shows the link the app was started with, for `NavigationContainer`'s
@@ -660,7 +712,15 @@ export function watchLinks(): void {
     if (path !== undefined) go(path, 'link')
   }
   if (!launchLinkShown) void Linking.getInitialURL().then(open)
-  Linking.addEventListener('url', event => open(event.url))
+  linkSubscription = Linking.addEventListener('url', event => open(event.url))
+}
+
+/** Forgets that links are watched and that the launch link was shown. For tests: an app watches once. */
+export function resetLinksForTests(): void {
+  linkSubscription?.remove()
+  linkSubscription = undefined
+  watchingLinks = false
+  launchLinkShown = false
 }
 
 export function useRouter() {
@@ -849,6 +909,11 @@ function collectNodeIcon(node: unknown, depth = 0): string | undefined {
   return undefined
 }
 
+/**
+ * The colour a button's elements give it, looking from the button (`depth` 0) down. A `tintColor`
+ * prop or a `color` style counts on any of them. A `color` prop counts on the button and on an icon
+ * (an element with a `name`) only: on anything else, a badge say, it is that element's own.
+ */
 function collectNodeTintColor(
   node: unknown,
   resolveColor: (color: unknown) => number | undefined,
@@ -868,14 +933,14 @@ function collectNodeTintColor(
       const resolved = resolveColor(props.tintColor)
       if (resolved !== undefined) return resolved
     }
-    // An icon is given its colour as `color`.
-    if (props.color !== undefined) {
-      const resolved = resolveColor(props.color)
-      if (resolved !== undefined) return resolved
-    }
+    // Before the prop, which can be the name of a variant (`color="red"`).
     const flat = flattenStyle(props.style)
     if (flat?.color !== undefined) {
       const resolved = resolveColor(flat.color)
+      if (resolved !== undefined) return resolved
+    }
+    if (props.color !== undefined && (depth === 0 || typeof props.name === 'string')) {
+      const resolved = resolveColor(props.color)
       if (resolved !== undefined) return resolved
     }
     if (props.children !== undefined && typeof props.children !== 'function') {
@@ -906,7 +971,15 @@ export function extractHeaderButtons(
   const buttons: HeaderButton[] = []
   const handlers = new Map<string, () => void>()
   const seenIds = new Set<string>()
-  const resolveColor = options?.resolveColor ?? rgba
+  const resolver = options?.resolveColor ?? rgba
+  // `color="primary"` is no colour, and a resolver may say so by throwing.
+  const resolveColor = (color: unknown): number | undefined => {
+    try {
+      return resolver(color)
+    } catch {
+      return undefined
+    }
+  }
   // A button with no colour of its own takes the screen's, as a header drawn in React would.
   const screenTint = options?.tintColor === undefined ? undefined : resolveColor(options.tintColor)
 
@@ -988,7 +1061,9 @@ export function extractHeaderButtons(
       const systemIcon = collectNodeIcon(node)
       const a11yState = props.accessibilityState as { disabled?: boolean } | undefined
       const disabled = Boolean(props.disabled === true || a11yState?.disabled === true || props['aria-disabled'] === true)
-      const tintColor = collectNodeTintColor(node, resolveColor) ?? screenTint
+      // Android draws a button in `tintColor` at full strength, disabled or not, so the screen's
+      // colour would make a disabled one look enabled. The platform colours that one.
+      const tintColor = collectNodeTintColor(node, resolveColor) ?? (disabled ? undefined : screenTint)
       const title = childTitle ?? (systemIcon === undefined ? a11yLabel : undefined)
 
       if (title === undefined && systemIcon === undefined) return
@@ -1206,32 +1281,45 @@ export function Slot() {
  * out and leave this one, blank, under the new one. So its turn is given up if its screen is no
  * longer in front, and taken again when the screen comes back to the front.
  *
- * Outside a screen there is nothing to be in front, and it is a plain `replace`.
+ * It asks once each time its screen comes to the front: an href that opens nothing leaves the
+ * screen there, and is not tried again until the screen has been away.
+ *
+ * Outside a screen there is nothing to be in front, and it is a plain `replace`, given up if the
+ * `Redirect` goes before its turn.
  */
 export function Redirect({ href }: { href: Href }) {
   const navigation = useContext(NavigationContext)
   useLayoutEffect(() => {
+    // A call still held when this `Redirect` goes, or is given another href, is not to run.
+    let gone = false
     if (navigation === undefined) {
-      go(href, 'replace')
-      return
+      go(href, 'replace', () => !gone)
+      return () => {
+        gone = true
+      }
     }
     // One at a time: the navigator says a first screen is focused after this has seen that it is.
     let waiting = false
-    // A call still held when this `Redirect` goes, or is given another href, is not to run.
-    let gone = false
+    // Asked since the screen came to the front.
+    let ran = false
     const redirect = () => {
-      if (waiting) return
+      if (waiting || ran) return
       waiting = true
+      ran = true
       go(href, 'replace', () => {
         waiting = false
         return !gone && navigation.isFocused()
       })
     }
     if (navigation.isFocused()) redirect()
-    const stopListening = navigation.addListener('focus', redirect)
+    const stopFocus = navigation.addListener('focus', redirect)
+    const stopBlur = navigation.addListener('blur', () => {
+      ran = false
+    })
     return () => {
       gone = true
-      stopListening()
+      stopFocus()
+      stopBlur()
     }
   }, [href, navigation])
   return null
