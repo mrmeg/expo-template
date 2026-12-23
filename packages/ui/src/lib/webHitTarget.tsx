@@ -84,7 +84,8 @@ export function WebHitTarget({ insets, border = 0, testID = "hit-target" }: WebH
       testID={testID}
       aria-hidden={true}
       importantForAccessibility="no-hide-descendants"
-      focusable={false}
+      // No `focusable={false}`: react-native-web turns it into `tabindex="-1"`,
+      // and a click would focus this hidden box instead of the control.
       style={{
         position: "absolute",
         // `0 - n` keeps a 0 inset at +0 (a unary minus would give -0).

@@ -158,6 +158,9 @@ function Checkbox({
           minHeight: hitSize,
           ...(hitOverflow > 0 && { margin: -hitOverflow }),
           ...(Platform.OS === "web" && { cursor: disabled ? "not-allowed" : ("pointer" as any) }),
+          // The ring is drawn on the box inside, so the browser's own outline
+          // here would be a second one.
+          ...(Platform.OS === "web" && focused && !disabled && { outlineStyle: "none" as any }),
         }}
         // Native: slop from the drawn box reaches `spacing.touchTarget` on both
         // axes (44 pt iOS, 48 dp Android), so a checkbox with no label is a
@@ -183,8 +186,9 @@ function Checkbox({
             width: sizeConfig.size,
             height: sizeConfig.size,
             opacity: disabled ? 0.5 : 1,
-            ...(focused && !disabled ? focusRingStyle : null),
             ...(flattenedStyle || {}),
+            // Last, so a caller's `boxShadow` cannot take the ring away.
+            ...(focused && !disabled ? focusRingStyle : null),
           }}
         >
           {/* The primitive mounts its indicator only while `checked`; an

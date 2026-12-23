@@ -434,9 +434,10 @@ function AudioPlayerView({
       style={[
         styles.root,
         full ? styles.full : styles.compact,
-        focus.focused && getFocusRingStyle(),
         // Spread array styles so the View never receives a nested array (web).
         ...(Array.isArray(style) ? style : [style]),
+        // Last, so a caller's `boxShadow` cannot take the ring away.
+        focus.focused && getFocusRingStyle(),
       ]}
     >
       {full ? (

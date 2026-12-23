@@ -229,6 +229,9 @@ function RadioGroupItem({
           minHeight: hitSize,
           ...(hitOverflow > 0 && { margin: -hitOverflow }),
           ...(Platform.OS === "web" && { cursor: disabled ? "not-allowed" : ("pointer" as any) }),
+          // The ring is drawn on the circle inside, so the browser's own outline
+          // here would be a second one.
+          ...(Platform.OS === "web" && focused && !disabled && { outlineStyle: "none" as any }),
         }}
         // Native: slop from the drawn circle reaches `spacing.touchTarget` on
         // both axes, so an item with no label is a full target on its own.
@@ -244,8 +247,9 @@ function RadioGroupItem({
             width: sizeConfig.outer,
             height: sizeConfig.outer,
             opacity: disabled ? 0.5 : 1,
-            ...(focused && !disabled ? focusRingStyle : null),
             ...(flattenedStyle || {}),
+            // Last, so a caller's `boxShadow` cannot take the ring away.
+            ...(focused && !disabled ? focusRingStyle : null),
           }}
         >
           {/* Render the dot outside the Indicator so animation works on both

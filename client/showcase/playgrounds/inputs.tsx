@@ -84,7 +84,7 @@ function SelectDemo({ size, error, disabled }: { size: Size3; error: boolean; di
 
 function SliderDemo(props: { step: number; showValue: boolean; disabled: boolean }) {
   const [volume, setVolume] = React.useState(60);
-  return <Slider value={volume} onValueChange={setVolume} {...props} />;
+  return <Slider value={volume} onValueChange={setVolume} accessibilityLabel="Volume" {...props} />;
 }
 
 function ToggleDemo({ iconOnly, ...props }: {
@@ -311,7 +311,7 @@ export const INPUT_PLAYGROUNDS: Record<string, AnyPlayground> = {
     code: ({ step, showValue, disabled }) =>
       `const [volume, setVolume] = useState(60);\n\n${jsx(
         "Slider",
-        { value: raw("volume"), onValueChange: raw("setVolume"), step, showValue, disabled },
+        { value: raw("volume"), onValueChange: raw("setVolume"), step, showValue, disabled, accessibilityLabel: "Volume" },
         { defaults: { step: 1, showValue: false, disabled: false } },
       )}`,
   }),

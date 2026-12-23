@@ -351,9 +351,10 @@ export function MediaScrubber({
       style={[
         styles.touch,
         !interactive && styles.disabled,
-        focused && interactive && getFocusRingStyle(),
         // Spread array styles so the View never receives a nested array (web).
         ...(Array.isArray(style) ? style : [style]),
+        // Last, so a caller's `boxShadow` cannot take the ring away.
+        focused && interactive && getFocusRingStyle(),
       ]}
     >
       <View style={styles.rail}>

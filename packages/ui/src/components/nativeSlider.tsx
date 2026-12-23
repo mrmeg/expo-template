@@ -18,6 +18,9 @@ export interface NativeSliderProps {
   maximumValue: number;
   step: number;
   disabled: boolean;
+  accessibilityLabel?: string;
+  /** iOS only. */
+  accessibilityHint?: string;
   onValueChange: (value: number) => void;
   /** Filled track. */
   minimumTrackTintColor: string;

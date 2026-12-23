@@ -585,6 +585,8 @@ describe("useTheme", () => {
         const soft = result.current.getFocusRingStyle() as Record<string, unknown>;
         expect(soft.boxShadow).toBe(`0 0 0 3px ${withAlpha(colors.light.colors.ring, 0.5)}`);
         expect(soft.boxShadow).not.toContain(colors.light.colors.background);
+        // In place of the browser's own outline, and visible in forced colors.
+        expect(soft).toMatchObject({ outlineStyle: "solid", outlineWidth: 2, outlineColor: "transparent" });
         // The offset argument is for "offset" only.
         expect((result.current.getFocusRingStyle(4) as Record<string, unknown>).boxShadow).toBe(soft.boxShadow);
       } finally {
@@ -642,6 +644,7 @@ describe("useTheme", () => {
         const style = result.current.getFocusRingStyle() as Record<string, unknown>;
         expect(style.boxShadow).toEqual(expect.stringContaining("0 0 0 2px"));
         expect(style.boxShadow).toEqual(expect.stringContaining("0 0 0 4px"));
+        expect(style).toMatchObject({ outlineStyle: "solid", outlineWidth: 2, outlineColor: "transparent" });
         const wide = result.current.getFocusRingStyle(3) as Record<string, unknown>;
         expect(wide.boxShadow).toEqual(expect.stringContaining("0 0 0 3px"));
         expect(wide.boxShadow).toEqual(expect.stringContaining("0 0 0 5px"));

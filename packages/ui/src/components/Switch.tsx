@@ -182,8 +182,9 @@ function Switch({
         justifyContent: "center",
         opacity: props.disabled ? 0.5 : 1,
         ...(Platform.OS === "web" && { cursor: props.disabled ? "not-allowed" : ("pointer" as any) }),
-        ...(focused && !props.disabled ? focusRingStyle : null),
         ...(flattenedStyle || {}),
+        // Last, so a caller's `boxShadow` cannot take the ring away.
+        ...(focused && !props.disabled ? focusRingStyle : null),
       }}
       hitSlop={props.hitSlop ?? { top: verticalSlop, bottom: verticalSlop, left: SIDE_HIT_SLOP, right: SIDE_HIT_SLOP }}
       accessibilityRole="switch"

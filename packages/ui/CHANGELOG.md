@@ -179,6 +179,20 @@ text can find two: what is shown and what is announced.
   `background`: `#0F766E` on white goes from 2.14:1 to 3.07:1, at 70%. The
   default ring is unchanged. A `ring` under 3:1 when solid is drawn solid, and
   needs a darker value to pass.
+- **Web: keyboard focus draws one ring, not two.** `Button`, `IconButton`,
+  `Checkbox`, `RadioGroup`, `Switch`, `Toggle`, `ToggleGroup`, `AudioPlayer`,
+  `MediaScrubber` and `MediaControlButton` drew the kit's ring and left the
+  browser's blue outline on as well. `getFocusRingStyle()` now replaces that
+  outline with a transparent one, so your own controls that use it get one ring
+  too, and Windows high contrast, which drops the kit's ring, paints the outline
+  in a system color. If you draw that ring on a box inside the focused element,
+  set `outlineStyle: "none"` on the element while it shows.
+- **Web: a `boxShadow` in `style` no longer takes the focus ring away.** On
+  these controls and on `Tabs`, `Select`, `Accordion` and `Collapsible` it
+  replaced the ring, and the last four then showed nothing on keyboard focus.
+- **Web: a click on a small `Button` or `Toggle` focuses it.** The strip that
+  brings its target to 44 px took the focus instead, so a drawer or dialog
+  opened by a click near the edge gave the focus back to an unnamed box.
 - **A toast's status glyph reads at 3:1.** The default light `warning` was
   2.15:1 on the toast. The glyph alone is now moved toward the toast's text
   color until it reaches 3:1 (`#C6800B`, 3.23:1), and so is a look's own status
@@ -188,6 +202,10 @@ text can find two: what is shown and what is announced.
 
 ### Added
 
+- **`Slider` takes an `accessibilityLabel`** on every platform, and an
+  `accessibilityHint` on iOS. It had no way to be named, so a screen reader read
+  its value and not what it sets. Give every slider one; a label on a `View`
+  around it does not reach the control on web.
 - **Label props for the names 0.47.0 made translatable.** A key translates a
   name everywhere; these name one control in one place, and win over the key:
   `TextInput` takes `clearLabel`, `showPasswordLabel`, `hidePasswordLabel` and
