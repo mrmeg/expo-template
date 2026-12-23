@@ -234,8 +234,10 @@ Everything the Expo app shows on a phone, from the same source:
   the screen for it. A `push` to a tab keeps the screen it came from, under a
   new copy. `dismissTo` goes back to a screen in the stack and otherwise takes
   the place of the one on top; `navigate` to a screen lower in the stack pushes
-  it again, as Expo Router's does. A link goes back to a screen the stack has.
-  An href or link that matches no route opens the app's `+not-found` screen
+  it again, as Expo Router's does. A link goes back to a screen the stack has
+  and is pushed otherwise. "A screen the stack has" is the same route with the
+  same path params: `units/7` is not `units/9`'s screen. An href or link that
+  matches no route, or whose escapes are malformed, opens the app's `+not-found` screen
   (a route named `+not-found` in `configureRoutes`), once, with no params, and
   `usePathname` there is `/+not-found`; an app without one gets a
   `[router] no route matches` warning and stays where it is.

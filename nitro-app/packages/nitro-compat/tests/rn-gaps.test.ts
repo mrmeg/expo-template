@@ -1386,16 +1386,35 @@ describe('expo-router calls made before the first screen is up', () => {
     tree.unmount()
   }, 30000)
 
-  test('dismissTo goes back to a screen in the stack, with the new params, and pushes no second copy', async () => {
+  test('dismissTo goes back to the screen for the same record, with the href\'s other params', async () => {
+    const tree = mountNavigation()
+    await pause(FIRST_SCREEN_UP_MS)
+    router.push('/units/7')
+    router.push('/units/9')
+    router.push('/settings')
+    const seven = navigationRef.getRootState()?.routes[1]?.key
+    // Unit 9 is the latest screen of this route: going back by name alone would stop there.
+    router.dismissTo('/units/7?tab=photos')
+    expect(screens()).toEqual(['(tabs)', 'units/[id]'])
+    expect(navigationRef.getRootState()?.routes[1]?.key).toBe(seven)
+    expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '7', tab: 'photos' })
+    tree.unmount()
+  }, 30000)
+
+  test('dismissTo another record of a route in the stack leaves that screen as it is', async () => {
     const tree = mountNavigation()
     await pause(FIRST_SCREEN_UP_MS)
     router.push('/units/7')
     router.push('/settings')
-    const unit = navigationRef.getRootState()?.routes[1]?.key
+    const seven = navigationRef.getRootState()?.routes[1]?.key
     router.dismissTo('/units/9')
-    expect(screens()).toEqual(['(tabs)', 'units/[id]'])
-    expect(navigationRef.getRootState()?.routes[1]?.key).toBe(unit)
-    expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '9' })
+    await until(() => !screens().includes('settings'))
+    // Unit 9 is not in the stack, so it takes the place of the screen on top. Unit 7 keeps its
+    // screen, its id and its place.
+    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'units/[id]'])
+    expect(navigationRef.getRootState()?.routes[1]?.key).toBe(seven)
+    expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '7' })
+    expect(navigationRef.getRootState()?.routes[2]?.params).toEqual({ id: '9' })
     tree.unmount()
   }, 30000)
 
@@ -1455,15 +1474,27 @@ describe('expo-router calls made before the first screen is up', () => {
     await pause(0)
     router.push('/units/7')
     router.push('/settings')
-    const unit = navigationRef.getRootState()?.routes[1]?.key
+    const seven = navigationRef.getRootState()?.routes[1]?.key
 
+    // Another record of a route in the stack is another screen: unit 7's is not reused for it.
     sendLink('nitroapp://units/9')
+    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'settings', 'units/[id]'])
+    expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '7' })
+    expect(navigationRef.getRootState()?.routes[3]?.params).toEqual({ id: '9' })
+
+    sendLink('nitroapp://units/7')
     expect(screens()).toEqual(['(tabs)', 'units/[id]'])
-    expect(navigationRef.getRootState()?.routes[1]?.key).toBe(unit)
-    expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '9' })
+    expect(navigationRef.getRootState()?.routes[1]?.key).toBe(seven)
+    expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '7' })
+
+    // From unit 7's own screen too: a navigate would rewrite the id of the screen in front.
+    sendLink('nitroapp://units/8')
+    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'units/[id]'])
+    expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '7' })
+    expect(navigationRef.getRootState()?.routes[2]?.params).toEqual({ id: '8' })
 
     sendLink('nitroapp://settings')
-    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'settings'])
+    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'units/[id]', 'settings'])
 
     sendLink('nitroapp://media')
     expect(screens()).toEqual(['(tabs)'])
@@ -1473,6 +1504,36 @@ describe('expo-router calls made before the first screen is up', () => {
     sendLink('nitroapp://nowhere/else')
     expect(screens()).toEqual(['(tabs)', '+not-found'])
     tree.unmount()
+  }, 30000)
+
+  test('an href whose escapes are malformed matches no route, and throws nothing', async () => {
+    const warnings: string[] = []
+    const warn = console.warn
+    console.warn = (message: unknown) => {
+      warnings.push(String(message))
+    }
+    try {
+      const tree = mountNavigation()
+      await pause(FIRST_SCREEN_UP_MS)
+      router.push('/units/%E0%A4')
+      expect(screens()).toEqual(['(tabs)'])
+      expect(warnings).toEqual(['[router] no route matches /units/%E0%A4'])
+
+      configureRoutes([...ROUTES, ...NOT_FOUND])
+      router.push('/units/%E0%A4')
+      expect(screens()).toEqual(['(tabs)', '+not-found'])
+      tree.unmount()
+
+      initialURL = 'nitroapp://units/%E0%A4'
+      expect(initialLinkState('(tabs)')).toEqual({ index: 1, routes: [{ name: '(tabs)' }, { name: '+not-found', params: {} }] })
+      configureRoutes(ROUTES)
+      expect(initialLinkState('(tabs)')).toBeUndefined()
+      // A well-formed escape still decodes.
+      initialURL = 'nitroapp://units/a%20b'
+      expect(initialLinkState('(tabs)')).toEqual({ index: 1, routes: [{ name: '(tabs)' }, { name: 'units/[id]', params: { id: 'a b' } }] })
+    } finally {
+      console.warn = warn
+    }
   }, 30000)
 
   test('a launch link that matches no route starts on the not-found screen only when the app has one', () => {

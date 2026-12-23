@@ -89,6 +89,15 @@ interface Target {
   params: Params
 }
 
+/** A path segment decoded, or undefined when its escapes are malformed (`%E0%A4`). */
+function decoded(part: string): string | undefined {
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return undefined
+  }
+}
+
 function matchPath(pathname: string): Target | undefined {
   const parts = segmentsOf(pathname.split('#')[0] as string)
   for (const route of routes) {
@@ -98,7 +107,13 @@ function matchPath(pathname: string): Target | undefined {
     for (; index < route.segments.length; index++) {
       const segment = route.segments[index] as string
       if (segment.startsWith('[...')) {
-        params[segment.slice(4, -1)] = parts.slice(index).map(decodeURIComponent)
+        const rest = parts.slice(index).map(decoded)
+        // A segment that cannot be decoded names nothing: the href matches no route.
+        if (rest.includes(undefined)) {
+          matched = false
+          break
+        }
+        params[segment.slice(4, -1)] = rest as string[]
         index = parts.length
         break
       }
@@ -107,8 +122,14 @@ function matchPath(pathname: string): Target | undefined {
         matched = false
         break
       }
-      if (segment.startsWith('[')) params[segment.slice(1, -1)] = decodeURIComponent(part)
-      else if (segment !== part) {
+      if (segment.startsWith('[')) {
+        const value = decoded(part)
+        if (value === undefined) {
+          matched = false
+          break
+        }
+        params[segment.slice(1, -1)] = value
+      } else if (segment !== part) {
         matched = false
         break
       }
@@ -205,7 +226,7 @@ const NOT_FOUND = '+not-found'
 /**
  * How a call opens its href. `dismissTo` goes back to the screen, or takes the place of the one on
  * top when the stack has none. `link` is a URL the system handed the app: back to the screen when
- * the stack has it, and a `navigate` otherwise.
+ * the stack has it, and a push otherwise. "The screen" is the route with the same path params.
  */
 type How = 'push' | 'navigate' | 'replace' | 'dismissTo' | 'link'
 
@@ -237,6 +258,30 @@ function copyOf<Value>(value: Value): Value {
  */
 function go(href: Href, how: How, still?: () => boolean): void {
   hold.submit({ how: how, href: copyOf(href), still: still })
+}
+
+/** One path param as text: a catch-all's is its segments. */
+function paramText(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  return Array.isArray(value) ? value.map(String).join('/') : String(value)
+}
+
+/**
+ * Where the root stack has this route with these path params, latest first: the screen for the
+ * same record, not only one of the same kind. `units/[id]` is every unit's screen, and going back
+ * to "the unit screen" for another unit would show that one under this one's history. -1 when
+ * the stack has none.
+ */
+function indexInStack(state: NavigationState, route: CompiledRoute, params: Params): number {
+  const names = route.segments
+    .filter(segment => segment.startsWith('['))
+    .map(segment => (segment.startsWith('[...') ? segment.slice(4, -1) : segment.slice(1, -1)))
+  for (let index = state.routes.length - 1; index >= 0; index--) {
+    const each = state.routes[index] as { name: string; params?: Params }
+    if (each.name !== route.name) continue
+    if (names.every(name => paramText(each.params?.[name]) === paramText(params[name]))) return index
+  }
+  return -1
 }
 
 /**
@@ -294,16 +339,26 @@ function goNow(href: Href, how: How): boolean {
     replaceTop(route.name, params)
     return true
   }
-  if ((how === 'dismissTo' || how === 'link') && inStack(route.name)) {
-    // Back to the screen, with these params. React Navigation's `navigate` goes back only when
-    // asked to: without `pop` it pushes a second copy.
-    navigationRef.dispatch(CommonActions.navigate(route.name, params, { pop: true }))
+  if (how === 'dismissTo' || how === 'link') {
+    const at = state === undefined ? -1 : indexInStack(state as NavigationState, route, params)
+    if (state !== undefined && at !== -1) {
+      // Back to that screen. React Navigation's `navigate` with `pop` would go back to the latest
+      // screen of this name whatever record it shows, so the screens above are popped by count.
+      const above = state.index - at
+      if (above > 0) navigationRef.dispatch({ ...StackActions.pop(above), target: state.key })
+      // It is on top now: this gives it the href's other params (a query) and moves nothing.
+      navigationRef.dispatch(CommonActions.navigate(route.name, params))
+      return false
+    }
+    if (how === 'dismissTo') {
+      // Not in the stack: it takes the place of the screen on top, as in Expo Router.
+      replaceTop(route.name, params)
+      return true
+    }
+    // A link to a screen the stack does not have opens it over the one on top. `navigate` would
+    // instead rewrite the top screen's params when that is another record of the same route.
+    navigationRef.dispatch(StackActions.push(route.name, params))
     return false
-  }
-  if (how === 'dismissTo') {
-    // Not in the stack: it takes the place of the screen on top, as in Expo Router.
-    replaceTop(route.name, params)
-    return true
   }
   navigationRef.dispatch(CommonActions.navigate(route.name, params))
   return false
@@ -594,7 +649,8 @@ export function initialLinkState(root: string): InitialState | undefined {
 /**
  * Opens the link that started the app, unless `initialLinkState` already showed it, then each one
  * that arrives while it runs. Call once navigation is ready. A link to a screen already in the
- * stack goes back to it, and a link that matches no route opens `+not-found`.
+ * stack (the same route and path params) goes back to it, any other is pushed, and a link that
+ * matches no route opens `+not-found`.
  */
 export function watchLinks(): void {
   if (watchingLinks) return
