@@ -366,7 +366,8 @@ describe("TextInput", () => {
   describe("Accessibility (iOS native field)", () => {
     const labelModifier = (value: string) => ({ name: "accessibilityLabel", value });
     const hintModifier = (value: string) => ({ name: "accessibilityHint", value });
-    const announce = () => jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+    const announce = () =>
+      jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions").mockImplementation(() => {});
 
     afterEach(() => {
       jest.restoreAllMocks();
@@ -503,7 +504,27 @@ describe("TextInput", () => {
         await rerender(<TextInput label="Email" errorText="Email is required" placeholder="Email address" />);
 
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy).toHaveBeenCalledWith("Email is required");
+        expect(spy).toHaveBeenCalledWith("Email is required", { queue: true });
+      });
+
+      // iOS cuts off a plain announcement when the next one comes, so a submit
+      // that failed three fields was heard as one.
+      it("waits its turn behind the other fields of a failed submit", async () => {
+        const spy = announce();
+        const form = (errors: { email?: string; password?: string }) => (
+          <View>
+            <TextInput label="Email" errorText={errors.email} placeholder="Email address" />
+            <TextInput label="Password" errorText={errors.password} placeholder="Password" />
+          </View>
+        );
+        const { rerender } = await render(form({}));
+
+        await rerender(form({ email: "Email is required", password: "Password is required" }));
+
+        expect(spy.mock.calls).toEqual([
+          ["Email is required", { queue: true }],
+          ["Password is required", { queue: true }],
+        ]);
       });
 
       it("is announced again when the message changes, and not when it clears", async () => {
@@ -516,7 +537,7 @@ describe("TextInput", () => {
 
         await rerender(<TextInput label="Email" errorText="Enter a valid email" placeholder="Email address" />);
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy).toHaveBeenLastCalledWith("Enter a valid email");
+        expect(spy).toHaveBeenLastCalledWith("Enter a valid email", { queue: true });
 
         await rerender(<TextInput label="Email" placeholder="Email address" />);
         expect(spy).toHaveBeenCalledTimes(1);
@@ -1070,6 +1091,83 @@ describe("TextInput", () => {
       const toggle = screen.getByLabelText("Mostrar contraseña");
       await fireEvent.press(toggle);
       expect(screen.getByLabelText("Ocultar contraseña")).toBeTruthy();
+    });
+
+    it("names the clear button and the password toggle from the field's own props, over the keys", async () => {
+      configureExpoUiI18n((key) => ({ "input.clear": "Borrar campo", "input.showPassword": "Mostrar" })[key] ?? key);
+
+      const { rerender } = await render(
+        <TextInput label="Search" value="tea" clearable clearLabel="Clear search" placeholder="Search" />
+      );
+      expect(screen.getByLabelText("Clear search")).toBeTruthy();
+      expect(screen.queryByLabelText("Borrar campo")).toBeNull();
+
+      await rerender(
+        <TextInput
+          label="PIN"
+          value="1234"
+          secureTextEntry
+          showSecureEntryToggle
+          showPasswordLabel="Show PIN"
+          hidePasswordLabel="Hide PIN"
+          placeholder="PIN"
+        />
+      );
+      await fireEvent.press(screen.getByLabelText("Show PIN"));
+      expect(screen.getByLabelText("Hide PIN")).toBeTruthy();
+      expect(screen.queryByLabelText("Mostrar")).toBeNull();
+    });
+
+    it("asks the translator for a control's name only while that control is drawn", async () => {
+
+      const asked: string[] = [];
+
+      configureExpoUiI18n((key) => {
+
+        asked.push(key);
+
+        return key;
+
+      });
+
+      const names = ["input.clear", "input.showPassword", "input.hidePassword"];
+
+      try {
+
+        const { rerender } = await render(<TextInput value="tea" placeholder="Field" />);
+
+        expect(asked.filter((key) => names.includes(key))).toEqual([]);
+
+
+        await rerender(<TextInput value="tea" clearable placeholder="Field" />);
+
+        expect([...new Set(asked.filter((key) => names.includes(key)))]).toEqual(["input.clear"]);
+
+
+        asked.length = 0;
+
+        await rerender(<TextInput value="tea" secureTextEntry showSecureEntryToggle placeholder="Field" />);
+
+        expect([...new Set(asked.filter((key) => names.includes(key)))]).toEqual(["input.showPassword"]);
+
+      } finally {
+
+        configureExpoUiI18n(null);
+
+      }
+
+    });
+
+
+    it("keeps the English names with no props and no translator", async () => {
+      const { rerender } = await render(<TextInput label="Name" value="Ada" clearable placeholder="Name" />);
+      expect(screen.getByLabelText("Clear input")).toBeTruthy();
+
+      await rerender(
+        <TextInput label="Password" value="secret" secureTextEntry showSecureEntryToggle placeholder="Pass" />
+      );
+      await fireEvent.press(screen.getByLabelText("Show password"));
+      expect(screen.getByLabelText("Hide password")).toBeTruthy();
     });
   });
 });

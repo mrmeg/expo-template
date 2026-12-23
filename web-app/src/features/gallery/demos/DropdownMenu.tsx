@@ -111,7 +111,7 @@ function ShareMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuItem onSelect={() => notify.success('Sample link copied')}>
-          <Icon name="link-2" size={16} />
+          <Icon name="link-horizontal" size={16} />
           Copy link
         </DropdownMenuItem>
         <DropdownMenuSub>

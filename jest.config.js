@@ -22,9 +22,10 @@ module.exports = {
   // `testEnvironmentOptions.customExportConditions` entry).
   resolver: "<rootDir>/test/resolver.js",
 
-  // Transform files with babel
+  // Transform files with babel. `postgres` 4 ships as an ES module only, which
+  // Jest cannot load as it is.
   transformIgnorePatterns: [
-    "node_modules/(?!((\\.bun/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|@rn-primitives/.*|@unimodules/.*|unimodules|sentry-expo|native-base)))",
+    "node_modules/(?!((\\.bun/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|@rn-primitives/.*|@unimodules/.*|unimodules|sentry-expo|native-base|postgres/)))",
   ],
 
   // Test file patterns

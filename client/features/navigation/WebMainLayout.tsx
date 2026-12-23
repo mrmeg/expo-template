@@ -5,11 +5,11 @@ import { useWebGlassChromeStyle } from "@/client/features/navigation/webGlassChr
 
 import {
   MAIN_STACK_SCREENS,
-  WEB_SHELL_ALWAYS_HEADERLESS,
-  WEB_SHELL_RAIL_HEADERLESS,
+  isWebHeaderHidden,
   type MainStackScreen,
 } from "@/client/features/navigation/mainStackScreens";
-import { WebNavShell, WEB_NAV_RAIL_WIDTH, webStackScreenLayout } from "@/client/features/navigation/WebNavShell";
+import { useNavRailDocks, WEB_NAV_RAIL_WIDTH } from "@/client/features/navigation/navRail";
+import { WebNavShell, webStackScreenLayout } from "@/client/features/navigation/WebNavShell";
 
 /**
  * Web `(main)` layout: the same stack as `MainLayout.tsx` (same shared screen
@@ -21,27 +21,25 @@ import { WebNavShell, WEB_NAV_RAIL_WIDTH, webStackScreenLayout } from "@/client/
  * - `(tabs)` is headerless at every width — the rail or the shell top bar is
  *   its chrome.
  * - The three gallery indexes are headerless only beside the rail; below the
- *   breakpoint their header still carries the title + back affordance.
+ *   breakpoint (`useNavRailDocks`, the shell's own rule) their header still
+ *   carries the title + back affordance.
  * - Deeper screens keep their headers everywhere.
  */
 export default function WebMainLayout() {
   const { theme } = useTheme();
-  const { width, height, isLargeScreen } = useDimensions();
+  const { width, height } = useDimensions();
+  const railDocks = useNavRailDocks();
 
   // The stack renders inside the shell's content pane, which is the viewport
   // minus the rail — feed the header's title-width math the pane, not the
   // window (see MainLayout.tsx for why `layout` is passed at all).
-  const paneWidth = isLargeScreen ? width - WEB_NAV_RAIL_WIDTH : width;
+  const paneWidth = railDocks ? width - WEB_NAV_RAIL_WIDTH : width;
 
   // Lumen: the sticky headers are glass over the page scrolling under them.
   const glass = useWebGlassChromeStyle();
 
-  const optionsFor = ({ name, options }: MainStackScreen) => {
-    const headerless =
-      WEB_SHELL_ALWAYS_HEADERLESS.has(name) ||
-      (isLargeScreen && WEB_SHELL_RAIL_HEADERLESS.has(name));
-    return headerless ? { ...options, headerShown: false } : options;
-  };
+  const optionsFor = ({ name, options }: MainStackScreen) =>
+    isWebHeaderHidden(name, railDocks) ? { ...options, headerShown: false } : options;
 
   return (
     <WebNavShell>

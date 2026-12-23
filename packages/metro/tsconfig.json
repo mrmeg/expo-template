@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["index.js", "index.d.ts"]
+  "include": ["index.js", "index.d.ts", "export-check.js", "export-check.d.ts"]
 }

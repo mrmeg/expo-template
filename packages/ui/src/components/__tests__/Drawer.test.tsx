@@ -830,4 +830,32 @@ describe("Drawer i18n accessibility labels", () => {
     );
     expect(screen.getByLabelText("Contraer barra lateral")).toBeTruthy();
   });
+
+  it("names the backdrop from backdropLabel, over the key", async () => {
+    configureExpoUiI18n((key) => ({ "drawer.closeDrawer": "Cerrar cajón" })[key] ?? key);
+
+    await render(
+      <Drawer open onOpenChange={jest.fn()}>
+        <Drawer.Content backdropLabel="Close menu">
+          <Text>Menu</Text>
+        </Drawer.Content>
+      </Drawer>
+    );
+
+    expect(screen.getByLabelText("Close menu", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByLabelText("Cerrar cajón", { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("does not pass backdropLabel on to the rail, which has no backdrop", async () => {
+    await render(
+      <Drawer variant="rail" expanded>
+        <Drawer.Content backdropLabel="Close menu" testID="rail">
+          <Text>Menu</Text>
+        </Drawer.Content>
+      </Drawer>
+    );
+
+    expect(screen.queryByLabelText("Close menu", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId("rail").props.backdropLabel).toBeUndefined();
+  });
 });

@@ -25,6 +25,7 @@ import {
   validateFormDemoField,
   type FormDemoValues,
 } from "@/client/logic/forms/formDemo";
+import { routeMetadata } from "@/client/lib/pageSeo";
 
 type FormData = FormDemoValues;
 
@@ -35,6 +36,8 @@ interface FormErrors {
   confirmPassword?: string;
   agreeToTerms?: string;
 }
+
+export const generateMetadata = routeMetadata;
 
 /**
  * Form validation demo screen.
@@ -114,7 +117,7 @@ export default function FormDemoScreen() {
 
     // Show success notification
     notify.success("Form submitted", {
-      messages: [`Welcome, ${formData.name}!`, "Your account has been created."],
+      messages: [`Thanks, ${formData.name}.`, "This is a demo, so no account was created."],
       duration: 4000,
     });
 
@@ -251,12 +254,10 @@ function ValidationForm({
           value={formData.name}
           onChangeText={(value) => onUpdateField("name", value)}
           onBlur={() => onBlur("name")}
+          errorText={touched.name ? errors.name : undefined}
           autoCapitalize="words"
           autoComplete="name"
         />
-        {touched.name && errors.name && (
-          <SansSerifText size="sm" style={styles.errorText}>{errors.name}</SansSerifText>
-        )}
       </View>
 
       <View style={styles.field}>
@@ -266,13 +267,11 @@ function ValidationForm({
           value={formData.email}
           onChangeText={(value) => onUpdateField("email", value)}
           onBlur={() => onBlur("email")}
+          errorText={touched.email ? errors.email : undefined}
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
         />
-        {touched.email && errors.email && (
-          <SansSerifText size="sm" style={styles.errorText}>{errors.email}</SansSerifText>
-        )}
       </View>
 
       <View style={styles.field}>
@@ -282,6 +281,7 @@ function ValidationForm({
           value={formData.password}
           onChangeText={(value) => onUpdateField("password", value)}
           onBlur={() => onBlur("password")}
+          errorText={touched.password ? errors.password : undefined}
           secureTextEntry
           autoComplete="new-password"
         />
@@ -301,14 +301,11 @@ function ValidationForm({
             <SansSerifText
               size="sm"
               fontWeight="medium"
-              style={[styles.strengthLabel, { color: passwordStrength.color }]}
+              style={styles.strengthLabel}
             >
-              {passwordStrength.label}
+              Strength: {passwordStrength.label.toLowerCase()}
             </SansSerifText>
           </View>
-        )}
-        {touched.password && errors.password && (
-          <SansSerifText size="sm" style={styles.errorText}>{errors.password}</SansSerifText>
         )}
       </View>
 
@@ -319,21 +316,17 @@ function ValidationForm({
           value={formData.confirmPassword}
           onChangeText={(value) => onUpdateField("confirmPassword", value)}
           onBlur={() => onBlur("confirmPassword")}
+          errorText={touched.confirmPassword ? errors.confirmPassword : undefined}
           secureTextEntry
           autoComplete="new-password"
         />
-        {touched.confirmPassword && errors.confirmPassword && (
-          <SansSerifText size="sm" style={styles.errorText}>
-            {errors.confirmPassword}
-          </SansSerifText>
-        )}
       </View>
 
       {/* The Checkbox's own label: tapping the text toggles it, and it names
           the control for screen readers. */}
       <View style={styles.checkboxField}>
         <Checkbox
-          label="I agree to the Terms of Service and Privacy Policy"
+          label="I agree to the terms of service and privacy policy"
           checked={formData.agreeToTerms}
           error={Boolean(touched.agreeToTerms && errors.agreeToTerms)}
           onCheckedChange={(checked) => {
@@ -450,7 +443,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: spacing.radiusXs,
     },
     strengthLabel: {
-      minWidth: 50,
+      minWidth: 110,
     },
     checkboxField: {
       marginTop: spacing.sm,

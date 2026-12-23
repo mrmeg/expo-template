@@ -75,7 +75,8 @@ Two pieces follow, and both are needed:
 A server-rendered web route paints the visitor's scheme when the root is wrapped
 in `<InitialSchemeProvider scheme>` (`state`), with `"light"`/`"dark"` read from
 a cookie on both server and client; `useTheme()` uses it until the store has
-loaded. `localStorage` is not available to the server, so a first render that
+loaded. `<UIProvider initialScheme>` sets it for the tree below, and without the
+prop keeps the scheme of the provider around it. `localStorage` is not available to the server, so a first render that
 reads it fails hydration.
 
 On web, animate with `useNativeDriver: shouldUseNativeDriver` (`lib`) and put
@@ -125,9 +126,9 @@ is plain CSS and the web bundle carries no animation library. Jest needs
   value inside a fixed track).
 - Call `setFonts` before mount: an overridden `sansSerif` is what tells
   `useResources` to skip the Allo download. `setShape` slots reach several
-  components: `input` is TextInput, Select and InputOTP; `card` is Card,
-  StatCard, a bordered EmptyState and SkeletonCard; `sheet` is the BottomSheet's
-  top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
+  components: `button` is Button and a chip ToggleGroup; `input` is TextInput,
+  Select and InputOTP; `card` is Card, StatCard, a bordered EmptyState,
+  SkeletonCard and the toasts; `sheet` is the BottomSheet's top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
   `style` still win.
 - An extra color token is declared by augmenting `ThemeColorExtensions`, with
   every key in both schemes (README "Extending the palette").
@@ -214,8 +215,8 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 ## Component Use-Case Index
 
 Check this before writing an app-local primitive. Everything comes from
-`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except the
-media components below.
+`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except
+`Glass` and the media components below (subpath-only).
 
 <!-- component-index:start -->
 | Component | Use for |
@@ -239,7 +240,7 @@ media components below.
 | [EmptyState](docs/components/EmptyState.md) | No-data or recoverable error regions |
 | [ErrorBoundary](docs/components/ErrorBoundary.md) | React render error fallback |
 | [Glass](docs/components/Glass.md) | Chrome floating over content: back button, chip, buy bar |
-| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
+| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed overlay (Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
 | [Icon](docs/components/Icon.md) | Registered Lucide glyphs or custom art with theme tokens |
 | [IconButton](docs/components/IconButton.md) | Icon-only command |
 | [Image](docs/components/Image.md) | Any picture |
@@ -282,7 +283,9 @@ media components below.
   a flip that races a navigation pop crashes. Spread `stateSurfaceProps()`
   (`lib`) on app-owned surfaces; the kit's own surfaces and `Pressable` are
   already pinned.
-- `Image`, `Video`, `AudioPlayer` and `MediaViewer` import only from their own
-  subpaths (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves
-  them out so an app that never renders media installs no media peers. Peers
+- `Glass` and the media components (`Image`, `Video`, `AudioPlayer`,
+  `MediaViewer`, `MediaTile`, `MediaGrid`, `MediaSelectionBar`, `UploadQueue`,
+  `MediaControlButton`, `MediaScrubber`) import only from their own subpaths
+  (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves them out so
+  an app that never renders one installs none of their optional peers. Peers
   and the iOS 26 swipe-back trap: [`docs/components/Media.md`](docs/components/Media.md).

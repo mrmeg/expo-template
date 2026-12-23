@@ -200,7 +200,7 @@ describeDb("the /api/ops route", () => {
       data: { open: { count: 1, tasks: [expect.objectContaining({ title: "Loaded" })] }, done: { count: 0, tasks: [] } },
     });
 
-    const page = await loadOperation(new Request("http://localhost/tasks", { headers: { cookie: "has-seen-onboarding=1" } }), tasksBoard, {}, runtime);
+    const page = await loadOperation(new Request("http://localhost/tasks", { headers: { cookie: "color-scheme=dark" } }), tasksBoard, {}, runtime);
     expect(page).toEqual({ status: "refused", code: "unauthenticated", message: "Sign in, then try again." });
   });
 });

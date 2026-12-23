@@ -11,6 +11,7 @@ import { StyledText } from "./StyledText";
 import { useItemControlLabel } from "./Item";
 import { raisedSelectionFill, raisedSelectionShadow } from "../lib/selectionFill";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { webSpacePress } from "../lib/webSpacePress";
 import { isSizedByParent } from "../lib/parentAlignment";
 import { translateText } from "../lib/i18n";
 
@@ -23,8 +24,10 @@ import { translateText } from "../lib/i18n";
  * Pass `showLabels` for a full-width control with text under a group title.
  *
  * Reads and writes `useThemeStore` unless `value` / `onValueChange` are
- * passed. The package has no i18n: pass translated `labels`, which become the
- * visible text (with `showLabels`) and each segment's accessibility label.
+ * passed. The labels come from the app's translations (`theme.system`,
+ * `theme.light`, `theme.dark`, see `configureExpoUiI18n`), in English without
+ * them; `labels` overrides them for one instance. They are the visible text
+ * (with `showLabels`) and each segment's accessibility label.
  *
  * Drawn in RN on every platform (no native segmented control), so the icons
  * render on iOS and Android too and the server render matches the client: the
@@ -114,6 +117,19 @@ function ThemeSelector({
     (onValueChange ?? setTheme)(next);
   };
 
+  // Web: one Tab stop, and the arrow keys choose, as in `RadioGroup`.
+  const handleKeyDown = (event: any, index: number) => {
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    // A disabled segment can still hold focus, when a save disabled it.
+    if (disabled || step === 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const next = (index + step + OPTIONS.length) % OPTIONS.length;
+    select(OPTIONS[next].value);
+    event.currentTarget.parentElement?.children[next]?.focus();
+  };
+
   // Placement in the parent. Like `Button`, the compact track is content-sized
   // and follows the parent's `alignItems` (`center` or `flex-end`) through a
   // layout-only wrapper View, while keeping `alignSelf: "flex-start"` inside so
@@ -153,6 +169,7 @@ function ThemeSelector({
             selected={option.value === selected}
             disabled={disabled}
             onPress={() => select(option.value)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
           />
         ))}
       </View>
@@ -170,9 +187,11 @@ interface SegmentProps {
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
+  /** Web only. */
+  onKeyDown: (event: any) => void;
 }
 
-function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onPress }: SegmentProps) {
+function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onPress, onKeyDown }: SegmentProps) {
   const { theme, getFocusRingStyle } = useTheme();
   const focus = useFocusVisible();
   const color = selected ? theme.colors.text : theme.colors.mutedForeground;
@@ -186,7 +205,9 @@ function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onP
       // react-native-web 0.21 ignores `accessibilityState`, so on web the
       // checked state reaches the DOM only as `aria-checked`. Native reads
       // `accessibilityState` above and is left as it was.
-      {...(Platform.OS === "web" ? { "aria-checked": selected } : null)}
+      {...(Platform.OS === "web"
+        ? { "aria-checked": selected, tabIndex: selected && !disabled ? 0 : -1, ...webSpacePress(onKeyDown) }
+        : null)}
       disabled={disabled}
       onPress={onPress}
       onFocus={focus.onFocus}

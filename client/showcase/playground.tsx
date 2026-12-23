@@ -230,8 +230,9 @@ function ControlInput({
 
   return (
     <View style={styles.numberRow}>
-      <View style={styles.numberSlider} accessibilityLabel={label} testID={testID}>
+      <View style={styles.numberSlider} testID={testID}>
         <Slider
+          accessibilityLabel={label}
           value={Number(value)}
           onValueChange={onChange}
           min={control.min}

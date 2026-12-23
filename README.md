@@ -1,60 +1,110 @@
 # Expo Template
 
-Cross-platform Expo starter: shadcn-inspired design system, optional
-auth/billing/media features that fail closed when unconfigured, a Bun
-production server, and LLM-facing docs under `docs/`.
+A starting point for an app that ships to iOS, Android and the web from one
+Expo codebase. It is for a developer, or a coding agent working for one, who
+wants the design system, the server and the release checks in place before the
+first product screen. The design system is a quiet, high-contrast default that
+looks finished on day one and takes an app's own palette, type and radii on day
+two. Auth, billing, media uploads, error tracking and the database are in the
+tree and stay off until their env is set, so a fresh clone runs with no `.env`.
 
-## Features
+## What you get
 
-### Core
+- **Design system.** `@mrmeg/expo-ui` has 53 component families, each with its
+  own doc ([index](packages/ui/docs/components/index.md)), drawn from semantic
+  color tokens: light and dark, a more-contrast level, and contrast floors a
+  test holds. A look bundles colors, type, shape and control styling into one
+  value, and `applyLook` switches between them. The kit ships three: Refined
+  (the package default), Lumen (Refined with glass chrome, this app's default
+  style) and Classic. [`docs/brand.md`](docs/brand.md) has the palette, the
+  type roles and what a fork replaces.
+- **A gallery in the app.** Components with live previews and a detail page
+  each, 6 blocks (composed sections of a screen), 17 screen templates to copy,
+  and five reference looks (Refined, Classic, Meridian, Glass, Editorial) that
+  restyle the whole app while their page is open.
+- **Server-rendered web.** Every web route renders per request on a Bun
+  production server that also serves the API routes, with compression, CORS,
+  rate limits and security headers. Server rendering and data loaders are Expo
+  Router alpha features behind `unstable_` flags
+  ([`docs/server-guide.md`](docs/server-guide.md)).
+- **Server functions declared once.** An operation (`@mrmeg/ops`) is one
+  definition (name, zod input and output, who may call it) and one handler.
+  The app's screens reach it through a typed client, a web loader runs it
+  in-process, and a definition that opts in becomes an assistant tool, all
+  through the same checks. Writes are journaled, with idempotency keys and
+  undo. The Tasks demo is the worked example.
+- **Optional features that fail closed.** Auth (Cognito or Clerk), Stripe
+  billing, R2/S3 media, Sentry and Postgres each turn on from env. Without it
+  the feature is off: the billing, media and operations routes answer a typed
+  503, and the screens that need them show a setup state or hide their
+  controls.
+- **Checks that match CI.** `bun run verify` runs exactly what CI's `validate`
+  job runs. A second job fails a pull request that grows the client bundle by
+  more than 10%, or what `/` downloads by more than 5%, against committed
+  baselines ([`docs/bundle-analysis.md`](docs/bundle-analysis.md)).
+- **Docs written for coding agents.** [`llms.txt`](llms.txt) indexes them,
+  [`llms-full.txt`](llms-full.txt) is one fetch, and the design-system lint
+  rules name the token, variant or component to use instead.
 
-- **Universal app** — iOS, Android, and Web from one codebase; TypeScript strict. Versions under Tech Stack.
-- **Design system** — 35+ shadcn-inspired components on `@rn-primitives`: Refined look by default (Allo, neutral greys, teal accent; `classicLook` for the old one), dark/light themes, WCAG contrast helpers.
-- **Routing** — Expo Router typed routes; server-rendered web build (routes render per request on the Bun server).
-- **State** — Zustand for client state, TanStack React Query for server state, persisted via `AsyncStorage` (native) or `localStorage` (web).
-- **i18n** — `i18next` + `expo-localization`, English/Spanish bundles, RTL support, type-safe translation keys.
+The reusable parts are eight workspace packages under `packages/`:
 
-### Optional features (all default off, enabled by env)
+| Package | What it is for | On npm | Used by this app |
+|---|---|---|---|
+| [`@mrmeg/expo-ui`](packages/ui/README.md) | Components, tokens, theme state, looks | Yes | Yes |
+| [`@mrmeg/expo-media`](packages/media/README.md) | Uploads to S3 or R2: contracts, client hooks, image and video processing, server handlers | Yes | Yes |
+| [`@mrmeg/expo-metro`](packages/metro/README.md) | `withBundleOptimizations` for `metro.config.js`: tree shaking on every build, a zod locale stub; `expo-export-check` fails CI when an export lost code the app needs | Yes | Yes |
+| [`@mrmeg/expo-analytics`](packages/analytics/README.md) | First-party analytics on your own Postgres: trackers, ingest, reports, a dashboard | Yes | No |
+| [`@mrmeg/ops`](packages/ops/README.md) | Operation definitions and their transactional runtime | Not yet | Yes |
+| [`@mrmeg/email`](packages/email/README.md) | Branded HTML and plain-text email as pure functions; it sends nothing | Not yet | Yes |
+| [`@mrmeg/expo-purchases`](packages/purchases/README.md) | RevenueCat client, entitlement state, paywall gating, webhook helpers | Not yet | No |
+| [`@mrmeg/eslint-plugin-expo-ui`](packages/lint/README.md) | The design-system rules as ESLint diagnostics | Not yet | Yes |
 
-**Auth** — AWS Amplify / Cognito or Clerk behind one shared `AuthClient`, selected by env:
+A package that is not on npm yet is used here through the workspace; its first
+release goes through the same workflow as the others
+([Publishing packages](#publishing-packages)). `bun run packages:drift-check`
+prints which versions npm has.
 
-| Env | Provider |
-|-----|----------|
-| `EXPO_PUBLIC_USER_POOL_ID` + `EXPO_PUBLIC_USER_POOL_CLIENT_ID` | Cognito |
-| `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk |
-| both of the above | Cognito |
-| `EXPO_PUBLIC_AUTH_PROVIDER` = `"cognito"` \| `"clerk"` | forces that one |
-| neither | auth shell disabled; template stays explorable |
+## Try it
 
-- **Sign-in (Cognito)** — email one-time code (default; `USER_AUTH` + `EMAIL_OTP`, no Lambdas). The email step is one Continue: it tries a passwordless sign-up first and requests a sign-in code on `userExists`, because the pool's user-existence hiding stays on and fakes a code challenge for unknown addresses. Password sits behind a toggle; Google/Apple go through Managed Login. Email codes require `EMAIL_OTP` as a pool first auth factor and `ALLOW_USER_AUTH` on the client. Social also requires `EXPO_PUBLIC_COGNITO_DOMAIN`, `EXPO_PUBLIC_AUTH_SOCIAL_PROVIDERS="google,apple"`, registered identity providers, and a dev build on native (Expo Go can't autolink `@aws-amplify/rtn-web-browser`). `bash scripts/create-cognito-pool.sh` provisions all of it; without it the extra buttons stay hidden and password sign-in still works. Clerk: `unsupported`.
-- **Sign-up (Cognito)** — email-first and password-optional: the default action creates the account with no password (confirmed by the emailed code, then signed in with email codes); "Add a password" reveals the password + confirm fields. Needs the same `EMAIL_OTP`-as-first-factor pool setting; a pool without it rejects the request with a surfaced error naming the requirement, leaving the password path usable. Clerk: `unsupported`.
-- **Startup** — the provider's context mounts under the native splash (`client/features/app/StartupGate.tsx`); the splash hides once the provider has loaded and the session has been read, so a signed-in user never sees the signed-out shell. Clerk reports its load to the auth client instead of being polled; a load that fails or never finishes continues signed out after 10 s, and a session restored later still signs the user in.
-- **Auth emails (Cognito)** — sign-up confirmation, sign-in code, password reset, and admin invite are `@mrmeg/email`'s Cognito templates, rendered with the starter's email brand (`server/email/brand.ts`: the app's name, `EXPO_PUBLIC_APP_URL` and its logo, the footer from `.env`). `bun run auth:emails` (`--dry-run` renders and checks without touching AWS; `--app-name` overrides the name; `--app-url` the public origin, over `EXPO_PUBLIC_APP_URL`; `--templates-dir` stores hand-written files instead) stores them on the pool, and refuses without a public origin (unset, `https://example.com` or localhost); `scripts/create-cognito-pool.sh` applies them at pool creation, or leaves Cognito's default emails and prints the command to run later. [`packages/email/README.md#cognito`](packages/email/README.md#cognito) lists the placeholders, Cognito's limits and the code-detection rules, enforced by `scripts/__tests__/cognitoEmailTemplates.test.ts`.
-
-**Billing** — Stripe Checkout + Billing Portal (`hosted-external`). Without `STRIPE_*` env vars every `/api/billing/*` route returns a typed `503 billing-disabled` and the UI hides purchase CTAs.
-
-**Media** — R2/S3 uploads, signed URLs, browse, delete, client-side compression, video thumbnails. Without the four `R2_*` env vars every `/api/media/*` route returns a typed `503 media-disabled` and the Media tab renders a setup state. With storage configured, media routes require auth; `EXPO_TEMPLATE_ALLOW_PUBLIC_MEDIA=true` is a local/demo-only bypass ignored in production.
-
-**Sentry** — `@sentry/react-native` on native, `@sentry/react` on web; no-op without `EXPO_PUBLIC_SENTRY_DSN`. See `docs/error-tracking.md`.
-
-### Developer experience
-
-- **Bun production server** — Expo Router API routes, middleware, and data loaders through `expo-server/adapter/bun`; static Brotli/gzip compression, CORS, rate limiting (strict 10/min on `/api/media/getUploadUrl` and the billing checkout/portal routes), security headers, request logging.
-- **Generator CLI** — `bun run generate component|screen|hook|form <Name>`; paths and imports match the rest of the template.
-- **Email** — `@mrmeg/email` renders branded HTML and plain-text email from one brand object (`server/email/brand.ts`): blocks, thirteen default templates (codes, links, invites, receipts, subscription and deletion notices, contact forms, alerts, letters), the Cognito templates, and SES v2 input. It sends nothing; `bun run email:preview` writes every template to `.email-preview/`.
-- **Reactotron** — auto-connects in dev mode for native runs.
-
-## Getting Started
-
-Package manager: **bun** (lockfile `bun.lock`).
+Package manager: **bun** (lockfile `bun.lock`, version pinned in `.bun-version`).
 
 ```bash
-git clone <repo-url> my-app
+git clone https://github.com/mrmeg/expo-template.git my-app
 cd my-app
 bun install
-bun run init            # Optional: name the project, pick auth, prune templates
-npx expo start          # Press i / a / w for iOS / Android / Web
+bun run init    # Optional: name the app, pick an auth provider, prune screen templates
+bun run web     # Expo dev server for web, on http://localhost:8081
 ```
+
+The app opens on Explore, the home screen that links every gallery; the iOS and
+Android apps show a three-page onboarding flow first, once. No `.env` is needed:
+auth, billing, media, Sentry and the database are off until configured.
+
+- **iOS and Android:** `bun run ios` or `bun run android` compiles a
+  development build and runs it on a simulator or emulator (Xcode or Android
+  Studio required).
+- **The production server:** `bun run build`, then `bun run start`, serves the
+  server-rendered web build and the API routes on port 3000 (`PORT`).
+
+## Where to go next
+
+| To | Go to |
+|---|---|
+| Browse the components, blocks, screen templates and looks | The running app: `/components`, `/blocks`, `/templates`, `/looks` |
+| See a domain built on operations | `/tasks` in the app, then [`docs/server-guide.md`](docs/server-guide.md#operations) |
+| See server rendering, loaders, API routes and middleware | `/server-alpha` in the app, then [`docs/server-guide.md`](docs/server-guide.md) |
+| Use the design system in another app | [`packages/ui/README.md`](packages/ui/README.md) |
+| Use another package | Its README, linked in the table above |
+| Rebrand a fork | [`docs/brand.md`](docs/brand.md#what-a-fork-replaces) |
+| Move an existing Expo app onto this baseline | [`docs/migration-guide.md`](docs/migration-guide.md) |
+| Point a coding agent at the template | [`llms.txt`](llms.txt), or [Template docs](#template-docs) for the prompt |
+| Contribute, or read what each check does | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+
+The other demos are `/media-lab`, `/form-demo`, `/auth-demo`, `/developer` and
+`/onboarding`, and `/templates` links each screen template's live route, such
+as `/screen-pricing`. Every doc is listed under [Template docs](#template-docs).
+
+## Set up a project
 
 `bun run init` writes `.env` from `.env.example` with the five
 `EXPO_PUBLIC_APP_*` identity vars filled in (validated before it writes), sets
@@ -87,7 +137,7 @@ clusters. Pruning is idempotent, and the stubs are not a way back: to switch
 providers later, restore the modules from the template (or start from a fresh
 clone) and add the packages again.
 
-## Renaming the Template
+### App identity
 
 App identity (name, slug, native scheme, iOS bundle id, Android package) lives
 in `app.identity.js` (typed by `app.identity.d.ts`), read by `app.config.ts`
@@ -107,6 +157,141 @@ EXPO_PUBLIC_APP_ANDROID_PACKAGE="com.acme.app"
 `getAppIdentity()` validates each override at config-load time: a malformed
 scheme or non-reverse-DNS package throws before native build runs. Re-run
 `expo prebuild` after changing native identity.
+
+## Optional features
+
+All off by default and turned on by env. `.env.example` documents each feature's
+variables.
+
+### Auth
+
+AWS Amplify / Cognito or Clerk behind one shared `AuthClient`, selected by env:
+
+| Env | Provider |
+|-----|----------|
+| `EXPO_PUBLIC_USER_POOL_ID` + `EXPO_PUBLIC_USER_POOL_CLIENT_ID` | Cognito |
+| `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk |
+| both of the above | Cognito |
+| `EXPO_PUBLIC_AUTH_PROVIDER` = `"cognito"` \| `"clerk"` | forces that one |
+| neither | auth shell disabled; template stays explorable |
+
+- **Sign-in (Cognito)** — email one-time code (default; `USER_AUTH` + `EMAIL_OTP`, no Lambdas). The email step is one Continue: it tries a passwordless sign-up first and requests a sign-in code on `userExists`, because the pool's user-existence hiding stays on and fakes a code challenge for unknown addresses. Password sits behind a toggle; Google/Apple go through Managed Login. Email codes require `EMAIL_OTP` as a pool first auth factor and `ALLOW_USER_AUTH` on the client. Social also requires `EXPO_PUBLIC_COGNITO_DOMAIN`, `EXPO_PUBLIC_AUTH_SOCIAL_PROVIDERS="google,apple"`, registered identity providers, and a dev build on native (Expo Go can't autolink `@aws-amplify/rtn-web-browser`). `bash scripts/create-cognito-pool.sh` provisions all of it; without it the extra buttons stay hidden and password sign-in still works. Clerk: `unsupported`.
+- **Sign-up (Cognito)** — email-first and password-optional: the default action creates the account with no password (confirmed by the emailed code, then signed in with email codes); "Add a password" reveals the password + confirm fields. Needs the same `EMAIL_OTP`-as-first-factor pool setting; a pool without it rejects the request with a surfaced error naming the requirement, leaving the password path usable. Clerk: `unsupported`.
+- **Startup** — the provider's context mounts under the native splash (`client/features/app/StartupGate.tsx`); the splash hides once the provider has loaded and the session has been read, so a signed-in user never sees the signed-out shell. Clerk reports its load to the auth client instead of being polled; a load that fails or never finishes continues signed out after 10 s, and a session restored later still signs the user in.
+- **Auth emails (Cognito)** — sign-up confirmation, sign-in code, password reset, and admin invite are `@mrmeg/email`'s Cognito templates, rendered with the starter's email brand (`server/email/brand.ts`: the app's name, `EXPO_PUBLIC_APP_URL` and its logo, the footer from `.env`). `bun run auth:emails` (`--dry-run` renders and checks without touching AWS; `--app-name` overrides the name; `--app-url` the public origin, over `EXPO_PUBLIC_APP_URL`; `--templates-dir` stores hand-written files instead) stores them on the pool, and refuses without a public origin (unset, `https://example.com` or localhost); `scripts/create-cognito-pool.sh` applies them at pool creation, or leaves Cognito's default emails and prints the command to run later. [`packages/email/README.md#cognito`](packages/email/README.md#cognito) lists the placeholders, Cognito's limits and the code-detection rules, enforced by `scripts/__tests__/cognitoEmailTemplates.test.ts`.
+
+### Billing
+
+Stripe Checkout + Billing Portal (`hosted-external`). Without `STRIPE_*` env vars every `/api/billing/*` route returns a typed `503 billing-disabled` and the UI hides purchase CTAs.
+
+To turn it on:
+
+```bash
+# .env
+EXPO_PUBLIC_BILLING_ENABLED=true
+EXPO_PUBLIC_APP_URL=http://localhost:8081
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...             # from `stripe listen`
+STRIPE_PRICE_ID_PRO_MONTH=price_...
+STRIPE_PRICE_ID_PRO_YEAR=price_...
+```
+
+```bash
+stripe listen --forward-to localhost:3000/api/billing/webhook
+```
+
+Billing contracts and disabling behavior: `docs/template-modernization-guide.md`.
+
+### Media
+
+R2/S3 uploads, signed URLs, browse, delete, client-side compression, video thumbnails. Without the four `R2_*` env vars every `/api/media/*` route returns a typed `503 media-disabled` and the Media tab renders a setup state. With storage configured, media routes require auth; `EXPO_TEMPLATE_ALLOW_PUBLIC_MEDIA=true` is a local/demo-only bypass ignored in production.
+
+### Sentry
+
+`@sentry/react-native` on native, `@sentry/react` on web; no-op without `EXPO_PUBLIC_SENTRY_DSN`. See `docs/error-tracking.md`.
+
+### Database
+
+Postgres through Drizzle. Without `DATABASE_URL` nothing connects, `/api/ops/*`
+answers 503 `not_configured`, and the Tasks demo shows its not-configured
+state.
+
+```bash
+bun run db:local      # A scratch Postgres (pg_ctl, no Docker); prints DATABASE_URL
+bun run db:migrate    # Apply the migrations under drizzle/
+bun run db:install    # Create or upgrade the @mrmeg/ops tables
+```
+
+One schema and one login role per app, and nothing migrates on boot:
+[`docs/server-guide.md`](docs/server-guide.md#database).
+
+### Email
+
+`@mrmeg/email` renders branded HTML and plain-text email from one brand object
+(`server/email/brand.ts`): blocks, thirteen default templates (codes, links,
+invites, receipts, subscription and deletion notices, contact forms, alerts,
+letters), the Cognito templates, and SES v2 input. It sends nothing;
+`bun run email:preview` writes every template to `.email-preview/`.
+
+`EXPO_PUBLIC_APP_URL`, the origin Stripe returns to, is also the origin of every
+email link and the email logo, and no reader can open localhost. While `.env`
+holds `http://localhost:8081`, `bun run email:preview` refuses it, and
+`bun run auth:emails` (dry run included) refuses to store the Cognito emails.
+Give it the public origin instead, leaving `.env` as it is:
+
+```bash
+bun run auth:emails --app-url https://app.example.com
+```
+
+## Production server
+
+```bash
+bun run build    # Web export to dist/: client bundle and server output, tree-shaken and precompressed
+bun run start    # server.bun.ts on port 3000 (PORT); Bun loads .env itself
+```
+
+`server.bun.ts` serves Expo Router's server output through
+`expo-server/adapter/bun`: server-rendered pages, API routes, middleware and
+data loaders. `server/http/createHandler.ts` adds the rest: precompressed
+Brotli and gzip static files, streamed compression of rendered responses, the
+CORS policy on `/api`, security headers, a request id and one access-log line
+per request, and rate limits by client address (500 requests per 15 minutes
+across `/api`, 60 per minute on `/api/media/getUploadUrl`, 10 per minute on the
+billing checkout and portal session routes).
+
+Jest and `tsc` do not exercise the server render, so check a web change in a
+browser against this build. [`docs/server-guide.md`](docs/server-guide.md)
+covers each part.
+
+## Operations
+
+Every server function the app adds is an operation: a definition in `core/`
+(name, kind, zod input and output, who may call it) and one handler in
+`server/`. Each caller reaches it through the same checks:
+
+- **The app** calls it with the typed client over `/api/ops` (`client/lib/ops/`).
+- **A web loader** runs it in-process during the server render.
+- **An assistant** gets every definition that lists the `assistant` surface as a
+  tool (`@mrmeg/ops/mcp`). The template mounts no MCP server;
+  `server/tasks/__tests__/assistant.db.test.ts` exercises the tool list.
+
+The runtime opens one transaction per call, parses the input and the output,
+refuses with codes a caller can branch on, journals every write (idempotency
+keys, undo, confirmation outside the app) and delivers side effects through an
+outbox after commit.
+
+```bash
+bun run generate operation notes.list              # Definition, handler, database test, registry line
+bun run generate screen Notes --read notes.list    # A screen over that read, and its route
+bun run ops:snapshot:check                         # Released definitions changed only by addition
+```
+
+The Tasks demo (`core/tasks/`, `server/tasks/`, `client/features/tasks/`,
+`/tasks`) is the worked example. It needs the [database](#database) and a
+signed-in user, so it shows a not-configured state on a blank `.env`. The layer
+rules (`bun run lint:layers`) and the request path are in
+[`docs/server-guide.md`](docs/server-guide.md#operations); the package is
+[`packages/ops/README.md`](packages/ops/README.md).
 
 ## Scripts
 
@@ -130,75 +315,25 @@ scheme or non-reverse-DNS package throws before native build runs. Re-run
 | `bun lint:ui` | Design-system rules only, over `app`, `client`, `shared`; `--changed` for touched files, `--doctor` to check wiring — see [`packages/lint/README.md`](packages/lint/README.md) |
 | `bun run verify` | Every quality gate, in order — exactly what CI's `validate` job runs; the list is in [`CONTRIBUTING.md#verify-gates`](CONTRIBUTING.md#verify-gates) |
 | `bun run gen` | Regenerate every generated artifact (icon, template, and block registries, LLM docs); `--check` fails on a stale one |
+| `bun run docs:versions:check` | Hold the versions, counts, package list and docs index in `README.md`, `AGENTS.md` and `llms.txt` to the code |
 | `bun run pkg <package> <task>` | A workspace package task: `typecheck`, `test`, `build`, `pack`, `consumer-smoke`, `release` for `ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email` — see [Publishing packages](#publishing-packages) |
 | `bun run test:ci` | `jest --ci --forceExit` (`bun run test:coverage` adds the coverage report) |
 | `bun run e2e` | Maestro native smoke suite — see `docs/e2e.md` |
+| `bun run export-check` | Fail when tree shaking dropped code named in `export-checks.json` from the web export |
 | `bun run bundle-size` | Compare client JS against `scripts/bundle-baseline.json` |
 | `bun run first-load` | Compare the JS `/` downloads against `scripts/first-load-baseline.json` |
+| `bun run server-html` | Read every page of the web build as a crawler does; fail without its own title and description |
 | `bun run analyze` | `source-map-explorer` treemap of the client bundle |
-| `bun run generate component\|screen\|hook\|form <Name>` | Scaffold a module — see [Generator CLI](#generator-cli) |
-
-## Render Performance Checks
-
-The dev server's web document injects React Scan only when a local URL includes `?scan`:
-
-```bash
-bun run web
-# open http://localhost:8081/components?scan
-bun run scan:showcase   # same, against an already-running dev server
-```
-
-If another Expo app holds `8081`, pass a port to both sides:
-
-```bash
-EXPO_DEV_SERVER_PORT=8087 bunx expo start --web --port 8087
-EXPO_DEV_SERVER_PORT=8087 bun run scan:showcase
-```
-
-Use it when editing `client/showcase` or `packages/ui`. Keep frequently updated
-demos in small local-state components so typing, sliders, OTP input, and
-toggles do not re-render the entire showcase route.
-
-## Generator CLI
-
-```bash
-bun run generate component MyButton    # packages/ui/src/components/MyButton.tsx
-bun run generate screen Settings       # client/templates/settings/ (Screen.tsx + demo.tsx + meta.ts) + app/(main)/(demos)/screen-settings.tsx
-bun run generate hook Debounce         # client/hooks/useDebounce.ts
-bun run generate form ContactInfo      # client/components/forms/ContactInfoForm.tsx
-bun run generate operation notes.list  # core/notes/operations.ts + server/notes/list.ts + its .db.test.ts + the registry line (--kind read|create|update|delete)
-bun run generate screen Notes --read notes.list   # client/features/notes/NotesScreen.tsx over that read + app/(main)/(demos)/notes.tsx
-```
-
-The generator never overwrites existing files; `operation` appends to an
-existing domain's `core/<domain>/operations.ts` and inserts its lines at the
-markers in `server/ops/registry.ts` (and `core/index.ts` for a new domain). PascalCase, kebab-case, and
-snake_case names are accepted and normalized to PascalCase exports.
-
-## Testing
-
-```bash
-bun jest --watchAll                    # interactive
-bun jest --testPathPattern=<path>      # single suite
-bun run test:ci                        # the CI gate: jest --ci --forceExit
-bun run test:coverage                  # the same run with a coverage report
-```
-
-Coverage (`bun run test:coverage`) spans `client/**`, `app/api/**`,
-`server/**`, `shared/**`, `packages/ui/src/**`, `packages/media/src/**`,
-`packages/purchases/src/**`, `packages/analytics/src/**`, `packages/ops/src/**`, and `packages/email/src/**`, so a coverage run shows the route-level seams (CORS,
-rate limiting, auth bootstrap, media storage, billing) and the packaged UI. CI
-does not collect it. The lint plugin's own suites live in
-`packages/lint/__tests__` and run with the rest of jest.
+| `bun run generate component\|screen\|hook\|form\|operation <name>` | Scaffold a module — see [Generator CLI](#generator-cli) |
 
 ## Architecture
 
 ```
 /app                          # Expo Router routes (file-based)
   ├── _layout.tsx             # Root layout: providers, splash, error boundary
-  ├── (main)/(tabs)/          # Tab nav: home, profile, settings, media
+  ├── (main)/(tabs)/          # Tabs: Explore, Media, Profile, Settings
   ├── (main)/(demos)/         # Component / block / template galleries + demo routes
-  └── api/                    # Expo Server routes (media, billing, etc.)
+  └── api/                    # API routes: ops, media, billing, template demos
 
 /client
   ├── blocks/                 # Scale 02: composed screen sections (generated registry)
@@ -226,14 +361,14 @@ does not collect it. The lint plugin's own suites live in
   ├── showcase/               # Gallery registry, filters, previews, details, and screen bodies
   └── templates/              # Scale 03: pre-built screens (generated registry)
 
-/packages/ui                  # @mrmeg/expo-ui npm package source
-/packages/media               # @mrmeg/expo-media npm package source
-/packages/purchases           # @mrmeg/expo-purchases npm package source
-/packages/lint                # @mrmeg/eslint-plugin-expo-ui npm package source
-/packages/metro               # @mrmeg/expo-metro npm package source (Metro config wrapper)
-/packages/analytics           # @mrmeg/expo-analytics npm package source (self-hosted analytics)
-/packages/ops                 # @mrmeg/ops npm package source (operation definitions and their runtime)
-/packages/email               # @mrmeg/email npm package source (branded email: blocks, templates, Cognito, SES input)
+/packages/ui                  # @mrmeg/expo-ui: components, tokens, theme state, looks
+/packages/media               # @mrmeg/expo-media: media contracts, processing, S3/R2 handlers
+/packages/metro               # @mrmeg/expo-metro: Metro config wrapper, export check
+/packages/analytics           # @mrmeg/expo-analytics: self-hosted analytics (not used by the app)
+/packages/ops                 # @mrmeg/ops: operation definitions and their runtime
+/packages/email               # @mrmeg/email: branded email (blocks, templates, Cognito, SES input)
+/packages/purchases           # @mrmeg/expo-purchases: RevenueCat purchases (not used by the app)
+/packages/lint                # @mrmeg/eslint-plugin-expo-ui: design-system ESLint rules
 
 /core                         # Operation definitions and pure rules (zod and @mrmeg/ops only)
 /server.bun.ts                # Bun production server (compression, CORS, rate limits)
@@ -246,33 +381,13 @@ does not collect it. The lint plugin's own suites live in
 /test                         # Jest setup
 ```
 
-Eight gallery routes — `media-lab.tsx`, `looks/index.tsx`, `looks/[id].tsx`,
-`looks/themed-showcase.tsx`, `looks/surface-lab.tsx`, `components/index.tsx`, `components/[id].tsx`, `blocks/index.tsx` under
-`app/(main)/(demos)` — are one-line lazy shells. Their bodies live in
-`client/showcase/*Screen.tsx` (`LooksScreen.tsx` and `LookDetailScreen.tsx` for
-Looks) behind the single split point
-`client/showcase/gallery.tsx` / `lazyGallery.tsx`.
+The gallery routes under `app/(main)/(demos)` (`components/`, `blocks/`,
+`looks/` and `media-lab.tsx`) are one-line lazy shells. Their bodies live in
+`client/showcase/*Screen.tsx` behind the single split point
+`client/showcase/gallery.tsx` / `lazyGallery.tsx`, so only a visitor who opens
+a preview downloads the showcase.
 
-## Internationalization
-
-```tsx
-import { useTranslation } from "react-i18next";
-
-function Greeting() {
-  const { t } = useTranslation();
-  return <Text>{t("common.save")}</Text>;
-}
-
-// Or use the tx prop on the styled text components:
-import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
-<SansSerifText tx="common.save" />;
-```
-
-Bundles live in `client/features/i18n/translations/` (`en`, `es`). Add a
-language by dropping a new bundle there and wiring it into
-`client/features/i18n/index.ts`.
-
-## API Layer
+## API layer
 
 `authenticatedFetch` (`client/lib/api/`) attaches the bearer token from a
 getter the auth feature registers at startup — `registerApiTokenGetter()`,
@@ -340,6 +455,13 @@ Color tokens live in `packages/ui/src/constants/colors.ts`, imported through
 `@mrmeg/expo-ui/constants`. The primitives, theme hooks, resource-loading hook,
 toast store, and UI helpers ship from the workspace package `@mrmeg/expo-ui`.
 
+Looks: a `Look` bundles colors, fonts, shape and treatments, and
+`applyLook(look)` applies one. `@mrmeg/expo-ui/state` exports `refinedLook` (the
+package default), `lumenLook` (Refined with glass chrome) and `classicLook` (the
+default before 0.35: Inter, zinc neutrals). This app's style is set under
+Settings → Style and starts on Lumen (`client/features/app/appStyleStore.ts`);
+`/looks` previews five reference looks. See [`docs/brand.md`](docs/brand.md#looks).
+
 Fonts: the sans is Allo Sharp, the sharp cut of the Allo variable font that
 `@mrmeg/expo-ui` bundles; native loads its four weights through
 `useResources()`. Web self-hosts it: `app/+html.tsx` preloads
@@ -358,7 +480,110 @@ implementation details such as
 `@rn-primitives/*` are managed by the package. Full design system:
 `packages/ui/README.md`.
 
-### Publishing packages
+## Internationalization
+
+```tsx
+import { useTranslation } from "react-i18next";
+
+function Greeting() {
+  const { t } = useTranslation();
+  return <Text>{t("common.save")}</Text>;
+}
+
+// Or use the tx prop on the styled text components:
+import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+<SansSerifText tx="common.save" />;
+```
+
+`i18next` with `expo-localization`. Bundles live in
+`client/features/i18n/translations/` (`en`, `es`). Add a language by dropping a
+new bundle there and wiring it into `client/features/i18n/index.ts`; the layout
+direction follows the matched locale, so a right-to-left language flips it
+without more wiring. Keys are plain strings: nothing type-checks them.
+
+## Generator CLI
+
+```bash
+bun run generate component MyButton    # packages/ui/src/components/MyButton.tsx
+bun run generate screen Settings       # client/templates/settings/ (Screen.tsx + demo.tsx + meta.ts) + app/(main)/(demos)/screen-settings.tsx
+bun run generate hook Debounce         # client/hooks/useDebounce.ts
+bun run generate form ContactInfo      # client/components/forms/ContactInfoForm.tsx
+bun run generate operation notes.list  # core/notes/operations.ts + server/notes/list.ts + its .db.test.ts + the registry line (--kind read|create|update|delete)
+bun run generate screen Notes --read notes.list   # client/features/notes/NotesScreen.tsx over that read + app/(main)/(demos)/notes.tsx
+```
+
+The generator never overwrites existing files; `operation` appends to an
+existing domain's `core/<domain>/operations.ts` and inserts its lines at the
+markers in `server/ops/registry.ts` (and `core/index.ts` for a new domain). PascalCase, kebab-case, and
+snake_case names are accepted and normalized to PascalCase exports.
+
+## Testing
+
+```bash
+bun jest --watchAll                    # interactive
+bun jest --testPathPatterns=<path>     # single suite
+bun run test:ci                        # the CI gate: jest --ci --forceExit
+bun run test:coverage                  # the same run with a coverage report
+```
+
+Coverage (`bun run test:coverage`) spans `client/**`, `app/api/**`,
+`server/**`, `shared/**`, `packages/ui/src/**`, `packages/media/src/**`,
+`packages/purchases/src/**`, `packages/analytics/src/**`, `packages/ops/src/**`, and `packages/email/src/**`, so a coverage run shows the route-level seams (CORS,
+rate limiting, auth bootstrap, media storage, billing) and the packaged UI. CI
+does not collect it. The lint plugin's own suites live in
+`packages/lint/__tests__` and run with the rest of jest.
+
+## Render performance checks
+
+The dev server's web document injects React Scan only when a local URL includes `?scan`:
+
+```bash
+bun run web
+# open http://localhost:8081/components?scan
+bun run scan:showcase   # same, against an already-running dev server
+```
+
+If another Expo app holds `8081`, pass a port to both sides:
+
+```bash
+EXPO_DEV_SERVER_PORT=8087 bunx expo start --web --port 8087
+EXPO_DEV_SERVER_PORT=8087 bun run scan:showcase
+```
+
+Use it when editing `client/showcase` or `packages/ui`. Keep frequently updated
+demos in small local-state components so typing, sliders, OTP input, and
+toggles do not re-render the entire showcase route.
+
+On native, Reactotron connects automatically in development
+(`client/lib/devtools/`).
+
+## Design-system lint
+
+`@mrmeg/eslint-plugin-expo-ui` (`packages/lint`) turns the design system's
+theme and text rules into ESLint diagnostics over `app/`, `client/`, and
+`shared/`: raw colors in style properties and color props, off-scale spacing
+and radius literals, appearance overrides pushed through `style` onto
+`@mrmeg/expo-ui` components, and raw primitives the design system already
+wraps. Each message names the replacement — the token, the variant or preset
+prop, or the component to import.
+
+`bun run lint` is `expo lint` over `app/`, `core/`, `client/logic/` and
+`server/`, so it does not see the rest of `client/` or `shared/`. Run
+`bun lint:ui` for the design-system rules across `app`, `client` and `shared`: `--changed` lints touched files, `--doctor` checks the wiring, and
+`--rules` lists what each rule catches.
+
+Where a rule is genuinely wrong for one line, disable it with a reason —
+`// eslint-disable-next-line expo-ui/no-restyle -- reason` — never bare.
+
+Another project adopts the plugin with
+`bun add -d @mrmeg/eslint-plugin-expo-ui` alongside `@mrmeg/expo-ui`: with no
+design-system sources on disk, the rules read the `design-system.json` manifest
+the UI package's build ships, so the messages quote the presets and tokens of the
+installed release. Config block, settings, and the resolution order are in
+[`packages/lint/README.md`](packages/lint/README.md). Here the rules read
+`packages/ui/src` directly.
+
+## Publishing packages
 
 Every workspace package (`ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email`) has the same tasks:
 
@@ -407,61 +632,11 @@ set up for trusted publishing, so its first publish is a manual run with
 on npm, changing that package's dependencies, peers, exports, or files without a
 version bump fails CI.
 
-### Design-system lint
-
-`@mrmeg/eslint-plugin-expo-ui` (`packages/lint`) turns the design system's
-theme and text rules into ESLint diagnostics over `app/`, `client/`, and
-`shared/`: raw colors in style properties and color props, off-scale spacing
-and radius literals, appearance overrides pushed through `style` onto
-`@mrmeg/expo-ui` components, and raw primitives the design system already
-wraps. Each message names the replacement — the token, the variant or preset
-prop, or the component to import.
-
-`bun run lint` is `expo lint` over `app/`, `core/`, `client/logic/` and
-`server/`, so it does not see the rest of `client/` or `shared/`. Run
-`bun lint:ui` for the design-system rules across `app`, `client` and `shared`: `--changed` lints touched files, `--doctor` checks the wiring, and
-`--rules` lists what each rule catches.
-
-Where a rule is genuinely wrong for one line, disable it with a reason —
-`// eslint-disable-next-line expo-ui/no-restyle -- reason` — never bare.
-
-Another project adopts the plugin with
-`bun add -d @mrmeg/eslint-plugin-expo-ui` alongside `@mrmeg/expo-ui`: with no
-design-system sources on disk, the rules read the `design-system.json` manifest
-the UI package's build ships, so the messages quote the presets and tokens of the
-installed release. Config block, settings, and the resolution order are in
-[`packages/lint/README.md`](packages/lint/README.md). Here the rules read
-`packages/ui/src` directly.
-
-## Billing (Stripe, hosted-external)
-
-Off by default. To turn on:
-
-```bash
-# .env
-EXPO_PUBLIC_BILLING_ENABLED=true
-EXPO_PUBLIC_APP_URL=http://localhost:8081
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...             # from `stripe listen`
-STRIPE_PRICE_ID_PRO_MONTH=price_...
-STRIPE_PRICE_ID_PRO_YEAR=price_...
-```
-
-```bash
-stripe listen --forward-to localhost:3000/api/billing/webhook
-```
-
-`EXPO_PUBLIC_APP_URL` is also the origin of every email link and the email
-logo (`server/email/brand.ts`), and no reader can open localhost. While `.env`
-holds `http://localhost:8081`, `bun run email:preview` refuses it, and
-`bun run auth:emails` (dry run included) refuses to store the Cognito emails.
-Give it the public origin instead, leaving `.env` as it is:
-
-```bash
-bun run auth:emails --app-url https://app.example.com
-```
-
-Billing contracts and disabling behavior: `docs/template-modernization-guide.md`.
+Each package README says whether npm has the package on a `**Status:**` line,
+and the table under [What you get](#what-you-get) repeats it. Change both in the
+pull request that prepares a first release, so the first tarball carries a true
+README; `packages:drift-check` fails once npm has a package that either still
+calls unpublished.
 
 ## CI
 
@@ -482,14 +657,16 @@ jobs, no app credentials required:
   rather than skip without them); locally they skip unless you set the URLs
   (`bun run db:local` starts a scratch Postgres for the app's,
   `packages/ops/scripts/pg.sh up` one for the packages').
-- **Web Build + Bundle Size** — `bun run build` → `bun run bundle-size` →
-  `bun run first-load`. Fails the PR on >10% client bundle growth against
-  `scripts/bundle-baseline.json`, or >5% growth in what `/` downloads against
-  `scripts/first-load-baseline.json`.
+- **Web Build + Bundle Size** — `bun run build` → `bun run export-check` →
+  `bun run bundle-size` → `bun run first-load` → `bun run server-html`. Fails the PR when code named in
+  `export-checks.json` is missing from the client JavaScript, on >10% client bundle growth against
+  `scripts/bundle-baseline.json`, on >5% growth in what `/` downloads against
+  `scripts/first-load-baseline.json`, or when a page's server HTML lacks its own title or description.
 
-`.github/workflows/package-compatibility.yml` installs each package's packed
-tarball into Expo SDK consumer profiles on the same events, for changes under
-`packages/` or the compatibility tooling. Publishing is
+`.github/workflows/package-compatibility.yml` installs the packed tarballs of
+`analytics`, `media`, `purchases`, and `ui` into Expo SDK consumer profiles on
+the same events, for changes under those package directories or the
+compatibility tooling. Publishing is
 `.github/workflows/publish-packages.yml` ([Publishing packages](#publishing-packages)).
 Every workflow installs the Bun version pinned in `.bun-version`.
 
@@ -567,38 +744,55 @@ eas channel:edit production --branch main
 Store submission (`eas submit`), Apple/Google credentials, and migrating the
 GitHub Actions CI to EAS Workflows are not configured here.
 
-## Tech Stack
+## Tech stack
 
 - Expo SDK 58, React 19.3, React Native 0.88, React Native Web 0.21 (exact pins in `package.json`)
 - TypeScript 6 (strict), path alias `@/*` -> repo root
 - Expo Router 58 (typed routes, server-rendered web build)
-- Zustand 5, TanStack React Query 5
+- Zustand 5 for client state, TanStack React Query 5 for server state; persisted stores use `AsyncStorage` on native and `localStorage` on web
 - AWS Amplify 6 + Cognito or Clerk (optional; env-selected, fail-closed to disabled)
-- Stripe 22 (server, hosted-external Checkout + Billing Portal)
+- Stripe 23 (server, hosted-external Checkout + Billing Portal)
 - AWS S3 client + presigner (R2-compatible)
 - react-hook-form 7 + Zod 4 + `@hookform/resolvers`
 - Package UI motion: Reanimated 4 on native (`.native` files only), plain CSS transitions on web, React Native `Animated` in older components
 - Lucide glyph data (`client/icons.json`, pinned `lucide-static` snapshot) drawn by `Icon` as inline SVG on web and with `react-native-svg` on native; native tab icons are PNGs rasterized from the same glyphs
-- Jest 29 + jest-expo + RNTL 14
+- Jest 30 + jest-expo + RNTL 14
 - ESLint 10 flat config
 - Bun + Expo Server (production web server), Bun as package manager + script runner
 
-## Template Docs
+## Template docs
 
-`docs/template-modernization-guide.md` is the LLM-facing component,
-screen-template, and modernization reference. `AGENTS.md` holds compact repo
-guidance and the docs index.
+| Doc | Covers |
+|-----|--------|
+| [`docs/brand.md`](docs/brand.md) | Positioning, palette, type, shape, the mark, looks, what a fork replaces |
+| [`docs/server-guide.md`](docs/server-guide.md) | Server output and rendering, web document scrolling, the production server, API routes, the database, operations, data loaders, middleware |
+| [`docs/template-modernization-guide.md`](docs/template-modernization-guide.md) | The LLM-facing map: repo layout, component selection, blocks, screen templates, feature patterns |
+| [`docs/migration-guide.md`](docs/migration-guide.md) | Moving an existing Expo app onto this baseline; self-contained |
+| [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | The bundle-size and first-load guards, code splitting, updating the baselines |
+| [`docs/styling-engine-comparison.md`](docs/styling-engine-comparison.md) | Measured styling-engine pilots and the decision to keep `StyleSheet` |
+| [`docs/error-tracking.md`](docs/error-tracking.md) | Sentry runtime and native upload setup |
+| [`docs/e2e.md`](docs/e2e.md) | The Maestro native smoke suite |
+| [`docs/design-system-sync.md`](docs/design-system-sync.md) | Rebuilding the design system's Claude artifact files from `packages/ui`: the bundle, the types and a token color check |
+| [`docs/media-worker-migration.md`](docs/media-worker-migration.md) | The shared media Worker's contract and migration checklist; [`workers/media/README.md`](workers/media/README.md) deploys it |
+| [`client/blocks/README.md`](client/blocks/README.md) | What a block is, its rules, adding one |
+| [`evals/agents/README.md`](evals/agents/README.md) | Measuring whether package guidance helps a coding agent; real runs cost money |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Code style, workflow, the verify gates |
+| [`AGENTS.md`](AGENTS.md) | Compact guidance and the docs index for agents working in this repo |
+
+Each package's README is linked from the table under [What you get](#what-you-get).
 
 To apply this template's components and patterns from another project, point
 your agent at the root `llms.txt` (index of fetchable docs) or `llms-full.txt`
-(every LLM-facing doc in one file):
+(the guides, the LLM usage docs and every component doc in one file):
 
 > Read https://raw.githubusercontent.com/mrmeg/expo-template/main/llms-full.txt
 > and use this template's components and best practices in this project.
 
-`llms-full.txt` and `llms-examples.txt` are generated — rebuild them with
-`bun run docs:llms` after editing source docs or adding/removing demo routes,
+`llms-full.txt` and `llms-examples.txt` are generated: rebuild them with
+`bun run docs:llms` after editing source docs or adding or removing demo routes,
 screens, or components. CI fails when they drift (`bun run docs:llms:check`).
+`bun run docs:versions:check` holds the versions, the counts and the package
+list in this file to the code.
 
 ## License
 

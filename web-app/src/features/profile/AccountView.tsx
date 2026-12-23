@@ -259,7 +259,7 @@ function ConnectedAccounts({ providers }: { providers: readonly SocialAuthProvid
               <ItemTitle>{label}</ItemTitle>
               <ItemDescription>{t('web.profile.connectWith', { provider: label })}</ItemDescription>
             </ItemContent>
-            <ItemActions><Icon name="link-2" size={18} className={styles.primaryIcon} /></ItemActions>
+            <ItemActions><Icon name="link-horizontal" size={18} className={styles.primaryIcon} /></ItemActions>
           </Item>
         )
       })}

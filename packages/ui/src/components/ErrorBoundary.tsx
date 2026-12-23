@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, useColorScheme } from "react-native"
 import { palette } from "../constants/colors";
 import { spacing } from "../constants/spacing";
 import { useTheme } from "../hooks/useTheme";
+import { translateText } from "../lib/i18n";
 import { Button } from "./Button";
 import { BodyText, HeadingText, MonoText } from "./StyledText";
 
@@ -42,6 +43,24 @@ interface ErrorBoundaryState {
   errorInfo: ErrorInfo | null;
 }
 
+const FALLBACK_TITLE = "Something went wrong";
+const FALLBACK_DESCRIPTION = "Try again. If it keeps happening, close and reopen the app.";
+const FALLBACK_RETRY = "Try again";
+
+/**
+ * The app's translation of one of the fallback's strings
+ * (`configureExpoUiI18n`), or the English. A fallback is drawn after a crash,
+ * and the crash may be in the app's translator: one that throws gives the
+ * English, so the fallback still draws.
+ */
+function copy(key: string, english: string): string {
+  try {
+    return translateText(key, english) ?? english;
+  } catch {
+    return english;
+  }
+}
+
 /**
  * The plain fallback: React Native primitives and palette literals only, no
  * theme store, fonts or kit components. Drawn when the kit fallback itself
@@ -55,13 +74,17 @@ function PlainErrorFallback({ resetError }: { resetError: () => void }) {
       accessibilityRole="alert"
       style={[plainStyles.container, { backgroundColor: dark ? palette.neutral950 : palette.white }]}
     >
-      <Text style={[plainStyles.title, { color: foreground }]}>Something went wrong</Text>
+      <Text style={[plainStyles.title, { color: foreground }]}>
+        {copy("errorBoundary.title", FALLBACK_TITLE)}
+      </Text>
       <Pressable
         accessibilityRole="button"
         onPress={resetError}
         style={[plainStyles.button, { borderColor: foreground }]}
       >
-        <Text style={[plainStyles.buttonLabel, { color: foreground }]}>Try again</Text>
+        <Text style={[plainStyles.buttonLabel, { color: foreground }]}>
+          {copy("errorBoundary.retry", FALLBACK_RETRY)}
+        </Text>
       </Pressable>
     </View>
   );
@@ -83,7 +106,8 @@ class FallbackGuard extends Component<{ resetError: () => void; children: ReactN
 /**
  * The fallback `ErrorBoundary` draws when it is given no `FallbackComponent`:
  * a heading, one line on what to do, and a "Try again" button that calls
- * `resetError`. In `__DEV__` the error's message is shown under it. It fills
+ * `resetError`, each the app's translation of its `errorBoundary.*` key
+ * (`configureExpoUiI18n`). In `__DEV__` the error's message is shown under it. It fills
  * the boundary's box on the `background` color, centered, so it works for a
  * whole app or one section. Pass your own `FallbackComponent` for anything
  * more (support links, reporting, a safe-area screen).
@@ -93,16 +117,16 @@ function DefaultErrorFallback({ error, resetError }: ErrorFallbackProps) {
   return (
     <View accessibilityRole="alert" style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.content}>
-        <HeadingText style={styles.centered}>Something went wrong</HeadingText>
+        <HeadingText style={styles.centered}>{copy("errorBoundary.title", FALLBACK_TITLE)}</HeadingText>
         <BodyText style={[styles.centered, { color: theme.colors.mutedForeground }]}>
-          Try again. If it keeps happening, close and reopen the app.
+          {copy("errorBoundary.description", FALLBACK_DESCRIPTION)}
         </BodyText>
         {__DEV__ ? (
           <MonoText selectable size="sm" style={[styles.centered, { color: theme.colors.mutedForeground }]}>
             {error.message || String(error)}
           </MonoText>
         ) : null}
-        <Button text="Try again" onPress={resetError} style={styles.button} />
+        <Button text={copy("errorBoundary.retry", FALLBACK_RETRY)} onPress={resetError} style={styles.button} />
       </View>
     </View>
   );

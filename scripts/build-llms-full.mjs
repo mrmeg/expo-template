@@ -84,7 +84,7 @@ const sources = [
     path: "packages/metro/README.md",
     title: "@mrmeg/expo-metro",
     summary:
-      "withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out",
+      "withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command",
   },
   {
     path: "docs/server-guide.md",
@@ -130,7 +130,6 @@ const serverFiles = [
   "client/features/app/SsrStyleFlush.tsx",
   "client/features/app/ssrViewportMetrics.ts",
   "shared/ssrViewport.ts",
-  "shared/ssrOnboarding.ts",
   "__tests__/ssrHydration.guardrail.test.ts",
   "client/features/server-alpha/loader.ts",
   "client/features/server-alpha/ServerAlphaDemoScreen.tsx",

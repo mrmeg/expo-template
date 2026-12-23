@@ -7,7 +7,7 @@ import { spacing } from "../constants/spacing";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
-import { busyState } from "../lib/busyState";
+import { busyState, webBusy } from "../lib/busyState";
 import { useScalePress } from "../hooks/useScalePress";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useItemControlLabel } from "./Item";
@@ -48,7 +48,7 @@ export type ToggleShape = "default" | "square" | "circle";
 interface ToggleProps extends Omit<TogglePrimitive.RootProps, "style"> {
   /**
    * Visual style variant
-   * - default: transparent background with subtle border
+   * - default: transparent background with a control's edge (the `input` token)
    * - outline: primary border with transparent background
    * @default "default"
    */
@@ -231,6 +231,7 @@ function Toggle({
         <Animated.View style={scaleStyle}>
         <TogglePrimitive.Root
           {...rowLabel}
+          {...webBusy(loading)}
           {...props}
           disabled={isDisabled}
           onPressedChange={handlePressedChange}
@@ -249,7 +250,7 @@ function Toggle({
             // Base variant styles
             ...(variant === "default" && !props.pressed && {
               backgroundColor: "transparent",
-              borderColor: theme.colors.border,
+              borderColor: theme.colors.input,
             }),
             ...(variant === "default" && props.pressed && {
               backgroundColor: withAlpha(theme.colors.primary, 0.1),
@@ -272,9 +273,10 @@ function Toggle({
               ...(!reduceMotion && { transition: "all 150ms" }),
               userSelect: "none" as any,
             }),
-            ...(focused && !isDisabled ? focusRingStyle : null),
             // Apply custom style override
             ...(flattenedStyle || {}),
+            // Last, so a caller's `boxShadow` cannot take the ring away.
+            ...(focused && !isDisabled ? focusRingStyle : null),
           }}
           hitSlop={props.hitSlop ?? { top: slop, bottom: slop }}
           accessibilityRole="button"

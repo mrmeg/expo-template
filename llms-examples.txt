@@ -239,7 +239,6 @@ Key files for replicating server output, API routes, loaders, and middleware. Re
 - client/features/app/SsrStyleFlush.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/app/SsrStyleFlush.tsx
 - client/features/app/ssrViewportMetrics.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/app/ssrViewportMetrics.ts
 - shared/ssrViewport.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/shared/ssrViewport.ts
-- shared/ssrOnboarding.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/shared/ssrOnboarding.ts
 - __tests__/ssrHydration.guardrail.test.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/__tests__/ssrHydration.guardrail.test.ts
 - client/features/server-alpha/loader.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/loader.ts
 - client/features/server-alpha/ServerAlphaDemoScreen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/ServerAlphaDemoScreen.tsx

@@ -89,8 +89,10 @@ Requires `claude` on `PATH`, signed in. `AGENT_EVALS_CLAUDE_BIN` overrides the b
    `pass` is: `tsc` clean, every non-advisory assertion passed, and the agent run
    did not error. Lint errors, cost and turns are reported as means, not part of `pass`.
    An *advisory* assertion is reported (`advisoryFailed`) but does not decide `pass`.
-   Two are: `screen-root`, because `LLM_USAGE.md` says every screen root is `Screen`
-   while the `Item.md` example it calls the complete flat screen uses a `ScrollView`;
+   Two are: `screen-root`, made advisory when the `Item.md` example that `LLM_USAGE.md`
+   calls the complete flat screen used a `ScrollView` although every screen root is
+   meant to be `Screen` (the example uses `Screen` now, so the check can be scored
+   from the next baseline run);
    and `no-raw-pressable`, because the package's own lint leaves `Pressable` available.
    A function counts as wired up whether it is called or passed by name (`onPress={signOut}`).
 
