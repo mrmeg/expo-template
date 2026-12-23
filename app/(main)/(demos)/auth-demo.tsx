@@ -3,10 +3,10 @@ import { View, StyleSheet } from "react-native";
 import { useAuth } from "@/client/features/auth/hooks/useAuth";
 import { getAuthProvider, type AuthProviderName } from "@/client/features/auth/provider";
 import { useAuthStore, AuthState } from "@/client/features/auth/stores/authStore";
-import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
-import { SansSerifBoldText, MonoText } from "@mrmeg/expo-ui/components/StyledText";
-import { Icon } from "@mrmeg/expo-ui/components/Icon";
+import { MonoText } from "@mrmeg/expo-ui/components/StyledText";
+import { Badge, type BadgeTone } from "@mrmeg/expo-ui/components/Badge";
 import {
   Item,
   ItemGroup,
@@ -19,7 +19,6 @@ import {
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
-import type { IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
@@ -50,41 +49,15 @@ const PROVIDER_LAYERS: Record<AuthProviderName, string> = {
   cognito: "AWS Amplify and Cognito",
 };
 
-// Auth state badge component
+const AUTH_STATE_BADGES: Record<AuthState, { tone: BadgeTone; label: string }> = {
+  loading: { tone: "neutral", label: "Loading" },
+  authenticated: { tone: "success", label: "Authenticated" },
+  unauthenticated: { tone: "destructive", label: "Unauthenticated" },
+};
+
 function AuthStateBadge({ state }: { state: AuthState }) {
-  const { theme } = useTheme();
-
-  const config: Record<AuthState, { icon: IconName; color: string; label: string; bgColor: string }> = {
-    loading: {
-      icon: "loader",
-      color: theme.colors.warning,
-      label: "Loading",
-      bgColor: withAlpha(theme.colors.warning, 0.13),
-    },
-    authenticated: {
-      icon: "shield",
-      color: theme.colors.success,
-      label: "Authenticated",
-      bgColor: withAlpha(theme.colors.success, 0.13),
-    },
-    unauthenticated: {
-      icon: "shield-off",
-      color: theme.colors.destructive,
-      label: "Unauthenticated",
-      bgColor: withAlpha(theme.colors.destructive, 0.13),
-    },
-  };
-
-  const { icon, color, label, bgColor } = config[state];
-
-  return (
-    <View style={[styles.badge, { backgroundColor: bgColor }]}>
-      <Icon name={icon} size={16} color={color} />
-      <SansSerifBoldText size="sm" style={{ color }}>
-        {label}
-      </SansSerifBoldText>
-    </View>
-  );
+  const { tone, label } = AUTH_STATE_BADGES[state];
+  return <Badge variant="tinted" tone={tone} text={label} />;
 }
 
 // Protected content section
@@ -235,9 +208,9 @@ function AuthStateMonitor() {
 
         {!!pendingVerificationEmail && (
           <Item>
-            <ItemMedia size={36} icon="clock" iconColor={theme.colors.warning} />
+            <ItemMedia size={36} icon="clock" iconColor="foreground" />
             <ItemContent>
-              <ItemTitle style={{ color: theme.colors.warning }}>Pending verification</ItemTitle>
+              <ItemTitle>Pending verification</ItemTitle>
               <ItemDescription>{pendingVerificationEmail}</ItemDescription>
             </ItemContent>
           </Item>
@@ -371,17 +344,6 @@ export default function AuthDemoScreen() {
     </Suspense>
   );
 }
-
-const styles = StyleSheet.create({
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: spacing.radiusFull,
-    gap: spacing.xs,
-  },
-});
 
 // Wide screens cap and centre the column instead of boxing it.
 const MAX_CONTENT_WIDTH = 640;

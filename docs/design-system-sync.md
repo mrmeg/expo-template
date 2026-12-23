@@ -52,6 +52,22 @@ default to the current branch and commit and to today, so run the build from a
 clean checkout of the commit being synced. The build is deterministic: at
 `dev@40b097cd` it reproduced the three published files byte for byte.
 
+### The email cards
+
+```bash
+bun run design-system:email -- --out <dir> --live <read-back>
+```
+
+writes a `preview.html` and a `README.md` for each default template of
+`@mrmeg/email`, under the same `<dir>/project/components/`, and names the files
+that differ from the read-back. The card is the HTML the package renders for its
+sample brand, with its dark colors moved from the reader's system to the page's
+switch. The words the package does not hold (what a template is for, what the app
+supplies) are in
+[`scripts/design-system/emailCards.ts`](../scripts/design-system/emailCards.ts);
+a new template needs an entry there, and the command stops without one. The
+section's own page, `email.md`, is still written by hand.
+
 ## A sync, step by step
 
 1. **Read the artifact back** into a folder, with the Artifact tool's file
@@ -81,7 +97,7 @@ clean checkout of the commit being synced. The build is deterministic: at
 | `components/<Name>/preview.html` | The card. Each is the compiled output of a `previews.jsx` that no longer exists, so a card is edited in place: plain `React.createElement` calls on `window.ExpoUI`, with the card's height in the `@dsCard` comment on line 1 |
 | `components/<Name>/README.md` | When to use the component, its props, what changed in which release |
 | `README.md`, `words.md`, `email.md` | The brand book. `README.md` also says which commit and release the system follows |
-| The `Email…` cards and the `Cover` card | Not drawn from the bundle. The email cards come from `@mrmeg/email`'s previews |
+| The `Cover` card | Not drawn from the bundle |
 | `lastChange` in `design-system.json` | `by`, `at`, `via` ("GitHub · owner/repo@sha") and a note of at most 280 characters on what the sync changed. Change nothing else in that file |
 
 A new component: add its name to

@@ -500,8 +500,9 @@ function DrawerOverlayContent({
   // Web modal focus trap, background `aria-hidden`, and focus restoration on close.
   const modalPanelRef = useWebModalFocus(open);
   const { ref: forwardedRef, ...restProps } = props as DrawerContentProps & { ref?: React.Ref<unknown> };
+  const surfaceRef = useRef<unknown>(null);
   const panelRef = useMemo(
-    () => (forwardedRef ? composeRefs(modalPanelRef, forwardedRef) : modalPanelRef),
+    () => composeRefs(modalPanelRef, surfaceRef, forwardedRef),
     [modalPanelRef, forwardedRef],
   );
 
@@ -720,9 +721,10 @@ function DrawerOverlayContent({
   // The keys that dismiss a modal: Android's Back and, on web, Escape. Without
   // them Back left the screen with the drawer still open, and a keyboard user
   // had no way out. An Escape that a layer inside the drawer already handled
-  // (an open menu or select) is left alone, and so is one meant for a sheet that
-  // opened over the drawer: `BottomSheet` is a `<dialog>` on web, so any dialog
-  // that opened after the drawer is above it and closes first.
+  // (an open menu or select) is left alone, and so is one meant for a modal that
+  // opened over the drawer, which is above it and closes first: a `BottomSheet`
+  // (a `<dialog>` on web), a React Native `Modal` (a `div` that closes on keyup,
+  // so it has not handled this keydown yet) or another drawer.
   const dismiss = useEffectEvent(() => onOpenChange(false));
   useEffect(() => {
     if (!open) return undefined;
@@ -734,14 +736,16 @@ function DrawerOverlayContent({
       return () => subscription.remove();
     }
     if (Platform.OS === "web" && typeof document !== "undefined") {
-      const openDialogs = () =>
+      const openModals = () =>
         typeof document.querySelectorAll === "function"
-          ? Array.from(document.querySelectorAll("dialog[open]"))
+          ? Array.from(document.querySelectorAll("dialog[open], [aria-modal=\"true\"]"))
           : [];
-      const below = new Set(openDialogs());
+      const below = new Set(openModals());
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
-        if (openDialogs().some((dialog) => !below.has(dialog))) return;
+        // This drawer's own panel is one of them, and so is a modal it sits in.
+        const panel = surfaceRef.current as Node | null;
+        if (openModals().some((modal) => !below.has(modal) && !(panel && modal.contains(panel)))) return;
         event.preventDefault();
         dismiss();
       };

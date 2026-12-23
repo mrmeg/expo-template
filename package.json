@@ -47,6 +47,7 @@
     "docs:llms:check": "node scripts/build-llms-full.mjs --check",
     "docs:versions:check": "node scripts/check-readme-versions.mjs",
     "design-system:build": "node scripts/design-system/build.mjs",
+    "design-system:email": "bun scripts/design-system/email.ts",
     "design-system:preview": "node scripts/design-system/preview.mjs",
     "pkg": "node scripts/run-package-script.mjs",
     "ui:typecheck": "node scripts/run-package-script.mjs ui typecheck",

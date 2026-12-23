@@ -21,6 +21,14 @@ server-rendered HTML, none on a closed item or an unselected tab.
 
 ### Fixed
 
+- **Web: Escape with a `Modal` open over a `Drawer` closed both.** The drawer
+  left the key alone only for a `<dialog>`, such as a `BottomSheet`. A React
+  Native `Modal` is a `div` on web and closes when the key comes up, so the
+  drawer had already closed by then, and what was typed in the `Modal` was
+  lost. The same went for a `MediaViewer` over a drawer, and with two drawers
+  open Escape closed the one underneath. Now the modal on top closes and the
+  drawer stays for the next Escape. An app that ignored `onOpenChange(false)`
+  while one of its own dialogs was open can drop that.
 - **Web: the gap under a `CardHeader` no longer depends on what the server
   rendered first.** The header set `padding` and then `paddingBottom`. On a
   server-rendered page those are two CSS rules, and they can reach the browser
