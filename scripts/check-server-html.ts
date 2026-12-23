@@ -23,6 +23,8 @@ const EXAMPLES: Record<string, string> = {
   "/server-alpha/[example]": "/server-alpha/api-route",
 };
 const NO_SUCH_PAGE = "/no-such-page";
+/** Expo Router's own list of routes, not a page of the app. Nothing links to it. */
+const SITEMAP = "/_sitemap";
 
 /** `/(main)/(demos)/looks/index` → `/looks` */
 export function addressOf(page: string): string {
@@ -86,8 +88,8 @@ async function main() {
   if (!fs.existsSync(manifest)) throw new Error("No web build in dist/: run `bun run build` first.");
   const { htmlRoutes } = JSON.parse(fs.readFileSync(manifest, "utf-8")) as { htmlRoutes: { page: string }[] };
 
-  const addresses = htmlRoutes.map(({ page }) => {
-    const address = addressOf(page);
+  const routes = htmlRoutes.map(({ page }) => addressOf(page)).filter((address) => address !== SITEMAP);
+  const addresses = routes.map((address) => {
     if (!address.includes("[")) return address;
     const example = EXAMPLES[address];
     if (!example) throw new Error(`Add an example address for ${address} to EXAMPLES in scripts/check-server-html.ts.`);
