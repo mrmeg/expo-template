@@ -78,6 +78,14 @@ const RING_ON_CONTROL = [
 ] as const;
 
 describe("one focus ring (web)", () => {
+  // The controls animate on real frames: one still queued when the file ends
+  // runs after Jest has torn it down, and fails the whole run.
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
   it.each(RING_INSIDE)("%s hides the browser's outline only while it draws its own ring", async (_name, role, ui) => {
     await render(<View>{ui()}</View>);
     const control = () => screen.getByRole(role);
