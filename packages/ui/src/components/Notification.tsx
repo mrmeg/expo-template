@@ -370,6 +370,14 @@ export const Notification = () => {
 
   const type = alert?.type ?? "info";
   const isError = type === "error";
+  const action = alert?.action;
+  // Nothing else dismisses a persistent toast, and web has no swipe.
+  const showClose = Platform.OS === "web" || !alert?.duration;
+
+  if (!alert?.show) {
+    return null;
+  }
+
   // Status colors mean status only; info and loading stay neutral.
   const iconColor = glyphColor(
     {
@@ -382,14 +390,6 @@ export const Notification = () => {
     scheme,
     contrast,
   );
-
-  const action = alert?.action;
-  // Nothing else dismisses a persistent toast, and web has no swipe.
-  const showClose = Platform.OS === "web" || !alert?.duration;
-
-  if (!alert?.show) {
-    return null;
-  }
 
   const toast = (
     <Animated.View
