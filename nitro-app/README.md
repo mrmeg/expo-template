@@ -258,13 +258,16 @@ Everything the Expo app shows on a phone, from the same source:
   answer with a promise.
 - **Unsaved changes.** `usePreventRemove(changed, ({ repeat }) => …)` holds a
   screen, as Expo Router's does (`shims/expo-router/usePreventRemove.ts`): a
-  `back`, `replace`, `dismissTo`, `dismissAll` or link that would remove it asks
-  the callback and moves nothing, `repeat` then does the whole call, and what
-  the hook returns lets a save or a delete leave without asking. Android's
-  system Back asks too, because `src/App.tsx` sends it through navigation while
-  `isRemovalPrevented()` is true. The native back button and iOS's swipe cannot
-  be held: they pop the screen first, so the question comes over the screen
-  below, and a "keep editing" there leaves the native stack a screen short of
+  `back`, `replace`, `dismissTo`, `dismissAll`, link or `navigate` to a tab
+  that would remove it asks the callback and moves nothing, `repeat` then does
+  the whole call, and what the hook returns lets a save or a delete leave
+  without asking. A screen held by two forms goes once both have let it.
+  Android's system Back asks too where there is a screen to go back to, because
+  `src/App.tsx` sends it through navigation while `isRemovalPrevented()` is
+  true. What the platform does itself cannot be held: the native back button,
+  iOS's swipe, and dragging down or tapping outside an Android modal sheet.
+  They take the screen off first, so the question comes over the screen below,
+  and a "keep editing" there leaves the native stack a screen short of
   navigation (issue #324).
 - **Header buttons.** `headerRight` and `headerLeft` are read from their
   element tree and drawn by the platform. A button's colour is a `tintColor`

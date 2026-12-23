@@ -97,19 +97,36 @@ type ListedOptions = { title?: string; headerShown?: boolean }
 interface Chrome {
   /** The colour of the navigation bar's title and back button. */
   tint: string
-  /** Android Back, while a `BackHandler` listener (an open menu, sheet or dialog) may want it, or a screen holds its removal. */
-  onAndroidBackPress: (() => void) | undefined
+  /** A `BackHandler` listener (an open menu, sheet or dialog) may want Android Back. */
+  listening: boolean
+  /** A screen holds its removal, and is asked when Back goes through navigation. */
+  holding: boolean
+}
+
+/** What a screen's options are worked out from: React Navigation gives both. */
+interface ScreenProps {
+  route: unknown
+  navigation: { canGoBack(): boolean }
+}
+
+/**
+ * NitroUI hands Android Back to the front screen's `onAndroidBackPress` in place of popping it, or
+ * of leaving the app when it is the only one. A held screen with nothing under it is not going
+ * anywhere, so Back stays Android's there.
+ */
+function backPress(navigation: ScreenProps['navigation'], chrome: Chrome): (() => void) | undefined {
+  return chrome.listening || (chrome.holding && navigation.canGoBack()) ? handleAndroidBack : undefined
 }
 
 /** The parts of an Expo Router screen's options the native navigation bar shows. */
-function nativeOptions(options: unknown, route: unknown, chrome: Chrome): { title?: string; headerShown: boolean; headerTintColor: string; onAndroidBackPress?: () => void } {
+function nativeOptions(options: unknown, { route, navigation }: ScreenProps, chrome: Chrome): { title?: string; headerShown: boolean; headerTintColor: string; onAndroidBackPress?: () => void } {
   const resolved = (typeof options === 'function' ? options({ route: route }) : options) as ListedOptions | undefined
   return {
     title: resolved?.title,
     // A screen outside the main stack's list (`billing/return`, `+not-found`) is a root screen, which has no header.
     headerShown: resolved === undefined ? false : resolved.headerShown !== false,
     headerTintColor: chrome.tint,
-    onAndroidBackPress: chrome.onAndroidBackPress,
+    onAndroidBackPress: backPress(navigation, chrome),
   }
 }
 
@@ -135,10 +152,9 @@ function Navigation() {
     setTintColor(rgba(foreground))
     setTabBarColors({ background: rgba(background), indicator: rgba(muted), unselected: rgba(mutedForeground) })
   }, [foreground, background, muted, mutedForeground])
-  // NitroUI hands Android Back to the focused screen's `onAndroidBackPress` in place of popping it.
   const listening = useSyncExternalStore(subscribeBackHandlers, hasBackHandlers)
   const holding = useSyncExternalStore(subscribeRemovalPrevented, isRemovalPrevented)
-  const chrome: Chrome = { tint: theme.colors.foreground, onAndroidBackPress: listening || holding ? handleAndroidBack : undefined }
+  const chrome: Chrome = { tint: theme.colors.foreground, listening: listening, holding: holding }
   // The link that started the app is in the first frame, rather than pushed once navigation is ready.
   const [launchState] = useState(() => initialLinkState(TABS_SCREEN))
   return (
@@ -149,15 +165,13 @@ function Navigation() {
           route.name === TABS_SCREEN ? <>{children}</> : <ScreenFrame headerShown={options.headerShown !== false}>{children}</ScreenFrame>
         )}
       >
-        <Stack.Screen name={TABS_SCREEN} component={TabsScreen} options={({ route }) => nativeOptions(tabsOptions, route, chrome)} />
+        <Stack.Screen name={TABS_SCREEN} component={TabsScreen} options={props => nativeOptions(tabsOptions, props, chrome)} />
         {stackRoutes.map(screen => (
           <Stack.Screen
             key={screen.name}
             name={screen.name}
             component={screen.component}
-            options={({ route }) => (screen.name === NOT_FOUND_SCREEN
-              ? { title: 'Not found', headerShown: true, headerTintColor: chrome.tint, onAndroidBackPress: chrome.onAndroidBackPress }
-              : nativeOptions(screen.options, route, chrome))}
+            options={props => nativeOptions(screen.name === NOT_FOUND_SCREEN ? { title: 'Not found' } : screen.options, props, chrome)}
           />
         ))}
       </Stack.Navigator>

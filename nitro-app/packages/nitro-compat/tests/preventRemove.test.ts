@@ -86,14 +86,31 @@ type Built = { Navigator: (props: Record<string, unknown>) => ReactNode; Screen:
 const Stack = createNavigatorFactory(navigator(StackRouter) as never)() as unknown as Built
 const Tabs = createNavigatorFactory(navigator(TabRouter) as never)() as unknown as Built
 
+/** A screen with two forms on it, each with changes: who was asked, in order, and how each says yes. */
+const forms = { asked: [] as string[], yes: {} as Record<string, () => void>, atOnce: [] as string[] }
+function Form({ name }: { name: string }) {
+  shim.usePreventRemove(true, ({ repeat }) => {
+    forms.asked.push(name)
+    if (forms.atOnce.includes(name)) repeat()
+    else forms.yes[name] = repeat
+  })
+  return null
+}
+const TwoForms = () => createElement(Fragment, null, createElement(Form, { name: 'first' }), createElement(Form, { name: 'second' }))
+
 const Empty = () => null
 /** A screen that holds tabs, with the editor in one of them. */
 function Workspace() {
-  return createElement(Tabs.Navigator, null, createElement(Tabs.Screen, { name: 'workspace/draft', component: Editor }))
+  return createElement(
+    Tabs.Navigator,
+    null,
+    createElement(Tabs.Screen, { name: 'workspace/draft', component: Editor }),
+    createElement(Tabs.Screen, { name: 'workspace/notes', component: Empty }),
+  )
 }
 
-const ROUTES = ['(tabs)', 'units/[id]', 'editor', 'workspace', 'settings']
-const COMPONENTS: Record<string, () => ReactNode> = { editor: Editor, workspace: Workspace }
+const ROUTES = ['(tabs)', 'units/[id]', 'editor', 'workspace', 'settings', 'forms']
+const COMPONENTS: Record<string, () => ReactNode> = { editor: Editor, workspace: Workspace, forms: TwoForms }
 
 let unmount = () => {}
 const names = () => shim.navigationRef.getRootState()?.routes.map(route => route.name) ?? []
@@ -109,15 +126,22 @@ async function until(check: () => boolean): Promise<void> {
 /** Longer than the time after which a replace takes the old screen out. */
 const REPLACED_MS = 900
 
-/** Starts the app and opens `hrefs`, one over another. */
-async function open(hrefs: string[], strict = false): Promise<void> {
+/** Whether each root screen's `navigation` could go back when its options were last worked out. */
+let canGoBack: Record<string, boolean> = {}
+const options = ({ route, navigation }: { route: { name: string }; navigation: { canGoBack(): boolean } }) => {
+  canGoBack[route.name] = navigation.canGoBack()
+  return {}
+}
+
+/** Starts the app on `first` and opens `hrefs`, one over another. */
+async function open(hrefs: string[], strict = false, first = '(tabs)'): Promise<void> {
   const app = createElement(
     BaseNavigationContainer,
     { ref: shim.navigationRef } as never,
     createElement(
       Stack.Navigator,
-      { initialRouteName: '(tabs)' },
-      ROUTES.map(name => createElement(Stack.Screen, { key: name, name: name, component: COMPONENTS[name] ?? Empty })),
+      { initialRouteName: first },
+      ROUTES.map(name => createElement(Stack.Screen, { key: name, name: name, component: COMPONENTS[name] ?? Empty, options: options })),
     ),
   )
   const tree = mountTree(strict ? createElement(StrictMode, null, app) : app)
@@ -140,6 +164,10 @@ beforeEach(() => {
   editor.asked = []
   editor.discard = undefined
   editor.discardAtOnce = false
+  forms.asked = []
+  forms.yes = {}
+  forms.atOnce = []
+  canGoBack = {}
 })
 
 afterEach(() => {
@@ -167,6 +195,8 @@ describe('a held screen', () => {
     expect(editor.asked).toEqual(['GO_BACK'])
 
     editor.discard?.()
+    // Let go by the answer, not only gone with its screen.
+    expect(shim.isRemovalPrevented()).toBe(false)
     expect(names()).toEqual(['(tabs)'])
     expect(editor.asked).toEqual(['GO_BACK'])
   }, 30000)
@@ -221,6 +251,56 @@ describe('a held screen', () => {
     shim.router.dismissAll()
     expect(names()).toEqual(['(tabs)', 'units/[id]', 'editor'])
     editor.discard?.()
+    expect(names()).toEqual(['(tabs)'])
+  }, 30000)
+})
+
+describe('a screen held by two forms', () => {
+  // How each call is made, and where it ends once both have said yes.
+  const CALLS: [string, () => void, string[]][] = [
+    ['back', () => shim.router.back(), ['(tabs)', 'units/[id]']],
+    ['dismissAll', () => shim.router.dismissAll(), ['(tabs)']],
+    ['replace', () => shim.router.replace('/settings'), ['(tabs)', 'units/[id]', 'settings']],
+    ['dismissTo', () => shim.router.dismissTo('/units/7'), ['(tabs)', 'units/[id]']],
+  ]
+  for (const [name, call, end] of CALLS) {
+    test(`stays on ${name} until both have let it go`, async () => {
+      await open(['/units/7', '/forms'])
+      await until(() => shim.isRemovalPrevented())
+      call()
+      expect(forms.asked).toEqual(['first', 'second'])
+      forms.yes.first?.()
+      expect(names()).toEqual(['(tabs)', 'units/[id]', 'forms'])
+      // Asked again: its changes are what is left to lose.
+      expect(forms.asked).toEqual(['first', 'second', 'second'])
+      forms.yes.second?.()
+      await until(() => names().join() === end.join())
+      expect(forms.asked).toEqual(['first', 'second', 'second'])
+    }, 30000)
+
+    test(`asks each of them once on ${name} when they let it go at once`, async () => {
+      forms.atOnce = ['first', 'second']
+      await open(['/units/7', '/forms'])
+      await until(() => shim.isRemovalPrevented())
+      const seen: string[] = []
+      const stop = shim.navigationRef.addListener('state', () => seen.push(names().join()))
+      call()
+      await until(() => names().join() === end.join())
+      stop()
+      expect(forms.asked).toEqual(['first', 'second'])
+      // Done once: never two copies of the screen that replaces it.
+      expect(seen.filter(each => each.split('settings').length > 2)).toEqual([])
+    }, 30000)
+  }
+
+  test('asks the second once when only the first lets it go at once', async () => {
+    forms.atOnce = ['first']
+    await open(['/forms'])
+    await until(() => shim.isRemovalPrevented())
+    shim.router.back()
+    expect(forms.asked).toEqual(['first', 'second'])
+    expect(names()).toEqual(['(tabs)', 'forms'])
+    forms.yes.second?.()
     expect(names()).toEqual(['(tabs)'])
   }, 30000)
 })
@@ -281,6 +361,32 @@ describe('dismissTo a screen lower in the stack', () => {
     expect(names()).toEqual(['(tabs)', 'units/[id]'])
     expect(top()?.params).toEqual({ id: '7', tab: 'notes' })
     expect(editor.asked).toEqual(['POP'])
+  }, 30000)
+})
+
+// What an app sends Android's Back through navigation by (`backPress` in `nitro-app/src/App.tsx`).
+describe('whether a held screen has one to go back to, in its options', () => {
+  test('yes over another screen, and no once it has taken the place of the first', async () => {
+    await open(['/editor'])
+    await edit()
+    expect(canGoBack.editor).toBe(true)
+    editor.allowLeaving()
+    shim.router.back()
+    shim.router.replace('/settings')
+    await until(() => canGoBack.settings === true)
+    // Worked out again when the first screen is taken out from under it.
+    await until(() => names().join() === 'settings' && canGoBack.settings === false)
+  }, 30000)
+
+  test('no for a tab of the first screen, whichever tab is in front', async () => {
+    await open([], false, 'workspace')
+    await edit()
+    expect(canGoBack.workspace).toBe(false)
+    shim.navigationRef.dispatch(ReactNavigationCore.CommonActions.navigate('workspace/notes'))
+    await until(() => shim.navigationRef.getCurrentRoute()?.name === 'workspace/notes')
+    // The container would go back to the first tab, which is not what Back does there.
+    expect(shim.navigationRef.canGoBack()).toBe(true)
+    expect(canGoBack.workspace).toBe(false)
   }, 30000)
 })
 
