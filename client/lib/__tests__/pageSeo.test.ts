@@ -16,6 +16,7 @@ const APP = path.resolve(__dirname, "../../../app");
 const EXAMPLES: Record<string, string> = {
   "/components/[id]": "/components/Button",
   "/blocks/[id]": "/blocks/hero",
+  "/templates/[id]": "/templates/pricing",
   "/looks/[id]": "/looks/glass",
   "/server-alpha/[example]": "/server-alpha/anything",
 };
@@ -72,6 +73,7 @@ describe("seoForPath", () => {
       noindex: true,
     });
     expect(seoForPath("/blocks/nope").title).toBe(`Block not found - ${SITE_NAME}`);
+    expect(seoForPath("/templates/nope").title).toBe(`Screen template not found - ${SITE_NAME}`);
     expect(seoForPath("/looks/nope").title).toBe(`Look not found - ${SITE_NAME}`);
   });
 

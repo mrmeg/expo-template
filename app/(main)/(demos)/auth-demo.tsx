@@ -358,7 +358,7 @@ export default function AuthDemoScreen() {
 
   return (
     <Suspense fallback={null}>
-      <AuthWrapper>
+      <AuthWrapper titleLevel={2}>
         <AuthenticatedContent />
       </AuthWrapper>
     </Suspense>

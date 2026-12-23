@@ -91,9 +91,11 @@ export const DEMOS: DemoEntry[] = [
 
 /**
  * UI components from `@mrmeg/expo-ui/components/` that the showcase exposes.
- * Excludes infrastructure pieces like `ErrorBoundary`, `StatusBar`,
- * `MaxWidthContainer`, `DismissKeyboard`, and `Notification` — those are
- * mounted by the shell, not browsed by adopters.
+ * Leaves out the ones with nothing to see or press on a page of their own:
+ * - `UIProvider`, `Hydrated`, `WebPortal`, `StatusBar`, `DismissKeyboard` and
+ *   `KeyboardAvoidingView` draw nothing themselves.
+ * - `Screen` and `MaxWidthContainer` are the page around the content. Every page
+ *   here is a `Screen`; a width cap inside a stage narrower than it shows nothing.
  */
 export const COMPONENTS: ComponentEntry[] = [
   { id: "Accordion", importPath: "@mrmeg/expo-ui/components/Accordion", category: "navigation" },
@@ -112,16 +114,22 @@ export const COMPONENTS: ComponentEntry[] = [
   { id: "Drawer", importPath: "@mrmeg/expo-ui/components/Drawer", category: "overlay" },
   { id: "DropdownMenu", importPath: "@mrmeg/expo-ui/components/DropdownMenu", category: "overlay" },
   { id: "EmptyState", importPath: "@mrmeg/expo-ui/components/EmptyState", category: "feedback" },
+  { id: "ErrorBoundary", importPath: "@mrmeg/expo-ui/components/ErrorBoundary", category: "feedback" },
+  // An overlay: chrome that floats over content, not a surface around it.
+  { id: "Glass", importPath: "@mrmeg/expo-ui/components/Glass", category: "overlay" },
   { id: "Icon", importPath: "@mrmeg/expo-ui/components/Icon", category: "typography" },
   { id: "IconButton", importPath: "@mrmeg/expo-ui/components/IconButton", category: "form" },
   { id: "Image", importPath: "@mrmeg/expo-ui/components/Image", category: "media" },
   { id: "InputOTP", importPath: "@mrmeg/expo-ui/components/InputOTP", category: "form" },
   { id: "Item", importPath: "@mrmeg/expo-ui/components/Item", category: "layout" },
   { id: "Label", importPath: "@mrmeg/expo-ui/components/Label", category: "form" },
+  { id: "MediaControlButton", importPath: "@mrmeg/expo-ui/components/MediaControlButton", category: "media" },
   { id: "MediaGrid", importPath: "@mrmeg/expo-ui/components/MediaGrid", category: "media" },
+  { id: "MediaScrubber", importPath: "@mrmeg/expo-ui/components/MediaScrubber", category: "media" },
   { id: "MediaSelectionBar", importPath: "@mrmeg/expo-ui/components/MediaSelectionBar", category: "media" },
   { id: "MediaTile", importPath: "@mrmeg/expo-ui/components/MediaTile", category: "media" },
   { id: "MediaViewer", importPath: "@mrmeg/expo-ui/components/MediaViewer", category: "media" },
+  { id: "Notification", importPath: "@mrmeg/expo-ui/components/Notification", category: "feedback" },
   { id: "Popover", importPath: "@mrmeg/expo-ui/components/Popover", category: "overlay" },
   { id: "Progress", importPath: "@mrmeg/expo-ui/components/Progress", category: "feedback" },
   { id: "RadioGroup", importPath: "@mrmeg/expo-ui/components/RadioGroup", category: "form" },
