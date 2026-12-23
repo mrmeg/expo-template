@@ -163,6 +163,9 @@ export interface ButtonProps extends PressableProps {
   pressedTextStyle?: StyleProp<TextStyle>;
   /**
    * An optional style override for the button text when in the "disabled" state.
+   * Pair its `color` with a `disabledStyle` fill. A loading button is disabled,
+   * so its spinner takes this `color` too (`textStyle`'s wins, as on the label),
+   * also when the label is composed from children.
    */
   disabledTextStyle?: StyleProp<TextStyle>;
   /**
@@ -211,7 +214,7 @@ export interface ButtonProps extends PressableProps {
    */
   withShadow?: boolean;
   /**
-   * Whether button is loading (shows spinner)
+   * Whether button is loading (shows spinner, in the color of the label)
    */
   loading?: boolean;
   /**
@@ -474,6 +477,16 @@ function ButtonRoot(props: ButtonProps) {
     });
   }, [fullWidth, loading]);
 
+  // The label's style and, while loading, the color of the spinner that stands
+  // in for it: one source, so the two cannot differ.
+  const getLabelStyle = (pressed: boolean): StyleProp<TextStyle> => [
+    labelTextStyle,
+    pressed && styles.pressedText,
+    pressed && pressedTextStyleOverride,
+    isDisabled && disabledTextStyleOverride,
+    textStyleOverride,
+  ];
+
   return (
     <TextColorContext.Provider value={textColor}>
       <TextSelectabilityContext.Provider value={false}>
@@ -536,7 +549,7 @@ function ButtonRoot(props: ButtonProps) {
                       <View style={[styles.loaderOverlay, { pointerEvents: "none" }]}>
                         <ActivityIndicator
                           size="small"
-                          color={textColor}
+                          color={StyleSheet.flatten(getLabelStyle(state.pressed))?.color ?? textColor}
                         />
                       </View>
                     )}
@@ -555,13 +568,7 @@ function ButtonRoot(props: ButtonProps) {
                           tx={tx}
                           text={text}
                           txOptions={txOptions}
-                          style={[
-                            labelTextStyle,
-                            state.pressed && styles.pressedText,
-                            state.pressed && pressedTextStyleOverride,
-                            isDisabled && disabledTextStyleOverride,
-                            textStyleOverride,
-                          ]}
+                          style={getLabelStyle(state.pressed)}
                         />
                       ) : (
                         // Children render as-is. For text content, use the explicit
