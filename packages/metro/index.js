@@ -14,7 +14,7 @@
  */
 const TREE_SHAKING_ENV = ["EXPO_UNSTABLE_TREE_SHAKING", "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH"];
 
-const OPTION_NAMES = ["treeShaking", "zodLocaleStub"];
+const OPTION_NAMES = ["treeShaking", "webAnimatedModule", "zodLocaleStub"];
 
 /** An environment whose bundle is built for Node (API routes, server rendering, RSC). */
 function isServerEnvironment(environment) {
@@ -53,6 +53,24 @@ function isZodLocaleBarrelImport({ moduleName, originModulePath, environment }) 
 }
 
 /**
+ * An import of react-native-web's `Animated` in a web bundle, from the entry points
+ * every route to it goes through: the deep path Babel rewrites `react-native` to, and
+ * the package's own index. Its internals are not matched, so its `Easing` still loads.
+ *
+ * @param {{ moduleName: string, originModulePath?: string, platform?: string | null }} request
+ */
+function isWebAnimatedImport({ moduleName, originModulePath, platform }) {
+  if (platform !== "web") return false;
+  if (/^react-native-web\/dist(?:\/cjs)?\/exports\/Animated(?:\/index(?:\.js)?)?$/.test(moduleName)) return true;
+  return (
+    /^\.\/exports\/Animated(?:\/index(?:\.js)?)?$/.test(moduleName) &&
+    !!originModulePath &&
+    packageOfModulePath(originModulePath) === "react-native-web" &&
+    /[\\/]dist[\\/](?:cjs[\\/])?index\.js$/.test(originModulePath)
+  );
+}
+
+/**
  * Turns on Expo's tree shaking and graph optimization and stubs zod's locale
  * barrel. Returns a new config; the one passed in is not modified, and every
  * other key — and any resolver already installed — is kept.
@@ -67,7 +85,7 @@ function isZodLocaleBarrelImport({ moduleName, originModulePath, environment }) 
  *
  * @template {object} T
  * @param {T} config a Metro config, usually from `getDefaultConfig`
- * @param {{ treeShaking?: boolean, zodLocaleStub?: boolean }} [options]
+ * @param {{ treeShaking?: boolean, webAnimatedModule?: string, zodLocaleStub?: boolean }} [options]
  * @returns {T}
  */
 function withBundleOptimizations(config, options = {}) {
@@ -83,30 +101,34 @@ function withBundleOptimizations(config, options = {}) {
         `withBundleOptimizations: unknown option "${name}". Expected: ${OPTION_NAMES.join(", ")}`
       );
     }
-    if (value !== undefined && typeof value !== "boolean") {
+    if (name === "webAnimatedModule") {
+      if (value !== undefined && (typeof value !== "string" || value === "")) {
+        throw new TypeError('withBundleOptimizations: option "webAnimatedModule" must be a module name');
+      }
+    } else if (value !== undefined && typeof value !== "boolean") {
       throw new TypeError(`withBundleOptimizations: option "${name}" must be a boolean`);
     }
   }
 
-  const { treeShaking = true, zodLocaleStub = true } = options;
+  const { treeShaking = true, webAnimatedModule, zodLocaleStub = true } = options;
 
   if (treeShaking) {
     for (const name of TREE_SHAKING_ENV) process.env[name] ??= "1";
   }
-  if (!zodLocaleStub) return config;
+  if (!zodLocaleStub && !webAnimatedModule) return config;
 
   const upstream = config.resolver?.resolveRequest;
   const resolveRequest = (context, moduleName, platform) => {
-    if (
-      isZodLocaleBarrelImport({
-        moduleName,
-        originModulePath: context.originModulePath,
-        environment: context.customResolverOptions?.environment,
-      })
-    ) {
+    const { originModulePath } = context;
+    const environment = context.customResolverOptions?.environment;
+    if (zodLocaleStub && isZodLocaleBarrelImport({ moduleName, originModulePath, environment })) {
       return { type: "empty" };
     }
-    return (upstream || context.resolveRequest)(context, moduleName, platform);
+    const resolve = upstream || context.resolveRequest;
+    if (webAnimatedModule && isWebAnimatedImport({ moduleName, originModulePath, platform })) {
+      return resolve(context, webAnimatedModule, platform);
+    }
+    return resolve(context, moduleName, platform);
   };
 
   return { ...config, resolver: { ...config.resolver, resolveRequest } };
@@ -114,6 +136,7 @@ function withBundleOptimizations(config, options = {}) {
 
 module.exports = {
   TREE_SHAKING_ENV,
+  isWebAnimatedImport,
   isServerEnvironment,
   isZodLocaleBarrelImport,
   packageOfModulePath,

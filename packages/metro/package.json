@@ -2,7 +2,7 @@
   "name": "@mrmeg/expo-metro",
   "version": "0.2.0",
   "private": false,
-  "description": "Metro bundle optimizations for Expo apps: tree-shaking flags and a zod locale stub as a composable config wrapper, and a check that an export still holds the code an app needs.",
+  "description": "Metro bundle optimizations for Expo apps: tree-shaking flags and a zod locale stub as a composable config wrapper, a Babel plugin that sees through CommonJS barrels, and a check that an export still holds the code an app needs.",
   "keywords": [
     "expo",
     "metro",
@@ -35,6 +35,10 @@
       "types": "./index.d.ts",
       "default": "./index.js"
     },
+    "./barrel-imports": {
+      "types": "./barrel-imports.d.ts",
+      "default": "./barrel-imports.js"
+    },
     "./export-check": {
       "types": "./export-check.d.ts",
       "default": "./export-check.js"
@@ -44,6 +48,8 @@
   "files": [
     "index.js",
     "index.d.ts",
+    "barrel-imports.js",
+    "barrel-imports.d.ts",
     "export-check.js",
     "export-check.d.ts",
     "README.md",
@@ -53,7 +59,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest --config ../../jest.config.js packages/metro --runInBand --watchman=false",
-    "build": "node -e \"require('./index.js'); require('./export-check.js')\"",
+    "build": "node -e \"require('./index.js'); require('./barrel-imports.js'); require('./export-check.js')\"",
     "publish:dry-run": "bun pm pack --dry-run"
   },
   "engines": {

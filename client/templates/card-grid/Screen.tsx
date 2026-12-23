@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
-import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
+import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderLists";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";

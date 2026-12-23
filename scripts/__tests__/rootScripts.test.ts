@@ -23,7 +23,7 @@ describe("tree-shaking flags", () => {
     const config = read("metro.config.js");
 
     expect(config).toContain("require(\"@mrmeg/expo-metro\")");
-    expect(config).toMatch(/withBundleOptimizations\(getDefaultConfig\(__dirname\)\)/);
+    expect(config).toMatch(/withBundleOptimizations\(getDefaultConfig\(__dirname\)[,)]/);
     expect(config).not.toContain("treeShaking: false");
   });
 

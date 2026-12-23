@@ -24,7 +24,7 @@ jest.mock("expo-router", () => {
   };
 });
 
-jest.mock("@/client/showcase/lazyGallery", () => ({ LazyPreview: () => null, LazyBlockStage: () => null }));
+jest.mock("@/client/showcase/lazyGallery", () => ({ LazyExplorePreview: () => null, LazyExploreSpotlight: () => null }));
 
 import ExploreScreen from "@/app/(main)/(tabs)/index";
 import { requestExploreSearch } from "../exploreSearch";
