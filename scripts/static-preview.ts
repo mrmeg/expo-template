@@ -18,7 +18,7 @@ import { createRequestHandler } from "expo-server/adapter/bun";
 
 import { createHandler, type PeerInfo } from "../server/http/createHandler";
 import { resolveSsrViewportWidth, SSR_VIEWPORT } from "../shared/ssrViewport";
-import { fileOf } from "./prerender";
+import { fileOf } from "./pageFile";
 
 declare const Bun: {
   serve(options: { port: number; fetch(request: Request, server: PeerInfo): Promise<Response> }): unknown;

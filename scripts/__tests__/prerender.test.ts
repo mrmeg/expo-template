@@ -1,4 +1,5 @@
-import { addressesToPrerender, fileOf } from "../prerender";
+import { fileOf } from "../pageFile";
+import { addressesToPrerender } from "../prerender";
 
 describe("prerender", () => {
   it("leaves out pages whose HTML depends on the request, and the router's own", () => {

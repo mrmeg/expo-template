@@ -4382,8 +4382,10 @@ A crawler or a link preview sends no cookies and may never run JavaScript, so wh
 ### Prerendered Pages (trial)
 
 `bun run build && bun run prerender` asks `dist/server` for every page that has no
-`loader` and writes the answers to `dist/pages/desktop` and `dist/pages/phone`. Nothing
-deploys or serves them yet; `bun run static-preview` shows how each kind of hosting feels.
+`loader` and writes the answers to `dist/pages/desktop` and `dist/pages/phone`. No release
+serves them yet. `bun run static-preview` shows how each kind of hosting feels on one
+machine, and [`workers/static-trial`](../workers/static-trial/README.md) puts the build on
+Cloudflare: pages as files, and Expo Server in the same Worker for the rest.
 
 - **Why not `output: "static"`.** It turns off per-request rendering for the whole site,
   so `/tasks` would hold build-time data, and it gives `generateMetadata` no request, so

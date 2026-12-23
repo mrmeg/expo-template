@@ -19,6 +19,7 @@ import { brotliCompressSync } from "node:zlib";
 
 import { BLOCKS, COMPONENTS } from "@/client/showcase/registry";
 import { addressOf, titleOf } from "./check-server-html";
+import { fileOf } from "./pageFile";
 
 export const LAYOUTS = {
   desktop: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
@@ -51,9 +52,6 @@ export function addressesToPrerender(routes: Route[]): string[] {
     });
   return [...new Set(addresses)];
 }
-
-/** `/components/Button` → `components/Button.html`, `/` → `index.html` */
-export const fileOf = (address: string) => `${address === "/" ? "index" : address.slice(1)}.html`;
 
 async function main() {
   const root = process.cwd();
