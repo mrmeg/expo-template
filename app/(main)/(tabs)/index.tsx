@@ -14,8 +14,16 @@
  * clearing the field restores them.
  */
 
-import { useMemo, useState } from "react";
-import { View, StyleSheet, Pressable, ScrollView, useWindowDimensions } from "react-native";
+import { useMemo, useRef, useState, type ComponentRef } from "react";
+import {
+  Platform,
+  View,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  type DimensionValue,
+} from "react-native";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 import { Link, useRouter } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
@@ -29,7 +37,10 @@ import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
+import { useExploreSearchRequest } from "@/client/features/navigation/exploreSearch";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
+import { headingProps } from "@/client/lib/headingProps";
 import {
   EXPLORE_BLOCK_SPOTLIGHT_HEIGHT,
   EXPLORE_BLOCK_SPOTLIGHT_ID,
@@ -45,6 +56,7 @@ import {
   type SearchHit,
 } from "@/client/showcase/filters";
 import { decorativePreviewProps } from "@/client/showcase/decorativePreview";
+import { GALLERY_COLUMN_MAX_WIDTH } from "@/client/showcase/layout";
 import { LazyBlockStage, LazyPreview } from "@/client/showcase/lazyGallery";
 import { LookSwatchStrip } from "@/client/showcase/LookSwatches";
 import { DEMO_LOOKS, type DemoLook } from "@/client/showcase/looks";
@@ -68,6 +80,9 @@ export default function ExploreScreen() {
   const styles = themedStyles(theme);
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const searchField = useRef<ComponentRef<typeof TextInput>>(null);
+  useExploreSearchRequest(searchField);
+  const railContent = [styles.railContent, { paddingHorizontal: useRailInset() }];
 
   // Blank query → `[]`, which is how "not searching" is expressed: the scale
   // sections render instead of results.
@@ -107,23 +122,27 @@ export default function ExploreScreen() {
         testID="explore-screen"
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Search — mockup 05 frame 1 `.m-search` */}
-        <View style={styles.searchWrapper}>
-          <TextInput
-            testID="explore-search"
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search the library…"
-            variant="outline"
-            size="md"
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-            accessibilityLabel="Search components, blocks, templates, and looks"
-            leftElement={
-              <Icon name="search" size={18} color={theme.colors.mutedForeground} />
-            }
-          />
+        <View style={styles.column}>
+          <PageHeading screen="(tabs)" title="Explore" style={styles.pageHeading} />
+          {/* Search — mockup 05 frame 1 `.m-search` */}
+          <View style={styles.searchWrapper}>
+            <TextInput
+              ref={searchField}
+              testID="explore-search"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search the library…"
+              variant="outline"
+              size="md"
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel="Search components, blocks, templates, and looks"
+              leftElement={
+                <Icon name="search" size={18} color={theme.colors.mutedForeground} />
+              }
+            />
+          </View>
         </View>
 
         {searching ? (
@@ -142,7 +161,7 @@ export default function ExploreScreen() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.railContent}
+                contentContainerStyle={railContent}
                 testID="explore-component-rail"
               >
                 {rail.map((entry) => (
@@ -153,7 +172,7 @@ export default function ExploreScreen() {
 
             {/* ── Scale 02 · Blocks ───────────────────────────────── */}
             {spotlight && (
-              <View style={styles.section}>
+              <View style={[styles.section, styles.column]}>
                 <SectionHead
                   title="Blocks"
                   count={BLOCKS.length}
@@ -188,7 +207,7 @@ export default function ExploreScreen() {
             )}
 
             {/* ── Scale 03 · Templates ────────────────────────────── */}
-            <View style={styles.section}>
+            <View style={[styles.section, styles.column]}>
               <SectionHead
                 title="Templates"
                 count={SCREEN_TEMPLATES.length}
@@ -231,7 +250,7 @@ export default function ExploreScreen() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.railContent}
+                contentContainerStyle={railContent}
                 testID="explore-look-rail"
               >
                 {DEMO_LOOKS.map((demo) => (
@@ -241,7 +260,7 @@ export default function ExploreScreen() {
             </View>
 
             {/* ── Demos & tools — flat rows ─────────────────────────── */}
-            <ItemGroup title="Demos & tools" style={styles.section}>
+            <ItemGroup title="Demos & tools" style={[styles.section, styles.column]}>
               {DEMOS.map((item) => (
                 <Item
                   key={item.id}
@@ -289,16 +308,8 @@ function SectionHead({
   testID: string;
 }) {
   return (
-    <View style={styles.sectionHead}>
-      {/* One line: at a large text size a one-word title shrinks to the row
-          instead of breaking mid-word. */}
-      <SansSerifBoldText
-        size="lg"
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={SECTION_TITLE_MIN_SCALE}
-        style={styles.sectionTitle}
-      >
+    <View style={[styles.sectionHead, styles.column]}>
+      <SansSerifBoldText size="lg" {...headingProps(2)} {...SECTION_TITLE_FIT} style={styles.sectionTitle}>
         {title}
       </SansSerifBoldText>
       <Link href={href as never} asChild>
@@ -318,8 +329,27 @@ function SectionHead({
   );
 }
 
-/** How far a section title shrinks to stay on one line. Native only. */
-const SECTION_TITLE_MIN_SCALE = 0.6;
+/**
+ * At a large text size a one-word title shrinks to stay on one line instead of
+ * breaking mid-word. Web cannot shrink text to fit, so there it wraps.
+ */
+const SECTION_TITLE_FIT = Platform.select({
+  web: {},
+  default: { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 },
+});
+
+/**
+ * Side padding that starts a rail's first card on the column's edge while the
+ * rail itself scrolls the full width of the page. In CSS on web, where the
+ * page is the window less the sidebar.
+ */
+function useRailInset(): DimensionValue {
+  const { width } = useWindowDimensions();
+  if (Platform.OS === "web") {
+    return `max(${spacing.screenPadding}px, calc((100% - ${GALLERY_COLUMN_MAX_WIDTH}px) / 2 + ${spacing.screenPadding}px))` as DimensionValue;
+  }
+  return Math.max(0, (width - GALLERY_COLUMN_MAX_WIDTH) / 2) + spacing.screenPadding;
+}
 
 const RAIL_CARD_WIDTH = 124;
 /** A rail well's inner width at the default text size: the card less its border and side padding. */
@@ -454,7 +484,7 @@ function SearchResults({
 }) {
   if (hits.length === 0) {
     return (
-      <View testID="explore-search-empty" style={styles.insetSection}>
+      <View testID="explore-search-empty" style={[styles.insetSection, styles.column]}>
         <EmptyState
           icon="search"
           title="No matches"
@@ -467,7 +497,7 @@ function SearchResults({
   return (
     <ItemGroup
       title={`${hits.length} ${hits.length === 1 ? "result" : "results"}`}
-      style={styles.section}
+      style={[styles.section, styles.column]}
       testID="explore-search-results"
     >
       {hits.map((hit) => (
@@ -499,6 +529,17 @@ const createStyles = (theme: Theme) =>
     scrollContent: {
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
+    },
+
+    // Everything but the rails keeps to the gallery column on a wide window.
+    column: {
+      width: "100%",
+      maxWidth: GALLERY_COLUMN_MAX_WIDTH,
+      alignSelf: "center",
+    },
+    pageHeading: {
+      marginHorizontal: spacing.screenPadding,
+      marginBottom: spacing.md,
     },
 
     // ── Search ─────────────────────────────────────────────
@@ -548,7 +589,6 @@ const createStyles = (theme: Theme) =>
     railContent: {
       flexDirection: "row",
       gap: spacing.sm + 2,
-      paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.xxs,
     },
     railCard: {

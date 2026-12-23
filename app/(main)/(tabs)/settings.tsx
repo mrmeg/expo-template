@@ -182,8 +182,8 @@ export default function SettingsRoute() {
               <ItemContent>
                 <ItemTitle>{t("settings.apiUrl")}</ItemTitle>
               </ItemContent>
-              <ItemActions>
-                <MonoText size="sm" style={styles.settingValue} numberOfLines={1}>
+              <ItemActions style={styles.urlActions}>
+                <MonoText size="sm" style={styles.url}>
                   {/* "" means a native release build without EXPO_PUBLIC_API_URL. */}
                   {Config.apiUrl || "—"}
                 </MonoText>
@@ -219,6 +219,16 @@ const createStyles = (theme: Theme) =>
     settingValue: {
       color: theme.colors.mutedForeground,
       maxWidth: 180,
+    },
+    // Any length: the URL wraps and leaves the row's title its room.
+    urlActions: {
+      flexShrink: 1,
+      maxWidth: "70%",
+    },
+    url: {
+      flexShrink: 1,
+      textAlign: "right",
+      color: theme.colors.mutedForeground,
     },
   });
 

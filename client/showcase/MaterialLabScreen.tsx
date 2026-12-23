@@ -11,6 +11,7 @@ import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { spacing, type GlassMaterial, type Theme } from "@mrmeg/expo-ui/constants";
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { webSpacePress } from "@mrmeg/expo-ui/lib/webSpacePress";
 import { notify } from "@mrmeg/expo-ui/state";
 import { goBackOr } from "@/client/features/navigation/backBehavior";
@@ -61,7 +62,7 @@ export default function MaterialLabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  const styles = createStyles(theme);
+  const styles = themedStyles(theme);
   const [skyId, setSkyId] = useState(SKIES[1].id);
   const [material, setMaterial] = useState<GlassMaterial>("regular");
   const [blur, setBlur] = useState(true);
@@ -237,7 +238,7 @@ function EventCard({
   timeColor: string;
 }) {
   const { theme } = useTheme();
-  const styles = createStyles(theme);
+  const styles = themedStyles(theme);
   return (
     <View style={styles.event}>
       <View style={[styles.photo, { boxShadow: `0px 14px 130px -22px ${withAlpha(sky.color, 0.16)}` } as ViewStyle]}>
@@ -262,6 +263,7 @@ const buttonStyle: ViewStyle = { width: CONTROL_SIZE, height: CONTROL_SIZE };
 const pressFill: ViewStyle = { flex: 1, alignItems: "center", justifyContent: "center" };
 
 const createStyles = (theme: Theme) => StyleSheet.create({
+  // eslint-disable-next-line expo-ui/no-restyle -- GlassScene is a bare View that paints nothing; the page's fill is this screen's
   scene: { flex: 1, backgroundColor: theme.colors.background },
   fill: { flex: 1 },
   glow: { position: "absolute", top: -spacing.xxl, left: 0, right: 0, height: GLOW_HEIGHT },
@@ -331,3 +333,5 @@ const createStyles = (theme: Theme) => StyleSheet.create({
     justifyContent: "center",
   },
 });
+
+const themedStyles = createThemedStyles(createStyles);
