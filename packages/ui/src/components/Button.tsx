@@ -423,6 +423,8 @@ function ButtonRoot(props: ButtonProps) {
   });
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible({ onFocus, onBlur });
+  // An announce-only disabled button is still focusable: show its ring.
+  const showsFocusRing = focused && !pressBlocked;
 
   // Web: react-native-web's Pressable writes `aria-disabled` from its own
   // `disabled` prop, overwriting a consumer's, and a `<button aria-disabled>`
@@ -506,7 +508,9 @@ function ButtonRoot(props: ButtonProps) {
               onPressOut={handlePressOut}
               onFocus={showFocusRing}
               onBlur={hideFocusRing}
-              style={pressableStyle}
+              // The ring is drawn on the surface inside, so the browser's own
+              // outline here would be a second one.
+              style={Platform.OS === "web" && showsFocusRing ? { ...pressableStyle, outlineStyle: "none" as any } : pressableStyle}
               hitSlop={rest.hitSlop ?? (Platform.OS === "web" || minTouchTarget ? undefined : getNativeHitSlop(sizeConfig))}
               // Never `false`: RN's Pressable would overwrite a consumer
               // `accessibilityState.disabled` with it.
@@ -538,11 +542,11 @@ function ButtonRoot(props: ButtonProps) {
                       state.pressed && pressedStyleOverride,
                       isDisabled && styles.disabled,
                       isDisabled && disabledStyleOverride,
-                      // An announce-only disabled button is still focusable: show its ring.
-                      focused && !pressBlocked && focusRingStyle,
                       loading && restingWidth !== undefined && !fullWidth && { width: restingWidth },
                       // Spread array styles from Slot to prevent nested arrays on web
                       ...(Array.isArray(styleOverride) ? styleOverride : [styleOverride]),
+                      // Last, so a caller's `boxShadow` cannot take the ring away.
+                      showsFocusRing && focusRingStyle,
                     ]}
                     onLayout={measuresRestingWidth ? handleButtonLayout : undefined}
                   >

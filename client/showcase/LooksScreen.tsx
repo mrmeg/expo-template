@@ -15,6 +15,7 @@ import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScro
 
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
 import { LOOK_TOOLS, lookRoute } from "./filters";
 import { DEMO_LOOKS } from "./looks";
 import { LookSwatchStrip } from "./LookSwatches";
@@ -57,10 +58,13 @@ export default function LooksScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View style={styles.column} onLayout={onLayout}>
-          <SansSerifText size="base" style={styles.intro}>
-            Style references for the base design system. Refined is the default. Open one to
-            preview it across the app, or use the tools to test your own palette.
-          </SansSerifText>
+          <View>
+            <PageHeading screen="(demos)/looks/index" title="Looks" style={styles.pageHeading} />
+            <SansSerifText size="base" style={styles.intro}>
+              Style references for the base design system. Refined is the default. Open one to
+              preview it across the app, or use the tools to test your own palette.
+            </SansSerifText>
+          </View>
 
           <View style={styles.grid} testID="looks-grid">
             {DEMO_LOOKS.map(({ look }) => (
@@ -116,6 +120,7 @@ export default function LooksScreen() {
 }
 
 const createStyles = (theme: Theme) => StyleSheet.create({
+  pageHeading: { marginBottom: spacing.xs },
   intro: { color: theme.colors.mutedForeground },
   scrollContent: {
     flexGrow: 1,

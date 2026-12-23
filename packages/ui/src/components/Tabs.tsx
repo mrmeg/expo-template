@@ -262,8 +262,9 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
           style={StyleSheet.flatten([
             triggerBaseStyle,
             pillActiveStyle,
-            focused && !isDisabled && focusRingStyle,
             style,
+            // Last, so a caller's `boxShadow` cannot take the ring away.
+            focused && !isDisabled && focusRingStyle,
           ])}
         >
           <View style={triggerContentStyles.container}>

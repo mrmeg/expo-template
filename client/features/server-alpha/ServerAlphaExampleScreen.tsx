@@ -198,6 +198,9 @@ const createStyles = (theme: Theme) =>
     // No horizontal padding: the `ItemGroup` rows carry the screen's 16 pt
     // inset, so the header pads itself.
     content: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
       gap: spacing.sectionSpacing,
       paddingVertical: spacing.md,
       paddingBottom: spacing.xxl,

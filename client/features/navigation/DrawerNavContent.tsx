@@ -1,12 +1,13 @@
 import React from "react";
 import { Platform, Pressable, ScrollView, View, type ViewStyle } from "react-native";
-import { Link, usePathname, useGlobalSearchParams } from "expo-router";
+import { Link, usePathname, useGlobalSearchParams, useRouter } from "expo-router";
 import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles, targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 
+import { requestExploreSearch } from "@/client/features/navigation/exploreSearch";
 import { NAV_DESTINATIONS } from "@/client/features/navigation/navDestinations";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import {
@@ -127,6 +128,7 @@ export function DrawerNavContent({
   const glassChrome = useTreatment("chrome") === "glass";
   const styles = themedStyles(theme);
   const pathname = usePathname();
+  const router = useRouter();
   // Global, not local: this renders inside the (main) LAYOUT, whose local
   // params never include a leaf route's ?category — local params in a layout
   // are scoped to the layout's own segment.
@@ -141,6 +143,12 @@ export function DrawerNavContent({
     typeof params.category === "string" && params.category.length > 0
       ? params.category
       : ALL_CATEGORIES;
+
+  const openSearch = () => {
+    requestExploreSearch();
+    if (pathname !== "/") router.navigate("/(main)/(tabs)" as never);
+    onNavigate?.();
+  };
 
   const themeLabel =
     currentTheme === "system"
@@ -192,26 +200,24 @@ export function DrawerNavContent({
         </View>
 
         {/* Search affordance. The real search field lives on Explore, so this
-            navigates there. */}
-        <Link href={"/(main)/(tabs)" as never} asChild>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="Search the library on Explore"
-            testID="drawer-search"
-            onPress={onNavigate}
-            style={linkPressableStyle(styles.search)}
-          >
-            <SansSerifText size="base" style={styles.searchText}>Search…</SansSerifText>
-          </Pressable>
-        </Link>
+            goes there and puts the cursor in it. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Search the library on Explore"
+          testID="drawer-search"
+          onPress={openSearch}
+          style={styles.search}
+        >
+          <SansSerifText size="base" style={styles.searchText}>Search…</SansSerifText>
+        </Pressable>
 
         <SectionTitle>Library</SectionTitle>
         <View style={styles.nav}>
           <DrawerNavItem
-            label="Overview"
+            label="Explore"
             href="/(main)/(tabs)"
             active={pathname === "/"}
-            testID="drawer-nav-overview"
+            testID="drawer-nav-explore"
             onNavigate={onNavigate}
           />
           <DrawerNavItem

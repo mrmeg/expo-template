@@ -238,17 +238,19 @@ export function NotificationListScreen({
   if (loading || !now) {
     return (
       <Screen edges={edges} padded={false} style={styleOverride} testID={testID}>
-        {header}
-        <View style={styles.skeletonList} testID="notifications-skeleton">
-          {Array.from({ length: skeletonCount }).map((_, i) => (
-            <View key={i} style={styles.skeletonItem}>
-              <Skeleton width={40} height={40} circle />
-              <View style={styles.skeletonText}>
-                <Skeleton width="60%" height={14} />
-                <Skeleton width="85%" height={12} />
+        <View style={styles.column}>
+          {header}
+          <View style={styles.skeletonList} testID="notifications-skeleton">
+            {Array.from({ length: skeletonCount }).map((_, i) => (
+              <View key={i} style={styles.skeletonItem}>
+                <Skeleton width={40} height={40} circle />
+                <View style={styles.skeletonText}>
+                  <Skeleton width="60%" height={14} />
+                  <Skeleton width="85%" height={12} />
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </View>
       </Screen>
     );
@@ -374,7 +376,8 @@ export function NotificationListScreen({
         ListHeaderComponent={listHeader}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
-          notifications.length === 0 ? styles.emptyList : styles.listContent,
+          styles.column,
+          notifications.length === 0 && styles.emptyList,
           topHeaderInset > 0 ? { paddingTop: topHeaderInset } : null,
           { paddingBottom: (notifications.length === 0 ? 0 : spacing.xxl) + bottomInset },
         ]}
@@ -394,8 +397,11 @@ export function NotificationListScreen({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    listContent: {
-      paddingBottom: spacing.xxl,
+    // Wide screens cap and centre the column instead of boxing it.
+    column: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
     },
     emptyList: {
       flexGrow: 1,

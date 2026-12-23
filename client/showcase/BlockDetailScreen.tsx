@@ -23,6 +23,7 @@ import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
 import { Seo } from "@/client/components/Seo";
+import { headingProps } from "@/client/lib/headingProps";
 import { seoForPath } from "@/client/lib/pageSeo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
@@ -110,7 +111,7 @@ export default function BlockDetailScreen() {
           ) : null}
 
           <View style={styles.section}>
-            <SansSerifBoldText size="lg" style={styles.heading}>In your app</SansSerifBoldText>
+            <SansSerifBoldText size="lg" {...headingProps(2)} style={styles.heading}>In your app</SansSerifBoldText>
             {usage ? <CodeSnippet label="Usage" code={usage.code} testID="block-detail-usage" /> : null}
             <View style={usage ? styles.snippetGap : undefined}>
               <CodeSnippet
@@ -125,7 +126,7 @@ export default function BlockDetailScreen() {
           </View>
 
           <View style={styles.section} testID="block-detail-recipe">
-            <SansSerifBoldText size="lg" style={styles.rowsHeading}>Built from</SansSerifBoldText>
+            <SansSerifBoldText size="lg" {...headingProps(2)} style={styles.rowsHeading}>Built from</SansSerifBoldText>
             <ItemGroup style={styles.rows}>
               {entry.recipe.map((componentId) => {
                 const known = COMPONENTS.some((component) => component.id === componentId);

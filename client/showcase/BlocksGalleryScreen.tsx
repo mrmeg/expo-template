@@ -31,6 +31,8 @@ import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
+import { headingProps } from "@/client/lib/headingProps";
 import { renderBlockStage } from "@/client/showcase/blockStages";
 import { GalleryChips, buildCategoryChips } from "@/client/showcase/GalleryChips";
 import {
@@ -88,6 +90,7 @@ export default function BlocksGalleryScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
       >
         <View style={styles.column}>
+          <PageHeading screen="(demos)/blocks/index" title="Blocks" style={styles.pageHeading} />
           <SansSerifText size="base" style={styles.intro}>
             Sections you drop into a screen, each built from the kit&apos;s components. Open one for its code.
           </SansSerifText>
@@ -157,7 +160,7 @@ function BlockSection({
           style={linkPressableStyle(styles.blockHead)}
         >
           <View style={styles.blockHeadText}>
-            <SansSerifBoldText size="lg" style={styles.blockLabel}>{entry.label}</SansSerifBoldText>
+            <SansSerifBoldText size="lg" {...headingProps(2)} style={styles.blockLabel}>{entry.label}</SansSerifBoldText>
             <SansSerifText size="sm" style={styles.blockDescription}>
               {BLOCK_CATEGORY_LABELS[entry.category]} · {entry.description}
             </SansSerifText>
@@ -249,6 +252,9 @@ const createStyles = (theme: Theme) =>
       maxWidth: DETAIL_COLUMN_MAX_WIDTH,
     },
 
+    pageHeading: {
+      marginBottom: spacing.xs,
+    },
     intro: {
       color: theme.colors.mutedForeground,
     },

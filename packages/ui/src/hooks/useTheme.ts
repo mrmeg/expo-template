@@ -258,6 +258,9 @@ const SHADOW_CONFIGS: Record<ShadowType, ShadowConfig> = {
   },
 };
 
+/** Goes with the focus ring's `boxShadow`; see `getFocusRingStyle`. */
+const OUTLINE_REPLACED = { outlineStyle: "solid", outlineWidth: 2, outlineColor: "transparent" } as const;
+
 /**
  * `subtle` under the `elevation: "hairline"` treatment (the default): one
  * faint 1px layer in light, nothing in dark. The 1px `border` carries the edge
@@ -463,6 +466,9 @@ export function useTheme(): ExtendedColorScheme & {
   // `ring` (neutral900 light, neutral300 dark) clears 3:1; a lighter brand
   // `ring` is drawn stronger (see `softHaloAlpha`). "offset" is a `offset`px
   // `background` gap (2 by default) plus a 2px `ring` band outside it.
+  // The transparent outline takes the place of the browser's own, which would
+  // draw a second ring, and forced-colors mode, which drops `boxShadow`, paints
+  // it in a system color.
   const getFocusRingStyle = useCallback((offset = 2): ViewStyle => {
     if (Platform.OS !== "web") {
       return {};
@@ -474,11 +480,13 @@ export function useTheme(): ExtendedColorScheme & {
           resolveRawColor(theme.colors.ring, effectiveScheme, contrast),
           resolveRawColor(theme.colors.background, effectiveScheme, contrast),
         ))}`,
+        ...OUTLINE_REPLACED,
       } as ViewStyle;
     }
 
     return {
       boxShadow: `0 0 0 ${offset}px ${theme.colors.background}, 0 0 0 ${offset + 2}px ${theme.colors.ring}`,
+      ...OUTLINE_REPLACED,
     } as ViewStyle;
   }, [focusRing, theme.colors.background, theme.colors.ring, effectiveScheme, contrast]);
 
