@@ -5,6 +5,8 @@
 // server/__tests__/loaderExportShape.test.ts.
 import { tasksLoader } from "@/client/features/tasks/loader";
 import TasksScreen from "@/client/features/tasks/TasksScreen";
+import { routeMetadata } from "@/client/lib/pageSeo";
 
 export const loader = tasksLoader;
+export const generateMetadata = routeMetadata;
 export default TasksScreen;

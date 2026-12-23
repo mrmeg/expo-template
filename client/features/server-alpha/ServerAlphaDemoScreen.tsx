@@ -19,7 +19,6 @@ import {
   SansSerifBoldText,
   SansSerifText,
 } from "@mrmeg/expo-ui/components/StyledText";
-import { Seo } from "@/client/components/Seo";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
@@ -221,11 +220,6 @@ function ServerAlphaWebDemo() {
       scrollComponent={NativeHeaderScrollView}
       contentContainerStyle={styles.content}
     >
-      <Seo
-        title="Expo Router server alpha - Expo Template"
-        description="A template baseline for Expo Router API routes, middleware, and data loaders."
-      />
-
       <View style={styles.header}>
         <SansSerifBoldText semantic="heading" style={styles.title}>
           Expo Router server alpha

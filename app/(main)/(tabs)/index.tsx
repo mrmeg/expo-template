@@ -28,7 +28,6 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle }
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import {
@@ -57,6 +56,9 @@ import {
 } from "@/client/showcase/registry";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { routeMetadata } from "@/client/lib/pageSeo";
+
+export const generateMetadata = routeMetadata;
 
 export default function ExploreScreen() {
   useTabHeaderTitle("index", { scrollsUnderHeader: true });
@@ -86,7 +88,6 @@ export default function ExploreScreen() {
 
   return (
     <>
-      <Seo title="Explore - Expo Template" description="Browse UI components, composed blocks, screen templates, and interactive demos built with Expo and React Native." />
       {/* The ScrollView must be the screen's first native child: the native tab
           bar (and stack header) locate it by walking first subviews, and that
           hookup drives minimizeBehavior + scroll edge effects on iOS 26.

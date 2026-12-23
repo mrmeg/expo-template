@@ -23,6 +23,7 @@ import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
 import { Seo } from "@/client/components/Seo";
+import { seoForPath } from "@/client/lib/pageSeo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { renderBlockStage } from "@/client/showcase/blockStages";
@@ -83,7 +84,7 @@ export default function BlockDetailScreen() {
   return (
     <>
       <Stack.Screen options={{ title: entry.label }} />
-      <Seo title={`${entry.label} block - Expo Template`} description={usage?.summary ?? entry.description} />
+      <Seo title={seoForPath(blockDetailRoute(entry.id)).title} description={usage?.summary ?? entry.description} />
       <Screen
         edges={[]}
         padded={false}

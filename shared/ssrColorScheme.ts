@@ -1,4 +1,4 @@
-// SSR color-scheme detection. Companion to `ssrOnboarding.ts`: the server can't
+// SSR color-scheme detection. Companion to `ssrViewport.ts`: the server can't
 // read `localStorage` or ask the OS, so without a signal in the request every
 // SSR render paints the light theme — a dark-mode visitor gets light HTML, a
 // light first client render, then a flip. The blocking script in
@@ -8,7 +8,7 @@
 // during SSR. localStorage stays the client's source of truth; the cookie is a
 // first-render hint the client reconciles after mount.
 //
-// Two read surfaces, like the viewport and onboarding modules:
+// Two read surfaces, like the viewport module:
 //   1. `detectColorSchemeFromRequestScope()` — Expo Server's ambient request
 //      scope, for the root layout (layouts cannot export loaders).
 //   2. `detectColorScheme(request)` — the explicit, loader-friendly form.

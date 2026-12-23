@@ -106,3 +106,8 @@ jobs:
 
       - name: First-load budget
         run: bun run first-load
+
+      # Titles and first-visit screens that only a request without cookies or
+      # JavaScript shows, such as a crawler's.
+      - name: Server HTML check
+        run: bun run server-html

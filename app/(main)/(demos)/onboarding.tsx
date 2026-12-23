@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { OnboardingFlow, type OnboardingPage } from "@/client/features/onboarding/OnboardingFlow";
 import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
+import { routeMetadata } from "@/client/lib/pageSeo";
 
 const PAGES: OnboardingPage[] = [
   {
@@ -24,6 +25,8 @@ const PAGES: OnboardingPage[] = [
       "Sign-in, Stripe checkout and file uploads work once you add your keys. Without keys, each one stays off.",
   },
 ];
+
+export const generateMetadata = routeMetadata;
 
 export default function OnboardingScreen() {
   const router = useRouter();

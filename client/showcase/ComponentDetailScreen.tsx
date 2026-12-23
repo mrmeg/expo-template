@@ -33,6 +33,7 @@ import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
 import { Seo } from "@/client/components/Seo";
+import { seoForPath } from "@/client/lib/pageSeo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { CodeSnippet } from "@/client/showcase/CodeSnippet";
@@ -133,7 +134,7 @@ export default function ComponentDetailScreen() {
     <>
       <Stack.Screen options={{ title: entry.id }} />
       <Seo
-        title={`${entry.id} - Expo Template`}
+        title={seoForPath(componentDetailRoute(entry.id)).title}
         description={
           detail?.summary ??
           purpose?.useFor ??

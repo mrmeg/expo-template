@@ -29,7 +29,6 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { renderBlockStage } from "@/client/showcase/blockStages";
@@ -79,10 +78,6 @@ export default function BlocksGalleryScreen() {
 
   return (
     <>
-      <Seo
-        title="Blocks - Expo Template"
-        description="Composed sections between a component and a full screen: hero, feature grid, stat row, CTA banner, FAQ, and sign-in form."
-      />
       <Screen
         edges={[]}
         padded={false}

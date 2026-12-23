@@ -6,7 +6,7 @@ if (__DEV__) {
 }
 
 import { useEffect, useState } from "react";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { Stack, ThemeProvider, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { colors } from "@mrmeg/expo-ui/constants";
@@ -40,7 +40,8 @@ import { StartupGate } from "@/client/features/app/StartupGate";
 import { statusBarOptions } from "@/client/features/app/statusBarOptions";
 import { UpdateRequiredGate } from "@/client/features/app/UpdateRequiredGate";
 import { registerApiTokenGetter } from "@/client/features/auth/provider/apiTokenGetter";
-import { useHasSeenOnboarding } from "@/client/features/onboarding/onboardingStore";
+import { RouteSeo } from "@/client/components/RouteSeo";
+import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
 
 // Surface partial-feature env config (e.g. only one Cognito var set) at
 // startup. Always warns, never throws — the template stays runnable when
@@ -102,10 +103,7 @@ function RootLayoutContent() {
   // Settings → Style: Refined, or Lumen (glass chrome over an ambient glow).
   useAppStyle();
   const [i18nReady, setI18nReady] = useState(false);
-  // Store state on every platform: web reads localStorage in an effect (see
-  // useAppStartup), so returning visitors see the gate for the first frames
-  // and then the app shell. See client/features/onboarding/onboardingStore.ts.
-  const hasSeenOnboarding = useHasSeenOnboarding();
+  const hasSeenOnboarding = useOnboardingStore((state) => state.hasSeenOnboarding);
   const { ready } = useAppStartup({ fontsLoaded, i18nReady });
 
   // Seed web SSR with a real viewport instead of letting SafeAreaProvider fall
@@ -155,6 +153,7 @@ function RootLayoutContent() {
         {/* FIRST child: it records the entry pathname during render, and every
             screen that reads that record renders below it. */}
         <RouteIdentityObserver />
+        <RouteSeo />
         <SafeAreaProvider initialMetrics={ssrInitialMetrics}>
           {/* Same width the frame above was built from, so useDimensions'
               responsive branches agree with the safe-area layout instead of
@@ -182,7 +181,12 @@ function RootLayoutContent() {
               <UIProvider keyboardAvoiding={false} haptics="all" webDocumentScroll screenBackdrop={SCREEN_BACKDROP}>
                 <KeyboardDismissBoundary style={styles.keyboardDismissScope}>
                   <RootErrorBoundary>
-                    {hasSeenOnboarding ? (
+                    {/* First launch of the iOS or Android app. Never on web, where
+                        an address opens its own page for a visitor, a shared
+                        link and a crawler alike. */}
+                    {Platform.OS !== "web" && !hasSeenOnboarding ? (
+                      <OnboardingGate />
+                    ) : (
                       <Stack
                         screenOptions={{
                           headerShown: false,
@@ -195,8 +199,6 @@ function RootLayoutContent() {
                         <Stack.Screen name="(main)" />
                         <Stack.Screen name="+not-found" />
                       </Stack>
-                    ) : (
-                      <OnboardingGate />
                     )}
                   </RootErrorBoundary>
                   {/* Covers everything above once the server refuses this
