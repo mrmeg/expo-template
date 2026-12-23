@@ -378,6 +378,74 @@ describe('held calls and the foreground', () => {
     expect(router.ran).toEqual(['push /a', 'push /b', 'push /c'])
   })
 
+  test('a call made in the background once the first screen is up waits for the app to be back', () => {
+    const router = fakeRouter()
+    router.mount()
+    router.appear()
+    router.leave()
+    router.hold.submit('push /a')
+    router.hold.submit('push /b')
+    expect(router.ran).toEqual([])
+    expect(router.hold.held).toBe(2)
+
+    // Back in front, they run one at a time, as calls held for the first screen do.
+    router.comeBack()
+    expect(router.ran).toEqual(['push /a'])
+    router.settle()
+    expect(router.ran).toEqual(['push /a', 'push /b'])
+    router.settle()
+    expect(router.hold.held).toBe(0)
+
+    // And calls run at once again.
+    router.hold.submit('push /c')
+    expect(router.ran).toEqual(['push /a', 'push /b', 'push /c'])
+  })
+
+  test('a call held in the background goes with its navigator', () => {
+    const router = fakeRouter()
+    router.mount()
+    router.appear()
+    router.leave()
+    router.hold.submit('push /a')
+    router.unmount()
+    expect(router.resuming[0]!.stopped).toBe(true)
+    router.mount()
+    router.comeBack()
+    router.appear()
+    expect(router.ran).toEqual([])
+  })
+
+  test('a wait that ends twice runs one call, not two', () => {
+    const router = fakeRouter()
+    router.hold.submit('push /a')
+    router.hold.submit('push /b')
+    router.hold.submit('push /c')
+    router.hold.submit('push /d')
+    router.mount()
+    router.appear()
+    router.leave()
+    router.settle()
+    router.comeBack()
+    // The app says it is active a second time while the push it let through is settling.
+    router.comeBack()
+    expect(router.ran).toEqual(['push /a', 'push /b'])
+
+    const settled = router.settling[router.settling.length - 1]!
+    settled.done()
+    settled.done()
+    expect(router.ran).toEqual(['push /a', 'push /b', 'push /c'])
+  })
+
+  test('a wait that is over is not stopped again when the navigator goes', () => {
+    const router = fakeRouter()
+    router.hold.submit('push /a')
+    router.mount()
+    router.appear()
+    router.settle()
+    router.unmount()
+    expect(router.settling[0]!.stopped).toBe(false)
+  })
+
   test('the wait for the foreground is stopped with the navigator', () => {
     const router = fakeRouter()
     router.hold.submit('push /a')

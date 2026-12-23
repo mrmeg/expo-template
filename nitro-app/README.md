@@ -225,12 +225,33 @@ Everything the Expo app shows on a phone, from the same source:
   (`shims/expo-router/hold.ts`). A held call keeps the href it was made with,
   waits for the app to be in the foreground, and belongs to the navigation
   container that was mounted when it was made: if that one unmounts first, the
-  call is dropped. A `Redirect` replaces the screen it is in, as Expo Router's
+  call is dropped. A call made later while the app is out of the foreground (a
+  link, a notification) is held the same way until it is back. A `Redirect` replaces the screen it is in, as Expo Router's
   does: when its turn comes with another screen in front it does nothing, and
-  it redirects when its own screen is in front again. A `replace` or
-  `Redirect` to a tab, from a screen that is not the tab bar's, takes that
-  screen out: it goes back to the tab bar's screen when that is lower in the
-  stack, and otherwise swaps the screen for it.
+  it redirects when its own screen is in front again. One whose href opens
+  nothing is not tried again until its screen has been away.
+- **Where a call goes.** A `navigate`, `replace`, `dismissTo`, `Redirect` or
+  link to a tab, from a screen above the tab bar's, goes back to the tab bar's
+  screen and shows the tab; a `replace` or `dismissTo` with no tab bar's screen
+  under it swaps the screen for it. A `push` to a tab keeps the screen it came from, under a
+  new copy. `dismissTo` goes back to a screen in the stack and otherwise takes
+  the place of the one on top; `navigate` to a screen lower in the stack pushes
+  it again, as Expo Router's does. A link goes back to a screen the stack has
+  and is pushed otherwise. "A screen the stack has" is the same route with the
+  same path params: `units/7` is not `units/9`'s screen. When a screen above it
+  refuses to be removed (`usePreventRemove`), going back changes nothing. A
+  catch-all (`docs/[...slug]`) takes one segment or more, and is matched after
+  the routes that name more of the path. An href or link that matches no route,
+  or whose escapes are malformed, opens the app's `+not-found` screen (a route
+  named `+not-found` in `configureRoutes`), once, with no params, and
+  `usePathname` there is `/+not-found`; an app without one gets a
+  `[router] no route matches` warning and stays where it is.
+- **Header buttons.** `headerRight` and `headerLeft` are read from their
+  element tree and drawn by the platform. A button's colour is a `tintColor`
+  prop, a `color` style, or the `color` prop of the button or its icon (an
+  element with a `name`), in that order; a value that is not a colour is passed
+  over. With none it takes the screen's `headerTintColor`, unless it is
+  disabled: the platform colours that one.
 - **App state.** Active, inactive and background, as `AppState` reports them.
 - **Media.** Native photo library picker (`PHPickerViewController` on iOS,
   Android Photo Picker on Android) with multi-select, metadata and EXIF; local
