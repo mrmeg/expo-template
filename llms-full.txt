@@ -4379,6 +4379,28 @@ A crawler or a link preview sends no cookies and may never run JavaScript, so wh
 
 `bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
 
+### Prerendered Pages (trial)
+
+`bun run build && bun run prerender` asks `dist/server` for every page that has no
+`loader` and writes the answers to `dist/pages/desktop` and `dist/pages/phone`. Nothing
+deploys or serves them yet; `bun run static-preview` shows how each kind of hosting feels.
+
+- **Why not `output: "static"`.** It turns off per-request rendering for the whole site,
+  so `/tasks` would hold build-time data, and it gives `generateMetadata` no request, so
+  every page would get the default title. This keeps `output: "server"` and lets each page
+  be one or the other.
+- **Why two files.** A page's HTML is laid out for one width. A phone that gets the
+  desktop file shows the sidebar beside a squeezed column until the app starts, then
+  jumps. Choosing the file needs a host that runs code per request (a CDN worker), with
+  the same rule the server uses (`resolveSsrViewportWidth`).
+- **Hydration.** `app/+html.tsx` stamps the width and sidebar state the HTML was made for
+  (`data-ssr-width`, `data-ssr-rail`). The browser's first render reads those instead of
+  the visitor's cookie, and applies the visitor's own values right after.
+- **Send to the server:** pages with a `loader`, addresses with a query (the HTML was made
+  without one), and anything that has no file.
+- **Never cache the HTML without asking again.** It names hashed chunks a deploy removes.
+  Use `max-age=0, must-revalidate` with an `ETag`, or purge it on deploy.
+
 ## Web Document Scrolling
 
 On web the browser scrolls the page itself, not a `ScrollView` inside a viewport-high box. Mobile browsers collapse their toolbars only when the document's own scroller moves, so with a `ScrollView` per screen the Safari and Chrome bars never get out of the way. Native is unchanged: the same screens render a `ScrollView` there.
@@ -4927,6 +4949,7 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/overlayPrimitives/dropdownMenu.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/dropdownMenu.native.ts
 - packages/ui/src/components/overlayPrimitives/dropdownMenu.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/dropdownMenu.ts
 - packages/ui/src/components/overlayPrimitives/engine.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/engine.ts
+- packages/ui/src/components/overlayPrimitives/idlePreload.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/idlePreload.ts
 - packages/ui/src/components/overlayPrimitives/lazyPart.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/lazyPart.tsx
 - packages/ui/src/components/overlayPrimitives/overlayLoader.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/overlayLoader.ts
 - packages/ui/src/components/overlayPrimitives/popover.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/popover.native.ts

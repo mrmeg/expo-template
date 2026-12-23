@@ -53,6 +53,10 @@ export type SsrInitialMetrics = {
  */
 function resolveSsrViewport(): SsrViewport {
   if (typeof document !== "undefined") {
+    // What the HTML was laid out for, stamped by app/+html.tsx. A prerendered page
+    // was not made for this visitor, so their cookie and User-Agent may disagree.
+    const stamped = Number(document.documentElement.dataset.ssrWidth);
+    if (stamped > 0) return { width: stamped, height: detectSsrViewportHeight(stamped) };
     const width = resolveSsrViewportWidth(
       document.cookie,
       typeof navigator !== "undefined" ? navigator.userAgent : null
