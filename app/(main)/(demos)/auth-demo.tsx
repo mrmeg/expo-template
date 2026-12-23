@@ -350,6 +350,7 @@ function NotConfigured() {
     </Screen>
   );
 }
+
 export const generateMetadata = routeMetadata;
 
 export default function AuthDemoScreen() {
