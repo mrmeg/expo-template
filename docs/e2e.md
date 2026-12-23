@@ -91,7 +91,7 @@ Read before adding a flow.
   `component-detail-playground-stage`, `component-detail-playground-<prop>`,
   `component-detail-pager-next`, `block-open-<id>`, `block-detail`.
 
-- **Tab bar items match by visible label.** `(tabs)/_layout.tsx` uses `NativeTabs`
+- **Tab bar items match by visible label.** `(tabs)/_layout.native.tsx` uses `NativeTabs`
   (`expo-router/native-tabs`), so the bar is a real `UITabBar` /
   `BottomNavigationView` and cannot carry a React `testID`. Labels come from
   `NAV_DESTINATIONS`; rename a destination and the flows need the same rename.

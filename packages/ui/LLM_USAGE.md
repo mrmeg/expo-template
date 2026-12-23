@@ -214,8 +214,8 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 ## Component Use-Case Index
 
 Check this before writing an app-local primitive. Everything comes from
-`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except the
-media components below.
+`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except
+`Glass` and the media components below (subpath-only).
 
 <!-- component-index:start -->
 | Component | Use for |

@@ -199,7 +199,7 @@ generated and remote fixture after mount and shows one of four states:
 that is not available is never handed to a renderer; an intentionally broken one
 is available and carries an `expects error` tag, so the two never look alike.
 
-To record what a component does, edit `observed` in `mediaFixtures.ts` for the
+To record what a component does, edit `OBSERVED` in `mediaObserved.ts` for the
 fixture and surface you actually ran (`ios`, `android`, `web-chrome`,
 `web-safari`, `web-firefox`) with `works`, `fails` or `partial`, and leave
 every surface you did not test unset (shown as `unverified`). Never fill support
