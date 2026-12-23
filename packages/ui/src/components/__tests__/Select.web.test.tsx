@@ -268,3 +268,37 @@ describe("nothing chosen", () => {
     expect(trigger().textContent).toBe("Banana");
   });
 });
+
+describe("options that draw their own content", () => {
+  const { Text } = require("react-native") as typeof import("react-native");
+  const showOwn = () =>
+    act(async () =>
+      root.render(
+        <Select value={VALUE}>
+          <SelectTrigger testID="trigger" accessibilityLabel="Fruit">
+            <SelectValue placeholder="Pick a fruit" numberOfLines={1} testID="value" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="a" label="Apple"><Text>A red apple</Text></SelectItem>
+          </SelectContent>
+        </Select>,
+      ),
+    );
+
+  it("still fill the trigger with their label, and have a name", async () => {
+    await showOwn();
+    expect(trigger().textContent).toBe("Apple");
+    await fire("click");
+    const option = document.querySelector("[role=option]")!;
+    expect(document.getElementById(option.getAttribute("aria-labelledby")!)?.textContent).toBe("Apple");
+    expect(option.textContent).toContain("A red apple");
+  });
+
+  it("`SelectValue` keeps the caller's text props", async () => {
+    await showOwn();
+    const value = document.querySelector<HTMLElement>("[data-testid=value]")!;
+    expect(value.textContent).toBe("Apple");
+    expect(value.className).toMatch(/textOverflow|css-textOneLine|r-/);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

@@ -101,9 +101,9 @@ type ToggleGroupProps = ToggleGroupPrimitive.RootProps & {
  * ```tsx
  * const [alignment, setAlignment] = useState('left');
  * <ToggleGroup type="single" value={alignment} onValueChange={setAlignment}>
- *   <ToggleGroupItem value="left">Left</ToggleGroupItem>
- *   <ToggleGroupItem value="center">Center</ToggleGroupItem>
- *   <ToggleGroupItem value="right">Right</ToggleGroupItem>
+ *   <ToggleGroupItem value="left"><StyledText>Left</StyledText></ToggleGroupItem>
+ *   <ToggleGroupItem value="center"><StyledText>Center</StyledText></ToggleGroupItem>
+ *   <ToggleGroupItem value="right"><StyledText>Right</StyledText></ToggleGroupItem>
  * </ToggleGroup>
  * ```
  *
@@ -111,8 +111,8 @@ type ToggleGroupProps = ToggleGroupPrimitive.RootProps & {
  * ```tsx
  * const [formats, setFormats] = useState(['bold']);
  * <ToggleGroup type="multiple" value={formats} onValueChange={setFormats}>
- *   <ToggleGroupItem value="bold">Bold</ToggleGroupItem>
- *   <ToggleGroupItem value="italic">Italic</ToggleGroupItem>
+ *   <ToggleGroupItem value="bold"><StyledText>Bold</StyledText></ToggleGroupItem>
+ *   <ToggleGroupItem value="italic"><StyledText>Italic</StyledText></ToggleGroupItem>
  * </ToggleGroup>
  * ```
  *

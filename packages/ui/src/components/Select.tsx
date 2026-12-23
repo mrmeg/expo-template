@@ -289,9 +289,11 @@ function SelectValue({
   // Radix draws a bare `<span>` and drops its style, so the text took the
   // browser's font, size and color. It inherits them from this instead, and so
   // does the chosen item's text, which Radix moves in here (`DefaultItemText`).
+  // The caller's props go on it too: a `<span>` knows no `numberOfLines`.
+  const { children, asChild: _asChild, ...textProps } = props;
   return (
-    <Text style={style}>
-      <SelectPrimitive.Value placeholder={placeholder} {...props} />
+    <Text {...textProps} style={style}>
+      <SelectPrimitive.Value placeholder={placeholder}>{children}</SelectPrimitive.Value>
     </Text>
   );
 }
@@ -534,7 +536,16 @@ function SelectItem({
         </View>
         <TextSelectabilityContext.Provider value={false}>
           {hasCustomChildren ? (
-            children
+            <>
+              {children}
+              {/* Radix fills the trigger, and names the option, from its own
+                  item text only: without one the trigger went blank. */}
+              {Platform.OS === "web" && (
+                <Text style={styles.unseen}>
+                  <SelectPrimitive.ItemText />
+                </Text>
+              )}
+            </>
           ) : (
             <DefaultItemText />
           )}
@@ -649,6 +660,7 @@ const styles = /*#__PURE__*/ StyleSheet.create({
   passThrough: { pointerEvents: "box-none" },
   // A list animating out takes no touches, so the screen underneath does.
   inert: { pointerEvents: "none" },
+  unseen: { display: "none" },
   // Keeps the fading layer above a sheet panel (`z-index: 1`) inside a `<dialog>`.
   webLayer: { zIndex: 50 },
   trigger: {

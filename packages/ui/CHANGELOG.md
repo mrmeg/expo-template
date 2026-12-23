@@ -37,6 +37,11 @@ development. A test that finds a labeled `Select` on web as a `button` finds a
 - **Web: `SelectValue` obeys its `size` and `style`.** Radix dropped both, so a
   `sm` trigger had the text of a larger one. They now apply to the placeholder and
   to the choice. Check any style you pass that had no effect before.
+- **Web: a `Select` whose options draw their own content shows the choice.** The
+  trigger went blank once a value was picked or given, `FormSelect` included, and
+  the options had no name for a screen reader. Both now use the item's `label`.
+- **Web: `SelectValue` keeps `numberOfLines`, `testID` and the other `Text`
+  props.** They worked only until the list's code had loaded.
 - **Web: a `Select` that starts with no value no longer logs "changing from
   uncontrolled to controlled"** on its first choice, in production too.
 - **Web: Space and the arrow keys open a `Select` whose code is still loading.**
