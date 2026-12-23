@@ -420,6 +420,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Instead of: Pressable plus custom text styling
 
 - `disabled` removes the press entirely, including from the web tab order. When a press should still explain why it cannot proceed, use `aria-disabled` (or `accessibilityState={{ disabled: true }}`): the button is announced and dimmed as disabled but stays focusable and pressable. An opacity style of your own announces nothing.
+- A loading button is disabled, and its spinner is drawn in the label's color. Give a `disabledStyle` fill its ink with `disabledTextStyle={{ color }}` and both follow it, a composed (`Button.Text`) button's spinner included.
 - Short buttons reach 44 pt through vertical `hitSlop` on native. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
 - A button is as wide as its content and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `fullWidth` to stretch it, or `style={{ alignSelf }}` to place it whatever the parent says.
 - A button whose `style` is measured against its parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`) does not follow the parent's `alignItems`; it sits at the start unless you also pass `alignSelf`. `style` lands on the drawn surface, so `flex: 1` does not share a row between two buttons: each stays as wide as its label. For equal halves, put each `fullWidth` button in a `View` with `flex: 1`.
@@ -921,6 +922,7 @@ const [open, setOpen] = useState<number | null>(null);
 Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws it.
 
 - Placement is the global stack's job, so do not position a toast yourself. Bottom toasts still need to clear a tab bar: the layout that owns the bar calls `useNotificationOffset({ bottom })` (`@mrmeg/expo-ui/hooks`) with the bar's distance from the window edge, inset included (`useBottomTabBarHeight()` for a JS `<Tabs>` layout, the bar height plus `useWindowInsets().bottom` for `NativeTabs`), and `null` while the bar is hidden.
+- The status glyph takes `destructive`, `success` or `warning`, darkened (lightened in dark) only as far as it needs to read at 3:1 on the toast, so a bright amber `warning` works there as it is.
 - To read the store in a component, use zustand's `useStore(globalUIStore, selector)`, not `globalUIStore()`. The React Compiler treats only `use*` calls as hooks, caches the bare call, and the next render crashes with React error #311.
 - `notify.loading` never dismisses itself: it stays until another toast replaces it or `notify.hide()` runs, so pair it with one of those on every path, failure included (`notify.promise` does this for you).
 - Write the title as the whole message ("Profile updated", not "Success"); `messages` are for a detail line under it.
@@ -1199,6 +1201,8 @@ On web each trigger and the selected tab's panel carry one pair of ids in server
 - Components: `TextInput`
 - Use for: Text entry with label, helper/error text, clear, password reveal
 - Instead of: Raw `TextInput` plus repeated label/error code
+
+On web the focus ring follows the field's corners: a `borderRadius` or a single corner in `style` or `focusedStyle` shapes both.
 
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 

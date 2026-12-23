@@ -6,6 +6,8 @@ instead-of: "Raw `TextInput` plus repeated label/error code"
 
 # TextInput
 
+On web the focus ring follows the field's corners: a `borderRadius` or a single corner in `style` or `focusedStyle` shapes both.
+
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
 - `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours. The field's edge moves to `ring` while it has focus, as on web, with no change of width; your `style` or `focusedStyle` `borderColor` replaces it, so an app that passed one for focus keeps its look and can drop it.
