@@ -59,7 +59,8 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   v2 input); sends nothing. The template uses it for its Cognito emails
   (`bun run auth:emails`), with the brand in `server/email/brand.ts`.
 - `@mrmeg/expo-metro` from `packages/metro`: `withBundleOptimizations` for
-  `metro.config.js` (tree-shaking flags on every build, the zod locale stub).
+  `metro.config.js` (tree-shaking flags on every build, the zod locale stub),
+  and `expo-export-check`, which fails CI when an export lost code the app needs.
   Node only, never bundled.
 - `@mrmeg/eslint-plugin-expo-ui` from `packages/lint`: the design-system rules
   as ESLint diagnostics (`bun lint:ui`).

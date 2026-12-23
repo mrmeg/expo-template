@@ -8,6 +8,7 @@ For measured styling-engine pilots and the decision to retain `StyleSheet`, see 
 |---------|------|
 | `bun run analyze` | `build-web` (export with sourcemaps), then `source-map-explorer` over `dist/client/_expo/static/js/web/*.js` — a treemap of every module the browser loads, ignoring `dist/server/` |
 | `bun run analyze:gzip` | Same, sized gzipped |
+| `bun run build && bun run export-check` | Fail when code named in `export-checks.json` is missing from the client JS |
 | `bun run build && bun run bundle-size` | Compare `dist/client` JS against the baseline |
 | `bun run build && bun run bundle-size --update` | Rewrite the baseline; commit the result |
 | `bun run build && bun run first-load` | Compare the JS `/` makes every visitor download against its budget |
@@ -20,6 +21,15 @@ installs instead of copying the flags), so `expo export`, `export:embed` (Xcode,
 EAS) and `eas update` all tree-shake without any env. Set either to `0` to opt out.
 With both off, this template's web JS grows from 6.0 to 7.7 MB raw and the Sentry
 chunk from 106 to 221 kB brotli.
+
+## Export Check
+
+Both size guards read lost code as an improvement, so CI's `bundle-size` job first
+runs `expo-export-check` over the same export. `export-checks.json` names what
+this template would lose silently, with a string from the module that must ship.
+When you add a module whose loss no test would show (a polyfill, a self-registering
+module, one piece of a large barrel), add a check and see it fail once:
+[choosing a marker](../packages/metro/README.md#choosing-a-marker).
 
 ## Baseline
 
@@ -198,7 +208,8 @@ Expo's tree shaker can remove `import "some-package"` from production bundles wh
 the package declares no `sideEffects`, while dev keeps it: `import
 "intl-pluralrules"` disappeared from release builds this way. A polyfill must run
 from a call, as `client/features/i18n/pluralRules.native.ts` does with a `require`
-inside a function. After adding one, confirm it in the production sourcemap.
+inside a function. After adding one, add a check for it
+([Export Check](#export-check)).
 
 Which side-effect imports survive is not predictable from the source
 (`react-native-gesture-handler` does), so check instead of assuming.

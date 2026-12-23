@@ -21,7 +21,7 @@ unless the user asks for a plan.
 | Template Guide | [`docs/template-modernization-guide.md`](docs/template-modernization-guide.md) | LLM-facing component, screen-template, and modernization reference |
 | Migration Guide | [`docs/migration-guide.md`](docs/migration-guide.md) | Portable, self-contained guide for migrating an external Expo app to this baseline |
 | Server Guide | [`docs/server-guide.md`](docs/server-guide.md) | Server output, rendering, web document scrolling, API routes, the database, operations (`/api/ops`, the Tasks demo), data loaders, middleware, replication checklist |
-| Bundle Analysis | [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | Bundle-size guard usage and baseline update steps |
+| Bundle Analysis | [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | Export-content, bundle-size and first-load guards, baseline update steps |
 | Styling Engine Comparison | [`docs/styling-engine-comparison.md`](docs/styling-engine-comparison.md) | Measured styling-engine pilots and the decision to keep `StyleSheet` in `@mrmeg/expo-ui` |
 | Brand | [`docs/brand.md`](docs/brand.md) | Positioning, palette, type, radii/elevation/rhythm, the mark and its SVG masters, what a fork replaces |
 | Design System Sync | [`docs/design-system-sync.md`](docs/design-system-sync.md) | Re-syncing the Claude design system artifact from `packages/ui`: `bun run design-system:build` (bundle, types, token check), `bun run design-system:email` (the email cards), `bun run design-system:preview` (cards in headless Chrome), what stays by hand, publishing as a separate step |
@@ -37,7 +37,7 @@ unless the user asks for a plan.
 | Ops Package | [`packages/ops/README.md`](packages/ops/README.md) | `@mrmeg/ops` operation definitions, `implement` and the transactional runtime (journal, undo, confirmation, outbox by lease, pruning), roles and tenants via `authorize`, `fromDrizzle` / `fromBunSql`, HTTP routes, client, React Query, assistant tools, flags and settings, the version gate, rate limits, the ESLint config and `ops-snapshot`, scratch Postgres for its database suites |
 | Email Package | [`packages/email/README.md`](packages/email/README.md) | `@mrmeg/email` brand and its checks, blocks, `renderEmail` and what it refuses, the thirteen default templates, sending with SES v2 and `fetch`, the Cognito templates and code detection, `mrmeg-email preview`, rules for email words |
 | Lint Package | [`packages/lint/README.md`](packages/lint/README.md) | `@mrmeg/eslint-plugin-expo-ui` rules, CLI (`bun lint:ui`), settings, style contracts, adoption in other projects, troubleshooting, release |
-| Metro Package | [`packages/metro/README.md`](packages/metro/README.md) | `@mrmeg/expo-metro` `withBundleOptimizations`: tree-shaking env flags, zod locale stub, composing with other resolver wrappers, opting out |
+| Metro Package | [`packages/metro/README.md`](packages/metro/README.md) | `@mrmeg/expo-metro` `withBundleOptimizations`: tree-shaking env flags, zod locale stub, composing with other resolver wrappers, opting out; `expo-export-check` and how to pick a marker |
 | Agent Evals | [`evals/agents/README.md`](evals/agents/README.md) | Does package guidance help agents? Task set, guidance variants, deterministic scoring, isolation probe, spend gate; `node scripts/run-agent-evals.mjs --dry-run`; real runs cost money |
 
 ### Tech Stack
@@ -55,7 +55,7 @@ unless the user asks for a plan.
 | Operations | `@mrmeg/ops` | Each server function declared once and served to the app, web loaders, widgets, Siri and assistants; runs the template's own server functions (`/api/ops`, the Tasks demo); database suites need `OPS_TEST_DATABASE_URL` (`packages/ops/scripts/pg.sh up`); not on npm |
 | Email | `@mrmeg/email` | Branded HTML and text email as pure functions; sends nothing (`toSesV2Input` shapes SES input); `bun run email:preview`, `bun run auth:emails`; not on npm |
 | Lint | `@mrmeg/eslint-plugin-expo-ui` | Design-system rules; not on npm, so no consuming app runs them yet |
-| Metro | `@mrmeg/expo-metro` | `withBundleOptimizations` for `metro.config.js`; Node only, never bundled; on npm |
+| Metro | `@mrmeg/expo-metro` | `withBundleOptimizations` for `metro.config.js`, and `expo-export-check` over the web export (`export-checks.json`, `bun run export-check`); Node only, never bundled; on npm |
 | State/data | Zustand 5, TanStack React Query 5 | Persisted client stores; query defaults in app providers |
 | Auth | Clerk or AWS Amplify/Cognito | Optional, env-selected (Cognito wins when both are set) behind a shared `AuthClient`/`TokenVerifier`; `bun run init --auth` removes the unused provider's SDKs |
 | Billing | Stripe hosted-external baseline | Optional; off without Stripe and server env |

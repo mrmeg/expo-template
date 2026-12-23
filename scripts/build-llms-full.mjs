@@ -84,7 +84,7 @@ const sources = [
     path: "packages/metro/README.md",
     title: "@mrmeg/expo-metro",
     summary:
-      "withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out",
+      "withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command",
   },
   {
     path: "docs/server-guide.md",

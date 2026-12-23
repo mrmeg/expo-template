@@ -187,7 +187,10 @@
     },
     "packages/metro": {
       "name": "@mrmeg/expo-metro",
-      "version": "0.1.0",
+      "version": "0.2.0",
+      "bin": {
+        "expo-export-check": "./export-check.js",
+      },
       "peerDependencies": {
         "expo": ">=52.0.0",
       },
