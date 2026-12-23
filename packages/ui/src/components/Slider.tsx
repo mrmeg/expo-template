@@ -66,7 +66,7 @@ export interface SliderProps {
   /**
    * What the slider sets, for a screen reader ("Volume"). Without it only the
    * value is read. Needs `@expo/ui` 58.0.19 or later: an older one ignores it on
-   * iOS and web, and one before `contentDescription` (57.0.26 has it) on Android.
+   * iOS and web, and one before 57.0.21 on Android too.
    */
   accessibilityLabel?: string;
   /**

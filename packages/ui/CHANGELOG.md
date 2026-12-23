@@ -207,7 +207,7 @@ text can find two: what is shown and what is announced.
   sets. Give every slider one; a label on a `View` around it does not reach the
   control on web. It needs `@expo/ui` 58.0.19 or later. On SDK 56 and 57 iOS and
   web ignore it, because Expo's slider there takes no label, and so does Android
-  before `@expo/ui` learned `contentDescription` (57.0.26 has it).
+  before 57.0.21.
 - **Label props for the names 0.47.0 made translatable.** A key translates a
   name everywhere; these name one control in one place, and win over the key:
   `TextInput` takes `clearLabel`, `showPasswordLabel`, `hidePasswordLabel` and
