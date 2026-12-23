@@ -183,10 +183,11 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
                 outlineStyle: "none" as any,
                 userSelect: "none" as any,
               }),
-              ...(focus.focused && !disabled ? getFocusRingStyle() : null),
               ...(styleOverride && typeof styleOverride !== "function"
                 ? StyleSheet.flatten(styleOverride)
                 : {}),
+              // Last, so a caller's `boxShadow` cannot take the ring away.
+              ...(focus.focused && !disabled ? getFocusRingStyle() : null),
             }}
           />
         </Animated.View>

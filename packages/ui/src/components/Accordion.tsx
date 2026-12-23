@@ -372,12 +372,13 @@ function AccordionTrigger({
                       outlineStyle: "none" as any,
                     }),
                   },
-                  focus.focused && !disabled && getFocusRingStyle(),
                   // Spread array styles from primitives to prevent nested arrays on web
                   ...(styleOverride && typeof styleOverride !== "function"
                     ? (Array.isArray(styleOverride) ? styleOverride : [styleOverride])
                     : []
                   ),
+                  // Last, so a caller's `boxShadow` cannot take the ring away.
+                  focus.focused && !disabled && getFocusRingStyle(),
                 ]}>
                 <>{children}</>
                 <Animated.View style={chevronStyle}>

@@ -130,10 +130,11 @@ function SelectTrigger({
             userSelect: "none" as any,
           }),
           ...(disabled && { opacity: interaction.disabledOpacity }),
-          ...(focused && !disabled ? focusRingStyle : null),
           ...(styleOverride && typeof styleOverride !== "function"
             ? StyleSheet.flatten(styleOverride)
             : {}),
+          // Last, so a caller's `boxShadow` cannot take the ring away.
+          ...(focused && !disabled ? focusRingStyle : null),
         }}
       >
         <TextColorContext.Provider value={theme.colors.text}>

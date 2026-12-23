@@ -118,7 +118,10 @@ describe("Button pointer target (web)", () => {
 
     const el = hit();
     expect(el.props["aria-hidden"]).toBe(true);
-    expect(el.props.focusable).toBe(false);
+    // react-native-web writes `tabindex="-1"` for `focusable={false}`, which a
+    // click still focuses: the box would take the focus from the button.
+    expect(el.props.focusable).toBeUndefined();
+    expect(el.props.tabIndex).toBeUndefined();
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 

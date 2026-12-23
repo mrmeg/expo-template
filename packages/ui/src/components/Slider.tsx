@@ -18,7 +18,7 @@ import { StyledText } from "./StyledText";
  *              stylesheet (see `SLIDER_WEB_CSS`)
  *
  * The public `SliderProps` surface (value / onValueChange / min / max / step /
- * disabled / showValue / size / style) is preserved, and the active track is
+ * disabled / showValue / size / accessibilityLabel / style) is preserved, and the active track is
  * themed with the design system's accent color on every platform. Thumb and
  * inactive-track tints additionally apply on Android and web (iOS draws the
  * system thumb). Haptic feedback fires on each step change, matching the prior
@@ -63,6 +63,10 @@ export interface SliderProps {
   disabled?: boolean;
   /** Show the current value as a label above the track @default false */
   showValue?: boolean;
+  /** What the slider sets, for a screen reader ("Volume"). Without it only the value is read. */
+  accessibilityLabel?: string;
+  /** What changing it does, read after the label. iOS only: Compose and `<input>` have no hint. */
+  accessibilityHint?: string;
   /** Style override for outer container */
   style?: StyleProp<ViewStyle>;
 }
@@ -77,6 +81,8 @@ function Slider({
   size: _size = "md",
   disabled = false,
   showValue = false,
+  accessibilityLabel,
+  accessibilityHint,
   style: styleOverride,
 }: SliderProps) {
   const { theme, withAlpha } = useTheme();
@@ -147,6 +153,8 @@ function Slider({
         maximumValue={max}
         step={step}
         disabled={disabled}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
         onValueChange={handleValueChange}
         style={[
           { width: "100%" },

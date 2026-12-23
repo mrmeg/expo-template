@@ -273,9 +273,10 @@ function Toggle({
               ...(!reduceMotion && { transition: "all 150ms" }),
               userSelect: "none" as any,
             }),
-            ...(focused && !isDisabled ? focusRingStyle : null),
             // Apply custom style override
             ...(flattenedStyle || {}),
+            // Last, so a caller's `boxShadow` cannot take the ring away.
+            ...(focused && !isDisabled ? focusRingStyle : null),
           }}
           hitSlop={props.hitSlop ?? { top: slop, bottom: slop }}
           accessibilityRole="button"

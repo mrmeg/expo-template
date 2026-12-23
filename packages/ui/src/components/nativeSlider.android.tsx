@@ -18,6 +18,7 @@
  * is disabled.
  */
 import { Host, Slider as ComposeSlider } from "@expo/ui/jetpack-compose";
+import { semantics } from "@expo/ui/jetpack-compose/modifiers";
 import type { NativeSliderProps } from "./nativeSlider";
 
 export type { NativeSliderProps } from "./nativeSlider";
@@ -28,6 +29,7 @@ export function NativeSlider({
   maximumValue,
   step,
   disabled,
+  accessibilityLabel,
   onValueChange,
   minimumTrackTintColor,
   maximumTrackTintColor,
@@ -60,6 +62,7 @@ export function NativeSlider({
         steps={steps}
         enabled={!disabled}
         colors={colors}
+        modifiers={accessibilityLabel === undefined ? undefined : [semantics({ contentDescription: accessibilityLabel })]}
         onValueChange={onValueChange}
       />
     </Host>
