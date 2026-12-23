@@ -6,6 +6,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
+import { Badge, type BadgeTone } from "@mrmeg/expo-ui/components/Badge";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import {
   Item,
@@ -71,11 +72,7 @@ function ProfileScreen() {
   const billing = billingQuery.data;
   const entitled = billing ? isEntitled(billing) : false;
   const statusLabel = statusToLabel(billing?.status);
-  const statusColor = entitled
-    ? theme.colors.success
-    : billing?.status === "past_due"
-      ? theme.colors.warning
-      : theme.colors.mutedForeground;
+  const statusTone: BadgeTone = entitled ? "success" : billing?.status === "past_due" ? "warning" : "neutral";
 
   const billingActions = useBillingActions();
   const billingEnabled = Config.billingEnabled;
@@ -254,7 +251,7 @@ function ProfileScreen() {
             theme={theme}
             userId={user?.userId}
             billing={billing}
-            statusColor={statusColor}
+            statusTone={statusTone}
             statusLabel={statusLabel}
             billingAction={billingAction}
             isCreatingPortal={billingActions.isCreatingPortal}
@@ -423,7 +420,7 @@ function AccountInfoSection({
   theme,
   userId,
   billing,
-  statusColor,
+  statusTone,
   statusLabel,
   billingAction,
   isCreatingPortal,
@@ -433,7 +430,7 @@ function AccountInfoSection({
   theme: Theme;
   userId?: string;
   billing?: BillingSummary;
-  statusColor: string;
+  statusTone: BadgeTone;
   statusLabel: string;
   billingAction: "manage" | "upgrade" | null;
   isCreatingPortal: boolean;
@@ -473,12 +470,12 @@ function AccountInfoSection({
           <ItemTitle>Status</ItemTitle>
         </ItemContent>
         <ItemActions>
-          <ItemDescription style={{ color: statusColor }}>{statusLabel}</ItemDescription>
+          <Badge variant="tinted" tone={statusTone} text={statusLabel} />
         </ItemActions>
       </Item>
       {billing?.cancelAtPeriodEnd && (
         <Item>
-          <Icon name="triangle-exclamation-point" size={20} color={theme.colors.warning} />
+          <Icon name="triangle-exclamation-point" size={20} color="foreground" />
           <ItemContent>
             <ItemDescription>
               Your plan is scheduled to end. Re-enable from Manage
@@ -489,7 +486,7 @@ function AccountInfoSection({
       )}
       {billing?.status === "past_due" && (
         <Item>
-          <Icon name="triangle-exclamation-point" size={20} color={theme.colors.warning} />
+          <Icon name="triangle-exclamation-point" size={20} color="foreground" />
           <ItemContent>
             <ItemDescription>
               Your last payment failed. Update your payment method in Manage

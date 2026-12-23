@@ -363,7 +363,7 @@ function ValidationForm({
             <SansSerifText
               size="sm"
               fontWeight="medium"
-              style={[styles.strengthLabel, { color: passwordStrength.color }]}
+              style={styles.strengthLabel}
             >
               {passwordStrength.label}
             </SansSerifText>

@@ -464,7 +464,7 @@ defaults.
 | `accent` / `accentForeground` | `#14B8A6` / `#FFFFFF` | `#2DD4BF` / `#171717` | The one brand color: the selection dot and fills |
 | `link` | `#0F766E` | `#5EEAD4` | Link text (Button `link`, "See all"); the accent is too light to read as text on white |
 | `destructive` / `destructiveForeground` | `#DC2626` / `#FFFFFF` | `#F87171` / `#171717` | Danger |
-| `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status. Light `warning` is a fill and tint color, 2.15:1 on white: a toast darkens its glyph to 3:1, and an icon or text of your own needs a darker amber |
+| `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status. Light `warning` is a fill and tint color, 2.15:1 on white: a toast darkens its glyph to 3:1, and a status word is a `tinted` `Badge`, which does the same; other text or icons use `foreground` |
 | `border` / `borderStrong` | `#E5E5E5` / `#D4D4D4` | `#262626` / `#404040` | Hairlines; strong sits on filled surfaces |
 | `input` | `#8E8E8E` | `#666666` | The edge of a control (field, Select, outline Button, OTP cell, unselected Toggle or ToggleGroup item): 3:1 on `background` and `card`, where `border` stays the quiet hairline |
 | `ring` | `#171717` | `#D4D4D4` | Web focus ring; the soft halo draws it at 50% and clears 3:1. A fork's lighter `ring` is drawn stronger to reach 3:1 on `background`, so give it one that is 3:1 or more when solid |
