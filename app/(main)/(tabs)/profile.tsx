@@ -43,9 +43,11 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
-import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
+import { routeMetadata } from "@/client/lib/pageSeo";
+
+export const generateMetadata = routeMetadata;
 
 /**
  * Profile screen - displays user information and account settings.
@@ -193,7 +195,6 @@ function ProfileScreen() {
 
   return (
     <>
-      <Seo title="Profile - Expo Template" description="User profile screen with avatar, stats, and editable sections." />
       {/* Keep the ScrollView as the screen's first native child — the native
           tab bar finds it via first-subview traversal to drive
           minimizeBehavior and scroll edge effects on iOS 26. `Screen scroll`

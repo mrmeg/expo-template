@@ -76,9 +76,9 @@ bun run init    # Optional: name the app, pick an auth provider, prune screen te
 bun run web     # Expo dev server for web, on http://localhost:8081
 ```
 
-The first visit opens a three-page onboarding flow; Skip goes to Explore, the
-home screen that links every gallery. No `.env` is needed: auth, billing, media,
-Sentry and the database are off until configured.
+The app opens on Explore, the home screen that links every gallery; the iOS and
+Android apps show a three-page onboarding flow first, once. No `.env` is needed:
+auth, billing, media, Sentry and the database are off until configured.
 
 - **iOS and Android:** `bun run ios` or `bun run android` compiles a
   development build and runs it on a simulator or emulator (Xcode or Android
@@ -322,6 +322,7 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run export-check` | Fail when tree shaking dropped code named in `export-checks.json` from the web export |
 | `bun run bundle-size` | Compare client JS against `scripts/bundle-baseline.json` |
 | `bun run first-load` | Compare the JS `/` downloads against `scripts/first-load-baseline.json` |
+| `bun run server-html` | Read every page of the web build as a crawler does; fail without its own title and description |
 | `bun run analyze` | `source-map-explorer` treemap of the client bundle |
 | `bun run generate component\|screen\|hook\|form\|operation <name>` | Scaffold a module — see [Generator CLI](#generator-cli) |
 
@@ -657,10 +658,10 @@ jobs, no app credentials required:
   (`bun run db:local` starts a scratch Postgres for the app's,
   `packages/ops/scripts/pg.sh up` one for the packages').
 - **Web Build + Bundle Size** — `bun run build` → `bun run export-check` →
-  `bun run bundle-size` → `bun run first-load`. Fails the PR when code named in
+  `bun run bundle-size` → `bun run first-load` → `bun run server-html`. Fails the PR when code named in
   `export-checks.json` is missing from the client JavaScript, on >10% client bundle growth against
-  `scripts/bundle-baseline.json`, or >5% growth in what `/` downloads against
-  `scripts/first-load-baseline.json`.
+  `scripts/bundle-baseline.json`, on >5% growth in what `/` downloads against
+  `scripts/first-load-baseline.json`, or when a page's server HTML lacks its own title or description.
 
 `.github/workflows/package-compatibility.yml` installs the packed tarballs of
 `analytics`, `media`, `purchases`, and `ui` into Expo SDK consumer profiles on

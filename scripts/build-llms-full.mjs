@@ -130,7 +130,6 @@ const serverFiles = [
   "client/features/app/SsrStyleFlush.tsx",
   "client/features/app/ssrViewportMetrics.ts",
   "shared/ssrViewport.ts",
-  "shared/ssrOnboarding.ts",
   "__tests__/ssrHydration.guardrail.test.ts",
   "client/features/server-alpha/loader.ts",
   "client/features/server-alpha/ServerAlphaDemoScreen.tsx",

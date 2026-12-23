@@ -221,8 +221,14 @@ export default function ${pascalName}Demo() {
 `;
 }
 
+/** Puts the page's title and description in the server's HTML (pageSeo.ts). */
+const ROUTE_METADATA = `import { routeMetadata } from "@/client/lib/pageSeo";
+
+export const generateMetadata = routeMetadata;
+`;
+
 function screenRouteReexportTemplate(kebabName: string): string {
-  return `export { default } from "@/client/templates/${kebabName}/demo";
+  return `${ROUTE_METADATA}export { default } from "@/client/templates/${kebabName}/demo";
 `;
 }
 
@@ -667,12 +673,13 @@ function planReadScreen(name: string, read: string, readFile: FileReader): Plann
       { relativePath: screenPath, content: readScreenTemplate(name, op, found.exportName) },
       {
         relativePath: `app/(main)/(demos)/${kebabName}.tsx`,
-        content: `export { default } from "@/client/features/${kebabName}/${pascalName}Screen";\n`,
+        content: `${ROUTE_METADATA}export { default } from "@/client/features/${kebabName}/${pascalName}Screen";\n`,
       },
     ],
     followUps: [
       `Screen: ${screenPath}, over ${op.name} (${found.exportName}).`,
       `Route: /(main)/(demos)/${kebabName}`,
+      `Page title and description: add "/${kebabName}" to client/lib/pageSeo.ts.`,
       "If the read takes required input, pass it to opQuery in place of {}.",
     ],
   };

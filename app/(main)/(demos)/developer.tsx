@@ -39,6 +39,7 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import Constants from "expo-constants";
+import { routeMetadata } from "@/client/lib/pageSeo";
 
 const PROVIDER_LABELS = { clerk: "Clerk", cognito: "Cognito" } as const;
 
@@ -82,6 +83,8 @@ function storageReducer(state: StorageState, action: StorageAction): StorageStat
     };
   }
 }
+
+export const generateMetadata = routeMetadata;
 
 /**
  * Developer tools screen - shows config, environment, storage, and debugging tools.

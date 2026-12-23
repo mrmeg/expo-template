@@ -23,6 +23,7 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
+import { routeMetadata } from "@/client/lib/pageSeo";
 
 /**
  * AuthWrapper comes from a lazy `import()` of the auth components barrel so this
@@ -349,6 +350,8 @@ function NotConfigured() {
     </Screen>
   );
 }
+
+export const generateMetadata = routeMetadata;
 
 export default function AuthDemoScreen() {
   if (!isAuthEnabled()) return <NotConfigured />;

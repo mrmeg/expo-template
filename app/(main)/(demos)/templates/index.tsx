@@ -30,7 +30,6 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { GalleryChips, buildCategoryChips } from "@/client/showcase/GalleryChips";
 import {
@@ -43,6 +42,9 @@ import {
 } from "@/client/showcase/filters";
 import { SCREEN_TEMPLATES } from "@/client/showcase/registry";
 import type { ScreenTemplateCategory } from "@/client/templates/types";
+import { routeMetadata } from "@/client/lib/pageSeo";
+
+export const generateMetadata = routeMetadata;
 
 export default function TemplatesGalleryScreen() {
   const { theme } = useTheme();
@@ -76,10 +78,6 @@ export default function TemplatesGalleryScreen() {
 
   return (
     <>
-      <Seo
-        title="Screen templates - Expo Template"
-        description="Finished screens with routing, state, and theming wired: dashboards, chat, pricing, settings, onboarding, and more."
-      />
       {/* No horizontal padding: the rows carry the screen's 16 pt inset, so
           the intro and the chips pad themselves. */}
       <Screen

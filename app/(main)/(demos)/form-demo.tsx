@@ -20,6 +20,7 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
+import { routeMetadata } from "@/client/lib/pageSeo";
 
 // Form field types
 interface FormData {
@@ -52,6 +53,8 @@ const validatePassword = (password: string): string[] => {
   if (!/[0-9]/.test(password)) errors.push("One number");
   return errors;
 };
+
+export const generateMetadata = routeMetadata;
 
 /**
  * Form validation demo screen.

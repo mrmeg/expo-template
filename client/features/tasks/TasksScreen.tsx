@@ -18,6 +18,7 @@ import { notify } from "@mrmeg/expo-ui/state";
 
 import { addSampleTasks, completeTask, createTask, removeTask, reopenTask, tasksBoard } from "@/core/tasks/operations";
 import { Seo } from "@/client/components/Seo";
+import { SITE_NAME } from "@/client/lib/pageSeo";
 import { opsClient } from "@/client/lib/ops/client";
 import { opJournaledMutation } from "@/client/lib/ops/mutations";
 import {
@@ -59,7 +60,7 @@ function TasksBody({ loaded }: { loaded: Parameters<typeof useTasksBoard>[0] }) 
   return (
     <Screen edges={["bottom"]} scroll scrollComponent={NativeHeaderScrollView} padded={false} contentContainerStyle={styles.content} scrollProps={{ keyboardShouldPersistTaps: "handled" }}>
       <Stack.Screen options={{ title: t("tasks.title") }} />
-      <Seo title={t("tasks.title")} description={t("tasks.seoDescription")} />
+      <Seo title={`${t("tasks.title")} - ${SITE_NAME}`} description={t("tasks.seoDescription")} />
       <TasksState view={view} onRetry={refetch} />
     </Screen>
   );

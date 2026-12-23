@@ -13,7 +13,6 @@ import { refinedLook } from "@mrmeg/expo-ui/state";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { LOOK_TOOLS, lookRoute } from "./filters";
@@ -48,10 +47,6 @@ export default function LooksScreen() {
 
   return (
     <>
-      <Seo
-        title="Looks - Expo Template"
-        description="Style references for the @mrmeg/expo-ui base design system: Refined (the default), Classic, Meridian, Glass and Editorial, each with colors, type, shape and a copyable snippet."
-      />
       <Screen
         edges={[]}
         padded={false}

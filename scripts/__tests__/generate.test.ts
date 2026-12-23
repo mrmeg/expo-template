@@ -120,6 +120,8 @@ describe("getPlannedFiles — screen", () => {
     expect(route.content).toContain(
       "export { default } from \"@/client/templates/welcome/demo\";",
     );
+    // A declaration: Expo strips only that shape from the browser bundle.
+    expect(route.content).toContain("export const generateMetadata = routeMetadata;");
   });
 
   it("the demo imports the reusable Screen from the same folder", () => {
@@ -356,7 +358,8 @@ describe("getPlannedFiles — screen --read", () => {
     expect(screen).toContain("useQuery({ ...opQuery(opsClient, tasksBoard, {}), retry: false })");
     expect(screen).toContain("<Screen edges={[\"bottom\"]}");
     expect(screen).toContain("export default function TaskBoardScreen");
-    expect(route).toBe("export { default } from \"@/client/features/task-board/TaskBoardScreen\";\n");
+    expect(route).toContain("export const generateMetadata = routeMetadata;");
+    expect(route).toContain("export { default } from \"@/client/features/task-board/TaskBoardScreen\";\n");
   });
 
   it("refuses an operation that is missing or is not a read", () => {

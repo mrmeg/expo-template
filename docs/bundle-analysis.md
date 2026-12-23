@@ -13,6 +13,7 @@ For measured styling-engine pilots and the decision to retain `StyleSheet`, see 
 | `bun run build && bun run bundle-size --update` | Rewrite the baseline; commit the result |
 | `bun run build && bun run first-load` | Compare the JS `/` makes every visitor download against its budget |
 | `bun run build && bun run first-load --update` | Rewrite the first-load baseline; commit the result |
+| `bun run build && bun run server-html` | Read every page as a crawler does: [Titles And First Visits](server-guide.md#titles-and-first-visits) |
 
 `metro.config.js` turns on `EXPO_UNSTABLE_TREE_SHAKING` and
 `EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH` through `withBundleOptimizations` from

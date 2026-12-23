@@ -61,12 +61,12 @@ import { notify, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { logDev } from "@/client/lib/devtools";
 import type { Theme } from "@mrmeg/expo-ui/constants";
-import { Seo } from "@/client/components/Seo";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { NativeHeaderScrollView, useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
+import { routeMetadata } from "@/client/lib/pageSeo";
 
 /** Thumbnails are not a filter: they show on their videos' tiles. */
 type FilterType = "all" | Exclude<keyof typeof MEDIA_PATHS, "thumbnails">;
@@ -176,6 +176,8 @@ function notifyUploadRun({ uploaded, failed }: { uploaded: UploadQueueItem[]; fa
     duration: 3000,
   });
 }
+
+export const generateMetadata = routeMetadata;
 
 export default function MediaScreen() {
   useTabHeaderTitle("media");
@@ -785,7 +787,6 @@ function useMediaScreenContent() {
 
   return (
     <>
-      <Seo title="Media - Expo Template" description="Upload, compress, and manage photos and videos with cloud storage." />
       {showGrid ? (
         <View style={styles.container}>
           <ScreenGlow />

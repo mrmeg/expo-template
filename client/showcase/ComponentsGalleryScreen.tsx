@@ -38,7 +38,6 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { decorativePreviewProps } from "@/client/showcase/decorativePreview";
@@ -202,10 +201,6 @@ export default function ComponentsGalleryScreen() {
 
   return (
     <>
-      <Seo
-        title="Components - Expo Template"
-        description="Every themed primitive in @mrmeg/expo-ui, rendered live: form, feedback, navigation, overlay, layout, media, and typography."
-      />
       {/* The ScrollView `Screen scroll` renders as its root stays the screen's
           first native child so the stack header's scroll-edge effect finds it
           (see (tabs)/index.tsx). */}
