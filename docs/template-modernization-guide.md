@@ -52,11 +52,21 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   declared once with zod input and output and who may call it), one handler
   each, and the transactional runtime that serves them to every caller (app,
   web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
-  an outbox. Not used by the template app yet.
+  an outbox. The template's own server functions run on it (`/api/ops`, the
+  Tasks demo).
 - `@mrmeg/email` from `packages/email`: branded HTML and plain-text email from
   one brand object (blocks, thirteen default templates, Cognito templates, SES
   v2 input); sends nothing. The template uses it for its Cognito emails
   (`bun run auth:emails`), with the brand in `server/email/brand.ts`.
+- `@mrmeg/expo-metro` from `packages/metro`: `withBundleOptimizations` for
+  `metro.config.js` (tree-shaking flags on every build, the zod locale stub).
+  Node only, never bundled.
+- `@mrmeg/eslint-plugin-expo-ui` from `packages/lint`: the design-system rules
+  as ESLint diagnostics (`bun lint:ui`).
+
+`@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-analytics` and
+`@mrmeg/expo-metro` are on npm; the other four are not yet, so another project
+cannot install them until their first release.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in

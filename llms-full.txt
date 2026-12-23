@@ -94,11 +94,21 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   declared once with zod input and output and who may call it), one handler
   each, and the transactional runtime that serves them to every caller (app,
   web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
-  an outbox. Not used by the template app yet.
+  an outbox. The template's own server functions run on it (`/api/ops`, the
+  Tasks demo).
 - `@mrmeg/email` from `packages/email`: branded HTML and plain-text email from
   one brand object (blocks, thirteen default templates, Cognito templates, SES
   v2 input); sends nothing. The template uses it for its Cognito emails
   (`bun run auth:emails`), with the brand in `server/email/brand.ts`.
+- `@mrmeg/expo-metro` from `packages/metro`: `withBundleOptimizations` for
+  `metro.config.js` (tree-shaking flags on every build, the zod locale stub).
+  Node only, never bundled.
+- `@mrmeg/eslint-plugin-expo-ui` from `packages/lint`: the design-system rules
+  as ESLint diagnostics (`bun lint:ui`).
+
+`@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-analytics` and
+`@mrmeg/expo-metro` are on npm; the other four are not yet, so another project
+cannot install them until their first release.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
@@ -587,8 +597,12 @@ sizes and the config wiring.
 ## Looks
 
 A look bundles colors, fonts, shape, and treatments (`segmentedSelection`,
-`switchTrack`, `eyebrow`, `focusRing`, `elevation`) as one named value. The
-default is Refined (`refinedLook`, everything on this page). `classicLook` is
+`switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`, `surface`) as one
+named value. The package default is Refined (`refinedLook`, everything on this
+page). `lumenLook` is Refined with the `chrome: "glass"` treatment, which the
+app's navigation reads to draw its tab bar, top bar and headers as glass over a
+soft ambient glow; it is this template's default style, chosen under Settings →
+Style (`client/features/app/appStyleStore.ts`). `classicLook` is
 the pre-0.35 look: Inter, zinc neutrals, teal selection, radius 10 controls,
 uppercase eyebrow, offset focus ring, layered shadows. `applyLook(look)`
 applies one through `setColors`, `setFonts`, `setShape`, and `setTreatments`;
@@ -597,9 +611,11 @@ Components, Blocks and Templates: `/looks` lists the style references (Refined,
 Classic, Meridian, Glass, Editorial) and `/looks/<id>` applies one across the app
 while the page is open, with its colors, type, shape, treatments and a copyable
 snippet. The sources are `client/showcase/LooksScreen.tsx` and
-`client/showcase/LookDetailScreen.tsx`. Two tools for testing your own palette
-live under it, linked from a Tools group on `/looks`: the Themed Showcase
-(`/looks/themed-showcase`) and the Surface Lab (`/looks/surface-lab`). Package details are in
+`client/showcase/LookDetailScreen.tsx`. Three tools live under it, linked from
+a Tools group on `/looks`: the Themed Showcase (`/looks/themed-showcase`) and
+the Surface Lab (`/looks/surface-lab`) for testing your own palette, and the
+Material Lab (`/looks/material-lab`) for comparing glass materials and blur.
+Package details are in
 [`packages/ui/README.md`](../packages/ui/README.md#looks-and-treatments).
 
 ## What a fork replaces
@@ -656,24 +672,24 @@ Self-contained: use this in any Expo app to reach the [mrmeg/expo-template](http
 
 `llms-full.txt` is generated from the repo; where it disagrees with this guide, trust it.
 
-## Target Baseline (October 2026)
+## Target Baseline (December 2026)
 
 | Package | Version |
 |---------|---------|
-| expo | ~58.0.9 (SDK 58 beta) |
-| expo-router | ~58.0.18 |
-| expo-server | ~58.0.5 |
+| expo | ~58.0.26 (SDK 58) |
+| expo-router | ~58.0.32 |
+| expo-server | ~58.1.0 |
 | react / react-dom | 19.3.0 |
-| react-native | 0.88.0-rc.4 |
+| react-native | 0.88.1 |
 | react-native-web | ^0.21.4 |
 | @mrmeg/expo-ui | ^0.47.0 |
 | @mrmeg/expo-media (if using media) | ^0.7.0 |
-| zustand | ^5.0.15 |
-| @tanstack/react-query | ^5.104.2 |
-| react-hook-form | ^7.90.0 |
+| zustand | ^5.1.0 |
+| @tanstack/react-query | ^5.108.2 |
+| react-hook-form | ^7.92.0 |
 | zod | ^4.6.7 |
 | typescript | ~6.0.3 (strict) |
-| jest-expo | ~58.0.9 |
+| jest-expo | ~58.0.15 |
 | @testing-library/react-native | ^14.1.0 |
 | eslint | ^10 (flat config) |
 
@@ -3188,11 +3204,18 @@ design system's facts at lint time: they read the TypeScript sources where those
 are on disk, and otherwise the `design-system.json` manifest an installed
 `@mrmeg/expo-ui` ships.
 
-Status: publishable, first release pending. `private: false` with a full
-[release path](#release), not yet on npm. Unbuilt CommonJS `.js` with JSDoc
-types, so it loads in whatever Node runs ESLint — there is no build step and no
-`dist`. `index.d.ts` types the plugin for an `eslint.config.ts`; the package is
-MIT-licensed ([`LICENSE`](LICENSE)).
+**Status:** not on npm yet. Its first release is pending (`private: false`,
+with a full [release path](#release)), so today only this repo runs it:
+
+```sh
+bun lint:ui             # the design-system rules over app/, client/ and shared/
+bun lint:ui --changed   # only the files you touched
+bun lint:ui --doctor    # check the wiring
+```
+
+Unbuilt CommonJS `.js` with JSDoc types, so it loads in whatever Node runs
+ESLint — there is no build step and no `dist`. `index.d.ts` types the plugin for
+an `eslint.config.ts`; the package is MIT-licensed ([`LICENSE`](LICENSE)).
 
 ## Contents
 
@@ -3940,8 +3963,8 @@ as one tested package so they stop drifting:
   zod. The resolver rule resolves zod's own `../locales/index` import to an empty
   module in client bundles.
 
-Status: publishable, first release pending. Plain CommonJS with `index.d.ts`, no
-build step, no dependencies, MIT-licensed ([`LICENSE`](LICENSE)). What these
+**Status:** on npm. Plain CommonJS with `index.d.ts`, no build step, no
+dependencies, MIT-licensed ([`LICENSE`](LICENSE)). What these
 optimizations save, and what tree shaking breaks, is measured in
 [`docs/bundle-analysis.md`](../../docs/bundle-analysis.md).
 

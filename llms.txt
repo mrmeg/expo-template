@@ -1,25 +1,28 @@
 # Expo Template
 
-> Bun-managed Expo SDK 58 template (React Native iOS/Android + server-rendered web on a Bun server) with six reusable npm packages: `@mrmeg/expo-ui` (design system: components, semantic theme tokens, notifications, media UI), `@mrmeg/expo-media` (S3/R2 media pipeline), `@mrmeg/expo-purchases` (RevenueCat purchases, entitlement state, webhook helpers), `@mrmeg/expo-analytics` (self-hosted first-party analytics on your own Postgres: trackers, ingest, metrics, dashboard), `@mrmeg/ops` (each server function declared once as an operation definition and served to every caller: app, web, widgets, Siri, assistants), and `@mrmeg/email` (branded HTML and plain-text email from one brand object: blocks, default templates, Cognito templates, SES input). These docs teach an LLM agent to apply the template's components and best practices in another project.
+> Bun-managed Expo SDK 58 template (React Native iOS/Android + server-rendered web on a Bun server) with eight reusable workspace packages. On npm: `@mrmeg/expo-ui` (design system: components, semantic theme tokens, looks, notifications, media UI), `@mrmeg/expo-media` (S3/R2 media pipeline), `@mrmeg/expo-analytics` (self-hosted first-party analytics on your own Postgres: trackers, ingest, metrics, dashboard) and `@mrmeg/expo-metro` (Metro config wrapper: tree shaking on every build, zod locale stub). In the repo and not on npm yet: `@mrmeg/ops` (each server function declared once as an operation definition and served to every caller: app, web, widgets, Siri, assistants), `@mrmeg/email` (branded HTML and plain-text email from one brand object: blocks, default templates, Cognito templates, SES input), `@mrmeg/expo-purchases` (RevenueCat purchases, entitlement state, webhook helpers) and `@mrmeg/eslint-plugin-expo-ui` (the design-system rules as ESLint diagnostics). These docs teach an LLM agent to apply the template's components and best practices in another project.
 
 Two ways to consume this repo:
 
-- **Published packages**: `bun add @mrmeg/expo-ui` (and optionally `@mrmeg/expo-media`, `@mrmeg/expo-purchases`, `@mrmeg/expo-analytics`, `@mrmeg/ops`, `@mrmeg/email`), then read `node_modules/@mrmeg/expo-ui/LLM_USAGE.md` and the component docs it links under `docs/components/` — both ship in the npm tarball.
-- **Pattern reference**: fetch `llms-full.txt` below for everything in one request, or follow individual links. Clone `https://github.com/mrmeg/expo-template.git` when you need screen or component source, not just docs.
+- **Published packages**: `bun add @mrmeg/expo-ui` (and optionally `@mrmeg/expo-media`, `@mrmeg/expo-analytics`, `@mrmeg/expo-metro`), then read `node_modules/@mrmeg/expo-ui/LLM_USAGE.md` and the component docs it links under `docs/components/` — both ship in the npm tarball. The packages that are not on npm yet are documented below and can be installed once released.
+- **Pattern reference**: fetch `llms-full.txt` below for the guides and usage docs in one request, or follow individual links. Clone `https://github.com/mrmeg/expo-template.git` when you need screen or component source, not just docs.
 
 Links below are raw URLs on the `main` branch and can be fetched directly.
 
 ## Docs
 
-- [llms-full.txt](https://raw.githubusercontent.com/mrmeg/expo-template/main/llms-full.txt): every doc below concatenated into one file — fetch this first
+- [llms-full.txt](https://raw.githubusercontent.com/mrmeg/expo-template/main/llms-full.txt): the guides, every package's LLM usage doc, every UI component doc, the lint and Metro READMEs and the examples index in one file — fetch this first. The other package READMEs below are separate fetches
 - [llms-examples.txt](https://raw.githubusercontent.com/mrmeg/expo-template/main/llms-examples.txt): fetchable raw URLs for every demo route, screen template, component source file, form wrapper, and server-stack file
 - [Migration guide](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/migration-guide.md): migrating an existing Expo app to this baseline — tier self-assessment, server output config, loaders, ui package, screen templates, verification gates
 - [Template modernization guide](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/template-modernization-guide.md): repo map, component selection, screen templates, feature patterns, migration order, anti-patterns
+- [Brand system](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/brand.md): positioning, semantic palette with contrast floors, type, radii, elevation and rhythm, copy and motion rules, looks, what a fork replaces
 - [UI package LLM usage](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/LLM_USAGE.md): `@mrmeg/expo-ui` import paths, required app setup, theme rules, screen layout, component use-case index
 - [UI component docs](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/docs/components/index.md): one doc per `@mrmeg/expo-ui` component family (rules, gotchas, minimal examples); open only the components in use
 - [UI package README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/README.md): full `@mrmeg/expo-ui` install, setup, theming, and publishing reference
 - [Media package README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/media/README.md): `@mrmeg/expo-media` contracts, client hooks, server handler factories, processing presets
+- [Media package LLM usage](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/media/LLM_USAGE.md): `@mrmeg/expo-media` import paths, required app setup, media contracts, client hooks, server handlers, processing presets
 - [Purchases package README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/purchases/README.md): `@mrmeg/expo-purchases` RevenueCat client, entitlement store, paywall gating, pure webhook and ledger helpers, setup and store-review checklists
+- [Purchases package LLM usage](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/purchases/LLM_USAGE.md): `@mrmeg/expo-purchases` import paths, client and provider setup, entitlement resolution, gating, webhook and ledger helpers, the identifier contract
 - [Analytics package README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/analytics/README.md): `@mrmeg/expo-analytics` web and native trackers, ingest server, installable Postgres tables, metric definitions, privacy, dashboard and query API
 - [Analytics package LLM usage](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/analytics/LLM_USAGE.md): `@mrmeg/expo-analytics` setup in four steps and the rules that are easy to get wrong
 - [Ops package README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ops/README.md): `@mrmeg/ops` operation definitions, handlers and the transactional runtime (journal, undo, confirmation, outbox), roles and tenants, Drizzle and Bun SQL adapters, HTTP routes, client, React Query, assistant tools
@@ -34,13 +37,14 @@ Links below are raw URLs on the `main` branch and can be fetched directly.
 
 - [Component exports](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/index.ts): canonical list of `@mrmeg/expo-ui` components
 - [Screen templates](https://github.com/mrmeg/expo-template/tree/main/client/templates): 17 reusable screens, one folder each (`Screen.tsx` + `demo.tsx` + `meta.ts`) — Card Grid, Chat, Dashboard, Detail / Hero, Error, FAQ, Form, Hero, List, Notifications, Pricing, Profile, Search, Settings, Stats, Testimonials, Welcome
-- [Showcase registry](https://raw.githubusercontent.com/mrmeg/expo-template/main/client/showcase/registry.ts): registry linking every reusable component and screen template to its demo route
+- [Blocks](https://github.com/mrmeg/expo-template/tree/main/client/blocks): 6 blocks, composed sections of a screen, one folder each — CTA banner, FAQ section, Feature grid, Hero, Sign-in form, Stat row; rules in `client/blocks/README.md`
+- [Showcase registry](https://raw.githubusercontent.com/mrmeg/expo-template/main/client/showcase/registry.ts): registry linking every reusable component, block and screen template to its demo route
 - [Demo routes](https://github.com/mrmeg/expo-template/tree/main/app/%28main%29/%28demos%29): concrete usage examples per component and screen template
 
 ## Optional
 
-- [Repo README](https://raw.githubusercontent.com/mrmeg/expo-template/main/README.md): features, setup, scripts, architecture, theming, CI
-- [Contributing](https://raw.githubusercontent.com/mrmeg/expo-template/main/CONTRIBUTING.md): code style, workflow, PR checklist
+- [Repo README](https://raw.githubusercontent.com/mrmeg/expo-template/main/README.md): what the template is and what you get, how to try it, setup, optional features, the production server, operations, scripts, architecture, theming, CI, deployment
+- [Contributing](https://raw.githubusercontent.com/mrmeg/expo-template/main/CONTRIBUTING.md): code style, workflow, PR checklist, the verify gates
 - [AGENTS.md](https://raw.githubusercontent.com/mrmeg/expo-template/main/AGENTS.md): guidance for agents working inside this repo (not needed by external consumers)
 - [Bundle analysis](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/bundle-analysis.md): bundle-size guard usage and baseline updates
 - [Error tracking](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/error-tracking.md): Sentry runtime and native upload setup
