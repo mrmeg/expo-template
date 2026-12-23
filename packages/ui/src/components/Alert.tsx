@@ -1,4 +1,5 @@
 import { Alert as RNAlert, Platform } from "react-native";
+import { translateText } from "../lib/i18n";
 
 /**
  * Cross-platform Alert utility.
@@ -15,6 +16,10 @@ import { Alert as RNAlert, Platform } from "react-native";
  *     { text: "Delete", style: "destructive", onPress: () => handleDelete() }
  *   ]
  * });
+ *
+ * Without `buttons` the alert has one, "OK": the app's translation of
+ * `alert.ok` (`configureExpoUiI18n`), read when the alert is shown. On web a
+ * one-button alert is `window.alert`, whose button is the browser's own.
  */
 
 type AlertButton = {
@@ -30,7 +35,11 @@ interface AlertParams {
 }
 
 export const Alert = {
-  show: ({ title = "", message, buttons = [{ text: "OK" }] }: AlertParams): void => {
+  show: ({
+    title = "",
+    message,
+    buttons = [{ text: translateText("alert.ok", "OK") ?? "OK" }],
+  }: AlertParams): void => {
     if (Platform.OS === "web") {
       if (buttons.length > 1) {
         const result = window.confirm(`${title}\n${message}`);

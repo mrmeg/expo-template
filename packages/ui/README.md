@@ -110,15 +110,20 @@ import { useResources, useStyles, useTheme } from "@mrmeg/expo-ui/hooks";
 import { useTheme as useThemeDirect } from "@mrmeg/expo-ui/hooks/useTheme";
 import { globalUIStore, notify, ThemeColorScope, useThemeStore } from "@mrmeg/expo-ui/state";
 import { configureExpoUiI18n, hapticLight } from "@mrmeg/expo-ui/lib";
+import { translateText } from "@mrmeg/expo-ui/lib/i18n";
 // The root barrel re-exports the whole public surface:
 import { Button, colors, notify, UIProvider, useTheme } from "@mrmeg/expo-ui";
 ```
 
 Importable paths: root, `components`, `components/*`, `constants`,
-`constants/*`, `hooks`, `hooks/*`, `state`, `state/*`, `lib`,
+`constants/*`, `hooks`, `hooks/*`, `state`, `state/*`, `lib`, `lib/*`,
 `fonts/allo-friendly`, `fonts/allo-round`, and `jest-setup` for Jest's
 `setupFiles` only (see [Motion](#motion)). Never import from
-`dist/*` or a source checkout path.
+`dist/*` or a source checkout path. `lib/*` (from 0.48.0) is each module of
+`lib` on its own, such as `lib/i18n` or `lib/mediaTime`, for code that should
+not load the whole `lib` barrel: every module the barrel exports, plus
+`lib/mediaZoom` and `lib/webFullscreen`, which the barrel leaves out. The
+package's other internal modules are not importable.
 
 The package declares `sideEffects`: only `state/themeStore` does work at import
 time (on native it loads the saved theme and starts the OS color-scheme
@@ -173,13 +178,20 @@ render: `<InitialSchemeProvider scheme={cookieScheme}>` around the root layout
 and the client — see the template's `shared/ssrColorScheme.ts`. `useTheme()`
 paints it until the persisted preference has loaded.
 
-A Radix-backed component (`Tabs`, `Accordion`, `Collapsible`, `Select`,
-`DropdownMenu`, `Popover`) inside a server-rendered route logs a `useId`
-hydration mismatch in development, because Expo Router's server renders the app
-inside `+html.tsx` while the client hydrates `#root`. Wrap that subtree in
-`<Hydrated fallback={…}>` (from `@mrmeg/expo-ui/components`): the fallback holds
-the layout in the server HTML and the children mount in the first client render.
-Keep content that must be server-rendered outside the gate.
+A Radix-backed overlay (`Select`, `DropdownMenu`, `Popover`) inside a
+server-rendered route logs a `useId` hydration mismatch in development, because
+Expo Router's server renders the app inside `+html.tsx` while the client
+hydrates `#root`. Wrap that subtree in `<Hydrated fallback={…}>` (from
+`@mrmeg/expo-ui/components`): the fallback holds the layout in the server HTML
+and the children mount in the first client render. Keep content that must be
+server-rendered outside the gate. `Tabs`, `Accordion` and `Collapsible` can be
+server-rendered as they are: from 0.48.0 each trigger and its panel carry the
+kit's own pair of ids, which match in the server HTML, after hydration and when
+a panel opens later. A trigger's `aria-controls` is written once its panel has
+mounted, so the server HTML has none, and an `id`, `aria-controls` or
+`aria-labelledby` you pass yourself wins. `Accordion` still logs the mismatch
+in development, for the hidden button its web primitive renders beside each
+trigger.
 
 
 On iOS a light or dark choice also goes to `Appearance.setColorScheme`, so the
@@ -832,7 +844,7 @@ exported from `state`:
 
 | Treatment | Values (default first) | Changes |
 |---|---|---|
-| `segmentedSelection` | `"surface"`, `"accent"` | The drawn SegmentedControl's selected segment (web, and `size="lg"`): a raised `background` segment on the `muted` track, or an `accent` fill |
+| `segmentedSelection` | `"surface"`, `"accent"` | The drawn SegmentedControl's selected segment (web, and `size="lg"`): a raised segment on the `muted` track (`background` in light, `borderStrong` in dark), or an `accent` fill |
 | `switchTrack` | `"primary"`, `"accent"` | Switch's on-track (`primary` on every platform; `accent` keeps the iOS system green) |
 | `eyebrow` | `"sentence"`, `"uppercase"` | The `eyebrow` role: 13 medium as written, or 12 semibold uppercase with +0.08em tracking |
 | `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, or a 2px `background` gap plus a 2px `ring` |
@@ -985,8 +997,16 @@ configureExpoUiI18n((key, options) => i18n.t(key, options));
 
 If the translator returns `undefined`, an empty string, or the key itself (as
 `i18next` does when a key is missing), the kit uses its English fallback. A
-prop passed directly to a component (such as `accessibilityLabel`,
-`requiredHint`, or `ThemeSelector`'s `labels`) always wins over the key.
+prop passed directly to a component always wins over the key, for a name that
+fits one place ("Clear search" on a search field): `accessibilityLabel` on a
+part that is one control (`Drawer.Close`, `BottomSheet.Close`,
+`BottomSheet.Handle`, `InputOTP`, `MediaScrubber`), a `…Label` prop where a
+component has several (`TextInput`'s `clearLabel`, `showPasswordLabel`,
+`hidePasswordLabel` and `errorLabel`, `BottomSheet`'s `closeLabel`,
+`Drawer.Content`'s `backdropLabel`, `InputOTP`'s `cellLabel`,
+`MediaTile`'s, `MediaSelectionBar`'s and `UploadQueue`'s labels), `requiredHint`, or
+`ThemeSelector`'s `labels`. `Alert.show` takes `buttons`, and `ErrorBoundary`
+a `FallbackComponent`.
 
 #### Translation keys
 
@@ -995,6 +1015,7 @@ speaks goes through `configureExpoUiI18n` under these keys:
 
 | Key | English |
 |-----|---------|
+| `alert.ok` | `OK` |
 | `avatar.groupSummary` | `{{count}} avatars` |
 | `carousel.slide` | `Slide {{n}} of {{total}}` |
 | `carousel.status` | `{{n}} of {{total}}` |
@@ -1002,6 +1023,9 @@ speaks goes through `configureExpoUiI18n` under these keys:
 | `drawer.closeDrawer` | `Close drawer` |
 | `drawer.collapseSidebar` | `Collapse sidebar` |
 | `drawer.expandSidebar` | `Expand sidebar` |
+| `errorBoundary.description` | `Try again. If it keeps happening, close and reopen the app.` |
+| `errorBoundary.retry` | `Try again` |
+| `errorBoundary.title` | `Something went wrong` |
 | `input.clear` | `Clear input` |
 | `input.error` | `Error` |
 | `input.hidePassword` | `Hide password` |
@@ -1665,9 +1689,9 @@ render from) is written once per page view and then once resizing settles.
   `required` field, `requiredHint` (", required"); the visible label and helper
   text are hidden from assistive tech so they are not read twice. `errorText`
   stays its own element (out of the hint, which can be switched off and whose
-  change is never spoken) and is announced when it appears or changes. Pass a
-  translated `requiredHint` (default `"required"`); the package has no i18n of
-  its own. Web names the field with `aria-label`, describes it with
+  change is never spoken) and is announced when it appears or changes.
+  `requiredHint` defaults to the app's translation of `input.required`
+  (`"required"`). Web names the field with `aria-label`, describes it with
   `aria-describedby` and states `required` with `aria-required`.
 - `BottomSheet` renders the platform's native sheet through `@expo/ui`: iOS
   SwiftUI `.sheet()`, Android Material3 `ModalBottomSheet`, web HTML `<dialog>`. The

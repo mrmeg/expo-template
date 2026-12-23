@@ -120,7 +120,7 @@ export const defaultButtonShadow = true;
  *
  * | Treatment | Values (default first) | What it changes |
  * |---|---|---|
- * | `segmentedSelection` | `"surface"` · `"accent"` | SegmentedControl's selected segment where the kit draws it (web): a raised `background` pill on the `muted` track, or an `accent` fill |
+ * | `segmentedSelection` | `"surface"` · `"accent"` | SegmentedControl's selected segment where the kit draws it (web): a raised pill on the `muted` track (`background` in light, `borderStrong` in dark), or an `accent` fill |
  * | `switchTrack` | `"primary"` · `"accent"` | Switch's on-track: `primary` on every platform, or `accent` (iOS keeps the system green) |
  * | `eyebrow` | `"sentence"` · `"uppercase"` | The `eyebrow` role: 13 medium, as written, no tracking; or 12 semibold, UPPERCASE, +0.08em |
  * | `focusRing` | `"soft"` · `"offset"` | Web focus ring: a 3px `ring` halo at 50%; or a 2px `background` gap plus a 2px `ring` |

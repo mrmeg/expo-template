@@ -239,7 +239,7 @@ Check this before writing an app-local primitive. Everything comes from
 | [EmptyState](docs/components/EmptyState.md) | No-data or recoverable error regions |
 | [ErrorBoundary](docs/components/ErrorBoundary.md) | React render error fallback |
 | [Glass](docs/components/Glass.md) | Chrome floating over content: back button, chip, buy bar |
-| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
+| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed overlay (Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
 | [Icon](docs/components/Icon.md) | Registered Lucide glyphs or custom art with theme tokens |
 | [IconButton](docs/components/IconButton.md) | Icon-only command |
 | [Image](docs/components/Image.md) | Any picture |

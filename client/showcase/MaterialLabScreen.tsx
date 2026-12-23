@@ -186,6 +186,9 @@ export default function MaterialLabScreen() {
       <View style={[styles.floatingLayer, { bottom: bottomInset }]}>
         <View style={styles.floatingRow}>
           <Glass material={material} blur={blur} style={styles.buyBar}>
+            {/* Straight inside the Glass, with no wrapping View: on web the
+                glyph is a bare <svg> and has to paint over the tint (#268). */}
+            <Icon name="calendar" size={spacing.iconMd} decorative />
             <View style={styles.fill}>
               <StyledText size="lg" fontWeight="bold" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE}>Free to $15</StyledText>
               <StyledText semantic="caption" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE} style={styles.dim}>{`Fri & Sat · ${sky.time}`}</StyledText>

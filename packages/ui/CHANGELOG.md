@@ -3,6 +3,92 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.0]
+
+No app code has to change to upgrade from 0.47.0. On a server-rendered web
+route `Tabs`, `Accordion` and `Collapsible` now link each trigger to its panel
+and can come out of a `Hydrated` gate, and an app that wrapped an `Icon` in a
+`View` inside `Glass`, or set a `CardHeader`'s `paddingBottom` to steady the gap
+under it, can drop that. A test that reads `aria-controls` on an `Accordion`,
+`Collapsible` or `Tabs` trigger finds it only once the panel it names is in
+the document: none in server-rendered HTML, none on a closed item or an
+unselected tab.
+
+### Fixed
+
+- **Web: the gap under a `CardHeader` no longer depends on what the server
+  rendered first.** The header set `padding` and then `paddingBottom`. On a
+  server-rendered page those are two CSS rules, and they can reach the browser
+  in two style sheets (the one in the server's HTML and the one the page
+  builds). While the server had not yet rendered a card, only `padding` was in
+  its sheet and it won, so the gap under the header was 16 instead of 4 until
+  some page with a card had been rendered. On web the header now writes
+  `paddingTop`, `paddingHorizontal` and `paddingBottom`. Every `style` you
+  pass resolves as it did: a `padding`, `paddingVertical` or
+  `paddingHorizontal` still sets the top and sides, and `paddingBottom` the
+  gap under the header. iOS and Android keep the header's style as it was,
+  where the two never raced.
+- **Web: the same pair is gone from `TextInput` and `EmptyState`.** An
+  underlined or filled web `TextInput` set `borderWidth: 0` and then
+  `borderBottomWidth: 2`, so its bottom edge could be missing in the same
+  window; each variant now writes its border width once. A bordered
+  `EmptyState` set `padding` under the `paddingVertical` and
+  `paddingHorizontal` every `EmptyState` has, so its top and bottom padding
+  could be 24 instead of 32; the unused `padding` is removed. A test now loads
+  every kit module as iOS, Android and web and fails on a style object that
+  sets a shorthand and one of its longhands.
+- **Web: `Accordion`, `Collapsible` and `Tabs` link each trigger to its
+  panel.** They carried the ids of the Radix engine under them, and on a
+  server-rendered route those differ between the server's HTML and the
+  hydrated page: every `Accordion` trigger's `aria-controls` and the open
+  panel's `aria-labelledby` named ids that were on no element, and each trigger
+  id was in the document twice (the web primitive renders a hidden button
+  beside the visible one). The same went for a `Collapsible` or a tab opened
+  after hydration. Each trigger and its panel now carry the kit's own pair,
+  which matches in the server's HTML, after hydration and when a panel opens
+  later, and no id is repeated. A trigger's `aria-controls` is written once
+  the panel it names has mounted, and removed when that panel goes: the
+  server's HTML has none, and a selected tab or an open item whose content is
+  not rendered yet names nothing. An `id`, `aria-controls` or `aria-labelledby`
+  you pass to a trigger or a panel is kept, and the other half's link names
+  the id you gave. A tab `value` with a space in it no longer splits
+  `aria-controls` in two. `Tabs` and `Collapsible` no longer log React's
+  attribute mismatch in development. `Accordion` still does, for its hidden
+  button, whose own id and `aria-controls` the kit removes once the trigger has
+  mounted. iOS and Android are unchanged.
+- **Web: an `Icon` straight inside `Glass` is painted over the tint.** The tint
+  and the edge are positioned layers, which a browser paints over content that
+  is not positioned, so an `Icon` (a bare `<svg>`) with no `View` around it was
+  drawn under them. Both layers now sit behind whatever the `Glass` holds, and
+  the `Glass` keeps a stacking context of its own (`isolation`) whatever
+  `position` or `zIndex` your `style` gives it. `View` and text children, and
+  native, look the same as before.
+- **`Alert.show`'s default "OK" and `ErrorBoundary`'s fallback can be
+  translated.** They were the last built-in strings outside
+  `configureExpoUiI18n`. `alert.ok`, `errorBoundary.title`,
+  `errorBoundary.description` and `errorBoundary.retry` join the key table in
+  the README, with today's English as the fallback. A translator that throws
+  leaves the fallback in English, so it still draws after a crash.
+- **`SegmentedControl`'s `tintColor` note says what dark mode draws.** The
+  selected segment under the `"surface"` treatment is `background` in light and
+  `borderStrong` in dark (since 0.47.0); the prop's doc, the README and
+  `docs/brand.md` still said `background` for both. No behavior changed.
+
+### Added
+
+- **Label props for the names 0.47.0 made translatable.** A key translates a
+  name everywhere; these name one control in one place, and win over the key:
+  `TextInput` takes `clearLabel`, `showPasswordLabel`, `hidePasswordLabel` and
+  `errorLabel` (the web error icon); `BottomSheet` takes `closeLabel` for the X
+  it adds itself; `Drawer.Content` takes `backdropLabel`; `InputOTP` takes
+  `cellLabel={(position, total) => …}`. The defaults are unchanged.
+- **`lib/*` modules are importable by subpath**, such as
+  `@mrmeg/expo-ui/lib/i18n` or `@mrmeg/expo-ui/lib/mediaTime`, for code that
+  should not load the whole `lib` barrel: each module the barrel exports, plus
+  `lib/mediaZoom` and `lib/webFullscreen`. `MotionView` and `overlays`
+  resolve to their native file on iOS and Android. The package's internal
+  modules stay private: the export map blocks each one by name.
+
 ## [0.47.0]
 
 No app code has to change to upgrade from 0.46.0. On web, anything opened from

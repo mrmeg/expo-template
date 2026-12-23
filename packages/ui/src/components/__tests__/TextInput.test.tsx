@@ -1071,5 +1071,82 @@ describe("TextInput", () => {
       await fireEvent.press(toggle);
       expect(screen.getByLabelText("Ocultar contraseña")).toBeTruthy();
     });
+
+    it("names the clear button and the password toggle from the field's own props, over the keys", async () => {
+      configureExpoUiI18n((key) => ({ "input.clear": "Borrar campo", "input.showPassword": "Mostrar" })[key] ?? key);
+
+      const { rerender } = await render(
+        <TextInput label="Search" value="tea" clearable clearLabel="Clear search" placeholder="Search" />
+      );
+      expect(screen.getByLabelText("Clear search")).toBeTruthy();
+      expect(screen.queryByLabelText("Borrar campo")).toBeNull();
+
+      await rerender(
+        <TextInput
+          label="PIN"
+          value="1234"
+          secureTextEntry
+          showSecureEntryToggle
+          showPasswordLabel="Show PIN"
+          hidePasswordLabel="Hide PIN"
+          placeholder="PIN"
+        />
+      );
+      await fireEvent.press(screen.getByLabelText("Show PIN"));
+      expect(screen.getByLabelText("Hide PIN")).toBeTruthy();
+      expect(screen.queryByLabelText("Mostrar")).toBeNull();
+    });
+
+    it("asks the translator for a control's name only while that control is drawn", async () => {
+
+      const asked: string[] = [];
+
+      configureExpoUiI18n((key) => {
+
+        asked.push(key);
+
+        return key;
+
+      });
+
+      const names = ["input.clear", "input.showPassword", "input.hidePassword"];
+
+      try {
+
+        const { rerender } = await render(<TextInput value="tea" placeholder="Field" />);
+
+        expect(asked.filter((key) => names.includes(key))).toEqual([]);
+
+
+        await rerender(<TextInput value="tea" clearable placeholder="Field" />);
+
+        expect([...new Set(asked.filter((key) => names.includes(key)))]).toEqual(["input.clear"]);
+
+
+        asked.length = 0;
+
+        await rerender(<TextInput value="tea" secureTextEntry showSecureEntryToggle placeholder="Field" />);
+
+        expect([...new Set(asked.filter((key) => names.includes(key)))]).toEqual(["input.showPassword"]);
+
+      } finally {
+
+        configureExpoUiI18n(null);
+
+      }
+
+    });
+
+
+    it("keeps the English names with no props and no translator", async () => {
+      const { rerender } = await render(<TextInput label="Name" value="Ada" clearable placeholder="Name" />);
+      expect(screen.getByLabelText("Clear input")).toBeTruthy();
+
+      await rerender(
+        <TextInput label="Password" value="secret" secureTextEntry showSecureEntryToggle placeholder="Pass" />
+      );
+      await fireEvent.press(screen.getByLabelText("Show password"));
+      expect(screen.getByLabelText("Hide password")).toBeTruthy();
+    });
   });
 });
