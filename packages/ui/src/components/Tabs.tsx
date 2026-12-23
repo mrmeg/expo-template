@@ -8,6 +8,7 @@ import { useTheme } from "../hooks/useTheme";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
+import { idToken, useLinkedId } from "../hooks/useLinkedId";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { spacing } from "../constants/spacing";
 import { shouldUseNativeDriver } from "../lib/animations";
@@ -42,12 +43,31 @@ type TabsSize = "sm" | "md";
 interface TabsContextValue {
   variant: TabsVariant;
   size: TabsSize;
+  /**
+   * Web: what each trigger's and panel's id is built on (`tabIds`); `null` on
+   * native, where the primitive links them, and outside a `Tabs`.
+   *
+   * The web primitive would write Radix's `useId()` values, and under Expo
+   * Router the ones React holds after hydration are not the ones in the server
+   * HTML: a panel mounted by a later tab change got an `id` and an
+   * `aria-labelledby` its trigger did not carry. The kit's own (`useLinkedId`,
+   * `undefined` through the hydration pass) replace them on both.
+   */
+  linkedId: string | undefined | null;
 }
 
 const TabsContext = React.createContext<TabsContextValue>({
   variant: "underline",
   size: "md",
+  linkedId: null,
 });
+
+/** One tab's trigger and panel ids, or neither through the hydration pass. */
+function tabIds(linkedId: string | undefined, value: string) {
+  if (linkedId === undefined) return { triggerId: undefined, panelId: undefined };
+  const token = idToken(value);
+  return { triggerId: `${linkedId}-trigger-${token}`, panelId: `${linkedId}-panel-${token}` };
+}
 
 function useTabsContext() {
   return React.use(TabsContext);
@@ -68,7 +88,9 @@ function TabsRoot({
   children,
   ...props
 }: TabsProps) {
-  const contextValue = React.useMemo(() => ({ variant, size }), [variant, size]);
+  const webLinkedId = useLinkedId();
+  const linkedId = Platform.OS === "web" ? webLinkedId : null;
+  const contextValue = React.useMemo(() => ({ variant, size, linkedId }), [variant, size, linkedId]);
   return (
     <TabsContext.Provider value={contextValue}>
       <TabsPrimitive.Root {...props}>
@@ -126,7 +148,7 @@ export interface TabsTriggerProps extends TabsPrimitive.TriggerProps {
 
 function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTriggerProps) {
   const { theme, getShadowStyle, getFocusRingStyle } = useTheme();
-  const { variant, size } = useTabsContext();
+  const { variant, size, linkedId } = useTabsContext();
   const sizeConfig = SIZE_CONFIGS[size];
   const reduceMotion = useReducedMotion();
   const isDisabled = props.disabled ?? false;
@@ -134,6 +156,7 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
   // Determine selected state by comparing trigger value with root value
   const rootContext = TabsPrimitive.useRootContext();
   const isSelected = rootContext.value === value;
+  const ids = linkedId === null ? null : tabIds(linkedId, value);
 
   const activeOpacity = useAnimatedValue(isSelected ? 1 : 0);
 
@@ -197,6 +220,14 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
         <TabsPrimitive.Trigger
           value={value}
           {...props}
+          // Web: the kit's ids, over the ones Radix passes down (see
+          // `TabsContextValue.linkedId`). Only the selected tab's panel is in
+          // the document, so only that trigger gets `aria-controls`.
+          {...(ids && {
+            id: ids.triggerId,
+            "aria-controls": isSelected ? ids.panelId : undefined,
+            suppressHydrationWarning: true,
+          })}
           onPressIn={pressHandlers.onPressIn}
           onPressOut={pressHandlers.onPressOut}
           onFocus={showFocusRing}
@@ -281,10 +312,18 @@ export interface TabsContentProps extends TabsPrimitive.ContentProps {
 }
 
 function TabsContent({ style, children, ...props }: TabsContentProps) {
+  const { linkedId } = useTabsContext();
+  const ids = linkedId === null ? null : tabIds(linkedId, props.value);
   return (
     <TabsPrimitive.Content
       style={StyleSheet.flatten([{ marginTop: spacing.md }, style])}
       {...props}
+      // Web: the kit's ids, over Radix's (see `TabsContextValue.linkedId`).
+      {...(ids && {
+        id: ids.panelId,
+        "aria-labelledby": ids.triggerId,
+        suppressHydrationWarning: true,
+      })}
     >
       {children}
     </TabsPrimitive.Content>

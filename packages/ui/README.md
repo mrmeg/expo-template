@@ -159,13 +159,17 @@ render: `<InitialSchemeProvider scheme={cookieScheme}>` around the root layout
 and the client — see the template's `shared/ssrColorScheme.ts`. `useTheme()`
 paints it until the persisted preference has loaded.
 
-A Radix-backed component (`Tabs`, `Accordion`, `Collapsible`, `Select`,
-`DropdownMenu`, `Popover`) inside a server-rendered route logs a `useId`
-hydration mismatch in development, because Expo Router's server renders the app
-inside `+html.tsx` while the client hydrates `#root`. Wrap that subtree in
-`<Hydrated fallback={…}>` (from `@mrmeg/expo-ui/components`): the fallback holds
-the layout in the server HTML and the children mount in the first client render.
-Keep content that must be server-rendered outside the gate.
+A Radix-backed overlay (`Select`, `DropdownMenu`, `Popover`) inside a
+server-rendered route logs a `useId` hydration mismatch in development, because
+Expo Router's server renders the app inside `+html.tsx` while the client
+hydrates `#root`. Wrap that subtree in `<Hydrated fallback={…}>` (from
+`@mrmeg/expo-ui/components`): the fallback holds the layout in the server HTML
+and the children mount in the first client render. Keep content that must be
+server-rendered outside the gate. `Tabs`, `Accordion` and `Collapsible` can be
+server-rendered as they are: from 0.48.0 each trigger and its panel carry the
+kit's own pair of ids, which match in the server HTML, after hydration and when
+a panel opens later. `Accordion` still logs the mismatch in development, for
+the hidden button its web primitive renders beside each trigger.
 
 
 On iOS a light or dark choice also goes to `Appearance.setColorScheme`, so the
