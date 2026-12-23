@@ -4098,14 +4098,14 @@ It needs no build of its own: run it after the export CI already makes.
 ```json
 {
   "web": [
-    {
-      "name": "Sentry browser tracing",
-      "marker": "auto.pageload.browser",
-      "fix": "Import the @sentry/react namespace, not names from its barrel."
-    }
+    { "name": "Sentry browser tracing", "marker": "auto.pageload.browser" }
   ],
   "ios": [
-    { "name": "Plural rules polyfill", "marker": "Not a valid plural type" }
+    {
+      "name": "Plural rules polyfill",
+      "marker": "Not a valid plural type",
+      "fix": "`require` intl-pluralrules inside a function that runs, not as a bare import."
+    }
   ]
 }
 ```
@@ -4140,12 +4140,13 @@ A marker has to disappear when its module does:
    renames identifiers and keeps string contents.
 2. Avoid text inside a debug-only branch, which production builds remove, and the
    package's name, which can appear elsewhere.
-3. Search the export for it: `grep -rlF "auto.pageload.browser" dist/client/_expo/static/js/web`.
+3. Search the export for it: `grep -rlF --include='*.js' "auto.pageload.browser" dist/client/_expo/static/js/web`.
    Every file listed should be one that holds that module. The command prints the
    file too.
 4. **See it fail.** Remove the import, or write it the way that broke, export
-   again and run the check. A marker that still passes is in some other module,
-   and guards nothing.
+   again and run the check. If it still passes, either the text is also somewhere
+   else or its module still ships; both ways, this marker does not guard against
+   that mistake.
 
 The command refuses markers that make this unreliable: under 8 characters,
 non-ASCII text, quotes and backslashes (a build rewrites them), and bare
@@ -4154,7 +4155,9 @@ identifiers. `browserTracingIntegration` is the trap: the call
 
 There is no "must be absent" check, because a misspelled one would pass forever.
 
-A found marker proves the code shipped, not that it runs.
+A found marker proves the code shipped, not that it runs. The Sentry check above
+catches the tracing integration leaving the bundle, not tracing that ships and
+sends nothing.
 
 ### From code
 
