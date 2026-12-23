@@ -9,6 +9,7 @@ import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { notify } from "@mrmeg/expo-ui/state";
 
 import type { SampleScreen } from "./context";
 import { ActionButton, ListPanel, MockTabBar, SampleFrame, ScreenHeader, SectionLabel } from "./parts";
@@ -99,10 +100,10 @@ export function SettingsSample({ framed, onNavigate }: { framed: boolean; onNavi
 
           <View style={[styles.gutter, styles.actions]}>
             <View style={styles.buttonRow}>
-              <ActionButton text="Save changes" size="sm" onPress={() => {}} />
-              <ActionButton text="Cancel" preset="outline" size="sm" onPress={() => {}} />
+              <ActionButton text="Save changes" size="sm" onPress={() => notify.info("You pressed Save changes")} />
+              <ActionButton text="Cancel" preset="outline" size="sm" onPress={() => notify.info("You pressed Cancel")} />
             </View>
-            <ActionButton text="Delete account" preset="ghost" size="sm" color={theme.colors.destructive} onPress={() => {}} />
+            <ActionButton text="Delete account" preset="ghost" size="sm" color={theme.colors.destructive} onPress={() => notify.info("You pressed Delete account")} />
           </View>
         </View>
 

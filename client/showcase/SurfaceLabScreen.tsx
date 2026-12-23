@@ -13,7 +13,7 @@ import { Separator } from "@mrmeg/expo-ui/components/Separator";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { useThemeStore } from "@mrmeg/expo-ui/state";
+import { notify, useThemeStore } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -414,7 +414,7 @@ export default function SurfaceLabScreen() {
               />
             </ItemActions>
           </Item>
-          <Item onPress={() => {}}>
+          <Item onPress={() => notify.info("You pressed Appearance")}>
             <ItemMedia icon="moon" />
             <ItemContent>
               <ItemTitle>Appearance</ItemTitle>
