@@ -250,8 +250,9 @@ Everything the Expo app shows on a phone, from the same source:
   element tree and drawn by the platform. A button's colour is a `tintColor`
   prop, a `color` style, or the `color` prop of the button or its icon (an
   element with a `name`), in that order; a value that is not a colour is passed
-  over. With none it takes the screen's `headerTintColor`, unless it is
-  disabled: the platform colours that one.
+  over. With none it takes the `headerTintColor` its screen ends up with, from
+  the stack's `screenOptions`, the screen's `options` or the screen itself, and
+  follows it when it changes. A disabled one does not: the platform colours it.
 - **App state.** Active, inactive and background, as `AppState` reports them.
 - **Media.** Native photo library picker (`PHPickerViewController` on iOS,
   Android Photo Picker on Android) with multi-select, metadata and EXIF; local
