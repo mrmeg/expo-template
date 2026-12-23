@@ -54,6 +54,23 @@ describe("TextInput on web", () => {
     expect(screen.getByPlaceholderText("Email address")).toBeTruthy();
   });
 
+  it.each([
+    ["outline", { borderWidth: 1 }, "borderBottomWidth"],
+    ["underlined", { borderBottomWidth: 2, borderRadius: 0 }, "borderWidth"],
+    ["filled", { borderBottomWidth: 2 }, "borderWidth"],
+  ] as const)(
+    "writes the %s edge once, never a shorthand with a longhand over it",
+    async (variant, expected, absent) => {
+      await render(<TextInput variant={variant} placeholder="Email address" />);
+
+      // The other form is not set at all: with both on the element, the
+      // shorthand could win on a server-rendered page (#257).
+      const style = StyleSheet.flatten(screen.getByPlaceholderText("Email address").props.style);
+      expect(style).toMatchObject(expected);
+      expect(style).not.toHaveProperty(absent);
+    },
+  );
+
   it("names the input from label", async () => {
     await render(<TextInput label="Email" placeholder="Email address" />);
 

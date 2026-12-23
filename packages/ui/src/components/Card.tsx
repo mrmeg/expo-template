@@ -175,11 +175,30 @@ export interface CardHeaderProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** True when `style` sets any of `properties`. */
+function sets(style: ViewStyle | undefined, ...properties: (keyof ViewStyle)[]): boolean {
+  return !!style && properties.some((property) => style[property] != null);
+}
+
 function CardHeader({ children, style: styleOverride }: CardHeaderProps) {
   const { styles } = useCardContext();
+  // The header's padding is written as longhands (see `createCardStyles`), and
+  // a longhand beats a shorthand. So a caller's `padding` or `paddingVertical`
+  // would no longer reach the top and sides as it did when the header wrote
+  // `padding` itself: each edge the caller's shorthand covers is left to it.
+  // The bottom stays the header's unless `paddingBottom` is passed, as before.
+  const own = StyleSheet.flatten(styleOverride) as ViewStyle | undefined;
+  const all = sets(own, "padding");
 
   return (
-    <View style={[styles.header, styleOverride]}>
+    <View
+      style={[
+        styles.header,
+        !all && !sets(own, "paddingVertical", "paddingBlock", "paddingBlockStart") && styles.headerTop,
+        !all && !sets(own, "paddingInline") && styles.headerSides,
+        styleOverride,
+      ]}
+    >
       {children}
     </View>
   );
@@ -270,10 +289,22 @@ const createCardStyles = (theme: Theme) =>
     cardGhost: {
       backgroundColor: "transparent",
     } as ViewStyle,
+    // The header's padding is three longhands, never `padding` with
+    // `paddingBottom` over it. On server-rendered web a shorthand and its
+    // longhand are two rules that can reach the page in two sheets, and then
+    // the shorthand won: the gap under the header was `cardPadding` until the
+    // server had rendered a page that used a Card (#257). The top and sides
+    // are their own styles so `CardHeader` can leave an edge to a caller's
+    // shorthand.
     header: {
-      padding: spacing.cardPadding,
       paddingBottom: spacing.xs,
       gap: spacing.xs,
+    } as ViewStyle,
+    headerTop: {
+      paddingTop: spacing.cardPadding,
+    } as ViewStyle,
+    headerSides: {
+      paddingHorizontal: spacing.cardPadding,
     } as ViewStyle,
     content: {
       paddingHorizontal: spacing.cardPadding,

@@ -82,6 +82,19 @@ describe("EmptyState", () => {
     });
   });
 
+  it("keeps the same padding with and without the border, as two axis longhands", async () => {
+    for (const bordered of [false, true]) {
+      const { toJSON, unmount } = await render(<EmptyState title="Nothing here" bordered={bordered} />);
+      const container = toJSON() as unknown as { props: { style: StyleProp<ViewStyle> } };
+      const flatStyle = (StyleSheet.flatten(container.props.style) ?? {}) as Record<string, unknown>;
+      expect(flatStyle).toMatchObject({ paddingVertical: spacing.xl, paddingHorizontal: spacing.lg });
+      // `bordered` used to add `padding` under these, which did nothing on
+      // native and could win on a server-rendered web page (#257).
+      expect(flatStyle.padding).toBeUndefined();
+      await unmount();
+    }
+  });
+
   it("renders the icon inside a fixed-size media slot", async () => {
     await render(<EmptyState title="No inbox" icon="info" />);
     const icon = screen.getByTestId("icon-info", { includeHiddenElements: true });

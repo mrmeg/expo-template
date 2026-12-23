@@ -580,8 +580,6 @@ function WebTextInput({
               paddingLeft: inputPaddingLeft,
               paddingRight: inputPaddingRight,
             },
-            variant === "underlined" && styles.underlined,
-            variant === "filled" && styles.filled,
             style,
             focused && focusedStyle,
             isDisabled && styles.disabled,
@@ -1490,21 +1488,19 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
       borderRadius: variant === "underlined" ? 0 : spacing.radiusSm,
       justifyContent: "center",
     },
+    // The web field's edge. Each variant writes its border width once: `outline`
+    // as `borderWidth`, the other two as `borderBottomWidth` alone, over the
+    // 0-wide border react-native-web's own reset gives every field. They used
+    // to stack `borderWidth: 0` and `borderBottomWidth: 2` on one element,
+    // and on server-rendered web a shorthand and its longhand are two rules
+    // that can reach the page in two sheets, where the shorthand won and the
+    // bottom edge went with it (#257).
     input: {
       // fontFamily is resolved per-render through the theme store (see
       // `useFontStyle("regular")` in WebTextInput) so `setFonts` applies.
-      borderRadius: spacing.radiusSm,
-      borderWidth: 1,
+      borderRadius: variant === "underlined" ? 0 : spacing.radiusSm,
+      ...(variant === "outline" ? { borderWidth: 1 } : { borderBottomWidth: 2 }),
       ...(Platform.OS === "web" && { outlineStyle: "none" as any }),
-    },
-    underlined: {
-      borderRadius: 0,
-      borderWidth: 0,
-      borderBottomWidth: 2,
-    },
-    filled: {
-      borderWidth: 0,
-      borderBottomWidth: 2,
     },
     disabled: {
       opacity: interaction.disabledOpacity,
