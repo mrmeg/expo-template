@@ -252,7 +252,34 @@ const NOT_FOUND = '+not-found'
  * top when the stack has none. `link` is a URL the system handed the app: back to the screen when
  * the stack has it, and a push otherwise. "The screen" is the route with the same path params.
  */
-type How = 'push' | 'navigate' | 'replace' | 'dismissTo' | 'link'
+export type How = 'push' | 'navigate' | 'replace' | 'dismissTo' | 'link'
+
+/** What an app decides for itself about its navigation. */
+export interface RouterOptions {
+  /**
+   * Opens `href` in place of the router's own rules, for an app whose screens are not laid out as
+   * Expo Router's are, or that keeps some of them shut. Every call that names an href comes through
+   * here: `router`, `Link`, `Redirect` and links that arrive while the app runs.
+   *
+   * It runs when the call's turn comes, held calls included, so the stack it reads on
+   * `navigationRef` is the one it changes. It dispatches there itself, and puts a screen in place
+   * of the one on top with `replaceTop`, which takes `again`: that makes the whole call once more.
+   */
+  go?: (href: Href, how: How, again: () => void) => void
+  /**
+   * Where a link goes instead, as `redirectSystemPath` in an Expo app's `app/+native-intent.ts`:
+   * another link, or a path that starts with `/`. Null opens nothing. It answers at once, not with
+   * a promise, because the launch link's screen is there from the first frame.
+   */
+  redirectSystemPath?: (event: { path: string; initial: boolean }) => string | null
+}
+
+let options: RouterOptions = {}
+
+/** Call it once, beside `configureRoutes`. A later call takes the place of the one before. */
+export function configureRouter(next: RouterOptions): void {
+  options = next
+}
 
 /** A navigation call, as the hold keeps it until the first screen is up. */
 type HeldCall =
@@ -323,34 +350,33 @@ function keysWithin(route: { key?: string; state?: AnyState }): string[] {
 }
 
 /**
- * Opens `href`. Returns true when it did so with `replaceTop`, whose second step runs on a timer.
+ * Opens `href` by Expo Router's rules, unless the app has its own (`RouterOptions.go`). `again` is
+ * what a screen that holds its removal does when the user lets it go.
  *
  * An href that matches no route opens the app's `+not-found` screen, as Expo Router does, and
  * never a second copy over one already showing. An app with no such screen gets a warning.
  */
-function goNow(href: Href, how: How): boolean {
+function goNow(href: Href, how: How, again: () => void): void {
   const target = resolveHref(href)
   const state = navigationRef.getRootState()
   const top = state?.routes[state.index]
   const inStack = (name: string) => state?.routes.some(each => each.name === name) === true
-  // What a screen that holds its removal does when the user lets it go.
-  const again = () => hold.submit({ href: href, how: how })
   if (target === undefined) {
     if (!routes.some(route => route.name === NOT_FOUND)) {
       console.warn(`[router] no route matches ${typeof href === 'string' ? href : href.pathname}`)
-      return false
+      return
     }
-    if (top?.name === NOT_FOUND) return false
+    if (top?.name === NOT_FOUND) return
     if (how === 'replace') {
       replaceTop(NOT_FOUND, undefined, again)
-      return true
+      return
     }
     navigationRef.dispatch(StackActions.push(NOT_FOUND))
-    return false
+    return
   }
   const { route, params } = target
   // Its own href is one more way to ask for a second copy.
-  if (route.name === NOT_FOUND && top?.name === NOT_FOUND) return false
+  if (route.name === NOT_FOUND && top?.name === NOT_FOUND) return
   if (route.tabOf !== undefined) {
     // A tab is reached through the screen that holds the tab bar.
     const inside = { screen: route.name, params: params }
@@ -361,26 +387,26 @@ function goNow(href: Href, how: How): boolean {
       // returns to the screen it was made from.
       if (inStack(route.tabOf)) {
         navigationRef.dispatch(CommonActions.navigate(route.tabOf, inside, { pop: true }))
-        return false
+        return
       }
       // No tab bar's screen under this one: a replace has this screen to take out, and so has a
       // `dismissTo` with nothing to go back to. Navigating would leave it under the tabs, for Back
       // to return to.
       if (how === 'replace' || how === 'dismissTo') {
         replaceTop(route.tabOf, inside, again)
-        return true
+        return
       }
     }
     navigationRef.dispatch(CommonActions.navigate(route.tabOf, inside))
-    return false
+    return
   }
   if (how === 'push') {
     navigationRef.dispatch(StackActions.push(route.name, params))
-    return false
+    return
   }
   if (how === 'replace') {
     replaceTop(route.name, params, again)
-    return true
+    return
   }
   if (how === 'dismissTo' || how === 'link') {
     const at = state === undefined ? -1 : indexInStack(state as NavigationState, route, params)
@@ -394,7 +420,7 @@ function goNow(href: Href, how: How): boolean {
         // Asked before the pop, so that `repeat` does both steps: the pop alone would leave the
         // href's other params behind.
         const going = state.routes.slice(at + 1, state.index + 1).reverse().flatMap(each => keysWithin(each))
-        if (askBeforeRemoving(going, pop, again)) return false
+        if (askBeforeRemoving(going, pop, again)) return
         navigationRef.dispatch(pop)
       }
       // On top now, it is given the href's other params (a query), which moves nothing. A screen
@@ -406,20 +432,19 @@ function goNow(href: Href, how: How): boolean {
         // Aimed at the root stack: a navigator inside the screen may have a route of this name too.
         navigationRef.dispatch({ ...CommonActions.navigate(route.name, params), target: after.key })
       }
-      return false
+      return
     }
     if (how === 'dismissTo') {
       // Not in the stack: it takes the place of the screen on top, as in Expo Router.
       replaceTop(route.name, params, again)
-      return true
+      return
     }
     // A link to a screen the stack does not have opens it over the one on top. `navigate` would
     // instead rewrite the top screen's params when that is another record of the same route.
     navigationRef.dispatch(StackActions.push(route.name, params))
-    return false
+    return
   }
   navigationRef.dispatch(CommonActions.navigate(route.name, params))
-  return false
 }
 
 // ---------------------------------------------------------------------------
@@ -550,9 +575,12 @@ export function runGuardedReplaceReset(
 }
 
 let cancelActiveReplaceGuard: (() => void) | undefined
+/** A `replaceTop` has done its first step and not its second. `perform` clears it and reads it. */
+let replacing = false
 
 /**
- * `replace`, as a push followed by taking the old screen out from under the new one.
+ * Puts a screen in place of the one on top of the root stack: `replace`, as a push followed by
+ * taking the old screen out from under the new one. A call made meanwhile waits for both.
  *
  * React Navigation's own REPLACE swaps the top route in one step. NitroUI 0.6.1's
  * native stack reads a top screen that went away as the user going back, and
@@ -561,7 +589,7 @@ let cancelActiveReplaceGuard: (() => void) | undefined
  * A screen that holds its removal (`usePreventRemove`) is asked before the push. Asked by the
  * second step, it would be under the new screen already. `again` is the call to make if it is let go.
  */
-function replaceTop(name: string, params: object | undefined, again: () => void): void {
+export function replaceTop(name: string, params: object | undefined, again: () => void): void {
   const before = navigationRef.getRootState()
   const replaced = before?.routes[before.index]
   if (replaced !== undefined && askBeforeRemoving(keysWithin(replaced), StackActions.replace(name, params), again)) return
@@ -570,11 +598,13 @@ function replaceTop(name: string, params: object | undefined, again: () => void)
   cancelActiveReplaceGuard?.()
   cancelActiveReplaceGuard = undefined
 
-  navigationRef.dispatch(StackActions.push(name, params))
+  // Aimed at the root stack: a navigator inside the screen may have a route of this name too.
+  navigationRef.dispatch({ ...StackActions.push(name, params), target: before?.key })
   if (replaced === undefined) return
   // Nothing opened (the navigator has no such screen), so there is nothing to take the old one out for.
   const pushed = navigationRef.getRootState()
   if (pushed?.routes[pushed.index]?.key === replaced.key) return
+  replacing = true
   setTimeout(() => {
     if (!navigationRef.isReady()) return
     const state = navigationRef.getRootState()
@@ -632,10 +662,12 @@ function canDismissAll(): boolean {
  */
 function perform(call: HeldCall): number {
   const before = rootScreens()
-  let replaced = false
+  replacing = false
   if ('href' in call) {
-    if (call.still !== undefined && !call.still()) return 0
-    replaced = goNow(call.href, call.how)
+    const { href, how, still } = call
+    if (still !== undefined && !still()) return 0
+    const open = options.go ?? goNow
+    open(href, how, () => hold.submit({ href: href, how: how }))
   } else if (call.how === 'back') {
     if (navigationRef.canGoBack()) navigationRef.goBack()
   } else if (canDismissAll()) {
@@ -643,7 +675,7 @@ function perform(call: HeldCall): number {
   }
   if (rootScreens() === before) return 0
   // A replace is a push, then the old screen taken out once the push has settled.
-  if (replaced) return PUSH_SETTLES_MS + UNMOUNT_FLUSH_MS
+  if (replacing) return PUSH_SETTLES_MS + UNMOUNT_FLUSH_MS
   return Platform.OS === 'android' ? 0 : PUSH_SETTLES_MS
 }
 
@@ -702,8 +734,21 @@ export const router = {
   prefetch(_href: Href) {},
 }
 
+/** The path a link asks for, once the app has had its say. Null when the app drops the link. */
+function pathOfIncoming(url: string, initial: boolean): string | null | undefined {
+  let to: string | null = url
+  try {
+    if (options.redirectSystemPath !== undefined) to = options.redirectSystemPath({ path: url, initial: initial })
+  } catch (error) {
+    console.warn(`[router] redirectSystemPath failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (!to) return null
+  return to.startsWith('/') ? to : pathOfLink(to)
+}
+
 let watchingLinks = false
-let launchLinkShown = false
+/** The link that started the app has been shown, or dropped: `watchLinks` leaves it alone. */
+let launchLinkDone = false
 let linkSubscription: { remove(): void } | undefined
 
 /**
@@ -719,16 +764,17 @@ let linkSubscription: { remove(): void } | undefined
  */
 export function initialLinkState(root: string): InitialState | undefined {
   const url = AppEvents.getInitialURL() ?? null
-  const path = url === null ? undefined : pathOfLink(url)
-  if (path === undefined) return undefined
+  const path = url === null ? undefined : pathOfIncoming(url, true)
+  if (path === null) launchLinkDone = true
+  if (path === null || path === undefined) return undefined
   const target = resolveHref(path)
   if (target === undefined) {
     // A link to nothing starts on the not-found screen, over the root, when the app has one.
     if (!routes.some(route => route.name === NOT_FOUND)) return undefined
-    launchLinkShown = true
+    launchLinkDone = true
     return linkState({ name: NOT_FOUND, params: {} }, root) as InitialState
   }
-  launchLinkShown = true
+  launchLinkDone = true
   return linkState({ name: target.route.name, tabOf: target.route.tabOf, params: target.params }, root) as InitialState
 }
 
@@ -741,12 +787,12 @@ export function initialLinkState(root: string): InitialState | undefined {
 export function watchLinks(): void {
   if (watchingLinks) return
   watchingLinks = true
-  const open = (url: string | null) => {
-    const path = url === null ? undefined : pathOfLink(url)
-    if (path !== undefined) go(path, 'link')
+  const open = (url: string | null, initial: boolean) => {
+    const path = url === null ? undefined : pathOfIncoming(url, initial)
+    if (path !== null && path !== undefined) go(path, 'link')
   }
-  if (!launchLinkShown) void Linking.getInitialURL().then(open)
-  linkSubscription = Linking.addEventListener('url', event => open(event.url))
+  if (!launchLinkDone) void Linking.getInitialURL().then(url => open(url, true))
+  linkSubscription = Linking.addEventListener('url', event => open(event.url, false))
 }
 
 /** Forgets that links are watched and that the launch link was shown. For tests: an app watches once. */
@@ -754,7 +800,7 @@ export function resetLinksForTests(): void {
   linkSubscription?.remove()
   linkSubscription = undefined
   watchingLinks = false
-  launchLinkShown = false
+  launchLinkDone = false
 }
 
 export function useRouter() {
