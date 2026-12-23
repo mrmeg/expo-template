@@ -72,6 +72,8 @@ interface TabsContextValue {
    * half names the other by the id it really has. `null` where `linkedId` is.
    */
   links: LinkRegistry | null;
+  /** The values of the disabled triggers, which the root never selects. */
+  disabledValues: Set<string>;
 }
 
 const TabsContext = React.createContext<TabsContextValue>({
@@ -79,6 +81,7 @@ const TabsContext = React.createContext<TabsContextValue>({
   size: "md",
   linkedId: null,
   links: null,
+  disabledValues: new Set(),
 });
 
 /** One tab's trigger and panel ids, or neither through the hydration pass. */
@@ -105,19 +108,29 @@ function TabsRoot({
   variant = "underline",
   size = "md",
   children,
+  onValueChange,
   ...props
 }: TabsProps) {
   const webLinkedId = useLinkedId();
   const webLinks = useLinkRegistry();
   const linkedId = Platform.OS === "web" ? webLinkedId : null;
   const links = Platform.OS === "web" ? webLinks : null;
+  const [disabledValues] = React.useState(() => new Set<string>());
   const contextValue = React.useMemo(
-    () => ({ variant, size, linkedId, links }),
-    [variant, size, linkedId, links],
+    () => ({ variant, size, linkedId, links, disabledValues }),
+    [variant, size, linkedId, links, disabledValues],
   );
   return (
     <TabsContext.Provider value={contextValue}>
-      <TabsPrimitive.Root {...props}>
+      <TabsPrimitive.Root
+        {...props}
+        // Web: the primitive disables the pressable but does not tell Radix,
+        // which selects a tab on mouse down, on focus and on Space or Enter.
+        // Every one of those ends here.
+        onValueChange={(next) => {
+          if (!disabledValues.has(next)) onValueChange(next);
+        }}
+      >
         {children}
       </TabsPrimitive.Root>
     </TabsContext.Provider>
@@ -172,7 +185,7 @@ export interface TabsTriggerProps extends TabsPrimitive.TriggerProps {
 
 function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTriggerProps) {
   const { theme, getShadowStyle, getFocusRingStyle } = useTheme();
-  const { variant, size, linkedId, links } = useTabsContext();
+  const { variant, size, linkedId, links, disabledValues } = useTabsContext();
   const sizeConfig = SIZE_CONFIGS[size];
   const reduceMotion = useReducedMotion();
   const isDisabled = props.disabled ?? false;
@@ -183,6 +196,14 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
   const ids = linkedId === null ? null : tabIds(linkedId, value);
   const own = props as LinkAttributes;
   useLinkedHalf(links, "trigger", value, own.id);
+
+  React.useEffect(() => {
+    if (!isDisabled) return;
+    disabledValues.add(value);
+    return () => {
+      disabledValues.delete(value);
+    };
+  }, [isDisabled, value, disabledValues]);
 
   const activeOpacity = useAnimatedValue(isSelected ? 1 : 0);
 
@@ -263,8 +284,9 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
             triggerBaseStyle,
             pillActiveStyle,
             style,
-            // Last, so a caller's `boxShadow` cannot take the ring away.
-            focused && !isDisabled && focusRingStyle,
+            // Last, so a caller's `boxShadow` cannot take the ring away. On web
+            // the arrow keys stop on a disabled tab too, so it shows there.
+            focused && (Platform.OS === "web" || !isDisabled) && focusRingStyle,
           ])}
         >
           <View style={triggerContentStyles.container}>

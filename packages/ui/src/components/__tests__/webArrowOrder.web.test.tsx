@@ -166,6 +166,78 @@ it.each(GROUPS)("%s: the same after leaving the group and coming back", async (_
   expect(await walk("ArrowLeft", 4)).toEqual(["a", "d", "c", "b"]);
 });
 
+describe("a disabled item", () => {
+  /** `b` is disabled; returns what the group asked its owner to select. */
+  async function renderGroup(kind: "tabs" | "radio", disabled = true) {
+    const chosen: string[] = [];
+    function App({ off }: { off: boolean }) {
+      const [value, setValue] = React.useState("a");
+      const choose = (next: string) => {
+        chosen.push(next);
+        setValue(next);
+      };
+      return kind === "tabs" ? (
+        <Tabs value={value} onValueChange={choose}>
+          <TabsList>
+            {["a", "b", "c"].map((id) => (
+              <TabsTrigger key={id} value={id} testID={id} disabled={off && id === "b"}>
+                <Text testID={`${id}-label`}>{id}</Text>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      ) : (
+        <RadioGroup value={value} onValueChange={choose}>
+          {["a", "b", "c"].map((id) => (
+            <RadioGroupItem key={id} value={id} testID={id} label={id} disabled={off && id === "b"} />
+          ))}
+        </RadioGroup>
+      );
+    }
+    await render(<App off={disabled} />);
+    return { chosen, setDisabled: (off: boolean) => render(<App off={off} />) };
+  }
+  const press = (id: string) =>
+    act(async () => {
+      byId(id).dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      byId(id).click();
+      await settle();
+    });
+  const key = (name: string) =>
+    act(async () => {
+      document.activeElement?.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      await settle();
+    });
+  const ringed = (id: string) =>
+    [byId(id), ...byId(id).querySelectorAll<HTMLElement>("*")].some((el) =>
+      dom.window.getComputedStyle(el).boxShadow.includes("0 0 0 3px"));
+
+  it("Tabs: no press, focus or key opens it", async () => {
+    const { chosen, setDisabled } = await renderGroup("tabs");
+    await press("b-label");
+    await focus("b");
+    await key(" ");
+    await key("Enter");
+    expect(chosen).toEqual([]);
+    expect(byId("a").getAttribute("aria-selected")).toBe("true");
+    expect(byId("b").getAttribute("aria-disabled")).toBe("true");
+
+    await setDisabled(false);
+    await press("b-label");
+    expect(chosen).toEqual(["b"]);
+  });
+
+  it.each(["tabs", "radio"] as const)("%s: the arrows pass over it, and the ring shows where they are", async (kind) => {
+    const { chosen } = await renderGroup(kind);
+    await focus("a");
+    expect(await walk("ArrowRight", 1)).toEqual(["b"]);
+    expect(ringed("b")).toBe(true);
+    expect(chosen).toEqual([]);
+    expect(await walk("ArrowRight", 1)).toEqual(["c"]);
+    expect(ringed("b")).toBe(false);
+  });
+});
+
 it("ThemeSelector: one Tab stop, and the arrows choose and wrap", async () => {
   const chosen: string[] = [];
   function App() {

@@ -3,6 +3,22 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.49.0]
+
+No app code has to change to upgrade from 0.48.0.
+
+### Fixed
+
+- **Web: a disabled tab no longer opens.** Pressing the label of a disabled
+  `TabsTrigger` selected it, and so did reaching it with an arrow key, Space or
+  Enter: the primitive disables the pressable but does not tell Radix, which
+  selects a tab by itself. `Tabs` no longer calls `onValueChange` for a disabled
+  trigger. iOS and Android never did.
+- **Web: keyboard focus shows on a disabled tab or radio.** The arrow keys stop
+  on a disabled `TabsTrigger` or `RadioGroupItem` without selecting it, so that
+  a keyboard or screen reader user can find it. The focus ring was hidden there,
+  so focus seemed to vanish until the next arrow press.
+
 ## [0.48.0]
 
 No app code has to change to upgrade from 0.47.0, unless it uses one of the 12
