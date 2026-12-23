@@ -1,7 +1,8 @@
-import React, { ReactNode, useRef, useState } from "react";
+import React, { ReactNode, useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   View,
   Animated,
+  Platform,
   StyleSheet,
   StyleProp,
   ViewStyle,
@@ -10,6 +11,7 @@ import {
 } from "react-native";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
+import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { StatusBar } from "@mrmeg/expo-ui/components/StatusBar";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
@@ -44,7 +46,10 @@ export interface DetailHeroScreenProps {
   title: string;
   subtitle?: string;
   heroIcon?: IconName;
-  /** Replaces the hero's icon and title, for an image or illustration. */
+  /**
+   * Replaces the hero's icon and title, for an image or illustration. On web
+   * the hero's title is the page's `<h1>`, so give your own title that role.
+   */
   heroContent?: ReactNode;
   /** The hero's height; it grows past it when its content needs more room (a large text size). @default 250 */
   heroHeight?: number;
@@ -69,7 +74,8 @@ export interface DetailHeroScreenProps {
    * Whether this screen is the one on top. The hero sets the status bar ink
    * that reads on its fill, and a screen pushed over this one would inherit
    * that ink: pass the navigator's focus state (`useIsFocused()` from
-   * expo-router) and the ink is released while the hero is covered.
+   * expo-router) and the ink is released while the hero is covered. On web a
+   * covered screen stays in the document, and its title stops being an `<h1>`.
    * @default true
    */
   focused?: boolean;
@@ -84,6 +90,15 @@ const OVERLAP = 30;
 const STICKY_BAR_HEIGHT = 48;
 /** The floating back button's box (an `lg` IconButton) plus the gap under it. */
 const BACK_BUTTON_ZONE = spacing.xs + 48 + spacing.sm;
+/** On web the title bar shows once this share of the hero, or less, is still in view. */
+const HERO_LEFT_WHEN_BAR_SHOWS = 0.35;
+/** `sticky` is web only, so React Native's style types do not list it. */
+const WEB_STICKY = { position: "sticky" } as unknown as ViewStyle;
+
+/** On web the hero's title is the page's `<h1>` and each section's an `<h2>`; iOS and Android have no levels. */
+function webHeading(level: 1 | 2) {
+  return Platform.OS === "web" ? { accessibilityRole: "header" as const, "aria-level": level } : null;
+}
 
 export function DetailHeroScreen({
   title,
@@ -147,6 +162,103 @@ export function DetailHeroScreen({
     if (next !== pastHero) setPastHero(next);
   };
 
+  const heroInner = (
+    <View
+      style={styles.heroContentInner}
+      onLayout={(event) => setHeroContentHeight(Math.ceil(event.nativeEvent.layout.height))}
+    >
+      {heroContent || (
+        <>
+          {heroIcon && <Icon name={heroIcon} size={48} color={heroFg} decorative />}
+          <SectionHeader
+            align="center"
+            title={title}
+            description={subtitle}
+            style={styles.heroSectionHeader}
+            titleProps={{ style: { color: heroFg }, ...(focused ? webHeading(1) : null) }}
+            descriptionProps={{ style: { color: heroFg, opacity: 0.85 } }}
+          />
+        </>
+      )}
+    </View>
+  );
+
+  const content = (
+    <View style={styles.column}>
+      {/* Facts: flat label and value pairs, no icons */}
+      {stats && stats.length > 0 && (
+        <View style={styles.statsRow}>
+          {stats.map((stat) => (
+            <View key={stat.label} style={styles.statItem} accessible accessibilityLabel={`${stat.value} ${stat.label}`}>
+              <SansSerifBoldText size="xl" style={styles.statValue}>{stat.value}</SansSerifBoldText>
+              <SansSerifText size="sm" style={styles.statLabel}>{stat.label}</SansSerifText>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* Sections */}
+      {sections?.map((section) => (
+        <View key={section.title} style={styles.section}>
+          <SansSerifBoldText size="lg" style={styles.sectionTitle} accessibilityRole="header" {...webHeading(2)}>
+            {section.title}
+          </SansSerifBoldText>
+          {section.content}
+        </View>
+      ))}
+
+      {/* Plain list: rows carry their own 16 pt inset */}
+      {listItems && listItems.length > 0 && (
+        <ItemGroup title={listTitle} style={styles.list}>
+          {listItems.map((entry) => (
+            <Item key={entry}>
+              <ItemContent>
+                <ItemTitle>{entry}</ItemTitle>
+              </ItemContent>
+            </Item>
+          ))}
+        </ItemGroup>
+      )}
+
+      {/* Action */}
+      {(primaryAction || secondaryAction) && (
+        <View style={styles.actions}>
+          {primaryAction && (
+            <Button preset="default" size="lg" fullWidth onPress={primaryAction.onPress} text={primaryAction.label} />
+          )}
+          {secondaryAction && (
+            <Button preset="outline" size="lg" fullWidth onPress={secondaryAction.onPress} text={secondaryAction.label} />
+          )}
+        </View>
+      )}
+    </View>
+  );
+
+  if (Platform.OS === "web") {
+    return (
+      <WebDetailHeroPage
+        title={title}
+        onBack={onBack}
+        heroHeight={heroHeight}
+        heroStyle={{ height: heroHeight, backgroundColor: heroBg }}
+        hero={
+          <View
+            style={[
+              styles.heroContent,
+              { paddingTop: heroTopClearance },
+              heroGrown && { paddingBottom: OVERLAP + spacing.lg },
+            ]}
+          >
+            {heroInner}
+          </View>
+        }
+        style={styleOverride}
+      >
+        {content}
+      </WebDetailHeroPage>
+    );
+  }
+
   // Reduce Motion: no parallax and no cross-fades. The hero scrolls with the
   // page and the sticky bar appears at once when the hero has gone.
   const heroTranslateY = reduceMotion
@@ -203,24 +315,7 @@ export function DetailHeroScreen({
             heroGrown && { paddingBottom: OVERLAP + spacing.lg },
           ]}
         >
-          <View
-            style={styles.heroContentInner}
-            onLayout={(event) => setHeroContentHeight(Math.ceil(event.nativeEvent.layout.height))}
-          >
-            {heroContent || (
-              <>
-                {heroIcon && <Icon name={heroIcon} size={48} color={heroFg} decorative />}
-                <SectionHeader
-                  align="center"
-                  title={title}
-                  description={subtitle}
-                  style={styles.heroSectionHeader}
-                  titleProps={{ style: { color: heroFg } }}
-                  descriptionProps={{ style: { color: heroFg, opacity: 0.85 } }}
-                />
-              </>
-            )}
-          </View>
+          {heroInner}
         </View>
       </Animated.View>
 
@@ -238,54 +333,7 @@ export function DetailHeroScreen({
         <View style={{ height: heroHeight - OVERLAP }} />
 
         <View style={[styles.contentSheet, { minHeight: windowHeight }]}>
-          <View style={styles.column}>
-            {/* Facts: flat label and value pairs, no icons */}
-            {stats && stats.length > 0 && (
-              <View style={styles.statsRow}>
-                {stats.map((stat) => (
-                  <View key={stat.label} style={styles.statItem} accessible accessibilityLabel={`${stat.value} ${stat.label}`}>
-                    <SansSerifBoldText size="xl" style={styles.statValue}>{stat.value}</SansSerifBoldText>
-                    <SansSerifText size="sm" style={styles.statLabel}>{stat.label}</SansSerifText>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {/* Sections */}
-            {sections?.map((section) => (
-              <View key={section.title} style={styles.section}>
-                <SansSerifBoldText size="lg" style={styles.sectionTitle} accessibilityRole="header">
-                  {section.title}
-                </SansSerifBoldText>
-                {section.content}
-              </View>
-            ))}
-
-            {/* Plain list: rows carry their own 16 pt inset */}
-            {listItems && listItems.length > 0 && (
-              <ItemGroup title={listTitle} style={styles.list}>
-                {listItems.map((entry) => (
-                  <Item key={entry}>
-                    <ItemContent>
-                      <ItemTitle>{entry}</ItemTitle>
-                    </ItemContent>
-                  </Item>
-                ))}
-              </ItemGroup>
-            )}
-
-            {/* Action */}
-            {(primaryAction || secondaryAction) && (
-              <View style={styles.actions}>
-                {primaryAction && (
-                  <Button preset="default" size="lg" fullWidth onPress={primaryAction.onPress} text={primaryAction.label} />
-                )}
-                {secondaryAction && (
-                  <Button preset="outline" size="lg" fullWidth onPress={secondaryAction.onPress} text={secondaryAction.label} />
-                )}
-              </View>
-            )}
-          </View>
+          {content}
         </View>
       </Animated.ScrollView>
 
@@ -347,6 +395,98 @@ export function DetailHeroScreen({
 }
 
 // ---------------------------------------------------------------------------
+// Web
+// ---------------------------------------------------------------------------
+
+interface WebDetailHeroPageProps {
+  title: string;
+  onBack?: () => void;
+  heroHeight: number;
+  heroStyle: ViewStyle;
+  hero: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}
+
+/**
+ * The screen on web, where the browser scrolls the page (`Screen scroll`) so a
+ * phone's toolbars can collapse. The hero is the top of the page and scrolls
+ * away with it, back button and all: no parallax, which needs a scroll view of
+ * its own. The title bar sticks to the top once most of the hero has gone.
+ */
+function WebDetailHeroPage({ title, onBack, heroHeight, heroStyle, hero, style, children }: WebDetailHeroPageProps) {
+  const { theme } = useTheme();
+  const insets = useWindowInsets();
+  const styles = themedStyles(theme);
+  const heroRef = useRef<ComponentRef<typeof View>>(null);
+  const [pastHero, setPastHero] = useState(false);
+
+  // Watching the hero instead of the scroll offset works whether the page or a
+  // scroll view around it scrolls.
+  useEffect(() => {
+    const node = heroRef.current as unknown as Element | null;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        // Above the window's top edge, not below it or hidden.
+        setPastHero(entry.boundingClientRect.top < 0 && entry.intersectionRatio < HERO_LEFT_WHEN_BAR_SHOWS);
+      },
+      { threshold: [0, HERO_LEFT_WHEN_BAR_SHOWS] },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [heroHeight]);
+
+  return (
+    <Screen
+      edges={["bottom"]}
+      padded={false}
+      scroll
+      backdrop={null}
+      style={style}
+      contentContainerStyle={styles.webContent}
+      testID="detail-hero-page"
+    >
+      {/* No height of its own, so the hero starts at the top of the page. */}
+      <View style={[styles.webStickyBar, WEB_STICKY]}>
+        {pastHero && (
+          <View style={[styles.stickyHeader, { paddingTop: insets.top }]} testID="detail-hero-bar">
+            <View style={styles.stickyHeaderInner}>
+              {onBack ? (
+                <IconButton icon="arrow-left" size="lg" accessibilityLabel="Go back" onPress={onBack} />
+              ) : (
+                <View style={styles.barSpacer} />
+              )}
+              <SansSerifBoldText size="base" style={styles.stickyTitle} numberOfLines={1}>{title}</SansSerifBoldText>
+              <View style={styles.barSpacer} />
+            </View>
+          </View>
+        )}
+      </View>
+
+      <View ref={heroRef} style={heroStyle} testID="detail-hero-hero">
+        {hero}
+        {onBack && (
+          <View style={[styles.backButtonContainer, { top: insets.top + spacing.xs }]}>
+            <IconButton
+              icon="arrow-left"
+              preset="secondary"
+              shape="circle"
+              size="lg"
+              accessibilityLabel="Go back"
+              onPress={onBack}
+            />
+          </View>
+        )}
+      </View>
+
+      <View style={[styles.contentSheet, styles.webContentSheet]}>{children}</View>
+    </Screen>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
 
@@ -387,6 +527,20 @@ const createStyles = (theme: Theme) =>
       borderTopLeftRadius: spacing.radius2xl,
       borderTopRightRadius: spacing.radius2xl,
       paddingTop: spacing.lg,
+    },
+    webContent: {
+      paddingBottom: spacing.xxl,
+    },
+    webStickyBar: {
+      top: 0,
+      height: 0,
+      zIndex: 10,
+    },
+    // In the page's flow: pulled up over the hero, and painted above it.
+    webContentSheet: {
+      position: "relative",
+      marginTop: -OVERLAP,
+      zIndex: 1,
     },
     // The hero and the sheet run the full width; on a wide screen what is on
     // the sheet keeps to a centred column.

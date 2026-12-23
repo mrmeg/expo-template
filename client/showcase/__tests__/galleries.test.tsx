@@ -162,6 +162,7 @@ jest.mock("@/client/showcase/lazyGallery", () => {
 });
 
 import ExploreScreen from "@/app/(main)/(tabs)/index";
+import TemplateDetailScreen from "@/client/showcase/TemplateDetailScreen";
 import TemplatesGalleryScreen from "@/app/(main)/(demos)/templates/index";
 import {
   BlockDetailScreen,
@@ -615,6 +616,29 @@ describe("templates gallery", () => {
   it("shows the registry id on each card so a folder is findable", async () => {
     await render(<TemplatesGalleryScreen />);
     expect(screen.getByText("detail-hero")).toBeTruthy();
+  });
+});
+
+describe("template page", () => {
+  it.each(SCREEN_TEMPLATES.map((entry) => entry.id))("%s shows its folder, usage and commands", async (id) => {
+    routeParams.id = id;
+    await render(<TemplateDetailScreen />);
+
+    expect(within(screen.getByTestId("template-detail-folder")).getByText(`client/templates/${id}/`)).toBeTruthy();
+    expect(
+      within(screen.getByTestId("template-detail-usage")).getByText(`@/client/templates/${id}/Screen`, { exact: false }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId("template-detail-init")).getByText(`bun run init --templates ${id}`),
+    ).toBeTruthy();
+    expect(screen.getByTestId("template-detail-open")).toBeTruthy();
+    expect(screen.getByTestId("template-detail-code")).toHaveTextContent("See the code");
+  });
+
+  it("has an empty state for an id that isn't in the registry", async () => {
+    routeParams.id = "not-a-template";
+    await render(<TemplateDetailScreen />);
+    expect(screen.getByTestId("template-detail-missing")).toBeTruthy();
   });
 });
 

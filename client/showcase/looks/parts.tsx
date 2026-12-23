@@ -9,6 +9,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { shapeRadius, useShape, useTheme } from "@mrmeg/expo-ui/hooks";
 import { webSpacePress } from "@mrmeg/expo-ui/lib/webSpacePress";
 
+import { headingProps } from "@/client/lib/headingProps";
 import { useLookDisplay, type SampleScreen } from "./context";
 
 /** Pixel size of the kit's type steps the demo titles use (for em tracking). */
@@ -99,7 +100,7 @@ export function SampleFrame({
 export function SectionLabel({ children }: { children: string }) {
   const { theme } = useTheme();
   return (
-    <EyebrowText style={{ color: theme.colors.textDim }} accessibilityRole="header">
+    <EyebrowText style={{ color: theme.colors.textDim }} {...headingProps(3)}>
       {children}
     </EyebrowText>
   );
@@ -122,7 +123,8 @@ export function ScreenHeader({
           size={t.size}
           fontWeight={t.weight}
           variant={t.variant}
-          accessibilityRole="header"
+          // The page around the sample has the <h1>.
+          {...headingProps(2)}
           style={{ letterSpacing: t.tracking * px }}
         >
           {title}
