@@ -6,7 +6,7 @@ import { useTreatment } from "../hooks/useTreatment";
 import { hapticSelection } from "../lib/haptics";
 import { interaction } from "../constants/interaction";
 import { stateSurfaceProps } from "../lib/stateSurface";
-import { busyState } from "../lib/busyState";
+import { busyState, webBusy } from "../lib/busyState";
 import { MotionView } from "../lib/MotionView";
 import * as SwitchPrimitives from "@rn-primitives/switch";
 import React, { useCallback, useEffect, useRef } from "react";
@@ -161,6 +161,7 @@ function Switch({
     <Animated.View style={scaleStyle}>
     <SwitchPrimitives.Root
       {...rowLabel}
+      {...webBusy(loading)}
       {...props}
       onCheckedChange={wrappedOnCheckedChange}
       onKeyDown={(event) => {

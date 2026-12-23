@@ -28,7 +28,7 @@ import { useScalePress } from "../hooks/useScalePress";
 import { useShape } from "../hooks/useShape";
 import { createThemedStyles } from "../lib/themedStyles";
 import { stateSurfaceProps } from "../lib/stateSurface";
-import { busyState } from "../lib/busyState";
+import { busyState, webBusy } from "../lib/busyState";
 import { composeRefs } from "../lib/composeRefs";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { isSizedByParent } from "../lib/parentAlignment";
@@ -500,6 +500,7 @@ function ButtonRoot(props: ButtonProps) {
                 disabled: !!isDisabled,
                 busy: busyState(loading, rest.accessibilityLabel ?? rest["aria-label"]),
               }}
+              {...webBusy(loading)}
               {...rest}
               onPressIn={handlePressIn}
               onPressOut={handlePressOut}

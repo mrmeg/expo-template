@@ -14,6 +14,7 @@ import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
+import { FieldErrorRegion, useFieldErrorAnnouncement } from "../lib/fieldError";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import { verticalSlopFor } from "../lib/webHitTarget";
 import { translateText } from "../lib/i18n";
@@ -44,7 +45,8 @@ export interface InputOTPProps {
    */
   error?: boolean;
   /**
-   * Error message displayed below the cells
+   * Error message displayed below the cells. Screen readers hear it when it
+   * appears or changes.
    */
   errorText?: string;
   /**
@@ -154,6 +156,7 @@ function InputOTP({
   const [focused, setFocused] = useState(false);
   const styles = themedStyles(theme);
   const hasError = error || !!errorText;
+  useFieldErrorAnnouncement(errorText);
 
   // Active cell index: next empty cell, or last cell when full
   const activeIndex = Math.min(value.length, length - 1);
@@ -233,6 +236,7 @@ function InputOTP({
           translateText("otp.input", "Verification code input") ??
           "Verification code input"
         }
+        aria-invalid={hasError}
         importantForAccessibility="yes"
       />
 
@@ -267,11 +271,13 @@ function InputOTP({
       </View>
 
       {/* Error text */}
-      {!!errorText && (
-        <StyledText style={styles.errorText}>
-          {errorText}
-        </StyledText>
-      )}
+      <FieldErrorRegion>
+        {!!errorText && (
+          <StyledText style={styles.errorText}>
+            {errorText}
+          </StyledText>
+        )}
+      </FieldErrorRegion>
     </View>
   );
 }

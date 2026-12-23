@@ -17,3 +17,13 @@ import { Platform } from "react-native";
 export function busyState(busy: boolean, label: string | undefined): boolean | undefined {
   return Platform.OS === "android" && !label ? undefined : busy;
 }
+
+/**
+ * The same on web, where react-native-web drops `accessibilityState` and only
+ * `aria-*` props reach the page. Spread it before the caller's props, so an
+ * `aria-busy` of theirs wins. Nothing on native: React Native reads `aria-busy`
+ * into the state above, past the Android rule.
+ */
+export function webBusy(busy: boolean): { "aria-busy"?: boolean } | null {
+  return Platform.OS === "web" && busy ? { "aria-busy": true } : null;
+}

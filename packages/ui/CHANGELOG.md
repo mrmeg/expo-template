@@ -17,10 +17,27 @@ around a `TextInput` with its own radius, and `focusRing: "offset"` or a darker
 `warning` set only to reach 3:1 on the focus halo or the toast's glyph. A test
 that reads `aria-controls` on an `Accordion`, `Collapsible` or `Tabs` trigger
 finds it only once the panel it names is in the document: none in
-server-rendered HTML, none on a closed item or an unselected tab.
+server-rendered HTML, none on a closed item or an unselected tab. A test that
+spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error
+must spy on `announceForAccessibilityWithOptions`.
 
 ### Fixed
 
+- **A form's errors are heard.** On web a `TextInput`'s `errorText` was linked to
+  its field but never announced when it appeared, so after a failed submit a
+  screen reader said nothing until the user went back to the field. It is now
+  drawn in a live region. On iOS each field announced its own error at once and
+  cut off the one before, so only the last was heard; they are now queued.
+  `InputOTP` announced its `errorText` on no platform, and on web did not mark
+  its input invalid. It does both.
+- **Web: the state of these controls reaches a screen reader.** react-native-web
+  drops `accessibilityState`, which is where they had it. A `SegmentedControl`
+  now says which segment is selected (`aria-pressed`). A `Button`, `Toggle` or
+  `Switch` that is `loading` is `aria-busy`. A `TextInput` with
+  `editable={false}` is `aria-disabled`, and still `readonly`, so it keeps its
+  Tab stop and its text can be copied.
+- **Web: a `TextInput` keeps the `aria-required` and `aria-invalid` you pass.**
+  Its own `required`, `error` and `errorText` overwrote them even when unset.
 - **Web: Escape with a `Modal` open over a `Drawer` closed both.** The drawer
   left the key alone only for a `<dialog>`, such as a `BottomSheet`. A React
   Native `Modal` is a `div` on web and closes when the key comes up, so the

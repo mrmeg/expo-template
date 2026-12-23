@@ -1701,10 +1701,14 @@ render from) is written once per page view and then once resizing settles.
   `required` field, `requiredHint` (", required"); the visible label and helper
   text are hidden from assistive tech so they are not read twice. `errorText`
   stays its own element (out of the hint, which can be switched off and whose
-  change is never spoken) and is announced when it appears or changes.
+  change is never spoken) and is announced when it appears or changes, on web
+  too. The errors of a submit that failed several fields are read one after
+  another; `InputOTP` announces its `errorText` the same way.
   `requiredHint` defaults to the app's translation of `input.required`
   (`"required"`). Web names the field with `aria-label`, describes it with
-  `aria-describedby` and states `required` with `aria-required`.
+  `aria-describedby` and states `required` with `aria-required`. A field with
+  `editable={false}` is `aria-disabled` and `readonly` there, so it keeps its
+  Tab stop and its text can be copied.
 - `BottomSheet` renders the platform's native sheet through `@expo/ui`: iOS
   SwiftUI `.sheet()`, Android Material3 `ModalBottomSheet`, web HTML `<dialog>`. The
   platform owns gestures and keyboard avoidance, so `swipeEnabled`,

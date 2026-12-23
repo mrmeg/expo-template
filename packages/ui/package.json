@@ -177,6 +177,7 @@
     "./lib/alloRoundFonts": null,
     "./lib/busyState": null,
     "./lib/colorContrast": null,
+    "./lib/fieldError": null,
     "./lib/loadNativeFonts": null,
     "./lib/menuItemHighlight": null,
     "./lib/modalOrientations": null,

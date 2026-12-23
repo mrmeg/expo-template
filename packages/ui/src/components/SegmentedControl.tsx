@@ -370,6 +370,8 @@ function DrawnSegment({ label, selected, disabled, radius, color, onPress }: Dra
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
+      // react-native-web does not map `accessibilityState`; a segment states itself with aria-pressed.
+      {...(Platform.OS === "web" ? { "aria-pressed": selected } : null)}
       disabled={disabled}
       onPress={disabled ? undefined : onPress}
       onFocus={focus.onFocus}
