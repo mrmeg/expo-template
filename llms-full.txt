@@ -750,6 +750,8 @@ Then:
 
 ## Phase 3 — Data Loaders
 
+If you work in more than one checkout of the repo, first add `config.cacheVersion = [config.cacheVersion, __dirname].filter(Boolean).join(":")` to `metro.config.js`. Without it, a build can reuse another checkout's Metro cache and leave every loader out without an error.
+
 Routes that need server data export a typed `loader` beside the screen. Keep the route file thin, but make each export a **declaration** — a specifier re-export is invisible to `expo export`:
 
 ```ts
@@ -4334,7 +4336,7 @@ A crawler or a link preview sends no cookies and may never run JavaScript, so wh
 - **A page has one `<h1>`, its title.** The stack header renders it. Where the web shell hides that header (Explore, and the gallery indexes beside the sidebar), the screen puts a `PageHeading` (`client/features/navigation/PageHeading.tsx`) at the top of its column. Headings below it take `headingProps(2)` (`client/lib/headingProps.ts`): react-native-web renders `accessibilityRole="header"` with no level as another `<h1>`.
 - **Nothing covers a page on a first visit.** Onboarding shows in the iOS and Android apps only. A web screen that depends on "has this visitor been here" (onboarding, a consent wall, a splash) renders in place of every page for a crawler, because each of its requests is a first visit. If the web app needs one, give it its own route or lay it over the page's content.
 
-`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
+`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. It also fails when a route declares a `loader` the build left out. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
 
 ## Web Document Scrolling
 
@@ -4548,6 +4550,8 @@ A loader declares a web route's initial data as server code instead of a client 
 **When loaders run.** There is no build-time snapshot. For an HTML request, `expo-server` runs the matched route's loader **per request** — with the real request and parsed params — before rendering, passes the result through Expo Router's server loader context so `useLoaderData()` returns it during the server render, and injects the same payload into the bootstrap script so hydration reuses it without a fetch. Client-side navigations and loader invalidation fetch `/_expo/loaders/<route>`, answered by running the loader again. Loader output is as fresh as the request, and `request` is present inside the loader.
 
 **Declare the loader in the route file.** `expo export` decides which routes have loaders from a Babel pass over `app/` (`babel-preset-expo`'s `server-data-loaders-plugin`) recognizing only a `loader` **declaration** in the route file: `export const loader = …` or `export function loader…`. Export specifiers are skipped, so `export { serverAlphaLoader as loader } from "…"` silently ships no loader — no loader bundle, no `loader` entry in `dist/server/_expo/routes.json`, `/_expo/loaders/<route>` 404s, and the server render falls through to `useLoaderData`'s client fetch, which throws `TypeError: fetch() URL is invalid` inside the route's Suspense boundary. Development hides it: the dev server marks every HTML route as having a loader. `server/__tests__/loaderExportShape.test.ts` guards the shape.
+
+**Keep the Metro cache per checkout.** Expo stores a loader route's absolute path in Metro's transform cache, and Metro keys that cache by relative path in a temp directory all checkouts share. A second worktree or clone can then export a site with no loaders and no error: its pages answer 200 and their data never loads. `metro.config.js` adds `__dirname` to `cacheVersion` to prevent it; copy that line with the loaders.
 
 Declare the screen's default export on a loader route too. The plugin drops a declared `export default` from the loader bundle, but an `export { default } from "…"` specifier line survives and drags the whole screen graph in — roughly 1.2 MB against the 15 KB this demo's loader bundle ships. Loader-less routes keep the one-line `export { default } from "…"` convention.
 
