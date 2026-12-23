@@ -73,6 +73,10 @@ const SIZE_CONFIGS: Record<
  */
 type SelectTriggerProps = SelectPrimitive.TriggerProps & {
   size?: SelectSize;
+  /**
+   * A red edge, and `aria-invalid` on web. On iOS and Android say what is wrong
+   * in text of your own.
+   */
   error?: boolean;
 };
 
@@ -104,6 +108,8 @@ function SelectTrigger({
     <Animated.View style={scaleStyle}>
       <SelectPrimitive.Trigger
         disabled={disabled}
+        // The error is otherwise a border color. React Native has no such state.
+        {...(Platform.OS === "web" && error ? { "aria-invalid": true } : null)}
         {...props}
         onPressIn={pressHandlers.onPressIn}
         onPressOut={pressHandlers.onPressOut}
@@ -124,10 +130,11 @@ function SelectTrigger({
             userSelect: "none" as any,
           }),
           ...(disabled && { opacity: interaction.disabledOpacity }),
-          ...(focused && !disabled ? focusRingStyle : null),
           ...(styleOverride && typeof styleOverride !== "function"
             ? StyleSheet.flatten(styleOverride)
             : {}),
+          // Last, so a caller's `boxShadow` cannot take the ring away.
+          ...(focused && !disabled ? focusRingStyle : null),
         }}
       >
         <TextColorContext.Provider value={theme.colors.text}>

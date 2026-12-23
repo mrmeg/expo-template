@@ -135,7 +135,7 @@ export function getPresetOptions(): Array<{
     return {
       key,
       label: labels.label,
-      description: specs ? `${specs} - ${labels.description}` : labels.description,
+      description: specs ? `${specs} · ${labels.description}` : labels.description,
     };
   });
 }

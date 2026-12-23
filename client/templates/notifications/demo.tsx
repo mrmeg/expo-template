@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { Alert, Platform } from "react-native";
+import { notify } from "@mrmeg/expo-ui/state";
 import {
   NotificationListScreen,
   type NotificationItem,
@@ -11,14 +11,6 @@ function hoursAgo(hours: number): Date {
 
 function daysAgo(days: number): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-}
-
-function showAlert(msg: string) {
-  if (Platform.OS === "web") {
-    window.alert(msg);
-  } else {
-    Alert.alert(msg);
-  }
 }
 
 // Built when the screen mounts, not at module load: a module-scope list would
@@ -50,7 +42,7 @@ export default function ScreenNotificationsDemo() {
       setNotifications((prev) =>
         prev.map((n) => (n.id === notification.id ? { ...n, read: true } : n))
       );
-      showAlert(notification.title);
+      notify.info(`You pressed ${notification.title}`);
     },
     []
   );

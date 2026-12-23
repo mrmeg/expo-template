@@ -62,6 +62,7 @@ import {
 import { SUPPORTED_ORIENTATIONS } from "../lib/modalOrientations";
 import { useWebDocumentScrollLock } from "../lib/webDocumentScroll";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
+import { WebStatus } from "../lib/webStatus";
 import { enterElementFullscreen, exitElementFullscreen, getFullscreenElement } from "../lib/webFullscreen";
 import { attachZoomEvents } from "../lib/webZoomEvents";
 import { Icon } from "./Icon";
@@ -1238,6 +1239,10 @@ function ViewerBody({
     announced.current = activeIndex;
     AccessibilityInfo.announceForAccessibility(announcement);
   }, [activeIndex, announcement]);
+  // The same on web, where that call is empty: `WebStatus` stays blank until the first move.
+  const [openedAt] = useState(activeIndex);
+  const [moved, setMoved] = useState(false);
+  if (!moved && activeIndex !== openedAt) setMoved(true);
 
   const handleStep = useCallback((direction: 1 | -1) => goTo(activeRef.current + direction), [goTo]);
   const handleEscape = useCallback(() => latest.current.onClose(), []);
@@ -1297,6 +1302,7 @@ function ViewerBody({
       testID={testID}
     >
       <StatusBar barStyle="light-content" />
+      <WebStatus>{moved ? announcement : null}</WebStatus>
       <Animated.View {...stateSurfaceProps()} style={[styles.fill, styles.backdrop, styles.passive, { opacity: backdropOpacity }]} />
 
       {size ? (

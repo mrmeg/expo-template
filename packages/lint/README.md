@@ -18,11 +18,18 @@ design system's facts at lint time: they read the TypeScript sources where those
 are on disk, and otherwise the `design-system.json` manifest an installed
 `@mrmeg/expo-ui` ships.
 
-Status: publishable, first release pending. `private: false` with a full
-[release path](#release), not yet on npm. Unbuilt CommonJS `.js` with JSDoc
-types, so it loads in whatever Node runs ESLint — there is no build step and no
-`dist`. `index.d.ts` types the plugin for an `eslint.config.ts`; the package is
-MIT-licensed ([`LICENSE`](LICENSE)).
+**Status:** not on npm yet. Its first release is pending (`private: false`,
+with a full [release path](#release)), so today only this repo runs it:
+
+```sh
+bun lint:ui             # the design-system rules over app/, client/ and shared/
+bun lint:ui --changed   # only the files you touched
+bun lint:ui --doctor    # check the wiring
+```
+
+Unbuilt CommonJS `.js` with JSDoc types, so it loads in whatever Node runs
+ESLint — there is no build step and no `dist`. `index.d.ts` types the plugin for
+an `eslint.config.ts`; the package is MIT-licensed ([`LICENSE`](LICENSE)).
 
 ## Contents
 
@@ -706,7 +713,7 @@ all.
 
 ## Release
 
-The plugin has the same release path as the other two workspace packages, driven
+The plugin has the same release path as the other workspace packages, driven
 by [`scripts/release-package.mjs`](../../scripts/release-package.mjs):
 
 ```sh

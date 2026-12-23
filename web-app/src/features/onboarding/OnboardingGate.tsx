@@ -1,7 +1,8 @@
 /**
- * First-visit onboarding gate rendered inline at the root (`__root.tsx`),
- * matching Expo's `client/features/app/OnboardingGate.tsx` and
- * `client/features/onboarding/onboardingStore.ts`.
+ * First-visit onboarding gate rendered inline at the root (`__root.tsx`), over
+ * the shared `client/features/onboarding/onboardingStore.ts`. The Expo app shows
+ * its gate on phones only, so the store knows nothing of the server: the cookie
+ * and whether storage has been read are kept here.
  *
  * On SSR and during client hydration, `useOnboardingGateSeen` returns the
  * server's cookie hint (`hints.hasSeenOnboarding`) so the hydrated tree matches
@@ -9,14 +10,19 @@
  * `loadOnboarding()` reconciles against `localStorage` (`has-seen-onboarding`)
  * and keeps the `has-seen-onboarding=1` cookie in sync.
  */
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
+import { ONBOARDING_SEEN_COOKIE } from '@mrmeg/web-ui/ssr'
 import { useOnboardingStore } from '@/client/features/onboarding/onboardingStore'
 
 import { OnboardingFlow } from './OnboardingFlow'
 
-function syncDocumentOnboardingStamp(seen: boolean): void {
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
+
+/** Tells the next server render, and this document, what storage says. */
+function syncOnboardingHints(seen: boolean): void {
   if (typeof document === 'undefined') return
+  document.cookie = `${ONBOARDING_SEEN_COOKIE}=${seen ? '1' : ''}; path=/; max-age=${seen ? COOKIE_MAX_AGE : 0}; SameSite=Lax`
   if (seen) document.documentElement.dataset.onboardingSeen = '1'
   else delete document.documentElement.dataset.onboardingSeen
 }
@@ -24,7 +30,7 @@ function syncDocumentOnboardingStamp(seen: boolean): void {
 /** Marks onboarding complete in localStorage and the SSR cookie. */
 export function markOnboardingSeen(): void {
   useOnboardingStore.getState().setHasSeenOnboarding(true)
-  syncDocumentOnboardingStamp(true)
+  syncOnboardingHints(true)
 }
 
 /**
@@ -36,15 +42,16 @@ export function markOnboardingSeen(): void {
  */
 export function useOnboardingGateSeen(serverHint: boolean): boolean {
   const hasSeenOnboarding = useOnboardingStore(state => state.hasSeenOnboarding)
-  const hasLoadedOnboarding = useOnboardingStore(state => state.hasLoadedOnboarding)
+  const [hasLoaded, setHasLoaded] = useState(false)
 
   useEffect(() => {
     void useOnboardingStore.getState().loadOnboarding().then(() => {
-      syncDocumentOnboardingStamp(useOnboardingStore.getState().hasSeenOnboarding)
+      syncOnboardingHints(useOnboardingStore.getState().hasSeenOnboarding)
+      setHasLoaded(true)
     })
   }, [])
 
-  return hasLoadedOnboarding ? hasSeenOnboarding : serverHint
+  return hasSeenOnboarding || (!hasLoaded && serverHint)
 }
 
 export function OnboardingGate() {

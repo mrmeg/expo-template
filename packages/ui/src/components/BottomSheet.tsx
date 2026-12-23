@@ -128,7 +128,7 @@ import { translateText } from "../lib/i18n";
  * ```tsx
  * <BottomSheet open={open} onOpenChange={setOpen} snapPoints={["50%"]}>
  *   <BottomSheet.Trigger asChild>
- *     <Button>Open</Button>
+ *     <Button text="Open" />
  *   </BottomSheet.Trigger>
  *   <BottomSheet.Content>
  *     <BottomSheet.Header>
@@ -138,7 +138,7 @@ import { translateText } from "../lib/i18n";
  *       <SansSerifText>Content</SansSerifText>
  *     </BottomSheet.Body>
  *     <BottomSheet.Footer>
- *       <Button>Action</Button>
+ *       <Button text="Action" />
  *     </BottomSheet.Footer>
  *   </BottomSheet.Content>
  * </BottomSheet>
@@ -174,6 +174,8 @@ interface BottomSheetContextValue {
   setSnapIndex: (index: number) => void;
   cycleSnapPoint: () => void;
   closeOnBackdropPress: boolean;
+  /** The root's `closeLabel`: the caller's name for the sheet's own close button. */
+  closeLabel: string | undefined;
   /**
    * True when a `Body`'s content overflows its viewport (is genuinely
    * scrollable). Drives two things: `Content` caps the column to the detent
@@ -229,6 +231,14 @@ interface BottomSheetProps {
    * there's always a one-tap close.
    */
   closeOnBackdropPress?: boolean;
+  /**
+   * Accessible name for the close button the sheet adds itself (the X in the
+   * `Header`, or floating when there is none), shown when the body scrolls or
+   * `closeOnBackdropPress` is `false`. `BottomSheet.Close` takes its own
+   * `accessibilityLabel`.
+   * @default translateText("sheet.close", "Close")
+   */
+  closeLabel?: string;
   children: React.ReactNode;
 }
 
@@ -469,7 +479,7 @@ function useShowClose() {
 // ============================================================================
 
 function SheetCloseButton({ style }: { style?: StyleProp<ViewStyle> }) {
-  const { onOpenChange } = useBottomSheetContext();
+  const { onOpenChange, closeLabel } = useBottomSheetContext();
   const { theme } = useTheme();
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     scaleTo: 0.96,
@@ -480,7 +490,7 @@ function SheetCloseButton({ style }: { style?: StyleProp<ViewStyle> }) {
     <Animated.View style={[style, scaleStyle]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={translateText("sheet.close", "Close") ?? "Close"}
+        accessibilityLabel={closeLabel ?? translateText("sheet.close", "Close") ?? "Close"}
         onPress={() => onOpenChange(false)}
         onPressIn={pressHandlers.onPressIn}
         onPressOut={pressHandlers.onPressOut}
@@ -520,6 +530,7 @@ function BottomSheetRoot({
   defaultOpen = false,
   snapPoints = DEFAULT_SNAP_POINTS,
   closeOnBackdropPress = true,
+  closeLabel,
   children,
 }: BottomSheetProps) {
   const maxSnapIndex = Math.max(snapPoints.length - 1, 0);
@@ -591,6 +602,7 @@ function BottomSheetRoot({
       setSnapIndex,
       cycleSnapPoint,
       closeOnBackdropPress,
+      closeLabel,
       scrollable: state.scrollable,
       setScrollable,
       hasHeader: state.hasHeader,
@@ -608,6 +620,7 @@ function BottomSheetRoot({
       setSnapIndex,
       cycleSnapPoint,
       closeOnBackdropPress,
+      closeLabel,
       state.scrollable,
       setScrollable,
       state.hasHeader,

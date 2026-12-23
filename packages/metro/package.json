@@ -1,8 +1,8 @@
 {
   "name": "@mrmeg/expo-metro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
-  "description": "Metro bundle optimizations for Expo apps: tree-shaking flags and a zod locale stub, as a composable config wrapper.",
+  "description": "Metro bundle optimizations for Expo apps: tree-shaking flags and a zod locale stub as a composable config wrapper, and a check that an export still holds the code an app needs.",
   "keywords": [
     "expo",
     "metro",
@@ -27,16 +27,25 @@
   },
   "main": "./index.js",
   "types": "./index.d.ts",
+  "bin": {
+    "expo-export-check": "./export-check.js"
+  },
   "exports": {
     ".": {
       "types": "./index.d.ts",
       "default": "./index.js"
+    },
+    "./export-check": {
+      "types": "./export-check.d.ts",
+      "default": "./export-check.js"
     },
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
     "index.d.ts",
+    "export-check.js",
+    "export-check.d.ts",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -44,7 +53,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest --config ../../jest.config.js packages/metro --runInBand --watchman=false",
-    "build": "node -e \"require('./index.js')\"",
+    "build": "node -e \"require('./index.js'); require('./export-check.js')\"",
     "publish:dry-run": "bun pm pack --dry-run"
   },
   "engines": {

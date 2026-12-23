@@ -133,7 +133,7 @@ describe("ToggleGroup variant=\"chip\"", () => {
     });
     expect(flat(screen.getByTestId("chip-waiting"))).toMatchObject({
       backgroundColor: "transparent",
-      borderColor: light.border,
+      borderColor: light.input,
     });
     // The label and the count read the ink the chip hands its text: on the
     // primary fill, whichever of foreground and background reads better.
@@ -187,5 +187,45 @@ describe("a disabled ToggleGroup", () => {
 
     expect(flat(screen.getByTestId("a")).opacity).toBe(1);
     expect(flat(screen.getByTestId("b")).opacity).toBe(0.5);
+  });
+});
+
+describe("the edge of an item", () => {
+  afterEach(() => act(() => {
+    applyLook(refinedLook);
+    useThemeStore.setState({ userTheme: "system", systemTheme: "light" });
+  }));
+
+  // `input` is the 3:1 edge every control has; `border` is a hairline for
+  // dividers and panels, 1.26:1 on the light background.
+  it.each([
+    ["default", "light"], ["default", "dark"],
+    ["outline", "light"], ["outline", "dark"],
+    ["chip", "light"], ["chip", "dark"],
+  ] as const)("is `input` unselected and `primary` selected (%s, %s)", async (variant, scheme) => {
+    useThemeStore.setState({ userTheme: scheme, hasLoadedTheme: true });
+    await render(
+      <ToggleGroup type="single" value="b" onValueChange={() => {}} variant={variant}>
+        <ToggleGroupItem value="a" testID="a"><Text>A</Text></ToggleGroupItem>
+        <ToggleGroupItem value="b" testID="b"><Text>B</Text></ToggleGroupItem>
+        <ToggleGroupItem value="c" testID="c"><Text>C</Text></ToggleGroupItem>
+      </ToggleGroup>,
+    );
+
+    const theme = colors[scheme].colors;
+    expect(flat(screen.getByTestId("a")).borderColor).toBe(theme.input);
+    expect(flat(screen.getByTestId("b")).borderColor).toBe(theme.primary);
+    expect(flat(screen.getByTestId("c")).borderColor).toBe(theme.input);
+  });
+
+  it("follows a look's own `input`", async () => {
+    applyLook(classicLook);
+    await render(
+      <ToggleGroup type="single" value={undefined} onValueChange={() => {}} variant="outline">
+        <ToggleGroupItem value="a" testID="a"><Text>A</Text></ToggleGroupItem>
+      </ToggleGroup>,
+    );
+
+    expect(flat(screen.getByTestId("a")).borderColor).toBe(classicLook.colors!.light!.input);
   });
 });

@@ -30,8 +30,8 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
 import { GalleryChips, buildCategoryChips } from "@/client/showcase/GalleryChips";
 import {
   ALL_CATEGORIES,
@@ -43,6 +43,9 @@ import {
 } from "@/client/showcase/filters";
 import { SCREEN_TEMPLATES } from "@/client/showcase/registry";
 import type { ScreenTemplateCategory } from "@/client/templates/types";
+import { routeMetadata } from "@/client/lib/pageSeo";
+
+export const generateMetadata = routeMetadata;
 
 export default function TemplatesGalleryScreen() {
   const { theme } = useTheme();
@@ -76,10 +79,6 @@ export default function TemplatesGalleryScreen() {
 
   return (
     <>
-      <Seo
-        title="Screen templates - Expo Template"
-        description="Finished screens with routing, state, and theming wired: dashboards, chat, pricing, settings, onboarding, and more."
-      />
       {/* No horizontal padding: the rows carry the screen's 16 pt inset, so
           the intro and the chips pad themselves. */}
       <Screen
@@ -92,6 +91,7 @@ export default function TemplatesGalleryScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View style={styles.gutter}>
+          <PageHeading screen="(demos)/templates/index" title="Screen templates" style={styles.pageHeading} />
           <SansSerifText size="base" style={styles.intro}>
             {SCREEN_TEMPLATES.length} finished screens with routing, state, and
             theming wired. Copy a folder from{" "}
@@ -150,12 +150,19 @@ export default function TemplatesGalleryScreen() {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // A list of rows, so the reading width, centred on a wide window.
     scrollContent: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },
     gutter: {
       paddingHorizontal: spacing.screenPadding,
+    },
+    pageHeading: {
+      marginBottom: spacing.xs,
     },
     intro: {
       color: theme.colors.mutedForeground,

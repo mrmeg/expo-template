@@ -113,6 +113,9 @@ function entryPointsOf(manifest: Manifest, installedDir: string): string[] {
       const name = file.slice(0, -after.length);
       // Platform variants are reached through their base module, never directly.
       if (/\.(native|web|ios|android)$/.test(name)) continue;
+      // A `null` target blocks one module the pattern would otherwise expose: it is
+      // not an entry point, and importing it is meant to fail.
+      if (manifest.exports[key.replace("*", name)] === null) continue;
       specifiers.add(`${manifest.name}/${key.slice(2).replace("*", name)}`);
     }
   }

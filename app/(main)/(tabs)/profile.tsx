@@ -6,6 +6,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
+import { Badge, type BadgeTone } from "@mrmeg/expo-ui/components/Badge";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import {
   Item,
@@ -42,9 +43,11 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
-import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
+import { routeMetadata } from "@/client/lib/pageSeo";
+
+export const generateMetadata = routeMetadata;
 
 /**
  * Profile screen - displays user information and account settings.
@@ -71,11 +74,7 @@ function ProfileScreen() {
   const billing = billingQuery.data;
   const entitled = billing ? isEntitled(billing) : false;
   const statusLabel = statusToLabel(billing?.status);
-  const statusColor = entitled
-    ? theme.colors.success
-    : billing?.status === "past_due"
-      ? theme.colors.warning
-      : theme.colors.mutedForeground;
+  const statusTone: BadgeTone = entitled ? "success" : billing?.status === "past_due" ? "warning" : "neutral";
 
   const billingActions = useBillingActions();
   const billingEnabled = Config.billingEnabled;
@@ -196,7 +195,6 @@ function ProfileScreen() {
 
   return (
     <>
-      <Seo title="Profile - Expo Template" description="User profile screen with avatar, stats, and editable sections." />
       {/* Keep the ScrollView as the screen's first native child — the native
           tab bar finds it via first-subview traversal to drive
           minimizeBehavior and scroll edge effects on iOS 26. `Screen scroll`
@@ -254,7 +252,7 @@ function ProfileScreen() {
             theme={theme}
             userId={user?.userId}
             billing={billing}
-            statusColor={statusColor}
+            statusTone={statusTone}
             statusLabel={statusLabel}
             billingAction={billingAction}
             isCreatingPortal={billingActions.isCreatingPortal}
@@ -370,7 +368,7 @@ function ProfileScreen() {
                       <ItemDescription>Connect with {label} sign-in</ItemDescription>
                     </ItemContent>
                     <ItemActions>
-                      <Icon name="link-2" size={18} color={theme.colors.primary} />
+                      <Icon name="link-horizontal" size={18} color={theme.colors.primary} />
                     </ItemActions>
                   </Item>
                 );
@@ -423,7 +421,7 @@ function AccountInfoSection({
   theme,
   userId,
   billing,
-  statusColor,
+  statusTone,
   statusLabel,
   billingAction,
   isCreatingPortal,
@@ -433,7 +431,7 @@ function AccountInfoSection({
   theme: Theme;
   userId?: string;
   billing?: BillingSummary;
-  statusColor: string;
+  statusTone: BadgeTone;
   statusLabel: string;
   billingAction: "manage" | "upgrade" | null;
   isCreatingPortal: boolean;
@@ -473,12 +471,12 @@ function AccountInfoSection({
           <ItemTitle>Status</ItemTitle>
         </ItemContent>
         <ItemActions>
-          <ItemDescription style={{ color: statusColor }}>{statusLabel}</ItemDescription>
+          <Badge variant="tinted" tone={statusTone} text={statusLabel} />
         </ItemActions>
       </Item>
       {billing?.cancelAtPeriodEnd && (
         <Item>
-          <Icon name="triangle-exclamation-point" size={20} color={theme.colors.warning} />
+          <Icon name="triangle-exclamation-point" size={20} color="foreground" />
           <ItemContent>
             <ItemDescription>
               Your plan is scheduled to end. Re-enable from Manage
@@ -489,7 +487,7 @@ function AccountInfoSection({
       )}
       {billing?.status === "past_due" && (
         <Item>
-          <Icon name="triangle-exclamation-point" size={20} color={theme.colors.warning} />
+          <Icon name="triangle-exclamation-point" size={20} color="foreground" />
           <ItemContent>
             <ItemDescription>
               Your last payment failed. Update your payment method in Manage

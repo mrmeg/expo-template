@@ -7,6 +7,14 @@ import { useScalePress } from "../hooks/useScalePress";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useCollapse } from "../hooks/useCollapse";
+import {
+  controlledId,
+  LinkedHalf,
+  useLinkedId,
+  useLinkRegistry,
+  type LinkAttributes,
+  type LinkRegistry,
+} from "../hooks/useLinkedId";
 import { durations } from "../constants/motion";
 import { MotionView } from "../lib/MotionView";
 import * as CollapsiblePrimitive from "@rn-primitives/collapsible";
@@ -16,21 +24,42 @@ import * as CollapsiblePrimitive from "@rn-primitives/collapsible";
  * keeps its own context private, so the kit's root owns the state (controlled
  * through `open`, or uncontrolled from `defaultOpen`), hands the primitive a
  * controlled `open`, and shares it here.
+ *
+ * `panelId` is the id the trigger's `aria-controls` and the content share on
+ * web; `null` on native, where the primitive does not link them. The web
+ * primitive would write Radix's `useId()` value, and under Expo Router the one
+ * React holds after hydration is not the one in the server HTML, so content
+ * that mounted on a later open got an id its trigger did not point at. The
+ * kit's own (`useLinkedId`, `undefined` through the hydration pass) replaces
+ * it on both. An `id` or `aria-controls` the caller passes wins over it.
+ *
+ * `links` says whether the content is in the document, and under which id:
+ * the trigger gets `aria-controls` only while it is. `null` where `panelId`
+ * is.
  */
-const CollapsibleOpenContext = React.createContext<boolean | null>(null);
+type CollapsibleState = {
+  open: boolean;
+  panelId: string | undefined | null;
+  links: LinkRegistry | null;
+};
 
-function useCollapsibleOpen(): boolean {
-  const open = React.useContext(CollapsibleOpenContext);
-  if (open === null) {
+const CollapsibleStateContext = React.createContext<CollapsibleState | null>(null);
+
+/** A Collapsible has one pair, so one key in its `LinkRegistry`. */
+const PANEL = "";
+
+function useCollapsibleState(): CollapsibleState {
+  const state = React.useContext(CollapsibleStateContext);
+  if (state === null) {
     throw new Error("CollapsibleContent must be rendered inside the kit's Collapsible");
   }
-  return open;
+  return state;
 }
 
 /**
  * Collapsible Component (Root)
  * A wrapper component that provides expand/collapse functionality with smooth animations
- * Using @rn-primitives/collapsible with DaisyUI theme integration
+ * Built on @rn-primitives/collapsible
  *
  * Usage:
  * ```tsx
@@ -64,9 +93,14 @@ function Collapsible({
     },
     [controlled, onOpenChange],
   );
+  const linkedId = useLinkedId();
+  const webLinks = useLinkRegistry();
+  const panelId = Platform.OS === "web" ? linkedId && `${linkedId}-panel` : null;
+  const links = Platform.OS === "web" ? webLinks : null;
+  const state = React.useMemo(() => ({ open, panelId, links }), [open, panelId, links]);
 
   return (
-    <CollapsibleOpenContext.Provider value={open}>
+    <CollapsibleStateContext.Provider value={state}>
       <CollapsiblePrimitive.Root
         {...props}
         open={open}
@@ -75,7 +109,7 @@ function Collapsible({
       >
         <View>{children}</View>
       </CollapsiblePrimitive.Root>
-    </CollapsibleOpenContext.Provider>
+    </CollapsibleStateContext.Provider>
   );
 }
 
@@ -110,6 +144,9 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
     reducedMotionOpacity: true,
   });
   const focus = useFocusVisible();
+  // Not `useCollapsibleState`: the trigger has never needed the kit's root
+  // (the primitive's is enough), so without one it keeps the primitive's link.
+  const state = React.useContext(CollapsibleStateContext);
 
   return (
     <TextClassContext.Provider value="">
@@ -118,6 +155,16 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
           <CollapsiblePrimitive.Trigger
             disabled={disabled}
             {...props}
+            // Web: the content's id, over the one Radix passes down (see
+            // `CollapsibleStateContext`), and only while the content is in
+            // the document for `aria-controls` to point at. The caller's own
+            // `aria-controls` wins.
+            {...(state && state.panelId !== null && state.links && {
+              "aria-controls":
+                (props as LinkAttributes)["aria-controls"] ??
+                controlledId(state.links, PANEL, state.panelId),
+              suppressHydrationWarning: true,
+            })}
             onPressIn={pressHandlers.onPressIn}
             onPressOut={pressHandlers.onPressOut}
             onFocus={focus.onFocus}
@@ -136,10 +183,11 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
                 outlineStyle: "none" as any,
                 userSelect: "none" as any,
               }),
-              ...(focus.focused && !disabled ? getFocusRingStyle() : null),
               ...(styleOverride && typeof styleOverride !== "function"
                 ? StyleSheet.flatten(styleOverride)
                 : {}),
+              // Last, so a caller's `boxShadow` cannot take the ring away.
+              ...(focus.focused && !disabled ? getFocusRingStyle() : null),
             }}
           />
         </Animated.View>
@@ -179,7 +227,8 @@ function CollapsibleContent({
   children,
   ...props
 }: CollapsibleContentProps) {
-  const open = useCollapsibleOpen();
+  const { open, panelId, links } = useCollapsibleState();
+  const ownId = (props as LinkAttributes).id;
   const reduceMotion = useReducedMotion();
   const collapse = useCollapse(open, reduceMotion ? 0 : durations.normal, {
     keepMounted: !!forceMount,
@@ -192,12 +241,21 @@ function CollapsibleContent({
   return (
     <TextClassContext.Provider value="">
       {/* Always force-mounted: `useCollapse` decides when the content goes. */}
-      <CollapsiblePrimitive.Content {...props} forceMount>
+      <CollapsiblePrimitive.Content
+        {...props}
+        // Web: the kit's panel id, over Radix's (see `CollapsibleStateContext`),
+        // and the caller's over the kit's.
+        {...(panelId !== null && { id: ownId ?? panelId, suppressHydrationWarning: true })}
+        forceMount
+      >
+        {/* The only child: `asChild` takes exactly one. */}
         <MotionView
           aria-hidden={!open}
           style={collapse.clipStyle}
           onTransitionEnd={collapse.onClipTransitionEnd}
         >
+          {/* In the document exactly while the content is. */}
+          {links && <LinkedHalf registry={links} half="panel" linkKey={PANEL} ownId={ownId} />}
           <View
             onLayout={collapse.onContentLayout}
             style={[

@@ -1,6 +1,8 @@
-import { Children, isValidElement, type PropsWithChildren, type ReactElement } from "react";
+import type { PropsWithChildren } from "react";
 import { alloWebFonts, getAlloFontFaceCss, getThemeCssVariables, sansStylesheetIds } from "@mrmeg/expo-ui/constants";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
+import { prepareHeadNodes } from "@/client/features/app/documentHead";
+import { seoForPath } from "@/client/lib/pageSeo";
 import { detectColorSchemeFromRequestScope } from "@/shared/ssrColorScheme";
 
 // This file is web-only and configures the root HTML document for every web
@@ -76,7 +78,7 @@ function getRootCssStyles() {
   `;
 }
 
-const DEFAULT_DOCUMENT_TITLE = "Expo Template";
+const HOME_SEO = seoForPath("/");
 
 /**
  * Self-hosted Allo, the default web face of @mrmeg/expo-ui's sans-serif family
@@ -129,7 +131,7 @@ const INTER_SUBSETS: { url: string; unicodeRange: string }[] = [
   },
   {
     url: "/fonts/inter/inter-latin-ext-wght-normal.woff2",
-    unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF",
+    unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF",
   },
   {
     url: "/fonts/inter/inter-latin-wght-normal.woff2",
@@ -228,27 +230,7 @@ export default function Root({ children }: PropsWithChildren) {
   // the hydrating tree always matches the HTML. See shared/ssrColorScheme.ts.
   const ssrScheme = detectColorSchemeFromRequestScope();
 
-  // Drop the framework's react-native-stylesheet snapshot from headNodes.
-  // It's captured BEFORE route modules load, so it's incomplete (missing any
-  // rule registered at route-module scope), and SsrStyleFlush already emits
-  // the complete sheet as a hoisted style resource. Keeping both is worse
-  // than redundant: React hoists the flush ABOVE this snapshot, and the
-  // snapshot's later-in-cascade base rules override the flush's atomic rules
-  // at equal specificity until the client sheet takes over. The flush sheet
-  // is a strict superset, so the snapshot can go.
-  //
-  // This ALSO keeps the id unique. The empty `<style
-  // id="react-native-stylesheet">` anchor rendered below owns that id now, and
-  // RNW resolves it with `getElementById` — a duplicate would leave adoption
-  // picking whichever came first in the document.
-  const filteredHeadNodes = Children.toArray(headNodes).filter(
-    (node) =>
-      !(
-        isValidElement(node) &&
-        node.type === "style" &&
-        (node as ReactElement<{ id?: string }>).props.id === "react-native-stylesheet"
-      )
-  );
+  const { nodes, hasRouteMetadata } = prepareHeadNodes(headNodes);
 
   return (
     <html lang="en" data-ssr-scheme={ssrScheme} {...htmlAttributes}>
@@ -261,7 +243,7 @@ export default function Root({ children }: PropsWithChildren) {
             metadata. Placed early so styles are available before the browser
             parses any element that uses them. The RNW stylesheet snapshot is
             filtered out above — SsrStyleFlush ships the complete sheet. */}
-        {filteredHeadNodes}
+        {nodes}
 
         {/* Empty anchor that react-native-web ADOPTS as its client stylesheet.
             RNW's createCSSStyleSheet does `getElementById(id)` first and only
@@ -321,11 +303,15 @@ export default function Root({ children }: PropsWithChildren) {
         */}
         <ScrollViewStyleReset />
 
-        {/* Default SEO — page-level <Head> overrides these. Routes are
-            server-rendered per request on this branch, so crawlers see real
-            route content (see client/components/Seo.tsx). */}
-        <title>{DEFAULT_DOCUMENT_TITLE}</title>
-        <meta name="description" content="A production-ready Expo and React Native template with UI components, screen templates, and best practices." />
+        {/* The route's own title and description are in `nodes` (see
+            client/lib/pageSeo.ts). These stand in only when it
+            has none, such as in a static export. */}
+        {hasRouteMetadata ? null : (
+          <>
+            <title>{HOME_SEO.title}</title>
+            <meta name="description" content={HOME_SEO.description} />
+          </>
+        )}
 
         {/* Add any additional <head> elements that you want globally available on web... */}
 

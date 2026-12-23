@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { StyleSheet } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { InputOTP } from "../InputOTP";
 import { configureExpoUiI18n } from "../../lib/i18n";
@@ -120,6 +120,20 @@ describe("InputOTP", () => {
     expect(screen.getByText("Invalid code")).toBeTruthy();
   });
 
+  it("announces an error that appears, and not one already there", async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+      .mockImplementation(() => {});
+    const field = (errorText?: string) => <InputOTP value="" onChangeText={() => {}} errorText={errorText} />;
+    const { rerender } = await render(field("Invalid code"));
+    expect(announce).not.toHaveBeenCalled();
+
+    await rerender(field());
+    await rerender(field("That code has expired"));
+    expect(announce.mock.calls).toEqual([["That code has expired", { queue: true }]]);
+    announce.mockRestore();
+  });
+
   it("calls onComplete when all cells are filled", async () => {
     const onComplete = jest.fn();
 
@@ -156,5 +170,30 @@ describe("InputOTP", () => {
     } finally {
       configureExpoUiI18n(null);
     }
+  });
+
+  it("names each cell from cellLabel, over the key", async () => {
+    configureExpoUiI18n((key) => (key === "otp.digit" ? "Dígito" : key));
+    try {
+      await render(
+        <InputOTP
+          value=""
+          onChangeText={() => {}}
+          length={3}
+          cellLabel={(position, total) => `Box ${position} of ${total}`}
+        />
+      );
+      expect(screen.getByLabelText("Box 1 of 3")).toBeTruthy();
+      expect(screen.getByLabelText("Box 3 of 3")).toBeTruthy();
+      expect(screen.queryByLabelText("Dígito")).toBeNull();
+    } finally {
+      configureExpoUiI18n(null);
+    }
+  });
+
+  it("keeps the English cell names with no prop and no translator", async () => {
+    await render(<InputOTP value="" onChangeText={() => {}} length={2} />);
+    expect(screen.getByLabelText("Digit 1 of 2")).toBeTruthy();
+    expect(screen.getByLabelText("Digit 2 of 2")).toBeTruthy();
   });
 });

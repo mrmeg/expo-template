@@ -127,7 +127,12 @@ describe("showcase gallery split point", () => {
     (route, screen) => {
       const source = read(route);
 
-      expect(staticImportSpecifiers(source)).toEqual(["@/client/showcase/lazyGallery"]);
+      // Besides the shell, only the page's title: the root layout loads that
+      // table already, so it adds nothing to the route.
+      expect(staticImportSpecifiers(source)).toEqual([
+        "@/client/showcase/lazyGallery",
+        "@/client/lib/pageSeo",
+      ]);
       expect(source).toContain(`<GalleryRoute screen="${screen}" />`);
     },
   );

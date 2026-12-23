@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientGlow, Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
@@ -11,7 +11,12 @@ import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { spacing, type GlassMaterial, type Theme } from "@mrmeg/expo-ui/constants";
 import { useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { webSpacePress } from "@mrmeg/expo-ui/lib/webSpacePress";
+import { notify } from "@mrmeg/expo-ui/state";
+import { goBackOr } from "@/client/features/navigation/backBehavior";
 import { ThemeToggle } from "@/client/showcase";
+import { SHOWCASE_ROUTES } from "@/client/showcase/filters";
 import { SKIES, SKY_INK_ON_FILL, type Sky } from "@/client/showcase/materialLabSkies";
 import {
   NativeHeaderScrollView,
@@ -48,16 +53,16 @@ const MATERIALS: { value: GlassMaterial; label: string }[] = [
 ];
 
 const EVENTS = [
-  { id: "walk", title: "Christmas Walk at Fowler Park", venue: "Fowler Park", photo: require("@/assets/media/landscape.jpg") },
-  { id: "market", title: "Winter Market on the Square", venue: "Downtown", photo: require("@/assets/media/portrait.jpg") },
-  { id: "show", title: "Holiday Lights Drive-Through", venue: "Fairgrounds", photo: require("@/assets/media/square.jpg") },
+  { id: "walk", title: "Evening walk", venue: "Sample event", photo: require("@/assets/media/landscape.jpg") },
+  { id: "market", title: "Weekend market", venue: "Sample event", photo: require("@/assets/media/portrait.jpg") },
+  { id: "show", title: "Outdoor concert", venue: "Sample event", photo: require("@/assets/media/square.jpg") },
 ] as const;
 
 export default function MaterialLabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  const styles = createStyles(theme);
+  const styles = themedStyles(theme);
   const [skyId, setSkyId] = useState(SKIES[1].id);
   const [material, setMaterial] = useState<GlassMaterial>("regular");
   const [blur, setBlur] = useState(true);
@@ -105,8 +110,10 @@ export default function MaterialLabScreen() {
                       key={entry.id}
                       accessibilityRole="radio"
                       accessibilityLabel={`${entry.label}, ${entry.time}`}
-                      accessibilityState={{ selected }}
+                      accessibilityState={{ checked: selected }}
+                      aria-checked={selected}
                       onPress={() => setSkyId(entry.id)}
+                      {...webSpacePress()}
                       style={styles.swatchCell}
                     >
                       <View
@@ -175,23 +182,27 @@ export default function MaterialLabScreen() {
 
       <View style={[styles.floatingLayer, { top: topInset }]}>
         <View style={styles.floatingRow}>
-          <GlassButton icon="arrow-left" label="Back" blur={blur} onPress={() => router.back()} />
+          <GlassButton icon="arrow-left" label="Back" blur={blur} onPress={() => goBackOr(router, SHOWCASE_ROUTES.looks as Href)} />
           <Glass material={material} blur={blur} style={styles.capsule}>
             <StyledText semantic="label" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE}>Material lab</StyledText>
           </Glass>
-          <GlassButton icon="share" label="Share" blur={blur} />
+          <GlassButton icon="share" label="Share" blur={blur} onPress={() => notify.info("You pressed Share")} />
         </View>
       </View>
 
       <View style={[styles.floatingLayer, { bottom: bottomInset }]}>
         <View style={styles.floatingRow}>
           <Glass material={material} blur={blur} style={styles.buyBar}>
+            {/* Straight inside the Glass, with no wrapping View: on web the
+                glyph is a bare <svg> and has to paint over the tint (#268). */}
+            <Icon name="calendar" size={spacing.iconMd} decorative />
             <View style={styles.fill}>
               <StyledText size="lg" fontWeight="bold" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE}>Free to $15</StyledText>
               <StyledText semantic="caption" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE} style={styles.dim}>{`Fri & Sat · ${sky.time}`}</StyledText>
             </View>
             <Pressable
               accessibilityRole="button"
+              onPress={() => notify.info("You pressed Get tickets")}
               style={[styles.action, { backgroundColor: sky.color }]}
             >
               <StyledText semantic="label" numberOfLines={1} maxFontSizeMultiplier={FLOATING_TEXT_MAX_SCALE} style={{ color: SKY_INK_ON_FILL }}>Get tickets</StyledText>
@@ -203,7 +214,7 @@ export default function MaterialLabScreen() {
   );
 }
 
-function GlassButton({ icon, label, blur, onPress }: { icon: IconName; label: string; blur: boolean; onPress?: () => void }) {
+function GlassButton({ icon, label, blur, onPress }: { icon: IconName; label: string; blur: boolean; onPress: () => void }) {
   return (
     <Glass variant="control" interactive blur={blur} style={buttonStyle}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={pressFill}>
@@ -227,7 +238,7 @@ function EventCard({
   timeColor: string;
 }) {
   const { theme } = useTheme();
-  const styles = createStyles(theme);
+  const styles = themedStyles(theme);
   return (
     <View style={styles.event}>
       <View style={[styles.photo, { boxShadow: `0px 14px 130px -22px ${withAlpha(sky.color, 0.16)}` } as ViewStyle]}>
@@ -252,6 +263,7 @@ const buttonStyle: ViewStyle = { width: CONTROL_SIZE, height: CONTROL_SIZE };
 const pressFill: ViewStyle = { flex: 1, alignItems: "center", justifyContent: "center" };
 
 const createStyles = (theme: Theme) => StyleSheet.create({
+  // eslint-disable-next-line expo-ui/no-restyle -- GlassScene is a bare View that paints nothing; the page's fill is this screen's
   scene: { flex: 1, backgroundColor: theme.colors.background },
   fill: { flex: 1 },
   glow: { position: "absolute", top: -spacing.xxl, left: 0, right: 0, height: GLOW_HEIGHT },
@@ -321,3 +333,5 @@ const createStyles = (theme: Theme) => StyleSheet.create({
     justifyContent: "center",
   },
 });
+
+const themedStyles = createThemedStyles(createStyles);

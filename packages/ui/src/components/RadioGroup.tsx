@@ -5,13 +5,15 @@ import { useTheme } from "../hooks/useTheme";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
-import { hapticLight } from "../lib/haptics";
+import { hapticSelection } from "../lib/haptics";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
 import * as RadioGroupPrimitive from "@rn-primitives/radio-group";
+import { webCollectionItem } from "../lib/webCollectionItem";
 import { targetSlopFor } from "../lib/webHitTarget";
+import { webSpacePress } from "../lib/webSpacePress";
 
 
 /**
@@ -38,7 +40,7 @@ interface RadioGroupContextValue {
 const RadioGroupContext = createContext<RadioGroupContextValue | null>(null);
 
 function handleRadioPress() {
-  hapticLight();
+  hapticSelection();
 }
 
 function useRadioGroupContext() {
@@ -58,7 +60,8 @@ export interface RadioGroupProps extends Omit<RadioGroupPrimitive.RootProps, "st
    */
   size?: RadioGroupSize;
   /**
-   * Whether the group is in an error state
+   * Whether the group is in an error state. A color, and `aria-invalid` on
+   * web; on iOS and Android say what is wrong in text of your own.
    */
   error?: boolean;
   /**
@@ -102,6 +105,8 @@ function RadioGroupRoot({
   return (
     <RadioGroupContext.Provider value={contextValue}>
       <RadioGroupPrimitive.Root
+        // The error is otherwise a color. React Native has no such state.
+        {...(Platform.OS === "web" && error ? { "aria-invalid": true } : null)}
         {...props}
         disabled={disabled}
         value={value}
@@ -209,6 +214,8 @@ function RadioGroupItem({
       <RadioGroupPrimitive.Item
         {...labelLink}
         {...props}
+        {...webCollectionItem(props)}
+        {...webSpacePress(props.onKeyDown)}
         value={itemValue}
         disabled={disabled}
         onPress={handleRadioPress}
@@ -222,6 +229,9 @@ function RadioGroupItem({
           minHeight: hitSize,
           ...(hitOverflow > 0 && { margin: -hitOverflow }),
           ...(Platform.OS === "web" && { cursor: disabled ? "not-allowed" : ("pointer" as any) }),
+          // The ring is drawn on the circle inside, so the browser's own outline
+          // here would be a second one.
+          ...(Platform.OS === "web" && focused && !disabled && { outlineStyle: "none" as any }),
         }}
         // Native: slop from the drawn circle reaches `spacing.touchTarget` on
         // both axes, so an item with no label is a full target on its own.
@@ -237,8 +247,9 @@ function RadioGroupItem({
             width: sizeConfig.outer,
             height: sizeConfig.outer,
             opacity: disabled ? 0.5 : 1,
-            ...(focused && !disabled ? focusRingStyle : null),
             ...(flattenedStyle || {}),
+            // Last, so a caller's `boxShadow` cannot take the ring away.
+            ...(focused && !disabled ? focusRingStyle : null),
           }}
         >
           {/* Render the dot outside the Indicator so animation works on both
@@ -272,7 +283,7 @@ function RadioGroupItem({
     <Pressable
       onPress={() => {
         if (!disabled) {
-          hapticLight();
+          hapticSelection();
           onValueChange(itemValue);
         }
       }}
@@ -280,6 +291,9 @@ function RadioGroupItem({
       disabled={disabled}
       accessible={false}
       focusable={false}
+      // react-native-web gives every Pressable a `tabIndex` of 0 and lets it win
+      // over `focusable`, which made each labeled row a second, nameless Tab stop.
+      tabIndex={-1}
     >
       {radioElement}
       <View style={styles.labelContainer}>

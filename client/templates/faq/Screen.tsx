@@ -121,7 +121,11 @@ export function FaqScreen({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // Wide screens cap and centre the column instead of boxing it.
     scrollContent: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
       paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.xl,
       paddingBottom: spacing.xxl,

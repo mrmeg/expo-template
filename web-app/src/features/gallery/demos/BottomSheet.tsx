@@ -39,7 +39,7 @@ function SnapSheet() {
 }
 
 const SHARE_TARGETS: readonly { icon: IconName; title: string; description: string }[] = [
-  { icon: 'link-2', title: 'Copy link', description: 'Anyone with the sample link can view' },
+  { icon: 'link-horizontal', title: 'Copy link', description: 'Anyone with the sample link can view' },
   { icon: 'mail', title: 'Send by email', description: 'Opens a sample message' },
   { icon: 'download', title: 'Download as file', description: 'A sample file, nothing is saved' },
 ]

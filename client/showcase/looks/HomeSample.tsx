@@ -9,6 +9,7 @@ import { StatCard } from "@mrmeg/expo-ui/components/StatCard";
 import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { notify } from "@mrmeg/expo-ui/state";
 
 import { useLookDisplay, type SampleScreen } from "./context";
 import {
@@ -53,7 +54,7 @@ export function HomeSample({ framed, onNavigate }: { framed: boolean; onNavigate
           title="Overview"
           trailing={
             <View style={styles.trailing}>
-              <Button preset="ghost" size="sm" accessibilityLabel="Notifications" onPress={() => {}}>
+              <Button preset="ghost" size="sm" accessibilityLabel="Notifications" onPress={() => notify.info("You pressed Notifications")}>
                 <Icon name="bell" size={20} color="foreground" decorative />
               </Button>
               <Avatar name="Sam Rivera" size={32} />
@@ -113,7 +114,7 @@ export function HomeSample({ framed, onNavigate }: { framed: boolean; onNavigate
           <View style={styles.section}>
             <View style={[styles.gutter, styles.sectionHeader]}>
               <SectionLabel>Upcoming</SectionLabel>
-              <Button preset="link" size="sm" accessibilityLabel="See all upcoming" onPress={() => {}}>
+              <Button preset="link" size="sm" accessibilityLabel="See all upcoming" onPress={() => notify.info("You pressed See all")}>
                 <StyledText selectable={false} size="base" fontWeight="medium" style={{ color: theme.colors.link }}>
                   See all
                 </StyledText>
@@ -122,7 +123,7 @@ export function HomeSample({ framed, onNavigate }: { framed: boolean; onNavigate
             <ListPanel>
               <ItemGroup>
                 {UPCOMING.map((row) => (
-                  <Item key={row.title} onPress={() => {}} accessibilityLabel={`${row.title}, ${row.detail}`}>
+                  <Item key={row.title} onPress={() => notify.info(`You pressed ${row.title}`)} accessibilityLabel={`${row.title}, ${row.detail}`}>
                     <ItemMedia icon={row.icon} size={36} iconSize={18} iconColor="foreground" />
                     <ItemContent>
                       <ItemTitle>{row.title}</ItemTitle>
@@ -138,7 +139,7 @@ export function HomeSample({ framed, onNavigate }: { framed: boolean; onNavigate
           </View>
 
           <View style={styles.gutter}>
-            <ActionButton text="New entry" fullWidth onPress={() => {}} />
+            <ActionButton text="New entry" fullWidth onPress={() => notify.info("You pressed New entry")} />
           </View>
         </View>
 

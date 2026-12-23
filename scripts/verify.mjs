@@ -4,9 +4,10 @@
  * nothing else) and what a contributor runs before pushing. One list, so CI and
  * local runs cannot drift. Prints per-gate timing and a summary table.
  *
- * The web build + bundle-size delta (ci.yml's `bundle-size` job) is not a gate
- * here: it needs an 8 GB-heap Expo export. Run `bun run build && bun run
- * bundle-size` when you touch dependencies or anything bundle-shaped.
+ * The web build and the checks on it (ci.yml's `bundle-size` job) are not gates
+ * here: they need an 8 GB-heap Expo export. Run `bun run build && bun run
+ * export-check && bun run bundle-size` when you touch dependencies or anything
+ * bundle-shaped.
  *
  * Must pass on a fresh clone with no `.env`: every optional feature (auth,
  * billing, media, Sentry, the database) fails closed when its env vars are
@@ -64,8 +65,8 @@ Options:
   --max-workers <n>  Pass --maxWorkers=<n> to jest in the test:ci gate
   -h, --help         Usage info
 
-Not covered: the web build + bundle-size delta (ci.yml's \`bundle-size\` job).
-Run \`bun run build && bun run bundle-size\` for that.
+Not covered: the web build and the checks on it (ci.yml's \`bundle-size\` job).
+Run \`bun run build && bun run export-check && bun run bundle-size\` for that.
 `);
 }
 

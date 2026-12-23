@@ -4,6 +4,7 @@ import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { notify } from "@mrmeg/expo-ui/state";
 import {
   DashboardScreen,
   type MetricCard,
@@ -90,7 +91,7 @@ export default function ScreenDashboardDemo() {
     {
       title: "Top products",
       viewAllLabel: "View all",
-      onViewAll: () => {},
+      onViewAll: () => notify.info("You pressed View all", { messages: ["Top products"] }),
       content: (
         <PlaceholderNote
           text="Product performance breakdown will appear here. Connect your data source to populate this section."
@@ -101,7 +102,7 @@ export default function ScreenDashboardDemo() {
     {
       title: "Customer insights",
       viewAllLabel: "Details",
-      onViewAll: () => {},
+      onViewAll: () => notify.info("You pressed Details", { messages: ["Customer insights"] }),
       content: (
         <PlaceholderNote
           text="Customer demographics and behavior analytics. Integrate your analytics provider to see real data."
