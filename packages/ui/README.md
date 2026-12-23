@@ -55,7 +55,7 @@ of the file stays as it was; `--help` lists the options.
 bun add @mrmeg/expo-ui
 ```
 
-Tested hosts: Expo SDK 56–58, React 19.2, React Native 0.85–0.88, React Native
+Tested hosts: Expo SDK 56–58, React 19.2–19.3, React Native 0.85–0.88, React Native
 Web 0.21. Install these peers at the versions your Expo SDK recommends: `expo`,
 `@expo/ui`, `expo-font`, `expo-haptics`, `react`, `react-native`,
 `react-native-web`, `react-native-gesture-handler`,
@@ -72,15 +72,19 @@ also install `react-native-svg` (a native module, pinned by your SDK):
 [Lucide](https://lucide.dev/icons) glyph data the package ships and renders;
 no icon library is a peer (see [Icons](#icons)).
 
-The media components (`Image`, `Video`, `AudioPlayer`, `MediaViewer`, and the library
-parts `MediaTile`, `MediaGrid`, `MediaSelectionBar`, `UploadQueue`) rest on
-three further peers, all optional: `expo-image`, `expo-video` and `expo-audio`.
-Install only the ones you import (`npx expo install expo-video`). The media
-components are subpath imports (`@mrmeg/expo-ui/components/Video`), never part
-of the `components` barrel or the root, so an app that does not use them
-installs and bundles none of them. `AudioPlayer` also draws artwork with
-`Image`, so it needs `expo-image` as well as `expo-audio`. `expo-audio` adds
-native code: rebuild your dev client after installing it.
+The media components are subpath imports (`@mrmeg/expo-ui/components/Video`),
+never part of the `components` barrel or the root, so an app that does not use
+them installs and bundles none of their peers. Install the ones for the
+components you import, with `npx expo install`:
+
+| Component | Optional peers |
+|---|---|
+| `Image`, `MediaTile`, `UploadQueue` | `expo-image` |
+| `Video`, `MediaViewer` | `expo-video` and `expo-image`, which draws the poster |
+| `AudioPlayer` | `expo-audio` and `expo-image`, which draws the artwork |
+| `MediaGrid`, `MediaSelectionBar`, `MediaControlButton`, `MediaScrubber` | none |
+
+`expo-audio` adds native code: rebuild your dev client after installing it.
 
 `Glass` (`@mrmeg/expo-ui/components/Glass`) blurs with two more optional peers,
 `expo-blur` and `expo-glass-effect` (Liquid Glass on iOS 26). Without them
@@ -173,7 +177,8 @@ export default function RootLayout() {
 
 On web with server rendering, tell the kit the visitor's scheme for the first
 render: `<InitialSchemeProvider scheme={cookieScheme}>` around the root layout
-(or `<UIProvider initialScheme>` when nothing above it reads the theme), where
+(or `<UIProvider initialScheme>` when nothing above it reads the theme; without
+the prop, `UIProvider` keeps the scheme of the provider around it), where
 `cookieScheme` is `"light"` / `"dark"` read from the same cookie on the server
 and the client — see the template's `shared/ssrColorScheme.ts`. `useTheme()`
 paints it until the persisted preference has loaded.
@@ -213,6 +218,9 @@ notifications.
 | `statusBar` | `true` | Mounts the theme-aware `StatusBar`. On iOS a native stack also needs [`statusBarStyle`](docs/components/StatusBar.md) |
 | `keyboardAvoiding` | `true` native, `false` web | Wraps children in `KeyboardAvoidingView` |
 | `keyboardAvoidingProps` | — | Forwarded to that root wrapper |
+| `haptics` | the current setting | Which controls vibrate on iOS and Android: `"off"`, `"selection"` or `"all"`. See [Press feedback and haptics](#press-feedback-and-haptics) |
+| `initialScheme` | from the provider around it | Web: `"light"` or `"dark"`, the scheme of the server render and the first client render |
+| `screenBackdrop` | `null` | Drawn behind every `Screen` below, such as an `AmbientGlow`. `<Screen backdrop={null}>` opts one out |
 | `webDocumentScroll` | `false` | Web: the browser scrolls the page instead of a `ScrollView` per screen — see [Web document scrolling](#web-document-scrolling) |
 
 For a subtree with custom keyboard behavior, use `KeyboardAvoidingView`
@@ -812,9 +820,9 @@ useThemeStore.getState().setShape({
 
 | Slot | Reaches | Package default |
 |---|---|---|
-| `button` | Button, every preset (`withShadow` only affects `default`) | `spacing.radiusSm` (8), shadow on |
+| `button` | Button, every preset (`withShadow` only affects `default`), and `ToggleGroup` with `variant="chip"` | `spacing.radiusSm` (8), shadow on |
 | `input` | TextInput (`outline` and `filled`; `underlined` stays square), Select trigger, InputOTP cells | `spacing.radiusSm` (8) |
-| `card` | Card (surface and pressable focus ring), StatCard, EmptyState with `bordered`, SkeletonCard | `spacing.radiusLg` (14) |
+| `card` | Card (surface and pressable focus ring), StatCard, EmptyState with `bordered`, SkeletonCard, and the toasts `Notification` draws | `spacing.radiusLg` (14) |
 | `sheet` | BottomSheet top corners, where the platform lets the sheet draw them (web, Android); iOS system sheets keep the system radius | platform |
 | `badge` | Badge | `spacing.radiusFull` (pill) |
 | `dialog` | Dialog and AlertDialog content | `spacing.radiusLg` (14) |
@@ -846,7 +854,7 @@ exported from `state`:
 | Treatment | Values (default first) | Changes |
 |---|---|---|
 | `segmentedSelection` | `"surface"`, `"accent"` | The drawn SegmentedControl's selected segment (web, and `size="lg"`): a raised segment on the `muted` track (`background` in light, `borderStrong` in dark), or an `accent` fill |
-| `switchTrack` | `"primary"`, `"accent"` | Switch's on-track (`primary` on every platform; `accent` keeps the iOS system green) |
+| `switchTrack` | `"primary"`, `"accent"` | Switch's on-track: `primary` for both variants, or `accent`, where `variant="ios"` keeps the iOS system green |
 | `eyebrow` | `"sentence"`, `"uppercase"` | The `eyebrow` role: 13 medium as written, or 12 semibold uppercase with +0.08em tracking |
 | `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, drawn stronger where a lighter `ring` needs it to reach 3:1 on `background` (a `ring` under 3:1 when solid cannot), or a 2px `background` gap plus a 2px `ring` |
 | `elevation` | `"hairline"`, `"layered"` | Only the `subtle` shadow: a 1px light shadow (none in dark), or the dual-layer shadow with the dark top highlight |
@@ -923,7 +931,7 @@ setHaptics("all");
 | `haptics` | Fires on |
 |---|---|
 | `"off"` | nothing |
-| `"selection"` (default) | state changes: Switch, Checkbox, Toggle, ToggleGroup, SegmentedControl, ThemeSelector |
+| `"selection"` (default) | state changes: Switch, Checkbox, RadioGroup, Slider, Toggle, ToggleGroup, SegmentedControl, ThemeSelector, and a TextInput's clear button |
 | `"all"` | selection plus a light tap on press-in for Button, pressable Card and Item, and `useScalePress` consumers |
 
 Two ways to disable a `Button`. `disabled` swallows presses, skips the scale
@@ -994,7 +1002,9 @@ Aliases: `DisplayText`, `TitleText`, `HeadingText`, `SubheadingText`,
 tabular figures), `SerifText`, `SansSerifText`, `SerifBoldText`,
 `SansSerifBoldText`. `TextClassContext`, `TextColorContext`,
 `TextStyleContext`, and `TextSelectabilityContext` are advanced exports package
-controls use to pass nested text styling and control-label selectability.
+controls use to pass nested text styling and control-label selectability. Import
+them from `@mrmeg/expo-ui/components/StyledText.context`; the barrel leaves them
+out.
 
 `tx` is opt-in. Without a configured translator it renders its fallback text if
 provided, otherwise the key; package-owned defaults such as notification titles
@@ -1429,6 +1439,8 @@ table before building a new primitive.
 | `DropdownMenu` | Menus and command lists | Row actions, account menu, sort menu, checkbox/radio groups |
 | `EmptyState` | No-data or recoverable error regions; the icon is a bare glyph, `tile` opts into the muted square; `bordered` never inside a `Card` or `ItemGroup` | Empty inbox, no results, failed list load |
 | `ErrorBoundary` | React render error fallback | Route-level and feature-level fallbacks |
+| `Glass`, `GlassScene`, `GlassBackdrop`, `AmbientGlow` | Translucent floating chrome, and the glow behind a screen; subpath-only (`components/Glass`); blurs with the optional `expo-blur` and `expo-glass-effect`, and draws a solid fill without them | Tab bars, header buttons, chips over a photo |
+| `Hydrated` | Holds its children until the first client render, with a fallback in the server HTML | A `Select`, `DropdownMenu` or `Popover` on a server-rendered route |
 | `Icon` | Registered Lucide glyphs or custom art on theme tokens | Button accessories, menu icons, status glyphs |
 | `IconButton` | Icon-only command: required `accessibilityLabel`, `Button` presets and states, `square` or `circle`, a `spacing.touchTarget` hit area on every platform | Refresh, close, camera and toolbar buttons |
 | `AudioPlayer` | Themed audio player: `compact` row or `full` layout with artwork, title, scrubber, times and speed; `Live`, error and buffering states, web keyboard; subpath-only (`components/AudioPlayer`), needs `expo-audio` and `expo-image` | Voice notes, podcast episodes, track lists |
@@ -1438,12 +1450,13 @@ table before building a new primitive.
 | `ItemGroup` | Flat grouped list: title, full-width `Item` rows with inset hairlines, footer | Settings sections, profile details, activity feeds |
 | `KeyboardAvoidingView` | Native keyboard-aware layout | Screen roots, composer footers, form-heavy subtrees |
 | `Label` | Accessible form labels | Required, disabled, and group labels |
+| `MediaControlButton`, `MediaScrubber` | The round button and the seek bar the kit's players are built from; subpath-only (`components/MediaControlButton`, `components/MediaScrubber`) | Your own player's controls |
 | `MediaViewer` | Full-screen lightbox over a list of images and videos: swipe or arrow paging, pinch / double-tap / wheel / keyboard zoom, swipe-down or Esc to close, custom video controls; subpath-only (`components/MediaViewer`), needs `expo-image` and `expo-video` | Photo and video galleries, a media library's preview, an attachment viewer |
 | `MediaTile` | One square media tile: picture or video poster (or an icon when there is none), play button, selection ring, checkbox and delete chips, title and subtitle lines; memoized, callbacks get the `id`; subpath-only (`components/MediaTile`), needs `expo-image` | Cells of a photo or file library, an attachment picker |
 | `MediaGrid` | `FlatList` of square tiles that fills the width in 2+ columns, capped and centered, measuring itself; also `mediaGridLayout(width, options)` and `useMediaGridLayout`; subpath-only (`components/MediaGrid`) | The grid behind `MediaTile`, any square-tile gallery |
 | `MediaSelectionBar` | Flat toolbar over a media grid: select-all checkbox (indeterminate), "N selected" summary, Clear, destructive Delete (N) with a spinner; subpath-only (`components/MediaSelectionBar`) | Multi-select and bulk delete in a media library |
 | `UploadQueue` | Uploads in progress as `ItemGroup` rows: preview, file name, status text, determinate or indeterminate `Progress`, retry and remove buttons, "Clear finished"; subpath-only (`components/UploadQueue`), needs `expo-image` | Upload screens, a background-upload tray |
-| `MaxWidthContainer` | Centered responsive width | Web pages, tablet layouts, auth forms |
+| `MaxWidthContainer` | Centered responsive width on web; on iOS and Android it does not cap the width | Web pages, auth forms in a browser |
 | `Notification` | Global toast surface | Saved/error/sync toasts, action toasts, loading toast |
 | `Screen` | Page container: safe-area `edges`, one horizontal inset, theme background, optional scroll | Every screen root; under a header pass `edges={["bottom"]}` |
 | `Popover` | Anchored contextual content | Inline help, quick previews, small forms |
@@ -1465,7 +1478,7 @@ table before building a new primitive.
 | `Toggle` | Pressed/unpressed control | Favorite, mute, bold/italic, view mode |
 | `ToggleGroup` | Single or multi toggle groups; `variant="chip"` is a wrapping row of filter chips on the look's button radius, each with an optional `count` | Alignment, formatting toolbar, filter chips |
 | `Tooltip` | Short hover/focus help | Icon button labels, field hints, disabled-action reasons |
-| `Video` | Video sized from its own aspect ratio, with `native`, `custom` (themed, identical on every platform) or no controls, a poster, loading and error states, and web keyboard shortcuts; subpath-only (`components/Video`), needs `expo-video` | Clip players, feed videos, muted loops, lesson and tutorial video |
+| `Video` | Video sized from its own aspect ratio, with `native`, `custom` (themed, identical on every platform) or no controls, a poster, loading and error states, and web keyboard shortcuts; subpath-only (`components/Video`), needs `expo-video` and `expo-image` | Clip players, feed videos, muted loops, lesson and tutorial video |
 
 ### Icons
 
@@ -1611,14 +1624,19 @@ are named exports only.
 | `useTheme()` | Active theme, scheme helpers, shadow/contrast/alpha helpers |
 | `useStyles(factory)` | Memoized theme-aware styles plus the `useTheme()` helpers |
 | `useDimensions()` | `{ width, height, orientation, isSmallScreen, isMediumScreen, isLargeScreen }` against `SCREEN_SIZES` (768 / 1000 / 1200) |
-| `useFontStyle(weight?, variant?)` | `{ fontFamily, fontWeight? }` resolved through `setFonts` overrides |
+| `useFontStyle(weight?, variant?, options?)` | `{ fontFamily, fontWeight?, fontStyle? }` resolved through `setFonts` overrides; `{ italic: true }` picks the italic face |
 | `useReducedMotion()` | `true` when the OS asks for reduced motion |
 | `useFocusVisible(options?)` | `{ focused, onFocus, onBlur }` for a `Pressable`; on web `focused` follows `:focus-visible` (keyboard only), so layer `getFocusRingStyle()` while it is true — the gate every kit control uses |
-| `useScalePress(options?)` | Animated style plus `onPressIn`/`onPressOut` for a `Pressable` (`scaleTo`, `haptic`, `disabled`; `reducedMotionOpacity` dims while pressed under Reduce Motion, for a control with no other pressed state) |
+| `useScalePress(options?)` | `{ animatedStyle, pressHandlers, scale }`: the style goes on an `Animated.View`, and `pressHandlers` (`onPressIn`, `onPressOut`) spreads on the `Pressable` inside it (`scaleTo`, `haptic`, `disabled`; `reducedMotionOpacity` dims while pressed under Reduce Motion, for a control with no other pressed state) |
 | `useOverlayEdge()` | `edge(shadow, borderColor?)`: the edge of a floating surface, a `soft` or `elevated` shadow with a transparent border in light, the `border` hairline in dark, both under more contrast. Keep the surface's `borderWidth` and spread the result before a caller's `style` |
 | `useStaggeredEntrance(options?)` | One-off entrance animated style, a plain `fade` by default (`type`, `delay`; `STAGGER_DELAY` is 30). For one earned moment per screen, never per row; call it at a component's top level |
 | `usePresence(present, exitMs)` | Keeps a subtree mounted through its exit transition: `{ mounted, shown, onTransitionEnd }` (see Motion) |
 | `useCollapse(open, ms, options?)` | Height animation for collapsible content: clip and content styles plus layout and transition-end handlers (see Motion) |
+| `useHydrated()` | `false` on the server and in the first client render, then `true`; always `true` on iOS and Android |
+| `useWindowInsets()` | The window's safe-area insets, also inside a `Modal` or a native sheet, where `useSafeAreaInsets()` reads zeros |
+| `useNotificationOffset(offset)` | Nothing. Keeps toasts clear of a bar the layout owns while it is mounted: `{ top?, bottom? }` from the window edge |
+| `useShape(slot)` | The `setShape` override for one slot, or `undefined`; `shapeRadius(override)` turns it into a style |
+| `useMediaKeyboard(handlers)` | Props for a player's focusable container that map the usual keys (Space, arrows, M, F, Escape) to your handlers on web; `{}` on iOS and Android |
 | `useKeySelection(visibleKeys)` | `{ selected, count, isSelected, toggle, toggleAll, clear, remove, allSelected, someSelected }`: multi-select over string keys that prunes keys no longer visible; `toggle`, `toggleAll`, `clear` and `remove` are stable |
 
 `SsrViewportContext` (from `state`) supplies the first-render viewport width on
@@ -1833,7 +1851,7 @@ render from) is written once per page view and then once resizing settles.
   (`PopoverTriggerRef`) exposes `open()` and `close()`.
 - `Carousel` renders every child (no virtualization), so slides survive into
   the exported HTML shell and the first client frame; use `FlatList` for large
-  or unbounded data. An `itemWidth` below 1 (default `0.85`) is a fraction of
+  or unbounded data. An `itemWidth` of 1 or less (default `0.85`) is a fraction of
   the carousel width so the next slide peeks, but that fraction measures the
   viewport until first layout — pass absolute pixels (`> 1`) inside a
   constrained parent.
@@ -1909,9 +1927,7 @@ import { Button, Switch, TextInput } from "@mrmeg/expo-ui/components";
 
 <Switch checked={enabled} onCheckedChange={setEnabled} variant="ios" />
 
-<Button preset="default" size="lg" fullWidth loading={isSubmitting}>
-  Continue
-</Button>
+<Button preset="default" size="lg" fullWidth loading={isSubmitting} text="Continue" />
 ```
 
 ```tsx
@@ -1920,7 +1936,7 @@ import { notify } from "@mrmeg/expo-ui/state";
 
 {isLoading ? <SkeletonCard /> : null}
 <Progress value={65} variant="accent" />
-<EmptyState icon="inbox" title="No messages" description="New messages will appear here." />
+<EmptyState icon="info" title="No messages" description="New messages will appear here." />
 
 notify.success("Saved", {
   messages: ["Your changes were saved."],

@@ -128,7 +128,7 @@ import { translateText } from "../lib/i18n";
  * ```tsx
  * <BottomSheet open={open} onOpenChange={setOpen} snapPoints={["50%"]}>
  *   <BottomSheet.Trigger asChild>
- *     <Button>Open</Button>
+ *     <Button text="Open" />
  *   </BottomSheet.Trigger>
  *   <BottomSheet.Content>
  *     <BottomSheet.Header>
@@ -138,7 +138,7 @@ import { translateText } from "../lib/i18n";
  *       <SansSerifText>Content</SansSerifText>
  *     </BottomSheet.Body>
  *     <BottomSheet.Footer>
- *       <Button>Action</Button>
+ *       <Button text="Action" />
  *     </BottomSheet.Footer>
  *   </BottomSheet.Content>
  * </BottomSheet>

@@ -491,6 +491,20 @@ describe("the status glyph", () => {
     expect(await glyphOf(type)).toBe(token);
   });
 
+  it("shows the toast when an override leaves a color undefined", async () => {
+    useThemeStore.setState({
+      userTheme: "light",
+      hasLoadedTheme: true,
+      colorOverrides: { light: { popover: undefined, popoverForeground: undefined, warning: undefined } },
+    });
+    try {
+      expect(await glyphOf("warning")).toBeUndefined();
+      expect(screen.getByText("Sync paused")).toBeTruthy();
+    } finally {
+      useThemeStore.setState({ colorOverrides: {} });
+    }
+  });
+
   it("does the same for a look's own status colors", async () => {
     applyLook(classicLook);
     useThemeStore.setState({ userTheme: "light", hasLoadedTheme: true });

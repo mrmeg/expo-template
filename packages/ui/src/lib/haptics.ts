@@ -37,9 +37,10 @@ export function hapticSuccess() {
 }
 
 /**
- * The tap a control fires when its state changes (Switch, Checkbox, Toggle,
- * ToggleGroup, SegmentedControl). Fires under the `"selection"` (default) and
- * `"all"` settings; silent under `"off"`.
+ * The tap a control fires when its state changes (Switch, Checkbox, RadioGroup,
+ * Slider, Toggle, ToggleGroup, SegmentedControl, ThemeSelector, a TextInput's
+ * clear button). Fires under the `"selection"` (default) and `"all"` settings;
+ * silent under `"off"`.
  */
 export function hapticSelection() {
   if (useFeedbackStore.getState().haptics === "off") return;

@@ -39,7 +39,7 @@ import { useFontStyle } from "../hooks/useFontStyle";
 import { useHydrated } from "../hooks/useHydrated";
 import { StyledText } from "./StyledText";
 import { Icon } from "./Icon";
-import { hapticLight } from "../lib/haptics";
+import { hapticSelection } from "../lib/haptics";
 import { useFontSettings } from "../lib/scopeContexts";
 import { createThemedStyles } from "../lib/themedStyles";
 import { verticalSlopFor } from "../lib/webHitTarget";
@@ -684,7 +684,7 @@ function WebTextInput({
           <Pressable
             style={styles.clearButton}
             onPress={() => {
-              hapticLight();
+              hapticSelection();
               onChangeText?.("");
             }}
             accessibilityLabel={clearButtonLabel}
@@ -698,7 +698,7 @@ function WebTextInput({
           <View style={styles.rightElements}>
             <Pressable
               onPress={() => {
-                hapticLight();
+                hapticSelection();
                 onChangeText?.("");
               }}
               accessibilityLabel={clearButtonLabel}
@@ -1120,7 +1120,7 @@ function NativeTextInput({
   );
 
   const handleClear = useCallback(() => {
-    hapticLight();
+    hapticSelection();
     writeNativeText(state, "");
     lastTextRef.current = "";
     if (value === undefined) setUncontrolledHasValue(false);

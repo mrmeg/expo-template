@@ -5,7 +5,7 @@ import { useTheme } from "../hooks/useTheme";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
-import { hapticLight } from "../lib/haptics";
+import { hapticSelection } from "../lib/haptics";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
@@ -40,7 +40,7 @@ interface RadioGroupContextValue {
 const RadioGroupContext = createContext<RadioGroupContextValue | null>(null);
 
 function handleRadioPress() {
-  hapticLight();
+  hapticSelection();
 }
 
 function useRadioGroupContext() {
@@ -279,7 +279,7 @@ function RadioGroupItem({
     <Pressable
       onPress={() => {
         if (!disabled) {
-          hapticLight();
+          hapticSelection();
           onValueChange(itemValue);
         }
       }}

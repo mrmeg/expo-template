@@ -59,7 +59,7 @@ function useCollapsibleState(): CollapsibleState {
 /**
  * Collapsible Component (Root)
  * A wrapper component that provides expand/collapse functionality with smooth animations
- * Using @rn-primitives/collapsible with DaisyUI theme integration
+ * Built on @rn-primitives/collapsible
  *
  * Usage:
  * ```tsx
@@ -247,13 +247,14 @@ function CollapsibleContent({
         {...(panelId !== null && { id: ownId ?? panelId, suppressHydrationWarning: true })}
         forceMount
       >
-        {/* In the document exactly while the content is. */}
-        {links && <LinkedHalf registry={links} half="panel" linkKey={PANEL} ownId={ownId} />}
+        {/* The only child: `asChild` takes exactly one. */}
         <MotionView
           aria-hidden={!open}
           style={collapse.clipStyle}
           onTransitionEnd={collapse.onClipTransitionEnd}
         >
+          {/* In the document exactly while the content is. */}
+          {links && <LinkedHalf registry={links} half="panel" linkKey={PANEL} ownId={ownId} />}
           <View
             onLayout={collapse.onContentLayout}
             style={[

@@ -79,7 +79,8 @@ Two pieces follow, and both are needed:
 A server-rendered web route paints the visitor's scheme when the root is wrapped
 in `<InitialSchemeProvider scheme>` (`state`), with `"light"`/`"dark"` read from
 a cookie on both server and client; `useTheme()` uses it until the store has
-loaded. `localStorage` is not available to the server, so a first render that
+loaded. `<UIProvider initialScheme>` sets it for the tree below, and without the
+prop keeps the scheme of the provider around it. `localStorage` is not available to the server, so a first render that
 reads it fails hydration.
 
 On web, animate with `useNativeDriver: shouldUseNativeDriver` (`lib`) and put
@@ -129,9 +130,9 @@ is plain CSS and the web bundle carries no animation library. Jest needs
   value inside a fixed track).
 - Call `setFonts` before mount: an overridden `sansSerif` is what tells
   `useResources` to skip the Allo download. `setShape` slots reach several
-  components: `input` is TextInput, Select and InputOTP; `card` is Card,
-  StatCard, a bordered EmptyState and SkeletonCard; `sheet` is the BottomSheet's
-  top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
+  components: `button` is Button and a chip ToggleGroup; `input` is TextInput,
+  Select and InputOTP; `card` is Card, StatCard, a bordered EmptyState,
+  SkeletonCard and the toasts; `sheet` is the BottomSheet's top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
   `style` still win.
 - An extra color token is declared by augmenting `ThemeColorExtensions`, with
   every key in both schemes (README "Extending the palette").
@@ -286,9 +287,11 @@ Check this before writing an app-local primitive. Everything comes from
   a flip that races a navigation pop crashes. Spread `stateSurfaceProps()`
   (`lib`) on app-owned surfaces; the kit's own surfaces and `Pressable` are
   already pinned.
-- `Image`, `Video`, `AudioPlayer` and `MediaViewer` import only from their own
-  subpaths (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves
-  them out so an app that never renders media installs no media peers. Peers
+- `Glass` and the media components (`Image`, `Video`, `AudioPlayer`,
+  `MediaViewer`, `MediaTile`, `MediaGrid`, `MediaSelectionBar`, `UploadQueue`,
+  `MediaControlButton`, `MediaScrubber`) import only from their own subpaths
+  (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves them out so
+  an app that never renders one installs none of their optional peers. Peers
   and the iOS 26 swipe-back trap: [`docs/components/Media.md`](docs/components/Media.md).
 
 ---
@@ -821,7 +824,7 @@ const styles = StyleSheet.create({
 - Use for: Centered responsive width
 - Instead of: Per-screen max-width wrappers
 
-Caps and centers content on web and tablets.
+Caps and centers content on web. On iOS and Android, tablets included, it does not cap the width.
 
 ---
 
@@ -834,7 +837,7 @@ Caps and centers content on web and tablets.
 
 The media components (`Image`, `Video`, `AudioPlayer`, `MediaViewer`, and these primitives) import from subpaths such as `@mrmeg/expo-ui/components/Video`, so an app pays only for what it uses. None knows about storage; `@mrmeg/expo-media` supplies the data.
 
-- Peers are optional and per component: `expo-image` for `Image`, `expo-video` for `Video`, `expo-audio` plus `expo-image` for `AudioPlayer`, and `MediaViewer` needs the peers of what it shows. Install with `npx expo install <name>` for the SDK's version. `expo-audio` adds native code, so a dev client built before it was installed needs a rebuild.
+- Peers are optional and per component: `expo-image` for `Image`, `expo-video` plus `expo-image` for `Video`, `expo-audio` plus `expo-image` for `AudioPlayer`, and `MediaViewer` needs the peers of what it shows. Install with `npx expo install <name>` for the SDK's version. `expo-audio` adds native code, so a dev client built before it was installed needs a rebuild.
 - On iOS 26 the native stack backs out on a horizontal swipe anywhere on the screen, and a JS gesture cannot stop it, so dragging a seek bar (`Video` custom controls, `AudioPlayer`, any `MediaScrubber`) pops the screen. Set `fullScreenGestureEnabled: false` in those screens' stack options; the edge swipe still goes back.
 - `MediaControlButton` is for chrome over video or images (a white glyph on a translucent black circle that reads over any frame). On a themed surface use `IconButton`.
 - `MediaScrubber`, not `Slider`, for seeking: `Slider` reports no drag start or end, which a seek bar needs to pause and resume playback.
@@ -1302,7 +1305,7 @@ On native a trigger press closes it with a fade, but a tap away, Android back, a
 - Components: `Video`
 - Use for: Inline video
 
-`@mrmeg/expo-ui/components/Video`, needs `expo-video`. A black frame sized like `Image`, with the platform's controls (`controls="native"`, the default), themed controls that look the same everywhere (`"custom"`), or none (`"none"`).
+`@mrmeg/expo-ui/components/Video`, needs `expo-video` and `expo-image` (which draws the poster). A black frame sized like `Image`, with the platform's controls (`controls="native"`, the default), themed controls that look the same everywhere (`"custom"`), or none (`"none"`).
 
 ```tsx
 import { Video } from "@mrmeg/expo-ui/components/Video";

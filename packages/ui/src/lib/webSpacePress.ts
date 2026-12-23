@@ -33,7 +33,9 @@ export function webSpacePress(onKeyDown?: KeyDownHandler): { onKeyDown?: (event:
       // The browser already presses a real button.
       if (event.currentTarget.tagName === "BUTTON") return;
       event.preventDefault();
-      if (!event.repeat) event.currentTarget.click();
+      // A click on a disabled one would go to a pressable around it.
+      if (event.repeat || event.currentTarget.getAttribute("aria-disabled") === "true") return;
+      event.currentTarget.click();
     },
   };
 }

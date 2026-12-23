@@ -171,6 +171,20 @@ describe("Space presses a control that is not a button", () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
+  it("does not press a control around a disabled one", async () => {
+    const open = jest.fn();
+    await render(
+      <Pressable onPress={open}>
+        <RadioGroup value="a" onValueChange={() => {}}>
+          <RadioGroupItem value="a" label="A" />
+          <RadioGroupItem value="b" label="B" disabled />
+        </RadioGroup>
+      </Pressable>,
+    );
+    await press(byRole("radio")[1], " ");
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it("runs the caller's onKeyDown first and lets it stop the press", async () => {
     const onPress = jest.fn();
     const onKeyDown = jest.fn((event: { preventDefault(): void }) => event.preventDefault());
@@ -205,6 +219,22 @@ describe("Switch", () => {
     await render(<Switch checked={false} disabled loading onCheckedChange={onCheckedChange} />);
     await press(byRole("switch")[0], " ");
     expect(onCheckedChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("ThemeSelector", () => {
+  it("chooses with the arrow keys, and not once a save has disabled it", async () => {
+    const onValueChange = jest.fn();
+    await render(<ThemeSelector testID="theme" value="light" onValueChange={onValueChange} />);
+    const light = host.querySelector<HTMLElement>('[data-testid="theme-light"]')!;
+    await press(light, "ArrowRight");
+    expect(onValueChange.mock.calls).toEqual([["dark"]]);
+
+    light.focus();
+    await render(<ThemeSelector testID="theme" value="light" onValueChange={onValueChange} disabled />);
+    expect(document.activeElement).toBe(light);
+    await press(light, "ArrowRight");
+    expect(onValueChange).toHaveBeenCalledTimes(1);
   });
 });
 
