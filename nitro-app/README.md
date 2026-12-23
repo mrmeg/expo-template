@@ -245,6 +245,17 @@ Everything the Expo app shows on a phone, from the same source:
   named `+not-found` in `configureRoutes`), once, with no params, and
   `usePathname` there is `/+not-found`; an app without one gets a
   `[router] no route matches` warning and stays where it is.
+- **An app's own rules.** `configureRouter({ go, redirectSystemPath })`, called
+  once beside `configureRoutes`, is for an app that cannot use the rules above.
+  `go(href, how, again)` opens the href in their place: it is given every
+  `push`, `navigate`, `replace`, `dismissTo`, `Link`, `Redirect` and incoming
+  link when its turn comes, so it reads the stack it changes on
+  `navigationRef`, and a call it does nothing with is dropped. It puts a screen
+  in place of the one on top with `replaceTop(name, params, again)`, never with
+  React Navigation's own `replace`: NitroUI needs the two steps, and a screen
+  with unsaved changes is asked first. `redirectSystemPath({ path, initial })`
+  is the one from an Expo app's `app/+native-intent.ts`, except that it cannot
+  answer with a promise.
 - **Unsaved changes.** `usePreventRemove(changed, ({ repeat }) => …)` holds a
   screen, as Expo Router's does (`shims/expo-router/usePreventRemove.ts`): a
   `back`, `replace`, `dismissTo`, `dismissAll` or link that would remove it asks
