@@ -768,6 +768,7 @@ GitHub Actions CI to EAS Workflows are not configured here.
 | [`docs/styling-engine-comparison.md`](docs/styling-engine-comparison.md) | Measured styling-engine pilots and the decision to keep `StyleSheet` |
 | [`docs/error-tracking.md`](docs/error-tracking.md) | Sentry runtime and native upload setup |
 | [`docs/e2e.md`](docs/e2e.md) | The Maestro native smoke suite |
+| [`docs/design-system-sync.md`](docs/design-system-sync.md) | Rebuilding the design system's Claude artifact files from `packages/ui`: the bundle, the types and a token color check |
 | [`docs/media-worker-migration.md`](docs/media-worker-migration.md) | The shared media Worker's contract and migration checklist; [`workers/media/README.md`](workers/media/README.md) deploys it |
 | [`client/blocks/README.md`](client/blocks/README.md) | What a block is, its rules, adding one |
 | [`evals/agents/README.md`](evals/agents/README.md) | Measuring whether package guidance helps a coding agent; real runs cost money |
