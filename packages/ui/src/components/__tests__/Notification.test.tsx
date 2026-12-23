@@ -9,6 +9,20 @@ import { Notification } from "../Notification";
 import { useNotificationOffset } from "../../hooks/useNotificationOffset";
 import { useThemeStore } from "../../state/themeStore";
 import { colors } from "../../constants/colors";
+import { contrastRatio, parseRgb } from "../../lib/colorContrast";
+import { applyLook, classicLook, refinedLook } from "../../state/looks";
+
+const mockIcon = jest.fn();
+jest.mock("../Icon", () => {
+  const actual = jest.requireActual("../Icon");
+  return {
+    ...actual,
+    Icon: (props: { name: string; color: string }) => {
+      mockIcon(props);
+      return actual.Icon(props);
+    },
+  };
+});
 
 jest.mock("../../hooks/useReduceMotion", () => ({
   useReducedMotion: () => true,
@@ -434,5 +448,55 @@ describe("Notification placement", () => {
       await rerender(<Notification />);
       expect(toastStyle()).toMatchObject({ borderColor: colors.dark.colors.border, borderWidth: 1 });
     });
+  });
+});
+
+describe("the status glyph", () => {
+  afterEach(async () => {
+    await cleanup();
+    globalUIStore.setState({ alert: null });
+    applyLook(refinedLook);
+    useThemeStore.setState({ userTheme: "system", systemTheme: "light" });
+  });
+
+  /** The color the toast's status glyph (its first icon) is drawn in. */
+  const glyphOf = async (type: "error" | "success" | "warning" | "info") => {
+    await act(() => {
+      globalUIStore.getState().show({ type, title: "Sync paused" });
+    });
+    mockIcon.mockClear();
+    await render(<Notification />);
+    return mockIcon.mock.calls[0][0].color as string;
+  };
+  const ratio = (a: string, b: string) => contrastRatio(parseRgb(a)!, parseRgb(b)!);
+
+  it("darkens the light amber to 3:1 on the toast and leaves the token alone", async () => {
+    useThemeStore.setState({ userTheme: "light", hasLoadedTheme: true });
+    const { warning, popover } = colors.light.colors;
+    const glyph = await glyphOf("warning");
+
+    expect(ratio(warning, popover)).toBeLessThan(3);
+    expect(ratio(glyph, popover)).toBeGreaterThanOrEqual(3);
+    expect(glyph).toBe("#C6800B");
+    expect(warning).toBe("#F59E0B");
+  });
+
+  it.each([
+    ["warning", "dark"], ["success", "light"], ["success", "dark"],
+    ["error", "light"], ["error", "dark"], ["info", "light"],
+  ] as const)("draws the %s color as it is where it already reads (%s)", async (type, scheme) => {
+    useThemeStore.setState({ userTheme: scheme, hasLoadedTheme: true });
+    const theme = colors[scheme].colors;
+    const token = { warning: theme.warning, success: theme.success, error: theme.destructive, info: theme.popoverForeground }[type];
+    expect(await glyphOf(type)).toBe(token);
+  });
+
+  it("does the same for a look's own status colors", async () => {
+    applyLook(classicLook);
+    useThemeStore.setState({ userTheme: "light", hasLoadedTheme: true });
+    const { success, popover } = classicLook.colors!.light! as { success: string; popover: string };
+
+    expect(ratio(success, popover)).toBeLessThan(3);
+    expect(ratio(await glyphOf("success"), popover)).toBeGreaterThanOrEqual(3);
   });
 });

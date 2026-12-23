@@ -23,7 +23,8 @@ import { useWindowInsets } from "../hooks/useWindowInsets";
 import { spacing } from "../constants/spacing";
 import { durations } from "../constants/motion";
 import { StyledText } from "./StyledText";
-import type { Theme } from "../constants/colors";
+import { resolveRawColor, type ResolvedContrast, type Theme, type ThemeColors } from "../constants/colors";
+import { MIN_GRAPHIC_CONTRAST, parseRgb, shiftToContrast, toHex } from "../lib/colorContrast";
 import { translateText } from "../lib/i18n";
 import { createThemedStyles } from "../lib/themedStyles";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
@@ -54,6 +55,27 @@ const STATUS_ICONS: Record<GlobalNotificationType, IconName> = {
   warning: "triangle-exclamation-point",
   info: "info",
 };
+
+/**
+ * A status color as the toast draws its glyph: 3:1 on the toast, because the
+ * glyph says what kind of message this is. A color that already reads there is
+ * returned as it is; a lighter one (the amber `warning` on a light toast)
+ * moves toward the toast's text color until it does. The token itself stays,
+ * for the fills and tints it is right for.
+ */
+function glyphColor(
+  color: string,
+  colors: ThemeColors,
+  scheme: "light" | "dark",
+  contrast: ResolvedContrast,
+): string {
+  const [from, toward, surface] = [color, colors.popoverForeground, colors.popover].map((value) =>
+    parseRgb(resolveRawColor(value, scheme, contrast)),
+  );
+  if (!from || !toward || !surface) return color;
+  const shifted = shiftToContrast(from, toward, surface, MIN_GRAPHIC_CONTRAST);
+  return !shifted || toHex(shifted) === toHex(from) ? color : toHex(shifted);
+}
 
 /**
  * Run an action's handler, then dismiss, even when the handler throws. A
@@ -170,7 +192,7 @@ function useSwipeToDismiss(dragY: Animated.Value, state: GestureState) {
  * ```
  */
 export const Notification = () => {
-  const { theme } = useTheme();
+  const { theme, scheme, contrast } = useTheme();
   const overlayEdge = useOverlayEdge();
   const reduceMotion = useReducedMotion();
   // Window insets, not the provider context alone: a toast host above the
@@ -349,12 +371,17 @@ export const Notification = () => {
   const type = alert?.type ?? "info";
   const isError = type === "error";
   // Status colors mean status only; info and loading stay neutral.
-  const iconColor = {
-    error: theme.colors.destructive,
-    success: theme.colors.success,
-    warning: theme.colors.warning,
-    info: theme.colors.popoverForeground,
-  }[type];
+  const iconColor = glyphColor(
+    {
+      error: theme.colors.destructive,
+      success: theme.colors.success,
+      warning: theme.colors.warning,
+      info: theme.colors.popoverForeground,
+    }[type],
+    theme.colors,
+    scheme,
+    contrast,
+  );
 
   const action = alert?.action;
   // Nothing else dismisses a persistent toast, and web has no swipe.
