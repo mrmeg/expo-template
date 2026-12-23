@@ -437,13 +437,14 @@ function AccordionContent({
           suppressHydrationWarning: true,
         })}
         forceMount>
-        {/* In the document exactly while the panel is. */}
-        {ids && <LinkedHalf registry={ids.links} half="panel" linkKey={PAIR} ownId={own.id} />}
+        {/* The only child: `asChild` takes exactly one. */}
         <MotionView
           aria-hidden={!isExpanded}
           style={collapse.clipStyle}
           onTransitionEnd={collapse.onClipTransitionEnd}
         >
+          {/* In the document exactly while the panel is. */}
+          {ids && <LinkedHalf registry={ids.links} half="panel" linkKey={PAIR} ownId={own.id} />}
           <View
             onLayout={collapse.onContentLayout}
             style={[

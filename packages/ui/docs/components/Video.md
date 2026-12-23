@@ -5,7 +5,7 @@ use-for: "Inline video"
 
 # Video
 
-`@mrmeg/expo-ui/components/Video`, needs `expo-video`. A black frame sized like `Image`, with the platform's controls (`controls="native"`, the default), themed controls that look the same everywhere (`"custom"`), or none (`"none"`).
+`@mrmeg/expo-ui/components/Video`, needs `expo-video` and `expo-image` (which draws the poster). A black frame sized like `Image`, with the platform's controls (`controls="native"`, the default), themed controls that look the same everywhere (`"custom"`), or none (`"none"`).
 
 ```tsx
 import { Video } from "@mrmeg/expo-ui/components/Video";

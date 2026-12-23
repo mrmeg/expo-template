@@ -70,9 +70,9 @@ export type ShapeSlotOverride = {
  *
  * | Slot | Components | Package default |
  * |---|---|---|
- * | `button` | Button (every preset) | `spacing.radiusSm` (8) |
+ * | `button` | Button (every preset), ToggleGroup `variant="chip"` | `spacing.radiusSm` (8) |
  * | `input` | TextInput (not `underlined`), Select trigger, InputOTP cells | `spacing.radiusSm` (8) |
- * | `card` | Card, StatCard, EmptyState (`bordered`), SkeletonCard | `spacing.radiusLg` (14) |
+ * | `card` | Card, StatCard, EmptyState (`bordered`), SkeletonCard, Notification | `spacing.radiusLg` (14) |
  * | `sheet` | BottomSheet top corners (where the platform lets the sheet draw them: web, Android) | platform |
  * | `badge` | Badge | `spacing.radiusFull` |
  * | `dialog` | Dialog and AlertDialog content | `spacing.radiusLg` (14) |
@@ -121,7 +121,7 @@ export const defaultButtonShadow = true;
  * | Treatment | Values (default first) | What it changes |
  * |---|---|---|
  * | `segmentedSelection` | `"surface"` · `"accent"` | SegmentedControl's selected segment where the kit draws it (web): a raised pill on the `muted` track (`background` in light, `borderStrong` in dark), or an `accent` fill |
- * | `switchTrack` | `"primary"` · `"accent"` | Switch's on-track: `primary` on every platform, or `accent` (iOS keeps the system green) |
+ * | `switchTrack` | `"primary"` · `"accent"` | Switch's on-track: `primary` for both variants, or `accent` (`variant="ios"` keeps the system green) |
  * | `eyebrow` | `"sentence"` · `"uppercase"` | The `eyebrow` role: 13 medium, as written, no tracking; or 12 semibold, UPPERCASE, +0.08em |
  * | `focusRing` | `"soft"` · `"offset"` | Web focus ring: a 3px `ring` halo at 50%, stronger where a lighter `ring` needs it to reach 3:1 on `background`; or a 2px `background` gap plus a 2px `ring` |
  * | `elevation` | `"hairline"` · `"layered"` | `subtle` shadow (default Button, Card): a 1px light shadow and none in dark, the 1px `border` carrying the edge; or the dual-layer shadows with the dark top highlight |
@@ -180,8 +180,7 @@ export type ThemeStore = {
    * True once the persisted preference has actually been read (or explicitly
    * set by the user). Until then `userTheme` / `systemTheme` still hold the
    * boot defaults ("system" / light), so a host app that needs to hold a
-   * paint until the real preference is known can wait on this. Mirrors
-   * `hasLoadedOnboarding` in the host app's onboarding store.
+   * paint until the real preference is known can wait on this.
    */
   hasLoadedTheme: boolean;
   /**

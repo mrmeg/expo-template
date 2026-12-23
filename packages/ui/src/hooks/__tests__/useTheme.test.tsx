@@ -619,6 +619,19 @@ describe("useTheme", () => {
       }
     });
 
+    it("stays at 50% when an override leaves `background` undefined", async () => {
+      const platform = jest.replaceProperty(Platform, "OS", "web");
+      useThemeStore.setState({ userTheme: "light", colorOverrides: { light: { ring: "#0F766E", background: undefined } } });
+
+      try {
+        const { result } = await renderHook(() => useTheme());
+        const style = result.current.getFocusRingStyle() as Record<string, unknown>;
+        expect(style.boxShadow).toBe(`0 0 0 3px ${withAlpha("#0F766E", 0.5)}`);
+      } finally {
+        platform.restore();
+      }
+    });
+
     it('keeps the two-band "offset" ring behind the focusRing treatment', async () => {
       const originalOS = Platform.OS;
       Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });

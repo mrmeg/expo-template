@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Platform } from "react-native";
 import { useFeedbackStore, type HapticsSetting } from "../state/feedbackStore";
-import { InitialSchemeProvider } from "../state/initialScheme";
+import { InitialSchemeProvider, useInitialScheme } from "../state/initialScheme";
 import { ScreenBackdropContext } from "../state/screenBackdrop";
 import { WebDocumentScrollContext } from "../state/webDocumentScroll";
 import { getWebDocumentScrollCss } from "../lib/webDocumentScroll";
@@ -59,7 +59,8 @@ export interface UIProviderProps {
    * has been read (a web SSR hint — see `InitialSchemeProvider` in
    * `@mrmeg/expo-ui/state`). Only reaches `useTheme()` calls BELOW this
    * provider; a root layout that reads the theme above it should wrap itself
-   * in `InitialSchemeProvider` instead. Native ignores it.
+   * in `InitialSchemeProvider` instead, whose scheme this provider keeps when
+   * the prop is left out. Native ignores it.
    */
   initialScheme?: ResolvedTheme;
   /**
@@ -95,6 +96,8 @@ export function UIProvider({
   webDocumentScroll = false,
   screenBackdrop = null,
 }: UIProviderProps) {
+  const inheritedScheme = useInitialScheme();
+
   // Controls read the setting at event time (`hapticPress` / `hapticSelection`),
   // so an effect is early enough; no child renders differently because of it.
   React.useEffect(() => {
@@ -122,7 +125,8 @@ export function UIProvider({
   return (
     <WebDocumentScrollContext.Provider value={documentScroll}>
       <ScreenBackdropContext.Provider value={screenBackdrop}>
-        <InitialSchemeProvider scheme={initialScheme}>
+        {/* An outer hint is kept on web only: native has no server render to match. */}
+        <InitialSchemeProvider scheme={initialScheme ?? (Platform.OS === "web" ? inheritedScheme : undefined)}>
           {/* A React 19 style resource: hoisted into <head> on the server and
               deduped by `href` on the client, so the first paint already
               scrolls the document and hydration has nothing to compare. */}

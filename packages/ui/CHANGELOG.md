@@ -6,7 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [0.48.0]
 
 No app code has to change to upgrade from 0.47.0, unless it uses one of the 12
-icon names Lucide renamed (under Changed). On a server-rendered web
+icon names Lucide renamed. Every app with a `client/icons.json` runs
+`bunx expo-ui-icons` once, or its `expo-ui-icons --check` fails (both under
+Changed). An app that translates the kit has four new keys: `alert.ok`,
+`errorBoundary.title`, `errorBoundary.description` and `errorBoundary.retry`. An
+app that gave a radio or a `ToggleGroupItem` its own Space key on web, in
+`onKeyDown`, drops it or calls `preventDefault()` there: the kit now presses on
+Space too, and the item would be pressed twice. On a server-rendered web
 route `Tabs`, `Accordion` and `Collapsible` now link each trigger to its panel
 and can come out of a `Hydrated` gate, and an app that wrapped an `Icon` in a
 `View` inside `Glass`, or set a `CardHeader`'s `paddingBottom` to steady the gap
@@ -19,7 +25,9 @@ that reads `aria-controls` on an `Accordion`, `Collapsible` or `Tabs` trigger
 finds it only once the panel it names is in the document: none in
 server-rendered HTML, none on a closed item or an unselected tab. A test that
 spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error or
-an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`.
+an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`. A web
+test that finds a `MediaViewer`'s counter or a finished `UploadQueue` row by its
+text can find two: what is shown and what is announced.
 
 ### Fixed
 
@@ -45,6 +53,22 @@ an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`.
   Tab stop and its text can be copied.
 - **Web: a `TextInput` keeps the `aria-required` and `aria-invalid` you pass.**
   Its own `required`, `error` and `errorText` overwrote them even when unset.
+- **`haptics="off"` turns every control off.** On iOS and Android a `RadioGroup`,
+  a `Slider` and a `TextInput`'s clear button vibrated whatever `<UIProvider
+  haptics>` or `setHaptics` said. They now follow it like the other controls, and
+  still vibrate under `"selection"` (the default) and `"all"`.
+- **Web: `UIProvider` keeps the scheme of an `InitialSchemeProvider` around it.**
+  Without its own `initialScheme` it reset the hint, so under it a dark-mode
+  visitor's server render and first client render had the light theme's values
+  (`useTheme().scheme`, `theme.dark`, shadows). Nothing changes for an app that
+  passes `initialScheme`, or on iOS and Android.
+- **Two open `Drawer`s are both on screen.** They shared one place in the portal,
+  so opening a second one, such as a filter drawer over a menu, took the first
+  away until something rendered it again.
+- **README and component docs: examples and tables that were wrong.** A `Button`
+  example with a bare string child, which crashes on iOS and Android, now uses
+  `text`. `Video` needs `expo-image` as well as `expo-video`. The tables for
+  `UIProvider` props, hooks, components and shape slots list what was missing.
 - **Web: Escape with a `Modal` open over a `Drawer` closed both.** The drawer
   left the key alone only for a `<dialog>`, such as a `BottomSheet`. A React
   Native `Modal` is a `div` on web and closes when the key comes up, so the
@@ -129,7 +153,7 @@ an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`.
   `configureExpoUiI18n`. `alert.ok`, `errorBoundary.title`,
   `errorBoundary.description` and `errorBoundary.retry` join the key table in
   the README, with today's English as the fallback. A translator that throws
-  leaves the fallback in English, so it still draws after a crash.
+  leaves these in English, so the alert still shows and the fallback still draws.
 - **`SegmentedControl`'s `tintColor` note says what dark mode draws.** The
   selected segment under the `"surface"` treatment is `background` in light and
   `borderStrong` in dark (since 0.47.0); the prop's doc, the README and
@@ -159,6 +183,8 @@ an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`.
   2.15:1 on the toast. The glyph alone is now moved toward the toast's text
   color until it reaches 3:1 (`#C6800B`, 3.23:1), and so is a look's own status
   color, such as `classicLook`'s light `success`. The tokens keep their values.
+  A `warning` changed only in `getThemeCssVariables` is not seen here: give
+  `setColors` the same overrides, as the README says.
 
 ### Added
 
@@ -173,7 +199,8 @@ an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`.
   should not load the whole `lib` barrel: each module the barrel exports, plus
   `lib/mediaZoom` and `lib/webFullscreen`. `MotionView` and `overlays`
   resolve to their native file on iOS and Android. The package's internal
-  modules stay private: the export map blocks each one by name.
+  modules are blocked under their own names; do not import what the barrel does
+  not export.
 - **`webSpacePress`** (`@mrmeg/expo-ui/lib`) gives your own `Pressable` with a
   role other than `button` the same Space key on web:
   `<Pressable accessibilityRole="radio" onPress={choose} {...webSpacePress()} />`.
@@ -189,7 +216,9 @@ an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`.
   `person-arms-spread`, `rectangle-landscape-play` →
   `rectangle-horizontal-play`, `square-split-horizontal` →
   `square-axis-vertical`, `square-split-vertical` → `square-axis-horizontal`,
-  `unlink` → `link-broken` and `unlink-2` → `link-horizontal-broken`. Run
+  `unlink` → `link-broken` and `unlink-2` → `link-horizontal-broken`. A name
+  your code gets at runtime, such as from a database, is not checked: an old one
+  draws nothing and warns in development. Run
   `bunx expo-ui-icons` (and `bunx expo-ui-icons tabs`) after upgrading, even
   with none of them. Of the glyphs the kit itself draws, only `smartphone`
   (`ThemeSelector` on iOS and Android) looks different: it is narrower.

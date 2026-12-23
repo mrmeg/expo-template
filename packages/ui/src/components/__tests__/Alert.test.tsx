@@ -33,6 +33,14 @@ describe("Alert.show default button", () => {
     expect(alert).toHaveBeenLastCalledWith("", "Enregistré", [{ text: "D'accord" }]);
   });
 
+  it("still shows, in English, when the translator throws", () => {
+    configureExpoUiI18n(() => {
+      throw new Error("missing key");
+    });
+    Alert.show({ message: "Saved" });
+    expect(alert).toHaveBeenLastCalledWith("", "Saved", [{ text: "OK" }]);
+  });
+
   it("leaves the caller's buttons as given", () => {
     configureExpoUiI18n((key) => (key === "alert.ok" ? "Aceptar" : key));
     const buttons = [{ text: "Cancel", style: "cancel" as const }, { text: "Delete", style: "destructive" as const }];

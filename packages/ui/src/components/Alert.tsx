@@ -34,11 +34,20 @@ interface AlertParams {
   buttons?: AlertButton[];
 }
 
+/** English when the app's translator throws, so the alert still shows. */
+function okLabel(): string {
+  try {
+    return translateText("alert.ok", "OK") ?? "OK";
+  } catch {
+    return "OK";
+  }
+}
+
 export const Alert = {
   show: ({
     title = "",
     message,
-    buttons = [{ text: translateText("alert.ok", "OK") ?? "OK" }],
+    buttons = [{ text: okLabel() }],
   }: AlertParams): void => {
     if (Platform.OS === "web") {
       if (buttons.length > 1) {

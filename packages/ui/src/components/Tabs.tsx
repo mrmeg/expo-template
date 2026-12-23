@@ -340,26 +340,32 @@ export interface TabsContentProps extends TabsPrimitive.ContentProps {
 
 function TabsContent({ style, children, ...props }: TabsContentProps) {
   const { linkedId, links } = useTabsContext();
+  const { value: selected } = TabsPrimitive.useRootContext();
   const ids = linkedId === null ? null : tabIds(linkedId, props.value);
   const own = props as LinkAttributes;
   return (
-    <TabsPrimitive.Content
-      style={StyleSheet.flatten([{ marginTop: spacing.md }, style])}
-      {...props}
-      // Web: the kit's ids, over Radix's (see `TabsContextValue.linkedId`),
-      // and the caller's over the kit's. `aria-labelledby` names the trigger
-      // by the id it really has, once there is one.
-      {...(ids && links && {
-        id: own.id ?? ids.panelId,
-        "aria-labelledby": own["aria-labelledby"] ?? labellingId(links, props.value, ids.triggerId),
-        suppressHydrationWarning: true,
-      })}
-    >
+    <>
+      <TabsPrimitive.Content
+        style={StyleSheet.flatten([{ marginTop: spacing.md }, style])}
+        {...props}
+        // Web: the kit's ids, over Radix's (see `TabsContextValue.linkedId`),
+        // and the caller's over the kit's. `aria-labelledby` names the trigger
+        // by the id it really has, once there is one.
+        {...(ids && links && {
+          id: own.id ?? ids.panelId,
+          "aria-labelledby": own["aria-labelledby"] ?? labellingId(links, props.value, ids.triggerId),
+          suppressHydrationWarning: true,
+        })}
+      >
+        {children}
+      </TabsPrimitive.Content>
       {/* Mounted only while the panel element is: the primitive renders
-          nothing for a tab that is not selected. */}
-      {links && <LinkedHalf registry={links} half="panel" linkKey={props.value} ownId={own.id} />}
-      {children}
-    </TabsPrimitive.Content>
+          nothing for a tab that is not selected. Beside the panel, not in it:
+          `asChild` takes exactly one child, the caller's. */}
+      {links && selected === props.value && (
+        <LinkedHalf registry={links} half="panel" linkKey={props.value} ownId={own.id} />
+      )}
+    </>
   );
 }
 
