@@ -251,6 +251,42 @@ function SegmentedVariant() {
   );
 }
 
+/** Underline tabs, with a panel per tab. */
+function UnderlineTabsVariant() {
+  const [value, setValue] = React.useState("day");
+  return (
+    <View style={{ minWidth: 220 }}>
+      <Tabs value={value} onValueChange={setValue} variant="underline">
+        <TabsList>
+          <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
+          <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
+        </TabsList>
+        <TabsContent value="day">
+          <SansSerifText>Today&apos;s activity.</SansSerifText>
+        </TabsContent>
+        <TabsContent value="week">
+          <SansSerifText>This week&apos;s activity.</SansSerifText>
+        </TabsContent>
+      </Tabs>
+    </View>
+  );
+}
+
+/** Pill tabs on their own, with no panels. */
+function PillTabsVariant() {
+  const [value, setValue] = React.useState("week");
+  return (
+    <View style={{ minWidth: 220 }}>
+      <Tabs value={value} onValueChange={setValue} variant="pill">
+        <TabsList>
+          <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
+          <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
+        </TabsList>
+      </Tabs>
+    </View>
+  );
+}
+
 /** Open section ending with a native TextInput so late Compose height measurement is visible. */
 function CollapsibleWithFieldVariant() {
   const [open, setOpen] = React.useState(true);
@@ -559,35 +595,8 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   Tabs: {
     summary: "Underline or pill tabs with matched content panels.",
     variants: [
-      {
-        label: "underline",
-        render: () => (
-          <View style={{ minWidth: 220 }}>
-            <Tabs value="day" onValueChange={() => {}} variant="underline">
-              <TabsList>
-                <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
-                <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
-              </TabsList>
-              <TabsContent value="day">
-                <SansSerifText>Today&apos;s activity.</SansSerifText>
-              </TabsContent>
-            </Tabs>
-          </View>
-        ),
-      },
-      {
-        label: "pill",
-        render: () => (
-          <View style={{ minWidth: 220 }}>
-            <Tabs value="week" onValueChange={() => {}} variant="pill">
-              <TabsList>
-                <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
-                <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </View>
-        ),
-      },
+      { label: "underline", render: () => <UnderlineTabsVariant /> },
+      { label: "pill", render: () => <PillTabsVariant /> },
     ],
     usage: `const [tab, setTab] = useState("account");
 

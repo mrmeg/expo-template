@@ -1,10 +1,12 @@
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { View, StyleSheet } from "react-native";
+import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
 import { useAuth } from "@/client/features/auth/hooks/useAuth";
 import { getAuthProvider, type AuthProviderName } from "@/client/features/auth/provider";
 import { useAuthStore, AuthState } from "@/client/features/auth/stores/authStore";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
+import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { MonoText } from "@mrmeg/expo-ui/components/StyledText";
 import { Badge, type BadgeTone } from "@mrmeg/expo-ui/components/Badge";
 import {
@@ -336,9 +338,23 @@ function AuthenticatedContent() {
   );
 }
 
+// Without a provider the sign-in form has nothing to talk to, so say what to set.
+function NotConfigured() {
+  return (
+    <Screen edges={["bottom"]} padded={false} scroll scrollComponent={NativeHeaderScrollView}>
+      <EmptyState
+        icon="lock"
+        title="Sign-in is not configured"
+        description="For Cognito, set EXPO_PUBLIC_USER_POOL_ID and EXPO_PUBLIC_USER_POOL_CLIENT_ID. For Clerk, set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY. Then rebuild the app."
+      />
+    </Screen>
+  );
+}
 export const generateMetadata = routeMetadata;
 
 export default function AuthDemoScreen() {
+  if (!isAuthEnabled()) return <NotConfigured />;
+
   return (
     <Suspense fallback={null}>
       <AuthWrapper>

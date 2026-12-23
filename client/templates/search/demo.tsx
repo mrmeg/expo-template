@@ -1,10 +1,11 @@
 import React, { useState, useCallback } from "react";
-import { StyleSheet } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { Card } from "@mrmeg/expo-ui/components/Card";
 import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { Item, ItemMedia, ItemContent, ItemTitle, ItemDescription, ItemActions } from "@mrmeg/expo-ui/components/Item";
+import { notify } from "@mrmeg/expo-ui/state";
 import {
   SearchResultsScreen,
   type SearchFilter,
@@ -47,6 +48,10 @@ const styles = StyleSheet.create({
   row: {
     paddingHorizontal: spacing.screenPadding,
   },
+  // The press target fills the grid cell, so tiles in a row keep one height.
+  tilePressable: {
+    flex: 1,
+  },
   tile: {
     flex: 1,
     padding: spacing.cardPadding,
@@ -54,6 +59,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
 });
+
+const openItem = (item: SearchItem) => notify.info(`You pressed ${item.title}`);
 
 export default function ScreenSearchDemo() {
   const [query, setQuery] = useState("");
@@ -88,7 +95,7 @@ export default function ScreenSearchDemo() {
   }, []);
 
   const renderItem = (item: SearchItem) => (
-    <Item style={styles.row} separator>
+    <Item style={styles.row} separator onPress={() => openItem(item)}>
       <ItemMedia icon={item.type === "article" ? "file-text" : "package"} iconColor="foreground" />
       <ItemContent>
         <ItemTitle>{item.title}</ItemTitle>
@@ -103,10 +110,12 @@ export default function ScreenSearchDemo() {
   );
 
   const renderGridItem = (item: SearchItem) => (
-    <Card style={styles.tile}>
-      <SansSerifText size="base" fontWeight="semibold">{item.title}</SansSerifText>
-      <Badge variant={item.type === "article" ? "secondary" : "outline"}>{item.tag}</Badge>
-    </Card>
+    <Pressable style={styles.tilePressable} onPress={() => openItem(item)} accessibilityRole="button">
+      <Card style={styles.tile}>
+        <SansSerifText size="base" fontWeight="semibold">{item.title}</SansSerifText>
+        <Badge variant={item.type === "article" ? "secondary" : "outline"}>{item.tag}</Badge>
+      </Card>
+    </Pressable>
   );
 
   return (

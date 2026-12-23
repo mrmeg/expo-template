@@ -36,6 +36,7 @@ import {
   EXPLORE_RAIL_IDS,
   EXPLORE_TEMPLATE_PREVIEW_COUNT,
   SHOWCASE_ROUTES,
+  blockDetailRoute,
   componentDetailRoute,
   lookRoute,
   pickComponents,
@@ -160,7 +161,7 @@ export default function ExploreScreen() {
                   styles={styles}
                   testID="explore-blocks-link"
                 />
-                <Link href={SHOWCASE_ROUTES.blocks as never} asChild>
+                <Link href={blockDetailRoute(spotlight.id) as never} asChild>
                   <Pressable
                     onPressIn={blurActiveElementOnWeb}
                     accessibilityRole="link"
@@ -270,7 +271,7 @@ export default function ExploreScreen() {
 type ExploreStyles = ReturnType<typeof createStyles>;
 
 /**
- * Section title on the left, "<count> →" link to the full gallery on the
+ * Section title on the left, "All <count> →" link to the full gallery on the
  * right. The link is the kit's `link` Button, so it gets the `link` color, a
  * real 44 pt target (`minTouchTarget`), a focus ring and a pressed state.
  */
@@ -309,7 +310,7 @@ function SectionHead({
           accessibilityLabel={`All ${count} ${title.toLowerCase()}`}
           testID={testID}
         >
-          <ButtonText>{count}</ButtonText>
+          <ButtonText>{`All ${count}`}</ButtonText>
           <ButtonIcon name="arrow-right" size={13} style={styles.sectionLinkIcon} />
         </Button>
       </Link>

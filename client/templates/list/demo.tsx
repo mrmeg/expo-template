@@ -1,5 +1,4 @@
 import React, { useState, useCallback } from "react";
-import { Alert, Platform } from "react-native";
 import { Avatar } from "@mrmeg/expo-ui/components/Avatar";
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import {
@@ -10,6 +9,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@mrmeg/expo-ui/components/Item";
+import { notify } from "@mrmeg/expo-ui/state";
 import { ListScreen } from "./Screen";
 
 interface Contact {
@@ -37,14 +37,6 @@ const ALL_CONTACTS: Contact[] = [
   { id: "7", name: "Ava Martinez", role: "Data scientist", status: "away" },
   { id: "8", name: "Ethan Brown", role: "Mobile developer", status: "online" },
 ];
-
-function showAlert(msg: string) {
-  if (Platform.OS === "web") {
-    window.alert(msg);
-  } else {
-    Alert.alert(msg);
-  }
-}
 
 export default function ScreenListDemo() {
   const [contacts, setContacts] = useState(ALL_CONTACTS);
@@ -76,7 +68,7 @@ export default function ScreenListDemo() {
   // draws one under itself except the last.
   const renderItem = (item: Contact, index: number) => (
     <Item
-      onPress={() => showAlert(item.name)}
+      onPress={() => notify.info(`You pressed ${item.name}`)}
       accessibilityLabel={`${item.name}, ${item.role}, ${STATUS_LABEL[item.status]}`}
       separator={index < contacts.length - 1}
     >
