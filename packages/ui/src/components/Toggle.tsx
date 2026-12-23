@@ -48,7 +48,7 @@ export type ToggleShape = "default" | "square" | "circle";
 interface ToggleProps extends Omit<TogglePrimitive.RootProps, "style"> {
   /**
    * Visual style variant
-   * - default: transparent background with subtle border
+   * - default: transparent background with a control's edge (the `input` token)
    * - outline: primary border with transparent background
    * @default "default"
    */
@@ -249,7 +249,7 @@ function Toggle({
             // Base variant styles
             ...(variant === "default" && !props.pressed && {
               backgroundColor: "transparent",
-              borderColor: theme.colors.border,
+              borderColor: theme.colors.input,
             }),
             ...(variant === "default" && props.pressed && {
               backgroundColor: withAlpha(theme.colors.primary, 0.1),

@@ -137,7 +137,7 @@ describe("focus ring and destructive ink, standard contrast", () => {
 
 describe("field edge and error ink", () => {
   // `input` draws every control's edge (TextInput, Select, outline Button, OTP
-  // cells): 3:1 against each surface a field sits on.
+  // cells, unselected Toggle and ToggleGroup items): 3:1 against each surface a field sits on.
   // `border` stays the quiet hairline for dividers and panels.
   it.each(schemes)("keeps input at >= 3:1 on background, card, popover and surfaceSunken in %s", (scheme) => {
     const theme = rawThemeColors[scheme];
