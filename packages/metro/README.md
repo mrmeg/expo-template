@@ -11,6 +11,8 @@ as one tested package so they stop drifting:
   entries keeps every language pack (~280 kB raw on web) however the app imports
   zod. The resolver rule resolves zod's own `../locales/index` import to an empty
   module in client bundles.
+- **Export check.** `expo-export-check` fails CI when a finished export no longer
+  holds code the app needs ([below](#check-the-export)).
 
 **Status:** on npm. Plain CommonJS with `index.d.ts`, no build step, no
 dependencies, MIT-licensed ([`LICENSE`](LICENSE)). What these
@@ -112,9 +114,100 @@ and `TREE_SHAKING_ENV`.
 Tree shaking drops an export nothing imports, so side effects that depend on an
 import being kept can disappear, and the zod stub makes `z.locales.*` empty
 (import a language pack from `zod/locales` instead; default English messages are
-unaffected). Check a production export, not only `expo start`, when adopting this.
+unaffected). `expo start`, Jest and `tsc` all keep the dropped code, so only the
+production export shows the loss. Seen in real apps:
+
+- a polyfill imported as `import "intl-pluralrules"`
+- a web module imported only so that it registers itself
+- Sentry's browser tracing, reached by name through the `@sentry/react` barrel:
+  errors still arrived, spans stopped
+
 The reasoning and measurements are in
 [`docs/bundle-analysis.md`](../../docs/bundle-analysis.md).
+
+## Check the export
+
+`expo-export-check` reads a finished `expo export` folder and a list of strings
+that must be in its client JavaScript, and exits 1 naming each one that is not.
+It needs no build of its own: run it after the export CI already makes.
+
+```json
+{
+  "web": [
+    { "name": "Sentry browser tracing", "marker": "auto.pageload.browser" }
+  ],
+  "ios": [
+    {
+      "name": "Plural rules polyfill",
+      "marker": "Not a valid plural type",
+      "fix": "`require` intl-pluralrules inside a function that runs, not as a bare import."
+    }
+  ]
+}
+```
+
+```sh
+expo export -p web --output-dir dist
+expo-export-check                      # dist, export-checks.json
+expo-export-check out --config ci/checks.json
+expo-export-check dist --platform web  # only the web checks, for a web-only job
+```
+
+| Key | Meaning |
+|-----|---------|
+| `name` | What the app loses without it |
+| `marker` | Text from a string literal inside the module that must ship |
+| `fix` | Optional. What to do when it is missing, printed instead of the general advice |
+
+Each platform is searched on its own, so a web hit cannot satisfy an iOS check.
+Only `_expo/static/js/<platform>/` is read (`.js` and Hermes `.hbc`), under
+`client/` when the export has server output. Server bundles, source maps,
+precompressed copies, HTML and files from `public/` never count.
+
+It also exits 1 when it cannot tell: no JavaScript for a listed platform, no
+checks, invalid JSON, an unknown key, or a file it cannot read.
+
+### Choosing a marker
+
+A marker has to disappear when its module does:
+
+1. Open the module that does the work, not the package's index, and take a string
+   literal from it: an error message, an event name, a storage key. Minifying
+   renames identifiers and keeps string contents.
+2. Avoid text inside a debug-only branch, which production builds remove, and the
+   package's name, which can appear elsewhere.
+3. Search the export for it: `grep -rlF --include='*.js' "auto.pageload.browser" dist/client/_expo/static/js/web`.
+   Every file listed should be one that holds that module. The command prints the
+   file too.
+4. **See it fail.** Remove the import, or write it the way that broke, export
+   again and run the check. If it still passes, either the text is also somewhere
+   else or its module still ships; both ways, this marker does not guard against
+   that mistake.
+
+The command refuses markers that make this unreliable: under 8 characters,
+non-ASCII text, quotes and backslashes (a build rewrites them), and bare
+identifiers. `browserTracingIntegration` is the trap: the call
+`Sentry.browserTracingIntegration()` keeps that name after the module is gone.
+
+There is no "must be absent" check, because a misspelled one would pass forever.
+
+A found marker proves the code shipped, not that it runs. The Sentry check above
+catches the tracing integration leaving the bundle, not tracing that ships and
+sends nothing.
+
+### From code
+
+```js
+const { checkExport } = require("@mrmeg/expo-metro/export-check");
+
+const { ok, results } = checkExport({
+  exportDir: "dist",
+  checks: { web: [{ name: "Sentry browser tracing", marker: "auto.pageload.browser" }] },
+});
+```
+
+`results` lists every check with the `files` that hold its marker. Whatever makes
+the command unable to tell throws here.
 
 ## Tests
 
@@ -126,7 +219,8 @@ bun run pkg metro consumer-smoke # packs the tarball, installs it in a temp proj
 
 The tests cover the env flags (set, keep a `0`, `treeShaking: false`), the
 resolver (fallback, an existing resolver, composition with the real Sentry and
-Reanimated wrappers in several orders) and each side of the zod rule.
+Reanimated wrappers in several orders), each side of the zod rule, and the export
+check against small export folders, mostly what must make it fail.
 
 ## Release
 
@@ -136,7 +230,7 @@ Same path as the other workspace packages, driven by
 ```sh
 bun run pkg metro typecheck
 bun run pkg metro test
-bun run pkg metro build           # require("./index.js"), the load smoke
+bun run pkg metro build           # requires both entry points, the load smoke
 bun run pkg metro pack            # bun pm pack --dry-run
 bun run pkg metro consumer-smoke
 bun run pkg metro release -- --patch --publish

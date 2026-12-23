@@ -8,6 +8,7 @@ For measured styling-engine pilots and the decision to retain `StyleSheet`, see 
 |---------|------|
 | `bun run analyze` | `build-web` (export with sourcemaps), then `source-map-explorer` over `dist/client/_expo/static/js/web/*.js` — a treemap of every module the browser loads, ignoring `dist/server/` |
 | `bun run analyze:gzip` | Same, sized gzipped |
+| `bun run build && bun run export-check` | Fail when code named in `export-checks.json` is missing from the client JS |
 | `bun run build && bun run bundle-size` | Compare `dist/client` JS against the baseline |
 | `bun run build && bun run bundle-size --update` | Rewrite the baseline; commit the result |
 | `bun run build && bun run first-load` | Compare the JS `/` makes every visitor download against its budget |
@@ -20,6 +21,15 @@ installs instead of copying the flags), so `expo export`, `export:embed` (Xcode,
 EAS) and `eas update` all tree-shake without any env. Set either to `0` to opt out.
 With both off, this template's web JS grows from 6.0 to 7.7 MB raw and the Sentry
 chunk from 106 to 221 kB brotli.
+
+## Export Check
+
+Both size guards read lost code as an improvement, so CI's `bundle-size` job first
+runs `expo-export-check` over the same export. `export-checks.json` names what
+this template would lose silently, with a string from the module that must ship.
+When you add a module whose loss no test would show (a polyfill, a self-registering
+module, one piece of a large barrel), add a check and see it fail once:
+[choosing a marker](../packages/metro/README.md#choosing-a-marker).
 
 ## Baseline
 
@@ -189,8 +199,12 @@ SDK is up are buffered and forwarded after `init`. The lazy chunk is ~513 kB raw
 below). See `docs/error-tracking.md`.
 
 Keep the `import("@sentry/react")` namespace. Reaching the SDK through a barrel of
-named re-exports makes the chunk 138 kB smaller, but tree shaking then removes code
-tracing depends on: errors still reach Sentry, while spans silently stop.
+named re-exports makes the chunk about 130 kB smaller, but tree shaking has removed
+code tracing depends on that way: errors still reached Sentry, while spans silently
+stopped. With `@sentry/react` 10.78 on Expo SDK 58 that loss did not reproduce (both
+forms sent page load and navigation transactions in jsdom), so test tracing in a
+browser before switching. `bun run export-check` fails if the tracing integration
+itself leaves the chunk; it cannot tell whether spans are sent.
 
 ## Bare Imports and Tree Shaking
 
@@ -198,7 +212,8 @@ Expo's tree shaker can remove `import "some-package"` from production bundles wh
 the package declares no `sideEffects`, while dev keeps it: `import
 "intl-pluralrules"` disappeared from release builds this way. A polyfill must run
 from a call, as `client/features/i18n/pluralRules.native.ts` does with a `require`
-inside a function. After adding one, confirm it in the production sourcemap.
+inside a function. After adding one, add a check for it
+([Export Check](#export-check)).
 
 Which side-effect imports survive is not predictable from the source
 (`react-native-gesture-handler` does), so check instead of assuming.

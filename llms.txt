@@ -29,7 +29,7 @@ Links below are raw URLs on the `main` branch and can be fetched directly.
 - [Ops package LLM usage](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ops/LLM_USAGE.md): `@mrmeg/ops` setup and the rules an agent must follow when writing definitions and handlers
 - [Email package README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/email/README.md): `@mrmeg/email` brand, blocks, the thirteen default templates, what it refuses, sending with SES v2 and fetch, Cognito templates and code detection, previews
 - [Email package LLM usage](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/email/LLM_USAGE.md): `@mrmeg/email` setup and the rules for links, bulk mail, email words and contact forms
-- [Metro package README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/metro/README.md): `@mrmeg/expo-metro` `withBundleOptimizations`, tree-shaking env flags, zod locale stub, opting out
+- [Metro package README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/metro/README.md): `@mrmeg/expo-metro` `withBundleOptimizations`, tree-shaking env flags, zod locale stub, opting out, `expo-export-check` for code tree shaking dropped
 - [Lint plugin README](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/lint/README.md): `@mrmeg/eslint-plugin-expo-ui` design-system ESLint rules, CLI, settings, adoption in another project
 - [Expo server guide](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/server-guide.md): server output, API routes, data loaders, middleware, server entries, replication checklist
 

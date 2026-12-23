@@ -33,6 +33,7 @@
     "analyze": "bun run build-web && bun run view-sourcemap",
     "analyze:gzip": "bun run build-web && bun run view-sourcemap:gzip",
     "serve:ssr": "expo serve",
+    "export-check": "node packages/metro/export-check.js",
     "bundle-size": "node scripts/check-bundle-size.js",
     "first-load": "bun scripts/check-first-load.ts",
     "check:features": "node scripts/check-feature-isolation.js",

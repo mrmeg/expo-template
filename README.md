@@ -52,7 +52,7 @@ The reusable parts are eight workspace packages under `packages/`:
 |---|---|---|---|
 | [`@mrmeg/expo-ui`](packages/ui/README.md) | Components, tokens, theme state, looks | Yes | Yes |
 | [`@mrmeg/expo-media`](packages/media/README.md) | Uploads to S3 or R2: contracts, client hooks, image and video processing, server handlers | Yes | Yes |
-| [`@mrmeg/expo-metro`](packages/metro/README.md) | `withBundleOptimizations` for `metro.config.js`: tree shaking on every build, a zod locale stub | Yes | Yes |
+| [`@mrmeg/expo-metro`](packages/metro/README.md) | `withBundleOptimizations` for `metro.config.js`: tree shaking on every build, a zod locale stub; `expo-export-check` fails CI when an export lost code the app needs | Yes | Yes |
 | [`@mrmeg/expo-analytics`](packages/analytics/README.md) | First-party analytics on your own Postgres: trackers, ingest, reports, a dashboard | Yes | No |
 | [`@mrmeg/ops`](packages/ops/README.md) | Operation definitions and their transactional runtime | Not yet | Yes |
 | [`@mrmeg/email`](packages/email/README.md) | Branded HTML and plain-text email as pure functions; it sends nothing | Not yet | Yes |
@@ -319,6 +319,7 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run pkg <package> <task>` | A workspace package task: `typecheck`, `test`, `build`, `pack`, `consumer-smoke`, `release` for `ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email` — see [Publishing packages](#publishing-packages) |
 | `bun run test:ci` | `jest --ci --forceExit` (`bun run test:coverage` adds the coverage report) |
 | `bun run e2e` | Maestro native smoke suite — see `docs/e2e.md` |
+| `bun run export-check` | Fail when tree shaking dropped code named in `export-checks.json` from the web export |
 | `bun run bundle-size` | Compare client JS against `scripts/bundle-baseline.json` |
 | `bun run first-load` | Compare the JS `/` downloads against `scripts/first-load-baseline.json` |
 | `bun run analyze` | `source-map-explorer` treemap of the client bundle |
@@ -361,7 +362,7 @@ rules (`bun run lint:layers`) and the request path are in
 
 /packages/ui                  # @mrmeg/expo-ui: components, tokens, theme state, looks
 /packages/media               # @mrmeg/expo-media: media contracts, processing, S3/R2 handlers
-/packages/metro               # @mrmeg/expo-metro: Metro config wrapper
+/packages/metro               # @mrmeg/expo-metro: Metro config wrapper, export check
 /packages/analytics           # @mrmeg/expo-analytics: self-hosted analytics (not used by the app)
 /packages/ops                 # @mrmeg/ops: operation definitions and their runtime
 /packages/email               # @mrmeg/email: branded email (blocks, templates, Cognito, SES input)
@@ -655,8 +656,9 @@ jobs, no app credentials required:
   rather than skip without them); locally they skip unless you set the URLs
   (`bun run db:local` starts a scratch Postgres for the app's,
   `packages/ops/scripts/pg.sh up` one for the packages').
-- **Web Build + Bundle Size** — `bun run build` → `bun run bundle-size` →
-  `bun run first-load`. Fails the PR on >10% client bundle growth against
+- **Web Build + Bundle Size** — `bun run build` → `bun run export-check` →
+  `bun run bundle-size` → `bun run first-load`. Fails the PR when code named in
+  `export-checks.json` is missing from the client JavaScript, on >10% client bundle growth against
   `scripts/bundle-baseline.json`, or >5% growth in what `/` downloads against
   `scripts/first-load-baseline.json`.
 
