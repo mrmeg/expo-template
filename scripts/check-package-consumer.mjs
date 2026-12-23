@@ -1322,6 +1322,9 @@ const PACKAGES = {
       { entrypoint: "@mrmeg/expo-ui/lib/i18n", key: "./lib/*", wildcardReplacement: "i18n" },
       // Platform-split, and a `.tsx` module: `./lib/*` alone reaches neither file.
       { entrypoint: "@mrmeg/expo-ui/lib/MotionView", key: "./lib/MotionView", wildcardReplacement: "" },
+      // Private modules `./lib/*` would otherwise hand out: a `null` target each.
+      { entrypoint: "@mrmeg/expo-ui/lib/scopeContexts", key: "./lib/scopeContexts", blocked: true },
+      { entrypoint: "@mrmeg/expo-ui/lib/loadNativeFonts", key: "./lib/loadNativeFonts", blocked: true },
       { entrypoint: "@mrmeg/expo-ui/state/lookScope", key: "./state/lookScope", wildcardReplacement: "" },
       // The file an app lists in Jest's `setupFiles`: copied into dist by the build.
       { entrypoint: "@mrmeg/expo-ui/jest-setup", key: "./jest-setup", wildcardReplacement: "" },
@@ -2129,6 +2132,24 @@ if (providedTarball && !existsSync(providedTarball)) {
   exitWithUsage(`no tarball at ${providedTarball}`);
 }
 
+/**
+ * A `blocked` check: the key's target is `null`, which takes a subpath back
+ * out of a pattern that would match it, and the installed package refuses it.
+ */
+function assertBlockedExport(check, exportsMap, fixtureRoot) {
+  if (!(check.key in exportsMap) || exportsMap[check.key] !== null) {
+    throw new Error(`${check.entrypoint} must be blocked: exports[${JSON.stringify(check.key)}] is not null`);
+  }
+  let resolved;
+  try {
+    resolved = createRequire(join(fixtureRoot, "package.json")).resolve(check.entrypoint);
+  } catch (error) {
+    if (error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED") return;
+    throw error;
+  }
+  throw new Error(`${check.entrypoint} is blocked in the export map but resolved to ${resolved}`);
+}
+
 /** Every declared export target and shipped doc must exist in the installed tree. */
 async function assertInstalledPackageSurface(fixtureRoot) {
   const packageRoot = join(fixtureRoot, "node_modules", target.packageName);
@@ -2140,6 +2161,10 @@ async function assertInstalledPackageSurface(fixtureRoot) {
 
   for (const check of target.exportChecks) {
     const exportValue = manifest.exports[check.key];
+    if (check.blocked) {
+      assertBlockedExport(check, manifest.exports, fixtureRoot);
+      continue;
+    }
     if (!exportValue) {
       throw new Error(`Missing package export map entry for ${check.entrypoint}`);
     }

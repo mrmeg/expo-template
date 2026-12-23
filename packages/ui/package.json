@@ -171,42 +171,21 @@
       "types": "./dist/state/*.d.ts",
       "default": "./dist/state/*.js"
     },
-    "./lib/alloFonts": {
-      "@mrmeg/source": {
-        "react-native": "./src/lib/alloFonts.native.ts",
-        "default": "./src/lib/alloFonts.ts"
-      },
-      "types": "./dist/lib/alloFonts.d.ts",
-      "react-native": "./dist/lib/alloFonts.native.js",
-      "default": "./dist/lib/alloFonts.js"
-    },
-    "./lib/alloFriendlyFonts": {
-      "@mrmeg/source": {
-        "react-native": "./src/lib/alloFriendlyFonts.native.ts",
-        "default": "./src/lib/alloFriendlyFonts.ts"
-      },
-      "types": "./dist/lib/alloFriendlyFonts.d.ts",
-      "react-native": "./dist/lib/alloFriendlyFonts.native.js",
-      "default": "./dist/lib/alloFriendlyFonts.js"
-    },
-    "./lib/alloRoundFonts": {
-      "@mrmeg/source": {
-        "react-native": "./src/lib/alloRoundFonts.native.ts",
-        "default": "./src/lib/alloRoundFonts.ts"
-      },
-      "types": "./dist/lib/alloRoundFonts.d.ts",
-      "react-native": "./dist/lib/alloRoundFonts.native.js",
-      "default": "./dist/lib/alloRoundFonts.js"
-    },
-    "./lib/loadNativeFonts": {
-      "@mrmeg/source": {
-        "react-native": "./src/lib/loadNativeFonts.native.ts",
-        "default": "./src/lib/loadNativeFonts.ts"
-      },
-      "types": "./dist/lib/loadNativeFonts.d.ts",
-      "react-native": "./dist/lib/loadNativeFonts.native.js",
-      "default": "./dist/lib/loadNativeFonts.js"
-    },
+    "./lib/alloFontMap": null,
+    "./lib/alloFonts": null,
+    "./lib/alloFriendlyFonts": null,
+    "./lib/alloRoundFonts": null,
+    "./lib/busyState": null,
+    "./lib/loadNativeFonts": null,
+    "./lib/menuItemHighlight": null,
+    "./lib/modalOrientations": null,
+    "./lib/parentAlignment": null,
+    "./lib/popoverPlacement": null,
+    "./lib/scopeContexts": null,
+    "./lib/selectionFill": null,
+    "./lib/useAnimatedValue": null,
+    "./lib/webModalFocus": null,
+    "./lib/webZoomEvents": null,
     "./lib/MotionView": {
       "@mrmeg/source": {
         "react-native": "./src/lib/MotionView.native.tsx",

@@ -117,6 +117,15 @@ describe.each(PACKAGES)("$name exports", ({ dir }) => {
         const name = file.replace(MODULE, "");
         const subpath = `${prefix}${name}`;
 
+        // A `null` target takes the module out of the pattern: it must not
+        // resolve under any condition, here or for a consumer.
+        if (exportsMap[subpath] === null) {
+          for (const conditions of [[SOURCE_CONDITION, "import"], [SOURCE_CONDITION, "react-native"], consumer]) {
+            expect([subpath, resolveSubpath(exportsMap, subpath, conditions)]).toEqual([subpath, null]);
+          }
+          continue;
+        }
+
         // Through the source condition: the module itself.
         const source = resolveSubpath(exportsMap, subpath, [SOURCE_CONDITION, "import"]);
         expect([subpath, source]).toEqual([subpath, `./src/${prefix.slice(2)}${file}`]);
@@ -152,30 +161,75 @@ describe("@mrmeg/expo-ui platform-split exact keys", () => {
 describe("@mrmeg/expo-ui lib subpaths", () => {
   const exportsMap = readExports("packages/ui");
   const libDir = join(root, "packages/ui/src/lib");
-  /** Modules with a `.native` fork: `./lib/*` alone would hand native the web file. */
-  const forked = readdirSync(libDir)
-    .filter((file) => /\.native\.(ts|tsx)$/.test(file))
-    .map((file) => ({ name: file.replace(/\.native\.(ts|tsx)$/, ""), nativeFile: file }));
+  const files = readdirSync(libDir).filter((file) => MODULE.test(file) && !file.endsWith(".d.ts"));
+  const modules = [...new Set(files.map((file) => file.replace(PLATFORM_VARIANT, "").replace(MODULE, "")))]
+    .filter((name) => name !== "index")
+    .sort();
 
-  it("finds the forked modules", () => {
-    expect(forked.map((entry) => entry.name)).toEqual(expect.arrayContaining(["MotionView", "overlays"]));
+  /** What the `lib` barrel re-exports: the modules the package offers. */
+  const inBarrel = [...readFileSync(join(libDir, "index.ts"), "utf8").matchAll(/^export \* from "\.\/(\w+)";$/gm)].map(
+    (match) => match[1],
+  );
+  /**
+   * Offered by subpath only: left out of the barrel so that importing `lib`
+   * does not load them, and imported by path from outside the package.
+   */
+  const SUBPATH_ONLY = ["mediaZoom", "webFullscreen"];
+  const offered = [...inBarrel, ...SUBPATH_ONLY].sort();
+  const blocked = modules.filter((name) => !offered.includes(name));
+  const isBlocked = (name: string) => exportsMap[`./lib/${name}`] === null;
+
+  const CONDITION_SETS = [
+    [SOURCE_CONDITION, "react-native"],
+    [SOURCE_CONDITION, "browser"],
+    ["react-native", "import"],
+    ["browser", "import"],
+    ["require"],
+    ["types"],
+  ];
+
+  it("offers the barrel's modules and the two subpath-only ones, and nothing else", () => {
+    expect(inBarrel.length).toBeGreaterThan(5);
+    for (const name of offered) expect(modules).toContain(name);
+    // `./lib/*` would hand out every file in the folder. Each module that is
+    // not offered is taken back out with a `null` target, so a new file in
+    // `src/lib` fails here until it is put in the barrel, in `SUBPATH_ONLY`,
+    // or blocked.
+    expect(modules.filter(isBlocked)).toEqual(blocked);
+    expect(blocked).toEqual(expect.arrayContaining(["scopeContexts", "useAnimatedValue", "loadNativeFonts"]));
   });
 
-  it.each(forked)("gives native the .native file of $name, from src here and from dist to consumers", ({ name, nativeFile }) => {
-    const subpath = `./lib/${name}`;
-    const webFile = nativeFile.replace(".native.", ".");
-    expect(existsSync(join(libDir, webFile))).toBe(true);
+  it.each(blocked)("does not resolve the private module %s under any condition", (name) => {
+    for (const conditions of CONDITION_SETS) {
+      expect([conditions, resolveSubpath(exportsMap, `./lib/${name}`, conditions)]).toEqual([conditions, null]);
+    }
+  });
 
-    expect(resolveSubpath(exportsMap, subpath, [SOURCE_CONDITION, "react-native"])).toBe(`./src/lib/${nativeFile}`);
+  it("blocks nothing that is not a module", () => {
+    const blockedKeys = Object.keys(exportsMap).filter((key) => exportsMap[key] === null);
+    expect(blockedKeys.sort()).toEqual(blocked.map((name) => `./lib/${name}`));
+  });
+
+  it.each(offered)("resolves %s from src here and from dist for a consumer", (name) => {
+    const subpath = `./lib/${name}`;
+    const webFile = files.find((file) => file === `${name}.ts` || file === `${name}.tsx`)!;
+    const nativeFile = files.find((file) => file === `${name}.native.ts` || file === `${name}.native.tsx`);
+
     expect(resolveSubpath(exportsMap, subpath, [SOURCE_CONDITION, "browser"])).toBe(`./src/lib/${webFile}`);
-    expect(resolveSubpath(exportsMap, subpath, ["react-native", "import"])).toBe(`./dist/lib/${name}.native.js`);
     expect(resolveSubpath(exportsMap, subpath, ["browser", "import"])).toBe(`./dist/lib/${name}.js`);
     expect(resolveSubpath(exportsMap, subpath, ["types"])).toBe(`./dist/lib/${name}.d.ts`);
+    // A module with a `.native` fork: `./lib/*` alone would hand native the web file.
+    expect(resolveSubpath(exportsMap, subpath, [SOURCE_CONDITION, "react-native"])).toBe(
+      `./src/lib/${nativeFile ?? webFile}`,
+    );
+    expect(resolveSubpath(exportsMap, subpath, ["react-native", "import"])).toBe(
+      nativeFile ? `./dist/lib/${name}.native.js` : `./dist/lib/${name}.js`,
+    );
   });
 
-  it("resolves a plain module through the pattern", () => {
-    expect(resolveSubpath(exportsMap, "./lib/i18n", [SOURCE_CONDITION, "import"])).toBe("./src/lib/i18n.ts");
-    expect(resolveSubpath(exportsMap, "./lib/i18n", ["import"])).toBe("./dist/lib/i18n.js");
+  it("has forked modules among the offered ones", () => {
+    const forked = offered.filter((name) => files.some((file) => file.startsWith(`${name}.native.`)));
+    expect(forked).toEqual(["MotionView", "overlays"]);
   });
 });
 
