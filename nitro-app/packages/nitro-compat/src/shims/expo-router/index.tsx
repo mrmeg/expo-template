@@ -329,7 +329,7 @@ function sameParam(a: unknown, b: unknown): boolean {
  * Where the root stack has this route with these path params, latest first: the screen for the
  * same record, not only one of the same kind. `units/[id]` is every unit's screen, and going back
  * to "the unit screen" for another unit would show that one under this one's history. -1 when
- * the stack has none.
+ * the stack has none. One that a replace is still to take out is not there to go back to.
  */
 function indexInStack(state: NavigationState, route: CompiledRoute, params: Params): number {
   const names = route.segments
@@ -337,7 +337,7 @@ function indexInStack(state: NavigationState, route: CompiledRoute, params: Para
     .map(segment => (segment.startsWith('[...') ? segment.slice(4, -1) : segment.slice(1, -1)))
   for (let index = state.routes.length - 1; index >= 0; index--) {
     const each = state.routes[index] as { name: string; params?: Params }
-    if (each.name !== route.name) continue
+    if (each.name !== route.name || isLeaving(each)) continue
     if (names.every(name => sameParam(each.params?.[name], params[name]))) return index
   }
   return -1
@@ -419,7 +419,7 @@ function goNow(href: Href, how: How, again: () => void): void {
         const pop = { ...StackActions.pop(above), target: state.key }
         // Asked before the pop, so that `repeat` does both steps: the pop alone would leave the
         // href's other params behind.
-        const going = state.routes.slice(at + 1, state.index + 1).reverse().flatMap(each => keysWithin(each))
+        const going = state.routes.slice(at + 1, state.index + 1).filter(each => !isLeaving(each)).reverse().flatMap(each => keysWithin(each))
         if (askBeforeRemoving(going, pop, again)) return
         navigationRef.dispatch(pop)
       }
@@ -577,6 +577,31 @@ export function runGuardedReplaceReset(
 let cancelActiveReplaceGuard: (() => void) | undefined
 /** A `replaceTop` has done its first step and not its second. `perform` clears it and reads it. */
 let replacing = false
+/**
+ * The root stack's screens that a replace is still to take out, by route key, each with the timer
+ * that does. The user has left them, so no call goes back to one or asks it whether it may go.
+ */
+const leaving = new Map<string, ReturnType<typeof setTimeout>>()
+
+function isLeaving(route: { key?: string }): boolean {
+  return route.key !== undefined && leaving.has(route.key)
+}
+
+/**
+ * A replaced screen that is in front again stays. The platform's own Back brings it there, because
+ * it shows whatever is next on the native stack, and so does a call for one of its tabs.
+ */
+function keepScreenInFront(): void {
+  if (leaving.size === 0 || !navigationRef.isReady()) return
+  const state = navigationRef.getRootState()
+  const key = state?.routes[state.index]?.key
+  if (key === undefined) return
+  clearTimeout(leaving.get(key))
+  leaving.delete(key)
+}
+// For what opens a screen over it without the router. `perform` looks for itself: a call can come
+// before this event does.
+navigationRef.addListener('state', keepScreenInFront)
 
 /**
  * Puts a screen in place of the one on top of the root stack: `replace`, as a push followed by
@@ -605,22 +630,24 @@ export function replaceTop(name: string, params: object | undefined, again: () =
   const pushed = navigationRef.getRootState()
   if (pushed?.routes[pushed.index]?.key === replaced.key) return
   replacing = true
-  setTimeout(() => {
+  clearTimeout(leaving.get(replaced.key))
+  leaving.set(replaced.key, setTimeout(() => {
+    leaving.delete(replaced.key)
     if (!navigationRef.isReady()) return
     const state = navigationRef.getRootState()
     if (state === undefined) return
     const routes = state.routes.filter(candidate => candidate.key !== replaced.key)
     // Gone already (the user went back), or it is the screen on top again: leave the stack alone.
     if (routes.length === state.routes.length || state.routes[state.index]?.key === replaced.key) return
-    const leaving = state.routes.filter(candidate => candidate.key === replaced.key).flatMap(each => keysWithin(each))
+    const going = state.routes.filter(candidate => candidate.key === replaced.key).flatMap(each => keysWithin(each))
     // A replace made just before this one may still be guarding.
     cancelActiveReplaceGuard?.()
     cancelActiveReplaceGuard = runGuardedReplaceReset(beforeTheme, themeStore, () => {
-      withoutAsking(leaving, () => {
+      withoutAsking(going, () => {
         navigationRef.dispatch({ ...CommonActions.reset({ ...state, routes: routes, index: routes.length - 1 } as never), target: state.key })
       })
     })
-  }, PUSH_SETTLES_MS)
+  }, PUSH_SETTLES_MS))
 }
 
 // ---------------------------------------------------------------------------
@@ -639,18 +666,58 @@ function rootScreens(): string {
 }
 
 /**
- * Whether a stack on the way to the focused screen has a screen to dismiss: the root one, or one
- * inside its screen. `popToTop` goes to whichever that is, and React Navigation reports it as
- * unhandled when there is none.
+ * Whether a stack on the way from `from` to the focused screen has a screen to dismiss. `popToTop`
+ * goes to the innermost one, and React Navigation reports it as unhandled when there is none.
  */
-function canDismissAll(): boolean {
-  let current: AnyState | undefined = navigationRef.getRootState()
+function canDismissAll(from: AnyState | undefined): boolean {
+  let current = from
   while (current !== undefined) {
     const index: number = current.index ?? current.routes.length - 1
     if (current.type === 'stack' && index > 0) return true
     current = current.routes[index]?.state
   }
   return false
+}
+
+/** Every screen of the root stack goes but the first, or but the first that is not on its way out. */
+function dismissAll(): void {
+  const state = navigationRef.getRootState()
+  const first = state?.routes.findIndex(each => !isLeaving(each)) ?? 0
+  if (state !== undefined && first > 0 && !canDismissAll(state.routes[state.index]?.state)) {
+    if (state.index > first) navigationRef.dispatch({ ...StackActions.pop(state.index - first), target: state.key })
+    return
+  }
+  if (canDismissAll(state)) navigationRef.dispatch(StackActions.popToTop())
+}
+
+/** Whether a navigator inside the root stack's top screen takes a back: a stack, or tabs by their history. */
+function goesBackInside(state: NavigationState): boolean {
+  let current: AnyState | undefined = state.routes[state.index]?.state
+  while (current !== undefined) {
+    const index: number = current.index ?? current.routes.length - 1
+    if (current.type === 'stack' ? index > 0 : (current.history?.length ?? 0) > 1) return true
+    current = current.routes[index]?.state
+  }
+  return false
+}
+
+/** Whether there is a screen to go back to, other than one that a replace is still to take out. */
+function canGoBack(): boolean {
+  if (!navigationRef.canGoBack()) return false
+  const state = navigationRef.getRootState()
+  if (leaving.size === 0 || state === undefined) return true
+  return state.routes.slice(0, state.index).some(each => !isLeaving(each)) || goesBackInside(state)
+}
+
+function goBack(): void {
+  if (!canGoBack()) return
+  navigationRef.goBack()
+  // That can be to a screen a replace is still to take out. Then it is on to the one under it.
+  const state = navigationRef.getRootState()
+  if (state === undefined) return
+  let at = state.index
+  while (at > 0 && isLeaving(state.routes[at] as { key: string })) at--
+  if (at < state.index) navigationRef.dispatch({ ...StackActions.pop(state.index - at), target: state.key })
 }
 
 /**
@@ -663,16 +730,18 @@ function canDismissAll(): boolean {
 function perform(call: HeldCall): number {
   const before = rootScreens()
   replacing = false
-  if ('href' in call) {
-    const { href, how, still } = call
-    if (still !== undefined && !still()) return 0
-    const open = options.go ?? goNow
-    open(href, how, () => hold.submit({ href: href, how: how }))
-  } else if (call.how === 'back') {
-    if (navigationRef.canGoBack()) navigationRef.goBack()
-  } else if (canDismissAll()) {
-    navigationRef.dispatch(StackActions.popToTop())
-  }
+  if ('href' in call && call.still !== undefined && !call.still()) return 0
+  keepScreenInFront()
+  // A screen on its way out may have started to hold its removal since it was asked.
+  const going = navigationRef.getRootState()?.routes.filter(isLeaving).flatMap(each => keysWithin(each)) ?? []
+  withoutAsking(going, () => {
+    if ('href' in call) {
+      const { href, how } = call
+      const open = options.go ?? goNow
+      open(href, how, () => hold.submit({ href: href, how: how }))
+    } else if (call.how === 'back') goBack()
+    else dismissAll()
+  })
   if (rootScreens() === before) return 0
   // A replace is a push, then the old screen taken out once the push has settled.
   if (replacing) return PUSH_SETTLES_MS + UNMOUNT_FLUSH_MS
@@ -719,8 +788,8 @@ export const router = {
   back() {
     hold.submit({ how: 'back' })
   },
-  canGoBack: () => navigationRef.isReady() && navigationRef.canGoBack(),
-  canDismiss: () => navigationRef.isReady() && navigationRef.canGoBack(),
+  canGoBack: () => navigationRef.isReady() && canGoBack(),
+  canDismiss: () => navigationRef.isReady() && canGoBack(),
   dismiss() {
     router.back()
   },
