@@ -36,7 +36,7 @@ import { UpdateRequiredGate } from '@/client/features/app/UpdateRequiredGate'
 import { registerApiTokenGetter } from '@/client/features/auth/provider/apiTokenGetter'
 import { ensureI18nInitialized, initI18n } from '@/client/features/i18n'
 import { KeyboardDismissBoundary, KeyboardProvider } from '@/client/features/keyboard/platform'
-import { useHasSeenOnboarding } from '@/client/features/onboarding/onboardingStore'
+import { useOnboardingStore } from '@/client/features/onboarding/onboardingStore'
 import { newsreaderFontMap } from '@/client/lib/fonts/newsreaderFonts'
 import { createQueryClient } from '@/client/lib/queryClient'
 import { captureException, setupSentry } from '@/client/lib/sentry'
@@ -186,7 +186,7 @@ function AppContent() {
   const { loaded: fontsLoaded } = useResources({ serif: 'newsreader', serifFonts: newsreaderFontMap })
   useAppStyle()
   const [i18nReady, setI18nReady] = useState(false)
-  const hasSeenOnboarding = useHasSeenOnboarding()
+  const hasSeenOnboarding = useOnboardingStore(state => state.hasSeenOnboarding)
   const { ready } = useAppStartup({ fontsLoaded: fontsLoaded, i18nReady: i18nReady })
 
   useEffect(() => {

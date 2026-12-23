@@ -1205,4 +1205,33 @@ describe("BottomSheet i18n accessibility labels", () => {
     );
     expect(screen.getByLabelText("Close")).toBeTruthy();
   });
+
+  it("names the sheet's own close button from closeLabel, over the key, floating or in the Header", async () => {
+    configureExpoUiI18n((key) => ({ "sheet.close": "Cerrar" })[key] ?? key);
+
+    const { rerender } = await render(
+      <BottomSheet open closeOnBackdropPress={false} closeLabel="Close filters">
+        <BottomSheet.Content>
+          <BottomSheet.Close>
+            <Icon name="x" />
+          </BottomSheet.Close>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+    // The floating X takes `closeLabel`; `BottomSheet.Close` keeps its own default.
+    expect(screen.getAllByLabelText("Close filters")).toHaveLength(1);
+    expect(screen.getAllByLabelText("Cerrar")).toHaveLength(1);
+
+    await rerender(
+      <BottomSheet open closeOnBackdropPress={false} closeLabel="Close filters">
+        <BottomSheet.Content>
+          <BottomSheet.Header>
+            <Text>Filters</Text>
+          </BottomSheet.Header>
+        </BottomSheet.Content>
+      </BottomSheet>
+    );
+    expect(screen.getAllByLabelText("Close filters")).toHaveLength(1);
+    expect(screen.queryByLabelText("Cerrar")).toBeNull();
+  });
 });

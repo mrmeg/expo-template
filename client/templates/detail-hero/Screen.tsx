@@ -238,52 +238,54 @@ export function DetailHeroScreen({
         <View style={{ height: heroHeight - OVERLAP }} />
 
         <View style={[styles.contentSheet, { minHeight: windowHeight }]}>
-          {/* Facts: flat label and value pairs, no icons */}
-          {stats && stats.length > 0 && (
-            <View style={styles.statsRow}>
-              {stats.map((stat) => (
-                <View key={stat.label} style={styles.statItem} accessible accessibilityLabel={`${stat.value} ${stat.label}`}>
-                  <SansSerifBoldText size="xl" style={styles.statValue}>{stat.value}</SansSerifBoldText>
-                  <SansSerifText size="sm" style={styles.statLabel}>{stat.label}</SansSerifText>
-                </View>
-              ))}
-            </View>
-          )}
+          <View style={styles.column}>
+            {/* Facts: flat label and value pairs, no icons */}
+            {stats && stats.length > 0 && (
+              <View style={styles.statsRow}>
+                {stats.map((stat) => (
+                  <View key={stat.label} style={styles.statItem} accessible accessibilityLabel={`${stat.value} ${stat.label}`}>
+                    <SansSerifBoldText size="xl" style={styles.statValue}>{stat.value}</SansSerifBoldText>
+                    <SansSerifText size="sm" style={styles.statLabel}>{stat.label}</SansSerifText>
+                  </View>
+                ))}
+              </View>
+            )}
 
-          {/* Sections */}
-          {sections?.map((section) => (
-            <View key={section.title} style={styles.section}>
-              <SansSerifBoldText size="lg" style={styles.sectionTitle} accessibilityRole="header">
-                {section.title}
-              </SansSerifBoldText>
-              {section.content}
-            </View>
-          ))}
+            {/* Sections */}
+            {sections?.map((section) => (
+              <View key={section.title} style={styles.section}>
+                <SansSerifBoldText size="lg" style={styles.sectionTitle} accessibilityRole="header">
+                  {section.title}
+                </SansSerifBoldText>
+                {section.content}
+              </View>
+            ))}
 
-          {/* Plain list: rows carry their own 16 pt inset */}
-          {listItems && listItems.length > 0 && (
-            <ItemGroup title={listTitle} style={styles.list}>
-              {listItems.map((entry) => (
-                <Item key={entry}>
-                  <ItemContent>
-                    <ItemTitle>{entry}</ItemTitle>
-                  </ItemContent>
-                </Item>
-              ))}
-            </ItemGroup>
-          )}
+            {/* Plain list: rows carry their own 16 pt inset */}
+            {listItems && listItems.length > 0 && (
+              <ItemGroup title={listTitle} style={styles.list}>
+                {listItems.map((entry) => (
+                  <Item key={entry}>
+                    <ItemContent>
+                      <ItemTitle>{entry}</ItemTitle>
+                    </ItemContent>
+                  </Item>
+                ))}
+              </ItemGroup>
+            )}
 
-          {/* Action */}
-          {(primaryAction || secondaryAction) && (
-            <View style={styles.actions}>
-              {primaryAction && (
-                <Button preset="default" size="lg" fullWidth onPress={primaryAction.onPress} text={primaryAction.label} />
-              )}
-              {secondaryAction && (
-                <Button preset="outline" size="lg" fullWidth onPress={secondaryAction.onPress} text={secondaryAction.label} />
-              )}
-            </View>
-          )}
+            {/* Action */}
+            {(primaryAction || secondaryAction) && (
+              <View style={styles.actions}>
+                {primaryAction && (
+                  <Button preset="default" size="lg" fullWidth onPress={primaryAction.onPress} text={primaryAction.label} />
+                )}
+                {secondaryAction && (
+                  <Button preset="outline" size="lg" fullWidth onPress={secondaryAction.onPress} text={secondaryAction.label} />
+                )}
+              </View>
+            )}
+          </View>
         </View>
       </Animated.ScrollView>
 
@@ -385,6 +387,13 @@ const createStyles = (theme: Theme) =>
       borderTopLeftRadius: spacing.radius2xl,
       borderTopRightRadius: spacing.radius2xl,
       paddingTop: spacing.lg,
+    },
+    // The hero and the sheet run the full width; on a wide screen what is on
+    // the sheet keeps to a centred column.
+    column: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
       gap: spacing.sectionSpacing,
     },
     statsRow: {

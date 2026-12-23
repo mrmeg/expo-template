@@ -4,7 +4,8 @@
  * Plain DOM calls with the `webkit` fallbacks, in one module so a test can
  * replace them (the Jest environment has no DOM). Every `document` access is
  * guarded: this file is imported on the server too, where there is none.
- * No media-module imports, and not part of the `lib` barrel.
+ * No media-module imports. Not part of the `lib` barrel; importable as
+ * `lib/webFullscreen` by code that draws its own player.
  */
 
 type FullscreenElement = {

@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import { Platform, Text } from "react-native";
+import { Platform, StyleSheet, Text } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { Toggle } from "../Toggle";
 
@@ -21,6 +21,7 @@ jest.mock("../../hooks/useTheme", () => ({
         primary: "#18181B",
         text: "#0F172A",
         border: "#E2E8F0",
+        input: "#8E8E8E",
       },
     },
     getContrastingColor: () => "#FFFFFF",
@@ -64,6 +65,15 @@ describe("Toggle", () => {
     );
 
     expect(screen.getByRole("switch").props.accessibilityState.selected).toBe(true);
+  });
+
+  it("draws its edge in `input` unpressed and `primary` pressed", async () => {
+    const edge = () => StyleSheet.flatten(screen.getByRole("switch").props.style).borderColor;
+    const { rerender } = await render(<Toggle pressed={false} onPressedChange={() => {}}><Text>Bold</Text></Toggle>);
+    expect(edge()).toBe("#8E8E8E");
+
+    await rerender(<Toggle pressed onPressedChange={() => {}}><Text>Bold</Text></Toggle>);
+    expect(edge()).toBe("#18181B");
   });
 
   it("calls onPressedChange when pressed", async () => {

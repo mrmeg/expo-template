@@ -69,7 +69,8 @@ jobs:
   bundle-size:
     # Builds the web export and compares the client JS total against the
     # checked-in baseline (`scripts/bundle-baseline.json`). Fails on
-    # >10% growth. Runs in parallel with `validate` since neither needs
+    # >10% growth, and when code named in `export-checks.json` is missing from
+    # the export. Runs in parallel with `validate` since neither needs
     # the other's output.
     name: Web Build + Bundle Size
     runs-on: ubuntu-latest
@@ -95,8 +96,18 @@ jobs:
       - name: Build web export
         run: bun run build
 
+      # Tree shaking can drop code that no test or type check misses. Runs before
+      # the size checks, which would report such a loss as an improvement.
+      - name: Export content check
+        run: bun run export-check
+
       - name: Bundle size check
         run: bun run bundle-size
 
       - name: First-load budget
         run: bun run first-load
+
+      # Titles and first-visit screens that only a request without cookies or
+      # JavaScript shows, such as a crawler's.
+      - name: Server HTML check
+        run: bun run server-html

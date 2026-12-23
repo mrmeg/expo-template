@@ -73,6 +73,11 @@ describe("Slider (web)", () => {
     expect(String(sheet?.props.dangerouslySetInnerHTML?.__html)).toContain("--expo-ui-slider-track");
   });
 
+  it("names the input with its accessibilityLabel", async () => {
+    await render(<Slider value={50} accessibilityLabel="Volume" />);
+    expect(screen.getByTestId("native-slider").props.accessibilityLabel).toBe("Volume");
+  });
+
   it("marks the wrapper so the stylesheet scopes to kit sliders only", async () => {
     await render(<Slider value={50} />);
     const wrapper = screen.getByTestId("native-slider").parent;

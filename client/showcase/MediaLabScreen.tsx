@@ -169,13 +169,13 @@ export type Availability = "checking" | "available" | "not-generated" | "unreach
 interface AvailabilityLook {
   label: string;
   icon: IconName;
-  color: "mutedForeground" | "success" | "warning" | "destructive";
+  color: "mutedForeground" | "foreground" | "success" | "destructive";
 }
 
 export const AVAILABILITY_LOOKS: Record<Availability, AvailabilityLook> = {
   checking: { label: "checking", icon: "clock", color: "mutedForeground" },
   available: { label: "available", icon: "circle-check-big", color: "success" },
-  "not-generated": { label: "not generated", icon: "download", color: "warning" },
+  "not-generated": { label: "not generated", icon: "download", color: "foreground" },
   unreachable: { label: "unreachable", icon: "cloud-off", color: "destructive" },
   "no-origin": { label: "no origin", icon: "circle-question-mark", color: "mutedForeground" },
 };

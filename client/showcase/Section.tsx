@@ -4,6 +4,7 @@ import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { Separator } from "@mrmeg/expo-ui/components/Separator";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
+import { headingProps } from "@/client/lib/headingProps";
 
 interface SectionProps {
   title: string;
@@ -26,6 +27,7 @@ export function Section({ title, children }: SectionProps) {
       <StyledText
         variant="serif"
         size="xl"
+        {...headingProps(2)}
         style={[styles.sectionTitle, { color: theme.colors.foreground }]}
       >
         {title}

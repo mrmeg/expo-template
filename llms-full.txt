@@ -31,7 +31,7 @@ Sections, in order:
 9. @mrmeg/ops Usage — import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs
 10. @mrmeg/email Usage — imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms
 11. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
-12. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out
+12. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command
 13. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
 14. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
 
@@ -94,11 +94,22 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   declared once with zod input and output and who may call it), one handler
   each, and the transactional runtime that serves them to every caller (app,
   web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
-  an outbox. Not used by the template app yet.
+  an outbox. The template's own server functions run on it (`/api/ops`, the
+  Tasks demo).
 - `@mrmeg/email` from `packages/email`: branded HTML and plain-text email from
   one brand object (blocks, thirteen default templates, Cognito templates, SES
   v2 input); sends nothing. The template uses it for its Cognito emails
   (`bun run auth:emails`), with the brand in `server/email/brand.ts`.
+- `@mrmeg/expo-metro` from `packages/metro`: `withBundleOptimizations` for
+  `metro.config.js` (tree-shaking flags on every build, the zod locale stub),
+  and `expo-export-check`, which fails CI when an export lost code the app needs.
+  Node only, never bundled.
+- `@mrmeg/eslint-plugin-expo-ui` from `packages/lint`: the design-system rules
+  as ESLint diagnostics (`bun lint:ui`).
+
+`@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-analytics` and
+`@mrmeg/expo-metro` are on npm; the other four are not yet, so another project
+cannot install them until their first release.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
@@ -135,7 +146,7 @@ email rendering in `packages/email`.
 - Web routes are server-rendered per request, so persisted browser state
   (localStorage, `matchMedia`, dimensions) is unavailable in that first render. It
   must be derived from the request — the way `shared/ssrViewport.ts` and
-  `shared/ssrOnboarding.ts` read cookies — or read after mount. Changes to
+  `shared/ssrColorScheme.ts` read cookies — or read after mount. Changes to
   `app/+html.tsx`, root/theme/i18n startup, onboarding, viewport logic, or font
   loading must be verified in a browser against `bun run build && bun run start`.
 - Add showcase coverage for any new reusable component, block, or screen template.
@@ -231,7 +242,7 @@ generated and remote fixture after mount and shows one of four states:
 that is not available is never handed to a renderer; an intentionally broken one
 is available and carries an `expects error` tag, so the two never look alike.
 
-To record what a component does, edit `observed` in `mediaFixtures.ts` for the
+To record what a component does, edit `OBSERVED` in `mediaObserved.ts` for the
 fixture and surface you actually ran (`ios`, `android`, `web-chrome`,
 `web-safari`, `web-firefox`) with `works`, `fails` or `partial`, and leave
 every surface you did not test unset (shown as `unverified`). Never fill support
@@ -445,7 +456,7 @@ defaults.
 | Token | Light | Dark | Role |
 |---|---|---|---|
 | `surfaceSunken` | `#FAFAFA` | `#0A0A0A` | App chrome (tab bar, rail) |
-| `background` | `#FFFFFF` | `#0A0A0A` | Content; light is also the launch background (dark launch stays `#09090B` in `app.config.ts`) |
+| `background` | `#FFFFFF` | `#0A0A0A` | Content; light and dark are also the launch backgrounds in `app.config.ts` |
 | `card` / `popover` | `#FFFFFF` | `#171717` | Raised surfaces: collection tiles, popovers, sheets |
 | `muted` | `#F5F5F5` | `#262626` | Chips, insets, skeletons |
 | `text` / `foreground` | `#0A0A0A` | `#FAFAFA` | Body text |
@@ -454,10 +465,10 @@ defaults.
 | `accent` / `accentForeground` | `#14B8A6` / `#FFFFFF` | `#2DD4BF` / `#171717` | The one brand color: the selection dot and fills |
 | `link` | `#0F766E` | `#5EEAD4` | Link text (Button `link`, "See all"); the accent is too light to read as text on white |
 | `destructive` / `destructiveForeground` | `#DC2626` / `#FFFFFF` | `#F87171` / `#171717` | Danger |
-| `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status |
+| `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status. Light `warning` is a fill and tint color, 2.15:1 on white: a toast darkens its glyph to 3:1, and a status word is a `tinted` `Badge`, which does the same; other text or icons use `foreground` |
 | `border` / `borderStrong` | `#E5E5E5` / `#D4D4D4` | `#262626` / `#404040` | Hairlines; strong sits on filled surfaces |
-| `input` | `#8E8E8E` | `#666666` | The edge of a control (field, Select, outline Button, OTP cell): 3:1 on `background` and `card`, where `border` stays the quiet hairline |
-| `ring` | `#171717` | `#D4D4D4` | Web focus ring; the soft halo draws it at 50% and clears 3:1 |
+| `input` | `#8E8E8E` | `#666666` | The edge of a control (field, Select, outline Button, OTP cell, unselected Toggle or ToggleGroup item): 3:1 on `background` and `card`, where `border` stays the quiet hairline |
+| `ring` | `#171717` | `#D4D4D4` | Web focus ring; the soft halo draws it at 50% and clears 3:1. A fork's lighter `ring` is drawn stronger to reach 3:1 on `background`, so give it one that is 3:1 or more when solid |
 
 **More contrast.** A second level on top of light/dark (`standard` / `more`,
 following the OS unless the user sets it) swaps a few tokens and inherits the
@@ -498,7 +509,7 @@ Two families at most.
   fall back to the system face. Roles (`StyledText` `semantic`): body
   15/24.75, label 14/21 medium, caption 12/18, subheading 18/27 medium, heading
   22/26.4 semibold, title 28/33.6 semibold; eyebrow 13 medium, sentence case,
-  untracked, `mutedForeground`. Sizes beyond the roles come from the `size`
+  untracked, in the text color unless you pass `mutedForeground`. Sizes beyond the roles come from the `size`
   scale (`xs` 11 … `display` 34).
 - **Serif (display accents):** the `serif` variant. Georgia by default; the
   package's opt-in Newsreader preset (see the package README, Typography) is
@@ -510,16 +521,16 @@ Forks replace faces with `setFonts`, never by patching `node_modules`.
 
 ## Shape, elevation, rhythm
 
-- **Radii** (`spacing.radius*`): 4 chips/checkboxes, 8 controls (Button
-  default, inputs: TextInput, the Select trigger, InputOTP cells) and menu
+- **Radii** (`spacing.radius*`): 4 checkboxes, 8 controls (Button
+  default, filter chips, inputs: TextInput, the Select trigger, InputOTP cells) and menu
   items and thumbnails, 14 collection tiles and dialogs, 24 hero media, full
   for pills and avatars. Sheets keep the platform's corner radius unless an app
   sets one. Forks retune Button (and other slots as the package adds them)
   through `setShape`.
 - **Controls:** the drawn SegmentedControl (web, and `size="lg"`) marks the
-  selection with a raised `background` segment on the `muted` track, not a teal
-  fill; Switch's on-track is `primary`; the web focus ring is a soft 3px `ring`
-  halo.
+  selection with a raised segment on the `muted` track (`background` in light,
+  `borderStrong` in dark), not a teal fill; Switch's on-track is `primary`; the
+  web focus ring is a soft 3px `ring` halo.
 - **Elevation:** surface tiers first, then a hairline. The `subtle` shadow
   (`getShadowStyle("subtle")`, on the `default` Button and on collection tiles
   (`Card`)) is a 1px light shadow in light and nothing in dark, where the 1px
@@ -574,9 +585,9 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `mark.svg` | `assets/images/icon.png` 1024² | `icon`, `ios.icon.light` (dark tile, white frame, teal dot) |
 | `mark-dark.svg` | `icon-dark.png` | `ios.icon.dark` (transparent tile) |
 | `mark-tinted.svg` | `icon-tinted.png` | `ios.icon.tinted` (grayscale for the system tint) |
-| `adaptive-foreground.svg` | `adaptive-icon.png` | Android adaptive foreground, mark at 66 % for the safe zone; background `#09090B` |
+| `adaptive-foreground.svg` | `adaptive-icon.png` | Android adaptive foreground, mark at 66 % for the safe zone; background `#0A0A0A` |
 | `adaptive-monochrome.svg` | `adaptive-icon-monochrome.png` | Android themed icon |
-| `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#09090B` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`; dark is one step off the dark `background`) |
+| `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#0A0A0A` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`) |
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
@@ -587,8 +598,12 @@ sizes and the config wiring.
 ## Looks
 
 A look bundles colors, fonts, shape, and treatments (`segmentedSelection`,
-`switchTrack`, `eyebrow`, `focusRing`, `elevation`) as one named value. The
-default is Refined (`refinedLook`, everything on this page). `classicLook` is
+`switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`, `surface`) as one
+named value. The package default is Refined (`refinedLook`, everything on this
+page). `lumenLook` is Refined with the `chrome: "glass"` treatment, which the
+app's navigation reads to draw its tab bar, top bar and headers as glass over a
+soft ambient glow; it is this template's default style, chosen under Settings →
+Style (`client/features/app/appStyleStore.ts`). `classicLook` is
 the pre-0.35 look: Inter, zinc neutrals, teal selection, radius 10 controls,
 uppercase eyebrow, offset focus ring, layered shadows. `applyLook(look)`
 applies one through `setColors`, `setFonts`, `setShape`, and `setTreatments`;
@@ -597,9 +612,11 @@ Components, Blocks and Templates: `/looks` lists the style references (Refined,
 Classic, Meridian, Glass, Editorial) and `/looks/<id>` applies one across the app
 while the page is open, with its colors, type, shape, treatments and a copyable
 snippet. The sources are `client/showcase/LooksScreen.tsx` and
-`client/showcase/LookDetailScreen.tsx`. Two tools for testing your own palette
-live under it, linked from a Tools group on `/looks`: the Themed Showcase
-(`/looks/themed-showcase`) and the Surface Lab (`/looks/surface-lab`). Package details are in
+`client/showcase/LookDetailScreen.tsx`. Three tools live under it, linked from
+a Tools group on `/looks`: the Themed Showcase (`/looks/themed-showcase`) and
+the Surface Lab (`/looks/surface-lab`) for testing your own palette, and the
+Material Lab (`/looks/material-lab`) for comparing glass materials and blur.
+Package details are in
 [`packages/ui/README.md`](../packages/ui/README.md#looks-and-treatments).
 
 ## What a fork replaces
@@ -656,24 +673,24 @@ Self-contained: use this in any Expo app to reach the [mrmeg/expo-template](http
 
 `llms-full.txt` is generated from the repo; where it disagrees with this guide, trust it.
 
-## Target Baseline (October 2026)
+## Target Baseline (December 2026)
 
 | Package | Version |
 |---------|---------|
-| expo | ~58.0.9 (SDK 58 beta) |
-| expo-router | ~58.0.18 |
-| expo-server | ~58.0.5 |
+| expo | ~58.0.26 (SDK 58) |
+| expo-router | ~58.0.32 |
+| expo-server | ~58.1.0 |
 | react / react-dom | 19.3.0 |
-| react-native | 0.88.0-rc.4 |
+| react-native | 0.88.1 |
 | react-native-web | ^0.21.4 |
-| @mrmeg/expo-ui | ^0.47.0 |
+| @mrmeg/expo-ui | ^0.48.0 |
 | @mrmeg/expo-media (if using media) | ^0.7.0 |
-| zustand | ^5.0.15 |
-| @tanstack/react-query | ^5.104.2 |
-| react-hook-form | ^7.90.0 |
+| zustand | ^5.1.0 |
+| @tanstack/react-query | ^5.108.2 |
+| react-hook-form | ^7.92.0 |
 | zod | ^4.6.7 |
 | typescript | ~6.0.3 (strict) |
-| jest-expo | ~58.0.9 |
+| jest-expo | ~58.0.15 |
 | @testing-library/react-native | ^14.1.0 |
 | eslint | ^10 (flat config) |
 
@@ -725,10 +742,11 @@ plugins: [
 
 Then:
 
-1. Add `expo-server` (`~57.0.3`).
+1. Add `expo-server` (`~58.1.0`).
 2. Add `app/+html.tsx` (fetch the template's). It wraps every route's HTML with the viewport meta, global CSS, a blocking script that stamps the color scheme and contrast level (`data-theme`, `data-contrast`) on `<html>` before first paint, and — under server rendering — the framework's SSR head/body resources. Adapt fonts and scripts. The template self-hosts Allo Sharp, the package's default sans, instead of loading the package's CDN stylesheet: copy `allo-sharp-latin.woff2` and `allo-sharp-ext.woff2` from `node_modules/@mrmeg/expo-ui/dist/fonts/allo/web/` into `public/fonts/allo/`, preload the Latin file, and render `<style id={sansStylesheetIds.allo}>{getAlloFontFaceCss("allo")}</style>` (both from `@mrmeg/expo-ui/constants`; `font-display: optional`). That id is what stops `useResources()` injecting a second copy. It also inlines Inter's rules under `mrmeg-expo-ui-inter` (no preload) for the opt-in `classicLook` preset; drop that block if the app never uses Inter.
 3. Add a production server entry. Template: `server.bun.ts` (`Bun.serve`) serves `dist/client/` statics and mounts the `dist/server/` handler through `expo-server/adapter/bun`. On a non-Bun host, use the matching `expo-server` adapter and reimplement the same static/CORS/rate-limit/header layers.
-4. **First-render rules.** Persisted browser state (localStorage, `matchMedia`, dimensions) exists only after mount, so a route's first render must not depend on it — read it in an effect or accept the pre-hydration default. Anything that must be correct before paint belongs in a `+html.tsx` blocking script (how the color scheme is stamped). Under server rendering, any value the markup depends on must come off the request: mirror it into a cookie and re-derive it from identical bytes on both sides so hydration matches (`shared/ssrViewport.ts`, `shared/ssrOnboarding.ts`, `client/features/app/ssrViewportMetrics.ts`). Without a viewport signal, react-native-web lays out the tree at width 0.
+4. **First-render rules.** Persisted browser state (localStorage, `matchMedia`, dimensions) exists only after mount, so a route's first render must not depend on it — read it in an effect or accept the pre-hydration default. Anything that must be correct before paint belongs in a `+html.tsx` blocking script (how the color scheme is stamped). Under server rendering, any value the markup depends on must come off the request: mirror it into a cookie and re-derive it from identical bytes on both sides so hydration matches (`shared/ssrViewport.ts`, `shared/ssrColorScheme.ts`, `client/features/app/ssrViewportMetrics.ts`). Without a viewport signal, react-native-web lays out the tree at width 0.
+5. **Titles and first visits.** `<Head>` tags never reach the server's HTML, and a gate shown on a first visit covers every page for a crawler. Give each page file a declared `generateMetadata`, keep onboarding off the web's root layout, and copy the template's `scripts/check-server-html.ts` to hold both: [server guide](server-guide.md#titles-and-first-visits).
 
 ## Phase 3 — Data Loaders
 
@@ -792,7 +810,7 @@ Conventions:
 
 ## Phase 4 — @mrmeg/expo-ui
 
-Upgrade to `@mrmeg/expo-ui@^0.47.0`; 0.47.0 needs no code change: on web, menus, selects, popovers, dialogs and toasts opened from a `BottomSheet` now show on top of it and Escape closes a sheet before the `Drawer` under it (drop any workaround an app has for either), and a `Badge` or compact `ThemeSelector` under a centered parent is now centered, so look at the ones that were meant to sit at the start; 0.46.0 needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered; 0.45.0 removes `SectionHeader`'s `eyebrow` prop (move a label that carried information into `title` or `description`, or onto the data it names) and changes how screens look in the places its changelog entry lists: 48 dp touch targets on Android, a focus ring that is dark in light mode on web, no hairline border on light-mode overlays, headings that stop growing at 58 pt, and a default `ErrorBoundary` fallback; 0.44.0 was never published and ships inside 0.45.0: native `TextInput` now applies `style`, `focusedStyle`, `leftElement`, `rightElement`, `clearable` and the underlined and filled variants, which iOS and Android used to drop, so look at every native field that passes them (an app that draws its own leading icon and also passes `leftElement` shows two), and an iPhone field in a bundled Allo preset renders in Allo; 0.43.0 drops the muted tile behind `ItemMedia` and `EmptyState` icons (pass `tile` to keep it) and makes `useStaggeredEntrance` fade without sliding unless it gets `type: "fadeSlideUp"`; 0.42.0 needs no change; 0.41.0 makes `trash` a built-in icon and the default `deleteIcon` of `MediaTile` and `MediaSelectionBar` (was `x`; a `deleteIcon` the app passes is unchanged, an app's own registered `trash` still wins, and `deleteIcon="x"` keeps the old glyph); 0.40.0 makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: a `jest.mock("react-native-reanimated", …)` stub in the Jest setup, because Reanimated 4.7 throws on import under Jest (copy it from the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in `packages/ui/CHANGELOG.md`, `[0.40.0]`, "Upgrading"); 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the components that use them: `expo-image`, `expo-video`, `expo-audio` for media, and `expo-blur`, `expo-glass-effect` for `Glass`, each ≥ 56 < 59.
+Upgrade to `@mrmeg/expo-ui@^0.48.0`; 0.48.0 needs no code change unless the app uses one of the 12 icon names Lucide 1.93 renamed (`link-2` is `link-horizontal`, `bike` is `person-cycling`; the 0.48.0 changelog lists them, and `expo-ui-icons` rejects an old name and gives the new one), so run `bunx expo-ui-icons` after upgrading: on a server-rendered web route `Tabs`, `Accordion` and `Collapsible` link each trigger to its panel and can come out of a `Hydrated` gate (a trigger's `aria-controls` is now written once the panel it names has mounted, so a test that read it in server-rendered HTML, on a closed trigger or on an unselected tab finds none; an `id`, `aria-controls` or `aria-labelledby` you pass is kept), an `Icon` straight inside `Glass` is painted over the tint on web, and the gap under a `CardHeader` no longer depends on what the server rendered first, so drop a `View` wrapper or a `paddingBottom` an app added for either, and unselected `Toggle` / `ToggleGroup` edges, a loading `Button`'s spinner, a `TextInput`'s focus ring corners, the soft focus halo and the toast's warning glyph now hold their contrast, so drop an edge color, spinner, ring, `focusRing: "offset"` or darker `warning` an app added only for that; 0.47.0 needs no code change: on web, menus, selects, popovers, dialogs and toasts opened from a `BottomSheet` now show on top of it and Escape closes a sheet before the `Drawer` under it (drop any workaround an app has for either), and a `Badge` or compact `ThemeSelector` under a centered parent is now centered, so look at the ones that were meant to sit at the start; 0.46.0 needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered; 0.45.0 removes `SectionHeader`'s `eyebrow` prop (move a label that carried information into `title` or `description`, or onto the data it names) and changes how screens look in the places its changelog entry lists: 48 dp touch targets on Android, a focus ring that is dark in light mode on web, no hairline border on light-mode overlays, headings that stop growing at 58 pt, and a default `ErrorBoundary` fallback; 0.44.0 was never published and ships inside 0.45.0: native `TextInput` now applies `style`, `focusedStyle`, `leftElement`, `rightElement`, `clearable` and the underlined and filled variants, which iOS and Android used to drop, so look at every native field that passes them (an app that draws its own leading icon and also passes `leftElement` shows two), and an iPhone field in a bundled Allo preset renders in Allo; 0.43.0 drops the muted tile behind `ItemMedia` and `EmptyState` icons (pass `tile` to keep it) and makes `useStaggeredEntrance` fade without sliding unless it gets `type: "fadeSlideUp"`; 0.42.0 needs no change; 0.41.0 makes `trash` a built-in icon and the default `deleteIcon` of `MediaTile` and `MediaSelectionBar` (was `x`; a `deleteIcon` the app passes is unchanged, an app's own registered `trash` still wins, and `deleteIcon="x"` keeps the old glyph); 0.40.0 makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]` in the Jest config (from 0.42.0; replaces the manual `jest.mock("react-native-reanimated", …)` stub, because Reanimated 4.7 throws on import under Jest — see the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in `packages/ui/CHANGELOG.md`, `[0.40.0]`, "Upgrading"); 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the components that use them: `expo-image`, `expo-video`, `expo-audio` for media, and `expo-blur`, `expo-glass-effect` for `Glass`, each ≥ 56 < 59.
 
 **Required root setup:**
 
@@ -878,6 +896,7 @@ Copy the folders you need (raw path `client/templates/<id>/Screen.tsx`), then re
 - **API routes:** `app/api/<feature>/<name>+api.ts` exporting `export async function GET(request: Request): Promise<Response>`. Shared auth/CORS/error helpers in `server/api/shared/`; keep route files thin. Return typed problem objects, not raw `Response` branching in UI code. Each `+api.ts` exports as its own self-contained server bundle, so consolidate sibling actions that share heavy dependencies behind one `app/api/<feature>/[action]+api.ts` dispatcher (template: `app/api/media/[action]+api.ts`).
 - **Auth fetch:** one `authenticatedFetch`/`api.*` wrapper injects the Bearer token; UI code never builds auth headers. The wrapper imports no auth code — auth registers its token getter at startup, as the server registers its token verifier. Web requests stay same-origin; native ones resolve `/api/*` against `EXPO_PUBLIC_API_URL` and fail closed in a release build without it (expo-router's `origin` stays blank).
 - **Android launch links:** an app that ships `expo-updates` copies `plugins/withAndroidLaunchLink.js` and applies it in `app.config.ts`. Without it, a link tapped after Android has closed the app in the background opens Home. It is native code: it reaches phones with a store build, and under the `fingerprint` runtime policy it starts a new runtime version (#298).
+- **Stale chunks:** an app with its own reload after a deploy (an inline script in `+html.tsx`, a `beforeSend` rule that drops the report) replaces it with `client/logic/staleChunk.ts`, `client/lib/staleChunkReload.ts`, `client/lib/reloadPage.ts` and `client/features/app/RootErrorBoundary.tsx`, with their tests, then deletes the script, the rule and the old storage key. Before deleting the script, know what it did that these do not: it reloaded for any unhandled chunk failure, even over unsaved input. Nor do these reopen the page by themselves when the connection returns. Give each `import()` in an event handler a `catch`, and use `isChunkFailure` in any route-level `ErrorBoundary`. Keep the script if first scripts failing during a rolling deploy matters to the app (template: `docs/error-tracking.md`, "Stale Chunks After a Deploy").
 - **Optional systems fail closed:** with a blank `.env`, auth, billing, media, and Sentry degrade to disabled/setup states instead of crashing.
 
 ## Phase 7 — Verification
@@ -1217,7 +1236,8 @@ Two pieces follow, and both are needed:
 A server-rendered web route paints the visitor's scheme when the root is wrapped
 in `<InitialSchemeProvider scheme>` (`state`), with `"light"`/`"dark"` read from
 a cookie on both server and client; `useTheme()` uses it until the store has
-loaded. `localStorage` is not available to the server, so a first render that
+loaded. `<UIProvider initialScheme>` sets it for the tree below, and without the
+prop keeps the scheme of the provider around it. `localStorage` is not available to the server, so a first render that
 reads it fails hydration.
 
 On web, animate with `useNativeDriver: shouldUseNativeDriver` (`lib`) and put
@@ -1267,9 +1287,9 @@ is plain CSS and the web bundle carries no animation library. Jest needs
   value inside a fixed track).
 - Call `setFonts` before mount: an overridden `sansSerif` is what tells
   `useResources` to skip the Allo download. `setShape` slots reach several
-  components: `input` is TextInput, Select and InputOTP; `card` is Card,
-  StatCard, a bordered EmptyState and SkeletonCard; `sheet` is the BottomSheet's
-  top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
+  components: `button` is Button and a chip ToggleGroup; `input` is TextInput,
+  Select and InputOTP; `card` is Card, StatCard, a bordered EmptyState,
+  SkeletonCard and the toasts; `sheet` is the BottomSheet's top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
   `style` still win.
 - An extra color token is declared by augmenting `ThemeColorExtensions`, with
   every key in both schemes (README "Extending the palette").
@@ -1356,8 +1376,8 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 ## Component Use-Case Index
 
 Check this before writing an app-local primitive. Everything comes from
-`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except the
-media components below.
+`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except
+`Glass` and the media components below (subpath-only).
 
 <!-- component-index:start -->
 | Component | Use for |
@@ -1381,7 +1401,7 @@ media components below.
 | [EmptyState](docs/components/EmptyState.md) | No-data or recoverable error regions |
 | [ErrorBoundary](docs/components/ErrorBoundary.md) | React render error fallback |
 | [Glass](docs/components/Glass.md) | Chrome floating over content: back button, chip, buy bar |
-| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
+| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed overlay (Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
 | [Icon](docs/components/Icon.md) | Registered Lucide glyphs or custom art with theme tokens |
 | [IconButton](docs/components/IconButton.md) | Icon-only command |
 | [Image](docs/components/Image.md) | Any picture |
@@ -1424,9 +1444,11 @@ media components below.
   a flip that races a navigation pop crashes. Spread `stateSurfaceProps()`
   (`lib`) on app-owned surfaces; the kit's own surfaces and `Pressable` are
   already pinned.
-- `Image`, `Video`, `AudioPlayer` and `MediaViewer` import only from their own
-  subpaths (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves
-  them out so an app that never renders media installs no media peers. Peers
+- `Glass` and the media components (`Image`, `Video`, `AudioPlayer`,
+  `MediaViewer`, `MediaTile`, `MediaGrid`, `MediaSelectionBar`, `UploadQueue`,
+  `MediaControlButton`, `MediaScrubber`) import only from their own subpaths
+  (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves them out so
+  an app that never renders one installs none of their optional peers. Peers
   and the iOS 26 swipe-back trap: [`docs/components/Media.md`](docs/components/Media.md).
 
 ---
@@ -1442,7 +1464,7 @@ media components below.
 
 - On native the content is measured out of flow and adds nothing to the accordion's width, so give `Accordion` its width from the parent (stretch); left to shrink-wrap, it collapses to its triggers.
 - Closed content unmounts once the close has run, which drops its state. Pass `forceMount` to keep it mounted, clipped and hidden from assistive tech.
-- On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
+- On web each trigger and its panel carry one pair of ids in server-rendered HTML, after hydration and when another item opens: an `id` on each, and `aria-labelledby` on the panel naming its trigger. The trigger's `aria-controls` is written once its panel is in the document, so server-rendered HTML has none and it never names an element that is not there. An `id`, `aria-controls` or `aria-labelledby` you pass to `AccordionTrigger` or `AccordionContent` wins, and the other half's link names the id you gave. It can be server-rendered as it is. React still logs a `useId` attribute mismatch in development for the hidden button the web primitive renders beside each trigger; wrap the accordion in [`Hydrated`](Hydrated.md) to silence it where the content need not be in the server HTML.
 
 ---
 
@@ -1456,6 +1478,8 @@ media components below.
 - Instead of: `window.alert` or duplicated RN/web branching
 
 On web `Alert.show` falls back to the browser's `confirm` or `alert`: your button labels are not shown, and only one confirm and one cancel button act. Use `AlertDialog` when the labels matter or there are more than two choices.
+
+Without `buttons` the native alert has one button, "OK", which goes through `configureExpoUiI18n` (`alert.ok`).
 
 ---
 
@@ -1549,7 +1573,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Taps: `BottomSheet.Content` owns tap-away dismissal and `Body` sets `keyboardShouldPersistTaps="always"` for it, so do not pass `"never"`. Sheet content stays in the screen's React tree although it draws in another window, so a `ScrollView` around the `BottomSheet` with the default `"never"` takes the first tap on any sheet control while a sheet field is focused and blurs the field. Give such scroll views `"always"` or `"handled"`, or use `DismissKeyboard`.
 - Opening the next modal: do it from `onDismissed`, which fires once the sheet is fully gone on every platform. On iOS the sheet is still dismissing when `onOpenChange(false)` fires, and a `Modal` presented then is rejected; a timer only guesses.
 - Custom chrome: `BottomSheet.Content` paints the native surface with the card color. For a glass backdrop or other chrome to show through, pass `backgroundStyle={{ backgroundColor: "transparent" }}` and a `style` that clears the content column's fill.
-- Close & Handle: `BottomSheet.Close` gives its default `Pressable` `accessibilityRole="button"` and a translated `"Close"` label (`sheet.close`), so an icon-only close is announced by screen readers without extra props; pass `accessibilityLabel` to name it yourself. With `asChild`, the child keeps any role or label it sets itself (and a `Button` keeps its visible `text`/`tx` label) and gets the button role and label only when it has none. `BottomSheet.Handle` uses `sheet.changeHeight` and `sheet.changeHeightHint` and accepts `accessibilityLabel` / `accessibilityHint` overrides.
+- Close & Handle: `BottomSheet.Close` gives its default `Pressable` `accessibilityRole="button"` and a translated `"Close"` label (`sheet.close`), so an icon-only close is announced by screen readers without extra props; pass `accessibilityLabel` to name it yourself. With `asChild`, the child keeps any role or label it sets itself (and a `Button` keeps its visible `text`/`tx` label) and gets the button role and label only when it has none. `BottomSheet.Handle` uses `sheet.changeHeight` and `sheet.changeHeightHint` and accepts `accessibilityLabel` / `accessibilityHint` overrides. The X the sheet adds itself (when the body scrolls or `closeOnBackdropPress` is `false`) is named by `sheet.close` too; pass `closeLabel` to `BottomSheet` to name it yourself.
 - Stacked sheets on web: with a sheet open over another sheet, `@expo/ui` before 58.0.30 closes both on one Escape or one drag down; 58.0.30 and later close only the top one. The fix is `npx expo install --fix`.
 
 ---
@@ -1564,6 +1588,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Instead of: Pressable plus custom text styling
 
 - `disabled` removes the press entirely, including from the web tab order. When a press should still explain why it cannot proceed, use `aria-disabled` (or `accessibilityState={{ disabled: true }}`): the button is announced and dimmed as disabled but stays focusable and pressable. An opacity style of your own announces nothing.
+- A loading button is disabled, and its spinner is drawn in the label's color. Give a `disabledStyle` fill its ink with `disabledTextStyle={{ color }}` and both follow it, a composed (`Button.Text`) button's spinner included.
 - Short buttons reach 44 pt through vertical `hitSlop` on native. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
 - A button is as wide as its content and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `fullWidth` to stretch it, or `style={{ alignSelf }}` to place it whatever the parent says.
 - A button whose `style` is measured against its parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`) does not follow the parent's `alignItems`; it sits at the start unless you also pass `alignSelf`. `style` lands on the drawn surface, so `flex: 1` does not share a row between two buttons: each stays as wide as its label. For equal halves, put each `fullWidth` button in a `View` with `flex: 1`.
@@ -1582,6 +1607,8 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 Not a layout box. Around a section, a form or a row group, and nested in another card, it spends the screen's width on borders and insets; see Screen layout in `LLM_USAGE.md`.
 
 The `surface: "lit"` treatment (`useThemeStore.getState().setTreatments`) lights the `default` variant with a soft `accent` wash from its top, plus a 1px top highlight in dark. An app's own tile matches it with `useLitSurface("card")` from `hooks`; never put an `AmbientGlow` behind a card.
+
+`CardHeader` pads its top and sides by `spacing.cardPadding` and its bottom by `spacing.xs`. A `padding`, `paddingVertical` or `paddingHorizontal` in its `style` sets the top and sides it covers. Set the gap under the header with `paddingBottom`: a `padding` or `paddingVertical` leaves it at `spacing.xs` on iOS and Android, and on web when the style comes from `StyleSheet.create`, but sets it too on web when the style is a plain object, because that becomes the element's `style` attribute.
 
 ---
 
@@ -1623,7 +1650,7 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - On native the content is measured out of flow and adds nothing to the collapsible's width, so give `Collapsible` its width from the parent (stretch) rather than letting it shrink-wrap.
 - Closed content unmounts once the close has run, which drops its state. Pass `forceMount` to keep it mounted, clipped and hidden from assistive tech.
 - `CollapsibleContent` throws outside this package's `Collapsible`, including another library's.
-- On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
+- On web the trigger's `aria-controls` names the content's `id` once the content is in the document: after hydration and whenever it opens later, never in server-rendered HTML, and never while there is no content to name. An `aria-controls` you pass to `CollapsibleTrigger` or an `id` you pass to `CollapsibleContent` wins, and the trigger then names the id you gave. It can be server-rendered as it is.
 
 ---
 
@@ -1669,9 +1696,9 @@ Its scroll view centres the content and scrolls when the content is taller than 
 
 `Drawer.Content` owns the safe-area padding at the top and bottom; padding the children for it too doubles the gap.
 
-An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. On web, opening an overlay drawer moves keyboard focus inside the panel, traps `Tab` and `Shift+Tab` inside it, hides the page behind it from screen readers (`aria-hidden="true"`), and restores focus to the element that opened it on close if it is still on the page. The `rail` variant is docked, not modal, so none of these apply to it.
+An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. A modal opened over it (a `BottomSheet`, a `MediaViewer`, a React Native `Modal` or another drawer) takes Escape first. On web, opening an overlay drawer moves keyboard focus inside the panel, traps `Tab` and `Shift+Tab` inside it, hides the page behind it from screen readers (`aria-hidden="true"`), and restores focus to the element that opened it on close if it is still on the page. The `rail` variant is docked, not modal, so none of these apply to it.
 
-`Drawer.Close` and `Drawer.ToggleCollapse` default their accessible names through `configureExpoUiI18n` (`drawer.close`, `drawer.collapseSidebar`, `drawer.expandSidebar`), and the backdrop uses `drawer.closeDrawer`; pass `accessibilityLabel` to override a control's name.
+`Drawer.Close` and `Drawer.ToggleCollapse` default their accessible names through `configureExpoUiI18n` (`drawer.close`, `drawer.collapseSidebar`, `drawer.expandSidebar`), and the backdrop uses `drawer.closeDrawer`; pass `accessibilityLabel` to override a control's name, and `backdropLabel` to `Drawer.Content` for the backdrop's.
 
 Under the `surface: "lit"` treatment both variants get a band of `accent` light behind the header, short enough that a selected row lower down keeps its contrast. `useLitSurface("panel")` gives an app's own side panel the same band.
 
@@ -1726,7 +1753,7 @@ import { EmptyState } from "@mrmeg/expo-ui/components";
 
 Wrap a route or a feature, so one failing subtree does not blank the whole app.
 
-- Without a `FallbackComponent` it draws "Something went wrong" with a "Try again" button that calls `resetError`. Pass your own (`ErrorFallbackProps`: `error`, `errorInfo`, `resetError`) when the way out is something else, such as going back or signing out.
+- Without a `FallbackComponent` it draws "Something went wrong" with a "Try again" button that calls `resetError`. Its three strings go through `configureExpoUiI18n` (`errorBoundary.title`, `errorBoundary.description`, `errorBoundary.retry`), and a translator that throws leaves them in English. Pass your own (`ErrorFallbackProps`: `error`, `errorInfo`, `resetError`) when the way out is something else, such as going back or signing out.
 - `resetError` renders the children again, so it only helps when the cause can change. If the same state would throw again, clear or refetch it before calling it.
 
 ---
@@ -1759,6 +1786,7 @@ import { Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glas
 
 The back button is a `Pressable` inside `Glass`, not an `IconButton`, which would draw its own fill over the glass.
 
+- Content goes straight inside `Glass`, with no wrapper needed: on web the tint and the edge sit behind whatever it holds, an `Icon` included (before 0.48.0 a bare `Icon` was painted under the tint there).
 - Android 12+ can blur only a target view: the `GlassBackdrop` of the enclosing `GlassScene`, which is why the scene exists. A `Glass` inside its own backdrop (a chip on a photo in the scroll) draws solid there.
 - Glass often draws without blur: Android 11 and older, Reduce Transparency, `blur={false}`, and an app without the optional peers `expo-blur` and `expo-glass-effect` (they load only when a `Glass` draws, so imports work without them). It then uses a more opaque tint with the same edge and shadow. Design text for that solid fill first, so it reads either way.
 - `variant="control"` is Liquid Glass on iOS 26 (`interactive` reacts to touch) and the regular material elsewhere.
@@ -1772,10 +1800,12 @@ The back button is a `Pressable` inside `Glass`, not an `IconButton`, which woul
 # Hydrated
 
 - Components: `Hydrated`
-- Use for: Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route
+- Use for: Holding a Radix-backed overlay (Select, DropdownMenu, Popover) until hydration on a server-rendered web route
 - Instead of: Branching on `typeof window`
 
-The Radix-backed components (`Tabs`, `Accordion`, `Collapsible`, `Select`, `DropdownMenu`, `Popover`) log a `useId` hydration mismatch on a server-rendered web route, because Expo Router hydrates `#root` while the server rendered `+html.tsx`, so the generated ids differ. Wrap that subtree, not the page, in `<Hydrated fallback={…}>` with a fallback that holds its height, so nothing shifts when it swaps. Branching on `typeof window` causes the mismatch it is meant to avoid. Content that must be in the server HTML stays outside the gate.
+The Radix-backed overlays (`Select`, `DropdownMenu`, `Popover`) log a `useId` hydration mismatch on a server-rendered web route, because Expo Router hydrates `#root` while the server rendered `+html.tsx`, so the generated ids differ. Wrap that subtree, not the page, in `<Hydrated fallback={…}>` with a fallback that holds its height, so nothing shifts when it swaps. Branching on `typeof window` causes the mismatch it is meant to avoid. Content that must be in the server HTML stays outside the gate.
+
+`Tabs`, `Collapsible` and `Accordion` write their own trigger and panel ids, which hold through hydration, so they need no gate; `Accordion` alone still logs the mismatch in development (its docs say why).
 
 ---
 
@@ -1843,7 +1873,7 @@ import { Image } from "@mrmeg/expo-ui/components/Image";
 
 One component for the whole code, in place of a row of separate inputs.
 
-The hidden input and digit cells read their accessible names through `configureExpoUiI18n` (`otp.input` and `otp.digit`); pass `accessibilityLabel` to name the input yourself.
+The hidden input and digit cells read their accessible names through `configureExpoUiI18n` (`otp.input` and `otp.digit`); pass `accessibilityLabel` to name the input yourself, and `cellLabel={(position, total) => …}` to name the cells.
 
 Cells draw their edge in `input`, like `TextInput`. `cellStyle` styles every cell (`borderColor`, `borderWidth`, `borderRadius`, `backgroundColor`) and `focusedStyle`, the name `TextInput` uses, is merged over it on the cell that takes the next digit while the code is focused; the error color still wins over a `borderColor` you set.
 
@@ -1979,7 +2009,7 @@ const styles = StyleSheet.create({
 - Use for: Centered responsive width
 - Instead of: Per-screen max-width wrappers
 
-Caps and centers content on web and tablets.
+Caps and centers content on web. On iOS and Android, tablets included, it does not cap the width.
 
 ---
 
@@ -1993,7 +2023,7 @@ Caps and centers content on web and tablets.
 
 The media components (`Image`, `Video`, `AudioPlayer`, `MediaViewer`, and these primitives) import from subpaths such as `@mrmeg/expo-ui/components/Video`, so an app pays only for what it uses. None knows about storage; `@mrmeg/expo-media` supplies the data.
 
-- Peers are optional and per component: `expo-image` for `Image`, `expo-video` for `Video`, `expo-audio` plus `expo-image` for `AudioPlayer`, and `MediaViewer` needs the peers of what it shows. Install with `npx expo install <name>` for the SDK's version. `expo-audio` adds native code, so a dev client built before it was installed needs a rebuild.
+- Peers are optional and per component: `expo-image` for `Image`, `expo-video` plus `expo-image` for `Video`, `expo-audio` plus `expo-image` for `AudioPlayer`, and `MediaViewer` needs the peers of what it shows. Install with `npx expo install <name>` for the SDK's version. `expo-audio` adds native code, so a dev client built before it was installed needs a rebuild.
 - On iOS 26 the native stack backs out on a horizontal swipe anywhere on the screen, and a JS gesture cannot stop it, so dragging a seek bar (`Video` custom controls, `AudioPlayer`, any `MediaScrubber`) pops the screen. Set `fullScreenGestureEnabled: false` in those screens' stack options; the edge swipe still goes back.
 - `MediaControlButton` is for chrome over video or images (a white glyph on a translucent black circle that reads over any frame). On a themed surface use `IconButton`.
 - `MediaScrubber`, not `Slider`, for seeking: `Slider` reports no drag start or end, which a seek bar needs to pause and resume playback.
@@ -2084,6 +2114,7 @@ const [open, setOpen] = useState<number | null>(null);
 Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws it.
 
 - Placement is the global stack's job, so do not position a toast yourself. Bottom toasts still need to clear a tab bar: the layout that owns the bar calls `useNotificationOffset({ bottom })` (`@mrmeg/expo-ui/hooks`) with the bar's distance from the window edge, inset included (`useBottomTabBarHeight()` for a JS `<Tabs>` layout, the bar height plus `useWindowInsets().bottom` for `NativeTabs`), and `null` while the bar is hidden.
+- The status glyph takes `destructive`, `success` or `warning`, darkened (lightened in dark) only as far as it needs to read at 3:1 on the toast, so a bright amber `warning` works there as it is.
 - To read the store in a component, use zustand's `useStore(globalUIStore, selector)`, not `globalUIStore()`. The React Compiler treats only `use*` calls as hooks, caches the bare call, and the next render crashes with React error #311.
 - `notify.loading` never dismisses itself: it stays until another toast replaces it or `notify.hide()` runs, so pair it with one of those on every path, failure included (`notify.promise` does this for you).
 - Write the title as the whole message ("Profile updated", not "Success"); `messages` are for a detail line under it.
@@ -2253,6 +2284,8 @@ Size each placeholder like the content it stands for, so nothing shifts when tha
 
 The platform's own control through `@expo/ui`. A media seek bar is `MediaScrubber`, because `Slider` reports no drag start or end.
 
+Give every slider an `accessibilityLabel` ("Volume"). It names the control itself; a text label beside it, or a label on a `View` around it, is not read with it. `accessibilityHint` is read on iOS only. Both need `@expo/ui` 58.0.19 or later: on SDK 56 and 57, Expo's slider takes no label on iOS and web, and the prop does nothing there.
+
 On Android, Material draws a dot per step. The kit shows them on a slider with ten stops or fewer between its ends (`step={25}` over 0 to 100) and hides them on a finer one, where they would run together.
 
 ---
@@ -2366,7 +2399,7 @@ The on-track is `primary` on every platform, iOS included, so it matches the app
 - Use for: In-page tabbed views
 - Instead of: Custom segmented/tab controls
 
-On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
+On web each trigger and the selected tab's panel carry one pair of ids in server-rendered HTML, after hydration and when another tab is selected: an `id` on each, and `aria-labelledby` on the panel naming its trigger. A trigger's `aria-controls` is written once its panel is in the document, so server-rendered HTML has none, and a selected tab whose `TabsContent` is not rendered yet names nothing. An `id`, `aria-controls` or `aria-labelledby` you pass to `TabsTrigger` or `TabsContent` wins, and the other half's link names the id you gave. So it can be server-rendered as it is. Only the selected tab's panel is in the document.
 
 ---
 
@@ -2379,11 +2412,13 @@ On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
 - Use for: Text entry with label, helper/error text, clear, password reveal
 - Instead of: Raw `TextInput` plus repeated label/error code
 
+On web the focus ring follows the field's corners: a `borderRadius` or a single corner in `style` or `focusedStyle` shapes both.
+
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
 - `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours. The field's edge moves to `ring` while it has focus, as on web, with no change of width; your `style` or `focusedStyle` `borderColor` replaces it, so an app that passed one for focus keeps its look and can drop it.
 - Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
-- Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`); passing `requiredHint` still wins over `input.required`.
+- Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`). A field's own `clearLabel`, `showPasswordLabel`, `hidePasswordLabel`, `errorLabel` (the web error icon) or `requiredHint` wins over the key, for a name that fits the field, such as `clearLabel="Clear search"`.
 - `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
 
 ```tsx
@@ -2482,7 +2517,7 @@ On native a trigger press closes it with a fade, but a tap away, Android back, a
 - Components: `Video`
 - Use for: Inline video
 
-`@mrmeg/expo-ui/components/Video`, needs `expo-video`. A black frame sized like `Image`, with the platform's controls (`controls="native"`, the default), themed controls that look the same everywhere (`"custom"`), or none (`"none"`).
+`@mrmeg/expo-ui/components/Video`, needs `expo-video` and `expo-image` (which draws the poster). A black frame sized like `Image`, with the platform's controls (`controls="native"`, the default), themed controls that look the same everywhere (`"custom"`), or none (`"none"`).
 
 ```tsx
 import { Video } from "@mrmeg/expo-ui/components/Video";
@@ -3188,11 +3223,18 @@ design system's facts at lint time: they read the TypeScript sources where those
 are on disk, and otherwise the `design-system.json` manifest an installed
 `@mrmeg/expo-ui` ships.
 
-Status: publishable, first release pending. `private: false` with a full
-[release path](#release), not yet on npm. Unbuilt CommonJS `.js` with JSDoc
-types, so it loads in whatever Node runs ESLint — there is no build step and no
-`dist`. `index.d.ts` types the plugin for an `eslint.config.ts`; the package is
-MIT-licensed ([`LICENSE`](LICENSE)).
+**Status:** not on npm yet. Its first release is pending (`private: false`,
+with a full [release path](#release)), so today only this repo runs it:
+
+```sh
+bun lint:ui             # the design-system rules over app/, client/ and shared/
+bun lint:ui --changed   # only the files you touched
+bun lint:ui --doctor    # check the wiring
+```
+
+Unbuilt CommonJS `.js` with JSDoc types, so it loads in whatever Node runs
+ESLint — there is no build step and no `dist`. `index.d.ts` types the plugin for
+an `eslint.config.ts`; the package is MIT-licensed ([`LICENSE`](LICENSE)).
 
 ## Contents
 
@@ -3876,7 +3918,7 @@ all.
 
 ## Release
 
-The plugin has the same release path as the other two workspace packages, driven
+The plugin has the same release path as the other workspace packages, driven
 by [`scripts/release-package.mjs`](../../scripts/release-package.mjs):
 
 ```sh
@@ -3939,9 +3981,11 @@ as one tested package so they stop drifting:
   entries keeps every language pack (~280 kB raw on web) however the app imports
   zod. The resolver rule resolves zod's own `../locales/index` import to an empty
   module in client bundles.
+- **Export check.** `expo-export-check` fails CI when a finished export no longer
+  holds code the app needs ([below](#check-the-export)).
 
-Status: publishable, first release pending. Plain CommonJS with `index.d.ts`, no
-build step, no dependencies, MIT-licensed ([`LICENSE`](LICENSE)). What these
+**Status:** on npm. Plain CommonJS with `index.d.ts`, no build step, no
+dependencies, MIT-licensed ([`LICENSE`](LICENSE)). What these
 optimizations save, and what tree shaking breaks, is measured in
 [`docs/bundle-analysis.md`](../../docs/bundle-analysis.md).
 
@@ -4040,9 +4084,100 @@ and `TREE_SHAKING_ENV`.
 Tree shaking drops an export nothing imports, so side effects that depend on an
 import being kept can disappear, and the zod stub makes `z.locales.*` empty
 (import a language pack from `zod/locales` instead; default English messages are
-unaffected). Check a production export, not only `expo start`, when adopting this.
+unaffected). `expo start`, Jest and `tsc` all keep the dropped code, so only the
+production export shows the loss. Seen in real apps:
+
+- a polyfill imported as `import "intl-pluralrules"`
+- a web module imported only so that it registers itself
+- Sentry's browser tracing, reached by name through the `@sentry/react` barrel:
+  errors still arrived, spans stopped
+
 The reasoning and measurements are in
 [`docs/bundle-analysis.md`](../../docs/bundle-analysis.md).
+
+## Check the export
+
+`expo-export-check` reads a finished `expo export` folder and a list of strings
+that must be in its client JavaScript, and exits 1 naming each one that is not.
+It needs no build of its own: run it after the export CI already makes.
+
+```json
+{
+  "web": [
+    { "name": "Sentry browser tracing", "marker": "auto.pageload.browser" }
+  ],
+  "ios": [
+    {
+      "name": "Plural rules polyfill",
+      "marker": "Not a valid plural type",
+      "fix": "`require` intl-pluralrules inside a function that runs, not as a bare import."
+    }
+  ]
+}
+```
+
+```sh
+expo export -p web --output-dir dist
+expo-export-check                      # dist, export-checks.json
+expo-export-check out --config ci/checks.json
+expo-export-check dist --platform web  # only the web checks, for a web-only job
+```
+
+| Key | Meaning |
+|-----|---------|
+| `name` | What the app loses without it |
+| `marker` | Text from a string literal inside the module that must ship |
+| `fix` | Optional. What to do when it is missing, printed instead of the general advice |
+
+Each platform is searched on its own, so a web hit cannot satisfy an iOS check.
+Only `_expo/static/js/<platform>/` is read (`.js` and Hermes `.hbc`), under
+`client/` when the export has server output. Server bundles, source maps,
+precompressed copies, HTML and files from `public/` never count.
+
+It also exits 1 when it cannot tell: no JavaScript for a listed platform, no
+checks, invalid JSON, an unknown key, or a file it cannot read.
+
+### Choosing a marker
+
+A marker has to disappear when its module does:
+
+1. Open the module that does the work, not the package's index, and take a string
+   literal from it: an error message, an event name, a storage key. Minifying
+   renames identifiers and keeps string contents.
+2. Avoid text inside a debug-only branch, which production builds remove, and the
+   package's name, which can appear elsewhere.
+3. Search the export for it: `grep -rlF --include='*.js' "auto.pageload.browser" dist/client/_expo/static/js/web`.
+   Every file listed should be one that holds that module. The command prints the
+   file too.
+4. **See it fail.** Remove the import, or write it the way that broke, export
+   again and run the check. If it still passes, either the text is also somewhere
+   else or its module still ships; both ways, this marker does not guard against
+   that mistake.
+
+The command refuses markers that make this unreliable: under 8 characters,
+non-ASCII text, quotes and backslashes (a build rewrites them), and bare
+identifiers. `browserTracingIntegration` is the trap: the call
+`Sentry.browserTracingIntegration()` keeps that name after the module is gone.
+
+There is no "must be absent" check, because a misspelled one would pass forever.
+
+A found marker proves the code shipped, not that it runs. The Sentry check above
+catches the tracing integration leaving the bundle, not tracing that ships and
+sends nothing.
+
+### From code
+
+```js
+const { checkExport } = require("@mrmeg/expo-metro/export-check");
+
+const { ok, results } = checkExport({
+  exportDir: "dist",
+  checks: { web: [{ name: "Sentry browser tracing", marker: "auto.pageload.browser" }] },
+});
+```
+
+`results` lists every check with the `files` that hold its marker. Whatever makes
+the command unable to tell throws here.
 
 ## Tests
 
@@ -4054,7 +4189,8 @@ bun run pkg metro consumer-smoke # packs the tarball, installs it in a temp proj
 
 The tests cover the env flags (set, keep a `0`, `treeShaking: false`), the
 resolver (fallback, an existing resolver, composition with the real Sentry and
-Reanimated wrappers in several orders) and each side of the zod rule.
+Reanimated wrappers in several orders), each side of the zod rule, and the export
+check against small export folders, mostly what must make it fail.
 
 ## Release
 
@@ -4064,7 +4200,7 @@ Same path as the other workspace packages, driven by
 ```sh
 bun run pkg metro typecheck
 bun run pkg metro test
-bun run pkg metro build           # require("./index.js"), the load smoke
+bun run pkg metro build           # requires both entry points, the load smoke
 bun run pkg metro pack            # bun pm pack --dry-run
 bun run pkg metro consumer-smoke
 bun run pkg metro release -- --patch --publish
@@ -4095,7 +4231,8 @@ Reference for replicating this template's server stack — server-rendered web o
 | SSR stylesheet flush | `client/features/app/SsrStyleFlush.tsx` |
 | Not-found route (served at 404) | `app/+not-found.tsx` |
 | SSR hydration guardrails | `__tests__/ssrHydration.guardrail.test.ts` |
-| SSR request-derived state | `shared/ssrViewport.ts`, `shared/ssrOnboarding.ts`, `client/features/app/ssrViewportMetrics.ts` |
+| SSR request-derived state | `shared/ssrViewport.ts`, `shared/ssrColorScheme.ts`, `shared/ssrNavRail.ts`, `client/features/app/ssrViewportMetrics.ts` |
+| Page titles and descriptions | `client/lib/pageSeo.ts`, `client/components/RouteSeo.tsx`, `client/features/app/documentHead.tsx`, `scripts/check-server-html.ts` |
 | Web document scrolling | `UIProvider webDocumentScroll` (`client/features/app/RootLayout.tsx`), `client/features/navigation/WebNavShell.tsx`, `webPageScroll.ts`, `client/logic/navigation/` |
 | Production server (Bun) | `server.bun.ts` (entry), `server/http/createHandler.ts` (request handling) |
 | Static files, compression | `server/http/staticFiles.ts`, `server/http/compression.ts`, `scripts/precompress.mjs` |
@@ -4103,6 +4240,7 @@ Reference for replicating this template's server stack — server-rendered web o
 | CORS policy | `server/api/shared/cors.ts` |
 | Server handler tests | `server/http/__tests__/`, `server/__tests__/middleware.test.ts` |
 | Request middleware | `app/+middleware.ts` |
+| Pages left open across a deploy | `client/logic/staleChunk.ts`, `client/features/app/RootErrorBoundary.tsx` ([Stale Chunks After a Deploy](error-tracking.md#stale-chunks-after-a-deploy)) |
 | Data loaders, demo screens, pattern data | `client/features/server-alpha/loader.ts`, `ServerAlphaDemoScreen.tsx`, `ServerAlphaExampleScreen.tsx`, `server/api/template/examples.ts` |
 | Loader export-shape guardrail | `server/__tests__/loaderExportShape.test.ts` |
 | Loader-backed route / param'd route (API-fetched) | `app/(main)/(demos)/server-alpha/index.tsx`, `[example].tsx` |
@@ -4141,7 +4279,7 @@ plugins: [
 
 ### Server Rendering
 
-Export skips HTML prerendering: it emits `dist/server/_expo/server/render.js` and marks `dist/server/_expo/routes.json` with `"rendering": { "mode": "ssr", "file": "_expo/server/render.js" }` (export log: "Server rendering is enabled"). `expo-server` streams that renderer per request, so every response carries the route's real markup. Page-level meta still comes from `client/components/Seo.tsx`.
+Export skips HTML prerendering: it emits `dist/server/_expo/server/render.js` and marks `dist/server/_expo/routes.json` with `"rendering": { "mode": "ssr", "file": "_expo/server/render.js" }` (export log: "Server rendering is enabled"). `expo-server` streams that renderer per request, so every response carries the route's real markup, its own title and its description (see [Titles And First Visits](#titles-and-first-visits)).
 
 Expo Router 58's renderer also injects the Metro bootstrap chunks itself — preload links in the head, in-order `<script>` tags in the body, built by `createInjectedScriptAsNodes` — instead of handing the chunk list to React as racing `<script async>` tags. Order matters because a route chunk that runs before the Metro prelude has no `__d` and is refetched on demand. SDK 57 needed a local `@expo/router-server` patch for this; SDK 58 ships it, and `__tests__/ssrHydration.guardrail.test.ts` fails if a `patchedDependencies` entry for `@expo/router-server` reappears or the installed renderer loses the ordered injection.
 
@@ -4150,10 +4288,10 @@ The first render runs in Node: no DOM, no browser storage. Five constraints foll
 - **Register styles at module scope.** The framework's head snapshot (`useServerDocumentContext()` → the `<style id="react-native-stylesheet">` node) is taken before route modules load, so later-registered rules are missing and the HTML references classes with no rules — unstyled paint until hydration. It misses whenever the module cache is cold: every dev request, and the first request after a production cold start. `createThemedStyles` hoists rules to module scope. `client/features/app/SsrStyleFlush.tsx` renders last in the root layout, after the whole subtree, so `StyleSheet.getSheet()` sees every rule the page uses; it emits them as a React 19 style resource (`href` + `precedence`) and renders nothing on the client (resources dedupe by `href` outside the reconciled tree, so hydration still matches). The sheet is server-wide and only grows, so the flush caches its serialized text and rebuilds it only after a `StyleSheet.create` call — the one path that adds rules, which the flush counts on the server — so a request that registers new rules still flushes them. Call `create` through `StyleSheet`; a reference captured before the flush module loads bypasses the counter.
 - **The flush doubles atomic selectors** (`hardenFlushedSheet`: `.r-x` → `.r-x.r-x`). React hoists the flushed node into the head preamble, ahead of `app/+html.tsx`, so the client sheet wins ties — required, because the flush carries classic base resets that would zero out client-only atomics. react-native-web fills the client sheet with resets at bundle boot while a route's atomics arrive only with its async chunk; two-class specificity holds the flushed atomics across that gap. Classic `.css-*` resets, element rules, group markers, and keyframes stay single-class so client atomics beat them.
 - **`app/+html.tsx` filters the snapshot.** It drops the framework's `<style id="react-native-stylesheet">` node from `headNodes` and renders exactly one empty element with that id for react-native-web to adopt as its client sheet. Head order: filtered nodes, anchor, scripts. Both sheets are single-class, so keeping the snapshot would let its resets win over later atomics.
-- **Take first-render state off the request.** `shared/ssrViewport.ts` derives a viewport width from a `mrmeg-vw` cookie, then a User-Agent heuristic, then a desktop default (without it react-native-web lays out at width 0). `shared/ssrOnboarding.ts` reads a `has-seen-onboarding` cookie, where only `"1"` counts as seen. `shared/ssrColorScheme.ts` reads a `color-scheme` cookie (`light` | `dark`, the *resolved* scheme — never `system`, which the server could not resolve) that the `+html.tsx` pre-boot script and `client/features/app/colorSchemeCookie.ts` write; the root layout hands it to the kit as `<InitialSchemeProvider scheme>` so `useTheme()` paints that scheme until the persisted preference loads, on the server and in the hydrating client alike. `shared/ssrNavRail.ts` reads a `nav-rail-collapsed` cookie (only `"1"` collapses) that `client/features/navigation/WebNavShell.tsx` writes from the desktop rail's sidebar toggle; it is the preference's only store, so there is nothing to reconcile after mount. All four live in `shared/` because the server render and the browser's first render both run them. Each module exports a request form for loaders (`detectSsrViewportWidth`, `detectOnboardingSeen`) and an ambient form reading `expo-server`'s request scope (`detectSsrViewportFromRequestScope`, `detectOnboardingSeenFromRequestScope`). The app uses the ambient form: both values land in the root layout (`SafeAreaProvider`'s `initialMetrics`, the onboarding gate), and layouts cannot export loaders. `requestHeaders()` throws with no active scope, so both modules try/catch to their default (desktop, `false`). Never cache the viewport in module scope — concurrent requests at different widths would overwrite it. Both cookies mirror client state, not sources of truth: `client/features/app/ssrViewportMetrics.ts` re-derives the same values from the same bytes so hydration matches. A request with no cookies renders the onboarding variant.
+- **Take first-render state off the request.** `shared/ssrViewport.ts` derives a viewport width from a `mrmeg-vw` cookie, then a User-Agent heuristic, then a desktop default (without it react-native-web lays out at width 0). `shared/ssrColorScheme.ts` reads a `color-scheme` cookie (`light` | `dark`, the *resolved* scheme — never `system`, which the server could not resolve) that the `+html.tsx` pre-boot script and `client/features/app/colorSchemeCookie.ts` write; the root layout hands it to the kit as `<InitialSchemeProvider scheme>` so `useTheme()` paints that scheme until the persisted preference loads, on the server and in the hydrating client alike. `shared/ssrNavRail.ts` reads a `nav-rail-collapsed` cookie (only `"1"` collapses) that `client/features/navigation/WebNavShell.tsx` writes from the desktop rail's sidebar toggle; it is the preference's only store, so there is nothing to reconcile after mount. All three live in `shared/` because the server render and the browser's first render both run them. The app uses each module's ambient form, which reads `expo-server`'s request scope (`detectSsrViewportFromRequestScope`): the values land in the root layout (`SafeAreaProvider`'s `initialMetrics`), and layouts cannot export loaders. The viewport and scheme modules also have a request form for loaders (`detectSsrViewportWidth`, `detectColorScheme`). `requestHeaders()` throws with no active scope, so every module try/catches to its default (desktop, light, expanded). Never cache the viewport in module scope — concurrent requests at different widths would overwrite it. The viewport and scheme cookies mirror client state, not sources of truth: `client/features/app/ssrViewportMetrics.ts` re-derives the same values from the same bytes so hydration matches.
 - **Dev SSR shares one React copy.** Expo externalizes `react` and `react-dom` in `node`/`react-server` dev bundles, so `metro.config.js` skips its dedupe rewrite for those packages there; rewriting them would bundle a second React and give externalized packages a null hooks dispatcher.
 
-**`useId` diverges between server and client.** The server renders the app inside `app/+html.tsx` (`<html>` → `<head>` / `<body>` fork → `#root`), while the client hydrates `#root` alone. React derives `useId()` from the component tree's path, so every id differs between the two renders — both sides produce hydration-style `_R_…` ids, just different ones. Two rules follow. First, the kit never emits its own ids on the server: `Item`, `Checkbox` and `RadioGroup` add `id` / `aria-labelledby` pairs only after `useHydrated()` (`@mrmeg/expo-ui/hooks`) turns true; do the same for any id you write into the DOM. Second, third-party components that emit ids on both sides — the Radix engines behind `@rn-primitives` (`Tabs`, `Accordion`, `Collapsible`, `Select`, …) — cannot be deferred from outside. Rendered on a server route they log "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties" in development (the `radix-_R_…-trigger` / `aria-controls` pair). React keeps the server attributes, so the initial trigger/panel pairing stays consistent, but a panel mounted later on the client gets a client id and the trigger's `aria-controls` goes stale. The template's mitigation is to render the showcase cluster client-only: `client/showcase/lazyGallery.tsx` shows each shell's fallback on the server and through the hydration pass and mounts the lazy chunk afterwards, so gallery HTML carries no Radix ids (`client/showcase/__tests__/lazyGallery.test.tsx`). Put a Radix-backed subtree on a server-rendered screen behind the kit's `<Hydrated fallback>` (`@mrmeg/expo-ui/components`, built on `useHydrated()`) with a fallback that holds its height, or accept the development-only log where the content must be in the server HTML (the FAQ template's Accordion). A separate, dev-only symptom is unrelated to ids and has been seen once, not on demand (09-28, Expo 58.0.0-preview.2, expo-router 58.0.3). The first server render of a cookied route (`has-seen-onboarding=1`), after the same dev server had rendered `/` several times without cookies (the onboarding variant, which mounts no `TextInput`), hydrated `ExploreScreen`'s search field against markup that lacked the kit `TextInput`'s Input Container `<div>` (`packages/ui/src/components/TextInput.tsx`, `WebTextInput`, `styles.wrapper`): React found the `<input>` where the client renders that wrapper and logged "Hydration failed because the server rendered HTML didn't match the client. As a result this tree will be regenerated on the client." Both sides rendered `ExploreScreen` for the URL (the web tabs layout shows the Explore tab while a `(demos)` route's lazy gallery chunk is pending, see `client/showcase/lazyGallery.tsx`), so the difference is inside `TextInput`'s first server render, and a warm render of the same URL a minute later carried the wrapper. The cold-transform-cache theory is ruled out: `expo start --clear` with and without cookies (light and dark), a fresh dev-server process on a warm cache, and the same routes warm all rendered byte-identical HTML on the first and second request with no hydration message. To probe it again: start a cold web-only Metro, load a cookie-less route first, then a cookied route that renders a kit `TextInput`, save the document response of the first and second request and diff them, and read the Metro log (its `Web ERROR` forwarding) for "Hydration failed": Playwright's browser `console` listener never saw the message. Production exports render from a warm module graph and were clean (#136).
+**`useId` diverges between server and client.** The server renders the app inside `app/+html.tsx` (`<html>` → `<head>` / `<body>` fork → `#root`), while the client hydrates `#root` alone. React derives `useId()` from the component tree's path, so every id differs between the two renders — both sides produce hydration-style `_R_…` ids, just different ones. Three rules follow. First, the kit emits no ids of its own on the server where the page can do without them: `Item`, `Checkbox` and `RadioGroup` add `id` / `aria-labelledby` pairs only after `useHydrated()` (`@mrmeg/expo-ui/hooks`) turns true; do the same for any id you write into the DOM. Second, third-party components that emit ids on both sides — the Radix engines behind `@rn-primitives` (`Select`, `DropdownMenu`, `Popover`, …) — cannot be deferred from outside. Rendered on a server route they log "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties" in development (the `radix-_R_…-trigger` / `aria-controls` pair). React keeps the server attributes, so the initial trigger/panel pairing stays consistent, but a panel mounted later on the client gets a client id and the trigger's `aria-controls` goes stale. The template's mitigation is to render the showcase cluster client-only: `client/showcase/lazyGallery.tsx` shows each shell's fallback on the server and through the hydration pass and mounts the lazy chunk afterwards, so gallery HTML carries no Radix ids (`client/showcase/__tests__/lazyGallery.test.tsx`). Put a Radix-backed subtree on a server-rendered screen behind the kit's `<Hydrated fallback>` (`@mrmeg/expo-ui/components`, built on `useHydrated()`) with a fallback that holds its height. Third, a pair that has to be in the server HTML: `Tabs`, `Accordion` and `Collapsible` (expo-ui 0.48.0 and later) write the kit's own ids over Radix's on each trigger and panel, through `useLinkedId` (`packages/ui/src/hooks/useLinkedId.ts`): the id on the server, nothing through the hydration pass (with `suppressHydrationWarning`, so React keeps the server's attributes without a log), and the client's id from the first client render, which reaches the trigger and the panel in one commit. The ids match in the server HTML (where the panel's `aria-labelledby` names its trigger), after hydration and when a panel mounts later. `aria-controls` follows the panel element, not the open state: a panel tells its root it is in the document from a layout effect (`useLinkRegistry` in the same file), so the server HTML and a first client render carry no `aria-controls`, and a selected tab or open item whose content is not rendered yet never names a missing element. A caller's own `id`, `aria-controls` or `aria-labelledby` wins, and the other half's link names the id that is really on the element. `Tabs` and `Collapsible` log nothing. `Accordion` still logs the mismatch in development, for the hidden Radix button `@rn-primitives/accordion` renders beside each visible trigger: its `id` and `aria-controls` are Radix's and out of the kit's reach in the server HTML (it is `aria-hidden` and out of the tab order, and its id is no longer the visible trigger's), and the kit removes both once the trigger has mounted (`packages/ui/src/components/__tests__/linkedIds.web.test.tsx` renders all three below a fork and hydrates them without it, as Expo Router does). A separate, dev-only symptom is unrelated to ids and has been seen once, not on demand (09-28, Expo 58.0.0-preview.2, expo-router 58.0.3). The first server render of a route with a `has-seen-onboarding=1` cookie (the web build then showed onboarding to a request without it, and no longer does), after the same dev server had rendered `/` several times without cookies (the onboarding variant, which mounts no `TextInput`), hydrated `ExploreScreen`'s search field against markup that lacked the kit `TextInput`'s Input Container `<div>` (`packages/ui/src/components/TextInput.tsx`, `WebTextInput`, `styles.wrapper`): React found the `<input>` where the client renders that wrapper and logged "Hydration failed because the server rendered HTML didn't match the client. As a result this tree will be regenerated on the client." Both sides rendered `ExploreScreen` for the URL (the web tabs layout shows the Explore tab while a `(demos)` route's lazy gallery chunk is pending, see `client/showcase/lazyGallery.tsx`), so the difference is inside `TextInput`'s first server render, and a warm render of the same URL a minute later carried the wrapper. The cold-transform-cache theory is ruled out: `expo start --clear` with and without cookies (light and dark), a fresh dev-server process on a warm cache, and the same routes warm all rendered byte-identical HTML on the first and second request with no hydration message. To probe it again: start a cold web-only Metro, load a cookie-less route first, then a cookied route that renders a kit `TextInput`, save the document response of the first and second request and diff them, and read the Metro log (its `Web ERROR` forwarding) for "Hydration failed": Playwright's browser `console` listener never saw the message. Production exports render from a warm module graph and were clean (#136).
 
 The framework fix is Expo Router's: hydrate the same root the server rendered (React's recommendation for `<html>`-rooted streams is `hydrateRoot(document, <Html/>)`), or render the same wrapper tree above `#root` on both sides. Issue draft for `expo/expo`, ready to file:
 
@@ -4186,6 +4324,17 @@ in a browser and compare document.querySelectorAll('[id^="radix-"]').
 ```
 
 Two route-level rules follow. `expo-server` answers every unmatched `GET` with `+not-found` at status 404, so `app/+not-found.tsx` must render a real page — `ErrorScreen` from `client/templates/error/Screen.tsx`, `variant="not-found"`, "Go home" action — not a redirect; a 404 body that bounces to `/` reads as a soft redirect to crawlers. And each web path must map to exactly one route file: the server-side matcher keeps "previous segments" in a process-wide store, so two files matching one path flip between requests. Platform variants like `_layout.web.tsx` are fine.
+
+### Titles And First Visits
+
+A crawler or a link preview sends no cookies and may never run JavaScript, so what it learns about a page is what the first response says. Four rules keep that right.
+
+- **A page's title and description are in the server's HTML.** They live in one table, `client/lib/pageSeo.ts`. Every page file in `app/` declares `export const generateMetadata = routeMetadata;`, which Expo Router runs per request, and `app/+html.tsx` renders its own default title only for a page without one. Declare it, do not re-export it: Expo's Babel plugin strips only a declaration from the browser bundle. Gallery pages take their entries from the registries; any other new page needs one, and `client/lib/__tests__/pageSeo.test.ts` fails until it has it.
+- **`<Head>` works in the browser only.** Nothing inside it reaches the server's HTML. `RouteSeo` in the root layout uses it to keep the tab's title on the current page from the same table, and a screen renders `<Seo>` (`client/components/Seo.tsx`) only for what is known after the page loads: a translated title, a fetched name. `prepareHeadNodes` (`client/features/app/documentHead.tsx`) marks the server's tags `data-rh`, so `<Head>` replaces them instead of adding a second set.
+- **A page has one `<h1>`, its title.** The stack header renders it. Where the web shell hides that header (Explore, and the gallery indexes beside the sidebar), the screen puts a `PageHeading` (`client/features/navigation/PageHeading.tsx`) at the top of its column. Headings below it take `headingProps(2)` (`client/lib/headingProps.ts`): react-native-web renders `accessibilityRole="header"` with no level as another `<h1>`.
+- **Nothing covers a page on a first visit.** Onboarding shows in the iOS and Android apps only. A web screen that depends on "has this visitor been here" (onboarding, a consent wall, a splash) renders in place of every page for a crawler, because each of its requests is a first visit. If the web app needs one, give it its own route or lay it over the page's content.
+
+`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
 
 ## Web Document Scrolling
 
@@ -4490,7 +4639,7 @@ bun run soak                                  # 500 warm-up + 3,000 measured req
 bun run soak -- --routes=/,/settings --max-slope=10
 ```
 
-It needs an existing `dist/` and does not build. It starts `bun --no-env-file ./server.bun.ts` (what `bun run start` runs) on a free port as a child process whose environment is only `PATH`, `HOME`, `NODE_ENV=production`, and `PORT`, so it never reads `.env` and no secret can reach the server; a blank env is a supported state of this template. It sends sequential `GET`s with `accept: text/html` and the `has-seen-onboarding=1` cookie, without which every route server-renders onboarding instead of its screen, to a list of routes (default `/`, `/settings`, `/screen-pricing`, `/profile`; the last two use React Query), fails if any route does not answer 200, discards the warm-up, and samples the child's RSS with `ps` every `--sample-every=100` requests. It prints request count, start/end/peak RSS, the least-squares slope in MB per 1,000 requests, and p50/p95 latency, and exits 1 when the slope is over `--max-slope=20` (exit 2 for setup or request failures). The child is killed on every exit path, including Ctrl-C.
+It needs an existing `dist/` and does not build. It starts `bun --no-env-file ./server.bun.ts` (what `bun run start` runs) on a free port as a child process whose environment is only `PATH`, `HOME`, `NODE_ENV=production`, and `PORT`, so it never reads `.env` and no secret can reach the server; a blank env is a supported state of this template. It sends sequential `GET`s with `accept: text/html` to a list of routes (default `/`, `/settings`, `/screen-pricing`, `/profile`; the last two use React Query), fails if any route does not answer 200, discards the warm-up, and samples the child's RSS with `ps` every `--sample-every=100` requests. It prints request count, start/end/peak RSS, the least-squares slope in MB per 1,000 requests, and p50/p95 latency, and exits 1 when the slope is over `--max-slope=20` (exit 2 for setup or request failures). The child is killed on every exit path, including Ctrl-C.
 
 Reference numbers on the template at this commit: a clean export measures about 7.7 MB per 1,000 requests (two runs: 8.37 and 6.95; some climb after warm-up is normal), and the same build without the server `gcTime` override below measures about 42 (43.91 and 39.99). `--max-slope=20` sits between the two with room on both sides. Judge the slope, not the absolute RSS: it can vary widely between runs of the same build, and slopes flatten over longer runs (4.37 and 4.76 over 12,000 requests to `/screen-pricing`). The check is not part of `bun run verify` because it needs a build; run it after a build when you touch the root layout, providers, SSR style flush, or anything else that runs on every render, and in CI if you deploy this server to production.
 
@@ -4772,7 +4921,6 @@ Key files for replicating server output, API routes, loaders, and middleware. Re
 - client/features/app/SsrStyleFlush.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/app/SsrStyleFlush.tsx
 - client/features/app/ssrViewportMetrics.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/app/ssrViewportMetrics.ts
 - shared/ssrViewport.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/shared/ssrViewport.ts
-- shared/ssrOnboarding.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/shared/ssrOnboarding.ts
 - __tests__/ssrHydration.guardrail.test.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/__tests__/ssrHydration.guardrail.test.ts
 - client/features/server-alpha/loader.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/loader.ts
 - client/features/server-alpha/ServerAlphaDemoScreen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/features/server-alpha/ServerAlphaDemoScreen.tsx

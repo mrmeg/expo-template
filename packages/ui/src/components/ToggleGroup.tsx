@@ -2,7 +2,9 @@ import type { IconProps } from "./Icon";
 import { Icon } from "./Icon";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { spacing } from "../constants/spacing";
+import { webCollectionItem } from "../lib/webCollectionItem";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
+import { webSpacePress } from "../lib/webSpacePress";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
 import { useTheme } from "../hooks/useTheme";
@@ -67,11 +69,15 @@ function useToggleGroupContext() {
 type ToggleGroupProps = ToggleGroupPrimitive.RootProps & {
   /**
    * Visual style variant
-   * - default: transparent background with subtle border
-   * - outline: primary border with grouped appearance
+   * - default: transparent items, each with its own edge
+   * - outline: joined items that share the edge between them, the selected
+   *   ones filled with `primary`
    * - chip: separate filter chips in a row that wraps onto more lines, each
    *   rounded with the look's control radius (the `button` shape slot), the
    *   selected ones filled with `primary`
+   *
+   * An unselected item's edge is the `input` token, the 3:1 edge every control
+   * has; a selected one's is `primary`.
    */
   variant?: ToggleGroupVariant;
   /**
@@ -301,6 +307,8 @@ function ToggleGroupItem({
         <ToggleGroupPrimitive.Item
           {...props}
           {...webRole}
+          {...webCollectionItem(props)}
+          {...webSpacePress(props.onKeyDown)}
           onPressIn={pressHandlers.onPressIn}
           onPressOut={pressHandlers.onPressOut}
           onFocus={showFocusRing}
@@ -315,7 +323,7 @@ function ToggleGroupItem({
             // Base variant styles
             ...(context.variant === "default" && !isSelected && {
               backgroundColor: "transparent",
-              borderColor: theme.colors.border,
+              borderColor: theme.colors.input,
             }),
             ...(context.variant === "default" && isSelected && {
               backgroundColor: withAlpha(theme.colors.primary, 0.1),
@@ -324,7 +332,7 @@ function ToggleGroupItem({
             // Outline and chip variant styles
             ...((context.variant === "outline" || isChip) && !isSelected && {
               backgroundColor: "transparent",
-              borderColor: theme.colors.border,
+              borderColor: theme.colors.input,
             }),
             ...((context.variant === "outline" || isChip) && isSelected && {
               backgroundColor: theme.colors.primary,

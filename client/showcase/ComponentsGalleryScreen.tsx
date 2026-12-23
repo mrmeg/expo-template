@@ -38,9 +38,10 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
+import { headingProps } from "@/client/lib/headingProps";
 import { decorativePreviewProps } from "@/client/showcase/decorativePreview";
 import { COMPONENT_PURPOSE } from "@/client/showcase/docs.generated";
 import { GalleryChips, buildCategoryChips } from "@/client/showcase/GalleryChips";
@@ -202,10 +203,6 @@ export default function ComponentsGalleryScreen() {
 
   return (
     <>
-      <Seo
-        title="Components - Expo Template"
-        description="Every themed primitive in @mrmeg/expo-ui, rendered live: form, feedback, navigation, overlay, layout, media, and typography."
-      />
       {/* The ScrollView `Screen scroll` renders as its root stays the screen's
           first native child so the stack header's scroll-edge effect finds it
           (see (tabs)/index.tsx). */}
@@ -219,6 +216,7 @@ export default function ComponentsGalleryScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: "handled" }}
       >
         <View style={styles.column}>
+          <PageHeading screen="(demos)/components/index" title="Components" style={styles.pageHeading} />
           <TextInput
             testID="components-search"
             value={query}
@@ -270,7 +268,7 @@ export default function ComponentsGalleryScreen() {
             sections.map((section, sectionIndex) => (
               <View key={section.category} style={styles.section}>
                 <View style={styles.sectionHead}>
-                  <SansSerifBoldText size="lg" style={styles.sectionTitle}>
+                  <SansSerifBoldText size="lg" {...headingProps(2)} style={styles.sectionTitle}>
                     {COMPONENT_CATEGORY_LABELS[section.category]}
                   </SansSerifBoldText>
                   <SansSerifText size="sm" style={styles.sectionCount}>
@@ -403,6 +401,9 @@ const createStyles = (theme: Theme) =>
     column: {
       width: "100%",
       maxWidth: GALLERY_COLUMN_MAX_WIDTH,
+    },
+    pageHeading: {
+      marginBottom: spacing.md,
     },
     chips: {
       marginTop: spacing.sm,

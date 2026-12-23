@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ComponentRef } from "react";
 import { Animated, Platform, Pressable, View, ViewStyle } from "react-native";
 import { Icon } from "./Icon";
 import { TextClassContext, TextSelectabilityContext } from "./StyledText.context";
@@ -9,6 +10,16 @@ import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { MotionView } from "../lib/MotionView";
 import { useCollapse } from "../hooks/useCollapse";
+import {
+  controlledId,
+  labellingId,
+  LinkedHalf,
+  useLinkedHalf,
+  useLinkedId,
+  useLinkRegistry,
+  type LinkAttributes,
+  type LinkRegistry,
+} from "../hooks/useLinkedId";
 import { durations } from "../constants/motion";
 import { spacing } from "../constants/spacing";
 import { shouldUseNativeDriver } from "../lib/animations";
@@ -182,6 +193,35 @@ function Accordion({
 }
 
 /**
+ * The ids one item's trigger and panel name each other by on web: the
+ * trigger's `id` and `aria-controls`, the panel's `id` and `aria-labelledby`.
+ * Null on native, where the primitive links the two itself.
+ *
+ * The web primitive would write Radix's `useId()` values instead, and they
+ * cannot be trusted there: its trigger is two elements with one id (a hidden
+ * Radix button beside the visible one), and under Expo Router the ids React
+ * holds after hydration are not the ones in the server HTML, so a panel opened
+ * later was written with ids its trigger did not have. The kit's own pair
+ * (`useLinkedId`) replaces them on the visible trigger and the panel. Both are
+ * `undefined` through the hydration pass. An `id`, `aria-controls` or
+ * `aria-labelledby` the caller passes wins over the kit's.
+ *
+ * `links` says which of the two is in the document, and under which id: the
+ * trigger gets `aria-controls` only while the panel is there, and each names
+ * the other by the id it really has.
+ */
+type AccordionItemIds = {
+  triggerId: string | undefined;
+  panelId: string | undefined;
+  links: LinkRegistry;
+};
+
+/** An item has one pair, so one key in its `LinkRegistry`. */
+const PAIR = "";
+
+const AccordionItemIdsContext = createContext<AccordionItemIds | null>(null);
+
+/**
  * Accordion Item Component
  * Individual accordion item with border styling
  */
@@ -192,6 +232,15 @@ function AccordionItem({
   ...props
 }: AccordionPrimitive.ItemProps & React.RefAttributes<AccordionPrimitive.ItemRef>) {
   const { theme } = useTheme();
+  const linkedId = useLinkedId();
+  const links = useLinkRegistry();
+  const ids = useMemo<AccordionItemIds | null>(
+    () =>
+      Platform.OS === "web"
+        ? { triggerId: linkedId && `${linkedId}-trigger`, panelId: linkedId && `${linkedId}-panel`, links }
+        : null,
+    [linkedId, links],
+  );
 
   return (
     <AccordionPrimitive.Item
@@ -211,7 +260,9 @@ function AccordionItem({
             : []
           ),
         ]}>
-        {children}
+        <AccordionItemIdsContext.Provider value={ids}>
+          {children}
+        </AccordionItemIdsContext.Provider>
       </View>
     </AccordionPrimitive.Item>
   );
@@ -243,6 +294,24 @@ function AccordionTrigger({
     reducedMotionOpacity: true,
   });
   const focus = useFocusVisible();
+  const ids = use(AccordionItemIdsContext);
+  const own = props as LinkAttributes;
+  useLinkedHalf(ids?.links, "trigger", PAIR, own.id);
+  const triggerRef = useRef<ComponentRef<typeof View>>(null);
+
+  // The web primitive renders a hidden Radix button before the visible
+  // trigger. It is out of the accessibility tree and never pressed here, but
+  // it carries Radix's trigger id and an `aria-controls` for a panel id that
+  // is on no element (the panel has the kit's). Once mounted, both come off.
+  // The server HTML still has them until then, on that hidden button only.
+  useLayoutEffect(() => {
+    if (Platform.OS !== "web") return;
+    const hidden = (triggerRef.current as unknown as Element | null)?.previousElementSibling;
+    if (hidden?.getAttribute("aria-hidden") === "true" && hidden.hasAttribute("data-radix-collection-item")) {
+      hidden.removeAttribute("id");
+      hidden.removeAttribute("aria-controls");
+    }
+  }, []);
 
   useEffect(() => {
     const target = isExpanded ? 1 : 0;
@@ -271,6 +340,17 @@ function AccordionTrigger({
           <Animated.View style={scaleStyle}>
             <AccordionPrimitive.Trigger {...props} disabled={disabled} asChild>
               <Trigger
+                ref={triggerRef}
+                // Web: the kit's ids, over the ones Radix passes down (see
+                // `AccordionItemIdsContext`), and the caller's over the kit's.
+                // `aria-controls` is set only while the panel is in the
+                // document: a closed item's is not, and an open item's may
+                // not be yet.
+                {...(ids && {
+                  id: own.id ?? ids.triggerId,
+                  "aria-controls": own["aria-controls"] ?? controlledId(ids.links, PAIR, ids.panelId),
+                  suppressHydrationWarning: true,
+                })}
                 onPressIn={pressHandlers.onPressIn}
                 onPressOut={pressHandlers.onPressOut}
                 onFocus={focus.onFocus}
@@ -292,12 +372,13 @@ function AccordionTrigger({
                       outlineStyle: "none" as any,
                     }),
                   },
-                  focus.focused && !disabled && getFocusRingStyle(),
                   // Spread array styles from primitives to prevent nested arrays on web
                   ...(styleOverride && typeof styleOverride !== "function"
                     ? (Array.isArray(styleOverride) ? styleOverride : [styleOverride])
                     : []
                   ),
+                  // Last, so a caller's `boxShadow` cannot take the ring away.
+                  focus.focused && !disabled && getFocusRingStyle(),
                 ]}>
                 <>{children}</>
                 <Animated.View style={chevronStyle}>
@@ -333,6 +414,8 @@ function AccordionContent({
   ...props
 }: AccordionPrimitive.ContentProps & React.RefAttributes<AccordionPrimitive.ContentRef>) {
   const { isExpanded } = AccordionPrimitive.useItemContext();
+  const ids = use(AccordionItemIdsContext);
+  const own = props as LinkAttributes;
   const reduceMotion = useReducedMotion();
   const collapse = useCollapse(isExpanded, reduceMotion ? 0 : durations.normal, {
     keepMounted: !!forceMount,
@@ -344,12 +427,25 @@ function AccordionContent({
 
   return (
     <TextClassContext.Provider value="">
-      <AccordionPrimitive.Content {...props} forceMount>
+      <AccordionPrimitive.Content
+        {...props}
+        // Web: the kit's ids, over Radix's (see `AccordionItemIdsContext`),
+        // and the caller's over the kit's. `aria-labelledby` names the
+        // trigger by the id it really has.
+        {...(ids && {
+          id: own.id ?? ids.panelId,
+          "aria-labelledby": own["aria-labelledby"] ?? labellingId(ids.links, PAIR, ids.triggerId),
+          suppressHydrationWarning: true,
+        })}
+        forceMount>
+        {/* The only child: `asChild` takes exactly one. */}
         <MotionView
           aria-hidden={!isExpanded}
           style={collapse.clipStyle}
           onTransitionEnd={collapse.onClipTransitionEnd}
         >
+          {/* In the document exactly while the panel is. */}
+          {ids && <LinkedHalf registry={ids.links} half="panel" linkKey={PAIR} ownId={own.id} />}
           <View
             onLayout={collapse.onContentLayout}
             style={[

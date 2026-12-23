@@ -1,9 +1,13 @@
 import React from "react";
 import { useRouter } from "expo-router";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { goBackOr } from "@/client/features/navigation/backBehavior";
 import { OnboardingFlow } from "@/client/features/onboarding/OnboardingFlow";
 import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
+import { routeMetadata } from "@/client/lib/pageSeo";
 import { ONBOARDING_STEPS } from "@/client/logic/onboarding/pages";
+
+export const generateMetadata = routeMetadata;
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -11,7 +15,7 @@ export default function OnboardingScreen() {
 
   const handleComplete = () => {
     setHasSeenOnboarding(true);
-    router.back();
+    goBackOr(router, "/(main)/(tabs)");
   };
 
   // Headerless and full-bleed. The glow is the screen's own backdrop, so it

@@ -24,8 +24,8 @@ import Config from "@/client/config";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
-import { Seo } from "@/client/components/Seo";
 import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { routeMetadata } from "@/client/lib/pageSeo";
 
 // Each language is labelled in its own language, so it stays findable whatever
 // the app is currently set to.
@@ -33,6 +33,8 @@ const LANGUAGES = [
   { value: "en", label: "English" },
   { value: "es", label: "Español" },
 ] as const;
+
+export const generateMetadata = routeMetadata;
 
 /**
  * Settings screen - app preferences and configuration.
@@ -63,7 +65,6 @@ export default function SettingsRoute() {
 
   return (
     <>
-      <Seo title="Settings - Expo Template" description="Settings screen with theme, language, and preferences." />
       {/* Keep the ScrollView as the screen's first native child — the native
           tab bar finds it via first-subview traversal to drive
           minimizeBehavior and scroll edge effects on iOS 26. `Screen scroll`
@@ -181,8 +182,8 @@ export default function SettingsRoute() {
               <ItemContent>
                 <ItemTitle>{t("settings.apiUrl")}</ItemTitle>
               </ItemContent>
-              <ItemActions>
-                <MonoText size="sm" style={styles.settingValue} numberOfLines={1}>
+              <ItemActions style={styles.urlActions}>
+                <MonoText size="sm" style={styles.url}>
                   {/* "" means a native release build without EXPO_PUBLIC_API_URL. */}
                   {Config.apiUrl || "—"}
                 </MonoText>
@@ -218,6 +219,16 @@ const createStyles = (theme: Theme) =>
     settingValue: {
       color: theme.colors.mutedForeground,
       maxWidth: 180,
+    },
+    // Any length: the URL wraps and leaves the row's title its room.
+    urlActions: {
+      flexShrink: 1,
+      maxWidth: "70%",
+    },
+    url: {
+      flexShrink: 1,
+      textAlign: "right",
+      color: theme.colors.mutedForeground,
     },
   });
 

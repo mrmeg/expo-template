@@ -12,7 +12,6 @@ import {
   type Ref,
 } from "react";
 import {
-  AccessibilityInfo,
   StyleSheet,
   TextInput as RNTextInput,
   ViewStyle,
@@ -40,10 +39,12 @@ import { useFontStyle } from "../hooks/useFontStyle";
 import { useHydrated } from "../hooks/useHydrated";
 import { StyledText } from "./StyledText";
 import { Icon } from "./Icon";
-import { hapticLight } from "../lib/haptics";
+import { hapticSelection } from "../lib/haptics";
 import { useFontSettings } from "../lib/scopeContexts";
 import { createThemedStyles } from "../lib/themedStyles";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { composeRefs } from "../lib/composeRefs";
+import { FieldErrorRegion, useFieldErrorAnnouncement } from "../lib/fieldError";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import type { Theme } from "../constants/colors";
 import { palette } from "../constants/colors";
@@ -168,12 +169,25 @@ const NATIVE_SURFACE_LAYOUT_KEYS = [
   "flexBasis",
 ] as const;
 
+const RADIUS_KEY = /^border\w*Radius$/;
+
+/**
+ * Every corner radius a style sets, `borderRadius` and single corners alike.
+ * The web focus ring is drawn around the field by its wrapper, so the wrapper
+ * takes the field's own.
+ */
+function cornerRadii(style: StyleProp<TextStyle>): ViewStyle {
+  return Object.fromEntries(
+    Object.entries(StyleSheet.flatten(style) ?? {}).filter(([key]) => RADIUS_KEY.test(key)),
+  );
+}
+
 /** Platform touch target (44 pt iOS, 48 dp Android); the compact fields sit below it. */
 const MIN_TOUCH_TARGET = spacing.touchTarget;
 
 /**
  * What the native field's hint says for a `required` field, unless the app
- * passes its own `requiredHint` (the package has no i18n of its own).
+ * passes its own `requiredHint` or translates `input.required`.
  */
 const DEFAULT_REQUIRED_HINT = "required";
 
@@ -246,7 +260,8 @@ interface TextInputCustomProps extends TextInputProps {
    */
   helperText?: string;
   /**
-   * Error message displayed below the input (overrides helperText)
+   * Error message displayed below the input (overrides helperText). Screen
+   * readers hear it when it appears or changes.
    */
   errorText?: string;
   /**
@@ -260,10 +275,10 @@ interface TextInputCustomProps extends TextInputProps {
   required?: boolean;
   /**
    * What the field's native hint says when `required`, appended after the
-   * helper text (", required"), or alone. Pass the translated word: the package
-   * has no i18n of its own. Native only; web states it with `aria-required`.
-   * Ignored when `accessibilityHint` is passed, which is used as written.
-   * @default "required"
+   * helper text (", required"), or alone. Native only; web states it with
+   * `aria-required`. Ignored when `accessibilityHint` is passed, which is used
+   * as written.
+   * @default translateText("input.required", "required")
    */
   requiredHint?: string;
   /**
@@ -290,6 +305,28 @@ interface TextInputCustomProps extends TextInputProps {
    * @default false
    */
   clearable?: boolean;
+  /**
+   * Accessible name for the clear button (`clearable`).
+   * @default translateText("input.clear", "Clear input")
+   */
+  clearLabel?: string;
+  /**
+   * Accessible name for the password toggle (`showSecureEntryToggle`) while the
+   * password is hidden.
+   * @default translateText("input.showPassword", "Show password")
+   */
+  showPasswordLabel?: string;
+  /**
+   * Accessible name for the password toggle while the password is shown.
+   * @default translateText("input.hidePassword", "Hide password")
+   */
+  hidePasswordLabel?: string;
+  /**
+   * Accessible name for the error icon a web field shows inside its edge.
+   * Native fields have no such icon.
+   * @default translateText("input.error", "Error")
+   */
+  errorLabel?: string;
   /**
    * Wrapper view style
    */
@@ -411,6 +448,10 @@ function WebTextInput({
   leftElement,
   rightElement,
   clearable = false,
+  clearLabel,
+  showPasswordLabel,
+  hidePasswordLabel,
+  errorLabel,
   wrapperStyle,
   focusedStyle,
   forceLight,
@@ -456,6 +497,34 @@ function WebTextInput({
     : undefined;
   // A consumer's own `aria-describedby` (an IDREF list) is kept, with ours added.
   const describedBy = [rest["aria-describedby"], descriptionId].filter(Boolean).join(" ") || undefined;
+  const description = (text: string) => (
+    <StyledText
+      selectable={false}
+      size="sm"
+      nativeID={descriptionId}
+      style={[styles.helperText, hasError && styles.errorText]}
+    >
+      {text}
+    </StyledText>
+  );
+
+  // The caller's own web states, which React Native's types leave out.
+  const { "aria-required": ariaRequired, "aria-invalid": ariaInvalid, "aria-disabled": ariaDisabled } =
+    rest as { "aria-required"?: boolean; "aria-invalid"?: boolean; "aria-disabled"?: boolean };
+
+  // react-native-web turns `editable={false}` into `readonly` alone, and an
+  // `aria-disabled` prop into the native `disabled` too, which would take the
+  // field out of the Tab order and its text out of reach. So the state is set
+  // on the element itself, after mount.
+  const inputRef = useRef<ComponentRef<typeof RNTextInput> | null>(null);
+  const composedRef = useMemo(() => composeRefs(inputRef, ref), [ref]);
+  const statesDisabled = isDisabled && ariaDisabled === undefined;
+  useLayoutEffect(() => {
+    if (!statesDisabled) return;
+    const node = inputRef.current as unknown as Partial<Pick<Element, "setAttribute" | "removeAttribute">> | null;
+    node?.setAttribute?.("aria-disabled", "true");
+    return () => node?.removeAttribute?.("aria-disabled");
+  }, [statesDisabled]);
 
   // Determine background color
   const backgroundColor = forceLight
@@ -493,6 +562,16 @@ function WebTextInput({
 
   const hasSecureToggle = !!(secureTextEntry && showSecureEntryToggle);
   const showClearButton = clearable && !hasSecureToggle && !multiline && !isDisabled && !!value;
+  // Each name is looked up only for a control that is drawn: a field with
+  // neither asks the app's translator for nothing on every keystroke.
+  const clearButtonLabel = showClearButton
+    ? (clearLabel ?? translateText("input.clear", "Clear input") ?? "Clear input")
+    : undefined;
+  const passwordToggleLabel = !hasSecureToggle
+    ? undefined
+    : passwordVisible
+      ? (hidePasswordLabel ?? translateText("input.hidePassword", "Hide password") ?? "Hide password")
+      : (showPasswordLabel ?? translateText("input.showPassword", "Show password") ?? "Show password");
   const hasRightSlot = !!rightElement || hasSecureToggle || showClearButton;
   const showErrorIcon = hasError && !hasRightSlot && !multiline;
 
@@ -537,13 +616,13 @@ function WebTextInput({
       )}
 
       {/* Input Container */}
-      <View style={[styles.wrapper, inputRadius, focused && getFocusRingStyle()]}>
+      <View style={[styles.wrapper, inputRadius, focused && [cornerRadii([style, focusedStyle]), getFocusRingStyle()]]}>
         {/* Left Element */}
         {leftElement && <View style={styles.leftElement}>{leftElement}</View>}
 
         {/* Text Input */}
         <RNTextInput
-          ref={ref}
+          ref={composedRef}
           {...rest}
           editable={editable}
           // react-native-web reads `keyboardType` only when `inputMode` is unset
@@ -580,8 +659,6 @@ function WebTextInput({
               paddingLeft: inputPaddingLeft,
               paddingRight: inputPaddingRight,
             },
-            variant === "underlined" && styles.underlined,
-            variant === "filled" && styles.filled,
             style,
             focused && focusedStyle,
             isDisabled && styles.disabled,
@@ -598,8 +675,8 @@ function WebTextInput({
           accessibilityLabel={rest.accessibilityLabel ?? label}
           aria-describedby={describedBy}
           accessibilityState={{ disabled: isDisabled }}
-          aria-invalid={hasError}
-          aria-required={required}
+          aria-invalid={hasError || (ariaInvalid ?? false)}
+          aria-required={required ?? ariaRequired}
         />
 
         {/* Right Element, Clear Button, or Password Toggle */}
@@ -607,10 +684,10 @@ function WebTextInput({
           <Pressable
             style={styles.clearButton}
             onPress={() => {
-              hapticLight();
+              hapticSelection();
               onChangeText?.("");
             }}
-            accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
+            accessibilityLabel={clearButtonLabel}
             accessibilityRole="button"
           >
             <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -621,10 +698,10 @@ function WebTextInput({
           <View style={styles.rightElements}>
             <Pressable
               onPress={() => {
-                hapticLight();
+                hapticSelection();
                 onChangeText?.("");
               }}
-              accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
+              accessibilityLabel={clearButtonLabel}
               accessibilityRole="button"
             >
               <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -641,11 +718,7 @@ function WebTextInput({
           <Pressable
             style={styles.passwordToggle}
             onPress={togglePasswordVisible}
-            accessibilityLabel={
-              passwordVisible
-                ? (translateText("input.hidePassword", "Hide password") ?? "Hide password")
-                : (translateText("input.showPassword", "Show password") ?? "Show password")
-            }
+            accessibilityLabel={passwordToggleLabel}
             accessibilityRole="button"
           >
             <Icon
@@ -660,7 +733,7 @@ function WebTextInput({
         {showErrorIcon && (
           <View
             style={[styles.errorIcon, { pointerEvents: "none" }]}
-            accessibilityLabel={translateText("input.error", "Error") ?? "Error"}
+            accessibilityLabel={errorLabel ?? translateText("input.error", "Error") ?? "Error"}
           >
             <Icon
               name="circle-exclamation-point"
@@ -672,20 +745,9 @@ function WebTextInput({
         )}
       </View>
 
-      {/* Helper Text or Error Text */}
-      {hasDescription && (
-        <StyledText
-          selectable={false}
-          size="sm"
-          nativeID={descriptionId}
-          style={[
-            styles.helperText,
-            hasError && styles.errorText,
-          ]}
-        >
-          {errorText || helperText}
-        </StyledText>
-      )}
+      {/* Helper Text or Error Text: only the error is in the live region. */}
+      <FieldErrorRegion>{!!errorText && description(errorText)}</FieldErrorRegion>
+      {!errorText && !!helperText && description(helperText)}
     </View>
   );
 }
@@ -725,7 +787,8 @@ function WebTextInput({
  * `errorText` is not in the hint. It stays its own accessibility element, so
  * it is reachable whether or not the user has VoiceOver hints on, and it is
  * announced when it appears or changes (`AccessibilityInfo.
- * announceForAccessibility`; a hint change speaks nothing). It is therefore
+ * announceForAccessibilityWithOptions`, queued behind the errors of other
+ * fields; a hint change speaks nothing). It is therefore
  * read once by the announcement and once as the next element, never as a hint
  * on top of its own element. The helper text it replaces on screen stays in the
  * hint: taking the hint away would rebuild the SwiftUI field and close the
@@ -767,6 +830,13 @@ function NativeTextInput({
   leftElement,
   rightElement,
   clearable = false,
+  clearLabel,
+  showPasswordLabel,
+  hidePasswordLabel,
+  // Web-only (the error icon inside the field's edge); destructured so it is
+  // not forwarded to the native field.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- named so `...rest` leaves it out
+  errorLabel,
   focusedStyle,
   style,
   textAlign,
@@ -829,14 +899,8 @@ function NativeTextInput({
   const fieldHint = accessibilityHint ?? (derivedHint || undefined);
 
   // A hint change speaks nothing, so an error that appears (or changes after a
-  // failed submit) is announced. The first render is the baseline: an error
-  // already showing on mount is read when the user reaches it.
-  const announcedErrorRef = useRef(errorText);
-  useEffect(() => {
-    if (announcedErrorRef.current === errorText) return;
-    announcedErrorRef.current = errorText;
-    if (errorText) AccessibilityInfo.announceForAccessibility(errorText);
-  }, [errorText]);
+  // failed submit) is announced.
+  useFieldErrorAnnouncement(errorText);
 
   // Password visibility toggle. Flipping `secureTextEntry` toggles Compose's
   // visualTransformation in place on Android, but on iOS it selects a different
@@ -854,6 +918,16 @@ function NativeTextInput({
   const showRightElement = !!(rightElement && !hasSecureToggle);
   const hasInlineRow = !!leftElement || showRightElement || showClearButton || hasSecureToggle;
   const effectiveSecureTextEntry = !!secureTextEntry && !passwordVisible;
+  // Each name is looked up only for a control that is drawn: a field with
+  // neither asks the app's translator for nothing on every keystroke.
+  const clearButtonLabel = showClearButton
+    ? (clearLabel ?? translateText("input.clear", "Clear input") ?? "Clear input")
+    : undefined;
+  const passwordToggleLabel = !hasSecureToggle
+    ? undefined
+    : passwordVisible
+      ? (hidePasswordLabel ?? translateText("input.hidePassword", "Hide password") ?? "Hide password")
+      : (showPasswordLabel ?? translateText("input.showPassword", "Show password") ?? "Show password");
   const [handoff, setHandoff] = useState<{ outgoingSecure: boolean } | null>(null);
   const handoffRef = useRef<{ outgoingSecure: boolean; timer: ReturnType<typeof setTimeout> } | null>(
     null
@@ -1046,7 +1120,7 @@ function NativeTextInput({
   );
 
   const handleClear = useCallback(() => {
-    hapticLight();
+    hapticSelection();
     writeNativeText(state, "");
     lastTextRef.current = "";
     if (value === undefined) setUncontrolledHasValue(false);
@@ -1367,7 +1441,7 @@ function NativeTextInput({
             ]}
             hitSlop={inlineButtonTarget.hitSlop}
             onPress={handleClear}
-            accessibilityLabel={translateText("input.clear", "Clear input") ?? "Clear input"}
+            accessibilityLabel={clearButtonLabel}
             accessibilityRole="button"
           >
             <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
@@ -1390,11 +1464,7 @@ function NativeTextInput({
             style={[styles.nativePasswordToggle, inlineButtonTarget.style]}
             hitSlop={inlineButtonTarget.hitSlop}
             onPress={togglePasswordVisible}
-            accessibilityLabel={
-              passwordVisible
-                ? (translateText("input.hidePassword", "Hide password") ?? "Hide password")
-                : (translateText("input.showPassword", "Show password") ?? "Show password")
-            }
+            accessibilityLabel={passwordToggleLabel}
             accessibilityRole="button"
           >
             <Icon
@@ -1419,7 +1489,7 @@ function NativeTextInput({
             </StyledText>
           </View>
         ) : (
-          // The error is its own element, never hidden (see `announcedErrorRef`).
+          // The error is its own element, never hidden (see `useFieldErrorAnnouncement`).
           <StyledText selectable={false} size="sm" style={[styles.helperText, hasError && styles.errorText]}>
             {errorText || helperText}
           </StyledText>
@@ -1490,21 +1560,19 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
       borderRadius: variant === "underlined" ? 0 : spacing.radiusSm,
       justifyContent: "center",
     },
+    // The web field's edge. Each variant writes its border width once: `outline`
+    // as `borderWidth`, the other two as `borderBottomWidth` alone, over the
+    // 0-wide border react-native-web's own reset gives every field. They used
+    // to stack `borderWidth: 0` and `borderBottomWidth: 2` on one element,
+    // and on server-rendered web a shorthand and its longhand are two rules
+    // that can reach the page in two sheets, where the shorthand won and the
+    // bottom edge went with it (#257).
     input: {
       // fontFamily is resolved per-render through the theme store (see
       // `useFontStyle("regular")` in WebTextInput) so `setFonts` applies.
-      borderRadius: spacing.radiusSm,
-      borderWidth: 1,
+      borderRadius: variant === "underlined" ? 0 : spacing.radiusSm,
+      ...(variant === "outline" ? { borderWidth: 1 } : { borderBottomWidth: 2 }),
       ...(Platform.OS === "web" && { outlineStyle: "none" as any }),
-    },
-    underlined: {
-      borderRadius: 0,
-      borderWidth: 0,
-      borderBottomWidth: 2,
-    },
-    filled: {
-      borderWidth: 0,
-      borderBottomWidth: 2,
     },
     disabled: {
       opacity: interaction.disabledOpacity,
