@@ -7,7 +7,14 @@ import { useScalePress } from "../hooks/useScalePress";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useCollapse } from "../hooks/useCollapse";
-import { useLinkedId } from "../hooks/useLinkedId";
+import {
+  controlledId,
+  LinkedHalf,
+  useLinkedId,
+  useLinkRegistry,
+  type LinkAttributes,
+  type LinkRegistry,
+} from "../hooks/useLinkedId";
 import { durations } from "../constants/motion";
 import { MotionView } from "../lib/MotionView";
 import * as CollapsiblePrimitive from "@rn-primitives/collapsible";
@@ -24,11 +31,22 @@ import * as CollapsiblePrimitive from "@rn-primitives/collapsible";
  * React holds after hydration is not the one in the server HTML, so content
  * that mounted on a later open got an id its trigger did not point at. The
  * kit's own (`useLinkedId`, `undefined` through the hydration pass) replaces
- * it on both.
+ * it on both. An `id` or `aria-controls` the caller passes wins over it.
+ *
+ * `links` says whether the content is in the document, and under which id:
+ * the trigger gets `aria-controls` only while it is. `null` where `panelId`
+ * is.
  */
-type CollapsibleState = { open: boolean; panelId: string | undefined | null };
+type CollapsibleState = {
+  open: boolean;
+  panelId: string | undefined | null;
+  links: LinkRegistry | null;
+};
 
 const CollapsibleStateContext = React.createContext<CollapsibleState | null>(null);
+
+/** A Collapsible has one pair, so one key in its `LinkRegistry`. */
+const PANEL = "";
 
 function useCollapsibleState(): CollapsibleState {
   const state = React.useContext(CollapsibleStateContext);
@@ -76,8 +94,10 @@ function Collapsible({
     [controlled, onOpenChange],
   );
   const linkedId = useLinkedId();
+  const webLinks = useLinkRegistry();
   const panelId = Platform.OS === "web" ? linkedId && `${linkedId}-panel` : null;
-  const state = React.useMemo(() => ({ open, panelId }), [open, panelId]);
+  const links = Platform.OS === "web" ? webLinks : null;
+  const state = React.useMemo(() => ({ open, panelId, links }), [open, panelId, links]);
 
   return (
     <CollapsibleStateContext.Provider value={state}>
@@ -135,11 +155,14 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
           <CollapsiblePrimitive.Trigger
             disabled={disabled}
             {...props}
-            // Web: the kit's panel id, over the one Radix passes down (see
-            // `CollapsibleStateContext`), and only while open: closed content
-            // is not in the document for `aria-controls` to point at.
-            {...(state && state.panelId !== null && {
-              "aria-controls": state.open ? state.panelId : undefined,
+            // Web: the content's id, over the one Radix passes down (see
+            // `CollapsibleStateContext`), and only while the content is in
+            // the document for `aria-controls` to point at. The caller's own
+            // `aria-controls` wins.
+            {...(state && state.panelId !== null && state.links && {
+              "aria-controls":
+                (props as LinkAttributes)["aria-controls"] ??
+                controlledId(state.links, PANEL, state.panelId),
               suppressHydrationWarning: true,
             })}
             onPressIn={pressHandlers.onPressIn}
@@ -203,7 +226,8 @@ function CollapsibleContent({
   children,
   ...props
 }: CollapsibleContentProps) {
-  const { open, panelId } = useCollapsibleState();
+  const { open, panelId, links } = useCollapsibleState();
+  const ownId = (props as LinkAttributes).id;
   const reduceMotion = useReducedMotion();
   const collapse = useCollapse(open, reduceMotion ? 0 : durations.normal, {
     keepMounted: !!forceMount,
@@ -218,10 +242,13 @@ function CollapsibleContent({
       {/* Always force-mounted: `useCollapse` decides when the content goes. */}
       <CollapsiblePrimitive.Content
         {...props}
-        // Web: the kit's panel id, over Radix's (see `CollapsibleStateContext`).
-        {...(panelId !== null && { id: panelId, suppressHydrationWarning: true })}
+        // Web: the kit's panel id, over Radix's (see `CollapsibleStateContext`),
+        // and the caller's over the kit's.
+        {...(panelId !== null && { id: ownId ?? panelId, suppressHydrationWarning: true })}
         forceMount
       >
+        {/* In the document exactly while the content is. */}
+        {links && <LinkedHalf registry={links} half="panel" linkKey={PANEL} ownId={ownId} />}
         <MotionView
           aria-hidden={!open}
           style={collapse.clipStyle}

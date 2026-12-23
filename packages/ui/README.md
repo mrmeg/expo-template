@@ -185,8 +185,11 @@ and the children mount in the first client render. Keep content that must be
 server-rendered outside the gate. `Tabs`, `Accordion` and `Collapsible` can be
 server-rendered as they are: from 0.48.0 each trigger and its panel carry the
 kit's own pair of ids, which match in the server HTML, after hydration and when
-a panel opens later. `Accordion` still logs the mismatch in development, for
-the hidden button its web primitive renders beside each trigger.
+a panel opens later. A trigger's `aria-controls` is written once its panel has
+mounted, so the server HTML has none, and an `id`, `aria-controls` or
+`aria-labelledby` you pass yourself wins. `Accordion` still logs the mismatch
+in development, for the hidden button its web primitive renders beside each
+trigger.
 
 
 On iOS a light or dark choice also goes to `Appearance.setColorScheme`, so the

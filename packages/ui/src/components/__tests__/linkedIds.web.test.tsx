@@ -1,6 +1,12 @@
 /**
  * The ids that link a trigger to its panel on web (Accordion, Collapsible,
  * Tabs): in the server HTML, after hydration, and after a panel mounts later.
+ * Three rules hold at every one of those points. No id is on two elements. No
+ * `aria-controls` or `aria-labelledby` the kit writes names an element that is
+ * not in the document, so a trigger controls its panel only once the panel has
+ * mounted (never in the server HTML, where nothing has). And an `id`,
+ * `aria-controls` or `aria-labelledby` the caller passes is the one on the
+ * element, with the other half's link following the id that is really there.
  *
  * Under Expo Router the server renders the app inside `app/+html.tsx` and the
  * client hydrates `#root` alone, so every `useId()` differs between the two
@@ -112,18 +118,87 @@ function Faq() {
   );
 }
 
-function Details({ open }: { open: boolean }) {
+/** What a caller may pass to either half. `aria-controls` is not in React Native's types. */
+type LinkProps = { id?: string; "aria-controls"?: string; "aria-labelledby"?: string };
+type Overrides = { trigger?: LinkProps; panel?: LinkProps };
+type PairProps = Overrides & {
+  /** `false`: the panel is not rendered (its data has not arrived). */
+  withPanel?: boolean;
+};
+
+function Details({ open, trigger, panel, withPanel = true }: { open: boolean } & PairProps) {
   return (
     <Collapsible open={open} onOpenChange={() => {}}>
-      <CollapsibleTrigger>
+      <CollapsibleTrigger {...(trigger as object)}>
         <Text testID="details-trigger">Advanced options</Text>
       </CollapsibleTrigger>
-      <CollapsibleContent>
-        <Text testID="details-panel">Retries, timeouts and headers.</Text>
-      </CollapsibleContent>
+      {withPanel && (
+        <CollapsibleContent {...(panel as object)}>
+          <Text testID="details-panel">Retries, timeouts and headers.</Text>
+        </CollapsibleContent>
+      )}
     </Collapsible>
   );
 }
+
+/** One open accordion item. */
+function Question({ trigger, panel, withPanel = true }: PairProps) {
+  return (
+    <Accordion type="single" collapsible defaultValue="billing">
+      <AccordionItem value="billing">
+        <AccordionTrigger {...(trigger as object)}>
+          <Text testID="billing-trigger">How does billing work?</Text>
+        </AccordionTrigger>
+        {withPanel && (
+          <AccordionContent {...(panel as object)}>
+            <Text testID="billing-panel">Monthly or yearly, cancel anytime.</Text>
+          </AccordionContent>
+        )}
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
+/** One selected tab. `listLast` puts the panel above the tab list, as a bottom tab bar does. */
+function Plan({ trigger, panel, withPanel = true, listLast = false }: PairProps & { listLast?: boolean }) {
+  const list = (
+    <TabsList>
+      <TabsTrigger value="plan" {...(trigger as object)}>
+        <Text testID="plan-trigger">Plan</Text>
+      </TabsTrigger>
+    </TabsList>
+  );
+  return (
+    <Tabs value="plan" onValueChange={() => {}}>
+      {!listLast && list}
+      {withPanel && (
+        <TabsContent value="plan" {...(panel as object)}>
+          <Text testID="plan-panel">Monthly</Text>
+        </TabsContent>
+      )}
+      {listLast && list}
+    </Tabs>
+  );
+}
+
+/**
+ * Each value a caller can pass, alone and together. `sound` is false where
+ * the caller's own link names an element the fixture does not have.
+ */
+const OVERRIDES: Array<[string, Overrides, { sound: boolean }]> = [
+  ["the trigger's id", { trigger: { id: "own-trigger" } }, { sound: true }],
+  ["the trigger's aria-controls", { trigger: { "aria-controls": "own-target" } }, { sound: false }],
+  ["the panel's id", { panel: { id: "own-panel" } }, { sound: true }],
+  ["the panel's aria-labelledby", { panel: { "aria-labelledby": "own-label" } }, { sound: false }],
+  [
+    "all four",
+    {
+      trigger: { id: "own-trigger", "aria-controls": "own-panel" },
+      panel: { id: "own-panel", "aria-labelledby": "own-trigger" },
+    },
+    { sound: true },
+  ],
+];
 
 /** "past due" has a space: an id built from it must not split `aria-controls` in two. */
 function Invoices({ value }: { value: string }) {
@@ -209,37 +284,73 @@ const exposed = (elements: HTMLElement[]) =>
   elements.filter((element) => element.closest("[aria-hidden=\"true\"]") === null);
 
 /**
- * A trigger and its panel name each other: the trigger's `aria-controls` is
- * the panel's `id`, and the panel's `aria-labelledby`, where it has one, is the
- * trigger's `id`. Returns the pair.
+ * `"server"`: the server's HTML, where no effect has run, so no panel has
+ * said it is in the document. `"live"`: a mounted tree.
  */
-function expectLinked(trigger: HTMLElement, panelText: string) {
-  const panelId = trigger.getAttribute("aria-controls");
-  expect(panelId).toBeTruthy();
-  expect(panelId).not.toMatch(/\s/);
-  const [panel, ...others] = byId(panelId);
-  expect(others).toEqual([]);
-  expect(panel).toBeDefined();
-  expect(panel.contains(text(panelText))).toBe(true);
-  return { triggerId: trigger.id, panelId, panel };
+type Stage = "server" | "live";
+
+/** The panel element that holds `panelText`: its nearest ancestor with an id. */
+const panelOf = (panelText: string) => text(panelText)!.closest<HTMLElement>("[id]")!;
+
+/**
+ * A trigger and its panel: the panel has one id of its own, and the trigger's
+ * `aria-controls` is that id once the tree is live. In the server HTML the
+ * trigger controls nothing. Returns the pair.
+ */
+function expectLinked(trigger: HTMLElement, panelText: string, stage: Stage = "live") {
+  const panel = panelOf(panelText);
+  expect(panel).not.toBeNull();
+  expect(panel.id).not.toMatch(/\s/);
+  expect(byId(panel.id)).toEqual([panel]);
+  if (stage === "server") expect(trigger.hasAttribute("aria-controls")).toBe(false);
+  else expect(trigger.getAttribute("aria-controls")).toBe(panel.id);
+  return { triggerId: trigger.id, panelId: panel.id, panel };
+}
+
+/**
+ * What the caller passed is what the element has, and each default link names
+ * the id the other half really has. `labelled`: the kit gives this panel an
+ * `aria-labelledby` (Tabs and Accordion; a Collapsible's content has none).
+ */
+function expectCallerWins(
+  trigger: HTMLElement,
+  panelText: string,
+  { trigger: onTrigger = {}, panel: onPanel = {} }: Overrides,
+  stage: Stage,
+  { labelled, sound }: { labelled: boolean; sound: boolean },
+) {
+  const panel = panelOf(panelText);
+  if (onTrigger.id) expect(trigger.id).toBe(onTrigger.id);
+  if (onPanel.id) expect(panel.id).toBe(onPanel.id);
+  expect(panel.id).toBeTruthy();
+  expect(trigger.getAttribute("aria-controls")).toBe(
+    onTrigger["aria-controls"] ?? (stage === "server" ? null : panel.id),
+  );
+  expect(panel.getAttribute("aria-labelledby")).toBe(
+    onPanel["aria-labelledby"] ?? (labelled ? trigger.id : null),
+  );
+  if (labelled) expect(trigger.id).toBeTruthy();
+  expect(duplicateIds()).toEqual([]);
+  if (sound) expect(danglingReferences(exposed(all("[aria-controls], [aria-labelledby]")))).toEqual([]);
 }
 
 const accordionTrigger = (value: string) =>
   text(`${value}-trigger`)!.closest<HTMLElement>("[role=\"button\"]")!;
 
 /**
- * The accordion's links: every visible trigger has an id of its own, the open
- * item's trigger and panel name each other, and a closed item's trigger, whose
- * panel is not in the document, controls nothing.
+ * The accordion's links: every visible trigger has an id of its own, and the
+ * open item's trigger and panel name each other. A closed item's trigger
+ * controls its panel exactly while that panel is still in the document (it
+ * stays until its close has run), and nothing once it is gone.
  */
-function expectAccordionLinked(open: string[], closed: string[]) {
+function expectAccordionLinked(open: string[], closed: string[], stage: Stage = "live") {
   expect(duplicateIds()).toEqual([]);
   expect(danglingReferences(exposed(all("[aria-controls], [aria-labelledby]")))).toEqual([]);
   for (const value of open) {
     const trigger = accordionTrigger(value);
     expect(trigger.id).toBeTruthy();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    const { panel } = expectLinked(trigger, `${value}-panel`);
+    const { panel } = expectLinked(trigger, `${value}-panel`, stage);
     expect(panel.getAttribute("role")).toBe("region");
     expect(panel.getAttribute("aria-labelledby")).toBe(trigger.id);
   }
@@ -247,19 +358,20 @@ function expectAccordionLinked(open: string[], closed: string[]) {
     const trigger = accordionTrigger(value);
     expect(trigger.id).toBeTruthy();
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    expect(trigger.hasAttribute("aria-controls")).toBe(false);
+    const closing = text(`${value}-panel`);
+    expect(trigger.getAttribute("aria-controls")).toBe(closing ? panelOf(`${value}-panel`).id : null);
   }
 }
 
 const tabTrigger = (value: string) => text(`${value}-trigger`)!.closest<HTMLElement>("[role=\"tab\"]")!;
 
-function expectTabsLinked(selected: string, others: string[]) {
+function expectTabsLinked(selected: string, others: string[], stage: Stage = "live") {
   expect(duplicateIds()).toEqual([]);
   expect(danglingReferences()).toEqual([]);
   const trigger = tabTrigger(selected);
   expect(trigger.id).toBeTruthy();
   expect(trigger.getAttribute("aria-selected")).toBe("true");
-  const { panel } = expectLinked(trigger, `${selected}-panel`);
+  const { panel } = expectLinked(trigger, `${selected}-panel`, stage);
   expect(panel.getAttribute("role")).toBe("tabpanel");
   expect(panel.getAttribute("aria-labelledby")).toBe(trigger.id);
   for (const value of others) {
@@ -297,6 +409,26 @@ describe("trigger and panel ids on web", () => {
     expect(consoleError).not.toHaveBeenCalled();
   }
 
+  /**
+   * Let an open or a close run to its end on `useCollapse`'s fallbacks (no
+   * layout or `transitionend` arrives here). Each stage starts its timer in
+   * an effect, so each needs a round of its own.
+   */
+  async function finishMoving() {
+    for (let stage = 0; stage < 4; stage += 1) {
+      await act(async () => {
+        jest.advanceTimersByTime(700);
+      });
+    }
+  }
+
+  /** Re-render the hydrated tree. */
+  async function rerender(app: React.ReactElement) {
+    await act(async () => {
+      root!.render(app);
+    });
+  }
+
   describe("Accordion", () => {
     /** The hidden Radix buttons the web primitive renders beside each visible trigger. */
     const hiddenButtons = () => all("button[aria-hidden=\"true\"]");
@@ -309,9 +441,9 @@ describe("trigger and panel ids on web", () => {
      * attribute mismatch for them; the kit cannot reach their props. Returns
      * what was logged.
      */
-    async function hydrateFaq() {
+    async function hydrateFaq(app: React.ReactElement = <Faq />) {
       consoleError.mockImplementation(() => {});
-      await hydrate(<Faq />);
+      await hydrate(app);
       expect(recoverableErrors).toEqual([]);
       return consoleError.mock.calls.map((call) => call.join(" ")).join("\n");
     }
@@ -319,7 +451,7 @@ describe("trigger and panel ids on web", () => {
     it("links each trigger to its panel in the server HTML, with no id twice", () => {
       container.innerHTML = renderOnServer(<Faq />);
 
-      expectAccordionLinked(["billing"], ["cancel", "refund"]);
+      expectAccordionLinked(["billing"], ["cancel", "refund"], "server");
       // The hidden buttons are in the markup, each with an id of its own.
       expect(hiddenButtons()).toHaveLength(3);
     });
@@ -359,13 +491,21 @@ describe("trigger and panel ids on web", () => {
         accordionTrigger("cancel").click();
       });
 
-      // "billing" is still mounted while it closes; its trigger no longer controls it.
+      // "billing" is still mounted while it closes, and its trigger still controls it.
       expectAccordionLinked(["cancel"], ["billing", "refund"]);
+      expect(text("billing-panel")).not.toBeNull();
       expect(danglingReferences()).toEqual([]);
 
       await act(async () => {
         accordionTrigger("refund").click();
       });
+      expectAccordionLinked(["refund"], ["billing", "cancel"]);
+      expect(danglingReferences()).toEqual([]);
+
+      // Once the closes have run, the panels are gone and so are the links to them.
+      await finishMoving();
+      expect(text("billing-panel")).toBeNull();
+      expect(text("cancel-panel")).toBeNull();
       expectAccordionLinked(["refund"], ["billing", "cancel"]);
       expect(danglingReferences()).toEqual([]);
     });
@@ -380,6 +520,43 @@ describe("trigger and panel ids on web", () => {
       expect(danglingReferences()).toEqual([]);
       expectNoHydrationErrors();
     });
+
+    it.each(OVERRIDES)("keeps %s when the caller passes it", async (_name, overrides, { sound }) => {
+      const check = (stage: Stage) =>
+        expectCallerWins(accordionTrigger("billing"), "billing-panel", overrides, stage, {
+          labelled: true,
+          sound,
+        });
+
+      container.innerHTML = renderOnServer(<Question {...overrides} />);
+      check("server");
+
+      await hydrateFaq(<Question {...overrides} />);
+      check("live");
+    });
+
+    it("gives an open item no aria-controls until its panel is in the document", async () => {
+      const trigger = () => accordionTrigger("billing");
+      const unlinked = () => {
+        expect(trigger().getAttribute("aria-expanded")).toBe("true");
+        expect(trigger().hasAttribute("aria-controls")).toBe(false);
+        expect(danglingReferences(exposed(all("[aria-controls], [aria-labelledby]")))).toEqual([]);
+      };
+
+      container.innerHTML = renderOnServer(<Question withPanel={false} />);
+      unlinked();
+
+      await hydrateFaq(<Question withPanel={false} />);
+      unlinked();
+
+      // The panel arrives: the link does with it.
+      await rerender(<Question />);
+      expectAccordionLinked(["billing"], []);
+      expect(danglingReferences()).toEqual([]);
+
+      await rerender(<Question withPanel={false} />);
+      unlinked();
+    });
   });
 
   describe("Collapsible", () => {
@@ -389,7 +566,7 @@ describe("trigger and panel ids on web", () => {
       container.innerHTML = renderOnServer(<Details open />);
       expect(duplicateIds()).toEqual([]);
       expect(danglingReferences()).toEqual([]);
-      const server = expectLinked(trigger(), "details-panel");
+      const server = expectLinked(trigger(), "details-panel", "server");
 
       await hydrate(<Details open />);
 
@@ -414,13 +591,52 @@ describe("trigger and panel ids on web", () => {
       expect(duplicateIds()).toEqual([]);
       expect(danglingReferences()).toEqual([]);
       expectLinked(trigger(), "details-panel");
+      await finishMoving();
 
       // Closed again: the content stays mounted while it closes, and the
-      // trigger stops pointing at it.
+      // trigger points at it for exactly that long.
       await act(async () => {
         root!.render(<Details open={false} />);
       });
+      expectLinked(trigger(), "details-panel");
+      await finishMoving();
+      expect(text("details-panel")).toBeNull();
       expect(trigger().hasAttribute("aria-controls")).toBe(false);
+      expectNoHydrationErrors();
+    });
+
+    it.each(OVERRIDES)("keeps %s when the caller passes it", async (_name, overrides, { sound }) => {
+      const check = (stage: Stage) =>
+        expectCallerWins(trigger(), "details-panel", overrides, stage, { labelled: false, sound });
+
+      container.innerHTML = renderOnServer(<Details open {...overrides} />);
+      check("server");
+
+      await hydrate(<Details open {...overrides} />);
+      check("live");
+      expectNoHydrationErrors();
+    });
+
+    it("gives an open trigger no aria-controls until its content is in the document", async () => {
+      const unlinked = () => {
+        expect(trigger().getAttribute("aria-expanded")).toBe("true");
+        expect(trigger().hasAttribute("aria-controls")).toBe(false);
+        expect(danglingReferences()).toEqual([]);
+      };
+
+      container.innerHTML = renderOnServer(<Details open withPanel={false} />);
+      unlinked();
+
+      await hydrate(<Details open withPanel={false} />);
+      unlinked();
+
+      // The content arrives: the link does with it.
+      await rerender(<Details open />);
+      expectLinked(trigger(), "details-panel");
+      expect(danglingReferences()).toEqual([]);
+
+      await rerender(<Details open withPanel={false} />);
+      unlinked();
       expectNoHydrationErrors();
     });
   });
@@ -428,7 +644,7 @@ describe("trigger and panel ids on web", () => {
   describe("Tabs", () => {
     it("links the selected trigger to its panel in the server HTML and after hydration", async () => {
       container.innerHTML = renderOnServer(<Invoices value="past due" />);
-      expectTabsLinked("past due", ["paid"]);
+      expectTabsLinked("past due", ["paid"], "server");
       const serverId = tabTrigger("past due").id;
 
       await hydrate(<Invoices value="past due" />);
@@ -448,6 +664,56 @@ describe("trigger and panel ids on web", () => {
       });
 
       expectTabsLinked("past due", ["paid"]);
+      expectNoHydrationErrors();
+    });
+
+    it.each(OVERRIDES)("keeps %s when the caller passes it", async (_name, overrides, { sound }) => {
+      const check = (stage: Stage) =>
+        expectCallerWins(tabTrigger("plan"), "plan-panel", overrides, stage, { labelled: true, sound });
+
+      container.innerHTML = renderOnServer(<Plan {...overrides} />);
+      check("server");
+
+      await hydrate(<Plan {...overrides} />);
+      check("live");
+      expectNoHydrationErrors();
+    });
+
+    it("gives a selected tab no aria-controls until its panel is in the document", async () => {
+      const unlinked = () => {
+        expect(tabTrigger("plan").getAttribute("aria-selected")).toBe("true");
+        expect(tabTrigger("plan").hasAttribute("aria-controls")).toBe(false);
+        expect(danglingReferences()).toEqual([]);
+      };
+
+      container.innerHTML = renderOnServer(<Plan withPanel={false} />);
+      unlinked();
+
+      await hydrate(<Plan withPanel={false} />);
+      unlinked();
+
+      // The panel arrives: the link does with it.
+      await rerender(<Plan />);
+      const { panel } = expectLinked(tabTrigger("plan"), "plan-panel");
+      expect(panel.getAttribute("aria-labelledby")).toBe(tabTrigger("plan").id);
+      expect(danglingReferences()).toEqual([]);
+
+      await rerender(<Plan withPanel={false} />);
+      unlinked();
+      expectNoHydrationErrors();
+    });
+
+    it("names no trigger from a panel the server renders before its tab list", async () => {
+      // A panel rendered first cannot know the id its trigger will have, and
+      // no link is better than one that may name nothing.
+      container.innerHTML = renderOnServer(<Plan listLast trigger={{ id: "own-trigger" }} />);
+      expect(panelOf("plan-panel").hasAttribute("aria-labelledby")).toBe(false);
+      expect(danglingReferences()).toEqual([]);
+
+      await hydrate(<Plan listLast trigger={{ id: "own-trigger" }} />);
+      expect(panelOf("plan-panel").getAttribute("aria-labelledby")).toBe("own-trigger");
+      expectLinked(tabTrigger("plan"), "plan-panel");
+      expect(danglingReferences()).toEqual([]);
       expectNoHydrationErrors();
     });
   });
