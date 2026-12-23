@@ -585,6 +585,8 @@ describe("useTheme", () => {
         const soft = result.current.getFocusRingStyle() as Record<string, unknown>;
         expect(soft.boxShadow).toBe(`0 0 0 3px ${withAlpha(colors.light.colors.ring, 0.5)}`);
         expect(soft.boxShadow).not.toContain(colors.light.colors.background);
+        // In place of the browser's own outline, and visible in forced colors.
+        expect(soft).toMatchObject({ outlineStyle: "solid", outlineWidth: 2, outlineColor: "transparent" });
         // The offset argument is for "offset" only.
         expect((result.current.getFocusRingStyle(4) as Record<string, unknown>).boxShadow).toBe(soft.boxShadow);
       } finally {
@@ -592,6 +594,43 @@ describe("useTheme", () => {
           configurable: true,
           value: originalOS,
         });
+      }
+    });
+
+    it.each([
+      // teal700 on white: 2.14:1 at 50%, 3.07:1 at 70%.
+      ["raises a brand ring that is too light at 50%", "light", "#0F766E", 0.7],
+      // teal300 on neutral950: 3.92:1 at 50%.
+      ["leaves a brand ring that already reads at 50%", "dark", "#5EEAD4", 0.5],
+      // teal500 on white is 2.49:1 when solid: the most it can give.
+      ["draws a ring under 3:1 when solid at full strength", "light", "#14B8A6", 1],
+      ["stays at 50% for a color it cannot read", "light", "rebeccapurple", 0.5],
+    ] as const)("%s", async (_name, scheme, ring, alpha) => {
+      const originalOS = Platform.OS;
+      const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+      useThemeStore.setState({ userTheme: scheme, colorOverrides: { [scheme]: { ring } } });
+
+      try {
+        const { result } = await renderHook(() => useTheme());
+        const style = result.current.getFocusRingStyle() as Record<string, unknown>;
+        expect(style.boxShadow).toBe(`0 0 0 3px ${withAlpha(ring, alpha)}`);
+      } finally {
+        consoleError.mockRestore();
+        Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
+      }
+    });
+
+    it("stays at 50% when an override leaves `background` undefined", async () => {
+      const platform = jest.replaceProperty(Platform, "OS", "web");
+      useThemeStore.setState({ userTheme: "light", colorOverrides: { light: { ring: "#0F766E", background: undefined } } });
+
+      try {
+        const { result } = await renderHook(() => useTheme());
+        const style = result.current.getFocusRingStyle() as Record<string, unknown>;
+        expect(style.boxShadow).toBe(`0 0 0 3px ${withAlpha("#0F766E", 0.5)}`);
+      } finally {
+        platform.restore();
       }
     });
 
@@ -605,6 +644,7 @@ describe("useTheme", () => {
         const style = result.current.getFocusRingStyle() as Record<string, unknown>;
         expect(style.boxShadow).toEqual(expect.stringContaining("0 0 0 2px"));
         expect(style.boxShadow).toEqual(expect.stringContaining("0 0 0 4px"));
+        expect(style).toMatchObject({ outlineStyle: "solid", outlineWidth: 2, outlineColor: "transparent" });
         const wide = result.current.getFocusRingStyle(3) as Record<string, unknown>;
         expect(wide.boxShadow).toEqual(expect.stringContaining("0 0 0 3px"));
         expect(wide.boxShadow).toEqual(expect.stringContaining("0 0 0 5px"));

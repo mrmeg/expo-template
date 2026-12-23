@@ -56,7 +56,7 @@ import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@mrmeg/expo-ui/components/Tabs";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
-import { colors, spacing } from "@mrmeg/expo-ui/constants";
+import { rawThemeColors, spacing } from "@mrmeg/expo-ui/constants";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -251,6 +251,42 @@ function SegmentedVariant() {
   );
 }
 
+/** Underline tabs, with a panel per tab. */
+function UnderlineTabsVariant() {
+  const [value, setValue] = React.useState("day");
+  return (
+    <View style={{ minWidth: 220 }}>
+      <Tabs value={value} onValueChange={setValue} variant="underline">
+        <TabsList>
+          <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
+          <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
+        </TabsList>
+        <TabsContent value="day">
+          <SansSerifText>Today&apos;s activity.</SansSerifText>
+        </TabsContent>
+        <TabsContent value="week">
+          <SansSerifText>This week&apos;s activity.</SansSerifText>
+        </TabsContent>
+      </Tabs>
+    </View>
+  );
+}
+
+/** Pill tabs on their own, with no panels. */
+function PillTabsVariant() {
+  const [value, setValue] = React.useState("week");
+  return (
+    <View style={{ minWidth: 220 }}>
+      <Tabs value={value} onValueChange={setValue} variant="pill">
+        <TabsList>
+          <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
+          <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
+        </TabsList>
+      </Tabs>
+    </View>
+  );
+}
+
 /** Open section ending with a native TextInput so late Compose height measurement is visible. */
 function CollapsibleWithFieldVariant() {
   const [open, setOpen] = React.useState(true);
@@ -292,7 +328,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
       { label: "ghost", group: "Presets", render: () => <Button preset="ghost" size="sm" text="Skip" /> },
       { label: "secondary", group: "Presets", render: () => <Button preset="secondary" size="sm" text="Later" /> },
       { label: "destructive", group: "Presets", render: () => <Button preset="destructive" size="sm" text="Delete" /> },
-      { label: "link", group: "Presets", render: () => <Button preset="link" size="sm" text="Learn more" /> },
+      { label: "link", group: "Presets", render: () => <Button preset="link" size="sm" text="See all" /> },
       { label: "loading", group: "States", render: () => <Button preset="default" size="sm" text="Saving" loading /> },
       { label: "disabled", group: "States", render: () => <Button preset="default" size="sm" text="Save" disabled /> },
       { label: "aria-disabled", group: "States", render: () => <AriaDisabledButton /> },
@@ -559,35 +595,8 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   Tabs: {
     summary: "Underline or pill tabs with matched content panels.",
     variants: [
-      {
-        label: "underline",
-        render: () => (
-          <View style={{ minWidth: 220 }}>
-            <Tabs value="day" onValueChange={() => {}} variant="underline">
-              <TabsList>
-                <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
-                <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
-              </TabsList>
-              <TabsContent value="day">
-                <SansSerifText>Today&apos;s activity.</SansSerifText>
-              </TabsContent>
-            </Tabs>
-          </View>
-        ),
-      },
-      {
-        label: "pill",
-        render: () => (
-          <View style={{ minWidth: 220 }}>
-            <Tabs value="week" onValueChange={() => {}} variant="pill">
-              <TabsList>
-                <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
-                <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </View>
-        ),
-      },
+      { label: "underline", render: () => <UnderlineTabsVariant /> },
+      { label: "pill", render: () => <PillTabsVariant /> },
     ],
     usage: `const [tab, setTab] = useState("account");
 
@@ -812,7 +821,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
               minWidth: 220,
               padding: spacing.xs,
               borderRadius: spacing.radiusMd,
-              backgroundColor: colors.light.colors.background,
+              backgroundColor: rawThemeColors.light.background,
             }}
           >
             <SegmentedControl values={["Day", "Week", "Month"]} defaultValue="Day" appearance="light" />
@@ -827,7 +836,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
               minWidth: 220,
               padding: spacing.xs,
               borderRadius: spacing.radiusMd,
-              backgroundColor: colors.dark.colors.background,
+              backgroundColor: rawThemeColors.dark.background,
             }}
           >
             <SegmentedControl values={["Day", "Week", "Month"]} defaultValue="Day" appearance="dark" />

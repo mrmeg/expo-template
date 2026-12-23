@@ -13,6 +13,11 @@
  * Skipped: private packages, packages npm has never seen, and versions npm does
  * not have yet (a bumped, unreleased version has nothing to drift from).
  *
+ * It also fails when npm has a package that the docs still call unpublished:
+ * its README's `**Status:** not on npm yet` line, or a `Not yet` in its row of
+ * the root README's package table. That claim goes stale the moment a first
+ * release lands, and the stale README then ships in every later tarball.
+ *
  * If the registry cannot be reached the gate warns and passes locally, so an
  * offline `bun run verify` still works, but fails in CI (`CI` is set), where a
  * silently skipped gate would read as a pass.
@@ -20,7 +25,8 @@
  * Usage:
  *   node scripts/check-package-publish-drift.mjs [<package>...] [--registry <url>] [--root <dir>]
  */
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   fetchPackument,
   fetchPublishedManifest,
@@ -82,6 +88,27 @@ function describeDifference(fieldName, local, published) {
     .map((key) => `  ${fieldName}.${key}: npm ${show(published[key])}, local ${show(local[key])}`);
 }
 
+/** The docs that still say a package is not on npm: its README's Status line, its row in the root README. */
+function unpublishedClaims(root, key, name) {
+  const read = (path) => {
+    try {
+      return readFileSync(join(root, path), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const claims = [];
+  const packageReadme = `${WORKSPACE_PACKAGES[key].dir}/README.md`;
+  if (/^\*\*Status:\*\* not on npm yet/im.test(read(packageReadme))) {
+    claims.push(`${packageReadme} (its Status line)`);
+  }
+  const row = read("README.md")
+    .split("\n")
+    .find((line) => line.startsWith(`| [\`${name}\`]`));
+  if (row && /\|\s*Not yet\s*\|/i.test(row)) claims.push("README.md (its row in the package table)");
+  return claims;
+}
+
 function parseArgs(argv) {
   const options = { root: process.cwd(), registry: undefined, packages: [] };
   for (let index = 0; index < argv.length; index += 1) {
@@ -112,6 +139,18 @@ async function checkPackage(key, { root, registry }) {
 
   const packument = await fetchPackument(registryFor(local, registry), local.name);
   if (!packument) return { status: "skipped", message: `${local.name} is not on npm yet` };
+
+  const claims = unpublishedClaims(root, key, local.name);
+  if (claims.length > 0) {
+    return {
+      status: "drift",
+      message: [
+        `${local.name} is on npm, but the docs still say it is not:`,
+        ...claims.map((claim) => `  ${claim}`),
+        "  Update them, and the package's mentions in AGENTS.md and llms.txt.",
+      ].join("\n"),
+    };
+  }
 
   const entry = packument.versions?.[local.version];
   if (!entry) return { status: "skipped", message: `${id} is not on npm yet (unreleased version)` };

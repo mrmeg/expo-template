@@ -17,6 +17,7 @@ import {
   SansSerifText,
 } from "@mrmeg/expo-ui/components/StyledText";
 import { Seo } from "@/client/components/Seo";
+import { SITE_NAME } from "@/client/lib/pageSeo";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
@@ -105,7 +106,7 @@ export default function ServerAlphaExampleScreen() {
       contentContainerStyle={styles.content}
     >
       <Seo
-        title={`${title} - Expo Template`}
+        title={`${title} - ${SITE_NAME}`}
         description="Dynamic Expo Router route param example for the server-alpha template demo."
       />
 
@@ -197,6 +198,9 @@ const createStyles = (theme: Theme) =>
     // No horizontal padding: the `ItemGroup` rows carry the screen's 16 pt
     // inset, so the header pads itself.
     content: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
       gap: spacing.sectionSpacing,
       paddingVertical: spacing.md,
       paddingBottom: spacing.xxl,

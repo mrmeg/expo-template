@@ -1,0 +1,9 @@
+{
+  "web": [
+    {
+      "name": "Sentry browser tracing",
+      "marker": "auto.pageload.browser",
+      "fix": "client/lib/sentry.web.ts must import the @sentry/react namespace and call browserTracingIntegration(). Without it errors still arrive and spans stop."
+    }
+  ]
+}

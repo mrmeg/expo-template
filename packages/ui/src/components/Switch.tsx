@@ -6,7 +6,7 @@ import { useTreatment } from "../hooks/useTreatment";
 import { hapticSelection } from "../lib/haptics";
 import { interaction } from "../constants/interaction";
 import { stateSurfaceProps } from "../lib/stateSurface";
-import { busyState } from "../lib/busyState";
+import { busyState, webBusy } from "../lib/busyState";
 import { MotionView } from "../lib/MotionView";
 import * as SwitchPrimitives from "@rn-primitives/switch";
 import React, { useCallback, useEffect, useRef } from "react";
@@ -91,12 +91,16 @@ function Switch({
   const rowLabel = useItemControlLabel(props);
 
   // Fire haptic on user-initiated toggles (skip initial mount)
+  const disabled = !!props.disabled;
   const wrappedOnCheckedChange = useCallback(
     (checked: boolean) => {
+      // The web primitive toggles on Space without looking at `disabled`, and
+      // a switch keeps focus when a save disables it.
+      if (disabled) return;
       if (hasMounted.current) hapticSelection();
       onCheckedChange?.(checked);
     },
-    [onCheckedChange],
+    [disabled, onCheckedChange],
   );
 
   useEffect(() => {
@@ -157,8 +161,15 @@ function Switch({
     <Animated.View style={scaleStyle}>
     <SwitchPrimitives.Root
       {...rowLabel}
+      {...webBusy(loading)}
       {...props}
       onCheckedChange={wrappedOnCheckedChange}
+      onKeyDown={(event) => {
+        props.onKeyDown?.(event);
+        // Only the web primitive reads this. Space toggles the switch there and
+        // must not also scroll the page.
+        if (event.key === " ") event.preventDefault();
+      }}
       onPressIn={pressHandlers.onPressIn}
       onPressOut={pressHandlers.onPressOut}
       onFocus={showFocusRing}
@@ -171,8 +182,9 @@ function Switch({
         justifyContent: "center",
         opacity: props.disabled ? 0.5 : 1,
         ...(Platform.OS === "web" && { cursor: props.disabled ? "not-allowed" : ("pointer" as any) }),
-        ...(focused && !props.disabled ? focusRingStyle : null),
         ...(flattenedStyle || {}),
+        // Last, so a caller's `boxShadow` cannot take the ring away.
+        ...(focused && !props.disabled ? focusRingStyle : null),
       }}
       hitSlop={props.hitSlop ?? { top: verticalSlop, bottom: verticalSlop, left: SIDE_HIT_SLOP, right: SIDE_HIT_SLOP }}
       accessibilityRole="switch"

@@ -22,6 +22,10 @@ export interface ErrorScreenProps {
    * Function to reset the error state and try again
    */
   resetError: () => void;
+  /**
+   * What happened and what to do, in place of the general wording
+   */
+  description?: string;
 }
 
 /**
@@ -30,10 +34,12 @@ export interface ErrorScreenProps {
  */
 const LAST_RESORT = Platform.OS === "web" ? "reload the page" : "close and reopen the app";
 
+const DESCRIPTION = `The app hit an error it couldn't recover from. Try again, and if it keeps happening, ${LAST_RESORT}.`;
+
 /**
- * The app's error boundary screen (`FallbackComponent` of the root
- * `ErrorBoundary`): the kit's `EmptyState` with a retry, and in development
- * the error, stack and component stack.
+ * The app's error boundary screen (the root one is
+ * `client/features/app/RootErrorBoundary.tsx`): the kit's `EmptyState` with a
+ * retry, and in development the error, stack and component stack.
  *
  * Usage:
  * ```tsx
@@ -42,7 +48,7 @@ const LAST_RESORT = Platform.OS === "web" ? "reload the page" : "close and reope
  * </ErrorBoundary>
  * ```
  */
-export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) {
+export function ErrorScreen({ error, errorInfo, resetError, description = DESCRIPTION }: ErrorScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   const [showDetails, setShowDetails] = React.useState(__DEV__);
@@ -55,7 +61,7 @@ export function ErrorScreen({ error, errorInfo, resetError }: ErrorScreenProps) 
         <EmptyState
           icon="triangle-exclamation-point"
           title="Something went wrong"
-          description={`The app hit an error it couldn't recover from. Try again, and if it keeps happening, ${LAST_RESORT}.`}
+          description={description}
           actionLabel="Try again"
           onAction={resetError}
         />

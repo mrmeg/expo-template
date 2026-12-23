@@ -41,7 +41,7 @@ stops matching `bun run verify --list`. Rerun any gate on its own as
 | # | Gate | Checks |
 |---|------|--------|
 | 1 | `packages:peer-check` | Every package import is a declared dependency or peer, and the peer ranges accept each compatibility profile's versions |
-| 2 | `packages:drift-check` | A package version already on npm still has the dependencies, peers, peer meta, exports, and files npm shipped — contents never change without a bump. Warns instead of failing when the registry is unreachable, except in CI |
+| 2 | `packages:drift-check` | A package version already on npm still has the dependencies, peers, peer meta, exports, and files npm shipped — contents never change without a bump. Also fails when npm has a package whose README `**Status:**` line, or row in `README.md`'s package table, still says it is not on npm. Warns instead of failing when the registry is unreachable, except in CI |
 | 3 | `typecheck` | `tsc --noEmit` over the app |
 | 4 | `pkg ui typecheck` | `@mrmeg/expo-ui` against its own tsconfig |
 | 5 | `pkg media typecheck` | `@mrmeg/expo-media` against its own tsconfig |
@@ -56,7 +56,7 @@ stops matching `bun run verify --list`. Rerun any gate on its own as
 | 14 | `check:features` | Feature-folder isolation |
 | 15 | `gen --check` | Every generated artifact is fresh: icon builtins and Lucide snapshot, app and tab icon modules, template and block registries, `@mrmeg/expo-ui` component docs (`LLM_USAGE.md` index, `docs/components/index.md`, `llms-full.md`), `llms-full.txt` / `llms-examples.txt`. Fix with `bun run gen` |
 | 16 | `ops:snapshot:check` | Released operation definitions (`core/index.ts`) changed only by addition against `core/operations.snapshot.json`; rewrite it with `bun run ops:snapshot` on release |
-| 17 | `docs:versions:check` | `README.md`'s version claims match `package.json` |
+| 17 | `docs:versions:check` | In `README.md`, `AGENTS.md` and `llms.txt`: version claims match `package.json`, the counts of component families, screen templates and blocks match their folders, `README.md` and `llms.txt` name every workspace package, and `README.md` and `AGENTS.md` link every `docs/*.md` |
 | 18 | `test:ci` | `jest --ci --forceExit`, no coverage (`bun run test:coverage` when you want the report). `--forceExit` because some suites leave timers that hold a single-worker run open for minutes. The app's, `@mrmeg/expo-analytics`' and `@mrmeg/ops`' database suites (`*.db.test.ts`) skip unless `TEMPLATE_TEST_DATABASE_URL`, `ANALYTICS_TEST_DATABASE_URL` and `OPS_TEST_DATABASE_URL` are set; CI sets all three with `REQUIRE_TEST_DB=1`, so there they fail instead of skipping (`bun run db:local` starts a local scratch Postgres for the app's, `packages/ops/scripts/pg.sh up` one for the packages') |
 <!-- verify-gates:end -->
 
@@ -91,10 +91,10 @@ change needs at least `pack`, which shows the new docs land in the npm tarball.
 ## Testing
 
 ```bash
-bun jest --watchAll                     # interactive
-bun jest --testPathPattern=path/to/test # single file
-bun run test:ci                         # the CI gate: jest --ci --forceExit
-bun run test:coverage                   # the same run with a coverage report
+bun jest --watchAll                      # interactive
+bun jest --testPathPatterns=path/to/test # single file
+bun run test:ci                          # the CI gate: jest --ci --forceExit
+bun run test:coverage                    # the same run with a coverage report
 ```
 
 - Tests live in `__tests__/` directories next to source, or as `*.test.ts(x)` siblings.

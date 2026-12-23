@@ -3,6 +3,18 @@
 Reusable media contracts, API clients, React Query hooks, processing helpers,
 and S3/R2 server handler factories for Expo apps.
 
+**Status:** on npm.
+
+```sh
+bun add @mrmeg/expo-media
+```
+
+Mount the handlers on your server (`createMediaHandlers` from `/server`,
+[Server Setup](#server-setup)), create the client and its hooks in the app
+(`createMediaClient` from `/client`, `createMediaQueryHooks` from
+`/react-query`, [Client Setup](#client-setup)), and run files through
+`processAsset` before upload ([Processing](#processing)).
+
 ## Ownership Boundary
 
 Package-owned: media config contracts and safe key helpers, client
@@ -29,14 +41,14 @@ Every peer is optional; install only what the entrypoints you import need.
 | Peer | Range | Needed for |
 |---|---|---|
 | `@tanstack/react-query` | `>=5.101.0 <6` | `/react-query` hooks |
-| `expo` | `>=55 <58` | native uploads (`expo/fetch`) |
-| `expo-file-system` | `>=55 <58` | native uploads, native size stat |
-| `expo-image-manipulator` | `>=55 <58` | native image encode, native video thumbnails |
+| `expo` | `>=55 <59` | native uploads (`expo/fetch`) |
+| `expo-file-system` | `>=55 <59` | native uploads, native size stat |
+| `expo-image-manipulator` | `>=55 <59` | native image encode, native video thumbnails |
 | `expo-image-picker` | `>=55 <59` | `/picker` only |
-| `expo-video` | `>=55 <58` | native video thumbnails |
+| `expo-video` | `>=55 <59` | native video thumbnails |
 | `heic2any` | `^0.0.4` | web HEIC → JPEG |
 | `react` | `>=19.2 <20` | client, hooks, processing |
-| `react-native` | `>=0.83 <0.87` | client, hooks, processing |
+| `react-native` | `>=0.83 <0.89` | client, hooks, processing |
 
 ```sh
 bunx expo install expo-file-system expo-image-manipulator expo-video
