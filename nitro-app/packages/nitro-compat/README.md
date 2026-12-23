@@ -5,7 +5,7 @@ Reusable React Native, Expo, and Reanimated compatibility layer plus parameteriz
 ## What is inside
 
 - `src/rn/`: React Native surface drawn with NitroUI views and `@mrmeg/nitro-host`, including native recycled `FlatList`/`SectionList` on NitroUI `List` (`FlatList` calls `onEndReached` from measured rows and when its last row mounts; `SectionList` does not yet), native pull-to-refresh (`RefreshControl`), sticky headers, rich styled `Text` (`letterSpacing`, italic, underline, strikethrough, nested styled runs), `TextInput`, `Image`, `ScrollView`, `Animated`, `PanResponder`, `StatusBar`, `Alert`, `Modal`, and `WindowPortal`.
-- `src/shims/`: drop-in modules for `expo-router` (with native `headerRight`/`headerLeft` buttons, `initialLinkState` for the launch link, and `router` calls made before the first screen is up held and run in order once it is), `react-native-reanimated` (main-thread direct-style animations), `expo-notifications` (backed by `nitro-notifications`), `expo-updates` (backed by `nitro-updates`), `react-native-webview` (backed by `@mrmeg/nitro-host`), `@sentry/react-native` (HTTP Envelope client + native crash flush), `aws-amplify` (Cognito `USER_AUTH` + Managed Login PKCE OAuth2), `expo-image`, `expo-video`, `expo-audio`, `expo-image-picker`, `expo-file-system`, `expo-image-manipulator`, `expo-localization`, `expo-haptics`, `expo-clipboard`, `expo-web-browser`, and `react-native-safe-area-context`.
+- `src/shims/`: drop-in modules for `expo-router` (with native `headerRight`/`headerLeft` buttons, `initialLinkState` for the launch link, `router` calls made before the first screen is up held and run in order once it is, and `usePreventRemove`), `react-native-reanimated` (main-thread direct-style animations), `expo-notifications` (backed by `nitro-notifications`), `expo-updates` (backed by `nitro-updates`), `react-native-webview` (backed by `@mrmeg/nitro-host`), `@sentry/react-native` (HTTP Envelope client + native crash flush), `aws-amplify` (Cognito `USER_AUTH` + Managed Login PKCE OAuth2), `expo-image`, `expo-video`, `expo-audio`, `expo-image-picker`, `expo-file-system`, `expo-image-manipulator`, `expo-localization`, `expo-haptics`, `expo-clipboard`, `expo-web-browser`, and `react-native-safe-area-context`.
 - `src/overlay/`: NitroUI versions of `@mrmeg/expo-ui` native controls (`MotionView`, `IconGlyph`, `nativeSlider`, `glassLayer`, `SegmentedControl`, `keyboardController`, `useWindowInsets`) and `ErrorScreen`.
 - `src/bundler/`: `createNitroCompatPlugin(options)` Rolldown plugin factory.
 
@@ -55,6 +55,33 @@ resolve from the app's install, as if they sat in its `node_modules`, so the bun
 of React, NitroUI and React Navigation.
 
 Route files under `__tests__/` and `*.test.*` / `*.spec.*` files are not routes.
+
+## Holding a screen with unsaved changes
+
+`usePreventRemove` from `expo-router` has Expo Router's contract: the callback is told of a removal
+that was blocked, `repeat` lets the screen go and does the call again, and the function the hook
+returns stops holding the screen until `preventRemove` changes. The question comes before anything
+moves, for `router.replace` too, which here is a push and a later removal of the old screen. A screen
+with two such hooks goes once both have let it.
+
+A pop the platform does itself cannot be held. NitroUI's stack takes the screen off for its back
+button, for iOS's swipe, and for a modal sheet dragged down or tapped outside on Android, before
+navigation hears of it: the question then comes over the screen below, and refusing leaves the native
+stack a screen short of navigation. Android's system Back can be taken first: send it through
+navigation while a screen is held.
+
+```tsx
+import { isRemovalPrevented, navigationRef, subscribeRemovalPrevented } from 'expo-router'
+
+const holding = useSyncExternalStore(subscribeRemovalPrevented, isRemovalPrevented)
+// On each screen of the root stack. With nothing to go back to, Back is left to Android, which leaves the app.
+options={({ navigation }) => ({
+  onAndroidBackPress: holding && navigation.canGoBack() ? () => navigationRef.goBack() : undefined,
+})}
+```
+
+An app that also passes Back to `BackHandler` listeners (the kit's sheets and menus use them) lets
+those answer first: `backPress` and `handleAndroidBack` in the template's `nitro-app/src/App.tsx`.
 
 ## Colour scheme
 

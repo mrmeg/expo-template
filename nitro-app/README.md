@@ -238,14 +238,26 @@ Everything the Expo app shows on a phone, from the same source:
   the place of the one on top; `navigate` to a screen lower in the stack pushes
   it again, as Expo Router's does. A link goes back to a screen the stack has
   and is pushed otherwise. "A screen the stack has" is the same route with the
-  same path params: `units/7` is not `units/9`'s screen. When a screen above it
-  refuses to be removed (`usePreventRemove`), going back changes nothing. A
+  same path params: `units/7` is not `units/9`'s screen. A
   catch-all (`docs/[...slug]`) takes one segment or more, and is matched after
   the routes that name more of the path. An href or link that matches no route,
   or whose escapes are malformed, opens the app's `+not-found` screen (a route
   named `+not-found` in `configureRoutes`), once, with no params, and
   `usePathname` there is `/+not-found`; an app without one gets a
   `[router] no route matches` warning and stays where it is.
+- **Unsaved changes.** `usePreventRemove(changed, ({ repeat }) => …)` holds a
+  screen, as Expo Router's does (`shims/expo-router/usePreventRemove.ts`): a
+  `back`, `replace`, `dismissTo`, `dismissAll`, link or `navigate` to a tab
+  that would remove it asks the callback and moves nothing, `repeat` then does
+  the whole call, and what the hook returns lets a save or a delete leave
+  without asking. A screen held by two forms goes once both have let it.
+  Android's system Back asks too where there is a screen to go back to, because
+  `src/App.tsx` sends it through navigation while `isRemovalPrevented()` is
+  true. What the platform does itself cannot be held: the native back button,
+  iOS's swipe, and dragging down or tapping outside an Android modal sheet.
+  They take the screen off first, so the question comes over the screen below,
+  and a "keep editing" there leaves the native stack a screen short of
+  navigation (issue #324).
 - **Header buttons.** `headerRight` and `headerLeft` are read from their
   element tree and drawn by the platform. A button's colour is a `tintColor`
   prop, a `color` style, or the `color` prop of the button or its icon (an
