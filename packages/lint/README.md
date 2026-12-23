@@ -713,7 +713,7 @@ all.
 
 ## Release
 
-The plugin has the same release path as the other two workspace packages, driven
+The plugin has the same release path as the other workspace packages, driven
 by [`scripts/release-package.mjs`](../../scripts/release-package.mjs):
 
 ```sh
