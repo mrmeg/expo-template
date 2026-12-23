@@ -5,7 +5,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.48.0]
 
-No app code has to change to upgrade from 0.47.0. On a server-rendered web
+No app code has to change to upgrade from 0.47.0, unless it uses one of the 12
+icon names Lucide renamed (under Changed). On a server-rendered web
 route `Tabs`, `Accordion` and `Collapsible` now link each trigger to its panel
 and can come out of a `Hydrated` gate, and an app that wrapped an `Icon` in a
 `View` inside `Glass`, or set a `CardHeader`'s `paddingBottom` to steady the gap
@@ -88,6 +89,22 @@ unselected tab.
   `lib/mediaZoom` and `lib/webFullscreen`. `MotionView` and `overlays`
   resolve to their native file on iOS and Android. The package's internal
   modules stay private: the export map blocks each one by name.
+
+### Changed
+
+- **The Lucide snapshot moves from 1.77.0 to 1.93.0, which renames 12 icons.**
+  `expo-ui-icons` rejects an old name in `client/icons.json` and names the new
+  one: `accessibility` → `person-wheelchair-mobility`, `bike` →
+  `person-cycling`, `link-2` → `link-horizontal`, `link-2-off` →
+  `link-horizontal-off`, `navigation-2` → `navigation-vertical`,
+  `navigation-2-off` → `navigation-vertical-off`, `person-standing` →
+  `person-arms-spread`, `rectangle-landscape-play` →
+  `rectangle-horizontal-play`, `square-split-horizontal` →
+  `square-axis-vertical`, `square-split-vertical` → `square-axis-horizontal`,
+  `unlink` → `link-broken` and `unlink-2` → `link-horizontal-broken`. Run
+  `bunx expo-ui-icons` (and `bunx expo-ui-icons tabs`) after upgrading, even
+  with none of them. Of the glyphs the kit itself draws, only `smartphone`
+  (`ThemeSelector` on iOS and Android) looks different: it is narrower.
 
 ## [0.47.0]
 
