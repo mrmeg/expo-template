@@ -13,12 +13,15 @@ interface AuthWrapperProps {
   fallback?: React.ReactNode;
   /** Show loading indicator while checking auth state */
   showLoading?: boolean;
+  /** Heading level of the default `AuthScreen`'s title on web: 2 under a page that shows its own title. */
+  titleLevel?: 1 | 2;
 }
 
 export function AuthWrapper({
   children,
   fallback,
   showLoading = true,
+  titleLevel,
 }: AuthWrapperProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
@@ -39,7 +42,7 @@ export function AuthWrapper({
 
   if (state !== "authenticated") {
     // Use provided fallback or default to AuthScreen
-    return <>{fallback ?? <AuthScreen />}</>;
+    return <>{fallback ?? <AuthScreen titleLevel={titleLevel} />}</>;
   }
 
   return <>{children}</>;

@@ -147,7 +147,7 @@ Docs index: `AGENTS.md`. Modernization reference:
 ## Adding a New Screen Template Or Demo
 
 1. Scaffold: `bun run generate screen <Name>` — writes `client/templates/<kebab>/Screen.tsx` (reusable, props-driven `<Name>Screen`), `demo.tsx` (what the route renders), `meta.ts` (registry metadata), and the route `app/(main)/(demos)/screen-<kebab>.tsx`. Standalone demos can be hand-written directly under `app/(main)/(demos)/`.
-2. Fill in `meta.ts` (description, icon, order), then `bun run gen:templates` to regenerate `client/templates/registry.generated.ts` (codegen; `bun run gen` regenerates every artifact, and its `--check` gates CI and `bun run verify`).
+2. Fill in `meta.ts` (description, icon, order), then `bun run gen:templates` to regenerate `client/templates/registry.generated.ts` (codegen; `bun run gen` regenerates every artifact, and its `--check` gates CI and `bun run verify`). The template's page in the gallery (`/templates/<id>`) shows its folder and the `tsx` fence under "## Use it" in its `README.md`, copied by `bun run gen:showcase`.
 3. Add a Stack entry in `app/(main)/_layout.tsx` if you need a deep link beyond the demo route.
 4. A hand-written demo instead needs an entry in `DEMOS` in `client/showcase/registry.ts` to reach the Explore tab. The registry test enforces unique ids/routes and that every documented route maps to a real `.tsx` file.
 

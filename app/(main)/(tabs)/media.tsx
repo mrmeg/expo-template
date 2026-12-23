@@ -62,7 +62,8 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { logDev } from "@/client/lib/devtools";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
-import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
+import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { NativeHeaderScrollView, useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
@@ -619,6 +620,7 @@ function useMediaScreenContent() {
 
   const controlsBlock = (
     <>
+      <PageHeading screen="(tabs)" title={tabTitleFor("media")} style={styles.pageHeading} />
       {/* Which folder the grid shows. The kit control carries the touch
           targets, the selected state and the roles. */}
       <View style={styles.filterRow}>
@@ -879,6 +881,11 @@ const createStyles = (theme: Theme) =>
     container: {
       flex: 1,
       backgroundColor: theme.colors.background,
+    },
+    pageHeading: {
+      marginHorizontal: spacing.screenPadding,
+      marginTop: spacing.md,
+      marginBottom: spacing.sm,
     },
     filterRow: {
       paddingHorizontal: spacing.screenPadding,

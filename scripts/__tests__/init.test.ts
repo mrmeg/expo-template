@@ -371,6 +371,16 @@ describe("collectTemplateReferences", () => {
     expect(collectTemplateReferences(files, ["chat"])).toEqual({ chat: ["client/a.ts"] });
   });
 
+  it("ignores a usage example held in a string, such as the gallery's generated docs", () => {
+    const files = [
+      {
+        path: "client/showcase/docs.generated.ts",
+        content: String.raw`"chat": "import { ChatScreen } from \"@/client/templates/chat/Screen\";",`,
+      },
+    ];
+    expect(collectTemplateReferences(files, ["chat"])).toEqual({});
+  });
+
   it("ignores templates that are being kept", () => {
     const files = [
       { path: "client/a.ts", content: "import \"@/client/templates/pricing/Screen\";" },

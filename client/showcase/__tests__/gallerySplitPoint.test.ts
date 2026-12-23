@@ -35,9 +35,11 @@ const CLUSTER_MODULES = [
   "previews",
   "blockStages",
   "details",
+  "samples",
   "ComponentsGalleryScreen",
   "ComponentDetailScreen",
   "BlocksGalleryScreen",
+  "TemplateDetailScreen",
   "ThemedShowcaseScreen",
   "LooksScreen",
   "LookDetailScreen",
@@ -59,6 +61,7 @@ const GALLERY_ROUTES: Record<string, string> = {
   "app/(main)/(demos)/components/index.tsx": "ComponentsGalleryScreen",
   "app/(main)/(demos)/components/[id].tsx": "ComponentDetailScreen",
   "app/(main)/(demos)/blocks/index.tsx": "BlocksGalleryScreen",
+  "app/(main)/(demos)/templates/[id].tsx": "TemplateDetailScreen",
 };
 
 const SOURCE_TREES = ["app", "client", "server", "shared"];
