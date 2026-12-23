@@ -6,7 +6,8 @@
 import "@/test/mockTheme";
 
 import React from "react";
-import { StyleSheet, Text, type ViewStyle } from "react-native";
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+
 import { render, screen } from "@testing-library/react-native";
 
 import {
@@ -18,6 +19,16 @@ import {
   CardTitle,
 } from "../Card";
 import { spacing } from "../../constants/spacing";
+
+// React Native's own resolution of a `style` prop: what reaches the host view.
+// Internal modules, so untyped.
+const { create: createAttributePayload } =
+  require("react-native/Libraries/ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload") as {
+    create: (props: object, validAttributes: object) => Record<string, unknown> | null;
+  };
+const ReactNativeStyleAttributes = (
+  require("react-native/Libraries/Components/View/ReactNativeStyleAttributes") as { default: object }
+).default;
 
 describe("Card", () => {
   it("renders all composed sections in order", async () => {
@@ -56,11 +67,25 @@ describe("Card", () => {
   });
 
   /**
-   * The header's padding per edge, resolved the way React Native does it: a
-   * longhand beats the axis shorthand, which beats `padding`.
+   * On iOS and Android the header's style is what 0.47.0 composed, for every
+   * style a caller passes: `padding` under `paddingBottom`, then the caller's.
+   * The web's one-longhand-per-edge split (Card.web.test.tsx) is not applied
+   * here, because React Native resolves a style array by property and an
+   * `undefined` or `null` in a caller's style clears exactly that property:
+   * over three longhands it cleared an edge the shorthand used to hold.
    */
-  describe("CardHeader padding", () => {
-    async function headerPadding(style?: ViewStyle | ViewStyle[]) {
+  describe("CardHeader padding on native", () => {
+    /** The style array 0.47.0's `CardHeader` rendered. */
+    const header047 = (caller?: StyleProp<ViewStyle>) => [
+      { padding: spacing.cardPadding, paddingBottom: spacing.xs, gap: spacing.xs },
+      caller,
+    ];
+
+    /** What React Native sends the host view for `style`: its Fabric attribute payload. */
+    const payload = (style: StyleProp<ViewStyle>) =>
+      createAttributePayload({ style }, { style: ReactNativeStyleAttributes });
+
+    async function headerStyle(style?: StyleProp<ViewStyle>): Promise<StyleProp<ViewStyle>> {
       await render(
         <Card>
           <CardHeader style={style}>
@@ -68,50 +93,40 @@ describe("Card", () => {
           </CardHeader>
         </Card>,
       );
-      const flat = StyleSheet.flatten(screen.getByText("Plan").parent!.props.style) as ViewStyle;
-      return {
-        flat,
-        top: flat.paddingTop ?? flat.paddingVertical ?? flat.padding,
-        bottom: flat.paddingBottom ?? flat.paddingVertical ?? flat.padding,
-        sides: flat.paddingLeft ?? flat.paddingHorizontal ?? flat.padding,
-      };
+      return screen.getByText("Plan").parent!.props.style;
     }
 
-    it("pads the top and sides by cardPadding and the bottom by xs, as longhands only", async () => {
-      const { flat, top, bottom, sides } = await headerPadding();
+    const EDGES = ["padding", "paddingVertical", "paddingHorizontal", "paddingTop", "paddingBottom"] as const;
+    const VALUES = [24, 0, undefined, null] as const;
+    const callerStyles: Array<[string, StyleProp<ViewStyle>]> = [
+      ["no style", undefined],
+      ...EDGES.flatMap((edge) =>
+        VALUES.map((value): [string, StyleProp<ViewStyle>] => [
+          `${edge}: ${String(value)}`,
+          { [edge]: value } as ViewStyle,
+        ]),
+      ),
+      ["every edge at once", { padding: 1, paddingVertical: 2, paddingHorizontal: 3, paddingTop: 4, paddingBottom: 5 }],
+      ["padding with an undefined top", { padding: 24, paddingTop: undefined }],
+      ["an array", [{ gap: 2 }, { padding: 0 }]],
+      ["an array that sets and then clears", [{ paddingTop: 8 }, { paddingTop: undefined }]],
+      ["a registered style", StyleSheet.create({ own: { paddingVertical: 24 } }).own],
+    ];
 
-      expect({ top, bottom, sides }).toEqual({
-        top: spacing.cardPadding,
-        bottom: spacing.xs,
-        sides: spacing.cardPadding,
+    it.each(callerStyles)("composes %s as 0.47.0 did", async (_name, caller) => {
+      const style = await headerStyle(caller);
+
+      // The same properties with the same values, a held `undefined` included.
+      expect(StyleSheet.flatten(style)).toStrictEqual(StyleSheet.flatten(header047(caller)));
+      // And the same payload for the host view.
+      expect(payload(style)).toStrictEqual(payload(header047(caller)));
+    });
+
+    it("pads the top and sides by cardPadding and the bottom by xs", async () => {
+      expect(payload(await headerStyle())).toMatchObject({
+        padding: spacing.cardPadding,
+        paddingBottom: spacing.xs,
       });
-      // No shorthand for a longhand to race on server-rendered web (#257).
-      expect(flat.padding).toBeUndefined();
-      expect(flat.paddingVertical).toBeUndefined();
-    });
-
-    it("a caller's padding reaches the top and sides; the bottom stays the header's", async () => {
-      expect(await headerPadding({ padding: 24 })).toMatchObject({ top: 24, sides: 24, bottom: spacing.xs });
-    });
-
-    it("a caller's paddingVertical reaches the top only", async () => {
-      expect(await headerPadding({ paddingVertical: 24 })).toMatchObject({
-        top: 24,
-        sides: spacing.cardPadding,
-        bottom: spacing.xs,
-      });
-    });
-
-    it("a caller's paddingHorizontal, paddingTop and paddingBottom each replace that edge", async () => {
-      expect(await headerPadding({ paddingHorizontal: 2, paddingTop: 3, paddingBottom: 5 })).toMatchObject({
-        top: 3,
-        sides: 2,
-        bottom: 5,
-      });
-    });
-
-    it("reads a caller's shorthand out of a style array", async () => {
-      expect(await headerPadding([{ gap: 2 }, { padding: 0 }])).toMatchObject({ top: 0, sides: 0, bottom: spacing.xs });
     });
   });
 });
