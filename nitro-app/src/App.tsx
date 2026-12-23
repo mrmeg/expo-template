@@ -14,7 +14,7 @@ import { confirmUpdateReady } from 'nitro-updates'
 import { createBottomTabNavigator, createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { useSafeAreaInsets } from 'nitro-ui-renderer'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { initialLinkState, navigationRef, syncLocation, watchLinks } from 'expo-router'
+import { initialLinkState, isRemovalPrevented, navigationRef, subscribeRemovalPrevented, syncLocation, watchLinks } from 'expo-router'
 import { colors } from '@mrmeg/expo-ui/constants'
 import { useResources, useTheme } from '@mrmeg/expo-ui/hooks'
 import { InitialSchemeProvider, ScreenChromeContext, syncThemeFromEnvironment } from '@mrmeg/expo-ui/state'
@@ -97,7 +97,7 @@ type ListedOptions = { title?: string; headerShown?: boolean }
 interface Chrome {
   /** The colour of the navigation bar's title and back button. */
   tint: string
-  /** Android Back, while a `BackHandler` listener (an open menu, sheet or dialog) may want it. */
+  /** Android Back, while a `BackHandler` listener (an open menu, sheet or dialog) may want it, or a screen holds its removal. */
   onAndroidBackPress: (() => void) | undefined
 }
 
@@ -137,7 +137,8 @@ function Navigation() {
   }, [foreground, background, muted, mutedForeground])
   // NitroUI hands Android Back to the focused screen's `onAndroidBackPress` in place of popping it.
   const listening = useSyncExternalStore(subscribeBackHandlers, hasBackHandlers)
-  const chrome: Chrome = { tint: theme.colors.foreground, onAndroidBackPress: listening ? handleAndroidBack : undefined }
+  const holding = useSyncExternalStore(subscribeRemovalPrevented, isRemovalPrevented)
+  const chrome: Chrome = { tint: theme.colors.foreground, onAndroidBackPress: listening || holding ? handleAndroidBack : undefined }
   // The link that started the app is in the first frame, rather than pushed once navigation is ready.
   const [launchState] = useState(() => initialLinkState(TABS_SCREEN))
   return (

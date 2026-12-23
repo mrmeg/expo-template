@@ -49,8 +49,16 @@ import { flattenStyle } from '~/rn/style'
 import { Text } from '~/rn/Text'
 import { createNavigationHold, whenRootAppeared } from './hold'
 import { linkState, pathOfLink } from './links'
+import { askBeforeRemoving, withoutAsking } from './usePreventRemove'
 
 export { useFocusEffect, useIsFocused }
+export {
+  isRemovalPrevented,
+  subscribeRemovalPrevented,
+  usePreventRemove,
+  type PreventRemoveEvent,
+  type PreventRemoveOptions,
+} from './usePreventRemove'
 
 type Params = Record<string, string | string[] | undefined>
 type HrefObject = { pathname: string; params?: Record<string, unknown> }
@@ -305,6 +313,12 @@ function indexInStack(state: NavigationState, route: CompiledRoute, params: Para
   return -1
 }
 
+/** A route's key after those of the routes inside it: the order they are asked to go in. */
+function keysWithin(route: { key?: string; state?: AnyState }): string[] {
+  const inside = [...(route.state?.routes ?? [])].reverse().flatMap(each => keysWithin(each as { key?: string; state?: AnyState }))
+  return route.key === undefined ? inside : [...inside, route.key]
+}
+
 /**
  * Opens `href`. Returns true when it did so with `replaceTop`, whose second step runs on a timer.
  *
@@ -316,6 +330,8 @@ function goNow(href: Href, how: How): boolean {
   const state = navigationRef.getRootState()
   const top = state?.routes[state.index]
   const inStack = (name: string) => state?.routes.some(each => each.name === name) === true
+  // What a screen that holds its removal does when the user lets it go.
+  const again = () => hold.submit({ href: href, how: how })
   if (target === undefined) {
     if (!routes.some(route => route.name === NOT_FOUND)) {
       console.warn(`[router] no route matches ${typeof href === 'string' ? href : href.pathname}`)
@@ -323,7 +339,7 @@ function goNow(href: Href, how: How): boolean {
     }
     if (top?.name === NOT_FOUND) return false
     if (how === 'replace') {
-      replaceTop(NOT_FOUND, undefined)
+      replaceTop(NOT_FOUND, undefined, again)
       return true
     }
     navigationRef.dispatch(StackActions.push(NOT_FOUND))
@@ -348,7 +364,7 @@ function goNow(href: Href, how: How): boolean {
       // `dismissTo` with nothing to go back to. Navigating would leave it under the tabs, for Back
       // to return to.
       if (how === 'replace' || how === 'dismissTo') {
-        replaceTop(route.tabOf, inside)
+        replaceTop(route.tabOf, inside, again)
         return true
       }
     }
@@ -360,7 +376,7 @@ function goNow(href: Href, how: How): boolean {
     return false
   }
   if (how === 'replace') {
-    replaceTop(route.name, params)
+    replaceTop(route.name, params, again)
     return true
   }
   if (how === 'dismissTo' || how === 'link') {
@@ -370,10 +386,18 @@ function goNow(href: Href, how: How): boolean {
       // screen of this name whatever record it shows, so the screens above are popped by count.
       const targetKey = state.routes[at]?.key
       const above = state.index - at
-      if (above > 0) navigationRef.dispatch({ ...StackActions.pop(above), target: state.key })
+      if (above > 0) {
+        const pop = { ...StackActions.pop(above), target: state.key }
+        // Asked before the pop, so that `repeat` does both steps: the pop alone would leave the
+        // href's other params behind.
+        const going = state.routes.slice(at + 1, state.index + 1).reverse().flatMap(each => keysWithin(each))
+        if (askBeforeRemoving(going, pop, again)) return false
+        navigationRef.dispatch(pop)
+      }
       // On top now, it is given the href's other params (a query), which moves nothing. A screen
-      // above it can refuse to be removed (`usePreventRemove`): then nothing was popped, and a
-      // `navigate` would push a second copy, or rewrite the params of the screen that stayed.
+      // above it can still refuse to be removed (a `beforeRemove` listener): then nothing was
+      // popped, and a `navigate` would push a second copy, or rewrite the params of the screen
+      // that stayed.
       const after = navigationRef.getRootState()
       if (after?.routes[after.index]?.key === targetKey) {
         // Aimed at the root stack: a navigator inside the screen may have a route of this name too.
@@ -383,7 +407,7 @@ function goNow(href: Href, how: How): boolean {
     }
     if (how === 'dismissTo') {
       // Not in the stack: it takes the place of the screen on top, as in Expo Router.
-      replaceTop(route.name, params)
+      replaceTop(route.name, params, again)
       return true
     }
     // A link to a screen the stack does not have opens it over the one on top. `navigate` would
@@ -530,10 +554,14 @@ let cancelActiveReplaceGuard: (() => void) | undefined
  * React Navigation's own REPLACE swaps the top route in one step. NitroUI 0.6.1's
  * native stack reads a top screen that went away as the user going back, and
  * answers by popping the screen that replaced it.
+ *
+ * A screen that holds its removal (`usePreventRemove`) is asked before the push. Asked by the
+ * second step, it would be under the new screen already. `again` is the call to make if it is let go.
  */
-function replaceTop(name: string, params: object | undefined): void {
+function replaceTop(name: string, params: object | undefined, again: () => void): void {
   const before = navigationRef.getRootState()
   const replaced = before?.routes[before.index]
+  if (replaced !== undefined && askBeforeRemoving(keysWithin(replaced), StackActions.replace(name, params), again)) return
   const themeStore = useThemeStore as unknown as ThemeOverrideStoreLike
   const beforeTheme = snapshotOverrides(themeStore)
   cancelActiveReplaceGuard?.()
@@ -551,10 +579,13 @@ function replaceTop(name: string, params: object | undefined): void {
     const routes = state.routes.filter(candidate => candidate.key !== replaced.key)
     // Gone already (the user went back), or it is the screen on top again: leave the stack alone.
     if (routes.length === state.routes.length || state.routes[state.index]?.key === replaced.key) return
+    const leaving = state.routes.filter(candidate => candidate.key === replaced.key).flatMap(each => keysWithin(each))
     // A replace made just before this one may still be guarding.
     cancelActiveReplaceGuard?.()
     cancelActiveReplaceGuard = runGuardedReplaceReset(beforeTheme, themeStore, () => {
-      navigationRef.dispatch({ ...CommonActions.reset({ ...state, routes: routes, index: routes.length - 1 } as never), target: state.key })
+      withoutAsking(leaving, () => {
+        navigationRef.dispatch({ ...CommonActions.reset({ ...state, routes: routes, index: routes.length - 1 } as never), target: state.key })
+      })
     })
   }, PUSH_SETTLES_MS)
 }
