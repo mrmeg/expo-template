@@ -703,6 +703,51 @@ describe("trigger and panel ids on web", () => {
       expectNoHydrationErrors();
     });
 
+    it("keeps the link when the panel or its trigger is replaced in one commit", async () => {
+      // The old half leaves the registry and the new one joins it in the same
+      // commit: leaving last would drop the link of a panel that is there.
+      const app = (key: string, id?: string) => (
+        <Tabs value="plan" onValueChange={() => {}}>
+          <TabsList>
+            <TabsTrigger key={`trigger-${key}`} value="plan">
+              <Text testID="plan-trigger">Plan</Text>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent key={`panel-${key}`} value="plan" {...({ id } as object)}>
+            <Text testID="plan-panel">Monthly</Text>
+          </TabsContent>
+        </Tabs>
+      );
+      container.innerHTML = renderOnServer(app("a"));
+      await hydrate(app("a"));
+      const before = panelOf("plan-panel");
+
+      for (const next of [app("b"), app("c", "own-panel"), app("d")]) {
+        await rerender(next);
+        const { panel } = expectLinked(tabTrigger("plan"), "plan-panel");
+        expect(panel).not.toBe(before);
+        expect(panel.getAttribute("aria-labelledby")).toBe(tabTrigger("plan").id);
+        expect(duplicateIds()).toEqual([]);
+        expect(danglingReferences()).toEqual([]);
+      }
+      expectNoHydrationErrors();
+    });
+
+    it("links under Strict Mode, which runs every effect twice", async () => {
+      const app = (value: string) => (
+        <React.StrictMode>
+          <Invoices value={value} />
+        </React.StrictMode>
+      );
+      container.innerHTML = renderOnServer(app("paid"));
+      await hydrate(app("paid"));
+      expectTabsLinked("paid", ["past due"]);
+
+      await rerender(app("past due"));
+      expectTabsLinked("past due", ["paid"]);
+      expect(recoverableErrors).toEqual([]);
+    });
+
     it("names no trigger from a panel the server renders before its tab list", async () => {
       // A panel rendered first cannot know the id its trigger will have, and
       // no link is better than one that may name nothing.
