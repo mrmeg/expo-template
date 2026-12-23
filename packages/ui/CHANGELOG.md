@@ -10,10 +10,14 @@ icon names Lucide renamed (under Changed). On a server-rendered web
 route `Tabs`, `Accordion` and `Collapsible` now link each trigger to its panel
 and can come out of a `Hydrated` gate, and an app that wrapped an `Icon` in a
 `View` inside `Glass`, or set a `CardHeader`'s `paddingBottom` to steady the gap
-under it, can drop that. A test that reads `aria-controls` on an `Accordion`,
-`Collapsible` or `Tabs` trigger finds it only once the panel it names is in
-the document: none in server-rendered HTML, none on a closed item or an
-unselected tab.
+under it, can drop that. An app that worked around one of the contrast faults
+below can drop that too: a `border` color changed for a `ToggleGroup` or
+`Toggle`, a spinner of its own in a loading `Button`, a focus ring redrawn
+around a `TextInput` with its own radius, and `focusRing: "offset"` or a darker
+`warning` set only to reach 3:1 on the focus halo or the toast's glyph. A test
+that reads `aria-controls` on an `Accordion`, `Collapsible` or `Tabs` trigger
+finds it only once the panel it names is in the document: none in
+server-rendered HTML, none on a closed item or an unselected tab.
 
 ### Fixed
 
@@ -74,6 +78,31 @@ unselected tab.
   selected segment under the `"surface"` treatment is `background` in light and
   `borderStrong` in dark (since 0.47.0); the prop's doc, the README and
   `docs/brand.md` still said `background` for both. No behavior changed.
+
+- **An unselected `ToggleGroup` or `Toggle` item has a visible edge.** The
+  `default`, `outline` and `chip` items of a group, and the `default` `Toggle`,
+  drew it in `border`, 1.26:1 on the light background and 1.31:1 on the dark
+  one. They now draw `input`, as `Select`, `InputOTP` and the outline `Button`
+  do: 3.28:1 and 3.45:1. A selected item keeps its `primary` edge and fill.
+- **`Button`'s spinner is the color of its label.** It took the preset's text
+  color and ignored `disabledTextStyle`, so a loading button with a `muted`
+  `disabledStyle` had a near-white spinner on near-white. It now takes the color
+  the label has in that state, `textStyle` and `disabledTextStyle` included,
+  and a button whose label is composed from children takes it from those props
+  too. A button that sets neither looks the same.
+- **Web: the focus ring of a `TextInput` follows the field's corners.** A field
+  with its own `borderRadius`, or a single corner, in `style` or `focusedStyle`
+  got a ring at the look's field radius, such as an 8 px ring on a 26 px pill.
+- **Web: the soft focus halo reaches 3:1 with a brand-colored `ring`.** It drew
+  every `ring` at 50%, which clears 3:1 only when `ring` is near black (near
+  white in dark). A lighter one is now drawn just strong enough to reach 3:1 on
+  `background`: `#0F766E` on white goes from 2.14:1 to 3.07:1, at 70%. The
+  default ring is unchanged. A `ring` under 3:1 when solid is drawn solid, and
+  needs a darker value to pass.
+- **A toast's status glyph reads at 3:1.** The default light `warning` was
+  2.15:1 on the toast. The glyph alone is now moved toward the toast's text
+  color until it reaches 3:1 (`#C6800B`, 3.23:1), and so is a look's own status
+  color, such as `classicLook`'s light `success`. The tokens keep their values.
 
 ### Added
 

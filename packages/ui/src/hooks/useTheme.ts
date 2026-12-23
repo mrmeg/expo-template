@@ -22,6 +22,7 @@ import {
 } from "../state/themeStore";
 import { useThemeColorScope } from "../state/themeColorScope";
 import { LookScopeContext } from "../lib/scopeContexts";
+import { contrastRatio, MIN_GRAPHIC_CONTRAST, mix, parseRgb } from "../lib/colorContrast";
 import { useInitialScheme } from "../state/initialScheme";
 import { spacing as spacingConstants } from "../constants/spacing";
 
@@ -54,6 +55,27 @@ function getCachedOrCompute(key: string, compute: () => string): string {
   const result = compute();
   contrastCache.set(key, result);
   return result;
+}
+
+/**
+ * How strong the soft focus halo draws `ring`: 50%, or the least step above it
+ * (5% each) at which the halo reaches 3:1 on `background`. A `ring` under 3:1
+ * when solid gets the solid color, the most it can give. Takes literal colors.
+ */
+function softHaloAlpha(ring: string, background: string): number {
+  return Number(getCachedOrCompute(`halo-${ring}-${background}`, () => {
+    const ringRgb = parseRgb(ring);
+    const backgroundRgb = parseRgb(background);
+    if (!ringRgb || !backgroundRgb) return "0.5";
+    let percent = 50;
+    while (
+      percent < 100 &&
+      contrastRatio(mix(backgroundRgb, ringRgb, percent / 100), backgroundRgb) < MIN_GRAPHIC_CONTRAST
+    ) {
+      percent += 5;
+    }
+    return String(percent / 100);
+  }));
 }
 
 /**
@@ -436,11 +458,11 @@ export function useTheme(): ExtendedColorScheme & {
     } as ViewStyle;
   }, [theme, elevation]);
 
-  // `focusRing: "soft"` (default) is a 3px `ring` halo at 50%, flush against
-  // the element; it ignores `offset`. The `ring` token is dark enough in both
-  // schemes (neutral900 light, neutral300 dark) for the halo to clear 3:1 as
-  // drawn. "offset" is a `offset`px `background` gap (2 by default) plus a 2px
-  // `ring` band outside it.
+  // `focusRing: "soft"` (default) is a 3px `ring` halo, flush against the
+  // element; it ignores `offset`. It is drawn at 50%, where the package's own
+  // `ring` (neutral900 light, neutral300 dark) clears 3:1; a lighter brand
+  // `ring` is drawn stronger (see `softHaloAlpha`). "offset" is a `offset`px
+  // `background` gap (2 by default) plus a 2px `ring` band outside it.
   const getFocusRingStyle = useCallback((offset = 2): ViewStyle => {
     if (Platform.OS !== "web") {
       return {};
@@ -448,14 +470,17 @@ export function useTheme(): ExtendedColorScheme & {
 
     if (focusRing === "soft") {
       return {
-        boxShadow: `0 0 0 3px ${withAlpha(theme.colors.ring, 0.5)}`,
+        boxShadow: `0 0 0 3px ${withAlpha(theme.colors.ring, softHaloAlpha(
+          resolveRawColor(theme.colors.ring, effectiveScheme, contrast),
+          resolveRawColor(theme.colors.background, effectiveScheme, contrast),
+        ))}`,
       } as ViewStyle;
     }
 
     return {
       boxShadow: `0 0 0 ${offset}px ${theme.colors.background}, 0 0 0 ${offset + 2}px ${theme.colors.ring}`,
     } as ViewStyle;
-  }, [focusRing, theme.colors.background, theme.colors.ring]);
+  }, [focusRing, theme.colors.background, theme.colors.ring, effectiveScheme, contrast]);
 
   // Helper to calculate contrast ratio between two colors.
   // On web theme colors are `var(--c-*)` strings, which cannot be parsed —

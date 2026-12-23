@@ -533,7 +533,8 @@ Semantic tokens on `theme.colors`: `surfaceSunken`, `background`, `foreground`,
 color, `secondary` a neutral secondary surface, `accent` the teal highlight
 (the selection dot and fills), `link` the teal for link text (Button's `link`
 preset, "See all" actions; light `#0F766E`, dark `#5EEAD4`), `input` the edge of
-a form control (field, Select, outline Button, OTP cell; light
+a form control (field, Select, outline Button, OTP cell, unselected
+`Toggle` or `ToggleGroup` item; light
 `#8E8E8E`, dark `#666666`, 3:1 on `background`, `card` and `popover`), `ring` the
 focus outline (a native text field's edge moves to it while focused). The built-in palette is Tailwind's
 neutral greys (light text `#0A0A0A`, primary `#171717`, border `#E5E5E5`; dark
@@ -847,7 +848,7 @@ exported from `state`:
 | `segmentedSelection` | `"surface"`, `"accent"` | The drawn SegmentedControl's selected segment (web, and `size="lg"`): a raised segment on the `muted` track (`background` in light, `borderStrong` in dark), or an `accent` fill |
 | `switchTrack` | `"primary"`, `"accent"` | Switch's on-track (`primary` on every platform; `accent` keeps the iOS system green) |
 | `eyebrow` | `"sentence"`, `"uppercase"` | The `eyebrow` role: 13 medium as written, or 12 semibold uppercase with +0.08em tracking |
-| `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, or a 2px `background` gap plus a 2px `ring` |
+| `focusRing` | `"soft"`, `"offset"` | Web focus ring: a 3px `ring` halo at 50%, drawn stronger where a lighter `ring` needs it to reach 3:1 on `background` (a `ring` under 3:1 when solid cannot), or a 2px `background` gap plus a 2px `ring` |
 | `elevation` | `"hairline"`, `"layered"` | Only the `subtle` shadow: a 1px light shadow (none in dark), or the dual-layer shadow with the dark top highlight |
 | `chrome` | `"solid"`, `"glass"` | Read by the host app, not the kit: its tab bar, top bar and headers as `Glass`, and an `AmbientGlow` behind its screens' tops |
 | `surface` | `"flat"`, `"lit"` | `Card` (the `default` variant) and `Drawer` panels: flat fills, or a soft `accent` light from their top (a band behind a drawer's header), with a 1px top highlight on cards in dark. `useLitSurface` lights an app's own surface the same way |

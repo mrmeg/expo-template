@@ -595,6 +595,30 @@ describe("useTheme", () => {
       }
     });
 
+    it.each([
+      // teal700 on white: 2.14:1 at 50%, 3.07:1 at 70%.
+      ["raises a brand ring that is too light at 50%", "light", "#0F766E", 0.7],
+      // teal300 on neutral950: 3.92:1 at 50%.
+      ["leaves a brand ring that already reads at 50%", "dark", "#5EEAD4", 0.5],
+      // teal500 on white is 2.49:1 when solid: the most it can give.
+      ["draws a ring under 3:1 when solid at full strength", "light", "#14B8A6", 1],
+      ["stays at 50% for a color it cannot read", "light", "rebeccapurple", 0.5],
+    ] as const)("%s", async (_name, scheme, ring, alpha) => {
+      const originalOS = Platform.OS;
+      const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+      useThemeStore.setState({ userTheme: scheme, colorOverrides: { [scheme]: { ring } } });
+
+      try {
+        const { result } = await renderHook(() => useTheme());
+        const style = result.current.getFocusRingStyle() as Record<string, unknown>;
+        expect(style.boxShadow).toBe(`0 0 0 3px ${withAlpha(ring, alpha)}`);
+      } finally {
+        consoleError.mockRestore();
+        Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
+      }
+    });
+
     it('keeps the two-band "offset" ring behind the focusRing treatment', async () => {
       const originalOS = Platform.OS;
       Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
