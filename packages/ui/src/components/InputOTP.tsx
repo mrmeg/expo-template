@@ -88,6 +88,12 @@ export interface InputOTPProps {
    * @default translateText("otp.input", "Verification code input")
    */
   accessibilityLabel?: string;
+  /**
+   * Accessible name for each cell. Gets the cell's position, counted from 1,
+   * and the number of cells.
+   * @default (position, total) => translateText("otp.digit", `Digit ${position} of ${total}`)
+   */
+  cellLabel?: (position: number, total: number) => string;
 }
 
 const CELL_WIDTH = 36;
@@ -139,6 +145,7 @@ function InputOTP({
   cellStyle,
   focusedStyle,
   accessibilityLabel,
+  cellLabel,
 }: InputOTPProps) {
   const { theme } = useTheme();
   // `ComponentRef<typeof RNTextInput>` rather than RN 0.88's `TextInputInstance`,
@@ -245,6 +252,7 @@ function InputOTP({
               key={index}
               index={index}
               total={length}
+              label={cellLabel?.(index + 1, length)}
               char={displayChar}
               isActive={isActive}
               hasError={hasError}
@@ -274,6 +282,8 @@ function InputOTP({
 interface OTPCellProps {
   index: number;
   total: number;
+  /** The caller's name for this cell (`cellLabel`), if it gave one. */
+  label?: string;
   char: string;
   isActive: boolean;
   hasError: boolean;
@@ -287,6 +297,7 @@ interface OTPCellProps {
 function OTPCell({
   index,
   total,
+  label,
   char,
   isActive,
   hasError,
@@ -314,6 +325,7 @@ function OTPCell({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={
+        label ??
         translateText("otp.digit", `Digit ${index + 1} of ${total}`, { n: index + 1, total }) ??
         `Digit ${index + 1} of ${total}`
       }

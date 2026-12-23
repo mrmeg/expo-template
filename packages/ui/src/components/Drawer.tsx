@@ -181,6 +181,12 @@ interface DrawerContentProps extends ViewProps {
   swipeThreshold?: number;
   /** Velocity threshold for quick swipe */
   velocityThreshold?: number;
+  /**
+   * Accessible name for the backdrop, which closes an overlay drawer when
+   * pressed. The rail has no backdrop.
+   * @default translateText("drawer.closeDrawer", "Close drawer")
+   */
+  backdropLabel?: string;
   /** Optional style override */
   style?: StyleProp<ViewStyle>;
   /** Children components */
@@ -472,6 +478,7 @@ function DrawerOverlayContent({
   swipeEnabled = true,
   swipeThreshold = 0.3,
   velocityThreshold = 500,
+  backdropLabel,
   style: styleOverride,
   children,
   ...props
@@ -790,7 +797,7 @@ function DrawerOverlayContent({
           style={StyleSheet.absoluteFill}
           onPress={handleBackdropPress}
           accessibilityRole="button"
-          accessibilityLabel={translateText("drawer.closeDrawer", "Close drawer") ?? "Close drawer"}
+          accessibilityLabel={backdropLabel ?? translateText("drawer.closeDrawer", "Close drawer") ?? "Close drawer"}
         />
       </Animated.View>
 
@@ -874,6 +881,7 @@ function DrawerRailContent({
   swipeEnabled: _swipeEnabled,
   swipeThreshold: _swipeThreshold,
   velocityThreshold: _velocityThreshold,
+  backdropLabel: _backdropLabel,
   style: styleOverride,
   children,
   ...props

@@ -242,4 +242,52 @@ describe("TextInput on web", () => {
       configureExpoUiI18n(null);
     }
   });
+
+  it("names its controls from the field's own label props, over the keys", async () => {
+    configureExpoUiI18n((key) => ({ "input.clear": "Borrar campo", "input.error": "Error de campo" })[key] ?? key);
+    try {
+      const { rerender } = await render(
+        <TextInput value="tea" clearable clearLabel="Clear search" placeholder="Field" />
+      );
+      expect(screen.getByLabelText("Clear search")).toBeTruthy();
+      expect(screen.queryByLabelText("Borrar campo")).toBeNull();
+
+      // The clear button beside a right element takes the same name.
+      await rerender(
+        <TextInput value="tea" clearable clearLabel="Clear search" rightElement={<View />} placeholder="Field" />
+      );
+      expect(screen.getByLabelText("Clear search")).toBeTruthy();
+
+      await rerender(<TextInput value="tea" error errorLabel="Invalid" placeholder="Field" />);
+      expect(screen.getByLabelText("Invalid")).toBeTruthy();
+      expect(screen.queryByLabelText("Error de campo")).toBeNull();
+
+      await rerender(
+        <TextInput
+          value="1234"
+          secureTextEntry
+          showSecureEntryToggle
+          showPasswordLabel="Show PIN"
+          hidePasswordLabel="Hide PIN"
+          placeholder="PIN"
+        />
+      );
+      await fireEvent.press(screen.getByLabelText("Show PIN"));
+      expect(screen.getByLabelText("Hide PIN")).toBeTruthy();
+    } finally {
+      configureExpoUiI18n(null);
+    }
+  });
+
+  it("keeps the English names with no props and no translator", async () => {
+    const { rerender } = await render(<TextInput value="hello" clearable placeholder="Field" />);
+    expect(screen.getByLabelText("Clear input")).toBeTruthy();
+
+    await rerender(<TextInput value="hello" error placeholder="Field" />);
+    expect(screen.getByLabelText("Error")).toBeTruthy();
+
+    await rerender(<TextInput value="secret" secureTextEntry showSecureEntryToggle placeholder="Pass" />);
+    await fireEvent.press(screen.getByLabelText("Show password"));
+    expect(screen.getByLabelText("Hide password")).toBeTruthy();
+  });
 });

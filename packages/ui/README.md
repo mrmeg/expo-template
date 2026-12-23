@@ -975,8 +975,16 @@ configureExpoUiI18n((key, options) => i18n.t(key, options));
 
 If the translator returns `undefined`, an empty string, or the key itself (as
 `i18next` does when a key is missing), the kit uses its English fallback. A
-prop passed directly to a component (such as `accessibilityLabel`,
-`requiredHint`, or `ThemeSelector`'s `labels`) always wins over the key.
+prop passed directly to a component always wins over the key, for a name that
+fits one place ("Clear search" on a search field): `accessibilityLabel` on a
+part that is one control (`Drawer.Close`, `BottomSheet.Close`,
+`BottomSheet.Handle`, `InputOTP`, `MediaScrubber`), a `…Label` prop where a
+component has several (`TextInput`'s `clearLabel`, `showPasswordLabel`,
+`hidePasswordLabel` and `errorLabel`, `BottomSheet`'s `closeLabel`,
+`Drawer.Content`'s `backdropLabel`, `InputOTP`'s `cellLabel`,
+`MediaTile`'s, `MediaSelectionBar`'s and `UploadQueue`'s labels), `requiredHint`, or
+`ThemeSelector`'s `labels`. `Alert.show` takes `buttons`, and `ErrorBoundary`
+a `FallbackComponent`.
 
 #### Translation keys
 
@@ -985,6 +993,7 @@ speaks goes through `configureExpoUiI18n` under these keys:
 
 | Key | English |
 |-----|---------|
+| `alert.ok` | `OK` |
 | `avatar.groupSummary` | `{{count}} avatars` |
 | `carousel.slide` | `Slide {{n}} of {{total}}` |
 | `carousel.status` | `{{n}} of {{total}}` |
@@ -992,6 +1001,9 @@ speaks goes through `configureExpoUiI18n` under these keys:
 | `drawer.closeDrawer` | `Close drawer` |
 | `drawer.collapseSidebar` | `Collapse sidebar` |
 | `drawer.expandSidebar` | `Expand sidebar` |
+| `errorBoundary.description` | `Try again. If it keeps happening, close and reopen the app.` |
+| `errorBoundary.retry` | `Try again` |
+| `errorBoundary.title` | `Something went wrong` |
 | `input.clear` | `Clear input` |
 | `input.error` | `Error` |
 | `input.hidePassword` | `Hide password` |
@@ -1655,9 +1667,9 @@ render from) is written once per page view and then once resizing settles.
   `required` field, `requiredHint` (", required"); the visible label and helper
   text are hidden from assistive tech so they are not read twice. `errorText`
   stays its own element (out of the hint, which can be switched off and whose
-  change is never spoken) and is announced when it appears or changes. Pass a
-  translated `requiredHint` (default `"required"`); the package has no i18n of
-  its own. Web names the field with `aria-label`, describes it with
+  change is never spoken) and is announced when it appears or changes.
+  `requiredHint` defaults to the app's translation of `input.required`
+  (`"required"`). Web names the field with `aria-label`, describes it with
   `aria-describedby` and states `required` with `aria-required`.
 - `BottomSheet` renders the platform's native sheet through `@expo/ui`: iOS
   SwiftUI `.sheet()`, Android Material3 `ModalBottomSheet`, web HTML `<dialog>`. The

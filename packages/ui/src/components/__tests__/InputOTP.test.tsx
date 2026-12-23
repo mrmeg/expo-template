@@ -157,4 +157,29 @@ describe("InputOTP", () => {
       configureExpoUiI18n(null);
     }
   });
+
+  it("names each cell from cellLabel, over the key", async () => {
+    configureExpoUiI18n((key) => (key === "otp.digit" ? "Dígito" : key));
+    try {
+      await render(
+        <InputOTP
+          value=""
+          onChangeText={() => {}}
+          length={3}
+          cellLabel={(position, total) => `Box ${position} of ${total}`}
+        />
+      );
+      expect(screen.getByLabelText("Box 1 of 3")).toBeTruthy();
+      expect(screen.getByLabelText("Box 3 of 3")).toBeTruthy();
+      expect(screen.queryByLabelText("Dígito")).toBeNull();
+    } finally {
+      configureExpoUiI18n(null);
+    }
+  });
+
+  it("keeps the English cell names with no prop and no translator", async () => {
+    await render(<InputOTP value="" onChangeText={() => {}} length={2} />);
+    expect(screen.getByLabelText("Digit 1 of 2")).toBeTruthy();
+    expect(screen.getByLabelText("Digit 2 of 2")).toBeTruthy();
+  });
 });
