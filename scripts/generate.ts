@@ -236,7 +236,7 @@ export const meta: ScreenTemplateEntry = {
   route: "/(main)/(demos)/screen-${kebabName}",
   label: "${label}",
   description: "TODO: one-line description",
-  icon: "layout",
+  icon: "panels-top-left",
   order: 999,
 };
 `;

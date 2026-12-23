@@ -144,6 +144,16 @@ describe("getPlannedFiles — screen", () => {
     expect(meta.content).toContain("route: \"/(main)/(demos)/screen-account-settings\"");
   });
 
+  it("gives the entry an icon the app already registers", () => {
+    const { icons } = JSON.parse(
+      fs.readFileSync(path.join(__dirname, "../../client/icons.json"), "utf8")
+    ) as { icons: string[] };
+    const plan = getPlannedFiles("screen", "AccountSettings");
+    const meta = plan.files.find((f) => f.relativePath.endsWith("meta.ts"))!;
+    const icon = /icon: "([^"]+)"/.exec(meta.content)?.[1];
+    expect(icons).toContain(icon);
+  });
+
   it("flags running the registry codegen as the next step", () => {
     const plan = getPlannedFiles("screen", "Welcome");
     expect(plan.followUps.some((line) => /gen:templates/i.test(line))).toBe(true);
