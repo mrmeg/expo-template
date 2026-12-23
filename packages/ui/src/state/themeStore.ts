@@ -180,8 +180,7 @@ export type ThemeStore = {
    * True once the persisted preference has actually been read (or explicitly
    * set by the user). Until then `userTheme` / `systemTheme` still hold the
    * boot defaults ("system" / light), so a host app that needs to hold a
-   * paint until the real preference is known can wait on this. Mirrors
-   * `hasLoadedOnboarding` in the host app's onboarding store.
+   * paint until the real preference is known can wait on this.
    */
   hasLoadedTheme: boolean;
   /**

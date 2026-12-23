@@ -122,7 +122,8 @@ function ThemeSelector({
     const step =
       event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
         : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-    if (step === 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // A disabled segment can still hold focus, when a save disabled it.
+    if (disabled || step === 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     const next = (index + step + OPTIONS.length) % OPTIONS.length;
     select(OPTIONS[next].value);

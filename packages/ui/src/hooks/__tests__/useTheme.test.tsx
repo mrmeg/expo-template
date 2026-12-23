@@ -603,11 +603,12 @@ describe("useTheme", () => {
       // teal500 on white is 2.49:1 when solid: the most it can give.
       ["draws a ring under 3:1 when solid at full strength", "light", "#14B8A6", 1],
       ["stays at 50% for a color it cannot read", "light", "rebeccapurple", 0.5],
-    ] as const)("%s", async (_name, scheme, ring, alpha) => {
+      ["stays at 50% when the override leaves `background` undefined", "light", "#0F766E", 0.5, { background: undefined }],
+    ] as const)("%s", async (_name, scheme, ring, alpha, more = {}) => {
       const originalOS = Platform.OS;
       const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
       Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
-      useThemeStore.setState({ userTheme: scheme, colorOverrides: { [scheme]: { ring } } });
+      useThemeStore.setState({ userTheme: scheme, colorOverrides: { [scheme]: { ring, ...more } } });
 
       try {
         const { result } = await renderHook(() => useTheme());

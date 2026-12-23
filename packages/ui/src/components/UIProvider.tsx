@@ -125,7 +125,8 @@ export function UIProvider({
   return (
     <WebDocumentScrollContext.Provider value={documentScroll}>
       <ScreenBackdropContext.Provider value={screenBackdrop}>
-        <InitialSchemeProvider scheme={initialScheme ?? inheritedScheme}>
+        {/* An outer hint is kept on web only: native has no server render to match. */}
+        <InitialSchemeProvider scheme={initialScheme ?? (Platform.OS === "web" ? inheritedScheme : undefined)}>
           {/* A React 19 style resource: hoisted into <head> on the server and
               deduped by `href` on the client, so the first paint already
               scrolls the document and hydration has nothing to compare. */}

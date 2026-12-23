@@ -303,10 +303,14 @@ describe("Drawer web keyboard focus and aria-hidden", () => {
     );
     await mount(drawers(true, false));
     await mount(drawers(true, true));
+    // Each keeps its own place in the portal: the second does not replace the first.
+    expect(document.body.textContent).toContain("Menu");
+    expect(document.body.textContent).toContain("Filters");
     dispatchKeyDown("Escape");
     expect(closed).toEqual(["second"]);
 
     await mount(drawers(true, false));
+    expect(document.body.textContent).toContain("Menu");
     dispatchKeyDown("Escape");
     expect(closed).toEqual(["second", "first"]);
   });

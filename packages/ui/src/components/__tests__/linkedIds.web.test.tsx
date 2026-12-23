@@ -89,7 +89,7 @@ jest.mock("../../hooks/useTheme", () => ({
 const { act } = require("react") as typeof import("react");
 const { createRoot, hydrateRoot } = require("react-dom/client") as typeof import("react-dom/client");
 const { renderToString } = require("react-dom/server") as typeof import("react-dom/server");
-const { Text } = require("react-native") as typeof import("react-native");
+const { Text, View } = require("react-native") as typeof import("react-native");
 const { Accordion, AccordionContent, AccordionItem, AccordionTrigger } =
   require("../Accordion") as typeof import("../Accordion");
 const { Collapsible, CollapsibleContent, CollapsibleTrigger } =
@@ -730,6 +730,38 @@ describe("trigger and panel ids on web", () => {
         expect(duplicateIds()).toEqual([]);
         expect(danglingReferences()).toEqual([]);
       }
+      expectNoHydrationErrors();
+    });
+
+    it("links a panel drawn by the caller's own element (`asChild`)", async () => {
+      const app = (value: string) => (
+        <Tabs value={value} onValueChange={() => {}}>
+          <TabsList>
+            {["plan", "team"].map((tab) => (
+              <TabsTrigger key={tab} value={tab}>
+                <Text testID={`${tab}-trigger`}>{tab}</Text>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {["plan", "team"].map((tab) => (
+            <TabsContent key={tab} value={tab} asChild>
+              <View>
+                <Text testID={`${tab}-panel`}>Panel: {tab}</Text>
+              </View>
+            </TabsContent>
+          ))}
+        </Tabs>
+      );
+      container.innerHTML = renderOnServer(app("plan"));
+      expect(text("plan-panel")).not.toBeNull();
+      await hydrate(app("plan"));
+      expectLinked(tabTrigger("plan"), "plan-panel");
+
+      await rerender(app("team"));
+      expect(text("plan-panel")).toBeNull();
+      expectLinked(tabTrigger("team"), "team-panel");
+      expect(tabTrigger("plan").hasAttribute("aria-controls")).toBe(false);
+      expect(danglingReferences()).toEqual([]);
       expectNoHydrationErrors();
     });
 

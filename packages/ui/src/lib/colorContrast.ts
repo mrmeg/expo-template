@@ -10,8 +10,13 @@ export type Rgb = [number, number, number];
 /** The WCAG floor for a part of the UI that carries meaning (1.4.11). */
 export const MIN_GRAPHIC_CONTRAST = 3;
 
-/** Hex or `rgb()` / `rgba()` (alpha dropped); `null` for anything else. */
-export function parseRgb(color: string): Rgb | null {
+/**
+ * Hex or `rgb()` / `rgba()` (alpha dropped); `null` for anything else. That
+ * includes what is not a string: an override may be `undefined`, or a
+ * `PlatformColor`, whatever its type says.
+ */
+export function parseRgb(color: unknown): Rgb | null {
+  if (typeof color !== "string") return null;
   const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(color);
   if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
   let hex = color.trim().replace(/^#/, "");

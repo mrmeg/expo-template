@@ -1,4 +1,4 @@
-import React, { createContext, use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useReducer, useRef } from "react";
+import React, { createContext, use, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useState, useReducer, useRef } from "react";
 import {
   BackHandler,
   View,
@@ -485,6 +485,9 @@ function DrawerOverlayContent({
 }: DrawerContentProps) {
   const drawerContext = useDrawerContext();
   const { open, onOpenChange, side, width, closeOnBackdropPress } = drawerContext;
+  // One entry per drawer: the host keeps one element per name, so a second
+  // open drawer under a shared name would replace the first.
+  const portalName = `drawer-portal-${useId()}`;
   const { theme } = useTheme();
   const overlayEdge = useOverlayEdge();
   // `surface: "lit"`: a band of accent light across the panel's top.
@@ -836,7 +839,7 @@ function DrawerOverlayContent({
   );
 
   const contentElement = (
-    <Portal name="drawer-portal">
+    <Portal name={portalName}>
       <FullWindowOverlay>
         {/* Re-provide context inside Portal since Portal breaks context tree */}
         <DrawerContext.Provider value={drawerContext}>
