@@ -305,7 +305,7 @@ const DECLARED_FIXTURES: MediaFixture[] = [
   img("img-orient-exif6", "orientation", "EXIF orientation 6", "orient-exif6.jpg", {
     width: 800,
     height: 450,
-    note: "landscape pixels, EXIF Orientation 6: must display portrait (450x800)",
+    note: "landscape pixels, EXIF orientation 6: must display portrait (450x800)",
   }),
 
   img("img-color-p3", "color", "Display P3", "color-p3.jpg", { width: 1200, height: 800, note: "embedded Display P3 profile" }),
