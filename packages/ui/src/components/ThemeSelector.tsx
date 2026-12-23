@@ -115,6 +115,18 @@ function ThemeSelector({
     (onValueChange ?? setTheme)(next);
   };
 
+  // Web: one Tab stop, and the arrow keys choose, as in `RadioGroup`.
+  const handleKeyDown = (event: any, index: number) => {
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (step === 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const next = (index + step + OPTIONS.length) % OPTIONS.length;
+    select(OPTIONS[next].value);
+    event.currentTarget.parentElement?.children[next]?.focus();
+  };
+
   // Placement in the parent. Like `Button`, the compact track is content-sized
   // and follows the parent's `alignItems` (`center` or `flex-end`) through a
   // layout-only wrapper View, while keeping `alignSelf: "flex-start"` inside so
@@ -154,6 +166,7 @@ function ThemeSelector({
             selected={option.value === selected}
             disabled={disabled}
             onPress={() => select(option.value)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
           />
         ))}
       </View>
@@ -171,9 +184,11 @@ interface SegmentProps {
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
+  /** Web only. */
+  onKeyDown: (event: any) => void;
 }
 
-function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onPress }: SegmentProps) {
+function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onPress, onKeyDown }: SegmentProps) {
   const { theme, getFocusRingStyle } = useTheme();
   const focus = useFocusVisible();
   const color = selected ? theme.colors.text : theme.colors.mutedForeground;
@@ -187,10 +202,11 @@ function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onP
       // react-native-web 0.21 ignores `accessibilityState`, so on web the
       // checked state reaches the DOM only as `aria-checked`. Native reads
       // `accessibilityState` above and is left as it was.
-      {...(Platform.OS === "web" ? { "aria-checked": selected } : null)}
+      {...(Platform.OS === "web"
+        ? { "aria-checked": selected, tabIndex: selected && !disabled ? 0 : -1, ...webSpacePress(onKeyDown) }
+        : null)}
       disabled={disabled}
       onPress={onPress}
-      {...webSpacePress()}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
       // A segment draws 28pt tall inside the 32pt track; slop reaches the

@@ -83,6 +83,7 @@ const { Pressable, Text } = require("react-native") as typeof import("react-nati
 const Menu = require("../DropdownMenu") as typeof import("../DropdownMenu");
 const { RadioGroup, RadioGroupItem } = require("../RadioGroup") as typeof import("../RadioGroup");
 const { Tabs, TabsList, TabsTrigger } = require("../Tabs") as typeof import("../Tabs");
+const { ThemeSelector } = require("../ThemeSelector") as typeof import("../ThemeSelector");
 const { ToggleGroup, ToggleGroupItem } = require("../ToggleGroup") as typeof import("../ToggleGroup");
 
 globals.IS_REACT_ACT_ENVIRONMENT = true;
@@ -163,6 +164,32 @@ it.each(GROUPS)("%s: the same after leaving the group and coming back", async (_
   await focus("outside");
   await focus("b");
   expect(await walk("ArrowLeft", 4)).toEqual(["a", "d", "c", "b"]);
+});
+
+it("ThemeSelector: one Tab stop, and the arrows choose and wrap", async () => {
+  const chosen: string[] = [];
+  function App() {
+    const [value, setValue] = React.useState<"system" | "light" | "dark">("system");
+    return (
+      <ThemeSelector
+        testID="t"
+        value={value}
+        onValueChange={(next) => {
+          chosen.push(next);
+          setValue(next);
+        }}
+      />
+    );
+  }
+  await render(<App />);
+  const stops = () => ["system", "light", "dark"].filter((option) => byId(`t-${option}`).tabIndex === 0);
+  expect(stops()).toEqual(["system"]);
+
+  await focus("t-system");
+  expect(await walk("ArrowRight", 3)).toEqual(["t-light", "t-dark", "t-system"]);
+  expect(await walk("ArrowLeft", 1)).toEqual(["t-dark"]);
+  expect(chosen).toEqual(["light", "dark", "system", "dark"]);
+  expect(stops()).toEqual(["dark"]);
 });
 
 it("DropdownMenu: every kind of item, down and back up, and one that arrives later", async () => {

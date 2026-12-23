@@ -45,6 +45,8 @@ server-rendered HTML, none on a closed item or an unselected tab.
   attribute that react-native-web drops, and fell back to the order they last
   rendered; the kit now sets it. An app that turned `rovingFocus` off on a
   `ToggleGroup` because of this can drop that.
+- **Web: `ThemeSelector` is one Tab stop and the arrow keys choose**, like any
+  radio group. Each of its three options was a stop and the arrows did nothing.
 - **Web: a labeled `RadioGroupItem` or `Checkbox` is one Tab stop.** The row
   around the control was a second one, with no name or role, and so was the
   hidden select target of a `MediaTile`. The kit already marked all three
