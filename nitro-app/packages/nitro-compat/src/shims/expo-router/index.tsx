@@ -199,10 +199,20 @@ function subscribeLocation(listener: () => void): () => void {
   }
 }
 
+/** Expo Router's name for the screen an href that matches no route shows. */
+const NOT_FOUND = '+not-found'
+
+/**
+ * How a call opens its href. `dismissTo` goes back to the screen, or takes the place of the one on
+ * top when the stack has none. `link` is a URL the system handed the app: back to the screen when
+ * the stack has it, and a `navigate` otherwise.
+ */
+type How = 'push' | 'navigate' | 'replace' | 'dismissTo' | 'link'
+
 /** A navigation call, as the hold keeps it until the first screen is up. */
 type HeldCall =
   | {
-    how: 'push' | 'navigate' | 'replace'
+    how: How
     href: Href
     /** Asked when the call's turn comes. False: the call is dropped. A `Redirect` gives it (see there). */
     still?: () => boolean
@@ -225,39 +235,78 @@ function copyOf<Value>(value: Value): Value {
  * before it queues: the caller may change its object, or use it again for the next call, before
  * this one runs.
  */
-function go(href: Href, how: 'push' | 'navigate' | 'replace', still?: () => boolean): void {
+function go(href: Href, how: How, still?: () => boolean): void {
   hold.submit({ how: how, href: copyOf(href), still: still })
 }
 
-function goNow(href: Href, how: 'push' | 'navigate' | 'replace'): void {
+/**
+ * Opens `href`. Returns true when it did so with `replaceTop`, whose second step runs on a timer.
+ *
+ * An href that matches no route opens the app's `+not-found` screen, as Expo Router does, and
+ * never a second copy over one already showing. An app with no such screen gets a warning.
+ */
+function goNow(href: Href, how: How): boolean {
   const target = resolveHref(href)
+  const state = navigationRef.getRootState()
+  const top = state?.routes[state.index]
+  const inStack = (name: string) => state?.routes.some(each => each.name === name) === true
   if (target === undefined) {
-    console.warn(`[router] no route matches ${typeof href === 'string' ? href : href.pathname}`)
-    return
+    if (!routes.some(route => route.name === NOT_FOUND)) {
+      console.warn(`[router] no route matches ${typeof href === 'string' ? href : href.pathname}`)
+      return false
+    }
+    if (top?.name === NOT_FOUND) return false
+    if (how === 'replace') {
+      replaceTop(NOT_FOUND, undefined)
+      return true
+    }
+    navigationRef.dispatch(StackActions.push(NOT_FOUND))
+    return false
   }
   const { route, params } = target
   if (route.tabOf !== undefined) {
     // A tab is reached through the screen that holds the tab bar.
     const inside = { screen: route.name, params: params }
-    const state = navigationRef.getRootState()
-    const top = state?.routes[state.index]
-    if (how === 'replace' && state !== undefined && top !== undefined && top.name !== route.tabOf) {
-      // From a screen outside the tab bar's, a replace has a screen to take out: navigating would
-      // leave it under the tabs, for Back to return to. Where the tab bar's screen is lower in the
-      // stack, going back to it takes this one out; a second copy of it is never pushed.
-      if (state.routes.some(each => each.name === route.tabOf)) {
+    if (how !== 'push' && top !== undefined && top.name !== route.tabOf) {
+      // From a screen above the tab bar's, React Navigation's `navigate` pushes a second copy of
+      // the tab bar's screen over this one. Where that screen is lower in the stack, going back to
+      // it takes out the screens above it and shows the tab. A `push` keeps the copy: Back then
+      // returns to the screen it was made from.
+      if (inStack(route.tabOf)) {
         navigationRef.dispatch(CommonActions.navigate(route.tabOf, inside, { pop: true }))
-      } else {
-        replaceTop(route.tabOf, inside)
+        return false
       }
-      return
+      // No tab bar's screen under this one: a replace has this screen to take out. Navigating
+      // would leave it under the tabs, for Back to return to.
+      if (how === 'replace') {
+        replaceTop(route.tabOf, inside)
+        return true
+      }
     }
     navigationRef.dispatch(CommonActions.navigate(route.tabOf, inside))
-    return
+    return false
   }
-  if (how === 'push') navigationRef.dispatch(StackActions.push(route.name, params))
-  else if (how === 'replace') replaceTop(route.name, params)
-  else navigationRef.dispatch(CommonActions.navigate(route.name, params))
+  if (how === 'push') {
+    navigationRef.dispatch(StackActions.push(route.name, params))
+    return false
+  }
+  if (how === 'replace') {
+    replaceTop(route.name, params)
+    return true
+  }
+  if ((how === 'dismissTo' || how === 'link') && inStack(route.name)) {
+    // Back to the screen, with these params. React Navigation's `navigate` goes back only when
+    // asked to: without `pop` it pushes a second copy.
+    navigationRef.dispatch(CommonActions.navigate(route.name, params, { pop: true }))
+    return false
+  }
+  if (how === 'dismissTo') {
+    // Not in the stack: it takes the place of the screen on top, as in Expo Router.
+    replaceTop(route.name, params)
+    return true
+  }
+  navigationRef.dispatch(CommonActions.navigate(route.name, params))
+  return false
 }
 
 // ---------------------------------------------------------------------------
@@ -443,9 +492,10 @@ function rootScreens(): string {
  */
 function perform(call: HeldCall): number {
   const before = rootScreens()
+  let replaced = false
   if ('href' in call) {
     if (call.still !== undefined && !call.still()) return 0
-    goNow(call.href, call.how)
+    replaced = goNow(call.href, call.how)
   } else if (call.how === 'back') {
     if (navigationRef.canGoBack()) navigationRef.goBack()
   } else {
@@ -453,7 +503,7 @@ function perform(call: HeldCall): number {
   }
   if (rootScreens() === before) return 0
   // A replace is a push, then the old screen taken out once the push has settled.
-  if (call.how === 'replace') return PUSH_SETTLES_MS + UNMOUNT_FLUSH_MS
+  if (replaced) return PUSH_SETTLES_MS + UNMOUNT_FLUSH_MS
   return Platform.OS === 'android' ? 0 : PUSH_SETTLES_MS
 }
 
@@ -505,7 +555,7 @@ export const router = {
   dismissAll() {
     hold.submit({ how: 'dismissAll' })
   },
-  dismissTo: (href: Href) => go(href, 'navigate'),
+  dismissTo: (href: Href) => go(href, 'dismissTo'),
   setParams(params: Record<string, unknown>) {
     if (navigationRef.isReady()) navigationRef.dispatch(CommonActions.setParams(params))
   },
@@ -517,7 +567,8 @@ let launchLinkShown = false
 
 /**
  * The state that shows the link the app was started with, for `NavigationContainer`'s
- * `initialState`: undefined when it was not started from a link, or when no route matches it.
+ * `initialState`: undefined when it was not started from a link, or when no route matches it and
+ * the app has no `+not-found` screen.
  * `root` is the root stack's first screen. Read it once, before navigation mounts; `watchLinks`
  * then leaves that link alone.
  *
@@ -528,8 +579,14 @@ let launchLinkShown = false
 export function initialLinkState(root: string): InitialState | undefined {
   const url = AppEvents.getInitialURL() ?? null
   const path = url === null ? undefined : pathOfLink(url)
-  const target = path === undefined ? undefined : resolveHref(path)
-  if (target === undefined) return undefined
+  if (path === undefined) return undefined
+  const target = resolveHref(path)
+  if (target === undefined) {
+    // A link to nothing starts on the not-found screen, over the root, when the app has one.
+    if (!routes.some(route => route.name === NOT_FOUND)) return undefined
+    launchLinkShown = true
+    return linkState({ name: NOT_FOUND, params: {} }, root) as InitialState
+  }
   launchLinkShown = true
   return linkState({ name: target.route.name, tabOf: target.route.tabOf, params: target.params }, root) as InitialState
 }
@@ -537,14 +594,14 @@ export function initialLinkState(root: string): InitialState | undefined {
 /**
  * Opens the link that started the app, unless `initialLinkState` already showed it, then each one
  * that arrives while it runs. Call once navigation is ready. A link to a screen already in the
- * stack goes back to it, as `navigate` does.
+ * stack goes back to it, and a link that matches no route opens `+not-found`.
  */
 export function watchLinks(): void {
   if (watchingLinks) return
   watchingLinks = true
   const open = (url: string | null) => {
     const path = url === null ? undefined : pathOfLink(url)
-    if (path !== undefined) go(path, 'navigate')
+    if (path !== undefined) go(path, 'link')
   }
   if (!launchLinkShown) void Linking.getInitialURL().then(open)
   Linking.addEventListener('url', event => open(event.url))
@@ -755,6 +812,11 @@ function collectNodeTintColor(
       const resolved = resolveColor(props.tintColor)
       if (resolved !== undefined) return resolved
     }
+    // An icon is given its colour as `color`.
+    if (props.color !== undefined) {
+      const resolved = resolveColor(props.color)
+      if (resolved !== undefined) return resolved
+    }
     const flat = flattenStyle(props.style)
     if (flat?.color !== undefined) {
       const resolved = resolveColor(flat.color)
@@ -789,6 +851,8 @@ export function extractHeaderButtons(
   const handlers = new Map<string, () => void>()
   const seenIds = new Set<string>()
   const resolveColor = options?.resolveColor ?? rgba
+  // A button with no colour of its own takes the screen's, as a header drawn in React would.
+  const screenTint = options?.tintColor === undefined ? undefined : resolveColor(options.tintColor)
 
   let root: unknown = renderer
   if (typeof renderer === 'function') {
@@ -868,7 +932,7 @@ export function extractHeaderButtons(
       const systemIcon = collectNodeIcon(node)
       const a11yState = props.accessibilityState as { disabled?: boolean } | undefined
       const disabled = Boolean(props.disabled === true || a11yState?.disabled === true || props['aria-disabled'] === true)
-      const tintColor = collectNodeTintColor(node, resolveColor)
+      const tintColor = collectNodeTintColor(node, resolveColor) ?? screenTint
       const title = childTitle ?? (systemIcon === undefined ? a11yLabel : undefined)
 
       if (title === undefined && systemIcon === undefined) return
