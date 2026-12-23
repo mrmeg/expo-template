@@ -603,12 +603,11 @@ describe("useTheme", () => {
       // teal500 on white is 2.49:1 when solid: the most it can give.
       ["draws a ring under 3:1 when solid at full strength", "light", "#14B8A6", 1],
       ["stays at 50% for a color it cannot read", "light", "rebeccapurple", 0.5],
-      ["stays at 50% when the override leaves `background` undefined", "light", "#0F766E", 0.5, { background: undefined }],
-    ] as const)("%s", async (_name, scheme, ring, alpha, more = {}) => {
+    ] as const)("%s", async (_name, scheme, ring, alpha) => {
       const originalOS = Platform.OS;
       const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
       Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
-      useThemeStore.setState({ userTheme: scheme, colorOverrides: { [scheme]: { ring, ...more } } });
+      useThemeStore.setState({ userTheme: scheme, colorOverrides: { [scheme]: { ring } } });
 
       try {
         const { result } = await renderHook(() => useTheme());
@@ -617,6 +616,19 @@ describe("useTheme", () => {
       } finally {
         consoleError.mockRestore();
         Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
+      }
+    });
+
+    it("stays at 50% when an override leaves `background` undefined", async () => {
+      const platform = jest.replaceProperty(Platform, "OS", "web");
+      useThemeStore.setState({ userTheme: "light", colorOverrides: { light: { ring: "#0F766E", background: undefined } } });
+
+      try {
+        const { result } = await renderHook(() => useTheme());
+        const style = result.current.getFocusRingStyle() as Record<string, unknown>;
+        expect(style.boxShadow).toBe(`0 0 0 3px ${withAlpha("#0F766E", 0.5)}`);
+      } finally {
+        platform.restore();
       }
     });
 
