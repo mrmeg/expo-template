@@ -1,10 +1,11 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { Theme } from "../constants/colors";
 import { spacing } from "../constants/spacing";
 import { useTheme } from "../hooks/useTheme";
 import { translateText } from "../lib/i18n";
 import { createThemedStyles } from "../lib/themedStyles";
+import { WebStatus } from "../lib/webStatus";
 import { Button } from "./Button";
 import type { IconName } from "./Icon";
 import { IconButton } from "./IconButton";
@@ -197,20 +198,25 @@ function UploadQueueRow({
   const percent = progressPercent(progress);
   const canRetry = status === "failed" && !!onRetry;
   const canRemove = status !== "processing" && status !== "uploading" && !!onRemove;
+  const summary = `${fileName}, ${statusText}`;
+  const finished = status === "done" || status === "failed";
   // A row that moves to done or failed is announced once. Progress ticks and
-  // the first render are not: a live region would read every update.
+  // the first render are not. Queued: files that finish together would cut each
+  // other off on iOS. On web `WebStatus` speaks instead, from the same moves.
   const previousStatus = useRef(status);
   useEffect(() => {
-    if (previousStatus.current !== status && (status === "done" || status === "failed")) {
-      AccessibilityInfo.announceForAccessibility(`${fileName}, ${statusText}`);
+    if (Platform.OS !== "web" && previousStatus.current !== status && finished) {
+      AccessibilityInfo.announceForAccessibilityWithOptions(summary, { queue: true });
     }
     previousStatus.current = status;
-  }, [status, fileName, statusText]);
+  }, [status, finished, summary]);
+  const [arrivedFinished, setArrivedFinished] = useState(finished);
+  if (arrivedFinished && !finished) setArrivedFinished(false);
 
   return (
     <Item testID={testID}>
       {/* A static `Item` is not an accessible element, so the label sits on the wrapper around the name and status. */}
-      <View accessible accessibilityLabel={`${fileName}, ${statusText}`} style={styles.info}>
+      <View accessible accessibilityLabel={summary} style={styles.info}>
         <ItemMedia size={PREVIEW_SIZE} tile icon={kindIcons?.[kind] ?? DEFAULT_KIND_ICONS[kind]}>
           {previewUri ? <Image source={{ uri: previewUri }} alt="" fit="cover" radius="md" style={styles.preview} /> : undefined}
         </ItemMedia>
@@ -225,6 +231,7 @@ function UploadQueueRow({
           ) : null}
         </ItemContent>
       </View>
+      <WebStatus>{finished && !arrivedFinished ? summary : null}</WebStatus>
       {canRetry || canRemove ? (
         <ItemActions style={styles.actions}>
           {canRetry ? (
@@ -255,8 +262,7 @@ function UploadQueueRow({
  * mid-flight can offer remove; both buttons exist only when their handler does.
  *
  * Each row is one screen-reader element reading "file name, status". A row
- * that moves to done or failed is announced once with
- * `AccessibilityInfo.announceForAccessibility`; progress ticks and the first
+ * that moves to done or failed is announced once; progress ticks and the first
  * render are not. Presentational: it holds no queue state, and `UploadQueueEntry` is
  * satisfied structurally by the media package's queue items.
  *

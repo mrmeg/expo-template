@@ -60,7 +60,8 @@ export interface RadioGroupProps extends Omit<RadioGroupPrimitive.RootProps, "st
    */
   size?: RadioGroupSize;
   /**
-   * Whether the group is in an error state
+   * Whether the group is in an error state. A color, and `aria-invalid` on
+   * web; on iOS and Android say what is wrong in text of your own.
    */
   error?: boolean;
   /**
@@ -104,6 +105,8 @@ function RadioGroupRoot({
   return (
     <RadioGroupContext.Provider value={contextValue}>
       <RadioGroupPrimitive.Root
+        // The error is otherwise a color. React Native has no such state.
+        {...(Platform.OS === "web" && error ? { "aria-invalid": true } : null)}
         {...props}
         disabled={disabled}
         value={value}
