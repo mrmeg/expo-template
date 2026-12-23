@@ -18,8 +18,8 @@ around a `TextInput` with its own radius, and `focusRing: "offset"` or a darker
 that reads `aria-controls` on an `Accordion`, `Collapsible` or `Tabs` trigger
 finds it only once the panel it names is in the document: none in
 server-rendered HTML, none on a closed item or an unselected tab. A test that
-spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error
-must spy on `announceForAccessibilityWithOptions`.
+spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error or
+an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`.
 
 ### Fixed
 
@@ -30,6 +30,13 @@ must spy on `announceForAccessibilityWithOptions`.
   cut off the one before, so only the last was heard; they are now queued.
   `InputOTP` announced its `errorText` on no platform, and on web did not mark
   its input invalid. It does both.
+- **Web: `UploadQueue` announces an upload that finishes or fails, and
+  `MediaViewer` the item it moves to**, as they did on iOS and Android.
+  react-native-web's `announceForAccessibility` is an empty function. On iOS two
+  uploads that finish together are now both heard.
+- **Web: `error` on a `Checkbox`, `RadioGroup` or `SelectTrigger` sets
+  `aria-invalid`.** It only changed a color. React Native has no such state, so
+  on iOS and Android the app's own text has to say what is wrong.
 - **Web: the state of these controls reaches a screen reader.** react-native-web
   drops `accessibilityState`, which is where they had it. A `SegmentedControl`
   now says which segment is selected (`aria-pressed`). A `Button`, `Toggle` or

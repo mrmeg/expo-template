@@ -188,6 +188,7 @@
     "./lib/useAnimatedValue": null,
     "./lib/webCollectionItem": null,
     "./lib/webModalFocus": null,
+    "./lib/webStatus": null,
     "./lib/webZoomEvents": null,
     "./lib/MotionView": {
       "@mrmeg/source": {

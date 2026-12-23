@@ -42,7 +42,8 @@ export interface CheckboxProps extends Omit<CheckboxPrimitive.RootProps, "style"
    */
   indeterminate?: boolean;
   /**
-   * Whether the checkbox is in an error state
+   * Whether the checkbox is in an error state. A color, and `aria-invalid` on
+   * web; on iOS and Android say what is wrong in text of your own.
    */
   error?: boolean;
   /**
@@ -141,6 +142,8 @@ function Checkbox({
     <Animated.View style={scaleStyle}>
       <CheckboxPrimitive.Root
         {...labelLink}
+        // The error is otherwise a color. React Native has no such state.
+        {...(Platform.OS === "web" && error ? { "aria-invalid": true } : null)}
         {...props}
         checked={checked}
         onCheckedChange={wrappedOnCheckedChange}
