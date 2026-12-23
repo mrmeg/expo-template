@@ -222,8 +222,12 @@ Everything the Expo app shows on a phone, from the same source:
   `back` or `dismissAll` made before the first screen is up (a notification tap
   that started the app, a `Redirect` in the first screen) is held and run once
   it is, in the order made, as Expo Router's queue does
-  (`shims/expo-router/hold.ts`). Held calls are dropped if navigation unmounts
-  first.
+  (`shims/expo-router/hold.ts`). A held call keeps the href it was made with,
+  waits for the app to be in the foreground, and belongs to the navigation
+  container that was mounted when it was made: if that one unmounts first, the
+  call is dropped. A `Redirect` replaces the screen it is in, as Expo Router's
+  does: when its turn comes with another screen in front it does nothing, and
+  it redirects when its own screen is in front again.
 - **App state.** Active, inactive and background, as `AppState` reports them.
 - **Media.** Native photo library picker (`PHPickerViewController` on iOS,
   Android Photo Picker on Android) with multi-select, metadata and EXIF; local
@@ -456,8 +460,9 @@ What looks like a bug in NitroUI 0.6.1:
   one-step `replace` popped the screen that replaced the old one. Android's
   stack applies each change at once and reports only Back. The router shim
   works around both: it holds calls until the first screen is up and keeps the
-  held ones apart (`shims/expo-router/hold.ts`), and does `replace` as a push
-  that removes the old screen once it has settled. The cause is read from
+  held ones apart (`shims/expo-router/hold.ts`; on Android only a `replace` is
+  waited for), and does `replace` as a push that removes the old screen once it
+  has settled. The cause is read from
   NitroUI's source; the early push with the hold in place has not been run on
   a phone. Not covered: two calls that change the stack within one transition
   later on (a second `push`, or a `back`, within about 0.6 s of a `push`).

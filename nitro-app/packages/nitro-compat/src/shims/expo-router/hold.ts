@@ -4,9 +4,10 @@
  * A call can come before there is anything to navigate: a notification tap that started the app,
  * a `Redirect` in the first screen, a link. Expo Router puts `push`, `navigate`, `replace`, `back`
  * and the `dismiss` calls in a queue and runs them in order once its navigator can take them.
- * This is that queue. A call waits here while no navigator is mounted, and while the mounted
- * one's first screen is still appearing; then the held calls run in the order they were made,
- * each one once.
+ * This is that queue. A call waits here while no navigator is mounted, while the mounted one is
+ * not ready for calls, and while its first screen is still appearing; then the held calls run in
+ * the order they were made, each one once. A call belongs to the navigator that was mounted when
+ * it was made: if that one goes away first, the call goes with it.
  *
  * The second wait is for iOS. NitroUI 0.6.1's native stack hands every change of its screens to
  * UIKit as an animated transition once it is in a window (`HybridNavigationStack.swift`,
@@ -22,8 +23,10 @@
  */
 
 export interface HoldHost<Call> {
-  /** The navigator that can take a call now, or null. Each mount is a different object. */
+  /** The navigator that is mounted, ready for calls or not, or null. Each mount is a different object. */
   navigator(): object | null
+  /** Whether the mounted navigator can take a call now. */
+  ready(): boolean
   /**
    * Runs one call. Returns how long the native stack then needs before the next one, in
    * milliseconds: 0 when the call moved nothing on it.
@@ -40,7 +43,7 @@ export interface HoldHost<Call> {
 export interface NavigationHold<Call> {
   /** Runs the call now, or holds it until the first screen is up and the calls held before it have run. */
   submit(call: Call): void
-  /** Notes a navigator that mounted or went away, instead of waiting for the next call to notice. */
+  /** Notes a navigator that mounted, became ready or went away, instead of waiting for the next call to notice. */
   look(): void
   /** How many calls are held. */
   readonly held: number
@@ -48,6 +51,8 @@ export interface NavigationHold<Call> {
 
 export function createNavigationHold<Call>(host: HoldHost<Call>): NavigationHold<Call> {
   let navigator: object | null = null
+  /** The navigator is ready, and the wait for its first screen has begun. */
+  let appearing = false
   /** The navigator's first screen has appeared. */
   let appeared = false
   /** The held calls are running. A call made meanwhile joins the end, so the order stays. */
@@ -60,19 +65,23 @@ export function createNavigationHold<Call>(host: HoldHost<Call>): NavigationHold
 
   function look(): void {
     const current = host.navigator()
-    if (current === navigator) return
-    // A call held for a navigator belongs to it. Once that navigator is gone the call is dropped,
-    // not run on whichever mounts next. A call made while there was none waits for the first.
-    if (navigator !== null) held = []
-    stopAppearing?.()
-    stopSettling?.()
-    stopAppearing = undefined
-    stopSettling = undefined
-    mount += 1
-    appeared = false
-    replaying = false
-    navigator = current
-    if (current === null) return
+    if (current !== navigator) {
+      // A call held for a navigator belongs to it, whether or not it was ready when the call was
+      // made. Once that navigator is gone the call is dropped, not run on whichever mounts next.
+      // A call made while none was mounted waits for the first.
+      if (navigator !== null) held = []
+      stopAppearing?.()
+      stopSettling?.()
+      stopAppearing = undefined
+      stopSettling = undefined
+      mount += 1
+      appearing = false
+      appeared = false
+      replaying = false
+      navigator = current
+    }
+    if (navigator === null || appearing || !host.ready()) return
+    appearing = true
     const mine = mount
     stopAppearing = host.whenAppeared(() => {
       if (mount !== mine || appeared) return
@@ -136,9 +145,9 @@ function nextFrame(done: () => void): () => void {
 }
 
 export interface AppearOptions {
-  /** Frames to let pass after the navigator is ready. */
+  /** Frames to let pass, one after another, with the app in the foreground. */
   frames: number
-  /** The longest to wait, in milliseconds, when the frames do not come or the app stays out of the foreground. */
+  /** The longest to wait for those frames once the app is in the foreground, in milliseconds. */
   timeoutMs: number
   /** Whether the app is in the foreground now. */
   isActive(): boolean
@@ -148,7 +157,11 @@ export interface AppearOptions {
 
 /**
  * `HoldHost.whenAppeared` for a navigator that has just said it is ready: `done` is called once
- * the app is in the foreground and `frames` frames have passed, or after `timeoutMs`.
+ * `frames` frames have passed in a row with the app in the foreground, or after `timeoutMs` in the
+ * foreground if the frames do not come. Out of the foreground it waits, however long: a frame
+ * there shows nothing, and neither platform's stack should be changed where it cannot be seen
+ * (Android refuses a change to its fragments once the activity has saved its state). Leaving the
+ * foreground starts both the count and the timeout again.
  *
  * Nothing reports that a native screen has appeared. The native stack is attached in the commit
  * that makes the navigator ready, shows its first screen in the layout pass that follows, and
@@ -157,14 +170,22 @@ export interface AppearOptions {
  */
 export function whenRootAppeared(options: AppearOptions, done: () => void): () => void {
   let over = false
+  let active = false
   let frames = 0
   let stopFrame: (() => void) | undefined
   let stopListening: (() => void) | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
+  const pause = () => {
+    active = false
+    frames = 0
+    clearTimeout(timeout)
+    timeout = undefined
+    stopFrame?.()
+    stopFrame = undefined
+  }
   const stop = () => {
     over = true
-    clearTimeout(timeout)
-    stopFrame?.()
+    pause()
     stopListening?.()
   }
   const finish = () => {
@@ -172,17 +193,31 @@ export function whenRootAppeared(options: AppearOptions, done: () => void): () =
     stop()
     done()
   }
-  const check = () => {
-    if (frames >= options.frames && options.isActive()) finish()
-  }
   const frame = () => {
     stopFrame = undefined
+    // The app left the foreground and nothing said so: this frame does not count.
+    if (!options.isActive()) {
+      pause()
+      return
+    }
     frames += 1
-    if (frames < options.frames) stopFrame = nextFrame(frame)
-    check()
+    if (frames >= options.frames) finish()
+    else stopFrame = nextFrame(frame)
   }
-  timeout = setTimeout(finish, options.timeoutMs)
-  stopListening = options.onActiveChange(check)
-  stopFrame = nextFrame(frame)
+  const begin = () => {
+    active = true
+    frames = 0
+    timeout = setTimeout(finish, options.timeoutMs)
+    stopFrame = nextFrame(frame)
+  }
+  const look = () => {
+    if (over) return
+    const now = options.isActive()
+    if (now === active) return
+    if (now) begin()
+    else pause()
+  }
+  stopListening = options.onActiveChange(look)
+  look()
   return stop
 }

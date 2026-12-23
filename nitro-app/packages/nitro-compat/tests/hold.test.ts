@@ -14,8 +14,10 @@ function fakeRouter() {
   const appearing: Array<{ done: () => void; stopped: boolean }> = []
   const settling: Array<{ ms: number; done: () => void; stopped: boolean }> = []
   let mounted: object | null = null
+  let ready = false
   const host: HoldHost<string> = {
     navigator: () => mounted,
+    ready: () => ready,
     run(call) {
       if (call.startsWith('throw')) throw new Error(call)
       ran.push(call)
@@ -46,21 +48,35 @@ function fakeRouter() {
     failures: failures,
     appearing: appearing,
     settling: settling,
-    /** Mounts a navigator and tells the hold, as the container's `ready` event does. */
+    /** Mounts a navigator that is ready and tells the hold, as the container's `ready` event does. */
     mount() {
       mounted = {}
+      ready = true
       hold.look()
     },
     /** Mounts or unmounts without telling the hold: it finds out at its next look. */
     mountQuietly() {
       mounted = {}
+      ready = true
+    },
+    /** Mounts a navigator that cannot take calls yet. Nothing tells the hold: a container says only that it is ready. */
+    attach() {
+      mounted = {}
+      ready = false
+    },
+    /** The mounted navigator can take calls now, and says so. */
+    becomeReady() {
+      ready = true
+      hold.look()
     },
     unmount() {
       mounted = null
+      ready = false
       hold.look()
     },
     unmountQuietly() {
       mounted = null
+      ready = false
     },
     /** The newest wait for a first screen ends: it has appeared. */
     appear() {
@@ -207,6 +223,47 @@ describe('calls made before the first screen is up', () => {
   })
 })
 
+describe('a navigator that is mounted and not ready yet', () => {
+  test('a call made then waits for it to be ready, and then for its first screen', () => {
+    const router = fakeRouter()
+    router.attach()
+    router.hold.submit('push /units/7')
+    expect(router.hold.held).toBe(1)
+    // The first screen is not waited for until there is one on its way.
+    expect(router.appearing.length).toBe(0)
+
+    router.becomeReady()
+    expect(router.appearing.length).toBe(1)
+    expect(router.ran).toEqual([])
+    router.appear()
+    expect(router.ran).toEqual(['push /units/7'])
+  })
+
+  test('a call made then is its own: gone before it was ready, the next navigator does not get the call', () => {
+    const router = fakeRouter()
+    router.attach()
+    router.hold.submit('push /units/7')
+
+    // It never said it was ready, and nothing said it went. Another is there in its place.
+    router.unmountQuietly()
+    router.mount()
+    expect(router.hold.held).toBe(0)
+    router.appear()
+    expect(router.ran).toEqual([])
+  })
+
+  test('a call made before any navigator mounted is still for the first one', () => {
+    const router = fakeRouter()
+    router.hold.submit('push /units/7')
+    router.attach()
+    router.hold.submit('push /settings')
+    router.becomeReady()
+    router.appear()
+    router.settle()
+    expect(router.ran).toEqual(['push /units/7', 'push /settings'])
+  })
+})
+
 describe('a navigator that goes away', () => {
   test('calls held for it are dropped, and its waits are stopped', () => {
     const router = fakeRouter()
@@ -319,6 +376,7 @@ describe('whenRootAppeared', () => {
     const state = { active: active }
     return {
       listeners: listeners,
+      state: state,
       options: {
         frames: 2,
         timeoutMs: 3000,
@@ -356,7 +414,7 @@ describe('whenRootAppeared', () => {
     expect(appeared).toBe(1)
   })
 
-  test('waits for the app to come to the foreground', () => {
+  test('frames that pass out of the foreground do not count', () => {
     jest.useFakeTimers()
     const launching = app(false)
     let appeared = 0
@@ -366,35 +424,92 @@ describe('whenRootAppeared', () => {
     jest.advanceTimersByTime(200)
     expect(appeared).toBe(0)
 
+    // In the foreground now, and the two frames are still to come.
     launching.setActive(true)
+    expect(appeared).toBe(0)
+    jest.advanceTimersByTime(16)
+    expect(appeared).toBe(0)
+    jest.advanceTimersByTime(16)
     expect(appeared).toBe(1)
   })
 
-  test('the foreground alone is not enough: the frames still have to pass', () => {
+  test('leaving the foreground starts the count again', () => {
     jest.useFakeTimers()
-    const launching = app(false)
+    const interrupted = app(true)
     let appeared = 0
-    whenRootAppeared(launching.options, () => {
+    whenRootAppeared(interrupted.options, () => {
       appeared += 1
     })
-    launching.setActive(true)
+    jest.advanceTimersByTime(16)
+
+    // A permission prompt, say, after one frame.
+    interrupted.setActive(false)
+    jest.advanceTimersByTime(500)
+    interrupted.setActive(true)
+    jest.advanceTimersByTime(16)
     expect(appeared).toBe(0)
+    jest.advanceTimersByTime(16)
+    expect(appeared).toBe(1)
+  })
+
+  test('a frame that comes after the app left the foreground unannounced does not count', () => {
+    jest.useFakeTimers()
+    const quiet = app(true)
+    let appeared = 0
+    whenRootAppeared(quiet.options, () => {
+      appeared += 1
+    })
+    jest.advanceTimersByTime(16)
+    quiet.state.active = false
+    jest.advanceTimersByTime(5000)
+    expect(appeared).toBe(0)
+
+    quiet.setActive(true)
     jest.advanceTimersByTime(32)
     expect(appeared).toBe(1)
   })
 
-  test('gives up waiting after the timeout, so a call is not held for good', () => {
+  test('out of the foreground it waits, however long', () => {
     jest.useFakeTimers()
     const background = app(false)
     let appeared = 0
     whenRootAppeared(background.options, () => {
       appeared += 1
     })
-    jest.advanceTimersByTime(2999)
+    jest.advanceTimersByTime(60000)
     expect(appeared).toBe(0)
-    jest.advanceTimersByTime(1)
+    expect(background.listeners.size).toBe(1)
+
+    // The timeout did not run down meanwhile: the frames are waited for from here.
+    background.setActive(true)
+    expect(appeared).toBe(0)
+    jest.advanceTimersByTime(32)
     expect(appeared).toBe(1)
     expect(background.listeners.size).toBe(0)
+  })
+
+  test('in the foreground, gives up on frames that do not come after the timeout', () => {
+    jest.useFakeTimers()
+    const scope = globalThis as { requestAnimationFrame?: unknown; cancelAnimationFrame?: unknown }
+    const before = { request: scope.requestAnimationFrame, cancel: scope.cancelAnimationFrame }
+    // A host that takes the request and never draws.
+    scope.requestAnimationFrame = () => 1
+    scope.cancelAnimationFrame = () => {}
+    try {
+      const frozen = app(true)
+      let appeared = 0
+      whenRootAppeared(frozen.options, () => {
+        appeared += 1
+      })
+      jest.advanceTimersByTime(2999)
+      expect(appeared).toBe(0)
+      jest.advanceTimersByTime(1)
+      expect(appeared).toBe(1)
+      expect(frozen.listeners.size).toBe(0)
+    } finally {
+      scope.requestAnimationFrame = before.request
+      scope.cancelAnimationFrame = before.cancel
+    }
   })
 
   test('stopped, it never calls back', () => {

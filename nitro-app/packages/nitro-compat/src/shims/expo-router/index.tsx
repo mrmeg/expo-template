@@ -23,6 +23,7 @@ import {
 import {
   CommonActions,
   createNavigationContainerRef,
+  NavigationContext,
   StackActions,
   useFocusEffect,
   useIsFocused,
@@ -42,7 +43,7 @@ import {
 import { ViewControllerContext } from 'nitro-ui-renderer'
 import type { View as NativeView } from 'nitro-ui-renderer/hybrids'
 import { useThemeStore } from '@mrmeg/expo-ui/state/themeStore'
-import { Linking } from '~/rn/apis'
+import { Linking, Platform } from '~/rn/apis'
 import { rgba } from '~/rn/native'
 import { flattenStyle } from '~/rn/style'
 import { Text } from '~/rn/Text'
@@ -200,12 +201,32 @@ function subscribeLocation(listener: () => void): () => void {
 
 /** A navigation call, as the hold keeps it until the first screen is up. */
 type HeldCall =
-  | { how: 'push' | 'navigate' | 'replace'; href: Href }
+  | {
+    how: 'push' | 'navigate' | 'replace'
+    href: Href
+    /** Asked when the call's turn comes. False: the call is dropped. A `Redirect` gives it (see there). */
+    still?: () => boolean
+  }
   | { how: 'back' | 'dismissAll' }
 
-/** Opens `href` now, or once the first screen is up and the calls made before this one have run. */
-function go(href: Href, how: 'push' | 'navigate' | 'replace'): void {
-  hold.submit({ how: how, href: href })
+/** A value as it is now, apart from the caller's objects and arrays. */
+function copyOf<Value>(value: Value): Value {
+  if (Array.isArray(value)) return value.map(copyOf) as Value
+  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, copyOf(each)])) as Value
+  }
+  return value
+}
+
+/**
+ * Opens `href` now, or once the first screen is up and the calls made before this one have run.
+ *
+ * A held call keeps the href as it was when the call was made, as Expo Router does by resolving it
+ * before it queues: the caller may change its object, or use it again for the next call, before
+ * this one runs.
+ */
+function go(href: Href, how: 'push' | 'navigate' | 'replace', still?: () => boolean): void {
+  hold.submit({ how: how, href: copyOf(href), still: still })
 }
 
 function goNow(href: Href, how: 'push' | 'navigate' | 'replace'): void {
@@ -399,10 +420,17 @@ function rootScreens(): string {
   return state === undefined ? '' : state.routes.map(route => route.key).join(' ')
 }
 
-/** Runs a call. Returns how long the native stack then needs before it can take another. */
+/**
+ * Runs a call. Returns how long the native stack then needs before it can take another.
+ *
+ * The wait between two changes is for iOS, where each is a UIKit transition. Android's stack
+ * applies a change at once, so there only a `replace` is waited for: its second step, taking the
+ * old screen out, runs on a timer either way, and the next call has to find the stack it left.
+ */
 function perform(call: HeldCall): number {
   const before = rootScreens()
   if ('href' in call) {
+    if (call.still !== undefined && !call.still()) return 0
     goNow(call.href, call.how)
   } else if (call.how === 'back') {
     if (navigationRef.canGoBack()) navigationRef.goBack()
@@ -411,11 +439,15 @@ function perform(call: HeldCall): number {
   }
   if (rootScreens() === before) return 0
   // A replace is a push, then the old screen taken out once the push has settled.
-  return call.how === 'replace' ? PUSH_SETTLES_MS + UNMOUNT_FLUSH_MS : PUSH_SETTLES_MS
+  if (call.how === 'replace') return PUSH_SETTLES_MS + UNMOUNT_FLUSH_MS
+  return Platform.OS === 'android' ? 0 : PUSH_SETTLES_MS
 }
 
 const hold = createNavigationHold<HeldCall>({
-  navigator: () => (navigationRef.isReady() ? navigationRef.current : null),
+  // Mounted and ready are told apart: a call made while a container waits for its navigators is
+  // that container's, and is dropped with it, not run on the one mounted after it.
+  navigator: () => navigationRef.current,
+  ready: () => navigationRef.isReady(),
   run: perform,
   whenAppeared: done => whenRootAppeared({
     frames: APPEAR_FRAMES,
@@ -1022,10 +1054,37 @@ export function Slot() {
   return null
 }
 
+/**
+ * Replaces the screen it is rendered in with `href`, while that screen is the one in front.
+ *
+ * Expo Router's `Redirect` replaces from a focus effect, and so does this. A redirect is held like
+ * any other call when the first screen is not up yet or held calls are running, and by the time
+ * its turn comes another screen may be in front: a plain `replace` would then take that screen
+ * out and leave this one, blank, under the new one. So its turn is given up if its screen is no
+ * longer in front, and taken again when the screen comes back to the front.
+ *
+ * Outside a screen there is nothing to be in front, and it is a plain `replace`.
+ */
 export function Redirect({ href }: { href: Href }) {
+  const navigation = useContext(NavigationContext)
   useLayoutEffect(() => {
-    go(href, 'replace')
-  }, [href])
+    if (navigation === undefined) {
+      go(href, 'replace')
+      return
+    }
+    // One at a time: the navigator says a first screen is focused after this has seen that it is.
+    let waiting = false
+    const redirect = () => {
+      if (waiting) return
+      waiting = true
+      go(href, 'replace', () => {
+        waiting = false
+        return navigation.isFocused()
+      })
+    }
+    if (navigation.isFocused()) redirect()
+    return navigation.addListener('focus', redirect)
+  }, [href, navigation])
   return null
 }
 
