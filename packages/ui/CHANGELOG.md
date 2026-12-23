@@ -3,6 +3,58 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.49.0]
+
+No app code has to change to upgrade from 0.48.0. Give each `SelectTrigger` an
+`accessibilityLabel` that names its field: without one it now warns in
+development. A test that finds a labeled `Select` on web as a `button` finds a
+`combobox`.
+
+### Changed
+
+- **Web: a labeled `Select` is a combobox to a screen reader.** It was a button
+  with the name of the field, and the chosen value was never read. A trigger
+  with no label stays a button, which its value names, so nothing loses its
+  name. `accessibilityLabel`, `aria-label` and `aria-labelledby` all count.
+- **`SelectTrigger` warns in development when it has no label**, as
+  `IconButton` does.
+
+### Fixed
+
+- **Web: scrolling a phone page from a `Select` no longer opens it.** The list
+  opened as soon as a finger landed on the trigger, and the page did not scroll.
+  It now opens on a tap.
+- **`disabled` on `Select` disables it.** The trigger still opened, on every
+  platform, and did not look disabled. On web a finger could also open a
+  `SelectTrigger` that was itself disabled.
+- **iOS and Android: a labeled `Select` says its value.** The label replaced the
+  text inside the trigger, so a screen reader read "Language" and not "English".
+- **A `Select` that is cleared shows its placeholder.** Setting `value` back to
+  `undefined`, as a form reset does, showed the first option ever chosen while the
+  form held nothing.
+- **`Select` uses the kit's font.** Its placeholder was in the browser's
+  button font on web, and the text ignored `setFonts` everywhere.
+- **Web: `SelectValue` obeys its `size` and `style`.** Radix dropped both, so a
+  `sm` trigger had the text of a larger one. They now apply to the placeholder and
+  to the choice. Check any style you pass that had no effect before.
+- **Web: a `Select` whose options draw their own content shows the choice.** The
+  trigger went blank once a value was picked or given, `FormSelect` included, and
+  the options had no name for a screen reader. Both now use the item's `label`.
+- **Web: `SelectValue` keeps `numberOfLines`, `testID` and the other `Text`
+  props.** They worked only until the list's code had loaded.
+- **Web: a `Select` that starts with no value no longer logs "changing from
+  uncontrolled to controlled"** on its first choice, in production too.
+- **Web: Space and the arrow keys open a `Select` whose code is still loading.**
+- **Web: a disabled tab no longer opens.** Pressing the label of a disabled
+  `TabsTrigger` selected it, and so did reaching it with an arrow key, Space or
+  Enter: the primitive disables the pressable but does not tell Radix, which
+  selects a tab by itself. `Tabs` no longer calls `onValueChange` for a disabled
+  trigger. iOS and Android never did.
+- **Web: keyboard focus shows on a disabled tab or radio.** The arrow keys stop
+  on a disabled `TabsTrigger` or `RadioGroupItem` without selecting it, so that
+  a keyboard or screen reader user can find it. The focus ring was hidden there,
+  so focus seemed to vanish until the next arrow press.
+
 ## [0.48.0]
 
 No app code has to change to upgrade from 0.47.0, unless it uses one of the 12

@@ -71,7 +71,7 @@ function SelectDemo({ size, error, disabled }: { size: Size3; error: boolean; di
   const [plan, setPlan] = React.useState<SelectOption>();
   return (
     <Select value={plan} onValueChange={setPlan} disabled={disabled}>
-      <SelectTrigger size={size} error={error}>
+      <SelectTrigger size={size} error={error} accessibilityLabel="Plan">
         <SelectValue size={size} placeholder="Pick a plan" />
       </SelectTrigger>
       <SelectContent>
@@ -285,7 +285,7 @@ export const INPUT_PLAYGROUNDS: Record<string, AnyPlayground> = {
     },
     render: (values) => <SelectDemo {...values} />,
     code: ({ size, error, disabled }) => {
-      const trigger = jsx("SelectTrigger", { size, error }, {
+      const trigger = jsx("SelectTrigger", { size, error, accessibilityLabel: "Plan" }, {
         defaults: { size: "md", error: false },
         children: jsx("SelectValue", { size, placeholder: "Pick a plan" }, { defaults: { size: "md" } }),
       });

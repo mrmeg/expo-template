@@ -3,7 +3,10 @@ import {
   Animated,
   type GestureResponderEvent,
   Platform,
+  Pressable,
+  type PressableProps,
   StyleSheet,
+  Text,
   type TextStyle,
   View,
 } from "react-native";
@@ -16,6 +19,7 @@ import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
 import { durations, easings } from "../constants/motion";
+import { useFontStyle } from "../hooks/useFontStyle";
 import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
@@ -30,11 +34,36 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 // Platform-specific overlay
 const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
+/** `Select`'s own `disabled`. The engines keep it from their trigger, which opened all the same. */
+const SelectDisabledContext = React.createContext(false);
+
+type SelectRootProps = React.ComponentProps<typeof SelectPrimitive.Root>;
+
+/** The value each engine shows the placeholder for: `""` to Radix, `null` to the native one. */
+const NOTHING_CHOSEN = (Platform.OS === "web" ? { value: "", label: "" } : null) as SelectRootProps["value"];
+
 /**
  * SelectRoot Component
  * Manages select state and provides context for trigger and content
  */
-const SelectRoot: typeof SelectPrimitive.Root = SelectPrimitive.Root;
+function SelectRoot({ disabled = false, value, defaultValue, ...props }: SelectRootProps) {
+  // `undefined` is also how a chosen value is cleared. The engines read it as
+  // "keeps its own value" and went back to the first choice ever made, so once a
+  // value has been given, no value is passed on as one.
+  const [controlled, setControlled] = React.useState(value !== undefined);
+  if (value !== undefined && !controlled) setControlled(true);
+  return (
+    <SelectDisabledContext.Provider value={disabled}>
+      <SelectPrimitive.Root
+        disabled={disabled}
+        value={value ?? (controlled ? NOTHING_CHOSEN : undefined)}
+        // From the start on web: Radix warns when a value appears where there was none.
+        defaultValue={defaultValue ?? (Platform.OS === "web" ? NOTHING_CHOSEN : undefined)}
+        {...props}
+      />
+    </SelectDisabledContext.Provider>
+  );
+}
 
 /**
  * Size variants for SelectTrigger
@@ -66,10 +95,51 @@ const SIZE_CONFIGS: Record<
   },
 };
 
+const MISSING_LABEL_WARNING =
+  "SelectTrigger: pass `accessibilityLabel`, the name of the field. Without one a screen reader " +
+  "says only the chosen value, and on web that this is a button.";
+
+/** Handlers the engine puts on the trigger's element, which a `Pressable`'s types leave out. */
+type EngineTriggerProps = PressableProps & {
+  onClick?: (event: GestureResponderEvent) => void;
+  onTouchStart?: (event: GestureResponderEvent) => void;
+};
+
+/**
+ * Web: the element the engine draws its trigger on.
+ *
+ * The engine opens the list on `touchstart`, so a finger that landed on a
+ * `Select` to scroll the page opened it and the page stayed where it was. That
+ * handler is dropped here. Radix's own opens it on a tap: it listens for the
+ * click, which react-native-web hands to `onPress`.
+ */
+function WebTriggerElement({
+  onTouchStart: _opensTheList,
+  callerTouchStart,
+  onClick,
+  onPress,
+  ...props
+}: EngineTriggerProps & { callerTouchStart: EngineTriggerProps["onTouchStart"] }) {
+  return (
+    <Pressable
+      {...props}
+      onTouchStart={callerTouchStart}
+      onPress={(event) => {
+        onPress?.(event);
+        // A key press also ends here, and the engine has already answered it.
+        if ((event as unknown as { type: string }).type === "click") onClick?.(event);
+      }}
+    />
+  );
+}
+
 /**
  * SelectTrigger Component
- * Button that shows the current value and a chevron-down icon
+ * Shows the current value and a chevron-down icon
  * Supports sm/md/lg sizes and error state
+ *
+ * Give it an `accessibilityLabel` that names the field: on web it is then a
+ * combobox to a screen reader, and on every platform its name and value are read.
  */
 type SelectTriggerProps = SelectPrimitive.TriggerProps & {
   size?: SelectSize;
@@ -85,15 +155,17 @@ function SelectTrigger({
   error = false,
   children,
   style: styleOverride,
-  disabled,
+  disabled: triggerDisabled,
   ...props
 }: SelectTriggerProps) {
+  const disabled = React.useContext(SelectDisabledContext) || !!triggerDisabled;
+  const { value } = SelectPrimitive.useRootContext();
   const { theme, getFocusRingStyle } = useTheme();
   const inputShape = useShape("input");
   const sizeConfig = SIZE_CONFIGS[size];
   const focusRingStyle = getFocusRingStyle();
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
-    disabled: !!disabled,
+    disabled,
     scaleTo: 0.97,
     haptic: false,
     reducedMotionOpacity: true,
@@ -104,10 +176,37 @@ function SelectTrigger({
   // touch target, as TextInput's surface does. Web ignores `hitSlop`.
   const slop = verticalSlopFor(sizeConfig.height);
 
+  const labeled = !!(
+    (props.accessibilityLabel ?? props["aria-label"])?.trim() ||
+    props.accessibilityLabelledBy ||
+    props["aria-labelledby"]
+  );
+  const warned = React.useRef(false);
+  React.useEffect(() => {
+    if (!__DEV__ || labeled || warned.current) return;
+    warned.current = true;
+    console.warn(MISSING_LABEL_WARNING);
+  }, [labeled]);
+
+  const content = (
+    <TextColorContext.Provider value={theme.colors.text}>
+      <TextSelectabilityContext.Provider value={false}>
+        {typeof children === "function" ? null : children}
+        <Icon
+          name="chevron-down"
+          size={16}
+          color={theme.colors.mutedForeground}
+        />
+      </TextSelectabilityContext.Provider>
+    </TextColorContext.Provider>
+  );
+
   return (
     <Animated.View style={scaleStyle}>
       <SelectPrimitive.Trigger
         disabled={disabled}
+        // A label replaces the text inside, which is the value, so say that too.
+        {...(Platform.OS !== "web" && labeled && value ? { accessibilityValue: { text: value.label } } : null)}
         // The error is otherwise a border color. React Native has no such state.
         {...(Platform.OS === "web" && error ? { "aria-invalid": true } : null)}
         {...props}
@@ -136,17 +235,20 @@ function SelectTrigger({
           // Last, so a caller's `boxShadow` cannot take the ring away.
           ...(focused && !disabled ? focusRingStyle : null),
         }}
+        {...(Platform.OS === "web" ? { asChild: true, onTouchStart: undefined } : null)}
       >
-        <TextColorContext.Provider value={theme.colors.text}>
-          <TextSelectabilityContext.Provider value={false}>
-            {typeof children === "function" ? null : children}
-            <Icon
-              name="chevron-down"
-              size={16}
-              color={theme.colors.mutedForeground}
-            />
-          </TextSelectabilityContext.Provider>
-        </TextColorContext.Provider>
+        {Platform.OS === "web" ? (
+          <WebTriggerElement
+            callerTouchStart={props.onTouchStart}
+            // A button is named by its content and a combobox is not: its content
+            // is its value. So with no label it stays a button, and keeps a name.
+            {...(labeled ? { role: "combobox" as const } : { "aria-autocomplete": undefined })}
+          >
+            {content}
+          </WebTriggerElement>
+        ) : (
+          content
+        )}
       </SelectPrimitive.Trigger>
     </Animated.View>
   );
@@ -167,26 +269,32 @@ function SelectValue({
   ...props
 }: SelectValueProps) {
   const { theme } = useTheme();
-  const sizeConfig = SIZE_CONFIGS[size];
+  const font = useFontStyle("regular");
+  const style: TextStyle = {
+    ...font,
+    fontSize: SIZE_CONFIGS[size].fontSize,
+    color: theme.colors.text,
+    // Grows to fill a stretched trigger, and keeps its own width in a
+    // content-sized one (a toolbar): `flex: 1` has a zero basis, which
+    // collapsed the label there and left a bare chevron.
+    flexGrow: 1,
+    flexShrink: 1,
+    userSelect: "none",
+    ...(styleOverride && typeof styleOverride !== "function"
+      ? StyleSheet.flatten(styleOverride)
+      : {}),
+  };
+  if (Platform.OS !== "web") return <SelectPrimitive.Value placeholder={placeholder} {...props} style={style} />;
 
+  // Radix draws a bare `<span>` and drops its style, so the text took the
+  // browser's font, size and color. It inherits them from this instead, and so
+  // does the chosen item's text, which Radix moves in here (`DefaultItemText`).
+  // The caller's props go on it too: a `<span>` knows no `numberOfLines`.
+  const { children, asChild: _asChild, ...textProps } = props;
   return (
-    <SelectPrimitive.Value
-      placeholder={placeholder}
-      {...props}
-      style={{
-        fontSize: sizeConfig.fontSize,
-        color: theme.colors.text,
-        // Grows to fill a stretched trigger, and keeps its own width in a
-        // content-sized one (a toolbar): `flex: 1` has a zero basis, which
-        // collapsed the label there and left a bare chevron.
-        flexGrow: 1,
-        flexShrink: 1,
-        userSelect: "none",
-        ...(styleOverride && typeof styleOverride !== "function"
-          ? StyleSheet.flatten(styleOverride)
-          : {}),
-      }}
-    />
+    <Text {...textProps} style={style}>
+      <SelectPrimitive.Value placeholder={placeholder}>{children}</SelectPrimitive.Value>
+    </Text>
   );
 }
 
@@ -428,20 +536,40 @@ function SelectItem({
         </View>
         <TextSelectabilityContext.Provider value={false}>
           {hasCustomChildren ? (
-            children
+            <>
+              {children}
+              {/* Radix fills the trigger, and names the option, from its own
+                  item text only: without one the trigger went blank. */}
+              {Platform.OS === "web" && (
+                <Text style={styles.unseen}>
+                  <SelectPrimitive.ItemText />
+                </Text>
+              )}
+            </>
           ) : (
-            <SelectPrimitive.ItemText
-              style={{
-                color: theme.colors.popoverForeground,
-                fontSize: 14,
-                lineHeight: 20,
-              }}
-            />
+            <DefaultItemText />
           )}
         </TextSelectabilityContext.Provider>
       </SelectPrimitive.Item>
       </Animated.View>
     </TextClassContext.Provider>
+  );
+}
+
+/** The item's `label`. On web the style is on a parent: see `SelectValue`. */
+function DefaultItemText() {
+  const { theme } = useTheme();
+  const style: TextStyle = {
+    ...useFontStyle("regular"),
+    color: theme.colors.popoverForeground,
+    fontSize: 14,
+    lineHeight: 20,
+  };
+  if (Platform.OS !== "web") return <SelectPrimitive.ItemText style={style} />;
+  return (
+    <Text style={style}>
+      <SelectPrimitive.ItemText />
+    </Text>
   );
 }
 
@@ -478,6 +606,7 @@ function SelectLabel({
   ...props
 }: SelectLabelProps) {
   const { theme } = useTheme();
+  const font = useFontStyle("medium");
 
   return (
     <SelectPrimitive.Label
@@ -485,8 +614,8 @@ function SelectLabel({
       style={{
         paddingHorizontal: spacing.sm,
         paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
+        ...font,
         fontSize: 14,
-        fontWeight: "500" as TextStyle["fontWeight"],
         color: theme.colors.popoverForeground,
         userSelect: "none",
         ...(styleOverride && typeof styleOverride !== "function"
@@ -531,6 +660,7 @@ const styles = /*#__PURE__*/ StyleSheet.create({
   passThrough: { pointerEvents: "box-none" },
   // A list animating out takes no touches, so the screen underneath does.
   inert: { pointerEvents: "none" },
+  unseen: { display: "none" },
   // Keeps the fading layer above a sheet panel (`z-index: 1`) inside a `<dialog>`.
   webLayer: { zIndex: 50 },
   trigger: {

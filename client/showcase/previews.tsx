@@ -599,7 +599,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
 
   Select: () => (
     <Select>
-      <SelectTrigger size="sm">
+      <SelectTrigger size="sm" accessibilityLabel="Plan">
         <SelectValue placeholder="Select a plan" />
       </SelectTrigger>
       <SelectContent>

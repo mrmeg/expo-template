@@ -1045,6 +1045,8 @@ import { SectionHeader } from "@mrmeg/expo-ui/components";
 - Use for: Option menus
 - Instead of: Custom dropdowns
 
+- Name the field with `accessibilityLabel` on `SelectTrigger`, for example `accessibilityLabel="Language"`. A screen reader then reads the name and the chosen value, and on web says it is a combobox. Without a label it reads only the value, on web as a button, and the kit warns in development. Leave the value out of the label.
+- `disabled` works on `Select` and on `SelectTrigger`.
 - On web it closes without an exit animation, because Radix Select cannot keep closed content mounted. On native, Android back, accessibility escape and a trigger ref's `close()` also close it at once.
 - A `Dialog` cannot open from inside its content on iOS; see [Dialog](Dialog.md).
 - On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
@@ -1196,6 +1198,8 @@ The on-track is `primary` on every platform, iOS included, so it matches the app
 - Instead of: Custom segmented/tab controls
 
 On web each trigger and the selected tab's panel carry one pair of ids in server-rendered HTML, after hydration and when another tab is selected: an `id` on each, and `aria-labelledby` on the panel naming its trigger. A trigger's `aria-controls` is written once its panel is in the document, so server-rendered HTML has none, and a selected tab whose `TabsContent` is not rendered yet names nothing. An `id`, `aria-controls` or `aria-labelledby` you pass to `TabsTrigger` or `TabsContent` wins, and the other half's link names the id you gave. So it can be server-rendered as it is. Only the selected tab's panel is in the document.
+
+A `disabled` `TabsTrigger` cannot be opened. On web the arrow keys still stop on it, with the focus ring and without selecting it, so a keyboard or screen reader user can find it.
 
 ---
 
