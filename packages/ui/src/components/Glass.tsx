@@ -184,7 +184,7 @@ export function Glass({
 
   const alpha = render === "blur" ? spec.fill : spec.solid;
   return (
-    <View style={[shape, { boxShadow: edge.shadow } as ViewStyle, style]} {...props}>
+    <View style={[shape, { boxShadow: edge.shadow } as ViewStyle, style, styles.root]} {...props}>
       <View style={[StyleSheet.absoluteFill, shape, styles.clip]}>
         {render === "blur" ? <GlassBlurLayer spec={spec} scheme={scheme} target={target} /> : null}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(tintColor, alpha) }]} />
@@ -275,10 +275,17 @@ export function AmbientGlow({ colors, intensity = 1, style }: AmbientGlowProps) 
  * tint. `-1` puts the two layers under in-flow content and still over the
  * root's own background, since the root is a stacking context (the same
  * reset gives every `View` `z-index: 0`). Native draws siblings in order.
+ *
+ * `-1` is only safe inside a stacking context: without one the layers would
+ * drop behind the root's own background and whatever is under the `Glass`.
+ * The reset's `position: relative; z-index: 0` makes one, but a caller's
+ * `position: "static"` or `zIndex: "auto"` would undo it, so the root also
+ * asks for one by name (`isolation`), after the caller's style.
  */
 const behindContent: ViewStyle | undefined = Platform.OS === "web" ? { zIndex: -1 } : undefined;
 
 const styles = /*#__PURE__*/ StyleSheet.create({
+  root: Platform.OS === "web" ? ({ isolation: "isolate" } as ViewStyle) : {},
   clip: { overflow: "hidden", pointerEvents: "none", ...behindContent },
   edge: { borderWidth: 1, pointerEvents: "none", ...behindContent },
   glow: { pointerEvents: "none" },

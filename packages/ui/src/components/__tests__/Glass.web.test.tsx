@@ -112,6 +112,7 @@ describe("Glass on web", () => {
     // The root is a stacking context, so a negative z-index stays inside it.
     expect(computed(glass).position).toBe("relative");
     expect(computed(glass).zIndex).toBe("0");
+    expect(computed(glass).getPropertyValue("isolation")).toBe("isolate");
 
     // The tint (with the blur) and the edge: positioned, behind in-flow content.
     expect(layers).toHaveLength(2);
@@ -126,5 +127,24 @@ describe("Glass on web", () => {
     expect(["", "static"]).toContain(computed(icon).position);
     expect(computed(view).position).toBe("relative");
     expect(computed(view).zIndex).toBe("0");
+  });
+
+  it("stays a stacking context under a caller style that would undo the reset's", async () => {
+    // `position: static` and `z-index: auto` together are no stacking
+    // context, and the two layers at -1 would fall behind the Glass itself.
+    const { glass, layers } = await renderGlass({
+      style: { position: "static", zIndex: "auto" } as never,
+    });
+
+    expect(computed(glass).position).toBe("static");
+    expect(computed(glass).zIndex).toBe("auto");
+    expect(computed(glass).getPropertyValue("isolation")).toBe("isolate");
+    for (const layer of layers) expect(computed(layer).zIndex).toBe("-1");
+  });
+
+  it("keeps its stacking context when the caller's style names isolation", async () => {
+    const { glass } = await renderGlass({ style: { isolation: "auto" } as never });
+
+    expect(computed(glass).getPropertyValue("isolation")).toBe("isolate");
   });
 });
