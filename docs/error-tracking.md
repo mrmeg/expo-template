@@ -13,7 +13,7 @@ Sentry initializes only when the DSN is set; an empty DSN is a no-op.
 | Module | `client/lib/sentry.ts` | `client/lib/sentry.web.ts` |
 | SDK | `@sentry/react-native` | `@sentry/react` — keep pinned to the version `@sentry/react-native` depends on, so both platforms report through one release |
 | Load | lazy `import()`, so the SDK never sits in the eager bundle | lazy `import()` deferred to `requestIdleCallback` (3 s cap) after hydration |
-| Extra | — | errors thrown before `init` are buffered from the global `error` / `unhandledrejection` handlers (max 20) and forwarded after `init`; `browserTracingIntegration()` must be passed explicitly or `tracesSampleRate` is inert in the browser SDK |
+| Extra | — | `browserTracingIntegration()` must be passed explicitly or `tracesSampleRate` is inert in the browser SDK |
 
 `captureException` forces the load immediately on both platforms. The server render
 has no `window`, so the web module is inert there. Both use `debug: __DEV__` and
@@ -23,6 +23,35 @@ has no `window`, so the web module is inert there. Both use `debug: __DEV__` and
 (`client/features/app/`) passes `onError` to the kit's `ErrorBoundary`, forwarding
 caught errors to `captureException` with the React `componentStack` under
 `contexts.react`.
+
+### The Lazy Load on Web
+
+`client/logic/lazyReporter.ts` does the waiting and knows nothing about Sentry's
+options, so an app can take the file as it is and keep its own `init` in
+`client/lib/sentry.web.ts`:
+
+```ts
+const reporter = createLazyReporter<typeof import("@sentry/react")>({
+  isEnabled: () => !!getDsn() && typeof window !== "undefined",
+  load: async () => {
+    const Sentry = await import("@sentry/react");
+    Sentry.init({ dsn: getDsn() /* this app's options */ });
+    return Sentry;
+  },
+});
+
+reporter.setup(); // once, at startup
+reporter.use((Sentry) => Sentry.setUser({ id })); // any SDK call
+```
+
+- Errors from the global `error` and `unhandledrejection` events, and every `use`
+  call, wait in order until the SDK is up (20 at most, the first ones). Then it
+  stops listening, because the SDK listens for itself.
+- A failed load is tried again at the next call or uncaught error, at most every
+  5 seconds, and what was waiting is still sent. The chunk is a network request:
+  it fails offline, and in a page left open across a deploy. Keeping the failed
+  promise instead would end reporting for that tab at the moment it has the most
+  to report.
 
 ## Stale Chunks After a Deploy
 

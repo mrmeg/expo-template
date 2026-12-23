@@ -194,7 +194,8 @@ rule in [Route files for other platforms](#route-files-for-other-platforms).
 `client/lib/sentry.web.ts` replaces the RN SDK with `@sentry/react` (the same
 version the RN SDK pins) and defers the chunk fetch to `requestIdleCallback`
 (3 s cap) so it never competes with hydration; global errors thrown before the
-SDK is up are buffered and forwarded after `init`. The lazy chunk is ~513 kB raw
+SDK is up are kept and forwarded after `init`
+([`client/logic/lazyReporter.ts`](error-tracking.md#the-lazy-load-on-web)). The lazy chunk is ~513 kB raw
 (~106 kB brotli), with Session Replay and User Feedback stubbed out of it (see
 below). See `docs/error-tracking.md`.
 
