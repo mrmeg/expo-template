@@ -23,6 +23,7 @@ import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { spacing } from "../constants/spacing";
 import { shouldUseNativeDriver } from "../lib/animations";
 import { raisedSelectionFill } from "../lib/selectionFill";
+import { webCollectionItem } from "../lib/webCollectionItem";
 
 // ============================================================================
 // Size configs
@@ -245,6 +246,7 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
         <TabsPrimitive.Trigger
           value={value}
           {...props}
+          {...webCollectionItem(props)}
           // Web: the kit's ids, over the ones Radix passes down (see
           // `TabsContextValue.linkedId`), and the caller's over the kit's.
           // `aria-controls` names the panel only while one is in the document.

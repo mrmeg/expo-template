@@ -185,6 +185,7 @@
     "./lib/scopeContexts": null,
     "./lib/selectionFill": null,
     "./lib/useAnimatedValue": null,
+    "./lib/webCollectionItem": null,
     "./lib/webModalFocus": null,
     "./lib/webZoomEvents": null,
     "./lib/MotionView": {

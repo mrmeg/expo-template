@@ -20,6 +20,7 @@ import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useMenuItemHighlight } from "../lib/menuItemHighlight";
+import { webCollectionItem } from "../lib/webCollectionItem";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as DropdownMenuPrimitive from "./overlayPrimitives/dropdownMenu";
 import type { IconName } from "./Icon";
@@ -181,6 +182,7 @@ function DropdownMenuSubTrigger({
       <TextSelectabilityContext.Provider value={false}>
         <DropdownMenuPrimitive.SubTrigger
           {...props}
+          {...webCollectionItem(props)}
           {...highlight.handlers}
           style={{
             ...styles.subTrigger,
@@ -451,6 +453,7 @@ function DropdownMenuItem({
         <Animated.View style={scaleStyle}>
           <DropdownMenuPrimitive.Item
             {...props}
+            {...webCollectionItem(props)}
             {...close}
             {...highlight.handlers}
             style={{
@@ -520,6 +523,7 @@ function DropdownMenuCheckboxItem({
         <Animated.View style={scaleStyle}>
           <DropdownMenuPrimitive.CheckboxItem
             {...props}
+            {...webCollectionItem(props)}
             {...close}
             {...highlight.handlers}
             style={{
@@ -600,6 +604,7 @@ function DropdownMenuRadioItem({
         <Animated.View style={scaleStyle}>
           <DropdownMenuPrimitive.RadioItem
             {...props}
+            {...webCollectionItem(props)}
             {...close}
             {...highlight.handlers}
             style={{
