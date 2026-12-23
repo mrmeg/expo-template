@@ -19,7 +19,7 @@ export const COMPONENT_PURPOSE: Record<string, ComponentPurpose> = {
   },
   "Alert": {
     "useFor": "Cross-platform imperative alerts",
-    "insteadOf": "Window.alert or duplicated RN/web branching",
+    "insteadOf": "window.alert or duplicated RN/web branching",
     "doc": "packages/ui/docs/components/Alert.md"
   },
   "AnimatedView": {

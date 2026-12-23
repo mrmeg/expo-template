@@ -12,7 +12,8 @@
  *    playground shows its gallery preview on the stage instead, live.
  * 3. Examples (`details.tsx`): named variants side by side on one stage per
  *    group, for comparing presets and states at a glance.
- * 4. The import line and a usage example, each with a copy button.
+ * 4. The import line and a usage example, each with a copy button, then links
+ *    to the component's guide and the install steps.
  * 5. The blocks that use it, and previous / next through the gallery's order.
  *
  * The header already carries the component's name, so the page does not repeat
@@ -24,7 +25,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Link, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@mrmeg/expo-ui/components/Item";
-import { CaptionText, MonoText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { CaptionText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
@@ -43,6 +44,7 @@ import {
   type ComponentVariant,
 } from "@/client/showcase/details";
 import { COMPONENT_PURPOSE } from "@/client/showcase/docs.generated";
+import { DocLink } from "@/client/showcase/DocLink";
 import {
   blockDetailRoute,
   blocksUsingComponent,
@@ -58,6 +60,7 @@ import { getPlayground } from "@/client/showcase/playgrounds";
 import { hasSampleSet, renderPreview } from "@/client/showcase/previews";
 import { COMPONENTS } from "@/client/showcase/registry";
 import { Stage } from "@/client/showcase/Stage";
+import { COMPONENT_USAGE } from "@/client/showcase/usage";
 
 /** Group name for the fixtures kept for device checks; always shown last. */
 const CHECKS_GROUP = "Checks";
@@ -122,6 +125,7 @@ export default function ComponentDetailScreen() {
   const detail = getComponentDetail(entry.id);
   const playground = getPlayground(entry.id);
   const purpose = COMPONENT_PURPOSE[entry.id];
+  const usage = detail?.usage ?? COMPONENT_USAGE[entry.id];
   // With no playground and no examples, the page's one live thing is the
   // preview. A component whose preview is a set of samples (Image's fits, the
   // players' variants) shows the set as its examples beside a playground.
@@ -220,17 +224,25 @@ export default function ComponentDetailScreen() {
               code={importSnippet(entry.id, entry.importPath)}
               testID="component-detail-import"
             />
-            {detail ? (
+            {usage ? (
               <View style={styles.snippetGap}>
-                <CodeSnippet label="Usage" code={detail.usage} testID="component-detail-usage" />
+                <CodeSnippet label="Usage" code={usage} testID="component-detail-usage" />
               </View>
             ) : null}
-            {purpose ? (
-              <SansSerifText size="sm" style={styles.docLine}>
-                Rules and edge cases:{" "}
-                <MonoText size="sm" style={styles.docPath} selectable>{purpose.doc}</MonoText>
-              </SansSerifText>
-            ) : null}
+            <View style={styles.docLinks}>
+              {purpose ? (
+                <DocLink
+                  label={`${entry.id} guide: rules and edge cases`}
+                  path={purpose.doc}
+                  testID="component-detail-doc"
+                />
+              ) : null}
+              <DocLink
+                label="Install the kit in your app"
+                path="packages/ui/README.md#install"
+                testID="component-detail-install"
+              />
+            </View>
           </View>
 
           {usedIn.length > 0 ? (
@@ -348,12 +360,9 @@ const createStyles = (theme: Theme) =>
     snippetGap: {
       marginTop: spacing.md,
     },
-    docLine: {
-      color: theme.colors.mutedForeground,
-      marginTop: spacing.smd,
-    },
-    docPath: {
-      color: theme.colors.textDim,
+    docLinks: {
+      alignItems: "flex-start",
+      marginTop: spacing.sm,
     },
 
     cta: {

@@ -42,7 +42,7 @@ const INITIAL_MESSAGES: ChatMessage[] = [
   },
   {
     id: "5",
-    text: "Yep, radiusMd is 6 now and cards use radiusLg at 8. Looks way cleaner.",
+    text: "Yep, every card uses the same spacing now. Looks way cleaner.",
     timestamp: today(9, 16),
     isMine: false,
     status: "delivered",
@@ -63,14 +63,14 @@ const INITIAL_MESSAGES: ChatMessage[] = [
   },
   {
     id: "8",
-    text: "One thing, the shadow on web still returns an empty object right?",
+    text: "One thing, do we still need the shadow on the cards?",
     timestamp: today(11, 45),
     isMine: false,
     status: "sent",
   },
   {
     id: "9",
-    text: "Correct, boxShadow crashes RN Web so we skip it there.",
+    text: "No, the border is enough. Let's drop it.",
     timestamp: today(11, 47),
     isMine: true,
     status: "sent",
