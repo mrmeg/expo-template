@@ -19,6 +19,7 @@ const CRAWLER = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/
 const EXAMPLES: Record<string, string> = {
   "/components/[id]": "/components/Button",
   "/blocks/[id]": "/blocks/hero",
+  "/templates/[id]": "/templates/pricing",
   "/looks/[id]": "/looks/glass",
   "/server-alpha/[example]": "/server-alpha/api-route",
 };

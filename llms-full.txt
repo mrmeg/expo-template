@@ -165,7 +165,7 @@ Pick the largest scale that fits before dropping to the one below.
 |-------|----------|-----------|---------|
 | 01 Components | `packages/ui/src/components/` | `app/(main)/(demos)/components/` (card grid + per-component detail) | A single primitive: a button, an input, a sheet |
 | 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: hero, feature grid, stat row |
-| 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (card grid → the live screen) | A complete screen you adapt rather than compose |
+| 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (rows → a page per template with its folder, usage and commands, and the live screen) | A complete screen you adapt rather than compose |
 
 The Explore tab (`app/(main)/(tabs)/index.tsx`) is the entry point: a search field
 filtering all three registries at once, then one section per scale.
@@ -215,9 +215,15 @@ The corpus has three tiers:
 
 | Tier | Where | Notes |
 |------|-------|-------|
-| `core` | `assets/media/`, committed, 2.5 MB at most | `landscape.jpg`, `portrait.jpg`, `square.jpg`, `alpha.png`, `landscape.mp4`, `portrait.mp4`, `tone.m4a`, bundled with `require()`; gallery previews use these and they are always available |
+| `core` | `assets/media/`, committed, 2.5 MB at most | `landscape.jpg`, `portrait.jpg`, `square.jpg`, `alpha.png`, `landscape.mp4`, `portrait.mp4`, `tone.m4a`, bundled with `require()`; they are always available, and the gallery's video and audio samples use the clips and the tone |
 | `generated` | `public/media-fixtures/`, gitignored | Aspect ratios, formats, codecs, EXIF orientation, color profiles, rotation metadata, durations past 1 h, list-scale sets and broken files; served from the app's own origin |
 | `remote` | a public URL | Verified HLS, DASH, live, captions and alternate-audio streams |
+
+The gallery's sample pictures are not fixtures: they are six drawn scenes in
+`assets/showcase/`, listed with their alt texts in `client/showcase/pictures.ts`
+and drawn by `scripts/build-showcase-pictures.mjs`. After editing a scene, run
+`bun run showcase:pictures` (it needs `rsvg-convert` and `ffmpeg`) and commit the
+JPEGs with the script.
 
 Build the generated tier with `bun run media:fixtures`. `--core` rebuilds only
 the committed core, `--only <id,…>` builds a subset (a trailing `*` matches a
@@ -4331,7 +4337,7 @@ A crawler or a link preview sends no cookies and may never run JavaScript, so wh
 
 - **A page's title and description are in the server's HTML.** They live in one table, `client/lib/pageSeo.ts`. Every page file in `app/` declares `export const generateMetadata = routeMetadata;`, which Expo Router runs per request, and `app/+html.tsx` renders its own default title only for a page without one. Declare it, do not re-export it: Expo's Babel plugin strips only a declaration from the browser bundle. Gallery pages take their entries from the registries; any other new page needs one, and `client/lib/__tests__/pageSeo.test.ts` fails until it has it.
 - **`<Head>` works in the browser only.** Nothing inside it reaches the server's HTML. `RouteSeo` in the root layout uses it to keep the tab's title on the current page from the same table, and a screen renders `<Seo>` (`client/components/Seo.tsx`) only for what is known after the page loads: a translated title, a fetched name. `prepareHeadNodes` (`client/features/app/documentHead.tsx`) marks the server's tags `data-rh`, so `<Head>` replaces them instead of adding a second set.
-- **A page has one `<h1>`, its title.** The stack header renders it. Where the web shell hides that header (Explore, and the gallery indexes beside the sidebar), the screen puts a `PageHeading` (`client/features/navigation/PageHeading.tsx`) at the top of its column. Headings below it take `headingProps(2)` (`client/lib/headingProps.ts`): react-native-web renders `accessibilityRole="header"` with no level as another `<h1>`.
+- **A page has one `<h1>`, its title.** The stack header renders it. Where the web shell hides that header (the tabs, and the gallery indexes beside the sidebar), the screen puts a `PageHeading` (`client/features/navigation/PageHeading.tsx`) at the top of its column. Headings below it take `headingProps(2)` (`client/lib/headingProps.ts`): react-native-web renders `accessibilityRole="header"` with no level as another `<h1>`. A screen or block meant to be copied sets `aria-level` itself on web, so it needs no import from the app.
 - **Nothing covers a page on a first visit.** Onboarding shows in the iOS and Android apps only. A web screen that depends on "has this visitor been here" (onboarding, a consent wall, a splash) renders in place of every page for a crawler, because each of its requests is a first visit. If the web app needs one, give it its own route or lay it over the page's content.
 
 `bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
@@ -4350,7 +4356,7 @@ On web the browser scrolls the page itself, not a `ScrollView` inside a viewport
 
 **How the focused screen joins the page.** React Navigation's web stack gives every screen an absolutely positioned full-size box and hides the unfocused ones with `display: none` + `inert`; an absolute box adds nothing to the page's height. The kit stylesheet undoes the `html`, `body`, `#root` `height: 100%` and `body { overflow: hidden }` that `ScrollViewStyleReset` (`app/+html.tsx`) sets, keeps `#root` at least `100dvh` tall so a short page still fills the window, and puts every element that contains a page back in normal flow: `#root div:has([data-document-scroll-page]) { position: relative }`. Hidden screens stay `display: none`, so they add no height and keep their scroll state in memory; a screen with no page marker keeps its viewport box. No navigator is forked or patched, and every rule keys on an attribute or `testID` the app sets, never on react-native-web's generated class names. Rejected: patching the stack view (a patch per Expo upgrade, and `patch-package` is not used here); a scroll proxy that keeps the inner `ScrollView` and fakes the toolbar (the browser decides from its root scroller); one model for phones only (the sticky rail makes the same model work at every width, so there is one to test).
 
-**Screens that keep scrolling inside.** A screen whose main scroller is a virtualized list keeps it: the Media tab (`MediaGrid`) and the list, search, card-grid, notifications and chat templates (`FlatList` / `SectionList`). So do the auth form screens (`AuthFormCard`), the form template's wizard (its step buttons are pinned under the scroller), the detail-hero template (its parallax reads the `ScrollView`'s `onScroll`), and the onboarding pager. On those screens the browser toolbar stays out, as before.
+**Screens that keep scrolling inside.** A screen whose main scroller is a virtualized list keeps it: the Media tab (`MediaGrid`) and the list, search, card-grid, notifications and chat templates (`FlatList` / `SectionList`). So do the auth form screens (`AuthFormCard`), the form template's wizard (its step buttons are pinned under the scroller), and the onboarding pager. On those screens the browser toolbar stays out, as before. The detail-hero template is a page on web without its native parallax, which needs a scroll view of its own; its title bar is `position: sticky`.
 
 **Adopt it in another app.**
 
@@ -4729,6 +4735,7 @@ Working in-app examples for every component and screen template; the best refere
 - app/(main)/(demos)/server-alpha/[example].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/%5Bexample%5D.tsx
 - app/(main)/(demos)/server-alpha/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/index.tsx
 - app/(main)/(demos)/tasks.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/tasks.tsx
+- app/(main)/(demos)/templates/[id].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/templates/%5Bid%5D.tsx
 - app/(main)/(demos)/templates/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/templates/index.tsx
 
 ## Screen Templates (`client/templates/`)

@@ -20,6 +20,7 @@ jest.mock("@/client/components/LazyMediaViewer", () => ({
 // `Video` and the viewer load through `import()`, which Jest cannot run.
 jest.mock("@/client/components/LazyVideo", () => ({ LazyVideo: () => null }));
 
+import { PICTURES } from "../pictures";
 import { PREVIEWS } from "../previews";
 import { COMPONENTS } from "../registry";
 
@@ -42,12 +43,12 @@ describe("MediaViewer gallery preview", () => {
   it("shows three thumbnails, a picture and two clips, over a closed viewer", async () => {
     await render(<Preview />);
 
-    for (const key of ["landscape", "landscape-video", "portrait-video"]) {
+    for (const key of ["coast", "landscape-video", "portrait-video"]) {
       expect(screen.getByTestId(`viewer-thumb-${key}`)).toBeTruthy();
     }
     expect(mockViewer?.visible).toBe(false);
     expect(mockViewer?.items.map((item) => [item.type, item.key])).toEqual([
-      ["image", "landscape"],
+      ["image", "coast"],
       ["video", "landscape-video"],
       ["video", "portrait-video"],
     ]);
@@ -57,7 +58,7 @@ describe("MediaViewer gallery preview", () => {
     await render(<Preview />);
 
     const [picture, landscape, portrait] = mockViewer?.items ?? [];
-    expect(picture).toEqual(expect.objectContaining({ type: "image", alt: "Color bars, landscape" }));
+    expect(picture).toEqual(expect.objectContaining({ type: "image", alt: PICTURES.coast.alt }));
     expect(landscape).toEqual(expect.objectContaining({ type: "video", poster: expect.anything() }));
     expect(portrait).toEqual(expect.objectContaining({ type: "video", poster: expect.anything() }));
   });
@@ -81,7 +82,7 @@ describe("MediaViewer gallery preview", () => {
   it("labels each thumbnail as a button that opens it", async () => {
     await render(<Preview />);
 
-    expect(screen.getByLabelText("Open landscape.jpg")).toBeTruthy();
+    expect(screen.getByLabelText("Open coast.jpg")).toBeTruthy();
     expect(screen.getByLabelText("Open landscape.mp4")).toBeTruthy();
     expect(screen.getByLabelText("Open portrait.mp4")).toBeTruthy();
   });

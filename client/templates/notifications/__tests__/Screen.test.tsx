@@ -7,6 +7,7 @@
 
 
 import React from "react";
+import { Platform } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 let mockHydrated = true;
@@ -93,4 +94,15 @@ describe("NotificationListScreen archive", () => {
     await render(<NotificationListScreen notifications={[ITEM]} />);
     expect(screen.queryByLabelText("Archive Export ready")).toBeNull();
   });
+});
+
+it("makes each day an h2 on web, under the page's own title", async () => {
+  const realOS = Platform.OS;
+  Platform.OS = "web";
+  try {
+    await render(<NotificationListScreen notifications={[ITEM]} />);
+    expect(screen.getByRole("header", { name: "Today" }).props["aria-level"]).toBe(2);
+  } finally {
+    Platform.OS = realOS;
+  }
 });

@@ -19,7 +19,7 @@ import "@/test/mockTheme";
 import fs from "fs";
 import path from "path";
 import React from "react";
-import { StyleSheet, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, type ViewStyle } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
@@ -706,5 +706,23 @@ describe("AuthScreen", () => {
     const source = fs.readFileSync(path.join(__dirname, "../AuthScreen.tsx"), "utf-8");
 
     expect(source).not.toMatch(/\bconsole\.log\(/);
+  });
+});
+
+describe("the form title on web", () => {
+  const realOS = Platform.OS;
+  beforeEach(() => {
+    Platform.OS = "web";
+  });
+  afterEach(() => {
+    Platform.OS = realOS;
+  });
+
+  it.each([
+    ["the page's h1 by default", undefined, 1],
+    ["an h2 under a page with its own title", 2 as const, 2],
+  ])("is %s", async (_name, titleLevel, level) => {
+    await render(<AuthScreen titleLevel={titleLevel} />);
+    expect(screen.getAllByRole("header").map((node) => node.props["aria-level"])).toEqual([level]);
   });
 });

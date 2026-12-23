@@ -104,6 +104,14 @@ const PAGES = new Map<string, PageSeo>([
       `${template.description}. A screen to copy into an Expo app, for iOS, Android and the web.`,
     ),
   ]),
+  // The live screen is above; this is the page with its code.
+  ...SCREEN_TEMPLATES.map((template): [string, PageSeo] => [
+    `/templates/${template.id}`,
+    page(
+      `${template.label} template code`,
+      `Where the ${template.label} screen template is in the repo, and how to put it in your app.`,
+    ),
+  ]),
   ...LOOK_TOOLS.map((tool): [string, PageSeo] => [publicPath(tool.route), page(tool.label, `${tool.description}.`)]),
   ...COMPONENTS.map(({ id }): [string, PageSeo] => [
     `/components/${id}`,
@@ -120,6 +128,7 @@ const PAGES = new Map<string, PageSeo>([
 const MISSING_BY_SECTION: [prefix: string, seo: PageSeo][] = [
   ["/components/", missing("Component")],
   ["/blocks/", missing("Block")],
+  ["/templates/", missing("Screen template")],
   ["/looks/", missing("Look")],
   // The screen fetches its pattern, then sets that pattern's own title.
   ["/server-alpha/", page("Server pattern", "One Expo Router server pattern, read from its route parameter and an API route.")],

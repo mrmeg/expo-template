@@ -4,9 +4,9 @@
  * An intro line, category chips with counts, and one plain row per template:
  * its name, what it is, and its registry id (the folder to copy). Rows, not
  * cards: a template has no thumbnail to show, and mounting every complete
- * screen live would cost more than the screens it advertises, so the live
- * screen is one tap away. Every row navigates by the entry's own `route`,
- * never a path built from the id.
+ * screen live would cost more than the screens it advertises. A row opens the
+ * template's page (`TemplateDetailScreen`): where its code is, how to get it,
+ * and a button to the live screen.
  */
 
 import React, { useMemo, useState } from "react";
@@ -39,6 +39,7 @@ import {
   TEMPLATE_CATEGORY_LABELS,
   countByCategory,
   filterTemplates,
+  templateDetailRoute,
   type CategoryFilter,
 } from "@/client/showcase/filters";
 import { SCREEN_TEMPLATES } from "@/client/showcase/registry";
@@ -71,7 +72,7 @@ export default function TemplatesGalleryScreen() {
   );
   const templates = useMemo(() => filterTemplates(category), [category]);
 
-  // Rows are `Item`s, which press rather than link: navigate by route.
+  // Rows are `Item`s, which press rather than link.
   const openRoute = (route: string) => {
     blurActiveElementOnWeb();
     router.push(route as never);
@@ -94,12 +95,11 @@ export default function TemplatesGalleryScreen() {
           <PageHeading screen="(demos)/templates/index" title="Screen templates" style={styles.pageHeading} />
           <SansSerifText size="base" style={styles.intro}>
             {SCREEN_TEMPLATES.length} finished screens with routing, state, and
-            theming wired. Copy a folder from{" "}
+            theming wired. Open one to see it live and get its code. Each is a folder in{" "}
             <MonoText size="sm" style={styles.mono}>
-              client/templates/&lt;id&gt;/
+              client/templates/
             </MonoText>
-            , run <MonoText size="sm" style={styles.mono}>bun run gen:templates</MonoText>
-            , and it&apos;s registered.
+            .
           </SansSerifText>
         </View>
 
@@ -126,7 +126,7 @@ export default function TemplatesGalleryScreen() {
             {templates.map((entry) => (
               <Item
                 key={entry.id}
-                onPress={() => openRoute(entry.route)}
+                onPress={() => openRoute(templateDetailRoute(entry.id))}
                 testID={`template-card-${entry.id}`}
               >
                 <ItemContent>

@@ -19,6 +19,7 @@
     "gen:showcase": "node scripts/generate-showcase-docs.mjs",
     "gen:showcase:check": "node scripts/generate-showcase-docs.mjs --check",
     "brand:assets": "node scripts/build-brand-assets.mjs",
+    "showcase:pictures": "node scripts/build-showcase-pictures.mjs",
     "ui:icons": "node scripts/build-icon-registry.mjs",
     "ui:icons:check": "node scripts/build-icon-registry.mjs --check",
     "icons": "node packages/ui/bin/expo-ui-icons.mjs",

@@ -20,6 +20,7 @@ import { Button } from "@mrmeg/expo-ui/components/Button";
 import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 
+import { pressed } from "../samples";
 import { choice, definePlayground, jsx, raw, text, toggle, type AnyPlayground } from "../playground";
 
 function SwitchDemo({ variant, disabled, loading }: { variant: "default" | "ios"; disabled: boolean; loading: boolean }) {
@@ -58,7 +59,7 @@ export const ACTION_PLAYGROUNDS: Record<string, AnyPlayground> = {
           loading={loading}
           disabled={disabled}
           fullWidth={fullWidth}
-          onPress={() => {}}
+          onPress={pressed(label)}
         />
       </View>
     ),
@@ -85,7 +86,7 @@ export const ACTION_PLAYGROUNDS: Record<string, AnyPlayground> = {
         size={size}
         shape={shape}
         disabled={disabled}
-        onPress={() => {}}
+        onPress={pressed("Share")}
       />
     ),
     code: ({ preset, size, shape, disabled }) =>

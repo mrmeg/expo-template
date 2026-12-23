@@ -72,6 +72,9 @@ import { LazyMediaViewer } from "@/client/components/LazyMediaViewer";
 import { LazyVideo } from "@/client/components/LazyVideo";
 import { useKeySelection, useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { palette, spacing } from "@mrmeg/expo-ui/constants";
+import { notify } from "@mrmeg/expo-ui/state";
+import { PICTURES } from "@/client/showcase/pictures";
+import { GlassSample, MediaControlSample, PictureStage, ScrubberSample } from "@/client/showcase/samples";
 
 // ---------------------------------------------------------------------------
 // Small shared helpers
@@ -146,12 +149,9 @@ function TogglePreview({ icon, label, initial }: { icon: IconName; label: string
 /**
  * The `Image` card: the five fits on one non-square picture, a focal-point
  * crop, a clamped 16:9 frame, `"auto"`, a placeholder and the error state. All
- * of it uses the Media Lab's bundled core fixtures, so nothing here loads over
- * the network except the deliberate failure.
+ * of it uses the gallery's bundled pictures, so nothing here loads over the
+ * network except the deliberate failure.
  */
-const LANDSCAPE = require("@/assets/media/landscape.jpg");
-const PORTRAIT = require("@/assets/media/portrait.jpg");
-const SQUARE = require("@/assets/media/square.jpg");
 /** The sample hash from the blurhash project, which has a bright top and a dark bottom. */
 const BLURHASH = "L6PZfSi_.AyE_3t7t7R**0o#DgR4";
 const IMAGE_FITS: ImageFit[] = ["cover", "contain", "fill", "none", "scale-down"];
@@ -172,32 +172,32 @@ function ImagePreview() {
       <Row gap={spacing.sm}>
         {IMAGE_FITS.map((fit) => (
           <Captioned key={fit} caption={fit}>
-            <Image source={LANDSCAPE} alt="" fit={fit} radius="sm" style={{ width: 52, height: 52 }} />
+            <Image source={PICTURES.lake.source} alt="" fit={fit} radius="sm" style={{ width: 52, height: 52 }} />
           </Captioned>
         ))}
       </Row>
 
-      {/* Frames wider than 16:9 crop top and bottom, where the bars differ. */}
+      {/* Frames wider than 16:9 crop top and bottom: the sky or the water. */}
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         {(["top", "bottom"] as const).map((position) => (
           <Captioned key={position} caption={`position="${position}"`} style={{ flex: 1 }}>
-            <Image source={LANDSCAPE} alt="" aspectRatio="3:1" position={position} radius="sm" />
+            <Image source={PICTURES.lake.source} alt="" aspectRatio="3:1" position={position} radius="sm" />
           </Captioned>
         ))}
       </View>
 
       <Captioned caption='aspectRatio="16:9" maxHeight={200}'>
-        <Image source={LANDSCAPE} alt="Color bars" aspectRatio="16:9" maxHeight={200} radius="md" />
+        <Image source={PICTURES.coast.source} alt={PICTURES.coast.alt} aspectRatio="16:9" maxHeight={200} radius="md" />
       </Captioned>
 
       <Row gap={spacing.md}>
         <Captioned caption='aspectRatio="auto"'>
           <View style={{ width: 72 }}>
-            <Image source={PORTRAIT} alt="" aspectRatio="auto" radius="sm" />
+            <Image source={PICTURES.forest.source} alt="" aspectRatio="auto" radius="sm" />
           </View>
         </Captioned>
         <Captioned caption="blurhash placeholder">
-          <Image source={SQUARE} alt="" placeholder={BLURHASH} transition={800} radius="sm" style={{ width: 72, height: 72 }} />
+          <Image source={PICTURES.dunes.source} alt="" placeholder={BLURHASH} transition={800} radius="sm" style={{ width: 72, height: 72 }} />
         </Captioned>
         <Captioned caption="error state">
           <Image source="https://example.invalid/missing.jpg" alt="" radius="sm" style={{ width: 72, height: 72 }} />
@@ -223,7 +223,7 @@ function AudioPlayerPreview() {
         <CaptionText>compact</CaptionText>
       </View>
       <View style={{ gap: spacing.xxs }}>
-        <AudioPlayer variant="full" source={TONE} title="Morning tone" subtitle="Template sounds" artwork={SQUARE} showMute />
+        <AudioPlayer variant="full" source={TONE} title="Morning tone" subtitle="Template sounds" artwork={PICTURES.dunes.source} showMute />
         <CaptionText>full: artwork, title, subtitle, speed</CaptionText>
       </View>
       <View style={{ gap: spacing.xxs }}>
@@ -237,8 +237,8 @@ function AudioPlayerPreview() {
 /**
  * The `Video` card: custom and native controls on the bundled clip, a portrait
  * clip capped by `maxHeight`, `fit="cover"` in a square frame, and the error
- * state. The clips are the Media Lab's bundled core fixtures; only the
- * deliberate failure leaves the device.
+ * state. The clips are the Media Lab's bundled test patterns, under posters from
+ * the gallery's pictures; only the deliberate failure leaves the device.
  */
 const LANDSCAPE_VIDEO = require("@/assets/media/landscape.mp4");
 const PORTRAIT_VIDEO = require("@/assets/media/portrait.mp4");
@@ -251,9 +251,9 @@ function VideoPreview() {
           source={LANDSCAPE_VIDEO}
           controls="custom"
           aspectRatio={{ width: 640, height: 360 }}
-          poster={LANDSCAPE}
+          poster={PICTURES.lake.source}
           radius="md"
-          title="Color bars"
+          title="Sample clip"
         />
       </Captioned>
 
@@ -262,21 +262,21 @@ function VideoPreview() {
           source={LANDSCAPE_VIDEO}
           controls="native"
           aspectRatio={{ width: 640, height: 360 }}
-          poster={LANDSCAPE}
+          poster={PICTURES.lake.source}
           radius="md"
-          title="Color bars"
+          title="Sample clip"
         />
       </Captioned>
 
       {/* Centered at its natural width, not stretched across the card. */}
       <Captioned caption='aspectRatio="9:16" maxHeight={320}'>
-        <LazyVideo source={PORTRAIT_VIDEO} controls="custom" aspectRatio="9:16" maxHeight={320} radius="md" title="Portrait clip" />
+        <LazyVideo source={PORTRAIT_VIDEO} controls="custom" aspectRatio="9:16" maxHeight={320} poster={PICTURES.peaks.source} radius="md" title="Portrait clip" />
       </Captioned>
 
       <Row gap={spacing.md}>
         <Captioned caption='fit="cover", 1:1'>
           <View style={{ width: 150 }}>
-            <LazyVideo source={LANDSCAPE_VIDEO} controls="custom" fit="cover" aspectRatio={1} radius="md" title="Cropped to a square" />
+            <LazyVideo source={LANDSCAPE_VIDEO} controls="custom" fit="cover" aspectRatio={1} poster={PICTURES.city.source} radius="md" title="Cropped to a square" />
           </View>
         </Captioned>
         <Captioned caption="error state">
@@ -292,12 +292,12 @@ function VideoPreview() {
 /**
  * The `MediaViewer` card: a strip of three thumbnails (a picture and two clips,
  * each with its poster) that opens the viewer at the one tapped, so swiping
- * crosses between image and video. The same core fixtures as the cards above.
+ * crosses between image and video. The same pictures and clips as the cards above.
  */
 const VIEWER_ITEMS: MediaViewerItem[] = [
-  { type: "image", key: "landscape", source: LANDSCAPE, alt: "Color bars, landscape", title: "landscape.jpg" },
-  { type: "video", key: "landscape-video", source: LANDSCAPE_VIDEO, poster: LANDSCAPE, title: "landscape.mp4" },
-  { type: "video", key: "portrait-video", source: PORTRAIT_VIDEO, poster: PORTRAIT, title: "portrait.mp4" },
+  { type: "image", key: "coast", source: PICTURES.coast.source, alt: PICTURES.coast.alt, title: PICTURES.coast.fileName },
+  { type: "video", key: "landscape-video", source: LANDSCAPE_VIDEO, poster: PICTURES.lake.source, title: "landscape.mp4" },
+  { type: "video", key: "portrait-video", source: PORTRAIT_VIDEO, poster: PICTURES.peaks.source, title: "portrait.mp4" },
 ];
 
 /** A translucent disc with a play glyph, centered over a poster: it says "video" without being a player. */
@@ -365,24 +365,12 @@ function MediaViewerPreview() {
 interface DemoMedia {
   id: string;
   title: string;
-  subtitle: string;
   source: number;
 }
 
-/** Six stand-ins for a media library: the three bundled pictures, twice. */
-function demoMedia(): DemoMedia[] {
-  const pictures = [
-    { name: "landscape", asset: LANDSCAPE },
-    { name: "portrait", asset: PORTRAIT },
-    { name: "square", asset: SQUARE },
-  ];
-  return [...pictures, ...pictures].map(({ name, asset }, index) => ({
-    id: `${name}-${index}`,
-    title: `${name}-${index + 1}.jpg`,
-    subtitle: "240 KB",
-    source: asset,
-  }));
-}
+/** Six stand-ins for a media library: the gallery's pictures. */
+const DEMO_MEDIA: DemoMedia[] = Object.entries(PICTURES).map(([id, { source, fileName }]) => ({ id, title: fileName, source }));
+const DEMO_MEDIA_IDS = DEMO_MEDIA.map((item) => item.id);
 
 /**
  * The `MediaTile` card: a picture you can select and delete, and a clip whose
@@ -401,11 +389,11 @@ function MediaTilePreview() {
       <Row gap={spacing.sm}>
         {visible ? (
           <MediaTile
-            id="beach"
+            id="coast"
             kind="image"
-            source={LANDSCAPE}
+            source={PICTURES.coast.source}
             size={72}
-            title="beach.jpg"
+            title={PICTURES.coast.fileName}
             subtitle="1.2 MB"
             selected={selected}
             onToggleSelect={toggle}
@@ -418,7 +406,7 @@ function MediaTilePreview() {
         <MediaTile
           id="clip"
           kind="video"
-          source={PORTRAIT}
+          source={PICTURES.peaks.source}
           size={72}
           title="clip.mp4"
           subtitle={played ? "Playing" : "0:12"}
@@ -431,14 +419,13 @@ function MediaTilePreview() {
 
 /** The `MediaGrid` card: six tiles in as many columns as the card fits. Its own scrolling is off; the card scrolls. */
 function MediaGridPreview() {
-  const items = React.useMemo(demoMedia, []);
-  const selection = useKeySelection(React.useMemo(() => items.map((item) => item.id), [items]));
+  const selection = useKeySelection(DEMO_MEDIA_IDS);
   const { toggle, selected } = selection;
 
   return (
     <View style={{ alignSelf: "stretch" }}>
       <MediaGrid
-        data={items}
+        data={DEMO_MEDIA}
         keyExtractor={(item) => item.id}
         extraData={selected}
         scrollEnabled={false}
@@ -677,6 +664,25 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
     </Row>
   ),
 
+  // Imperative too (`notify`), so the preview is a trigger.
+  Notification: () => (
+    <Button
+      preset="outline"
+      size="sm"
+      text="Show notification"
+      style={CENTERED}
+      onPress={() => notify.success("Profile updated")}
+    />
+  ),
+
+  // What a reader of the page sees: the boundary's own fallback is a screenful.
+  ErrorBoundary: () => (
+    <Stack gap={spacing.xs}>
+      <SansSerifText fontWeight="semibold" style={{ textAlign: "center" }}>Something went wrong</SansSerifText>
+      <Button preset="outline" size="sm" text="Try again" style={CENTERED} />
+    </Stack>
+  ),
+
   EmptyState: () => (
     <EmptyState icon="inbox" title="No results yet" description="Try a different search." />
   ),
@@ -766,6 +772,8 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
       </BottomSheet.Content>
     </BottomSheet>
   ),
+
+  Glass: () => <GlassSample />,
 
   Dialog: () => (
     <Dialog>
@@ -928,6 +936,13 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
   Image: () => <ImagePreview />,
   Video: () => <VideoPreview />,
   MediaViewer: () => <MediaViewerPreview />,
+  MediaControlButton: () => (
+    <PictureStage>
+      <MediaControlSample control="play" />
+      <MediaControlSample control="mute" />
+    </PictureStage>
+  ),
+  MediaScrubber: () => <ScrubberSample />,
   MediaTile: () => <MediaTilePreview />,
   MediaGrid: () => <MediaGridPreview />,
   MediaSelectionBar: () => <MediaSelectionBarPreview />,
@@ -966,7 +981,7 @@ const CARD_PREVIEWS: Record<string, () => React.ReactElement> = {
   ),
   Image: () => (
     <View style={{ alignSelf: "stretch" }}>
-      <Image source={LANDSCAPE} alt="" aspectRatio="16:9" radius="md" />
+      <Image source={PICTURES.coast.source} alt="" aspectRatio="16:9" radius="md" />
     </View>
   ),
   Video: () => (
@@ -975,9 +990,9 @@ const CARD_PREVIEWS: Record<string, () => React.ReactElement> = {
         source={LANDSCAPE_VIDEO}
         controls="custom"
         aspectRatio={{ width: 640, height: 360 }}
-        poster={LANDSCAPE}
+        poster={PICTURES.lake.source}
         radius="md"
-        title="Color bars"
+        title="Sample clip"
       />
     </View>
   ),

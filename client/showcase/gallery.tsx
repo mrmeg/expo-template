@@ -36,6 +36,7 @@ export { default as ComponentsGalleryScreen } from "./ComponentsGalleryScreen";
 export { default as ComponentDetailScreen } from "./ComponentDetailScreen";
 export { default as BlocksGalleryScreen } from "./BlocksGalleryScreen";
 export { default as BlockDetailScreen } from "./BlockDetailScreen";
+export { default as TemplateDetailScreen } from "./TemplateDetailScreen";
 export { default as ThemedShowcaseScreen } from "./ThemedShowcaseScreen";
 export { default as LooksScreen } from "./LooksScreen";
 export { default as LookDetailScreen } from "./LookDetailScreen";

@@ -397,6 +397,11 @@ export function blockDetailRoute(id: string): string {
   return `${SHOWCASE_ROUTES.blocks}/${id}`;
 }
 
+/** Page for one template id, e.g. `pricing` → `.../templates/pricing`: its code. The live screen is the entry's own `route`. */
+export function templateDetailRoute(id: string): string {
+  return `${SHOWCASE_ROUTES.templates}/${id}`;
+}
+
 /** Detail route for one look id, e.g. `glass` → `.../looks/glass`. */
 export function lookRoute(id: string): string {
   return `${SHOWCASE_ROUTES.looks}/${id}`;
