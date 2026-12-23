@@ -296,7 +296,7 @@ export default function SurfaceLabScreen() {
 
       <LabSection
         title="Cards on background"
-        description="Collection items: a card is one entry in a feed."
+        description="Collection items: a card is one entry in a feed. Sample figures, not live data."
       >
         <View style={styles.cardStack}>
           {FEED.map((entry) => (

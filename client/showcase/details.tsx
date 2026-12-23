@@ -292,7 +292,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
       { label: "ghost", group: "Presets", render: () => <Button preset="ghost" size="sm" text="Skip" /> },
       { label: "secondary", group: "Presets", render: () => <Button preset="secondary" size="sm" text="Later" /> },
       { label: "destructive", group: "Presets", render: () => <Button preset="destructive" size="sm" text="Delete" /> },
-      { label: "link", group: "Presets", render: () => <Button preset="link" size="sm" text="Learn more" /> },
+      { label: "link", group: "Presets", render: () => <Button preset="link" size="sm" text="See all" /> },
       { label: "loading", group: "States", render: () => <Button preset="default" size="sm" text="Saving" loading /> },
       { label: "disabled", group: "States", render: () => <Button preset="default" size="sm" text="Save" disabled /> },
       { label: "aria-disabled", group: "States", render: () => <AriaDisabledButton /> },

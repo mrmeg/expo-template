@@ -63,7 +63,7 @@ const INITIAL_MESSAGES: ChatMessage[] = [
   },
   {
     id: "8",
-    text: "One thing - the shadow on web still returns an empty object right?",
+    text: "One thing, the shadow on web still returns an empty object right?",
     timestamp: today(11, 45),
     isMine: false,
     status: "sent",
