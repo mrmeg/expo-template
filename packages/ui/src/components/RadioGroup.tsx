@@ -172,6 +172,8 @@ function RadioGroupItem({
   });
 
   const { focused, onFocus: showFocusRing, onBlur: hideFocusRing } = useFocusVisible();
+  // On web the arrow keys stop on a disabled radio too, without choosing it.
+  const showsRing = focused && (Platform.OS === "web" || !disabled);
 
   const isChecked = groupValue === itemValue;
 
@@ -231,7 +233,7 @@ function RadioGroupItem({
           ...(Platform.OS === "web" && { cursor: disabled ? "not-allowed" : ("pointer" as any) }),
           // The ring is drawn on the circle inside, so the browser's own outline
           // here would be a second one.
-          ...(Platform.OS === "web" && focused && !disabled && { outlineStyle: "none" as any }),
+          ...(Platform.OS === "web" && showsRing && { outlineStyle: "none" as any }),
         }}
         // Native: slop from the drawn circle reaches `spacing.touchTarget` on
         // both axes, so an item with no label is a full target on its own.
@@ -249,7 +251,7 @@ function RadioGroupItem({
             opacity: disabled ? 0.5 : 1,
             ...(flattenedStyle || {}),
             // Last, so a caller's `boxShadow` cannot take the ring away.
-            ...(focused && !disabled ? focusRingStyle : null),
+            ...(showsRing ? focusRingStyle : null),
           }}
         >
           {/* Render the dot outside the Indicator so animation works on both
