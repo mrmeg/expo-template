@@ -20,7 +20,7 @@ export default function ScreenWelcomeDemo() {
         { label: "Continue with Google", onPress: () => notify.info("You pressed Continue with Google") },
         { label: "Continue with GitHub", onPress: () => notify.info("You pressed Continue with GitHub") },
       ]}
-      footerText="By continuing, you agree to our Terms of Service and Privacy Policy."
+      footerText="By continuing, you agree to our terms of service and privacy policy."
     />
   );
 }

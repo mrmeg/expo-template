@@ -56,6 +56,8 @@ const plain = (text) => {
     // whoever reads the doc itself.
     .replace(/\s*\([^)]*\)/g, "")
     .trim();
+  // A name in code keeps its own case: `window.alert`, not "Window.alert".
+  if (text.trimStart().startsWith("`")) return flat;
   return flat.charAt(0).toUpperCase() + flat.slice(1);
 };
 

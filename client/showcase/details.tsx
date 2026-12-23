@@ -56,7 +56,7 @@ import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@mrmeg/expo-ui/components/Tabs";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
-import { colors, spacing } from "@mrmeg/expo-ui/constants";
+import { rawThemeColors, spacing } from "@mrmeg/expo-ui/constants";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -821,7 +821,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
               minWidth: 220,
               padding: spacing.xs,
               borderRadius: spacing.radiusMd,
-              backgroundColor: colors.light.colors.background,
+              backgroundColor: rawThemeColors.light.background,
             }}
           >
             <SegmentedControl values={["Day", "Week", "Month"]} defaultValue="Day" appearance="light" />
@@ -836,7 +836,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
               minWidth: 220,
               padding: spacing.xs,
               borderRadius: spacing.radiusMd,
-              backgroundColor: colors.dark.colors.background,
+              backgroundColor: rawThemeColors.dark.background,
             }}
           >
             <SegmentedControl values={["Day", "Week", "Month"]} defaultValue="Day" appearance="dark" />

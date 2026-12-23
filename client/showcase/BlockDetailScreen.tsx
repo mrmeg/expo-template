@@ -29,6 +29,7 @@ import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveE
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { renderBlockStage } from "@/client/showcase/blockStages";
 import { CodeSnippet } from "@/client/showcase/CodeSnippet";
+import { DocLink } from "@/client/showcase/DocLink";
 import { BLOCK_USAGE, COMPONENT_PURPOSE } from "@/client/showcase/docs.generated";
 import {
   blockDetailRoute,
@@ -119,6 +120,9 @@ export default function BlockDetailScreen() {
                 testID="block-detail-folder"
               />
             </View>
+            <View style={styles.docLinks}>
+              <DocLink label="See the code" path={`client/blocks/${entry.id}`} testID="block-detail-code" />
+            </View>
           </View>
 
           <View style={styles.section} testID="block-detail-recipe">
@@ -189,6 +193,10 @@ const createStyles = (theme: Theme) =>
     heading: {
       color: theme.colors.foreground,
       marginBottom: spacing.smd,
+    },
+    docLinks: {
+      alignItems: "flex-start",
+      marginTop: spacing.sm,
     },
     snippetGap: {
       marginTop: spacing.md,

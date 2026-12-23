@@ -53,9 +53,9 @@ const MATERIALS: { value: GlassMaterial; label: string }[] = [
 ];
 
 const EVENTS = [
-  { id: "walk", title: "Christmas Walk at Fowler Park", venue: "Fowler Park", photo: require("@/assets/media/landscape.jpg") },
-  { id: "market", title: "Winter Market on the Square", venue: "Downtown", photo: require("@/assets/media/portrait.jpg") },
-  { id: "show", title: "Holiday Lights Drive-Through", venue: "Fairgrounds", photo: require("@/assets/media/square.jpg") },
+  { id: "walk", title: "Evening walk", venue: "Sample event", photo: require("@/assets/media/landscape.jpg") },
+  { id: "market", title: "Weekend market", venue: "Sample event", photo: require("@/assets/media/portrait.jpg") },
+  { id: "show", title: "Outdoor concert", venue: "Sample event", photo: require("@/assets/media/square.jpg") },
 ] as const;
 
 export default function MaterialLabScreen() {

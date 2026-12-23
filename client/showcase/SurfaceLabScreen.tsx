@@ -82,7 +82,7 @@ const PRINCIPLES: { title: string; body: string }[] = [
 ];
 
 const FEED: { title: string; body: string; tag: string }[] = [
-  { title: "Weekly summary", body: "Revenue is up 12% on last week across every channel.", tag: "Report" },
+  { title: "Weekly summary", body: "A sample entry, to judge a line of body text on each surface.", tag: "Report" },
   { title: "Comment on Atlas", body: "Maya replied to your design review thread.", tag: "Mention" },
   { title: "Deploy finished", body: "Build 4.18.2 is live in all regions.", tag: "Release" },
 ];

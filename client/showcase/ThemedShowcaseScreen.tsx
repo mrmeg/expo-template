@@ -347,12 +347,14 @@ export default function ThemedShowcaseScreen() {
             <SubSection label="Switch & Checkbox">
               <View style={styles.controlRow}>
                 <Switch
+                  accessibilityLabel="Sample switch"
                   checked={switchOn}
                   onCheckedChange={(value) =>
                     dispatch({ type: "switchChanged", switchOn: value })
                   }
                 />
                 <Checkbox
+                  accessibilityLabel="Sample checkbox"
                   checked={checked}
                   onCheckedChange={(value) =>
                     dispatch({ type: "checkedChanged", checked: value })
