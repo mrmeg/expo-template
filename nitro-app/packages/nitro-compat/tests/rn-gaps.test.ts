@@ -4,6 +4,7 @@
  * - Virtualized `FlatList` & `SectionList` data-source mapping, viewability & sticky section headers
  * - `ScrollView` `<RefreshControl>` prop extraction & `stickyHeaderIndices` offset math
  * - `expo-router` `headerRight`/`headerLeft` element extraction & `replace` palette guard
+ * - `expo-router` calls made before the first screen is up, on React Navigation's own stack router
  * - `react-native-webview` source resolution, event wrapping & ref methods
  * - `expo-localization` ordered multi-locale parsing & graceful fallback
  * - `StatusBar` style mapping & stacking, and `TextInput` multiline layout
@@ -13,7 +14,7 @@ import { existsSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import * as React from 'react'
-import { createContext, createElement, useRef, type ReactNode } from 'react'
+import { createContext, createElement, Fragment, useRef, type ReactNode } from 'react'
 import * as ReactJsxDevRuntime from 'react/jsx-dev-runtime'
 import * as ReactJsxRuntime from 'react/jsx-runtime'
 import * as ReactNavigationCore from '@react-navigation/core'
@@ -30,6 +31,13 @@ const APP_ROOT = resolve(import.meta.dir, '..', 'src')
 const unsupportedNotes: Array<{ name: string; detail?: string }> = []
 let preferredLocalesResult: string[] = ['en-US']
 let preferredLocalesShouldThrow = false
+/** The app's foreground state, as the host mock reports it. */
+let appState: 'active' | 'inactive' | 'background' = 'active'
+const appStateListeners = new Set<(state: string) => void>()
+function setAppState(next: 'active' | 'inactive' | 'background') {
+  appState = next
+  for (const listener of [...appStateListeners]) listener(next)
+}
 const statusBarCalls: string[] = []
 const webViewInvocations: string[] = []
 let lastWebViewProps: Record<string, unknown> | undefined
@@ -164,8 +172,15 @@ const MOCK_MODULES: Record<string, Record<string, unknown>> = {
     FileSystem: {},
     MediaProcessing: {},
     AppEvents: {
-      state: 'active',
-      addStateListener: () => () => {},
+      get state() {
+        return appState
+      },
+      addStateListener(listener: (state: string) => void) {
+        appStateListeners.add(listener)
+        return () => {
+          appStateListeners.delete(listener)
+        }
+      },
       getInitialURL: () => undefined,
       addURLListener: () => () => {},
     },
@@ -218,11 +233,12 @@ const ENTRY_SOURCE = `
   import * as listsMod from ${JSON.stringify(join(APP_ROOT, 'rn/lists.tsx'))};
   import * as inputMod from ${JSON.stringify(join(APP_ROOT, 'rn/TextInput.tsx'))};
   import * as miscMod from ${JSON.stringify(join(APP_ROOT, 'rn/misc.tsx'))};
+  import * as apisMod from ${JSON.stringify(join(APP_ROOT, 'rn/apis.ts'))};
   import * as routerMod from ${JSON.stringify(join(APP_ROOT, 'shims/expo-router/index.tsx'))};
   import * as locMod from ${JSON.stringify(join(APP_ROOT, 'shims/expo-localization.ts'))};
   import * as webViewMod from ${JSON.stringify(join(APP_ROOT, 'shims/react-native-webview.tsx'))};
   globalThis[${JSON.stringify(LOADED_KEY)}] = {
-    styleMod, textMod, scrollMod, listsMod, inputMod, miscMod, routerMod, locMod, webViewMod,
+    styleMod, textMod, scrollMod, listsMod, inputMod, miscMod, apisMod, routerMod, locMod, webViewMod,
   };
 `
 
@@ -286,6 +302,7 @@ const loaded = (globalThis as Record<string, unknown>)[LOADED_KEY] as {
   listsMod: typeof import('../src/rn/lists')
   inputMod: typeof import('../src/rn/TextInput')
   miscMod: typeof import('../src/rn/misc')
+  apisMod: typeof import('../src/rn/apis')
   routerMod: typeof import('../src/shims/expo-router/index')
   locMod: typeof import('../src/shims/expo-localization')
   webViewMod: typeof import('../src/shims/react-native-webview')
@@ -936,6 +953,350 @@ describe('expo-router header button extraction and replace palette guard', () =>
     expect(state.colorOverrides).toEqual({})
     cancel()
   })
+})
+
+// ---------------------------------------------------------------------------
+// 4b. expo-router calls made before the first screen is up
+// ---------------------------------------------------------------------------
+
+describe('expo-router calls made before the first screen is up', () => {
+  const { configureRoutes, navigationRef, Redirect, router } = loaded.routerMod
+  const { Platform } = loaded.apisMod
+  const { BaseNavigationContainer, StackRouter, createNavigatorFactory, useNavigationBuilder } = ReactNavigationCore
+
+  // React Navigation's stack router with nothing native under it: the state is what is checked.
+  function TestStack(props: Record<string, unknown>) {
+    const { state, descriptors, NavigationContent } = useNavigationBuilder(StackRouter as never, props as never)
+    return createElement(
+      NavigationContent,
+      null,
+      state.routes.map(route => createElement(Fragment, { key: route.key }, descriptors[route.key]!.render())),
+    )
+  }
+  const Stack = createNavigatorFactory(TestStack as never)() as unknown as {
+    Navigator: (props: Record<string, unknown>) => ReactNode
+    Screen: (props: Record<string, unknown>) => ReactNode
+  }
+  const EmptyScreen = () => null
+  /** A screen that sends whoever opens it on to Settings. */
+  const GateScreen = () => createElement(Redirect, { href: '/settings' })
+  /** A screen that sends whoever opens it on to the Media tab. */
+  const TabGateScreen = () => createElement(Redirect, { href: '/media' })
+  /** A screen that redirects to Settings until the test gives it another destination. */
+  let sendChangingGateTo: (href: string) => void = () => {}
+  function ChangingGateScreen() {
+    const [href, setHref] = React.useState('/settings')
+    sendChangingGateTo = setHref
+    return createElement(Redirect, { href: href })
+  }
+  const ROUTES = [{ name: '(tabs)' }, { name: 'units/[id]' }, { name: 'settings' }]
+  const GATES = [{ name: 'gate' }, { name: 'tab-gate' }, { name: 'changing-gate' }, { name: 'media', tabOf: '(tabs)' }]
+
+  function mountNavigation(first = '(tabs)') {
+    return mountTree(
+      createElement(
+        BaseNavigationContainer,
+        { ref: navigationRef } as never,
+        createElement(
+          Stack.Navigator,
+          { initialRouteName: first },
+          createElement(Stack.Screen, { name: '(tabs)', component: EmptyScreen }),
+          createElement(Stack.Screen, { name: 'units/[id]', component: EmptyScreen }),
+          createElement(Stack.Screen, { name: 'settings', component: EmptyScreen }),
+          createElement(Stack.Screen, { name: 'gate', component: GateScreen }),
+          createElement(Stack.Screen, { name: 'tab-gate', component: TabGateScreen }),
+          createElement(Stack.Screen, { name: 'changing-gate', component: ChangingGateScreen }),
+        ),
+      ),
+    )
+  }
+
+  const screens = () => navigationRef.getRootState()?.routes.map(route => route.name) ?? []
+  const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+  async function until(check: () => boolean): Promise<void> {
+    const started = Date.now()
+    while (!check()) {
+      if (Date.now() - started > 15000) throw new Error(`still ${JSON.stringify(screens())} after 15 s`)
+      await pause(5)
+    }
+  }
+  /** Longer than the wait for the first screen (two frames), shorter than a push settling. */
+  const FIRST_SCREEN_UP_MS = 250
+
+  /** A held push, and a replace's two steps, with room to spare. */
+  const HELD_CALLS_DONE_MS = 1000
+
+  beforeEach(() => {
+    configureRoutes(ROUTES)
+    setAppState('active')
+  })
+
+  afterEach(() => {
+    setAppState('active')
+  })
+
+  test('a push made before navigation mounts opens its screen once the first is up, and once only', async () => {
+    router.push('/units/7')
+    const tree = mountNavigation()
+    expect(navigationRef.isReady()).toBe(true)
+    // Ready is not enough: the first screen is still appearing.
+    expect(screens()).toEqual(['(tabs)'])
+
+    await until(() => screens().length > 1)
+    expect(screens()).toEqual(['(tabs)', 'units/[id]'])
+    expect(navigationRef.getRootState()?.routes[1]?.params).toEqual({ id: '7' })
+    await pause(FIRST_SCREEN_UP_MS)
+    expect(screens()).toEqual(['(tabs)', 'units/[id]'])
+    tree.unmount()
+  }, 30000)
+
+  test('push then replace, both early, ends on the replacing screen with the first one under it', async () => {
+    router.push('/units/7')
+    router.replace('/settings')
+    const tree = mountNavigation()
+
+    await until(() => screens().length > 1)
+    // One native transition at a time: the replace waits for the push to settle.
+    expect(screens()).toEqual(['(tabs)', 'units/[id]'])
+    const pushedAt = Date.now()
+    await until(() => screens().includes('settings'))
+    expect(Date.now() - pushedAt).toBeGreaterThanOrEqual(500)
+
+    await until(() => !screens().includes('units/[id]'))
+    expect(screens()).toEqual(['(tabs)', 'settings'])
+    tree.unmount()
+  }, 30000)
+
+  test('push then back, both early, ends where it started', async () => {
+    const seen: string[][] = []
+    router.push('/units/7')
+    router.back()
+    const tree = mountNavigation()
+    const stopWatching = navigationRef.addListener('state', () => {
+      seen.push(screens())
+    })
+
+    await until(() => screens().length > 1)
+    await until(() => screens().length === 1)
+    expect(screens()).toEqual(['(tabs)'])
+    expect(seen.filter(each => each.length > 1)).toEqual([['(tabs)', 'units/[id]']])
+    stopWatching()
+    tree.unmount()
+  }, 30000)
+
+  test('a push held for a navigator that unmounts is not run on the next one', async () => {
+    const first = mountNavigation()
+    router.push('/units/7')
+    expect(screens()).toEqual(['(tabs)'])
+    first.unmount()
+    expect(navigationRef.isReady()).toBe(false)
+
+    const second = mountNavigation()
+    await pause(FIRST_SCREEN_UP_MS)
+    expect(screens()).toEqual(['(tabs)'])
+    second.unmount()
+  }, 30000)
+
+  test('a push made while a container has no navigator yet is that container\'s, not the next one\'s', async () => {
+    // Mounted, and not ready: it has no navigator to be ready with.
+    const empty = mountTree(createElement(BaseNavigationContainer, { ref: navigationRef } as never))
+    expect(navigationRef.current).not.toBeNull()
+    expect(navigationRef.isReady()).toBe(false)
+    router.push('/units/7')
+    empty.unmount()
+
+    const next = mountNavigation()
+    await pause(FIRST_SCREEN_UP_MS)
+    expect(screens()).toEqual(['(tabs)'])
+    next.unmount()
+  }, 30000)
+
+  test('a held call keeps the href it was made with, whatever the caller does with the object after', async () => {
+    const href = { pathname: '/units/[id]', params: { id: '7' } }
+    router.push(href)
+    // The same object, used again for the next unit before the first push has run.
+    href.params.id = '8'
+    router.push(href)
+    const tree = mountNavigation()
+
+    await until(() => screens().length > 2)
+    expect(navigationRef.getRootState()?.routes.map(route => route.params)).toEqual([undefined, { id: '7' }, { id: '8' }])
+    tree.unmount()
+  }, 30000)
+
+  test('Android applies a change at once, so held pushes are not kept apart there', async () => {
+    Platform.OS = 'android'
+    try {
+      router.push('/units/7')
+      router.push('/settings')
+      const tree = mountNavigation()
+
+      await until(() => screens().length > 1)
+      // No 600 ms between them: the second had run by the time the first could be looked at.
+      expect(screens()).toEqual(['(tabs)', 'units/[id]', 'settings'])
+      tree.unmount()
+    } finally {
+      Platform.OS = 'ios'
+    }
+  }, 30000)
+
+  test('a Redirect replaces the screen it is in', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    const tree = mountNavigation()
+    await pause(FIRST_SCREEN_UP_MS)
+    router.push('/gate')
+
+    await until(() => screens().includes('settings'))
+    await until(() => !screens().includes('gate'))
+    expect(screens()).toEqual(['(tabs)', 'settings'])
+    // Once: the navigator saying the gate was focused did not send a second replace.
+    await pause(HELD_CALLS_DONE_MS)
+    expect(screens()).toEqual(['(tabs)', 'settings'])
+    tree.unmount()
+  }, 30000)
+
+  test('a held Redirect whose screen is no longer in front leaves the stack alone, and redirects when its screen is back', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    router.push('/gate')
+    router.push('/units/7')
+    const tree = mountNavigation()
+
+    // The gate asked to be replaced while the second push was waiting its turn, so it went after it.
+    await until(() => screens().includes('units/[id]'))
+    await pause(HELD_CALLS_DONE_MS)
+    // A plain replace would have taken the unit out and left the blank gate under Settings.
+    expect(screens()).toEqual(['(tabs)', 'gate', 'units/[id]'])
+
+    router.back()
+    await until(() => screens().includes('settings'))
+    await until(() => !screens().includes('gate'))
+    expect(screens()).toEqual(['(tabs)', 'settings'])
+    tree.unmount()
+  }, 30000)
+
+  test('a Redirect given another href while its call is held goes to the new one only', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    // Out of the foreground the first screen is not up, so the redirect is held for as long as the test needs.
+    setAppState('background')
+    const tree = mountNavigation('changing-gate')
+    await pause(50)
+    expect(screens()).toEqual(['changing-gate'])
+
+    sendChangingGateTo('/units/7')
+    await pause(50)
+    setAppState('active')
+
+    await until(() => screens().length > 1)
+    await pause(HELD_CALLS_DONE_MS)
+    // The first href's call was still held, and its gate still in front. It did not run.
+    expect(screens()).toEqual(['units/[id]'])
+    tree.unmount()
+  }, 30000)
+
+  test('a Redirect that is gone before its held call runs redirects nowhere', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    setAppState('background')
+    const tree = mountNavigation('gate')
+    await pause(50)
+    // The whole tree goes and another mounts in its place, on its first screen.
+    tree.unmount()
+    const next = mountNavigation()
+    setAppState('active')
+    await pause(HELD_CALLS_DONE_MS)
+    expect(screens()).toEqual(['(tabs)'])
+    next.unmount()
+  }, 30000)
+
+  test('a Redirect to a tab, from a screen outside the tab bar\'s, takes that screen out', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    const tree = mountNavigation('tab-gate')
+
+    await until(() => screens().includes('(tabs)'))
+    await until(() => !screens().includes('tab-gate'))
+    // Navigating would have left the gate under the tabs, for Back to return to.
+    expect(screens()).toEqual(['(tabs)'])
+    expect(navigationRef.getRootState()?.routes[0]?.params).toEqual({ screen: 'media', params: {} })
+    tree.unmount()
+  }, 30000)
+
+  test('a Redirect to a tab, from a screen over the tab bar\'s, goes back to it and pushes no second copy', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    const tree = mountNavigation()
+    await pause(FIRST_SCREEN_UP_MS)
+    const tabs = navigationRef.getRootState()?.routes[0]?.key
+    router.push('/tab-gate')
+
+    await until(() => navigationRef.getRootState()?.routes[0]?.params !== undefined)
+    await pause(HELD_CALLS_DONE_MS)
+    expect(screens()).toEqual(['(tabs)'])
+    expect(navigationRef.getRootState()?.routes[0]?.key).toBe(tabs)
+    expect(navigationRef.getRootState()?.routes[0]?.params).toEqual({ screen: 'media', params: {} })
+    tree.unmount()
+  }, 30000)
+
+  test('a replace to a tab from the tab bar\'s own screen still only changes tab', async () => {
+    configureRoutes([...ROUTES, ...GATES])
+    const tree = mountNavigation()
+    await pause(FIRST_SCREEN_UP_MS)
+    const before = navigationRef.getRootState()?.routes[0]?.key
+    router.replace('/media')
+    await pause(HELD_CALLS_DONE_MS)
+    expect(screens()).toEqual(['(tabs)'])
+    expect(navigationRef.getRootState()?.routes[0]?.key).toBe(before)
+    expect(navigationRef.getRootState()?.routes[0]?.params).toEqual({ screen: 'media', params: {} })
+    tree.unmount()
+  }, 30000)
+
+  test('held calls are not run while the app is out of the foreground', async () => {
+    router.push('/units/7')
+    router.push('/settings')
+    const tree = mountNavigation()
+    await until(() => screens().length > 1)
+    expect(screens()).toEqual(['(tabs)', 'units/[id]'])
+
+    // The app goes to the background while the first push settles.
+    setAppState('background')
+    await pause(HELD_CALLS_DONE_MS)
+    expect(screens()).toEqual(['(tabs)', 'units/[id]'])
+
+    setAppState('active')
+    expect(screens()).toEqual(['(tabs)', 'units/[id]', 'settings'])
+    tree.unmount()
+  }, 30000)
+
+  test('once the first screen is up, calls apply at once as before', async () => {
+    const tree = mountNavigation()
+    await pause(FIRST_SCREEN_UP_MS)
+    router.push('/settings')
+    expect(screens()).toEqual(['(tabs)', 'settings'])
+    expect(router.canGoBack()).toBe(true)
+    router.back()
+    expect(screens()).toEqual(['(tabs)'])
+    router.push('/units/7')
+    router.push('/settings')
+    router.dismissAll()
+    expect(screens()).toEqual(['(tabs)'])
+    tree.unmount()
+  }, 30000)
+
+  test('a call for a route that does not exist is still only a warning when its turn comes', async () => {
+    const warnings: string[] = []
+    const warn = console.warn
+    console.warn = (message: unknown) => {
+      warnings.push(String(message))
+    }
+    try {
+      router.push('/nowhere')
+      router.push('/settings')
+      const tree = mountNavigation()
+      await until(() => screens().length > 1)
+      expect(screens()).toEqual(['(tabs)', 'settings'])
+      expect(warnings).toEqual(['[router] no route matches /nowhere'])
+      tree.unmount()
+    } finally {
+      console.warn = warn
+    }
+  }, 30000)
 })
 
 // ---------------------------------------------------------------------------
