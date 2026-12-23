@@ -63,9 +63,16 @@ export interface SliderProps {
   disabled?: boolean;
   /** Show the current value as a label above the track @default false */
   showValue?: boolean;
-  /** What the slider sets, for a screen reader ("Volume"). Without it only the value is read. */
+  /**
+   * What the slider sets, for a screen reader ("Volume"). Without it only the
+   * value is read. Needs `@expo/ui` 58.0.19 or later: an older one ignores it on
+   * iOS and web, and one before `contentDescription` (57.0.26 has it) on Android.
+   */
   accessibilityLabel?: string;
-  /** What changing it does, read after the label. iOS only: Compose and `<input>` have no hint. */
+  /**
+   * What changing it does, read after the label. iOS only, from `@expo/ui`
+   * 58.0.19: Compose and `<input>` have no hint.
+   */
   accessibilityHint?: string;
   /** Style override for outer container */
   style?: StyleProp<ViewStyle>;
