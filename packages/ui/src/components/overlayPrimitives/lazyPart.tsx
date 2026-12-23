@@ -11,7 +11,8 @@
  * and most visitors to a page with a Select never open it. Intent does. Hovering
  * or focusing a trigger starts the download, so the overlay usually opens at once;
  * pressing it (or a controlled or default `open` of `true`) also opens the overlay
- * as soon as the chunk arrives, and retries a failed load.
+ * as soon as the chunk arrives, and retries a failed load. A touch screen has no
+ * hover, so there the chunk loads once the page is idle (`idlePreload.ts`).
  *
  * `useSyncExternalStore` with a `null` server snapshot ensures the first
  * render on the server and the hydration pass on the client always produce the
@@ -22,6 +23,7 @@ import { Pressable, Text, View } from "react-native";
 import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
 import { composeRefs } from "../../lib/composeRefs";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
+import { preloadWhenIdle } from "./idlePreload";
 
 type Engine = typeof import("./engine");
 
@@ -270,10 +272,12 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       const triggerFocusRef = React.useRef(false);
       // An overlay that is open needs the chunk now. This also retries when a
       // controlled overlay goes to `open={true}` after an earlier failed load. A
-      // closed one waits for intent on its trigger: see the top of this file.
+      // closed one waits for intent on its trigger, or for an idle page on a touch
+      // screen: see the top of this file.
       const wantsOpen = props.open === true || props.defaultOpen === true;
       React.useEffect(() => {
-        if (engine || !wantsOpen) return;
+        if (engine) return;
+        if (!wantsOpen) return preloadWhenIdle(preloadOnIntent);
         void loader.load();
       }, [engine, wantsOpen]);
 

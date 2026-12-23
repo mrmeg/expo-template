@@ -266,7 +266,10 @@ the cluster and every rail id in it.
 Rendering a closed `Select`, `Dialog`, `DropdownMenu`, `Popover` or `Tooltip` no longer
 fetches [the `engine` chunk](#the-one-split-point-rule): the closed overlay is its
 fallback trigger. Hovering or focusing a trigger starts the download, so it usually
-opens at once; pressing it, or a controlled or default `open` of `true`, also opens the
+opens at once. A touch screen has no hover, so there the chunk loads once the page has
+gone idle (`idlePreload.ts`), unless the visitor saves data: without that, the first tap
+on a phone took about 260 ms instead of 45. `wire-budget` emulates a phone's size but
+not its touch, so it does not count those ~37 kB. Pressing a trigger, or a controlled or default `open` of `true`, also opens the
 overlay when the chunk arrives. `preloadOverlays()` still fetches it early, for a page
 where an overlay is likely to be the first thing used.
 
