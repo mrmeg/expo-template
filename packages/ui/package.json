@@ -171,10 +171,74 @@
       "types": "./dist/state/*.d.ts",
       "default": "./dist/state/*.js"
     },
+    "./lib/alloFonts": {
+      "@mrmeg/source": {
+        "react-native": "./src/lib/alloFonts.native.ts",
+        "default": "./src/lib/alloFonts.ts"
+      },
+      "types": "./dist/lib/alloFonts.d.ts",
+      "react-native": "./dist/lib/alloFonts.native.js",
+      "default": "./dist/lib/alloFonts.js"
+    },
+    "./lib/alloFriendlyFonts": {
+      "@mrmeg/source": {
+        "react-native": "./src/lib/alloFriendlyFonts.native.ts",
+        "default": "./src/lib/alloFriendlyFonts.ts"
+      },
+      "types": "./dist/lib/alloFriendlyFonts.d.ts",
+      "react-native": "./dist/lib/alloFriendlyFonts.native.js",
+      "default": "./dist/lib/alloFriendlyFonts.js"
+    },
+    "./lib/alloRoundFonts": {
+      "@mrmeg/source": {
+        "react-native": "./src/lib/alloRoundFonts.native.ts",
+        "default": "./src/lib/alloRoundFonts.ts"
+      },
+      "types": "./dist/lib/alloRoundFonts.d.ts",
+      "react-native": "./dist/lib/alloRoundFonts.native.js",
+      "default": "./dist/lib/alloRoundFonts.js"
+    },
+    "./lib/loadNativeFonts": {
+      "@mrmeg/source": {
+        "react-native": "./src/lib/loadNativeFonts.native.ts",
+        "default": "./src/lib/loadNativeFonts.ts"
+      },
+      "types": "./dist/lib/loadNativeFonts.d.ts",
+      "react-native": "./dist/lib/loadNativeFonts.native.js",
+      "default": "./dist/lib/loadNativeFonts.js"
+    },
+    "./lib/MotionView": {
+      "@mrmeg/source": {
+        "react-native": "./src/lib/MotionView.native.tsx",
+        "default": "./src/lib/MotionView.tsx"
+      },
+      "types": "./dist/lib/MotionView.d.ts",
+      "react-native": "./dist/lib/MotionView.native.js",
+      "default": "./dist/lib/MotionView.js"
+    },
+    "./lib/overlays": {
+      "@mrmeg/source": {
+        "react-native": "./src/lib/overlays.native.ts",
+        "default": "./src/lib/overlays.ts"
+      },
+      "types": "./dist/lib/overlays.d.ts",
+      "react-native": "./dist/lib/overlays.native.js",
+      "default": "./dist/lib/overlays.js"
+    },
+    "./lib/webHitTarget": {
+      "@mrmeg/source": "./src/lib/webHitTarget.tsx",
+      "types": "./dist/lib/webHitTarget.d.ts",
+      "default": "./dist/lib/webHitTarget.js"
+    },
     "./lib": {
       "@mrmeg/source": "./src/lib/index.ts",
       "types": "./dist/lib/index.d.ts",
       "default": "./dist/lib/index.js"
+    },
+    "./lib/*": {
+      "@mrmeg/source": "./src/lib/*.ts",
+      "types": "./dist/lib/*.d.ts",
+      "default": "./dist/lib/*.js"
     },
     "./fonts/allo-friendly": {
       "@mrmeg/source": "./src/fonts/alloFriendly.ts",

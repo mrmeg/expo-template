@@ -149,6 +149,36 @@ describe("@mrmeg/expo-ui platform-split exact keys", () => {
   });
 });
 
+describe("@mrmeg/expo-ui lib subpaths", () => {
+  const exportsMap = readExports("packages/ui");
+  const libDir = join(root, "packages/ui/src/lib");
+  /** Modules with a `.native` fork: `./lib/*` alone would hand native the web file. */
+  const forked = readdirSync(libDir)
+    .filter((file) => /\.native\.(ts|tsx)$/.test(file))
+    .map((file) => ({ name: file.replace(/\.native\.(ts|tsx)$/, ""), nativeFile: file }));
+
+  it("finds the forked modules", () => {
+    expect(forked.map((entry) => entry.name)).toEqual(expect.arrayContaining(["MotionView", "overlays"]));
+  });
+
+  it.each(forked)("gives native the .native file of $name, from src here and from dist to consumers", ({ name, nativeFile }) => {
+    const subpath = `./lib/${name}`;
+    const webFile = nativeFile.replace(".native.", ".");
+    expect(existsSync(join(libDir, webFile))).toBe(true);
+
+    expect(resolveSubpath(exportsMap, subpath, [SOURCE_CONDITION, "react-native"])).toBe(`./src/lib/${nativeFile}`);
+    expect(resolveSubpath(exportsMap, subpath, [SOURCE_CONDITION, "browser"])).toBe(`./src/lib/${webFile}`);
+    expect(resolveSubpath(exportsMap, subpath, ["react-native", "import"])).toBe(`./dist/lib/${name}.native.js`);
+    expect(resolveSubpath(exportsMap, subpath, ["browser", "import"])).toBe(`./dist/lib/${name}.js`);
+    expect(resolveSubpath(exportsMap, subpath, ["types"])).toBe(`./dist/lib/${name}.d.ts`);
+  });
+
+  it("resolves a plain module through the pattern", () => {
+    expect(resolveSubpath(exportsMap, "./lib/i18n", [SOURCE_CONDITION, "import"])).toBe("./src/lib/i18n.ts");
+    expect(resolveSubpath(exportsMap, "./lib/i18n", ["import"])).toBe("./dist/lib/i18n.js");
+  });
+});
+
 describe("@mrmeg/expo-media FFmpeg worker subpath", () => {
   it("serves the worker script from dist to consumers and from src here", () => {
     const exportsMap = readExports("packages/media");

@@ -1319,6 +1319,9 @@ const PACKAGES = {
       { entrypoint: "@mrmeg/expo-ui/state", key: "./state", wildcardReplacement: "" },
       { entrypoint: "@mrmeg/expo-ui/state/globalUIStore", key: "./state/*", wildcardReplacement: "globalUIStore" },
       { entrypoint: "@mrmeg/expo-ui/lib", key: "./lib", wildcardReplacement: "" },
+      { entrypoint: "@mrmeg/expo-ui/lib/i18n", key: "./lib/*", wildcardReplacement: "i18n" },
+      // Platform-split, and a `.tsx` module: `./lib/*` alone reaches neither file.
+      { entrypoint: "@mrmeg/expo-ui/lib/MotionView", key: "./lib/MotionView", wildcardReplacement: "" },
       { entrypoint: "@mrmeg/expo-ui/state/lookScope", key: "./state/lookScope", wildcardReplacement: "" },
       // The file an app lists in Jest's `setupFiles`: copied into dist by the build.
       { entrypoint: "@mrmeg/expo-ui/jest-setup", key: "./jest-setup", wildcardReplacement: "" },

@@ -96,15 +96,18 @@ import { useResources, useStyles, useTheme } from "@mrmeg/expo-ui/hooks";
 import { useTheme as useThemeDirect } from "@mrmeg/expo-ui/hooks/useTheme";
 import { globalUIStore, notify, ThemeColorScope, useThemeStore } from "@mrmeg/expo-ui/state";
 import { configureExpoUiI18n, hapticLight } from "@mrmeg/expo-ui/lib";
+import { translateText } from "@mrmeg/expo-ui/lib/i18n";
 // The root barrel re-exports the whole public surface:
 import { Button, colors, notify, UIProvider, useTheme } from "@mrmeg/expo-ui";
 ```
 
 Importable paths: root, `components`, `components/*`, `constants`,
-`constants/*`, `hooks`, `hooks/*`, `state`, `state/*`, `lib`,
+`constants/*`, `hooks`, `hooks/*`, `state`, `state/*`, `lib`, `lib/*`,
 `fonts/allo-friendly`, `fonts/allo-round`, and `jest-setup` for Jest's
 `setupFiles` only (see [Motion](#motion)). Never import from
-`dist/*` or a source checkout path.
+`dist/*` or a source checkout path. `lib/*` (from 0.48.0) is each module of
+`lib` on its own, such as `lib/i18n` or `lib/mediaTime`, for code that should
+not load the whole `lib` barrel.
 
 The package declares `sideEffects`: only `state/themeStore` does work at import
 time (on native it loads the saved theme and starts the OS color-scheme
