@@ -84,6 +84,9 @@ export const DEFAULT_PLAIN_FILES: readonly string[] = [
 /**
  * Default source patches for `@mrmeg/expo-ui` controls that branch on `Platform.OS !== "web"`
  * to select `@expo/ui` controls or screen-scoped window insets.
+ *
+ * The four overlays read `useOverlayInsets`, not `react-native-safe-area-context`'s hook: they
+ * cover the window, so insets an app sets for its screens' content must not reach them.
  */
 export const DEFAULT_TEMPLATE_PATCHES: readonly SourcePatch[] = [
   {
@@ -99,7 +102,7 @@ export const DEFAULT_TEMPLATE_PATCHES: readonly SourcePatch[] = [
   ...['Dialog', 'MediaViewer', 'BottomSheet', 'Notification'].map(name => ({
     file: `packages/ui/src/components/${name}.tsx`,
     find: 'import { useWindowInsets } from "../hooks/useWindowInsets";',
-    replace: 'import { useSafeAreaInsets as useWindowInsets } from "react-native-safe-area-context";',
+    replace: 'import { useOverlayInsets as useWindowInsets } from "~/rn/portal";',
   })),
 ]
 

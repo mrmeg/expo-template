@@ -55,3 +55,45 @@ resolve from the app's install, as if they sat in its `node_modules`, so the bun
 of React, NitroUI and React Navigation.
 
 Route files under `__tests__/` and `*.test.*` / `*.spec.*` files are not routes.
+
+## Colour scheme
+
+On iOS NitroUI cannot give the colour scheme until the app's first window exists, and a window
+that opens dark reports no change. Until then `Appearance.getColorScheme()` answers light. When
+the app calls `attachWindow` (`rn/window.ts`) the scheme is read again, and if the earlier answer
+was wrong every `Appearance.addChangeListener` listener is told the real one, once. A store that
+reads the scheme while the bundle loads and then listens, as `@mrmeg/expo-ui`'s theme store does,
+follows a dark phone with nothing else to call. A module that asks while loading and never listens
+keeps the answer it got. `subscribeWindowAttached` (`rn/window.ts`) runs a listener at the same
+moment, for anything else that has to wait for the window.
+
+## Safe-area insets
+
+`react-native-safe-area-context`'s `useSafeAreaInsets` answers for the window, or for the native
+modal a screen is presented in. An app that covers part of the window itself, such as its own bar
+under the stack standing on the home indicator, sets the insets its screens have with the library's
+own context:
+
+```tsx
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context'
+
+function AboveTheBar({ barShown, children }: { barShown: boolean; children: ReactNode }) {
+  const insets = useSafeAreaInsets()
+  const value = useMemo(() => (barShown ? { ...insets, bottom: 0 } : insets), [insets, barShown])
+  return <SafeAreaInsetsContext.Provider value={value}>{children}</SafeAreaInsetsContext.Provider>
+}
+```
+
+- `useSafeAreaInsets` under the provider answers with the set insets, and `useSafeAreaFrame` with
+  the frame set by `SafeAreaFrameContext.Provider`.
+- `SafeAreaView` pads by the closest view controller's insets and by no more than the set ones, so
+  a covered edge is not padded again. A set inset larger than the view controller's adds nothing.
+- `SafeAreaProvider` passes its children through. It does not measure from its own edge, and it
+  does not read `initialMetrics`.
+- Inside `WindowPortal` (`Modal`, and the kit's sheets, dialogs and toasts) nothing is set: an
+  overlay covers the window whichever screen opened it. A component that pads an overlay from
+  outside the portal reads `useOverlayInsets` (`rn/portal.tsx`), which set insets never change.
+  `DEFAULT_TEMPLATE_PATCHES` gives the kit's `Dialog`, `MediaViewer`, `BottomSheet` and
+  `Notification` that hook.
+- The kit's own `useWindowInsets` reads the closest view controller's insets from NitroUI, and set
+  insets do not reach it.
