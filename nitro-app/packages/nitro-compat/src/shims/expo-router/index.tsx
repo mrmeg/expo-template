@@ -238,7 +238,21 @@ function goNow(href: Href, how: 'push' | 'navigate' | 'replace'): void {
   const { route, params } = target
   if (route.tabOf !== undefined) {
     // A tab is reached through the screen that holds the tab bar.
-    navigationRef.dispatch(CommonActions.navigate(route.tabOf, { screen: route.name, params: params }))
+    const inside = { screen: route.name, params: params }
+    const state = navigationRef.getRootState()
+    const top = state?.routes[state.index]
+    if (how === 'replace' && state !== undefined && top !== undefined && top.name !== route.tabOf) {
+      // From a screen outside the tab bar's, a replace has a screen to take out: navigating would
+      // leave it under the tabs, for Back to return to. Where the tab bar's screen is lower in the
+      // stack, going back to it takes this one out; a second copy of it is never pushed.
+      if (state.routes.some(each => each.name === route.tabOf)) {
+        navigationRef.dispatch(CommonActions.navigate(route.tabOf, inside, { pop: true }))
+      } else {
+        replaceTop(route.tabOf, inside)
+      }
+      return
+    }
+    navigationRef.dispatch(CommonActions.navigate(route.tabOf, inside))
     return
   }
   if (how === 'push') navigationRef.dispatch(StackActions.push(route.name, params))
@@ -382,7 +396,7 @@ let cancelActiveReplaceGuard: (() => void) | undefined
  * native stack reads a top screen that went away as the user going back, and
  * answers by popping the screen that replaced it.
  */
-function replaceTop(name: string, params: Params | undefined): void {
+function replaceTop(name: string, params: object | undefined): void {
   const before = navigationRef.getRootState()
   const replaced = before?.routes[before.index]
   const themeStore = useThemeStore as unknown as ThemeOverrideStoreLike
@@ -448,6 +462,15 @@ const hold = createNavigationHold<HeldCall>({
   // that container's, and is dropped with it, not run on the one mounted after it.
   navigator: () => navigationRef.current,
   ready: () => navigationRef.isReady(),
+  active: () => AppEvents.state === 'active',
+  whenActive(done) {
+    const stop = AppEvents.addStateListener(state => {
+      if (state !== 'active') return
+      stop()
+      done()
+    })
+    return stop
+  },
   run: perform,
   whenAppeared: done => whenRootAppeared({
     frames: APPEAR_FRAMES,
@@ -1074,16 +1097,22 @@ export function Redirect({ href }: { href: Href }) {
     }
     // One at a time: the navigator says a first screen is focused after this has seen that it is.
     let waiting = false
+    // A call still held when this `Redirect` goes, or is given another href, is not to run.
+    let gone = false
     const redirect = () => {
       if (waiting) return
       waiting = true
       go(href, 'replace', () => {
         waiting = false
-        return navigation.isFocused()
+        return !gone && navigation.isFocused()
       })
     }
     if (navigation.isFocused()) redirect()
-    return navigation.addListener('focus', redirect)
+    const stopListening = navigation.addListener('focus', redirect)
+    return () => {
+      gone = true
+      stopListening()
+    }
   }, [href, navigation])
   return null
 }

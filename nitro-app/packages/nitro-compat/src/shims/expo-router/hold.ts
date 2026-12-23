@@ -6,8 +6,9 @@
  * and the `dismiss` calls in a queue and runs them in order once its navigator can take them.
  * This is that queue. A call waits here while no navigator is mounted, while the mounted one is
  * not ready for calls, and while its first screen is still appearing; then the held calls run in
- * the order they were made, each one once. A call belongs to the navigator that was mounted when
- * it was made: if that one goes away first, the call goes with it.
+ * the order they were made, each one once, and only with the app in the foreground. A call belongs
+ * to the navigator that was mounted when it was made: if that one goes away first, the call goes
+ * with it.
  *
  * The second wait is for iOS. NitroUI 0.6.1's native stack hands every change of its screens to
  * UIKit as an animated transition once it is in a window (`HybridNavigationStack.swift`,
@@ -25,8 +26,12 @@
 export interface HoldHost<Call> {
   /** The navigator that is mounted, ready for calls or not, or null. Each mount is a different object. */
   navigator(): object | null
-  /** Whether the mounted navigator can take a call now. */
+  /** Whether the mounted navigator can take a call now. It can stop being so and stay mounted. */
   ready(): boolean
+  /** Whether the app is in the foreground now. A held call is run only there. */
+  active(): boolean
+  /** Calls `done` once the app is in the foreground. Returns what stops the wait. */
+  whenActive(done: () => void): () => void
   /**
    * Runs one call. Returns how long the native stack then needs before the next one, in
    * milliseconds: 0 when the call moved nothing on it.
@@ -58,10 +63,23 @@ export function createNavigationHold<Call>(host: HoldHost<Call>): NavigationHold
   /** The held calls are running. A call made meanwhile joins the end, so the order stays. */
   let replaying = false
   let held: Call[] = []
-  /** Counts navigators. A wait that ends for an earlier one does nothing. */
+  /** Counts first screens to wait for. A wait that ends for an earlier one does nothing. */
   let mount = 0
   let stopAppearing: (() => void) | undefined
-  let stopSettling: (() => void) | undefined
+  /** Stops the wait between two held calls: for the native stack to settle, or for the foreground. */
+  let stopWaiting: (() => void) | undefined
+
+  /** Whatever was being waited for no longer counts: the next first screen is waited for from the start. */
+  function startOver(): void {
+    stopAppearing?.()
+    stopWaiting?.()
+    stopAppearing = undefined
+    stopWaiting = undefined
+    mount += 1
+    appearing = false
+    appeared = false
+    replaying = false
+  }
 
   function look(): void {
     const current = host.navigator()
@@ -70,17 +88,16 @@ export function createNavigationHold<Call>(host: HoldHost<Call>): NavigationHold
       // made. Once that navigator is gone the call is dropped, not run on whichever mounts next.
       // A call made while none was mounted waits for the first.
       if (navigator !== null) held = []
-      stopAppearing?.()
-      stopSettling?.()
-      stopAppearing = undefined
-      stopSettling = undefined
-      mount += 1
-      appearing = false
-      appeared = false
-      replaying = false
+      startOver()
       navigator = current
     }
-    if (navigator === null || appearing || !host.ready()) return
+    if (navigator === null || !host.ready()) {
+      // Its navigators went and it stayed mounted: it has a first screen to show again. The calls
+      // held for it are still its own, and wait for that.
+      if (appearing) startOver()
+      return
+    }
+    if (appearing) return
     appearing = true
     const mine = mount
     stopAppearing = host.whenAppeared(() => {
@@ -98,11 +115,16 @@ export function createNavigationHold<Call>(host: HoldHost<Call>): NavigationHold
       if (mount !== mine) return
       look()
       if (mount !== mine) return
-      const call = held.shift()
-      if (call === undefined) {
+      if (held.length === 0) {
         replaying = false
         return
       }
+      if (!host.active()) {
+        // The app left the foreground part way. The rest wait for it to be back, in their order.
+        stopWaiting = host.whenActive(() => runNext(mine))
+        return
+      }
+      const call = held.shift() as Call
       let settle = 0
       try {
         settle = host.run(call)
@@ -112,7 +134,7 @@ export function createNavigationHold<Call>(host: HoldHost<Call>): NavigationHold
       if (mount !== mine) return
       if (settle > 0) {
         // Also after the last one: a call made while it settles waits its turn here.
-        stopSettling = host.wait(settle, () => runNext(mine))
+        stopWaiting = host.wait(settle, () => runNext(mine))
         return
       }
     }
@@ -207,7 +229,11 @@ export function whenRootAppeared(options: AppearOptions, done: () => void): () =
   const begin = () => {
     active = true
     frames = 0
-    timeout = setTimeout(finish, options.timeoutMs)
+    timeout = setTimeout(() => {
+      // As with a frame: the app may have left the foreground with nothing said.
+      if (options.isActive()) finish()
+      else pause()
+    }, options.timeoutMs)
     stopFrame = nextFrame(frame)
   }
   const look = () => {

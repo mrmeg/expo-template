@@ -15,9 +15,19 @@ function fakeRouter() {
   const settling: Array<{ ms: number; done: () => void; stopped: boolean }> = []
   let mounted: object | null = null
   let ready = false
+  let active = true
+  const resuming: Array<{ done: () => void; stopped: boolean }> = []
   const host: HoldHost<string> = {
     navigator: () => mounted,
     ready: () => ready,
+    active: () => active,
+    whenActive(done) {
+      const wait = { done: done, stopped: false }
+      resuming.push(wait)
+      return () => {
+        wait.stopped = true
+      }
+    },
     run(call) {
       if (call.startsWith('throw')) throw new Error(call)
       ran.push(call)
@@ -48,6 +58,16 @@ function fakeRouter() {
     failures: failures,
     appearing: appearing,
     settling: settling,
+    resuming: resuming,
+    /** The app leaves the foreground. */
+    leave() {
+      active = false
+    },
+    /** The app is back in the foreground, and whatever waited for that hears it. */
+    comeBack() {
+      active = true
+      for (const wait of [...resuming]) if (!wait.stopped) wait.done()
+    },
     /** Mounts a navigator that is ready and tells the hold, as the container's `ready` event does. */
     mount() {
       mounted = {}
@@ -68,6 +88,10 @@ function fakeRouter() {
     becomeReady() {
       ready = true
       hold.look()
+    },
+    /** The container's navigators unmount and it stays. Nothing tells the hold. */
+    loseNavigators() {
+      ready = false
     },
     unmount() {
       mounted = null
@@ -261,6 +285,114 @@ describe('a navigator that is mounted and not ready yet', () => {
     router.appear()
     router.settle()
     expect(router.ran).toEqual(['push /units/7', 'push /settings'])
+  })
+})
+
+describe('a container that loses its navigators and stays mounted', () => {
+  test('a first screen that was on its way no longer opens the hold', () => {
+    const router = fakeRouter()
+    router.mount()
+    router.hold.submit('push /a')
+    router.loseNavigators()
+
+    // The wait for the first screen ends anyway. There is nothing ready to run the call on.
+    router.appear()
+    expect(router.ran).toEqual([])
+    // The call is still the container's, and waits for its next first screen.
+    expect(router.hold.held).toBe(1)
+
+    router.becomeReady()
+    expect(router.appearing.length).toBe(2)
+    router.appear()
+    expect(router.ran).toEqual(['push /a'])
+  })
+
+  test('a call made after they went is held, not run on a container that cannot take it', () => {
+    const router = fakeRouter()
+    router.mount()
+    router.appear()
+    router.loseNavigators()
+    router.hold.submit('push /a')
+    expect(router.ran).toEqual([])
+    expect(router.hold.held).toBe(1)
+
+    router.becomeReady()
+    router.appear()
+    expect(router.ran).toEqual(['push /a'])
+  })
+
+  test('held calls stop part way when they go while the calls run, and the rest run once it is ready again', () => {
+    const router = fakeRouter()
+    router.hold.submit('push /a')
+    router.hold.submit('push /b')
+    router.mount()
+    router.appear()
+    expect(router.ran).toEqual(['push /a'])
+
+    router.loseNavigators()
+    router.settle()
+    expect(router.ran).toEqual(['push /a'])
+    expect(router.hold.held).toBe(1)
+
+    router.becomeReady()
+    router.appear()
+    expect(router.ran).toEqual(['push /a', 'push /b'])
+  })
+})
+
+describe('held calls and the foreground', () => {
+  test('a held call is not run out of the foreground: the rest wait for the app to be back', () => {
+    const router = fakeRouter()
+    router.hold.submit('push /a')
+    router.hold.submit('push /b')
+    router.hold.submit('push /c')
+    router.mount()
+    router.appear()
+    expect(router.ran).toEqual(['push /a'])
+
+    // The app goes to the background while the first push settles.
+    router.leave()
+    router.settle()
+    expect(router.ran).toEqual(['push /a'])
+    expect(router.hold.held).toBe(2)
+
+    router.comeBack()
+    expect(router.ran).toEqual(['push /a', 'push /b'])
+    router.settle()
+    expect(router.ran).toEqual(['push /a', 'push /b', 'push /c'])
+  })
+
+  test('a call made while the rest wait for the foreground joins the end', () => {
+    const router = fakeRouter()
+    router.hold.submit('push /a')
+    router.hold.submit('push /b')
+    router.mount()
+    router.appear()
+    router.leave()
+    router.settle()
+
+    router.hold.submit('push /c')
+    expect(router.ran).toEqual(['push /a'])
+    router.comeBack()
+    router.settle()
+    expect(router.ran).toEqual(['push /a', 'push /b', 'push /c'])
+  })
+
+  test('the wait for the foreground is stopped with the navigator', () => {
+    const router = fakeRouter()
+    router.hold.submit('push /a')
+    router.hold.submit('push /b')
+    router.mount()
+    router.appear()
+    router.leave()
+    router.settle()
+    expect(router.resuming.length).toBe(1)
+
+    router.unmount()
+    expect(router.resuming[0]!.stopped).toBe(true)
+    // Back in the foreground with a wait that was not removed: nothing runs.
+    router.resuming[0]!.done()
+    expect(router.ran).toEqual(['push /a'])
   })
 })
 
@@ -506,6 +638,36 @@ describe('whenRootAppeared', () => {
       jest.advanceTimersByTime(1)
       expect(appeared).toBe(1)
       expect(frozen.listeners.size).toBe(0)
+    } finally {
+      scope.requestAnimationFrame = before.request
+      scope.cancelAnimationFrame = before.cancel
+    }
+  })
+
+  test('the timeout does not end the wait when the app left the foreground with nothing said', () => {
+    jest.useFakeTimers()
+    const scope = globalThis as { requestAnimationFrame?: unknown; cancelAnimationFrame?: unknown }
+    const before = { request: scope.requestAnimationFrame, cancel: scope.cancelAnimationFrame }
+    // No frame comes, so only the timeout can end the wait.
+    scope.requestAnimationFrame = () => 1
+    scope.cancelAnimationFrame = () => {}
+    try {
+      const quiet = app(true)
+      let appeared = 0
+      whenRootAppeared(quiet.options, () => {
+        appeared += 1
+      })
+      jest.advanceTimersByTime(1000)
+      quiet.state.active = false
+      jest.advanceTimersByTime(10000)
+      expect(appeared).toBe(0)
+
+      // Back in the foreground, it waits from the start.
+      quiet.setActive(true)
+      jest.advanceTimersByTime(2999)
+      expect(appeared).toBe(0)
+      jest.advanceTimersByTime(1)
+      expect(appeared).toBe(1)
     } finally {
       scope.requestAnimationFrame = before.request
       scope.cancelAnimationFrame = before.cancel

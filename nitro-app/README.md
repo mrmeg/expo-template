@@ -227,7 +227,10 @@ Everything the Expo app shows on a phone, from the same source:
   container that was mounted when it was made: if that one unmounts first, the
   call is dropped. A `Redirect` replaces the screen it is in, as Expo Router's
   does: when its turn comes with another screen in front it does nothing, and
-  it redirects when its own screen is in front again.
+  it redirects when its own screen is in front again. A `replace` or
+  `Redirect` to a tab, from a screen that is not the tab bar's, takes that
+  screen out: it goes back to the tab bar's screen when that is lower in the
+  stack, and otherwise swaps the screen for it.
 - **App state.** Active, inactive and background, as `AppState` reports them.
 - **Media.** Native photo library picker (`PHPickerViewController` on iOS,
   Android Photo Picker on Android) with multi-select, metadata and EXIF; local
