@@ -276,7 +276,7 @@ describe("what is announced on iOS and Android", () => {
   });
 
   it("MediaViewer speaks the item it moves to, inside its own dialog, and nothing on opening", async () => {
-    const items = ["a", "b"].map((key) => ({ key, type: "image" as const, source: { uri: `${key}.jpg` }, title: `Photo ${key}` }));
+    const items = ["a", "b"].map((key) => ({ key, type: "image" as const, source: { uri: `${key}.jpg` }, alt: "", title: `Photo ${key}` }));
     await show(<MediaViewer visible items={items} onClose={() => {}} />);
     expect(regions()).toEqual([""]);
 
