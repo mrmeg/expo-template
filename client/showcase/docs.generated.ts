@@ -107,7 +107,7 @@ export const COMPONENT_PURPOSE: Record<string, ComponentPurpose> = {
     "doc": "packages/ui/docs/components/Glass.md"
   },
   "Hydrated": {
-    "useFor": "Holding a Radix-backed subtree until hydration on a server-rendered web route",
+    "useFor": "Holding a Radix-backed overlay until hydration on a server-rendered web route",
     "insteadOf": "Branching on typeof window",
     "doc": "packages/ui/docs/components/Hydrated.md"
   },
