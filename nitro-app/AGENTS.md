@@ -42,6 +42,7 @@ What cannot be drawn is dropped through `noteUnsupported(name, detail)` (`rn/uns
 - **NitroUI is pinned to 0.6.1.** `rn/host.ts` and `rn/portal.tsx` import renderer files by path, and `patches/` names the version. Read those before raising it, and drop a patch once NitroUI has the fix.
 - **The keyboard inset is measured from the bottom safe area**, not from the window's edge. Use `getKeyboardTop()` (`rn/window.ts`) for where the keyboard starts.
 - **Blur a field only while it has focus.** On Android `blur()` puts the keyboard away whichever field has it, so blurring the field the Next key just left closes the keyboard under the next one.
+- **One change to the native stack at a time.** On iOS a `push`, `replace` or `back` made while the stack is still showing its first screen, or finishing another transition, is undone and can leave the window blank. `shims/expo-router/hold.ts` holds calls until the first screen is up and keeps held ones apart. A new call that changes the stack's screens goes through it (`go`, `hold.submit`), not straight to `navigationRef.dispatch`.
 - **A pan recogniser asks once whether the drag is wanted**, with almost no travel. `PanResponder` answers from the drag's direction (`claimState` in `rn/View.tsx`); a rule that needs real distance must not be added beside it.
 
 ### Running and checking

@@ -69,7 +69,7 @@ Run from this directory.
 | `bun run ios --device <UDID>` | Build, install and launch on a simulator. `--release` builds without the dev client |
 | `bun run android --device <adb serial>` | Build, install and launch on an emulator or phone. `--release` as above |
 | `bun run typecheck` | Type-checks this app's files (see [Type checking](#type-checking)) |
-| `bun run test` | `tests/`: the Cognito client against a scripted pool, link parsing, `data:` images, the browser hand-off |
+| `bun run test` | `tests/`: the Cognito client against a scripted pool, link parsing, held navigation calls, `data:` images, the browser hand-off |
 | `bun run nitro-ui prepare` | Regenerates `.nitro/` after a module's spec (`*.nitro.ts`) changes |
 | `bun run nitro-ui test --platform ios\|android --device <id> Modules/Host/tests/host` | The native module's tests, on a device (`--skip-build` when the app is already installed) |
 | `bun scripts/log-sink.ts <file>` | Collects the app's log lines in a file and passes it commands |
@@ -218,6 +218,12 @@ Everything the Expo app shows on a phone, from the same source:
   once navigation was ready sometimes left the iOS window blank. A page opened
   for checkout comes back by `<scheme>://billing/return` and the screen that
   opened it gets the result.
+- **Calls before the first screen.** A `router.push`, `navigate`, `replace`,
+  `back` or `dismissAll` made before the first screen is up (a notification tap
+  that started the app, a `Redirect` in the first screen) is held and run once
+  it is, in the order made, as Expo Router's queue does
+  (`shims/expo-router/hold.ts`). Held calls are dropped if navigation unmounts
+  first.
 - **App state.** Active, inactive and background, as `AppState` reports them.
 - **Media.** Native photo library picker (`PHPickerViewController` on iOS,
   Android Photo Picker on Android) with multi-select, metadata and EXIF; local
@@ -440,6 +446,21 @@ The native module fills most of these.
 What looks like a bug in NitroUI 0.6.1:
 
 - **iOS layout rounds to whole points** (patched here).
+- **iOS: a change to the stack's screens during a transition is read as the
+  user going back.** The native stack gives UIKit every change as an animated
+  transition (`HybridNavigationStack.swift`, `updateControllers`), UIKit does
+  not start one while another is in progress, and when the first ends the stack
+  reports the screens it asked for and does not find as popped (`didShow`). So
+  a push made as navigation became ready, while the first screen was still
+  appearing, left the route on the first screen and the window blank, and a
+  one-step `replace` popped the screen that replaced the old one. Android's
+  stack applies each change at once and reports only Back. The router shim
+  works around both: it holds calls until the first screen is up and keeps the
+  held ones apart (`shims/expo-router/hold.ts`), and does `replace` as a push
+  that removes the old screen once it has settled. The cause is read from
+  NitroUI's source; the early push with the hold in place has not been run on
+  a phone. Not covered: two calls that change the stack within one transition
+  later on (a second `push`, or a `back`, within about 0.6 s of a `push`).
 - **Android's `blur()` puts the keyboard away whichever field has focus.** After
   the Next key moved focus on, blurring the field it left closed the keyboard.
   `TextInput` blurs on submit only when the field still has focus.

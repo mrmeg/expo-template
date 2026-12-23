@@ -46,6 +46,7 @@ import { Linking } from '~/rn/apis'
 import { rgba } from '~/rn/native'
 import { flattenStyle } from '~/rn/style'
 import { Text } from '~/rn/Text'
+import { createNavigationHold, whenRootAppeared } from './hold'
 import { linkState, pathOfLink } from './links'
 
 export { useFocusEffect, useIsFocused }
@@ -176,6 +177,7 @@ function focusedRoute(state: AnyState): { name: string; params?: Params } | unde
 
 /** Call from `NavigationContainer`'s `onStateChange` and `onReady`. */
 export function syncLocation(): void {
+  hold.look()
   if (!navigationRef.isReady()) return
   const root = navigationRef.getRootState()
   const focused = root === undefined ? undefined : focusedRoute(root)
@@ -196,8 +198,17 @@ function subscribeLocation(listener: () => void): () => void {
   }
 }
 
+/** A navigation call, as the hold keeps it until the first screen is up. */
+type HeldCall =
+  | { how: 'push' | 'navigate' | 'replace'; href: Href }
+  | { how: 'back' | 'dismissAll' }
+
+/** Opens `href` now, or once the first screen is up and the calls made before this one have run. */
 function go(href: Href, how: 'push' | 'navigate' | 'replace'): void {
-  if (!navigationRef.isReady()) return
+  hold.submit({ how: how, href: href })
+}
+
+function goNow(href: Href, how: 'push' | 'navigate' | 'replace'): void {
   const target = resolveHref(href)
   if (target === undefined) {
     console.warn(`[router] no route matches ${typeof href === 'string' ? href : href.pathname}`)
@@ -373,12 +384,63 @@ function replaceTop(name: string, params: Params | undefined): void {
   }, PUSH_SETTLES_MS)
 }
 
+// ---------------------------------------------------------------------------
+// Calls made before the first screen is up (`./hold`)
+// ---------------------------------------------------------------------------
+
+/** Frames to let pass once navigation is ready, for the native stack to show its first screen. */
+const APPEAR_FRAMES = 2
+/** The longest a call waits for them, and for the app to be in the foreground. */
+const APPEAR_TIMEOUT_MS = 3000
+
+/** The root stack's screens, which are the native stack's. */
+function rootScreens(): string {
+  const state = navigationRef.getRootState()
+  return state === undefined ? '' : state.routes.map(route => route.key).join(' ')
+}
+
+/** Runs a call. Returns how long the native stack then needs before it can take another. */
+function perform(call: HeldCall): number {
+  const before = rootScreens()
+  if ('href' in call) {
+    goNow(call.href, call.how)
+  } else if (call.how === 'back') {
+    if (navigationRef.canGoBack()) navigationRef.goBack()
+  } else {
+    navigationRef.dispatch(StackActions.popToTop())
+  }
+  if (rootScreens() === before) return 0
+  // A replace is a push, then the old screen taken out once the push has settled.
+  return call.how === 'replace' ? PUSH_SETTLES_MS + UNMOUNT_FLUSH_MS : PUSH_SETTLES_MS
+}
+
+const hold = createNavigationHold<HeldCall>({
+  navigator: () => (navigationRef.isReady() ? navigationRef.current : null),
+  run: perform,
+  whenAppeared: done => whenRootAppeared({
+    frames: APPEAR_FRAMES,
+    timeoutMs: APPEAR_TIMEOUT_MS,
+    isActive: () => AppEvents.state === 'active',
+    onActiveChange: listener => AppEvents.addStateListener(listener),
+  }, done),
+  wait(ms, done) {
+    const timer = setTimeout(done, ms)
+    return () => clearTimeout(timer)
+  },
+  failed(call, error) {
+    console.warn(`[router] a held ${call.how} failed: ${error instanceof Error ? error.message : String(error)}`)
+  },
+})
+
+// Each navigator says when it is ready, whether or not the app passes `syncLocation` to `onReady`.
+navigationRef.addListener('ready', hold.look)
+
 export const router = {
   push: (href: Href) => go(href, 'push'),
   navigate: (href: Href) => go(href, 'navigate'),
   replace: (href: Href) => go(href, 'replace'),
   back() {
-    if (navigationRef.isReady() && navigationRef.canGoBack()) navigationRef.goBack()
+    hold.submit({ how: 'back' })
   },
   canGoBack: () => navigationRef.isReady() && navigationRef.canGoBack(),
   canDismiss: () => navigationRef.isReady() && navigationRef.canGoBack(),
@@ -386,7 +448,7 @@ export const router = {
     router.back()
   },
   dismissAll() {
-    if (navigationRef.isReady()) navigationRef.dispatch(StackActions.popToTop())
+    hold.submit({ how: 'dismissAll' })
   },
   dismissTo: (href: Href) => go(href, 'navigate'),
   setParams(params: Record<string, unknown>) {
