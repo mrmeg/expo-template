@@ -384,6 +384,34 @@ describe("lazy web overlay primitives resilience", () => {
     expect(screen.getByTestId("select-portal")).toBeTruthy();
   });
 
+  it.each([" ", "ArrowDown", "ArrowUp"])("the key %p opens a Select whose chunk is still on its way", async (key) => {
+    const mockEngine = createMockEngine();
+    const loader = createOverlayLoader(jest.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(mockEngine));
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const SelectRoot = lazyRoot("select", "Root");
+    const SelectTrigger = lazyPart("select", "Trigger");
+    const SelectPortal = lazyPart("select", "Portal");
+    const onKeyDown = jest.fn();
+    await render(
+      <SelectRoot value={{ value: "us", label: "United States" }}>
+        <SelectTrigger testID="trigger" {...{ onKeyDown }}><Text>Country</Text></SelectTrigger>
+        <SelectPortal><Text>Options</Text></SelectPortal>
+      </SelectRoot>,
+    );
+    await flushMicrotasks();
+    // A combobox has to say that it is closed.
+    expect(screen.getByTestId("trigger").props.accessibilityState).toMatchObject({ expanded: false });
+
+    const event = { key, defaultPrevented: false, preventDefault: jest.fn() };
+    await fireEvent(screen.getByTestId("trigger"), "keyDown", event);
+    await flushMicrotasks();
+
+    expect(onKeyDown).toHaveBeenCalledWith(event);
+    // Or the page would scroll.
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(screen.getByTestId("select-portal")).toBeTruthy();
+  });
+
   it("opens a state-controlled overlay automatically once its chunk arrives", async () => {
     const mockEngine = createMockEngine();
     let resolveEngine!: (engine: typeof mockEngine) => void;

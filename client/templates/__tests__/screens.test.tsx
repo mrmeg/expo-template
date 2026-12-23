@@ -612,7 +612,7 @@ describe("SearchResultsScreen", () => {
       expect(onViewModeChange).toHaveBeenCalledWith("grid");
 
       // Sort is a menu trigger, not a control that cycles on tap.
-      expect(screen.getByLabelText("Sort by Relevance")).toBeTruthy();
+      expect(screen.getByLabelText("Sort by")).toBeTruthy();
     });
   });
 });

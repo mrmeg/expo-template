@@ -3,6 +3,8 @@ import {
   Animated,
   type GestureResponderEvent,
   Platform,
+  Pressable,
+  type PressableProps,
   StyleSheet,
   type TextStyle,
   View,
@@ -30,11 +32,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 // Platform-specific overlay
 const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
+/** `Select`'s own `disabled`. The engines keep it from their trigger, which opened all the same. */
+const SelectDisabledContext = React.createContext(false);
+
 /**
  * SelectRoot Component
  * Manages select state and provides context for trigger and content
  */
-const SelectRoot: typeof SelectPrimitive.Root = SelectPrimitive.Root;
+function SelectRoot({ disabled = false, ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  return (
+    <SelectDisabledContext.Provider value={disabled}>
+      <SelectPrimitive.Root disabled={disabled} {...props} />
+    </SelectDisabledContext.Provider>
+  );
+}
 
 /**
  * Size variants for SelectTrigger
@@ -66,10 +77,51 @@ const SIZE_CONFIGS: Record<
   },
 };
 
+const MISSING_LABEL_WARNING =
+  "SelectTrigger: pass `accessibilityLabel`, the name of the field. Without one a screen reader " +
+  "says only the chosen value, and on web that this is a button.";
+
+/** Handlers the engine puts on the trigger's element, which a `Pressable`'s types leave out. */
+type EngineTriggerProps = PressableProps & {
+  onClick?: (event: GestureResponderEvent) => void;
+  onTouchStart?: (event: GestureResponderEvent) => void;
+};
+
+/**
+ * Web: the element the engine draws its trigger on.
+ *
+ * The engine opens the list on `touchstart`, so a finger that landed on a
+ * `Select` to scroll the page opened it and the page stayed where it was. That
+ * handler is dropped here. Radix's own opens it on a tap: it listens for the
+ * click, which react-native-web hands to `onPress`.
+ */
+function WebTriggerElement({
+  onTouchStart: _opensTheList,
+  callerTouchStart,
+  onClick,
+  onPress,
+  ...props
+}: EngineTriggerProps & { callerTouchStart: EngineTriggerProps["onTouchStart"] }) {
+  return (
+    <Pressable
+      {...props}
+      onTouchStart={callerTouchStart}
+      onPress={(event) => {
+        onPress?.(event);
+        // A key press also ends here, and the engine has already answered it.
+        if ((event as unknown as { type: string }).type === "click") onClick?.(event);
+      }}
+    />
+  );
+}
+
 /**
  * SelectTrigger Component
- * Button that shows the current value and a chevron-down icon
+ * Shows the current value and a chevron-down icon
  * Supports sm/md/lg sizes and error state
+ *
+ * Give it an `accessibilityLabel` that names the field: on web it is then a
+ * combobox to a screen reader, and on every platform its name and value are read.
  */
 type SelectTriggerProps = SelectPrimitive.TriggerProps & {
   size?: SelectSize;
@@ -85,15 +137,17 @@ function SelectTrigger({
   error = false,
   children,
   style: styleOverride,
-  disabled,
+  disabled: triggerDisabled,
   ...props
 }: SelectTriggerProps) {
+  const disabled = React.useContext(SelectDisabledContext) || !!triggerDisabled;
+  const { value } = SelectPrimitive.useRootContext();
   const { theme, getFocusRingStyle } = useTheme();
   const inputShape = useShape("input");
   const sizeConfig = SIZE_CONFIGS[size];
   const focusRingStyle = getFocusRingStyle();
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
-    disabled: !!disabled,
+    disabled,
     scaleTo: 0.97,
     haptic: false,
     reducedMotionOpacity: true,
@@ -104,10 +158,37 @@ function SelectTrigger({
   // touch target, as TextInput's surface does. Web ignores `hitSlop`.
   const slop = verticalSlopFor(sizeConfig.height);
 
+  const labeled = !!(
+    (props.accessibilityLabel ?? props["aria-label"])?.trim() ||
+    props.accessibilityLabelledBy ||
+    props["aria-labelledby"]
+  );
+  const warned = React.useRef(false);
+  React.useEffect(() => {
+    if (!__DEV__ || labeled || warned.current) return;
+    warned.current = true;
+    console.warn(MISSING_LABEL_WARNING);
+  }, [labeled]);
+
+  const content = (
+    <TextColorContext.Provider value={theme.colors.text}>
+      <TextSelectabilityContext.Provider value={false}>
+        {typeof children === "function" ? null : children}
+        <Icon
+          name="chevron-down"
+          size={16}
+          color={theme.colors.mutedForeground}
+        />
+      </TextSelectabilityContext.Provider>
+    </TextColorContext.Provider>
+  );
+
   return (
     <Animated.View style={scaleStyle}>
       <SelectPrimitive.Trigger
         disabled={disabled}
+        // A label replaces the text inside, which is the value, so say that too.
+        {...(Platform.OS !== "web" && labeled && value ? { accessibilityValue: { text: value.label } } : null)}
         // The error is otherwise a border color. React Native has no such state.
         {...(Platform.OS === "web" && error ? { "aria-invalid": true } : null)}
         {...props}
@@ -136,17 +217,20 @@ function SelectTrigger({
           // Last, so a caller's `boxShadow` cannot take the ring away.
           ...(focused && !disabled ? focusRingStyle : null),
         }}
+        {...(Platform.OS === "web" ? { asChild: true, onTouchStart: undefined } : null)}
       >
-        <TextColorContext.Provider value={theme.colors.text}>
-          <TextSelectabilityContext.Provider value={false}>
-            {typeof children === "function" ? null : children}
-            <Icon
-              name="chevron-down"
-              size={16}
-              color={theme.colors.mutedForeground}
-            />
-          </TextSelectabilityContext.Provider>
-        </TextColorContext.Provider>
+        {Platform.OS === "web" ? (
+          <WebTriggerElement
+            callerTouchStart={props.onTouchStart}
+            // A button is named by its content and a combobox is not: its content
+            // is its value. So with no label it stays a button, and keeps a name.
+            {...(labeled ? { role: "combobox" as const } : { "aria-autocomplete": undefined })}
+          >
+            {content}
+          </WebTriggerElement>
+        ) : (
+          content
+        )}
       </SelectPrimitive.Trigger>
     </Animated.View>
   );

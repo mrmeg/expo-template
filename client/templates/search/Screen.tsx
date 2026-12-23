@@ -473,7 +473,7 @@ const SearchResultsHeader = React.memo(function SearchResultsHeader({
                     size="md"
                     hitSlop={4}
                     disabled={!editable}
-                    accessibilityLabel={`Sort by ${currentSort?.label ?? ""}`.trim()}
+                    accessibilityLabel="Sort by"
                   >
                     <SelectValue placeholder={currentSort?.label ?? "Sort"} />
                   </SelectTrigger>

@@ -5,10 +5,31 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.49.0]
 
-No app code has to change to upgrade from 0.48.0.
+No app code has to change to upgrade from 0.48.0. Give each `SelectTrigger` an
+`accessibilityLabel` that names its field: without one it now warns in
+development. A test that finds a labeled `Select` on web as a `button` finds a
+`combobox`.
+
+### Changed
+
+- **Web: a labeled `Select` is a combobox to a screen reader.** It was a button
+  with the name of the field, and the chosen value was never read. A trigger
+  with no label stays a button, which its value names, so nothing loses its
+  name. `accessibilityLabel`, `aria-label` and `aria-labelledby` all count.
+- **`SelectTrigger` warns in development when it has no label**, as
+  `IconButton` does.
 
 ### Fixed
 
+- **Web: scrolling a phone page from a `Select` no longer opens it.** The list
+  opened as soon as a finger landed on the trigger, and the page did not scroll.
+  It now opens on a tap.
+- **`disabled` on `Select` disables it.** The trigger still opened, on every
+  platform, and did not look disabled. On web a finger could also open a
+  `SelectTrigger` that was itself disabled.
+- **iOS and Android: a labeled `Select` says its value.** The label replaced the
+  text inside the trigger, so a screen reader read "Language" and not "English".
+- **Web: Space and the arrow keys open a `Select` whose code is still loading.**
 - **Web: a disabled tab no longer opens.** Pressing the label of a disabled
   `TabsTrigger` selected it, and so did reaching it with an arrow key, Space or
   Enter: the primitive disables the pressable but does not tell Radix, which

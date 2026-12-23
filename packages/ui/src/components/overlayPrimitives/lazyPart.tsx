@@ -51,6 +51,10 @@ const FallbackRootContext = React.createContext<FallbackRootState | null>(null);
 const PendingOpenContext = React.createContext<PendingOpenContextValue | null>(null);
 
 const noop = () => {};
+
+/** What opens a list field besides Enter, which `Pressable` answers itself. */
+const LIST_OPEN_KEYS = [" ", "ArrowDown", "ArrowUp"];
+
 const getServerSnapshot = (): Engine | null => null;
 
 function FallbackTrigger({
@@ -60,6 +64,7 @@ function FallbackTrigger({
   disabled,
   onPress,
   onPointerEnter,
+  onKeyDown,
   ...props
 }: Record<string, unknown> & {
   fallback: FallbackRootState;
@@ -116,13 +121,26 @@ function FallbackTrigger({
         }
       : onPointerEnter;
 
+  // A labeled `Select` is a combobox, which the browser does not press on Space.
+  const isSelect = fallback.primitive === "select";
+  const handleKeyDown = isSelect
+    ? (event: { key: string; defaultPrevented: boolean; preventDefault: () => void }) => {
+        if (typeof onKeyDown === "function") onKeyDown(event);
+        if (event.defaultPrevented || !LIST_OPEN_KEYS.includes(event.key)) return;
+        event.preventDefault();
+        openEvent();
+      }
+    : onKeyDown;
+
   const Component = (asChild ? SlotPressable : Pressable) as React.ElementType;
   return (
     <Component
       ref={composedRef}
       role="button"
+      {...(isSelect ? { "aria-expanded": false } : null)}
       disabled={disabled}
       onPress={handlePress}
+      {...(handleKeyDown !== undefined ? { onKeyDown: handleKeyDown } : null)}
       {...(handlePointerEnter !== undefined ? { onPointerEnter: handlePointerEnter } : null)}
       {...props}
     />
