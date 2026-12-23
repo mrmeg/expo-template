@@ -29,6 +29,19 @@ server-rendered HTML, none on a closed item or an unselected tab.
   open Escape closed the one underneath. Now the modal on top closes and the
   drawer stays for the next Escape. An app that ignored `onOpenChange(false)`
   while one of its own dialogs was open can drop that.
+- **Web: Space selects a radio, a single-select `ToggleGroup` item, a
+  `ThemeSelector` option and a `Carousel` dot.** react-native-web presses on
+  Space only when the element is a `<button>`, and these are not, so Space
+  scrolled the page and selected nothing. In a `RadioGroup` with nothing chosen
+  that is the key a keyboard user reaches for first. Enter and the arrow keys
+  work as they did. Space on a `Switch` already toggled it, and no longer
+  scrolls the page too, nor toggles a switch that a save has just disabled.
+- **Web: a labeled `RadioGroupItem` or `Checkbox` is one Tab stop.** The row
+  around the control was a second one, with no name or role, and so was the
+  hidden select target of a `MediaTile`. The kit already marked all three
+  `focusable={false}`, but react-native-web gives every `Pressable` a `tabIndex`
+  of 0 and lets it win. If your own `Pressable` must not be a Tab stop, set
+  `tabIndex={-1}` as well.
 - **Web: the gap under a `CardHeader` no longer depends on what the server
   rendered first.** The header set `padding` and then `paddingBottom`. On a
   server-rendered page those are two CSS rules, and they can reach the browser
@@ -126,6 +139,9 @@ server-rendered HTML, none on a closed item or an unselected tab.
   `lib/mediaZoom` and `lib/webFullscreen`. `MotionView` and `overlays`
   resolve to their native file on iOS and Android. The package's internal
   modules stay private: the export map blocks each one by name.
+- **`webSpacePress`** (`@mrmeg/expo-ui/lib`) gives your own `Pressable` with a
+  role other than `button` the same Space key on web:
+  `<Pressable accessibilityRole="radio" onPress={choose} {...webSpacePress()} />`.
 
 ### Changed
 

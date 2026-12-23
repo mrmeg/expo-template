@@ -937,6 +937,17 @@ whenever the user could otherwise wonder why nothing happens.
 <Button text="Publish" aria-disabled={!title} onPress={() => (title ? publish() : notify.info("Add a title first"))} />
 ```
 
+Two keyboard rules for a `Pressable` of your own on web. react-native-web
+presses on Space only when the element is a `<button>`, so a custom `radio`,
+`tab`, `checkbox` or `option` needs `webSpacePress()`; and `focusable={false}`
+does not take a `Pressable` out of the Tab order, `tabIndex={-1}` does.
+
+```tsx
+import { webSpacePress } from "@mrmeg/expo-ui/lib/webSpacePress";
+
+<Pressable accessibilityRole="radio" aria-checked={on} onPress={choose} {...webSpacePress()} />
+```
+
 Web never vibrates. A single `Button` can force either way with `haptic`
 (`<Button haptic />`, `<Button haptic={false} />`); `useScalePress({ haptic })`
 takes `true` (always), `false` (never) or `"setting"` (the default, follows the

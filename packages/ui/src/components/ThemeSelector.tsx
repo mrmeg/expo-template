@@ -11,6 +11,7 @@ import { StyledText } from "./StyledText";
 import { useItemControlLabel } from "./Item";
 import { raisedSelectionFill, raisedSelectionShadow } from "../lib/selectionFill";
 import { verticalSlopFor } from "../lib/webHitTarget";
+import { webSpacePress } from "../lib/webSpacePress";
 import { isSizedByParent } from "../lib/parentAlignment";
 import { translateText } from "../lib/i18n";
 
@@ -189,6 +190,7 @@ function Segment({ edge, testID, icon, label, showLabel, selected, disabled, onP
       {...(Platform.OS === "web" ? { "aria-checked": selected } : null)}
       disabled={disabled}
       onPress={onPress}
+      {...webSpacePress()}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
       // A segment draws 28pt tall inside the 32pt track; slop reaches the
