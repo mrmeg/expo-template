@@ -168,6 +168,19 @@ const NATIVE_SURFACE_LAYOUT_KEYS = [
   "flexBasis",
 ] as const;
 
+const RADIUS_KEY = /^border\w*Radius$/;
+
+/**
+ * Every corner radius a style sets, `borderRadius` and single corners alike.
+ * The web focus ring is drawn around the field by its wrapper, so the wrapper
+ * takes the field's own.
+ */
+function cornerRadii(style: StyleProp<TextStyle>): ViewStyle {
+  return Object.fromEntries(
+    Object.entries(StyleSheet.flatten(style) ?? {}).filter(([key]) => RADIUS_KEY.test(key)),
+  );
+}
+
 /** Platform touch target (44 pt iOS, 48 dp Android); the compact fields sit below it. */
 const MIN_TOUCH_TARGET = spacing.touchTarget;
 
@@ -573,7 +586,7 @@ function WebTextInput({
       )}
 
       {/* Input Container */}
-      <View style={[styles.wrapper, inputRadius, focused && getFocusRingStyle()]}>
+      <View style={[styles.wrapper, inputRadius, focused && [cornerRadii([style, focusedStyle]), getFocusRingStyle()]]}>
         {/* Left Element */}
         {leftElement && <View style={styles.leftElement}>{leftElement}</View>}
 

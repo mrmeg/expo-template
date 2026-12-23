@@ -12,6 +12,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { TextInput } from "../TextInput";
 import { configureExpoUiI18n } from "../../lib/i18n";
 import { useThemeStore } from "../../state/themeStore";
+import { spacing } from "../../constants/spacing";
 
 // The error icon is irrelevant here, and react-native-svg warns about the web
 // build's `var(--c-*)` stroke colors under Jest.
@@ -330,5 +331,54 @@ describe("TextInput on web", () => {
     await rerender(<TextInput value="secret" secureTextEntry showSecureEntryToggle placeholder="Pass" />);
     await fireEvent.press(screen.getByLabelText("Show password"));
     expect(screen.getByLabelText("Hide password")).toBeTruthy();
+  });
+});
+
+describe("the web focus ring's corners", () => {
+  // The ring is a box-shadow on the wrapper around the field, so it takes its
+  // corners from the wrapper's radius.
+  const wrapperStyle = () =>
+    StyleSheet.flatten(screen.getByPlaceholderText("Field").parent!.props.style) as Record<string, unknown>;
+  const focus = () => fireEvent(screen.getByPlaceholderText("Field"), "focus", {});
+
+  it("keeps the look's field radius when the field sets none", async () => {
+    await render(<TextInput placeholder="Field" />);
+    await focus();
+    expect(wrapperStyle().boxShadow).toEqual(expect.stringContaining("0 0 0 3px"));
+    expect(wrapperStyle().borderRadius).toBe(spacing.radiusSm);
+  });
+
+  it("follows the field's own radius", async () => {
+    await render(<TextInput placeholder="Field" style={[{ height: 52 }, { borderRadius: 26 }]} />);
+    await focus();
+    expect(wrapperStyle().borderRadius).toBe(26);
+    // Only the corners: the wrapper keeps its own size and fill.
+    expect(wrapperStyle().height).toBeUndefined();
+  });
+
+  it("follows single corners, physical and logical", async () => {
+    const corners = { borderRadius: 26, borderTopLeftRadius: 0, borderBottomEndRadius: 4 };
+    await render(<TextInput placeholder="Field" style={corners} />);
+    await focus();
+    expect(wrapperStyle()).toMatchObject(corners);
+  });
+
+  it("follows a radius that only the focused field has, on every variant", async () => {
+    await render(
+      <TextInput placeholder="Field" variant="underlined" style={{ borderRadius: 4 }} focusedStyle={{ borderRadius: 12 }} />
+    );
+    await focus();
+    expect(wrapperStyle().borderRadius).toBe(12);
+  });
+
+  it("draws the halo stronger for a brand ring, against the web theme's CSS variables", async () => {
+    await render(<TextInput placeholder="Field" />);
+    await focus();
+    expect(wrapperStyle().boxShadow).toBe("0 0 0 3px var(--c-unset, rgba(var(--c-ring-rgb), 0.5))");
+
+    // `background` stays a `var()` here, so its literal value has to be looked up.
+    await act(() => useThemeStore.setState({ userTheme: "light", hasLoadedTheme: true, colorOverrides: { light: { ring: "#0F766E" } } }));
+    expect(wrapperStyle().boxShadow).toBe("0 0 0 3px rgba(15, 118, 110, 0.7)");
+    await act(() => useThemeStore.setState({ userTheme: "system", colorOverrides: {} }));
   });
 });
