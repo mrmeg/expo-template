@@ -60,21 +60,28 @@ Route files under `__tests__/` and `*.test.*` / `*.spec.*` files are not routes.
 
 `usePreventRemove` from `expo-router` has Expo Router's contract: the callback is told of a removal
 that was blocked, `repeat` lets the screen go and does the call again, and the function the hook
-returns lets the next removal through without asking. The question comes before anything moves,
-for `router.replace` too, which here is a push and a later removal of the old screen.
+returns stops holding the screen until `preventRemove` changes. The question comes before anything
+moves, for `router.replace` too, which here is a push and a later removal of the old screen. A screen
+with two such hooks goes once both have let it.
 
-A native pop cannot be held. NitroUI's stack pops the screen for its back button and for iOS's swipe
-before navigation hears of it: the question then comes over the screen below, and refusing leaves the
-native stack a screen short of navigation. Android's system Back can be taken first: send it through
+A pop the platform does itself cannot be held. NitroUI's stack takes the screen off for its back
+button, for iOS's swipe, and for a modal sheet dragged down or tapped outside on Android, before
+navigation hears of it: the question then comes over the screen below, and refusing leaves the native
+stack a screen short of navigation. Android's system Back can be taken first: send it through
 navigation while a screen is held.
 
 ```tsx
 import { isRemovalPrevented, navigationRef, subscribeRemovalPrevented } from 'expo-router'
 
 const holding = useSyncExternalStore(subscribeRemovalPrevented, isRemovalPrevented)
-// In each screen's options:
-onAndroidBackPress: holding ? () => navigationRef.goBack() : undefined
+// On each screen of the root stack. With nothing to go back to, Back is left to Android, which leaves the app.
+options={({ navigation }) => ({
+  onAndroidBackPress: holding && navigation.canGoBack() ? () => navigationRef.goBack() : undefined,
+})}
 ```
+
+An app that also passes Back to `BackHandler` listeners (the kit's sheets and menus use them) lets
+those answer first: `backPress` and `handleAndroidBack` in the template's `nitro-app/src/App.tsx`.
 
 ## Colour scheme
 
