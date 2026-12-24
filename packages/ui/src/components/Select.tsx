@@ -24,6 +24,7 @@ import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useFloatingOverlay } from "../lib/floatingOverlays";
+import { keepMovedFocus } from "../lib/typingFocus";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useMenuItemHighlight } from "../lib/menuItemHighlight";
 import { verticalSlopFor } from "../lib/webHitTarget";
@@ -323,6 +324,7 @@ function SelectContent({
   portalHost,
   style: styleOverride,
   children,
+  onCloseAutoFocus,
   ...props
 }: SelectContentProps) {
   const { theme } = useTheme();
@@ -397,6 +399,10 @@ function SelectContent({
                     insets={insets}
                     avoidCollisions={true}
                     {...props}
+                    onCloseAutoFocus={(event: Event) => {
+                      onCloseAutoFocus?.(event);
+                      keepMovedFocus(event);
+                    }}
                     {...(scalesCard ? { asChild: true } : null)}
                     style={{
                       backgroundColor: theme.colors.popover,

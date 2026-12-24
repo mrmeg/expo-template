@@ -8,7 +8,8 @@ import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useFloatingOverlay } from "../lib/floatingOverlays";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
-import { isTypingInside } from "../lib/typingFocus";
+import { isTypingInside, keepMovedFocus } from "../lib/typingFocus";
+import { getTabbableElements } from "../lib/webModalFocus";
 import { resolvePopoverPlacement } from "../lib/popoverPlacement";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
@@ -113,7 +114,8 @@ const claimNoTouch = () => false;
  * the fading layer's own transition-end unmounts them.
  *
  * Web: focus moves into the popover as it opens, unless the user is typing in
- * a text field inside its trigger. For a field elsewhere, call
+ * a text field inside its trigger: Tab then goes from the field into the
+ * popover. For a field elsewhere, call
  * `event.preventDefault()` in `onOpenAutoFocus`.
  */
 function PopoverContent({
@@ -131,7 +133,39 @@ function PopoverContent({
   useFloatingOverlay(open, () => onOpenChange(false));
   const sheetContainer = useBottomSheetPortalContainer();
   const isWeb = Platform.OS === "web";
-  const webTrigger = React.useRef<Element | null>(null);
+  const typing = React.useRef<{ trigger: HTMLElement; content: HTMLElement } | null>(null);
+
+  // Web: the panel is at the end of the document, so from a field that kept the
+  // focus Tab went to the page behind it, which closes the panel. Tab goes from
+  // the field into the panel instead, and Shift+Tab from its start back.
+  React.useEffect(() => {
+    if (!isWeb || !open || typeof document === "undefined") return;
+    const move = (event: KeyboardEvent, from: HTMLElement | undefined, to: HTMLElement | undefined) => {
+      if (!from || !to || from !== document.activeElement) return;
+      event.preventDefault();
+      event.stopPropagation();
+      to.focus();
+    };
+    const isTab = (event: KeyboardEvent) =>
+      event.key === "Tab" && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey;
+    const forward = (event: KeyboardEvent) => {
+      if (!typing.current || !isTab(event) || event.shiftKey) return;
+      const { trigger, content } = typing.current;
+      move(event, getTabbableElements(trigger).at(-1), getTabbableElements(content)[0]);
+    };
+    const back = (event: KeyboardEvent) => {
+      if (!typing.current || !isTab(event) || !event.shiftKey) return;
+      const { trigger, content } = typing.current;
+      move(event, getTabbableElements(content)[0], getTabbableElements(trigger).at(-1));
+    };
+    document.addEventListener("keydown", forward);
+    // Capture: Radix loops Shift+Tab to the panel's last control.
+    document.addEventListener("keydown", back, true);
+    return () => {
+      document.removeEventListener("keydown", forward);
+      document.removeEventListener("keydown", back, true);
+    };
+  }, [isWeb, open]);
 
   if (!mounted) {
     return null;
@@ -169,12 +203,16 @@ function PopoverContent({
       onOpenAutoFocus: (event: Event) => {
         onOpenAutoFocus?.(event);
         const content = event.currentTarget as Element;
-        webTrigger.current = content.ownerDocument.querySelector(`[aria-controls="${content.id}"]`);
-        if (isTypingInside(webTrigger.current)) event.preventDefault();
+        const controls = [...content.ownerDocument.querySelectorAll(`[aria-controls="${content.id}"]`)];
+        const trigger = controls.find(isTypingInside);
+        typing.current = null;
+        if (!trigger) return;
+        event.preventDefault();
+        typing.current = { trigger: trigger as HTMLElement, content: content as HTMLElement };
       },
       onCloseAutoFocus: (event: Event) => {
         onCloseAutoFocus?.(event);
-        if (isTypingInside(webTrigger.current)) event.preventDefault();
+        keepMovedFocus(event);
       },
     }
     : null;

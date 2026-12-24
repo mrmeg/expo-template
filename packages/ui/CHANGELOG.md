@@ -32,7 +32,7 @@ iOS already worked that way.
   }
   ```
 
-  A menu that an app closed by giving it a new `key` can drop that. `Dialog`,
+  Render it before the navigator. A menu that an app closed by giving it a new `key` can drop that. `Dialog`,
   `AlertDialog`, `Drawer` and `BottomSheet` stay open: they can hold input the
   user has not saved.
 
@@ -56,9 +56,13 @@ iOS already worked that way.
 - **Web: typing in a field inside a `PopoverTrigger` keeps the focus.** A search
   field over its results lost it to the first control in the panel as the panel
   opened, so only the first letter typed was kept, and lost it again to the
-  trigger as the panel closed. An app that calls `event.preventDefault()` in
+  trigger as the panel closed. Tab goes from the field into the panel and
+  Shift+Tab back. An app that calls `event.preventDefault()` in
   `onOpenAutoFocus` for this can drop it. With the field outside the trigger that
   is still the way.
+- **Web: a closing `DropdownMenu`, `Popover` or `Select` leaves the focus where it
+  has moved.** It gave the focus back to its trigger even when a menu item had
+  opened a screen or a dialog that had already taken it.
 - **Web: scrolling a phone page from a `Select` no longer opens it.** The list
   opened as soon as a finger landed on the trigger, and the page did not scroll.
   It now opens on a tap.

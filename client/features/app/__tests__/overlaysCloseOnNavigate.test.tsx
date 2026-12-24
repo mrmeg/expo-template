@@ -5,7 +5,7 @@
  * primitives; only the portal's wait for a measured trigger is stubbed.
  */
 import React from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { router, Stack } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
@@ -84,4 +84,48 @@ describe.each(Object.keys(OVERLAYS))("%s", (name) => {
     await act(async () => router.setParams({ sort: "name" }));
     expect(inside()).not.toBeNull();
   });
+});
+
+it.each(["outside", "inside"])("closes a tooltip that shares its button with a popover, the tooltip %s", async (place) => {
+  const onOpenChange = jest.fn();
+  const button = (
+    <Pressable testID="shared" accessibilityLabel="More">
+      <Text>More</Text>
+    </Pressable>
+  );
+  await renderRouter(
+    {
+      _layout: () => (
+        <View>
+          <RouteIdentityObserver />
+          <Stack />
+        </View>
+      ),
+      index: () => (
+        <Popover>
+          <Tooltip onOpenChange={onOpenChange}>
+            {place === "outside" ? (
+              <TooltipTrigger asChild>
+                <PopoverTrigger asChild>{button}</PopoverTrigger>
+              </TooltipTrigger>
+            ) : (
+              <PopoverTrigger asChild>
+                <TooltipTrigger asChild>{button}</TooltipTrigger>
+              </PopoverTrigger>
+            )}
+            <TooltipContent>
+              <Text>Inside the overlay</Text>
+            </TooltipContent>
+          </Tooltip>
+        </Popover>
+      ),
+      other: () => <Text>Other screen</Text>,
+    },
+    { initialUrl: "/" },
+  );
+  await fireEvent.press(screen.getByTestId("shared"));
+  expect(onOpenChange).toHaveBeenLastCalledWith(true);
+
+  await act(async () => router.push("/other"));
+  expect(onOpenChange).toHaveBeenLastCalledWith(false);
 });

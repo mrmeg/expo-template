@@ -17,6 +17,7 @@ import * as React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
 import { composeRefs } from "../../lib/composeRefs";
+import { useFloatingOverlay } from "../../lib/floatingOverlays";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
 
 type Engine = typeof import("./engine");
@@ -51,6 +52,9 @@ const FallbackRootContext = React.createContext<FallbackRootState | null>(null);
 const PendingOpenContext = React.createContext<PendingOpenContextValue | null>(null);
 
 const noop = () => {};
+
+/** The popups `closeFloatingOverlays` closes, and whose queued open it drops. A tooltip queues none. */
+const FLOATING = new Set(["dropdownMenu", "popover", "select"]);
 
 /** What opens a list field besides Enter, which `Pressable` answers itself. */
 const LIST_OPEN_KEYS = [" ", "ArrowDown", "ArrowUp"];
@@ -305,6 +309,10 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       const cancelPendingOpen = React.useCallback(() => {
         pendingOpenRef.current = false;
       }, []);
+
+      // A press waits for the chunk here. If the screen changes first, the popup
+      // must not open over the next one.
+      useFloatingOverlay(!engine && FLOATING.has(String(primitive)), cancelPendingOpen);
 
       const keepTriggerFocus = React.useCallback(() => {
         triggerFocusRef.current = true;

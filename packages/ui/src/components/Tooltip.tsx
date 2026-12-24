@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Platform, StyleSheet, View, ViewProps } from "react-native";
+import { Platform, Pressable, StyleSheet, View, ViewProps } from "react-native";
+import { Pressable as SlotPressable } from "@rn-primitives/slot";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
@@ -41,13 +42,40 @@ type TooltipTriggerProps = TooltipPrimitive.TriggerProps &
  * Tooltip Trigger Component
  * The element that triggers the tooltip to appear on hover (web) or press (native)
  */
-function TooltipTrigger({ ref, ...props }: TooltipTriggerProps): React.JSX.Element {
+function TooltipTrigger({ asChild, children, ref, ...props }: TooltipTriggerProps): React.JSX.Element {
   const open = React.useContext(TooltipOpenContext);
-  // The primitive exposes nothing else to close a tooltip through.
-  const triggerRef = React.useRef<TooltipPrimitive.TriggerRef>(null);
-  useFloatingOverlay(open, () => triggerRef.current?.close());
-  const composedRef = React.useMemo(() => composeRefs(triggerRef, ref), [ref]);
-  return <TooltipPrimitive.Trigger {...props} ref={composedRef} />;
+  const closeRef = React.useRef<(() => void) | null>(null);
+  useFloatingOverlay(open, () => closeRef.current?.());
+  return (
+    <TooltipPrimitive.Trigger {...props} asChild ref={ref}>
+      <TriggerHost asChild={asChild} closeRef={closeRef}>{children}</TriggerHost>
+    </TooltipPrimitive.Trigger>
+  );
+}
+
+/**
+ * The element the primitive puts its `close()` on, which is the only way it
+ * gives to close a tooltip. Read as the ref attaches: a `Popover` or menu
+ * trigger on the same button then puts its own `close()` in the same place.
+ */
+function TriggerHost({
+  asChild,
+  closeRef,
+  ref,
+  ...props
+}: React.ComponentProps<typeof Pressable> & {
+  asChild?: boolean;
+  closeRef: React.RefObject<(() => void) | null>;
+}): React.JSX.Element {
+  const composedRef = React.useMemo(
+    () =>
+      composeRefs(ref, (node: unknown) => {
+        closeRef.current = (node as TooltipPrimitive.TriggerRef | null)?.close ?? null;
+      }),
+    [ref, closeRef],
+  );
+  const Component = asChild ? SlotPressable : Pressable;
+  return <Component {...props} ref={composedRef} />;
 }
 
 /**

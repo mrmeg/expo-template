@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 const closers = new Set<() => void>();
 
@@ -12,7 +12,7 @@ const closers = new Set<() => void>();
  * when the pathname changes.
  *
  * ```tsx
- * // Its own component, rendered once inside the root layout.
+ * // Its own component, rendered once in the root layout, before the navigator.
  * function CloseOverlaysOnNavigate() {
  *   const pathname = usePathname();
  *   useEffect(() => closeFloatingOverlays(), [pathname]);
@@ -31,7 +31,8 @@ export function closeFloatingOverlays(): void {
 /** Registers an overlay with `closeFloatingOverlays` for as long as it is open. */
 export function useFloatingOverlay(open: boolean, close: () => void): void {
   const latest = useRef(close);
-  useEffect(() => {
+  // Before any effect runs, so a navigation in the same commit calls this one.
+  useLayoutEffect(() => {
     latest.current = close;
   });
   useEffect(() => {

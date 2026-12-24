@@ -1850,12 +1850,13 @@ render from) is written once per page view and then once resizing settles.
   its trigger can sit flush against the viewport edge. A `PopoverTrigger` ref
   (`PopoverTriggerRef`) exposes `open()` and `close()`. On web the popover takes
   the focus as it opens, unless the user is typing in a field inside its trigger
-  (a search field over its results). For a field outside the trigger, call
+  (a search field over its results); Tab then goes from the field into the
+  popover. For a field outside the trigger, call
   `event.preventDefault()` in `onOpenAutoFocus`.
 - `DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole
   app, so an open one outlives the screen it belongs to. Call
   `closeFloatingOverlays()` from `@mrmeg/expo-ui/lib` when the pathname changes,
-  in a component of its own inside the root layout:
+  in a component of its own in the root layout, before the navigator:
 
   ```tsx
   function CloseOverlaysOnNavigate() {

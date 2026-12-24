@@ -159,3 +159,59 @@ it("the caller's own handlers still run, and can keep the focus for a field else
   await close();
   expect(onCloseAutoFocus).toHaveBeenCalledTimes(1);
 });
+
+const tab = (shiftKey = false) =>
+  act(async () => {
+    document.activeElement!.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true }),
+    );
+  });
+
+it("Tab goes from the field into the results, and Shift+Tab back", async () => {
+  await show(<input key="f" id="field" />);
+  byId("field").focus();
+  await open();
+
+  await tab();
+  expect(document.activeElement).toBe(byId("first-result"));
+
+  await tab(true);
+  expect(document.activeElement).toBe(byId("field"));
+});
+
+it("a control after the field in the trigger keeps its place in the Tab order", async () => {
+  await show([<input key="f" id="field" />, <span key="c" id="clear" tabIndex={0}>Clear</span>]);
+  byId("field").focus();
+  await open();
+
+  await tab();
+  // Left to the browser, which jsdom does not play.
+  expect(document.activeElement).toBe(byId("field"));
+
+  byId("clear").focus();
+  await tab();
+  expect(document.activeElement).toBe(byId("first-result"));
+});
+
+it("a read-only field in the trigger does not keep the focus", async () => {
+  await show(<input key="f" id="field" readOnly />);
+  byId("field").focus();
+  await open();
+  expect(document.activeElement).toBe(byId("first-result"));
+});
+
+it("focus that has moved on to the page is not taken back as the popover closes", async () => {
+  const elsewhere = document.createElement("input");
+  document.body.appendChild(elsewhere);
+  await show(null);
+  byId("bar").focus();
+  await open();
+
+  await act(async () => {
+    trigger.current!.close();
+    elsewhere.focus();
+  });
+  await settle();
+  expect(document.activeElement).toBe(elsewhere);
+  elsewhere.remove();
+});
