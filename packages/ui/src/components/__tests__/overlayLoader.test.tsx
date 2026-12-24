@@ -380,6 +380,50 @@ describe("lazy web overlay primitives resilience", () => {
     expect(screen.getByTestId("popover-body")).toBeTruthy();
   });
 
+  it("a chunk that arrives in the same update as a screen change does not open the waiting popover", async () => {
+    const mockEngine = createMockEngine();
+    let arrive!: (engine: typeof mockEngine) => void;
+    const loader = createOverlayLoader(() => new Promise<typeof mockEngine>((resolve) => (arrive = resolve)));
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const PopoverRoot = lazyRoot("popover", "Root");
+    const PopoverTrigger = lazyPart("popover", "Trigger");
+    const PopoverContent = lazyPart("popover", "Content");
+    let changeScreen!: (path: string) => void;
+    function App() {
+      const [path, setPath] = React.useState("/a");
+      React.useSyncExternalStore(loader.subscribe, loader.getSnapshot);
+      changeScreen = setPath;
+      return (
+        <>
+          <Closer path={path} />
+          <PopoverRoot>
+            <PopoverTrigger>
+              <Text>Open popover</Text>
+            </PopoverTrigger>
+            <PopoverContent>
+              <Text>Body</Text>
+            </PopoverContent>
+          </PopoverRoot>
+        </>
+      );
+    }
+    function Closer({ path }: { path: string }) {
+      React.useEffect(() => closeFloatingOverlays(), [path]);
+      return null;
+    }
+
+    await render(<App />);
+    await fireEvent.press(screen.getByRole("button"));
+    const unsubscribe = loader.subscribe(() => changeScreen("/b"));
+    await act(async () => arrive(mockEngine));
+    unsubscribe();
+    await flushMicrotasks();
+    expect(screen.queryByTestId("popover-body")).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button"));
+    expect(screen.getByTestId("popover-body")).toBeTruthy();
+  });
+
   it("keeps Select.Value readable while the chunk is unavailable and opens once recovered", async () => {
     const mockEngine = createMockEngine();
     const loadModule = jest

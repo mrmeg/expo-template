@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Platform, Pressable, StyleSheet, View, ViewProps } from "react-native";
-import { Pressable as SlotPressable } from "@rn-primitives/slot";
+import { Slot } from "@rn-primitives/slot";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
@@ -74,7 +74,7 @@ function TriggerHost({
       }),
     [ref, closeRef],
   );
-  const Component = asChild ? SlotPressable : Pressable;
+  const Component = asChild ? Slot : Pressable;
   return <Component {...props} ref={composedRef} />;
 }
 

@@ -208,7 +208,9 @@ function RealPopupTrigger({ useRootContext, ...props }: RealTriggerProps & { use
     if (pending?.consumePendingOpen()) onOpenChange(true);
   });
 
-  React.useLayoutEffect(() => {
+  // Passive, so a `closeFloatingOverlays()` from a screen change in the same
+  // commit runs first and drops the press.
+  React.useEffect(() => {
     openOnArrival();
   }, []);
 
@@ -311,8 +313,9 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       }, []);
 
       // A press waits for the chunk here. If the screen changes first, the popup
-      // must not open over the next one.
-      useFloatingOverlay(!engine && FLOATING.has(String(primitive)), cancelPendingOpen);
+      // must not open over the next one. Registered after the chunk arrives too:
+      // the real trigger takes the press only later in that commit.
+      useFloatingOverlay(FLOATING.has(String(primitive)), cancelPendingOpen);
 
       const keepTriggerFocus = React.useCallback(() => {
         triggerFocusRef.current = true;

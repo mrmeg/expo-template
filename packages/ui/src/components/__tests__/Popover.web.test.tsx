@@ -90,7 +90,7 @@ const byId = (id: string) => document.getElementById(id)!;
 const settle = () => act(async () => new Promise<void>((done) => setTimeout(done, 20)));
 
 /** A trigger holding `field`, over a panel whose first control is a button. */
-async function show(field: React.ReactNode, content: object = {}) {
+async function show(field: React.ReactNode, content: object = {}, first?: React.ReactNode) {
   await act(async () =>
     root.render(
       <Popover>
@@ -100,6 +100,7 @@ async function show(field: React.ReactNode, content: object = {}) {
           </View>
         </PopoverTrigger>
         <PopoverContent {...content}>
+          {first}
           <button id="first-result">First result</button>
         </PopoverContent>
       </Popover>,
@@ -181,6 +182,29 @@ it.each([
 
   await tab(true);
   expect(document.activeElement).toBe(byId("field"));
+});
+
+it.each([
+  ["a plain input", (onKey: (event: { preventDefault: () => void }) => void) => <input id="own" onKeyDown={onKey} />],
+  ["a React Native TextInput", (onKey: (event: never) => void) => <TextInput nativeID="own" onKeyPress={onKey as never} />],
+])("%s that takes Tab itself keeps it, in the trigger and in the results", async (_name, field) => {
+  const onKey = jest.fn((event: { preventDefault: () => void }) => event.preventDefault());
+
+  await show(field(onKey));
+  byId("own").focus();
+  await open();
+  await tab();
+  expect(onKey).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(byId("own"));
+  await close();
+
+  await show(<input key="f" id="field" />, {}, field(onKey));
+  byId("field").focus();
+  await open();
+  await tab();
+  expect(document.activeElement).toBe(byId("own"));
+  await tab(true);
+  expect(onKey).toHaveBeenCalledTimes(2);
 });
 
 it("a control after the field in the trigger keeps its place in the Tab order", async () => {

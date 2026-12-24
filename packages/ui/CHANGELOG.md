@@ -57,7 +57,8 @@ iOS already worked that way.
   field over its results lost it to the first control in the panel as the panel
   opened, so only the first letter typed was kept, and lost it again to the
   trigger as the panel closed. Tab goes from the field into the panel and
-  Shift+Tab back. An app that calls `event.preventDefault()` in
+  Shift+Tab back, unless a control handles the key and calls
+  `preventDefault()`. An app that calls `event.preventDefault()` in
   `onOpenAutoFocus` for this can drop it. With the field outside the trigger that
   is still the way.
 - **Web: a closing `DropdownMenu`, `Popover` or `Select` leaves the focus where it

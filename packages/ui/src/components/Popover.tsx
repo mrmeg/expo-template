@@ -103,6 +103,28 @@ const WEB_PLACEMENT_STYLE = {
 const claimNoTouch = () => false;
 
 /**
+ * Web: moves the focus for a Tab from the trigger's last control into the
+ * panel, or a Shift+Tab from the panel's first control back, unless a control
+ * has already taken the key.
+ */
+function moveTab(
+  typing: { trigger: HTMLElement; content: HTMLElement } | null,
+  event: Pick<
+    KeyboardEvent,
+    "key" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey" | "defaultPrevented" | "preventDefault"
+  >,
+) {
+  if (!typing || event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.defaultPrevented) return;
+  const lastInTrigger = getTabbableElements(typing.trigger).at(-1);
+  const firstInContent = getTabbableElements(typing.content)[0];
+  const [from, to] = event.shiftKey ? [firstInContent, lastInTrigger] : [lastInTrigger, firstInContent];
+  if (!from || !to || from !== document.activeElement) return;
+  event.preventDefault();
+  to.focus();
+}
+
+/**
  * Popover Content Component
  * The content that appears in the popover overlay. `side` is a preference: on
  * native the popover opens on the other side when the content does not fit
@@ -140,20 +162,31 @@ function PopoverContent({
   // the field into the panel instead, and Shift+Tab from its start back.
   React.useEffect(() => {
     if (!isWeb || !open || typeof document === "undefined") return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!typing.current || event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
-      const lastInTrigger = getTabbableElements(typing.current.trigger).at(-1);
-      const firstInContent = getTabbableElements(typing.current.content)[0];
-      const [from, to] = event.shiftKey ? [firstInContent, lastInTrigger] : [lastInTrigger, firstInContent];
-      if (!from || !to || from !== document.activeElement) return;
-      event.preventDefault();
-      event.stopPropagation();
-      to.focus();
+    let path: EventTarget[] = [];
+    const stopWaiting = () => {
+      for (const node of path) node.removeEventListener("keydown", onEnd as EventListener);
+      path = [];
     };
-    // Capture: react-native-web's `TextInput` stops the event at the field, and
-    // Radix answers Shift+Tab in the panel by looping to its last control.
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
+    // The controls handle the key first and can keep it with `preventDefault()`.
+    // A listener on `document` alone would miss it, since react-native-web's
+    // `TextInput` stops the event: so this waits on every node of its path for
+    // the one where it ends.
+    const onEnd = (event: KeyboardEvent) => {
+      if (!event.cancelBubble && event.currentTarget !== window) return;
+      stopWaiting();
+      moveTab(typing.current, event);
+    };
+    const onStart = (event: KeyboardEvent) => {
+      stopWaiting();
+      if (!typing.current || event.key !== "Tab") return;
+      path = event.composedPath();
+      for (const node of path) node.addEventListener("keydown", onEnd as EventListener);
+    };
+    document.addEventListener("keydown", onStart, true);
+    return () => {
+      stopWaiting();
+      document.removeEventListener("keydown", onStart, true);
+    };
   }, [isWeb, open]);
 
   if (!mounted) {
@@ -203,6 +236,13 @@ function PopoverContent({
       onCloseAutoFocus: (event: Event) => {
         onCloseAutoFocus?.(event);
         keepMovedFocus(event);
+      },
+      // After the panel's controls and before Radix, which answers Shift+Tab on
+      // the first of them by going to the last.
+      onKeyDown: (event: Parameters<NonNullable<ViewProps["onKeyDown"]>>[0]) => {
+        props.onKeyDown?.(event);
+        // React Native's type; on web it is React DOM's keyboard event.
+        moveTab(typing.current, event as unknown as React.KeyboardEvent);
       },
     }
     : null;
