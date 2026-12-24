@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Platform, StyleSheet, View, ViewProps } from "react-native";
+import { Platform, Pressable, StyleSheet, View, ViewProps } from "react-native";
+import { Slot } from "@rn-primitives/slot";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
@@ -7,6 +8,8 @@ import { spacing } from "../constants/spacing";
 import { durations, easings } from "../constants/motion";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
+import { composeRefs } from "../lib/composeRefs";
+import { useFloatingOverlay } from "../lib/floatingOverlays";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as TooltipPrimitive from "./overlayPrimitives/tooltip";
@@ -32,13 +35,48 @@ const styles = /*#__PURE__*/ StyleSheet.create({
  */
 const TooltipOpenContext = React.createContext(false);
 
+type TooltipTriggerProps = TooltipPrimitive.TriggerProps &
+  React.RefAttributes<TooltipPrimitive.TriggerRef>;
+
 /**
  * Tooltip Trigger Component
  * The element that triggers the tooltip to appear on hover (web) or press (native)
  */
-// Annotated with `typeof` for portable declaration emit — see the note in
-// Dialog.tsx (TS2883). Without it the .d.ts inlines RN 0.88's `PressableInstance`.
-const TooltipTrigger: typeof TooltipPrimitive.Trigger = TooltipPrimitive.Trigger;
+function TooltipTrigger({ asChild, children, ref, ...props }: TooltipTriggerProps): React.JSX.Element {
+  const open = React.useContext(TooltipOpenContext);
+  const closeRef = React.useRef<(() => void) | null>(null);
+  useFloatingOverlay(open, () => closeRef.current?.());
+  return (
+    <TooltipPrimitive.Trigger {...props} asChild ref={ref}>
+      <TriggerHost asChild={asChild} closeRef={closeRef}>{children}</TriggerHost>
+    </TooltipPrimitive.Trigger>
+  );
+}
+
+/**
+ * The element the primitive puts its `close()` on, which is the only way it
+ * gives to close a tooltip. Read as the ref attaches: a `Popover` or menu
+ * trigger on the same button then puts its own `close()` in the same place.
+ */
+function TriggerHost({
+  asChild,
+  closeRef,
+  ref,
+  ...props
+}: React.ComponentProps<typeof Pressable> & {
+  asChild?: boolean;
+  closeRef: React.RefObject<(() => void) | null>;
+}): React.JSX.Element {
+  const composedRef = React.useMemo(
+    () =>
+      composeRefs(ref, (node: unknown) => {
+        closeRef.current = (node as TooltipPrimitive.TriggerRef | null)?.close ?? null;
+      }),
+    [ref, closeRef],
+  );
+  const Component = asChild ? Slot : Pressable;
+  return <Component {...props} ref={composedRef} />;
+}
 
 /**
  * FullWindowOverlay wrapper - uses native overlay on iOS for proper z-index handling

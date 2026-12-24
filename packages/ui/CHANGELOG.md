@@ -10,8 +10,40 @@ No app code has to change to upgrade from 0.48.0. Give each `SelectTrigger` an
 development. A test that finds a labeled `Select` on web as a `button` finds a
 `combobox`.
 
+Add one line to the root layout to have open menus close when the screen changes
+(`closeFloatingOverlays`, under Added). On iOS and Android a bottom padding in
+the `style` of a `KeyboardAvoidingView` that sets no `behavior`, or in
+`keyboardAvoidingProps`, belongs on a child: the keyboard's padding replaces it.
+iOS already worked that way.
+
+### Added
+
+- **`closeFloatingOverlays()`** in `@mrmeg/expo-ui/lib` closes every open
+  `DropdownMenu`, `Popover`, `Select` and `Tooltip`. They are drawn above the whole
+  app, so one left open when a link, a notification or browser Back changed the
+  screen floated over the new one. The kit knows no router, so call it when the
+  pathname changes:
+
+  ```tsx
+  function CloseOverlaysOnNavigate() {
+    const pathname = usePathname();
+    useEffect(() => closeFloatingOverlays(), [pathname]);
+    return null;
+  }
+  ```
+
+  Render it before the navigator. A menu that an app closed by giving it a new `key` can drop that. `Dialog`,
+  `AlertDialog`, `Drawer` and `BottomSheet` stay open: they can hold input the
+  user has not saved.
+
 ### Changed
 
+- **Android: `KeyboardAvoidingView` pads by default, as on iOS**, and so do
+  `UIProvider`'s root and `DismissKeyboard`. The old default, `height`, sets no
+  style once the keyboard is closed, so when the last frames of the closing
+  animation were lost the app kept its short height and showed a blank strip at
+  the foot until it was restarted. An app that passes `behavior: "padding"` for
+  this can drop it.
 - **Web: a labeled `Select` is a combobox to a screen reader.** It was a button
   with the name of the field, and the chosen value was never read. A trigger
   with no label stays a button, which its value names, so nothing loses its
@@ -21,6 +53,17 @@ development. A test that finds a labeled `Select` on web as a `button` finds a
 
 ### Fixed
 
+- **Web: typing in a field inside a `PopoverTrigger` keeps the focus.** A search
+  field over its results lost it to the first control in the panel as the panel
+  opened, so only the first letter typed was kept, and lost it again to the
+  trigger as the panel closed. Tab goes from the field into the panel and
+  Shift+Tab back, unless a control handles the key and calls
+  `preventDefault()`. An app that calls `event.preventDefault()` in
+  `onOpenAutoFocus` for this can drop it. With the field outside the trigger that
+  is still the way.
+- **Web: a closing `DropdownMenu`, `Popover` or `Select` leaves the focus where it
+  has moved.** It gave the focus back to its trigger even when a menu item had
+  opened a screen or a dialog that had already taken it.
 - **Web: scrolling a phone page from a `Select` no longer opens it.** The list
   opened as soon as a finger landed on the trigger, and the page did not scroll.
   It now opens on a tap.
