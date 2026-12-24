@@ -140,31 +140,20 @@ function PopoverContent({
   // the field into the panel instead, and Shift+Tab from its start back.
   React.useEffect(() => {
     if (!isWeb || !open || typeof document === "undefined") return;
-    const move = (event: KeyboardEvent, from: HTMLElement | undefined, to: HTMLElement | undefined) => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!typing.current || event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+      const lastInTrigger = getTabbableElements(typing.current.trigger).at(-1);
+      const firstInContent = getTabbableElements(typing.current.content)[0];
+      const [from, to] = event.shiftKey ? [firstInContent, lastInTrigger] : [lastInTrigger, firstInContent];
       if (!from || !to || from !== document.activeElement) return;
       event.preventDefault();
       event.stopPropagation();
       to.focus();
     };
-    const isTab = (event: KeyboardEvent) =>
-      event.key === "Tab" && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey;
-    const forward = (event: KeyboardEvent) => {
-      if (!typing.current || !isTab(event) || event.shiftKey) return;
-      const { trigger, content } = typing.current;
-      move(event, getTabbableElements(trigger).at(-1), getTabbableElements(content)[0]);
-    };
-    const back = (event: KeyboardEvent) => {
-      if (!typing.current || !isTab(event) || !event.shiftKey) return;
-      const { trigger, content } = typing.current;
-      move(event, getTabbableElements(content)[0], getTabbableElements(trigger).at(-1));
-    };
-    document.addEventListener("keydown", forward);
-    // Capture: Radix loops Shift+Tab to the panel's last control.
-    document.addEventListener("keydown", back, true);
-    return () => {
-      document.removeEventListener("keydown", forward);
-      document.removeEventListener("keydown", back, true);
-    };
+    // Capture: react-native-web's `TextInput` stops the event at the field, and
+    // Radix answers Shift+Tab in the panel by looping to its last control.
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [isWeb, open]);
 
   if (!mounted) {
@@ -206,7 +195,8 @@ function PopoverContent({
         const controls = [...content.ownerDocument.querySelectorAll(`[aria-controls="${content.id}"]`)];
         const trigger = controls.find(isTypingInside);
         typing.current = null;
-        if (!trigger) return;
+        // A caller that kept the focus itself also decides where Tab goes.
+        if (!trigger || event.defaultPrevented) return;
         event.preventDefault();
         typing.current = { trigger: trigger as HTMLElement, content: content as HTMLElement };
       },

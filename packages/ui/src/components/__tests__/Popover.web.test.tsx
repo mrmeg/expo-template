@@ -64,7 +64,7 @@ jest.mock("react-native-screens", () => ({
 // module scope.
 const { act } = require("react") as typeof import("react");
 const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
-const { View } = require("react-native") as typeof import("react-native");
+const { TextInput, View } = require("react-native") as typeof import("react-native");
 const { Popover, PopoverContent, PopoverTrigger } = require("../Popover") as typeof import("../Popover");
 type TriggerRef = import("../Popover").PopoverTriggerRef;
 
@@ -167,8 +167,12 @@ const tab = (shiftKey = false) =>
     );
   });
 
-it("Tab goes from the field into the results, and Shift+Tab back", async () => {
-  await show(<input key="f" id="field" />);
+it.each([
+  ["a plain input", <input key="f" id="field" />],
+  // It stops the key event before it reaches the document.
+  ["a React Native TextInput", <TextInput key="f" nativeID="field" />],
+])("Tab goes from %s into the results, and Shift+Tab back", async (_name, field) => {
+  await show(field);
   byId("field").focus();
   await open();
 
