@@ -1,5 +1,6 @@
 export * from "./animations";
 export * from "./composeRefs";
+export { closeFloatingOverlays } from "./floatingOverlays";
 export * from "./haptics";
 export * from "./i18n";
 export * from "./mediaFrame";

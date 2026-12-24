@@ -1,5 +1,5 @@
 import React from "react";
-import { Text } from "react-native";
+import { Platform, Text } from "react-native";
 import { render, screen } from "@testing-library/react-native";
 import { UIProvider } from "../UIProvider";
 
@@ -77,5 +77,31 @@ describe("UIProvider", () => {
     );
 
     expect(screen.queryByTestId("keyboard-root")).toBeNull();
+  });
+});
+
+describe("keyboard avoidance", () => {
+  const platform = Platform.OS;
+  afterEach(() => {
+    Platform.OS = platform;
+  });
+
+  // `height` sets no style once the keyboard is closed, so a lost last frame
+  // leaves the app short, with a blank strip at the foot (expo-template#376).
+  it.each(["android", "ios"] as const)("pads by default on %s, never `height`", async (os) => {
+    Platform.OS = os;
+    const { rerender } = await render(
+      <UIProvider keyboardAvoidingProps={{ testID: "keyboard-root" }}>
+        <Text>App content</Text>
+      </UIProvider>,
+    );
+    expect(screen.getByTestId("keyboard-root").props.behavior).toBe("padding");
+
+    await rerender(
+      <UIProvider keyboardAvoidingProps={{ testID: "keyboard-root", behavior: "height" }}>
+        <Text>App content</Text>
+      </UIProvider>,
+    );
+    expect(screen.getByTestId("keyboard-root").props.behavior).toBe("height");
   });
 });

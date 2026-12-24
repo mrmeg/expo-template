@@ -54,6 +54,11 @@ export function RootLayout() {
 }
 ```
 
+`DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole app,
+so close them when the screen changes: in a component of its own inside the root
+layout, `useEffect(() => closeFloatingOverlays(), [pathname])` (`lib`, with
+`usePathname()` from the router).
+
 UIProvider already mounts a `KeyboardAvoidingView` at the root; use one directly
 only for a subtree that needs different behavior. Haptics are one app setting,
 `<UIProvider haptics>`, so the user's choice reaches every control; calling

@@ -7,6 +7,8 @@ import { spacing } from "../constants/spacing";
 import { durations, easings } from "../constants/motion";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
+import { composeRefs } from "../lib/composeRefs";
+import { useFloatingOverlay } from "../lib/floatingOverlays";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as TooltipPrimitive from "./overlayPrimitives/tooltip";
@@ -32,13 +34,21 @@ const styles = /*#__PURE__*/ StyleSheet.create({
  */
 const TooltipOpenContext = React.createContext(false);
 
+type TooltipTriggerProps = TooltipPrimitive.TriggerProps &
+  React.RefAttributes<TooltipPrimitive.TriggerRef>;
+
 /**
  * Tooltip Trigger Component
  * The element that triggers the tooltip to appear on hover (web) or press (native)
  */
-// Annotated with `typeof` for portable declaration emit — see the note in
-// Dialog.tsx (TS2883). Without it the .d.ts inlines RN 0.88's `PressableInstance`.
-const TooltipTrigger: typeof TooltipPrimitive.Trigger = TooltipPrimitive.Trigger;
+function TooltipTrigger({ ref, ...props }: TooltipTriggerProps): React.JSX.Element {
+  const open = React.useContext(TooltipOpenContext);
+  // The primitive exposes nothing else to close a tooltip through.
+  const triggerRef = React.useRef<TooltipPrimitive.TriggerRef>(null);
+  useFloatingOverlay(open, () => triggerRef.current?.close());
+  const composedRef = React.useMemo(() => composeRefs(triggerRef, ref), [ref]);
+  return <TooltipPrimitive.Trigger {...props} ref={composedRef} />;
+}
 
 /**
  * FullWindowOverlay wrapper - uses native overlay on iOS for proper z-index handling

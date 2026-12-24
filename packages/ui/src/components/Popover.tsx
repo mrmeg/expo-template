@@ -6,7 +6,9 @@ import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
+import { useFloatingOverlay } from "../lib/floatingOverlays";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
+import { isTypingInside } from "../lib/typingFocus";
 import { resolvePopoverPlacement } from "../lib/popoverPlacement";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
@@ -109,10 +111,16 @@ const claimNoTouch = () => false;
  * Fades in and out (and the card scales from 0.98): the portal, overlay and
  * content are force-mounted and rendered while `usePresence` keeps them, and
  * the fading layer's own transition-end unmounts them.
+ *
+ * Web: focus moves into the popover as it opens, unless the user is typing in
+ * a text field inside its trigger. For a field elsewhere, call
+ * `event.preventDefault()` in `onOpenAutoFocus`.
  */
 function PopoverContent({
   portalHost,
   insets,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: PopoverContentProps) {
   const { theme, getContrastingColor } = useTheme();
@@ -120,8 +128,10 @@ function PopoverContent({
   const { open, onOpenChange } = PopoverPrimitive.useRootContext();
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  useFloatingOverlay(open, () => onOpenChange(false));
   const sheetContainer = useBottomSheetPortalContainer();
   const isWeb = Platform.OS === "web";
+  const webTrigger = React.useRef<Element | null>(null);
 
   if (!mounted) {
     return null;
@@ -149,6 +159,25 @@ function PopoverContent({
     transitionProperty: "transform",
     ...transition,
   };
+
+  // Web: Radix moves focus into the popover as it opens and to the trigger as
+  // it closes. When the trigger holds a text field the user is typing in (a
+  // search field over its results), either would take the rest of the word, so
+  // the field keeps the focus. The caller's own handler runs first.
+  const webFocus = isWeb
+    ? {
+      onOpenAutoFocus: (event: Event) => {
+        onOpenAutoFocus?.(event);
+        const content = event.currentTarget as Element;
+        webTrigger.current = content.ownerDocument.querySelector(`[aria-controls="${content.id}"]`);
+        if (isTypingInside(webTrigger.current)) event.preventDefault();
+      },
+      onCloseAutoFocus: (event: Event) => {
+        onCloseAutoFocus?.(event);
+        if (isTypingInside(webTrigger.current)) event.preventDefault();
+      },
+    }
+    : null;
 
   const card = (
     /*
@@ -178,7 +207,7 @@ function PopoverContent({
         <TextClassContext.Provider value="">
           {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
           <WebDocumentScrollOff>
-            <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} />
+            <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} {...webFocus} />
           </WebDocumentScrollOff>
         </TextClassContext.Provider>
       </TextColorContext.Provider>
