@@ -38,6 +38,8 @@
     "first-load": "bun scripts/check-first-load.ts",
     "wire-budget": "bun scripts/check-wire.ts",
     "server-html": "bun scripts/check-server-html.ts",
+    "prerender": "bun scripts/prerender.ts",
+    "static-preview": "bun scripts/static-preview.ts",
     "check:features": "node scripts/check-feature-isolation.js",
     "db:local": "bash scripts/db-local.sh",
     "db:migrate": "bun scripts/db.ts migrate",

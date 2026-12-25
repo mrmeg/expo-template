@@ -324,6 +324,8 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run first-load` | Compare the JS `/` downloads against `scripts/first-load-baseline.json` |
 | `bun run wire-budget` | Compare what a first visit to each route really transfers, measured in headless Chrome, against `scripts/wire-baseline.json` |
 | `bun run server-html` | Read every page of the web build as a crawler does; fail without its own title and description |
+| `bun run prerender` | After a build, write the pages that need no request data to HTML files under `dist/pages`, one per layout (phone, desktop) |
+| `bun run static-preview --mode=server\|one\|two` | Serve the build as different hosting would, with the distance to the visitor built in |
 | `bun run analyze` | `source-map-explorer` treemap of the client bundle |
 | `bun run generate component\|screen\|hook\|form\|operation <name>` | Scaffold a module — see [Generator CLI](#generator-cli) |
 

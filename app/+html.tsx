@@ -4,6 +4,8 @@ import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html
 import { prepareHeadNodes } from "@/client/features/app/documentHead";
 import { seoForPath } from "@/client/lib/pageSeo";
 import { detectColorSchemeFromRequestScope } from "@/shared/ssrColorScheme";
+import { detectNavRailCollapsedFromRequestScope } from "@/shared/ssrNavRail";
+import { detectSsrViewportFromRequestScope } from "@/shared/ssrViewport";
 
 // This file is web-only and configures the root HTML document for every web
 // page during server rendering. It runs in Node per request (and during
@@ -229,11 +231,16 @@ export default function Root({ children }: PropsWithChildren) {
   // pre-boot script below may have just written for the NEXT request — so
   // the hydrating tree always matches the HTML. See shared/ssrColorScheme.ts.
   const ssrScheme = detectColorSchemeFromRequestScope();
+  // The width and rail this render was laid out for, read back the same way. A
+  // prerendered page was made for no visitor in particular, so the browser's own
+  // cookie and User-Agent cannot say what the HTML holds; only the HTML can.
+  const ssrWidth = detectSsrViewportFromRequestScope().width;
+  const ssrRail = detectNavRailCollapsedFromRequestScope() ? "collapsed" : "open";
 
   const { nodes, hasRouteMetadata } = prepareHeadNodes(headNodes);
 
   return (
-    <html lang="en" data-ssr-scheme={ssrScheme} {...htmlAttributes}>
+    <html lang="en" data-ssr-scheme={ssrScheme} data-ssr-width={ssrWidth} data-ssr-rail={ssrRail} {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
