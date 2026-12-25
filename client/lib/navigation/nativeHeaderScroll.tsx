@@ -1,8 +1,12 @@
 import React, { createContext, useContext, type ReactNode } from "react";
 import {
+  FlatList,
   ScrollView,
+  SectionList,
   View,
+  type FlatListProps,
   type ScrollViewProps,
+  type SectionListProps,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -253,6 +257,16 @@ export function useScreenGlowOverscrollStyle(): StyleProp<ViewStyle> {
 
 export function NativeHeaderScrollView(props: ScrollViewProps) {
   return <ScrollView {...props} />;
+}
+
+export function NativeHeaderFlatList<ItemT>(props: FlatListProps<ItemT>) {
+  return <FlatList<ItemT> {...props} />;
+}
+
+export function NativeHeaderSectionList<ItemT, SectionT = Record<string, unknown>>(
+  props: SectionListProps<ItemT, SectionT>,
+) {
+  return <SectionList<ItemT, SectionT> {...props} />;
 }
 
 export function OverscrollPinnedBackdrop({

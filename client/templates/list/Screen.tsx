@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
-import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderLists";
+import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";

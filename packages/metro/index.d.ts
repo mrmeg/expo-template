@@ -35,22 +35,7 @@ export interface BundleOptimizationOptions {
   treeShaking?: boolean;
   /** Resolve zod's own `../locales/index` import to an empty module in client bundles. Default `true`. */
   zodLocaleStub?: boolean;
-  /**
-   * A module to resolve react-native-web's `Animated` to, in every web bundle (dev,
-   * production and server, so they agree). `"@mrmeg/expo-ui/animated-lite"` is about a
-   * tenth of the size. Native keeps React Native's. Default: unset, the real one.
-   */
-  webAnimatedModule?: string;
 }
-
-export interface WebAnimatedRequest {
-  readonly moduleName: string;
-  readonly originModulePath?: string;
-  readonly platform?: string | null;
-}
-
-/** Whether this import is react-native-web's `Animated`, which `webAnimatedModule` replaces. */
-export function isWebAnimatedImport(request: WebAnimatedRequest): boolean;
 
 export interface ZodLocaleBarrelRequest {
   moduleName: string;

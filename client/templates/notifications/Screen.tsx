@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useHydrated, useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { notify, useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
-import { NativeHeaderSectionList } from "@/client/lib/navigation/nativeHeaderLists";
+import { NativeHeaderSectionList } from "@/client/lib/navigation/nativeHeaderScroll";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { EyebrowText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";

@@ -1786,10 +1786,6 @@ render from) is written once per page view and then once resizing settles.
   strip behind the iOS grabber a different shade), and
   `{ backgroundColor: "transparent" }` alone lets custom chrome such as a glass
   backdrop show through.
-- On web, `@mrmeg/expo-ui/animated-lite` replaces React Native's `Animated` at about a
-  tenth of the size (`webAnimatedModule` in `@mrmeg/expo-metro`). A plain `FlatList` is
-  unaffected; `Animated.FlatList`, `Animated.SectionList`, `Animated.Color` and the native
-  event helpers throw, naming what to use instead.
 - `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip`
   load their web engine in one separate chunk when a visitor reaches for one
   (hovering, focusing or pressing a trigger, or an `open` of `true`), not when
