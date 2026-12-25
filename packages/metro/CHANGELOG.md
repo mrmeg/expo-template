@@ -13,9 +13,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `expo-router`'s public entry, and pure re-export files inside `expo-router`. A
   binding with any use other than a plain named read stays on the barrel.
   `shouldRewriteBarrels` selects web production client bundles for `api.caller`.
-- `webAnimatedModule` (default unset) resolves react-native-web's `Animated` to the
-  module you name, in every web bundle. `"@mrmeg/expo-ui/animated-lite"` is about a tenth
-  of the size. `isWebAnimatedImport` is the predicate.
 
 ## [0.2.0]
 

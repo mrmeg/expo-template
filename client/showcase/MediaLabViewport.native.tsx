@@ -3,7 +3,7 @@ import { StyleSheet, View, type ListRenderItemInfo, type ViewStyle } from "react
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
-import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderLists";
+import { NativeHeaderFlatList } from "@/client/lib/navigation/nativeHeaderScroll";
 import type { MediaLabViewportProps } from "./MediaLabViewport";
 
 // Keep the controls mounted. Loading a distant section creates hundreds of native

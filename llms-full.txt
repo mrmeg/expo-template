@@ -4012,7 +4012,6 @@ const config = getDefaultConfig(__dirname);
 module.exports = withBundleOptimizations(config, {
   treeShaking: true, // default
   zodLocaleStub: true, // default
-  webAnimatedModule: undefined, // default; try "@mrmeg/expo-ui/animated-lite"
 });
 ```
 
@@ -4020,7 +4019,6 @@ module.exports = withBundleOptimizations(config, {
 |--------|---------|--------|
 | `treeShaking` | `true` | Set both env flags to `"1"` when unset. `false` leaves them alone, for apps that set them only in web build scripts so native output and OTA fingerprints stay unchanged. |
 | `zodLocaleStub` | `true` | Stub zod's locale barrel in client bundles. `node` and `react-server` bundles keep it. |
-| `webAnimatedModule` | unset | A module to resolve react-native-web's `Animated` to, in every web bundle (dev, production and server, so they agree). `"@mrmeg/expo-ui/animated-lite"` is about a tenth of the size and takes `VirtualizedList` off pages that draw no list. Native keeps React Native's. |
 
 An unknown option name or a non-boolean value throws.
 

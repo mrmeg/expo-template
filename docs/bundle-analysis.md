@@ -32,10 +32,10 @@ profile, over HTTP/1.1 to `bun run start`, blank env, headers included:
 
 | Route | Start | Now | Requests |
 |-------|-------|-----|----------|
-| `/` | 733 kB | 395 kB | 109 to 31 |
-| `/settings` | 558 kB | 375 kB | 83 to 21 |
-| `/tasks` | 795 kB | 467 kB | 112 to 37 |
-| `/screen-form` | 800 kB | 473 kB | 112 to 38 |
+| `/` | 733 kB | 427 kB | 109 to 31 |
+| `/settings` | 558 kB | 408 kB | 83 to 21 |
+| `/tasks` | 795 kB | 498 kB | 112 to 37 |
+| `/screen-form` | 800 kB | 504 kB | 112 to 38 |
 
 Both columns were measured on the same dependencies. What moved it, largest first:
 
@@ -44,8 +44,12 @@ Both columns were measured on the same dependencies. What moved it, largest firs
 | [Overlays load on intent](#overlays-load-on-intent) | Routes that render a closed overlay: -50 kB (`/settings`) to -205 kB (`/tasks`, `/screen-form`) |
 | [Explore's own chunk](#explores-own-chunk), with the overlays it no longer renders | `/` only: -207 kB (714 to 507) |
 | [Layouts in the entry](#layouts-in-the-entry) | Every route: about -74 kB, 55 fewer requests |
-| [Barrel imports](#barrel-imports), and the list split beside them | Every route: about -35 kB |
-| [Web replacements](#web-replacements) for `Animated` and i18next | Every route: about -22 kB |
+| [Barrel imports](#barrel-imports) | Every route: about -22 kB |
+
+Small web versions of `Animated` and i18next were tried and left out: they saved about
+35 kB on every route and 45 to 70 ms on a throttled phone, for about 1,200 lines to keep
+in step with the real packages. react-native-web's `Animated` imports its own `FlatList`,
+so `VirtualizedList` is in `entry` whether or not a screen draws a list.
 
 Numbers for a fork are lower still: the path table in the entry, the showcase
 registry and the drawer's demo list all shrink with the route count.
@@ -63,7 +67,9 @@ names on `PATH`.
 
 When it fails, list what the page fetched in the browser's network panel, then find
 why a module is there with `bun run analyze`. A chunk that is not in the HTML came
-from an `import()` that ran on mount.
+from an `import()` that ran on mount. On `/components`, a jump of about 490 kB is the
+gallery's sample video starting to load before the page went quiet, not JavaScript: run it
+again.
 
 ## Export Check
 
@@ -92,7 +98,7 @@ src>` set out of the HTML, and sums the brotli siblings. Growth beyond 5% of
 `scripts/first-load-baseline.json` exits 1, and CI's bundle-size job runs it. This
 is the check that catches a lazy graph moving into a chunk `/` loads (a
 `__shared-*` chunk `/` needs, or `entry`), which the total above cannot see. When
-it fails, find what moved with `bun run analyze`. It stands at 292.3 kB brotli, 12
+it fails, find what moved with `bun run analyze`. It stands at 326.1 kB brotli, 12
 scripts. It counts only what the HTML names: [the wire budget](#wire-budget) counts
 the rest.
 
@@ -171,8 +177,8 @@ Reached from the entry, those modules are simply in `entry`:
 
 `require.context` gets the same modules, and `reachLayouts` is never called, so
 layouts evaluate when the router loads them, in the same order. `entry` itself is
-larger than it was before this work, 272 kB brotli against 228 kB, because it now holds
-what the small files held, while the JS the HTML names fell from 388 kB to 292 kB. A
+larger than it was before this work, 307 kB brotli against 228 kB, because it now holds
+what the small files held, while the JS the HTML names fell from 388 kB to 326 kB. A
 change to a layout or to what it imports now busts that one file for returning visitors,
 where before it busted a few small ones.
 
@@ -204,53 +210,6 @@ cache (`/tmp/metro-cache`), or rebuilt files keep the old transform.
 
 `@tanstack/react-query` has the same shape (the root's `QueryClientProvider` holds
 every observer any route uses, about 40 kB raw) but exports no deep path to point at.
-
-## Web Replacements
-
-Two libraries every page loads are replaced on web with small versions of the parts
-this template uses. Call sites do not change: Metro swaps the module, in every web
-bundle (dev and production, so they behave alike; server and client, so the HTML matches
-hydration). iOS and Android keep the real ones, and so do Jest's other suites.
-
-| Module | Real | Small | Replaced by | Rule |
-|--------|------|-------|-------------|------|
-| react-native-web's `Animated` | ~62 kB raw, and `VirtualizedList` (~42 kB) with it | ~11 kB | `@mrmeg/expo-ui/animated-lite` | `webAnimatedModule` in `metro.config.js` |
-| `i18next`, `react-i18next` | ~61 kB raw | ~4 kB | `client/features/i18n/lite/` | `getWebI18nModule` in `metro/resolverRules.js` |
-
-What keeps these honest is running the real library beside them:
-`packages/ui/src/__tests__/animatedLite.test.tsx` plays each animation on both with
-one clock and compares every frame and callback, and compares their HTML.
-`client/features/i18n/__tests__/i18nLite.test.ts` puts every real message in every
-language through both. When you upgrade `react-native-web` or `i18next`, those tests are
-what tell you the real one moved.
-
-**What is left out fails loudly, when it is used.** None of it fails at build time or
-in `tsc`, since the types are still the real packages'.
-
-| Used on web | What happens | Instead |
-|-------------|--------------|---------|
-| `Animated.FlatList`, `Animated.SectionList` | Throws, naming the fix | A plain `FlatList` or `SectionList` works as always. For an animated one, `Animated.createAnimatedComponent(FlatList)` |
-| `Animated.Color` | Throws, naming the fix | `value.interpolate` to colors |
-| `Animated.attachNativeEvent`, `forkEvent`, `unforkEvent` | Throws, naming the fix | `Animated.event` and its `listener` |
-| `Trans`, `withTranslation` | Throws, naming the fix | `t()` |
-| A `$t()` nested message or `{{x, format}}` | `i18nLite.test.ts` fails | Format the value before passing it |
-| More than one i18next namespace | `t("other:key")` gives `key`, as a missing namespace does in the real one | One namespace, or the real package |
-
-Two things the real `Animated` does that the small one does not, neither used here: a
-running animation does not hold back `InteractionManager.runAfterInteractions`, and a
-`toValue` that is itself an animated node is read once at the start rather than tracked.
-
-To go back to a real one, which costs the sizes above on every page: delete
-`webAnimatedModule` from `metro.config.js`, or make `getWebI18nModule` return null. A fork
-that needs `Trans` or namespaces on web should do that rather than grow the small one.
-
-`NativeHeaderFlatList` and `NativeHeaderSectionList` sit in
-`client/lib/navigation/nativeHeaderLists.tsx`, apart from `nativeHeaderScroll.tsx`, which
-most screens import, so `VirtualizedList` ships only with the screens that draw a list.
-
-`animatedLite.tsx` has one rule of its own: see the React Compiler note in
-[Overlays load on intent](#overlays-load-on-intent), which is why its component opts out
-with `"use no memo"`.
 
 ## Explore's Own Chunk
 

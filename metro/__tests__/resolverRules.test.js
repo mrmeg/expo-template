@@ -23,8 +23,6 @@ const {
   isServerOnlyModule,
   isUnusedRouteFile,
   SERVER_ONLY_MODULES,
-  WEB_I18N_MODULES,
-  getWebI18nModule,
 } = require("../resolverRules");
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -551,67 +549,6 @@ describe("server-only modules", () => {
       expect(isServerOnlyModule({ filePath, environment: undefined, projectRoots })).toBe(false);
     }
     expect(isServerOnlyModule({ filePath: undefined, environment: undefined, projectRoots })).toBe(false);
-  });
-});
-
-describe("i18next on web", () => {
-  it("swaps both packages on web, server bundles included, and nowhere else", () => {
-    expect(getWebI18nModule({ moduleName: "i18next", platform: "web" })).toBe(WEB_I18N_MODULES.i18next);
-    expect(getWebI18nModule({ moduleName: "react-i18next", platform: "web" })).toBe(WEB_I18N_MODULES["react-i18next"]);
-    expect(getWebI18nModule({ moduleName: "i18next", platform: "ios" })).toBeNull();
-    expect(getWebI18nModule({ moduleName: "i18next", platform: "android" })).toBeNull();
-    expect(getWebI18nModule({ moduleName: "i18next/sub", platform: "web" })).toBeNull();
-  });
-
-  it("points at files that exist", () => {
-    for (const file of Object.values(WEB_I18N_MODULES)) {
-      expect(fs.existsSync(path.join(REPO_ROOT, file))).toBe(true);
-    }
-  });
-
-  it("nothing web reaches for what the small one leaves out", () => {
-    const offenders = ["app", "client", "shared"]
-      .flatMap((root) => {
-        const found = [];
-        const walk = (dir) => {
-          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-            if (entry.name === "__tests__" || entry.name === "lite") continue;
-            const full = path.join(dir, entry.name);
-            if (entry.isDirectory()) walk(full);
-            else if (/\.tsx?$/.test(entry.name) && !/\.(native|ios|android)\.tsx?$/.test(entry.name)) found.push(full);
-          }
-        };
-        walk(path.join(REPO_ROOT, root));
-        return found;
-      })
-      .filter((file) => /\b(Trans|withTranslation|I18nextProvider)\b[^;]*from ["']react-i18next["']/.test(fs.readFileSync(file, "utf8")))
-      .map((file) => path.relative(REPO_ROOT, file));
-    expect(offenders).toEqual([]);
-  });
-});
-
-// The web `Animated` (@mrmeg/expo-ui/animated-lite) throws on these two.
-describe("Animated.FlatList and Animated.SectionList on web", () => {
-  const isWebSource = (name) => /\.tsx?$/.test(name) && !/\.(native|ios|android)\.tsx?$/.test(name);
-
-  function sources(dir, found = []) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === "__tests__" || entry.name === "node_modules" || entry.name === "dist") continue;
-      if (entry.name === "animatedLite.tsx") continue;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) sources(full, found);
-      else if (isWebSource(entry.name)) found.push(full);
-    }
-    return found;
-  }
-
-  it("nothing web renders either: they throw there", () => {
-    const roots = ["app", "client", "shared", "packages/ui/src", "packages/media/src"];
-    const offenders = roots
-      .flatMap((root) => sources(path.join(REPO_ROOT, root)))
-      .filter((file) => /\bAnimated\.(FlatList|SectionList)\b/.test(fs.readFileSync(file, "utf8")))
-      .map((file) => path.relative(REPO_ROOT, file));
-    expect(offenders).toEqual([]);
   });
 });
 

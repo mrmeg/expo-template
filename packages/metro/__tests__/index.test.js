@@ -15,7 +15,6 @@ const path = require("path");
 
 const {
   TREE_SHAKING_ENV,
-  isWebAnimatedImport,
   isServerEnvironment,
   isZodLocaleBarrelImport,
   packageOfModulePath,
@@ -280,65 +279,5 @@ describe("package boundaries", () => {
   it("requires no module at load time", () => {
     const source = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
     expect(source).not.toMatch(/\brequire\(/);
-  });
-});
-
-describe("webAnimatedModule", () => {
-  const request = (overrides = {}) => ({
-    moduleName: "react-native-web/dist/exports/Animated",
-    originModulePath: `${ROOT}/client/app.tsx`,
-    platform: "web",
-    ...overrides,
-  });
-
-  it("matches the deep path and the package's own index, on web", () => {
-    expect(isWebAnimatedImport(request())).toBe(true);
-    expect(isWebAnimatedImport(request({ moduleName: "react-native-web/dist/exports/Animated/index.js" }))).toBe(true);
-    expect(
-      isWebAnimatedImport(
-        request({ moduleName: "./exports/Animated", originModulePath: `${NM}/react-native-web/dist/index.js` }),
-      ),
-    ).toBe(true);
-  });
-
-  it.each([
-    ["iOS", { platform: "ios" }],
-    ["Android", { platform: "android" }],
-    ["another export", { moduleName: "react-native-web/dist/exports/View" }],
-    ["a relative path from app code", { moduleName: "./exports/Animated" }],
-    ["Easing inside the real package", {
-      moduleName: "../../vendor/react-native/Animated/Easing",
-      originModulePath: `${NM}/react-native-web/dist/exports/Easing/index.js`,
-    }],
-    ["react-native itself", { moduleName: "react-native" }],
-  ])("leaves %s alone", (_name, overrides) => {
-    expect(isWebAnimatedImport(request(overrides))).toBe(false);
-  });
-
-  const resolveWith = (options, platform = "web") => {
-    const { resolver } = withBundleOptimizations(
-      { resolver: { resolveRequest: (_context, name) => ({ type: "sourceFile", filePath: name }) } },
-      options,
-    );
-    return resolver.resolveRequest(
-      { originModulePath: `${ROOT}/a.js`, customResolverOptions: {} },
-      "react-native-web/dist/exports/Animated",
-      platform,
-    );
-  };
-
-  it("is off unless named", () => {
-    expect(resolveWith({}).filePath).toBe("react-native-web/dist/exports/Animated");
-  });
-
-  it("resolves to the named module on web, also with the zod stub off", () => {
-    expect(resolveWith({ webAnimatedModule: "lite" }).filePath).toBe("lite");
-    expect(resolveWith({ webAnimatedModule: "lite", zodLocaleStub: false }).filePath).toBe("lite");
-    expect(resolveWith({ webAnimatedModule: "lite" }, "ios").filePath).toBe("react-native-web/dist/exports/Animated");
-  });
-
-  it("rejects what is not a module name", () => {
-    expect(() => withBundleOptimizations({}, { webAnimatedModule: true })).toThrow(/module name/);
-    expect(() => withBundleOptimizations({}, { webAnimatedModule: "" })).toThrow(/module name/);
   });
 });

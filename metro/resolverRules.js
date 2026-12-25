@@ -265,25 +265,6 @@ function isServerOnlyModule({ filePath, environment, projectRoots, modules = SER
   return modules.some((module) => paths.has(module));
 }
 
-// ---------------------------------------------------------------------------
-// i18next on web
-// ---------------------------------------------------------------------------
-
-/**
- * The small i18next and react-i18next, in every web bundle: dev and production so
- * they behave alike, server and client so the HTML matches hydration. Native and Jest
- * keep the real packages. To go back to them on web, make this return null.
- */
-const WEB_I18N_MODULES = {
-  i18next: "client/features/i18n/lite/i18next.ts",
-  "react-i18next": "client/features/i18n/lite/reactI18next.ts",
-};
-
-function getWebI18nModule({ moduleName, platform }) {
-  if (platform !== "web" || !Object.hasOwn(WEB_I18N_MODULES, moduleName)) return null;
-  return WEB_I18N_MODULES[moduleName];
-}
-
 module.exports = {
   OPTIONAL_NATIVE_INTEGRATIONS,
   SCOPED_DEDUPES,
@@ -296,6 +277,4 @@ module.exports = {
   isRouteFileForOtherPlatform,
   isServerOnlyModule,
   isUnusedRouteFile,
-  getWebI18nModule,
-  WEB_I18N_MODULES,
 };

@@ -15,7 +15,6 @@ const {
   describeOmittedIntegration,
   getOmittedIntegrationFor,
   getScopedDedupeTarget,
-  getWebI18nModule,
   isServerOnlyModule,
   isUnusedRouteFile,
 } = require("./metro/resolverRules");
@@ -27,11 +26,7 @@ const path = require("path");
 // bundle as a local one. Set either to 0 in the environment to opt out. It also
 // resolves zod's locale barrel to an empty module in client bundles (see
 // docs/bundle-analysis.md); the resolvers below chain to it.
-// `webAnimatedModule`: web's `Animated` is the kit's small one (docs/bundle-analysis.md,
-// Web replacements). Delete the option to go back to react-native-web's.
-const config = withBundleOptimizations(getDefaultConfig(__dirname), {
-  webAnimatedModule: "@mrmeg/expo-ui/animated-lite",
-});
+const config = withBundleOptimizations(getDefaultConfig(__dirname));
 
 // Each checkout gets its own transform cache entries. Metro keys them by relative
 // path in a temp directory every checkout of this repo shares, but Expo stores a
@@ -237,11 +232,6 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 
   if (isUnusedRouteFile({ moduleName, originModulePath, platform, routerRoots })) {
     return { type: "empty" };
-  }
-
-  const webI18nModule = getWebI18nModule({ moduleName, platform });
-  if (webI18nModule) {
-    return resolve(context, path.join(__dirname, webI18nModule), platform);
   }
 
   const scopedDedupeTarget = getScopedDedupeTarget(request, scopedDedupes);

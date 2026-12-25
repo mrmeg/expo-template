@@ -6,9 +6,6 @@
  * - Falls back to English if locale not supported
  * - RTL support for languages like Arabic
  * - Non-default locales loaded lazily to reduce initial bundle
- *
- * On web `i18next` and `react-i18next` resolve to `./lite`, the parts of them this
- * template uses (metro/resolverRules.js). Native gets the real packages.
  */
 
 import { I18nManager } from "react-native";
