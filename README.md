@@ -323,6 +323,7 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run bundle-size` | Compare client JS against `scripts/bundle-baseline.json` |
 | `bun run first-load` | Compare the JS `/` downloads against `scripts/first-load-baseline.json` |
 | `bun run wire-budget` | Compare what a first visit to each route really transfers, measured in headless Chrome, against `scripts/wire-baseline.json` |
+| `bun run fonts:web` | Pack your own typeface into small WOFF2 files for the web ([docs/brand.md](docs/brand.md#your-own-typeface)) |
 | `bun run server-html` | Read every page of the web build as a crawler does; fail without its own title and description |
 | `bun run analyze` | `source-map-explorer` treemap of the client bundle |
 | `bun run generate component\|screen\|hook\|form\|operation <name>` | Scaffold a module — see [Generator CLI](#generator-cli) |

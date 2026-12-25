@@ -84,6 +84,57 @@ Two families at most.
 
 Forks replace faces with `setFonts`, never by patching `node_modules`.
 
+### Your own typeface
+
+**On web, don't load a face with `expo-font`.** `useFonts` and `Font.loadAsync`
+put a preload for every whole TTF in the server's HTML, drawn or not, and those
+files share a phone's line with the page's scripts. Two apps on this template
+sent 345 and 604 kB of fonts that way before a button worked: roughly 1.5 and 2.5
+seconds too many at 1.6 Mbps. On this template, nine faces of Inter and Newsreader
+made Explore respond after 7.1 s that way and after 3.5 s packed.
+
+1. **Pack the faces.** `bun run fonts:web` (needs `uvx`) splits each TTF into a
+   Latin WOFF2, 15 to 32 kB for most faces, and one with every other character,
+   which a browser fetches only for a page that draws one:
+
+   ```bash
+   bun run fonts:web --out public/fonts/brand --module client/lib/fonts/brandFonts.generated.ts \
+     --preload Inter_400Regular,Inter_500Medium \
+     node_modules/@expo-google-fonts/inter/{400Regular,500Medium,600SemiBold}/*.ttf
+   ```
+
+   Preload only the faces the first screen draws. Commit the files, the module and
+   the font's license.
+2. **Put the rules in the page.** In `app/+html.tsx`, put these where Allo's preload
+   and rules are, and leave an empty `<style id={sansStylesheetIds.allo} />`: the kit
+   looks for that id before it fetches Allo, and Allo's rules would download it, since
+   the server's HTML names it (step 4). `__tests__/webFonts.guardrail.test.ts` holds
+   the Allo tags; change it to yours.
+
+   ```tsx
+   {brandFontPreloads.map((href) => (
+     <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="anonymous" />
+   ))}
+   <style>{brandFontFaceCss}</style>
+   ```
+
+3. **Keep `expo-font` for the phones.** Put the TTF map in a `.native.ts` file with
+   a web twin that exports `null`, as `client/lib/fonts/newsreaderFonts.native.ts`
+   does, and let nothing on web wait for a font.
+4. **Name them to the kit.** The family names are the ones `expo-font` uses, so one
+   map serves every platform, with `webWeightStrategy: "family"` and, on web, a
+   system stack behind each name (`'"Inter_400Regular", system-ui, sans-serif'`), or
+   a late face shows in Times. Call `setFonts` at module scope, and give the same map
+   as `fonts` to the looks in `client/features/app/appStyleStore.ts`: applying a look
+   clears `setFonts`. The server's HTML still names the kit's own face, because the
+   kit reads overrides only once the page hydrates; the text changes face then.
+
+Text shows at once. By default (`font-display: optional`) a face that is late stays
+away for that visit, so nothing moves; `--display swap` shows it late, and the text
+can jump. An arrow (`→`) or a tick is outside the Latin file, so draw it as an icon on
+a first screen. `bun run first-load` fails when `/` preloads more than 100 kB of fonts, and
+`bun run wire-budget` when a route fetches more than that.
+
 ## Shape, elevation, rhythm
 
 - **Radii** (`spacing.radius*`): 4 checkboxes, 8 controls (Button
@@ -196,8 +247,9 @@ Package details are in
    To start from another look, `applyLook(look)` instead (or after, to layer
    brand colors on a look), and pass the same colors to
    `getThemeCssVariables` in `app/+html.tsx`.
-4. Type: `setFonts` with the brand faces, loaded through `expo-font`, or a
-   look's `sans`/`serif` preset.
+4. Type: a look's `sans`/`serif` preset, or `setFonts` with the brand's own faces:
+   `expo-font` on iOS and Android, packed files on web
+   ([Your own typeface](#your-own-typeface)).
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
 6. Wordmark: `client/features/navigation/WebNavShell.tsx` (`Wordmark`).

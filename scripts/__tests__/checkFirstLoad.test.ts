@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { measureChunks, scriptSources } from "../check-first-load";
+import { fontPreloads, measureChunks, measureFonts, scriptSources } from "../check-first-load";
 
 describe("scriptSources", () => {
   it("lists same-origin script URLs once, in document order, and skips inline and external ones", () => {
@@ -44,5 +44,32 @@ describe("measureChunks", () => {
     writeFileSync(path.join(dir, "js/big.js"), "x".repeat(2048));
 
     expect(() => measureChunks(dir, ["/js/big.js"])).toThrow("bun run build");
+  });
+});
+
+describe("fontPreloads", () => {
+  it("finds the preloads this app and expo-font write, once each, and no other link", () => {
+    const html = [
+      '<link rel="preload" href="/_expo/static/js/web/entry.js" as="script"/>',
+      '<link rel="preload" href="/fonts/a.woff2" as="font" type="font/woff2" crossorigin="anonymous"/>',
+      '<link rel="preload" href="/assets/b.ttf" as="font" crossorigin=""/>',
+      '<link as="font" crossorigin="" href="/fonts/c.woff2" rel="preload"/>',
+      '<link rel="preload" href="/fonts/a.woff2" as="font"/>',
+      '<link rel="stylesheet" href="/fonts/d.css"/>',
+    ].join("");
+
+    expect(fontPreloads(html)).toEqual(["/fonts/a.woff2", "/assets/b.ttf", "/fonts/c.woff2"]);
+  });
+});
+
+describe("measureFonts", () => {
+  it("counts a TTF at its brotli size and a WOFF2 at its own", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fonts-"));
+    writeFileSync(path.join(dir, "a.ttf"), "0123456789");
+    writeFileSync(path.join(dir, "a.ttf.br"), "012");
+    writeFileSync(path.join(dir, "b.woff2"), "01234");
+
+    expect(measureFonts(dir, ["/a.ttf", "/b.woff2"]).map(({ bytes }) => bytes)).toEqual([3, 5]);
+    rmSync(dir, { recursive: true, force: true });
   });
 });
