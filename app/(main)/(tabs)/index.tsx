@@ -57,7 +57,7 @@ import {
 } from "@/client/showcase/filters";
 import { decorativePreviewProps } from "@/client/showcase/decorativePreview";
 import { GALLERY_COLUMN_MAX_WIDTH } from "@/client/showcase/layout";
-import { LazyBlockStage, LazyPreview } from "@/client/showcase/lazyGallery";
+import { LazyExplorePreview, LazyExploreSpotlight } from "@/client/showcase/lazyGallery";
 import { LookSwatchStrip } from "@/client/showcase/LookSwatches";
 import { DEMO_LOOKS, type DemoLook } from "@/client/showcase/looks";
 import {
@@ -191,8 +191,7 @@ export default function ExploreScreen() {
                     {/* The block owns its own screen-section padding; the
                         spotlight card supplies its own, so override it. */}
                     <View style={[styles.passThrough, styles.spotlightWell]} {...decorativePreviewProps()}>
-                      <LazyBlockStage
-                        id={spotlight.id}
+                      <LazyExploreSpotlight
                         style={styles.spotlightStage}
                         fallback={<View style={styles.spotlightStage} />}
                       />
@@ -415,7 +414,7 @@ function RailCard({ entry, styles }: { entry: ComponentEntry; styles: ExploreSty
               previewScale === 1 ? undefined : { transform: [{ scale: previewScale }] },
             ]}
           >
-            <LazyPreview
+            <LazyExplorePreview
               id={entry.id}
               missing={<Icon name="box" size={20} color="mutedForeground" decorative />}
             />

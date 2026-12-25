@@ -3,6 +3,17 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- On web, rendering a closed `Select`, `Dialog`, `AlertDialog`, `DropdownMenu`,
+  `Popover` or `Tooltip` no longer fetches the overlay chunk (~36 kB brotli). Hovering
+  or focusing its trigger starts the download, and on a touch screen it starts once the
+  page is idle, unless the visitor saves data; pressing it, or a controlled or default
+  `open` of `true`, also opens the overlay when the chunk arrives. A page that wants the
+  chunk ahead of any of that can still call `preloadOverlays()`.
+
 ## [0.48.0]
 
 No app code has to change to upgrade from 0.47.0, unless it uses one of the 12

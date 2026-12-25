@@ -22,6 +22,8 @@ const REPO_ROOT = path.resolve(__dirname, "../../..");
 const CLUSTER_DIR = "client/showcase";
 const SPLIT_POINT = "client/showcase/lazyGallery.tsx";
 const GALLERY_SPECIFIER = "@/client/showcase/gallery";
+const EXPLORE_PREVIEWS = "client/showcase/explorePreviews.tsx";
+const EXPLORE_SPECIFIER = "@/client/showcase/explorePreviews";
 
 /**
  * Modules that belong to the cluster: anything outside `client/showcase/` that
@@ -100,8 +102,30 @@ describe("showcase gallery split point", () => {
   it("lazyGallery holds the only import() of the gallery barrel", () => {
     const source = read(SPLIT_POINT);
 
-    expect(dynamicImportSpecifiers(source)).toEqual([GALLERY_SPECIFIER]);
+    expect(dynamicImportSpecifiers(source).sort()).toEqual([EXPLORE_SPECIFIER, GALLERY_SPECIFIER]);
     expect(staticImportSpecifiers(source).filter(touchesCluster)).toEqual([]);
+  });
+
+  it("Explore's own chunk stays out of the cluster", () => {
+    const specifiers = staticImportSpecifiers(read(EXPLORE_PREVIEWS));
+
+    expect(specifiers.filter(touchesCluster)).toEqual([]);
+    // Its own modules: a relative import is how the cluster would come back.
+    expect(specifiers.filter((specifier) => specifier.startsWith("."))).toEqual([]);
+    expect(dynamicImportSpecifiers(read(EXPLORE_PREVIEWS))).toEqual([]);
+  });
+
+  it("every rail id and the spotlight have a preview in Explore's chunk", () => {
+    const filters = read("client/showcase/filters.ts");
+    const railIds = [...(/EXPLORE_RAIL_IDS = \[([^\]]*)\]/.exec(filters)?.[1] ?? "").matchAll(/"(\w+)"/g)].map(
+      (match) => match[1],
+    );
+    const previews = read(EXPLORE_PREVIEWS);
+
+    expect(railIds.length).toBeGreaterThan(0);
+    for (const id of railIds) expect(previews).toMatch(new RegExp(`^  ${id}: \\(\\) =>`, "m"));
+    expect(filters).toContain('EXPLORE_BLOCK_SPOTLIGHT_ID = "stat-row"');
+    expect(previews).toContain("<StatRowBlock");
   });
 
   it("nothing outside client/showcase imports the cluster statically", () => {

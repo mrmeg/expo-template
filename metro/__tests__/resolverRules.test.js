@@ -552,3 +552,28 @@ describe("server-only modules", () => {
   });
 });
 
+// entry.web.js: every `require` in it lands in every visitor's download.
+describe("the web entry", () => {
+  const entry = fs.readFileSync(path.join(REPO_ROOT, "entry.web.js"), "utf8");
+  const reached = [...entry.matchAll(/require\("(\.\/[^"]+)"\)/g)].map((match) => match[1]);
+
+  it("is what package.json starts, native included", () => {
+    expect(require(path.join(REPO_ROOT, "package.json")).main).toBe("entry");
+    expect(fs.readFileSync(path.join(REPO_ROOT, "entry.js"), "utf8")).toContain('import "expo-router/entry"');
+    expect(entry).toContain('require("expo-router/entry")');
+  });
+
+  it("reaches layouts that exist, and nothing else", () => {
+    expect(reached.length).toBeGreaterThan(0);
+    for (const request of reached) {
+      expect(request).toMatch(/\/_layout(\.web)?$/);
+      const base = path.join(REPO_ROOT, request);
+      expect([`${base}.tsx`, `${base}.ts`].some((file) => fs.existsSync(file))).toBe(true);
+    }
+  });
+
+  it("never calls the reach, so layouts still evaluate when the router loads them", () => {
+    expect(entry).toContain("exports.reachLayouts = function reachLayouts()");
+    expect(entry).not.toMatch(/reachLayouts\(\);/);
+  });
+});

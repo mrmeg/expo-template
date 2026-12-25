@@ -2,12 +2,17 @@
  * Web wrappers that load the overlay engines lazily in one chunk instead of
  * with the initial page bundle.
  *
- * Until the chunk arrives (on the server, during hydration, while downloading,
- * or after an offline / stale-chunk failure), each overlay renders a closed
- * fallback shell that keeps the trigger and page intact and never throws out
- * of the kit. Pressing the trigger (or flipping a controlled `open` prop to
- * `true`) retries a failed load and opens the overlay as soon as the chunk
- * arrives.
+ * Until the chunk arrives (on the server, during hydration, before the visitor
+ * reaches for an overlay, while downloading, or after an offline / stale-chunk
+ * failure), each overlay renders a closed fallback shell that keeps the trigger
+ * and page intact and never throws out of the kit.
+ *
+ * Rendering an overlay does not load the chunk: a closed overlay is a trigger,
+ * and most visitors to a page with a Select never open it. Intent does. Hovering
+ * or focusing a trigger starts the download, so the overlay usually opens at once;
+ * pressing it (or a controlled or default `open` of `true`) also opens the overlay
+ * as soon as the chunk arrives, and retries a failed load. A touch screen has no
+ * hover, so there the chunk loads once the page is idle (`idlePreload.ts`).
  *
  * `useSyncExternalStore` with a `null` server snapshot ensures the first
  * render on the server and the hydration pass on the client always produce the
@@ -18,6 +23,7 @@ import { Pressable, Text, View } from "react-native";
 import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
 import { composeRefs } from "../../lib/composeRefs";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
+import { preloadWhenIdle } from "./idlePreload";
 
 type Engine = typeof import("./engine");
 
@@ -28,6 +34,8 @@ interface RootLink<Self> {
 }
 
 interface FallbackRootState extends RootLink<FallbackRootState> {
+  /** Starts the chunk on a sign the visitor is about to open this overlay. */
+  preload: () => void;
   requestOpen: () => void;
   cancelPendingOpen: () => void;
   /** Called as the fallback trigger leaves the page while it holds keyboard focus. */
@@ -60,6 +68,7 @@ function FallbackTrigger({
   disabled,
   onPress,
   onPointerEnter,
+  onFocus,
   ...props
 }: Record<string, unknown> & {
   fallback: FallbackRootState;
@@ -108,13 +117,17 @@ function FallbackTrigger({
     if (!disabled) fallback.requestOpen();
   };
 
-  const handlePointerEnter =
-    fallback.primitive === "tooltip"
-      ? (event: unknown) => {
-          if (typeof onPointerEnter === "function") onPointerEnter(event);
-          if (!disabled) fallback.requestOpen();
-        }
-      : onPointerEnter;
+  const handlePointerEnter = (event: unknown) => {
+    if (typeof onPointerEnter === "function") onPointerEnter(event);
+    if (disabled) return;
+    if (fallback.primitive === "tooltip") fallback.requestOpen();
+    else fallback.preload();
+  };
+
+  const handleFocus = (event: unknown) => {
+    if (typeof onFocus === "function") onFocus(event);
+    if (!disabled) fallback.preload();
+  };
 
   const Component = (asChild ? SlotPressable : Pressable) as React.ElementType;
   return (
@@ -123,7 +136,8 @@ function FallbackTrigger({
       role="button"
       disabled={disabled}
       onPress={handlePress}
-      {...(handlePointerEnter !== undefined ? { onPointerEnter: handlePointerEnter } : null)}
+      onPointerEnter={handlePointerEnter}
+      onFocus={handleFocus}
       {...props}
     />
   );
@@ -199,6 +213,12 @@ function RealPopupTrigger({ useRootContext, ...props }: RealTriggerProps & { use
 export function createLazyOverlayHelpers<E extends Record<string, Record<string, unknown>>>(
   loader: OverlayLoader<E>,
 ) {
+  // Here, not a hook in `lazyRoot`: the React Compiler lifts a callback that captures
+  // nothing from the component up to module scope, out of reach of `loader`.
+  const preloadOnIntent = () => {
+    void loader.load();
+  };
+
   function preloadOverlays(): Promise<void> {
     const promise = loader.load().then(() => undefined);
     // Mark the derived promise handled too so fire-and-forget `preloadOverlays()`
@@ -250,13 +270,16 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       const parentPending = React.useContext(PendingOpenContext);
       const pendingOpenRef = React.useRef(false);
       const triggerFocusRef = React.useRef(false);
-      const openProp = props.open as boolean | undefined;
-      // Kick off loading on mount, and retry when a controlled overlay transitions
-      // to `open={true}` after an earlier failed load.
+      // An overlay that is open needs the chunk now. This also retries when a
+      // controlled overlay goes to `open={true}` after an earlier failed load. A
+      // closed one waits for intent on its trigger, or for an idle page on a touch
+      // screen: see the top of this file.
+      const wantsOpen = props.open === true || props.defaultOpen === true;
       React.useEffect(() => {
         if (engine) return;
+        if (!wantsOpen) return preloadWhenIdle(preloadOnIntent);
         void loader.load();
-      }, [engine, openProp]);
+      }, [engine, wantsOpen]);
 
       const pendingOpenContext = React.useMemo<PendingOpenContextValue>(
         () => ({
@@ -295,6 +318,7 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
         () => ({
           primitive: String(primitive),
           parent: parentFallback,
+          preload: preloadOnIntent,
           requestOpen,
           cancelPendingOpen,
           keepTriggerFocus,

@@ -1787,9 +1787,10 @@ render from) is written once per page view and then once resizing settles.
   `{ backgroundColor: "transparent" }` alone lets custom chrome such as a glass
   backdrop show through.
 - `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip`
-  load their web engine in one separate chunk on first mount rather than with
-  the page bundle. If that fetch fails (offline, or a stale chunk after a
-  deploy), the kit logs the error once to `console.error`, leaves the page and
+  load their web engine in one separate chunk when a visitor reaches for one
+  (hovering, focusing or pressing a trigger, or an `open` of `true`), not when
+  they render and not with the page bundle. If that fetch fails (offline, or a
+  stale chunk after a deploy), the kit logs the error once to `console.error`, leaves the page and
   trigger intact with the pop-up closed, and tries again on the next press or
   state-driven open. Call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when a
   page is idle (for example, in an effect on your root layout or home route) if

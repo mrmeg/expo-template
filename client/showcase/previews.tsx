@@ -27,7 +27,6 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@m
 import { AnimatedView } from "@mrmeg/expo-ui/components/AnimatedView";
 import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
 import { Avatar, AvatarGroup } from "@mrmeg/expo-ui/components/Avatar";
-import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { BottomSheet } from "@mrmeg/expo-ui/components/BottomSheet";
 import { Alert } from "@mrmeg/expo-ui/components/Alert";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -42,25 +41,20 @@ import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { IconButton } from "@mrmeg/expo-ui/components/IconButton";
 import { Image, type ImageFit } from "@mrmeg/expo-ui/components/Image";
-import { InputOTP } from "@mrmeg/expo-ui/components/InputOTP";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@mrmeg/expo-ui/components/Item";
 import { Label } from "@mrmeg/expo-ui/components/Label";
 import { MediaGrid } from "@mrmeg/expo-ui/components/MediaGrid";
 import { MediaSelectionBar } from "@mrmeg/expo-ui/components/MediaSelectionBar";
 import { MediaTile } from "@mrmeg/expo-ui/components/MediaTile";
 import { Popover, PopoverBody, PopoverContent, PopoverTrigger } from "@mrmeg/expo-ui/components/Popover";
-import { Progress } from "@mrmeg/expo-ui/components/Progress";
 import { RadioGroup, RadioGroupItem } from "@mrmeg/expo-ui/components/RadioGroup";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
 import { SegmentedControl } from "@mrmeg/expo-ui/components/SegmentedControl";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@mrmeg/expo-ui/components/Select";
 import { Separator } from "@mrmeg/expo-ui/components/Separator";
 import { Skeleton, SkeletonText } from "@mrmeg/expo-ui/components/Skeleton";
-import { Slider } from "@mrmeg/expo-ui/components/Slider";
 import { StatCard } from "@mrmeg/expo-ui/components/StatCard";
 import { CaptionText, MonoText, SansSerifText, SerifText } from "@mrmeg/expo-ui/components/StyledText";
-import { Switch } from "@mrmeg/expo-ui/components/Switch";
-import { Tabs, TabsList, TabsTrigger } from "@mrmeg/expo-ui/components/Tabs";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { ThemeSelector } from "@mrmeg/expo-ui/components/ThemeSelector";
 import { Toggle } from "@mrmeg/expo-ui/components/Toggle";
@@ -70,6 +64,7 @@ import { UploadQueue, type UploadQueueEntry } from "@mrmeg/expo-ui/components/Up
 import type { MediaViewerItem } from "@mrmeg/expo-ui/components/MediaViewer";
 import { LazyMediaViewer } from "@/client/components/LazyMediaViewer";
 import { LazyVideo } from "@/client/components/LazyVideo";
+import { EXPLORE_PREVIEWS, Row, Stack, SwitchPreview } from "./explorePreviews";
 import { useKeySelection, useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { palette, spacing } from "@mrmeg/expo-ui/constants";
 
@@ -82,20 +77,6 @@ import { palette, spacing } from "@mrmeg/expo-ui/constants";
  * to the start unless told otherwise, which overrides the card's centering.
  */
 const CENTERED = { alignSelf: "center" } as const;
-
-/** A row of previews that should wrap rather than overflow a narrow card. */
-function Row({ children, gap = spacing.sm }: { children: React.ReactNode; gap?: number }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap, justifyContent: "center" }}>
-      {children}
-    </View>
-  );
-}
-
-/** A stack of previews, used where a component reads better vertically. */
-function Stack({ children, gap = spacing.xs }: { children: React.ReactNode; gap?: number }) {
-  return <View style={{ gap, alignSelf: "stretch" }}>{children}</View>;
-}
 
 /**
  * Local state for the fully-controlled toggles (`Checkbox`, `Switch`,
@@ -126,12 +107,6 @@ function CheckboxGroupPreview() {
       <Checkbox checked={items.videos} onCheckedChange={(videos) => setItems((v) => ({ ...v, videos }))} label="Videos" />
     </Stack>
   );
-}
-
-function SwitchPreview({ label, initial }: { label: string; initial: boolean }) {
-  const [checked, setChecked] = React.useState(initial);
-  // A bare switch has no visible text; outside an Item row it must be named.
-  return <Switch checked={checked} onCheckedChange={setChecked} accessibilityLabel={label} />;
 }
 
 function TogglePreview({ icon, label, initial }: { icon: IconName; label: string; initial: boolean }) {
@@ -553,14 +528,10 @@ function StatCardPreview() {
  * (two `Switch` cards toggling as one).
  */
 export const PREVIEWS: Record<string, () => React.ReactElement> = {
-  // ── Form ────────────────────────────────────────────────────────────────
-  Button: () => (
-    <Row>
-      <Button preset="default" size="sm" text="Continue" />
-      <Button preset="outline" size="sm" text="Cancel" />
-    </Row>
-  ),
+  // The Explore rail's previews, in their own small chunk (explorePreviews.tsx).
+  ...EXPLORE_PREVIEWS,
 
+  // ── Form ────────────────────────────────────────────────────────────────
   // Every control is named: an icon-only button has no other accessible name.
   IconButton: () => (
     <Row gap={spacing.md}>
@@ -577,8 +548,6 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
       <CheckboxGroupPreview />
     </Stack>
   ),
-
-  InputOTP: () => <InputOTP value="42" onChangeText={() => {}} length={4} />,
 
   // Association needs two distinct ids: `nativeID` names the label, `htmlFor`
   // points at the input's `nativeID`. One shared value would render duplicate
@@ -609,8 +578,6 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
     </Select>
   ),
 
-  Slider: () => <View style={{ alignSelf: "stretch" }}><Slider value={62} accessibilityLabel="Volume" /></View>,
-
   ThemeSelector: () => (
     <View style={{ alignSelf: "stretch", alignItems: "center", gap: spacing.md }}>
       <Row>
@@ -618,13 +585,6 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
       </Row>
       <ThemeSelector showLabels />
     </View>
-  ),
-
-  Switch: () => (
-    <Row>
-      <SwitchPreview label="Notifications" initial />
-      <SwitchPreview label="Dark mode" initial={false} />
-    </Row>
   ),
 
   TextInput: () => (
@@ -668,31 +628,8 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
     />
   ),
 
-  Badge: () => (
-    <Row gap={spacing.xs}>
-      <Badge text="Active" />
-      <Badge variant="secondary" text="Draft" />
-      <Badge variant="destructive" text="Failed" />
-      <Badge variant="tinted" tone="success" text="Paid" />
-    </Row>
-  ),
-
   EmptyState: () => (
     <EmptyState icon="inbox" title="No results yet" description="Try a different search." />
-  ),
-
-  Progress: () => (
-    <Stack gap={spacing.sm}>
-      <Progress value={64} />
-      <Progress value={32} variant="accent" size="sm" />
-    </Stack>
-  ),
-
-  Skeleton: () => (
-    <Row>
-      <Skeleton width={36} height={36} circle />
-      <View style={{ flex: 1, minWidth: 80 }}><SkeletonText lines={2} /></View>
-    </Row>
   ),
 
   // ── Navigation ──────────────────────────────────────────────────────────
@@ -738,16 +675,6 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
       <SegmentedControl values={["List", "Grid", "Map"]} defaultValue="List" />
       <SegmentedControl size="lg" values={["List", "Grid", "Map"]} defaultValue="List" />
     </View>
-  ),
-
-  Tabs: () => (
-    <Tabs value="day" onValueChange={() => {}} variant="pill" style={{ alignSelf: "stretch" }}>
-      <TabsList>
-        <TabsTrigger value="day"><TabsTrigger.Text>Day</TabsTrigger.Text></TabsTrigger>
-        <TabsTrigger value="week"><TabsTrigger.Text>Week</TabsTrigger.Text></TabsTrigger>
-        <TabsTrigger value="month"><TabsTrigger.Text>Month</TabsTrigger.Text></TabsTrigger>
-      </TabsList>
-    </Tabs>
   ),
 
   // ── Overlay ─────────────────────────────────────────────────────────────

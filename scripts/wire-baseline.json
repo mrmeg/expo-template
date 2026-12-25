@@ -1,0 +1,22 @@
+{
+  "/": {
+    "bytes": 437008,
+    "requests": 31
+  },
+  "/settings": {
+    "bytes": 417524,
+    "requests": 21
+  },
+  "/tasks": {
+    "bytes": 509910,
+    "requests": 37
+  },
+  "/screen-form": {
+    "bytes": 516492,
+    "requests": 38
+  },
+  "/components": {
+    "bytes": 943142,
+    "requests": 66
+  }
+}

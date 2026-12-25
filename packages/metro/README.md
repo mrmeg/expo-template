@@ -109,6 +109,47 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 Also exported: `isServerEnvironment(environment)`, `packageOfModulePath(filePath)`
 and `TREE_SHAKING_ENV`.
 
+## See through barrels
+
+Tree shaking keeps every export of a barrel that a CommonJS module requires, since
+`require()` can reach any of them, and it is global: an export used by any route stays
+alive in the barrel, so a barrel the first chunk imports brings all of it along.
+`expo-router` ships CommonJS, which holds react-native-web's whole index and the router's
+own tab views, toolbars and previews for an app that uses only `Stack`. A Babel plugin
+points those reads at the module that defines each export:
+
+```js
+// babel.config.js
+const barrelImports = require("@mrmeg/expo-metro/barrel-imports");
+
+module.exports = function (api) {
+  const rewriteBarrels = api.caller(barrelImports.shouldRewriteBarrels);
+  return {
+    presets: ["babel-preset-expo"],
+    plugins: rewriteBarrels ? [barrelImports] : [],
+  };
+};
+```
+
+`shouldRewriteBarrels` accepts web production client bundles only. Native has no
+splitting, servers send nothing to a browser, and dev keeps the stock graph.
+
+| Form | Becomes |
+|------|---------|
+| `_reactnative().View`, `rn.View` from `require("react-native")` | `require("react-native-web/dist/exports/View").default` |
+| `screens.featureFlags` from `require("react-native-screens")` | `require("react-native-screens/lib/module/flags").featureFlags` |
+| `import { Stack } from "expo-router"` | `import { default as Stack } from "expo-router/build/layouts/StackClient"` |
+| Inside `expo-router`: a relative `require` of a pure re-export file | A `require` of the module that defines the name |
+
+A binding with any other use (passed around, a computed read, a name with no target)
+stays on the barrel, and a relative file counts as a barrel only if its top level does
+nothing but declare re-exports, so a side effect is never skipped. The failure mode is
+shipping too much, never breaking. Pass `{ packages: [...] }` to follow barrels in other
+packages that ship compiled CommonJS; the default is `["expo-router"]`.
+
+Metro's transform cache does not see this plugin. After adding or changing it, delete
+the cache (`/tmp/metro-cache`) or run the export with `--clear`.
+
 ## What tree shaking breaks
 
 Tree shaking drops an export nothing imports, so side effects that depend on an
