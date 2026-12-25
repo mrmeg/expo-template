@@ -62,7 +62,9 @@ reported 388 kB. `scripts/check-wire.ts` starts the production server, opens eac
 route in `ROUTES` in headless Chrome with a cold cache, waits for the network to go
 quiet, and sums what Chrome says came over the wire. Growth beyond 5% of
 `scripts/wire-baseline.json` exits 1, and so does a route with no budget, one that
-fetches over 100 kB of fonts, or a page that throws while loading. Chrome is `$CHROME_PATH`, else the first of the usual
+fetches over 100 kB of fonts, or a page that throws while loading. A route whose
+baseline `fontBytes` is already past 100 kB (`/components`, the gallery) is held to
+that record plus 5% instead. Chrome is `$CHROME_PATH`, else the first of the usual
 names on `PATH`.
 
 When it fails, list what the page fetched in the browser's network panel, then find

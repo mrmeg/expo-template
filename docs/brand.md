@@ -133,7 +133,8 @@ Text shows at once. By default (`font-display: optional`) a face that is late st
 away for that visit, so nothing moves; `--display swap` shows it late, and the text
 can jump. An arrow (`→`) or a tick is outside the Latin file, so draw it as an icon on
 a first screen. `bun run first-load` fails when `/` preloads more than 100 kB of fonts, and
-`bun run wire-budget` when a route fetches more than that.
+`bun run wire-budget` when a route fetches more than that (or, for a route recorded above
+it, more than its record plus 5%).
 
 ## Shape, elevation, rhythm
 

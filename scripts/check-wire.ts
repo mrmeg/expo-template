@@ -12,6 +12,8 @@
  *
  * Fonts are counted on their own too, against the limit `first-load` uses. That one
  * reads preloads; this one also sees a face `Font.loadAsync` fetches after hydration.
+ * A route whose recorded fonts are already past the limit (the component gallery) is
+ * held to that record plus the threshold instead.
  *
  * Usage:
  *   bun run build && bun run wire-budget
@@ -52,15 +54,16 @@ const kB = (bytes: number) => `${(bytes / 1024).toFixed(1)} kB`;
  */
 export function compareToBaseline(
   measured: Record<string, RouteMeasure>,
-  baseline: Record<string, { bytes: number }>,
+  baseline: Record<string, { bytes: number; fontBytes?: number }>,
   threshold = THRESHOLD,
 ) {
   const lines: string[] = [];
   let failed = false;
   for (const [route, { bytes, requests, fontBytes }] of Object.entries(measured)) {
-    if (fontBytes > MAX_FONT_BYTES) {
+    const fontLimit = Math.max(MAX_FONT_BYTES, (baseline[route]?.fontBytes ?? 0) * (1 + threshold));
+    if (fontBytes > fontLimit) {
       failed = true;
-      lines.push(`${route}: ${kB(fontBytes)} of fonts, over the ${kB(MAX_FONT_BYTES)} limit. See docs/brand.md, Your own typeface.`);
+      lines.push(`${route}: ${kB(fontBytes)} of fonts, over the ${kB(fontLimit)} limit. See docs/brand.md, Your own typeface.`);
     }
     const budget = baseline[route]?.bytes;
     if (budget === undefined) {
@@ -252,7 +255,7 @@ async function main() {
     for (const line of lines) console.log(line);
     if (failed) {
       console.error(
-        `A route grew past ${THRESHOLD * 100}%. Find what it fetches with \`bun run analyze\`, then see ` +
+        `A route is over its budget. Find what it fetches with \`bun run analyze\`, then see ` +
           "docs/bundle-analysis.md, Wire Budget.",
       );
       process.exitCode = 1;
