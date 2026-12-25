@@ -94,8 +94,9 @@ seconds too many at 1.6 Mbps. On this template, nine faces of Inter and Newsread
 made Explore respond after 7.1 s that way and after 3.5 s packed.
 
 1. **Pack the faces.** `bun run fonts:web` (needs `uvx`) splits each TTF into a
-   Latin WOFF2, 15 to 32 kB for most faces, and one with every other character,
-   which a browser fetches only for a page that draws one:
+   Latin WOFF2, 14 to 33 kB for most faces, and one with every other character,
+   which a browser fetches only for a page that draws one. No character is lost;
+   kerning between a letter of one file and a letter of the other is (`Tő`):
 
    ```bash
    bun run fonts:web --out public/fonts/brand --module client/lib/fonts/brandFonts.generated.ts \
@@ -103,7 +104,8 @@ made Explore respond after 7.1 s that way and after 3.5 s packed.
      node_modules/@expo-google-fonts/inter/{400Regular,500Medium,600SemiBold}/*.ttf
    ```
 
-   Preload only the faces the first screen draws. Commit the files, the module and
+   `app/+html.tsx` serves every address, so preload only faces that most first pages
+   draw: a direct visit to any page downloads them. Commit the files, the module and
    the font's license.
 2. **Put the rules in the page.** In `app/+html.tsx`, put these where Allo's preload
    and rules are, and leave an empty `<style id={sansStylesheetIds.allo} />`: the kit
@@ -120,18 +122,35 @@ made Explore respond after 7.1 s that way and after 3.5 s packed.
 
 3. **Keep `expo-font` for the phones.** Put the TTF map in a `.native.ts` file with
    a web twin that exports `null`, as `client/lib/fonts/newsreaderFonts.native.ts`
-   does, and let nothing on web wait for a font.
+   does, and let nothing on web wait for a font. Register the map yourself: with
+   `setFonts` faces set, `useResources` loads no sans or serif of its own, and a native
+   font name that is not registered is an error.
+
+   ```tsx
+   // client/lib/fonts/brandFonts.native.ts, `useFonts` from expo-font
+   export function useBrandFonts(): boolean {
+     const [loaded, error] = useFonts(brandFontMap);
+     return loaded || error !== null;
+   }
+   // client/lib/fonts/brandFonts.ts, the web twin
+   export const useBrandFonts = (): boolean => true;
+   ```
+
+   In `client/features/app/RootLayout.tsx`, hold the app until both `useBrandFonts()`
+   and `useResources()` are ready.
 4. **Name them to the kit.** The family names are the ones `expo-font` uses, so one
    map serves every platform, with `webWeightStrategy: "family"` and, on web, a
    system stack behind each name (`'"Inter_400Regular", system-ui, sans-serif'`), or
    a late face shows in Times. Call `setFonts` at module scope, and give the same map
    as `fonts` to the looks in `client/features/app/appStyleStore.ts`: applying a look
    clears `setFonts`. The server's HTML still names the kit's own face, because the
-   kit reads overrides only once the page hydrates; the text changes face then.
+   kit reads overrides only once the page hydrates. The text changes face then, and a
+   line near its width limit can wrap differently: look at the first screen's headings
+   while the page starts.
 
-Text shows at once. By default (`font-display: optional`) a face that is late stays
-away for that visit, so nothing moves; `--display swap` shows it late, and the text
-can jump. An arrow (`→`) or a tick is outside the Latin file, so draw it as an icon on
+Text shows at once. By default (`font-display: optional`) a face whose file is late
+stays away for that visit, so its arrival moves nothing; `--display swap` shows it late,
+and the text can jump. An arrow (`→`) or a tick is outside the Latin file, so draw it as an icon on
 a first screen. `bun run first-load` fails when `/` preloads more than 100 kB of fonts, and
 `bun run wire-budget` when a route fetches more than that (or, for a route recorded above
 it, more than its record plus 5%).

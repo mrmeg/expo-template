@@ -31,10 +31,12 @@ describe("compareToBaseline", () => {
     expect(compareToBaseline(over, baseline, 0.05).failed).toBe(true);
   });
 
-  it("holds a route recorded past the font limit to its record plus the threshold", () => {
-    const heavy = { "/": { bytes: 400_000, fontBytes: 200_000 } };
-    const measure = (fontBytes: number) => ({ "/": { bytes: 400_000, requests: 10, fontBytes } });
-    expect(compareToBaseline(measure(210_000), heavy, 0.05).failed).toBe(false);
-    expect(compareToBaseline(measure(210_001), heavy, 0.05).failed).toBe(true);
+  it("holds only the gallery to its own record, and no route the baseline happens to exempt", () => {
+    const heavy = { bytes: 400_000, fontBytes: 200_000 };
+    const failed = (route: string, fontBytes: number) =>
+      compareToBaseline({ [route]: { bytes: 400_000, requests: 10, fontBytes } }, { [route]: heavy }, 0.05).failed;
+    expect(failed("/components", 210_000)).toBe(false);
+    expect(failed("/components", 210_001)).toBe(true);
+    expect(failed("/", 200_000)).toBe(true);
   });
 });

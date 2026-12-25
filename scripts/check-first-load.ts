@@ -30,13 +30,25 @@ export function scriptSources(html: string): string[] {
   return [...new Set(sources.filter((src) => src.startsWith("/")))];
 }
 
-/** Same-origin `<link rel="preload" as="font">` URLs, without duplicates, in any attribute order. */
+/**
+ * Paths of same-origin `<link rel="preload" as="font">` files, without duplicates or
+ * queries. A font from another host is left out: its size is not in `dist`.
+ */
 export function fontPreloads(html: string): string[] {
-  const links = [...html.matchAll(/<link\b[^>]*>/g)].map(([tag]) => tag);
-  const urls = links
-    .filter((tag) => /\brel="preload"/.test(tag) && /\bas="font"/.test(tag))
-    .map((tag) => /\bhref="([^"]+)"/.exec(tag)?.[1] ?? "");
-  return [...new Set(urls.filter((url) => url.startsWith("/")))];
+  const origin = "http://localhost";
+  const paths = [...html.matchAll(/<link\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi)].flatMap(([tag]) => {
+    const attributes = new Map(
+      [...tag.matchAll(/\s([a-z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map(
+        ([, name, double, single, bare]) => [name.toLowerCase(), double ?? single ?? bare],
+      ),
+    );
+    const isFontPreload = /(^|\s)preload(\s|$)/i.test(attributes.get("rel") ?? "") && attributes.get("as")?.toLowerCase() === "font";
+    const href = attributes.get("href")?.replaceAll("&amp;", "&");
+    if (!isFontPreload || !href) return [];
+    const url = new URL(href, `${origin}/`);
+    return url.origin === origin ? [decodeURIComponent(url.pathname)] : [];
+  });
+  return [...new Set(paths)];
 }
 
 export type Chunk = { src: string; raw: number; brotli: number };

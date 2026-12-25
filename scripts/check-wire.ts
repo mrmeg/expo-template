@@ -12,8 +12,8 @@
  *
  * Fonts are counted on their own too, against the limit `first-load` uses. That one
  * reads preloads; this one also sees a face `Font.loadAsync` fetches after hydration.
- * A route whose recorded fonts are already past the limit (the component gallery) is
- * held to that record plus the threshold instead.
+ * Routes in `OWN_FONT_RECORD` are held to their recorded fonts plus the threshold
+ * instead. A font asked for after the page has been quiet for 1.5 s is not counted.
  *
  * Usage:
  *   bun run build && bun run wire-budget
@@ -31,6 +31,8 @@ import { MAX_FONT_BYTES } from "./check-first-load";
 
 export const THRESHOLD = 0.05;
 export const ROUTES = ["/", "/settings", "/tasks", "/screen-form", "/components"];
+/** Routes that draw more than `MAX_FONT_BYTES` on purpose: the gallery shows every family. */
+export const OWN_FONT_RECORD = new Set(["/components"]);
 
 const BASELINE_PATH = path.join(__dirname, "wire-baseline.json");
 const QUIET_MS = 1500;
@@ -60,7 +62,8 @@ export function compareToBaseline(
   const lines: string[] = [];
   let failed = false;
   for (const [route, { bytes, requests, fontBytes }] of Object.entries(measured)) {
-    const fontLimit = Math.max(MAX_FONT_BYTES, (baseline[route]?.fontBytes ?? 0) * (1 + threshold));
+    const record = OWN_FONT_RECORD.has(route) ? (baseline[route]?.fontBytes ?? 0) : 0;
+    const fontLimit = Math.max(MAX_FONT_BYTES, record * (1 + threshold));
     if (fontBytes > fontLimit) {
       failed = true;
       lines.push(`${route}: ${kB(fontBytes)} of fonts, over the ${kB(fontLimit)} limit. See docs/brand.md, Your own typeface.`);

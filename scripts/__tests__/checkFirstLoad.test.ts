@@ -62,6 +62,20 @@ describe("fontPreloads", () => {
   });
 });
 
+describe("fontPreloads, other spellings", () => {
+  it("reads any quoting, drops queries, and leaves other hosts out", () => {
+    const html = [
+      "<link rel=preload as=font href=/bare.woff2>",
+      "<LINK REL='preload' AS='font' HREF='/single.woff2?v=2'>",
+      '<link rel="preload" as="font" href="//cdn.example.com/x.woff2">',
+      '<link rel="preload" as="font" href="https://cdn.example.com/y.woff2">',
+      '<link rel="preload" as="image" href="/z.png">',
+    ].join("");
+
+    expect(fontPreloads(html)).toEqual(["/bare.woff2", "/single.woff2"]);
+  });
+});
+
 describe("measureFonts", () => {
   it("counts a TTF at its brotli size and a WOFF2 at its own", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "fonts-"));
