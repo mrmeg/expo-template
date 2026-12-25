@@ -19,8 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const THRESHOLD = 0.05;
-/** The template preloads one 41 kB file. Room for three weights of a brand face, not for a set of TTFs. */
-export const MAX_FONT_BYTES = 100 * 1024;
+/** The template preloads one 41 kB file. Room for three weights of Inter, 99 kB before headers, not for a set of TTFs. */
+export const MAX_FONT_BYTES = 120 * 1024;
 const MIN_PRECOMPRESSED_BYTES = 1024;
 const BASELINE_PATH = path.join(__dirname, "first-load-baseline.json");
 

@@ -62,7 +62,7 @@ reported 388 kB. `scripts/check-wire.ts` starts the production server, opens eac
 route in `ROUTES` in headless Chrome with a cold cache, waits for the network to go
 quiet, and sums what Chrome says came over the wire. Growth beyond 5% of
 `scripts/wire-baseline.json` exits 1, and so does a route with no budget, one that
-fetches over 100 kB of fonts, or a page that throws while loading. `/components`, the
+fetches over 120 kB of fonts, or a page that throws while loading. `/components`, the
 gallery, is held to its recorded `fontBytes` plus 5% instead (`OWN_FONT_RECORD`). A page
 counts as quiet after 1.5 s without a request, so a font asked for later is not counted. Chrome is `$CHROME_PATH`, else the first of the usual
 names on `PATH`.
@@ -104,7 +104,7 @@ it fails, find what moved with `bun run analyze`. It stands at 326.1 kB brotli, 
 scripts. It counts only what the HTML names: [the wire budget](#wire-budget) counts
 the rest.
 
-The same check fails when the fonts `/` preloads pass a fixed 100 kB
+The same check fails when the fonts `/` preloads pass a fixed 120 kB
 (`MAX_FONT_BYTES`; the template preloads 40 kB). `expo-font` on web preloads whole
 TTFs, so adding a face that way trips it. Fonts from another host are not counted here. The fix is in
 [brand.md](brand.md#your-own-typeface).
