@@ -1,22 +1,27 @@
 {
   "/": {
     "bytes": 437008,
-    "requests": 31
+    "requests": 31,
+    "fontBytes": 41210
   },
   "/settings": {
     "bytes": 417524,
-    "requests": 21
+    "requests": 21,
+    "fontBytes": 41210
   },
   "/tasks": {
     "bytes": 509910,
-    "requests": 37
+    "requests": 37,
+    "fontBytes": 41210
   },
   "/screen-form": {
     "bytes": 516492,
-    "requests": 38
+    "requests": 38,
+    "fontBytes": 41210
   },
   "/components": {
     "bytes": 943142,
-    "requests": 66
+    "requests": 66,
+    "fontBytes": 146710
   }
 }

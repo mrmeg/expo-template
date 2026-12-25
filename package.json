@@ -36,6 +36,7 @@
     "export-check": "node packages/metro/export-check.js",
     "bundle-size": "node scripts/check-bundle-size.js",
     "first-load": "bun scripts/check-first-load.ts",
+    "fonts:web": "bun scripts/build-web-fonts.ts",
     "wire-budget": "bun scripts/check-wire.ts",
     "server-html": "bun scripts/check-server-html.ts",
     "check:features": "node scripts/check-feature-isolation.js",
