@@ -16,9 +16,12 @@
  *
  * With EXPO_PUBLIC_APP_URL unset the brand falls back to https://example.com
  * and no logo, so previews work on a fresh clone. A localhost origin throws: no
- * reader can open it. `bun run auth:emails` stores neither: it refuses the
- * fallback and localhost, and `--app-url https://…` gives it the public origin
- * while `.env` keeps localhost for development.
+ * reader can open it. It throws when an email is rendered, not when this file is
+ * imported, so a server function that can send mail still runs in development.
+ * `bun run email:preview` uses the fallback in place of localhost.
+ * `bun run auth:emails` stores neither: it refuses the fallback and localhost,
+ * and `--app-url https://…` gives it the public origin while `.env` keeps
+ * localhost for development.
  *
  * Colours are the package defaults, which equal the kit's default light and dark
  * colours (`__tests__/emailBrandDefaults.test.ts` fails when they drift).
@@ -49,7 +52,7 @@ export function emailBrandInput(env: Env = process.env): EmailBrandInput {
   const appUrl = read("EXPO_PUBLIC_APP_URL")?.replace(/\/+$/, "");
 
   const input: EmailBrandInput = { name: getAppIdentity(env).name, url: appUrl ?? FALLBACK_EMAIL_URL };
-  if (appUrl) {
+  if (appUrl && appUrl !== FALLBACK_EMAIL_URL) {
     input.logo = { url: `${appUrl}/email/logo.png`, darkUrl: `${appUrl}/email/logo-dark.png`, width: 48, height: 48 };
   }
   const from = read("SES_FROM_EMAIL");
@@ -65,6 +68,12 @@ export function emailBrandInput(env: Env = process.env): EmailBrandInput {
   return input;
 }
 
-export const emailBrand: EmailBrand = defineEmailBrand(emailBrandInput());
+let brand: EmailBrand | undefined;
 
-export default emailBrand;
+/** The app's brand, built from `process.env` the first time it is asked for: `receipt(getEmailBrand(), data)`. */
+export function getEmailBrand(): EmailBrand {
+  brand ??= defineEmailBrand(emailBrandInput());
+  return brand;
+}
+
+export default getEmailBrand;

@@ -239,6 +239,9 @@ interface Theme {
   brand: EmailBrand;
   light: EmailColors;
   mode: EmailMode;
+  /** The side a line starts on, and the side it ends on: swapped under `dir="rtl"`. */
+  start: "left" | "right";
+  end: "left" | "right";
   /** px of content inside the card or letter column. */
   contentWidth: number;
   body: { size: number; line: number };
@@ -301,17 +304,18 @@ function detailsHtml(block: DetailsBlock, theme: Theme): string {
   const line = theme.mode === "letter" ? 22 : 20;
   const cell = (first: boolean) => `padding:10px 0;${first ? "" : `border-top:1px solid ${c.insetBorder};`}`;
   const rowClass = (first: boolean) => (first ? "" : " em-row");
+  const gap = `padding-${theme.end}:12px;`;
   const rows = block.rows.map((row, index) => {
     const first = index === 0;
     const quantity =
       row.quantity !== undefined && String(row.quantity) !== "" ? `&times;&nbsp;${escapeHtml(String(row.quantity))}` : "";
     return [
       "<tr>",
-      `<td class="em-t${rowClass(first)}" valign="top" style="${cell(first)}padding-right:12px;${fontStyle(theme, size, line, c.text)}">${escapeHtml(row.label)}</td>`,
+      `<td class="em-t${rowClass(first)}" valign="top" style="${cell(first)}${gap}${fontStyle(theme, size, line, c.text)}">${escapeHtml(row.label)}</td>`,
       hasQuantity
-        ? `<td class="em-m${rowClass(first)}" valign="top" align="right" style="${cell(first)}padding-right:12px;white-space:nowrap;${fontStyle(theme, size, line, c.muted)}">${quantity}</td>`
+        ? `<td class="em-m${rowClass(first)}" valign="top" align="${theme.end}" style="${cell(first)}${gap}white-space:nowrap;${fontStyle(theme, size, line, c.muted)}">${quantity}</td>`
         : "",
-      `<td class="em-h${rowClass(first)}" valign="top" align="right" style="${cell(first)}word-break:break-word;${fontStyle(theme, size, line, c.heading)}">${escapeHtml(row.value)}</td>`,
+      `<td class="em-h${rowClass(first)}" valign="top" align="${theme.end}" style="${cell(first)}word-break:break-word;${fontStyle(theme, size, line, c.heading)}">${escapeHtml(row.value)}</td>`,
       "</tr>",
     ].join("");
   });
@@ -321,9 +325,9 @@ function detailsHtml(block: DetailsBlock, theme: Theme): string {
     rows.push(
       [
         "<tr>",
-        `<td class="em-h${rowClass(first)}" valign="top" style="${cell(first)}padding-right:12px;${fontStyle(theme, size, line, c.heading, strong)}">${escapeHtml(block.total.label)}</td>`,
+        `<td class="em-h${rowClass(first)}" valign="top" style="${cell(first)}${gap}${fontStyle(theme, size, line, c.heading, strong)}">${escapeHtml(block.total.label)}</td>`,
         hasQuantity ? `<td${first ? "" : ' class="em-row"'} style="${cell(first)}"></td>` : "",
-        `<td class="em-h${rowClass(first)}" valign="top" align="right" style="${cell(first)}${fontStyle(theme, size, line, c.heading, strong)}">${escapeHtml(block.total.value)}</td>`,
+        `<td class="em-h${rowClass(first)}" valign="top" align="${theme.end}" style="${cell(first)}${fontStyle(theme, size, line, c.heading, strong)}">${escapeHtml(block.total.value)}</td>`,
         "</tr>",
       ].join(""),
     );
@@ -396,7 +400,7 @@ function blockHtml(block: Block, theme: Theme, headingIndex: number): string {
           ? `<p class="em-m" style="margin:8px 0 0 0;${fontStyle(theme, 13, 20, c.muted)}">${escapeHtml(block.cite)}</p>`
           : "";
       return box(
-        `class="em-quote" style="padding:2px 0 2px 16px;"`,
+        `class="em-quote" style="padding:${theme.start === "left" ? "2px 0 2px 16px" : "2px 16px 2px 0"};"`,
         `<p class="em-h" style="${textStyle(theme, theme.body.size, theme.body.line, c.heading)}">${lines}</p>${cite}`,
       );
     }
@@ -458,7 +462,7 @@ function blockText(block: Block): string {
     case "button":
       return oneLine(linkText(block.label, block.url));
     case "code":
-      return block.value;
+      return oneLine(block.value);
     case "details": {
       const lines = block.rows.map((row) => {
         const quantity = row.quantity !== undefined && String(row.quantity) !== "" ? ` × ${oneLine(String(row.quantity))}` : "";
@@ -470,7 +474,7 @@ function blockText(block: Block): string {
     case "quote": {
       // Several lines on purpose; each is marked as quoted.
       const lines = block.text.replace(/\r\n?/g, "\n").split("\n").map((line) => `> ${line}`.trimEnd());
-      if (block.cite !== undefined && block.cite.trim() !== "") lines.push(block.cite);
+      if (block.cite !== undefined && block.cite.trim() !== "") lines.push(oneLine(block.cite));
       return lines.join("\n");
     }
     case "image":
@@ -515,7 +519,7 @@ function footerParts(input: RenderEmailInput, theme: Theme, words: FooterCopy, h
       text: `${fillFooter(words.sentBy, { product: brand.name })}: ${brand.url}`,
     },
   };
-  if (input.footerNote !== undefined && input.footerNote.trim() !== "") parts.note = input.footerNote.trim();
+  if (input.footerNote !== undefined && input.footerNote.trim() !== "") parts.note = oneLine(input.footerNote);
   const legal = [brand.legalName, hideAddress ? undefined : brand.address].filter((part): part is string => !!part);
   if (legal.length > 0) parts.legal = legal.join(" · ");
   if (brand.support) {
@@ -542,7 +546,7 @@ function footerParts(input: RenderEmailInput, theme: Theme, words: FooterCopy, h
   return parts;
 }
 
-function footerHtml(parts: FooterParts, theme: Theme, align: "center" | "left"): string {
+function footerHtml(parts: FooterParts, theme: Theme, align: "center" | "left" | "right"): string {
   const c = theme.light;
   const lines = [
     parts.note ? escapeHtml(parts.note) : undefined,
@@ -754,6 +758,8 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     brand,
     light,
     mode,
+    start: dir === "rtl" ? "right" : "left",
+    end: dir === "rtl" ? "left" : "right",
     contentWidth: letter ? LETTER_WIDTH : CARD_WIDTH - CARD_PADDING * 2,
     body: letter ? { size: 16, line: 26 } : { size: 15, line: 24 },
   };
@@ -776,7 +782,7 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     `<table role="presentation" ${attributes} cellpadding="0" cellspacing="0" border="0">${inner}</table>`;
   const pageColor = letter ? light.card : light.page;
   const fixedWidth = letter ? LETTER_WIDTH : CARD_WIDTH;
-  const align = letter ? "left" : "center";
+  const align = letter ? theme.start : "center";
 
   let column: string;
   if (letter) {
@@ -785,7 +791,7 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
       [
         `<tr><td>${content}</td></tr>`,
         `<tr><td style="padding:32px 0 0 0;">${box(`class="em-rule" style="border-top:1px solid ${light.border};font-size:1px;line-height:1px;height:1px;"`, "&nbsp;")}</td></tr>`,
-        `<tr><td style="padding:16px 0 0 0;">${footerHtml(parts, theme, "left")}</td></tr>`,
+        `<tr><td style="padding:16px 0 0 0;">${footerHtml(parts, theme, align)}</td></tr>`,
       ].join("\n"),
     );
   } else {
@@ -794,7 +800,7 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
       [
         `<tr><td align="center" style="padding:0 0 24px 0;">${headerHtml(brand, theme)}</td></tr>`,
         `<tr><td class="em-card em-pad" style="padding:${CARD_PADDING}px;background-color:${light.card};border:1px solid ${light.border};border-radius:${brand.radius.card}px;">${content}</td></tr>`,
-        `<tr><td style="padding:24px 16px 0 16px;">${footerHtml(parts, theme, "center")}</td></tr>`,
+        `<tr><td style="padding:24px 16px 0 16px;">${footerHtml(parts, theme, align)}</td></tr>`,
       ].join("\n"),
     );
   }

@@ -21,9 +21,18 @@ export const COGNITO_MAX_SUBJECT_LENGTH = 140;
 /**
  * Cognito's documented pattern for `EmailMessage`: letters, marks, symbols,
  * numbers, punctuation and whitespace. One character at a time, so the first
- * one outside it can be named.
+ * one outside it can be named. `\s` is spelled out: JavaScript's also matches
+ * U+00A0 and U+FEFF, which `\s` in most other engines does not.
  */
-const COGNITO_MESSAGE_CHARACTER = /[\p{L}\p{M}\p{S}\p{N}\p{P}\s*]/u;
+const COGNITO_MESSAGE_CHARACTER = /[\p{L}\p{M}\p{S}\p{N}\p{P} \t\n\v\f\r*]/u;
+
+/**
+ * Whitespace outside ASCII (the no-break spaces French puts before `?` and `:`)
+ * as character references, which read the same and pass the pattern.
+ */
+function encodeWideSpaces(html: string): string {
+  return html.replace(/[^\S \t\n\v\f\r]/g, (char) => `&#${char.charCodeAt(0)};`);
+}
 
 /**
  * The verification preheader. Cognito fills one `{####}`, so the code stays in
@@ -96,7 +105,7 @@ export function assertCognitoTemplates(templates: CognitoTemplates): void {
     for (const [part, value] of [["subject", template.subject], ["body", template.html]] as const) {
       const char = outsidePattern(value);
       if (char !== undefined) {
-        problems.push(`${name}: ${part} contains ${codePoint(char)}, which Cognito's message pattern does not allow (letters, marks, symbols, numbers, punctuation and whitespace only)`);
+        problems.push(`${name}: ${part} contains ${codePoint(char)}, which Cognito's message pattern does not allow (letters, marks, symbols, numbers, punctuation, ASCII spaces and line breaks only)`);
       }
     }
     if (template.html.length > COGNITO_MAX_BODY_LENGTH) {
@@ -152,8 +161,8 @@ export function cognitoTemplates(brand: EmailBrand, options: CognitoTemplatesOpt
   });
 
   const templates: CognitoTemplates = {
-    verification: { subject: verification.subject, html: verification.html },
-    invite: { subject: invite.subject, html: invite.html },
+    verification: { subject: verification.subject, html: encodeWideSpaces(verification.html) },
+    invite: { subject: invite.subject, html: encodeWideSpaces(invite.html) },
   };
   assertCognitoTemplates(templates);
   return templates;

@@ -67,6 +67,15 @@ describe("From", () => {
     expect(() => toSesV2Input(email, { to: "a@example.org", from: "Acme Billing" })).toThrow('toSesV2Input: from must be an address or Name <address>, got "Acme Billing"');
   });
 
+  test.each([
+    ["Café Ñ <hi@acme.example.com>", "=?UTF-8?B?Q2Fmw6kgw5E=?= <hi@acme.example.com>"],
+    ['"Café Ñ" <hi@acme.example.com>', "=?UTF-8?B?Q2Fmw6kgw5E=?= <hi@acme.example.com>"],
+    // The quotes and escapes are header syntax, not part of the name.
+    ['"Ñ \\"x\\", y" <hi@acme.example.com>', `=?UTF-8?B?${Buffer.from('Ñ "x", y').toString("base64")}?= <hi@acme.example.com>`],
+  ])("encodes a name outside ASCII in the override: %s", (from, header) => {
+    expect(toSesV2Input(email, { to: "a@example.org", from }).FromEmailAddress).toBe(header);
+  });
+
   test("a brand name outside ASCII, encoded in several words, is a valid From", () => {
     const brand = defineEmailBrand({ name: "Équipe 日本語のチーム ".repeat(4).trim(), url: "https://acme.example.com", from: { email: "hello@acme.example.com" } });
     const rendered = verificationCode(brand, { code: "1" });
