@@ -2,15 +2,17 @@
 const FALLBACK_DELAY_MS = 1000;
 
 /**
- * Runs `load` once the page has loaded and gone idle, on touch screens only.
+ * Runs `load` once the page has loaded and gone idle.
  *
- * A mouse gives a warning before it presses: hovering a trigger starts the overlay
- * chunk. A finger does not, so the first tap would wait for the download. Skipped
- * when the visitor asked their browser to save data. Returns a cancel.
+ * So the overlay chunk costs the first page nothing, and is there before most
+ * visitors reach for an overlay: its arrival replaces what is inside every closed
+ * one, which should not happen while they use it. A finger also gives no warning
+ * before it taps, as a hovering mouse does. Skipped when the visitor asked their
+ * browser to save data. Returns a cancel.
  */
 export function preloadWhenIdle(load: () => void): () => void {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
-  if (!window.matchMedia("(hover: none)").matches) return () => {};
+  if (typeof window === "undefined" || typeof document === "undefined") return () => {};
+  if (typeof window.addEventListener !== "function") return () => {};
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (connection?.saveData) return () => {};
 

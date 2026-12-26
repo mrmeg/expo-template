@@ -3,16 +3,111 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.49.0]
+
+No app code has to change to upgrade from 0.48.0. Give each `SelectTrigger` an
+`accessibilityLabel` that names its field: without one it now warns in
+development. A test that finds a labeled `Select` on web as a `button` finds a
+`combobox`.
+
+Add one line to the root layout to have open menus close when the screen changes
+(`closeFloatingOverlays`, under Added). On iOS and Android a bottom padding in
+the `style` of a `KeyboardAvoidingView` that sets no `behavior`, or in
+`keyboardAvoidingProps`, belongs on a child: the keyboard's padding replaces it.
+iOS already worked that way.
+
+### Added
+
+- **`closeFloatingOverlays()`** in `@mrmeg/expo-ui/lib` closes every open
+  `DropdownMenu`, `Popover`, `Select` and `Tooltip`. They are drawn above the whole
+  app, so one left open when a link, a notification or browser Back changed the
+  screen floated over the new one. The kit knows no router, so call it when the
+  pathname changes:
+
+  ```tsx
+  function CloseOverlaysOnNavigate() {
+    const pathname = usePathname();
+    useEffect(() => closeFloatingOverlays(), [pathname]);
+    return null;
+  }
+  ```
+
+  Render it before the navigator. A menu that an app closed by giving it a new `key` can drop that. `Dialog`,
+  `AlertDialog`, `Drawer` and `BottomSheet` stay open: they can hold input the
+  user has not saved.
 
 ### Changed
 
-- On web, rendering a closed `Select`, `Dialog`, `AlertDialog`, `DropdownMenu`,
-  `Popover` or `Tooltip` no longer fetches the overlay chunk (~36 kB brotli). Hovering
-  or focusing its trigger starts the download, and on a touch screen it starts once the
-  page is idle, unless the visitor saves data; pressing it, or a controlled or default
-  `open` of `true`, also opens the overlay when the chunk arrives. A page that wants the
-  chunk ahead of any of that can still call `preloadOverlays()`.
+- **Web: the overlay chunk (about 36 kB brotli) loads once the page is idle.** A
+  closed `Select`, `Dialog`, `AlertDialog`, `DropdownMenu`, `Popover` or `Tooltip`
+  fetched it as it rendered, in competition with the page. Hovering, focusing or
+  pressing a trigger, or an `open` of `true`, still loads it sooner, and an overlay
+  around a text field loads it at once. For a visitor who saves data it loads only
+  then. A page that wants it earlier can call `preloadOverlays()`.
+- **Android: `KeyboardAvoidingView` pads by default, as on iOS**, and so do
+  `UIProvider`'s root and `DismissKeyboard`. The old default, `height`, sets no
+  style once the keyboard is closed, so when the last frames of the closing
+  animation were lost the app kept its short height and showed a blank strip at
+  the foot until it was restarted. An app that passes `behavior: "padding"` for
+  this can drop it.
+- **Web: a labeled `Select` is a combobox to a screen reader.** It was a button
+  with the name of the field, and the chosen value was never read. A trigger
+  with no label stays a button, which its value names, so nothing loses its
+  name. `accessibilityLabel`, `aria-label` and `aria-labelledby` all count.
+- **`SelectTrigger` warns in development when it has no label**, as
+  `IconButton` does.
+
+### Fixed
+
+- **Web: a click or key press on an overlay's trigger is no longer lost** when the
+  chunk arrives between press and release. The trigger was replaced in the middle of
+  it, so nothing opened.
+- **Web: the first `Tooltip` shows for a pointer that rests on its trigger** while the
+  chunk loads. It waited for the pointer to move again.
+- **Web: typing in a field inside a `PopoverTrigger` keeps the focus.** A search
+  field over its results lost it to the first control in the panel as the panel
+  opened, so only the first letter typed was kept, and lost it again to the
+  trigger as the panel closed. Tab goes from the field into the panel and
+  Shift+Tab back, unless a control handles the key and calls
+  `preventDefault()`. An app that calls `event.preventDefault()` in
+  `onOpenAutoFocus` for this can drop it. With the field outside the trigger that
+  is still the way.
+- **Web: a closing `DropdownMenu`, `Popover` or `Select` leaves the focus where it
+  has moved.** It gave the focus back to its trigger even when a menu item had
+  opened a screen or a dialog that had already taken it.
+- **Web: scrolling a phone page from a `Select` no longer opens it.** The list
+  opened as soon as a finger landed on the trigger, and the page did not scroll.
+  It now opens on a tap.
+- **`disabled` on `Select` disables it.** The trigger still opened, on every
+  platform, and did not look disabled. On web a finger could also open a
+  `SelectTrigger` that was itself disabled.
+- **iOS and Android: a labeled `Select` says its value.** The label replaced the
+  text inside the trigger, so a screen reader read "Language" and not "English".
+- **A `Select` that is cleared shows its placeholder.** Setting `value` back to
+  `undefined`, as a form reset does, showed the first option ever chosen while the
+  form held nothing.
+- **`Select` uses the kit's font.** Its placeholder was in the browser's
+  button font on web, and the text ignored `setFonts` everywhere.
+- **Web: `SelectValue` obeys its `size` and `style`.** Radix dropped both, so a
+  `sm` trigger had the text of a larger one. They now apply to the placeholder and
+  to the choice. Check any style you pass that had no effect before.
+- **Web: a `Select` whose options draw their own content shows the choice.** The
+  trigger went blank once a value was picked or given, `FormSelect` included, and
+  the options had no name for a screen reader. Both now use the item's `label`.
+- **Web: `SelectValue` keeps `numberOfLines`, `testID` and the other `Text`
+  props.** They worked only until the list's code had loaded.
+- **Web: a `Select` that starts with no value no longer logs "changing from
+  uncontrolled to controlled"** on its first choice, in production too.
+- **Web: Space and the arrow keys open a `Select` whose code is still loading.**
+- **Web: a disabled tab no longer opens.** Pressing the label of a disabled
+  `TabsTrigger` selected it, and so did reaching it with an arrow key, Space or
+  Enter: the primitive disables the pressable but does not tell Radix, which
+  selects a tab by itself. `Tabs` no longer calls `onValueChange` for a disabled
+  trigger. iOS and Android never did.
+- **Web: keyboard focus shows on a disabled tab or radio.** The arrow keys stop
+  on a disabled `TabsTrigger` or `RadioGroupItem` without selecting it, so that
+  a keyboard or screen reader user can find it. The focus ring was hidden there,
+  so focus seemed to vanish until the next arrow press.
 
 ## [0.48.0]
 

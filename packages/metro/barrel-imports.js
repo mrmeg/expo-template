@@ -22,8 +22,10 @@
  *   import { Stack } from "expo-router";  // import { default as Stack } from "expo-router/build/layouts/StackClient"
  *
  * A relative target counts as a barrel only if its top level does nothing but
- * declare re-exports (`isPureBarrel`), so no side effect is skipped. Any other
- * use of a binding (a computed key, the value passed around, an unknown name)
+ * declare re-exports (`isPureBarrel`), so no side effect of the barrel itself is
+ * skipped. The modules it re-exports are not checked: one that another module needs
+ * to have run no longer runs unless something imports it. `expo-router` has none
+ * that matter; check a package before adding it to `packages`. Any other use of a binding (a computed key, the value passed around, an unknown name)
  * leaves it on the barrel. The failure mode is shipping too much, never breaking,
  * and `bun run first-load` is what notices.
  *
@@ -224,7 +226,8 @@ function readExpoRouterExports(from) {
       const definition = findDefinition(file, name);
       if (!definition) continue;
       names.set(name, {
-        request: `expo-router/${stripExtension(path.relative(dir, definition.file).replace(/\\/g, "/"))}`,
+        // `/index` stays: the package's `exports` maps `./build/*` to `./build/*.js`, not to a folder.
+        request: `expo-router/${path.relative(dir, definition.file).replace(/\\/g, "/").replace(/(?:\.web)?\.js$/, "")}`,
         exportName: definition.exportName,
       });
     }

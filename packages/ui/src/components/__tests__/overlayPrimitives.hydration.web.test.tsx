@@ -193,6 +193,124 @@ describe("web overlay SSR and hydration parity", () => {
     });
   });
 
+  it("loads as it renders around a text field, so the chunk never replaces one being typed in", async () => {
+    const engine = createSimpleEngine();
+    const loadModule = jest.fn(async () => engine);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(createOverlayLoader(loadModule));
+    const DialogRoot = lazyRoot("dialog", "Root");
+    const DialogTrigger = lazyPart("dialog", "Trigger");
+    const overlay = (child: React.ReactElement) =>
+      React.createElement(DialogRoot, null, React.createElement(DialogTrigger, null, child));
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(overlay(React.createElement("input", { type: "checkbox", readOnly: true })));
+    });
+    expect(loadModule).not.toHaveBeenCalled();
+    await act(async () => {
+      root.render(React.createElement(View, null, overlay(React.createElement("input"))));
+    });
+    expect(loadModule).toHaveBeenCalledTimes(1);
+
+    const field = host.querySelector("input") as HTMLInputElement;
+    field.focus();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.querySelector("input")).toBe(field);
+    expect(document.activeElement).toBe(field);
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it.each([
+    ["pointer", "pointerdown", "pointerup"],
+    ["key", "keydown", "keyup"],
+  ])("does not replace the trigger while a %s is down on it", async (_name, down, up) => {
+    jest.useFakeTimers();
+    const engine = createSimpleEngine();
+    let arrive!: (value: typeof engine) => void;
+    const loader = createOverlayLoader(() => new Promise<typeof engine>((resolve) => (arrive = resolve)));
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const DialogRoot = lazyRoot("dialog", "Root");
+    const DialogTrigger = lazyPart("dialog", "Trigger");
+    const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(React.createElement(DialogRoot, null, React.createElement(DialogTrigger, null, "Open")));
+    });
+    const trigger = () => host.querySelector("[role=button], button") as HTMLElement;
+    const pressed = trigger();
+    const send = (type: string) => pressed.dispatchEvent(new dom.window.Event(type, { bubbles: true }));
+
+    void loader.load();
+    send(down);
+    await act(async () => arrive(engine));
+    expect(trigger()).toBe(pressed);
+
+    send(up);
+    await act(async () => {
+      jest.advanceTimersByTime(20);
+    });
+    // Time for the click that follows.
+    expect(trigger()).toBe(pressed);
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(loader.getSnapshot()).toBe(engine);
+    expect(trigger()).not.toBe(pressed);
+    await act(async () => {
+      root.unmount();
+    });
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ["shows a tooltip for a pointer resting on its trigger when the chunk arrives", false],
+    ["shows none once the pointer has left", true],
+  ])("%s", async (_name, leaves) => {
+    globals.PointerEvent ??= dom.window.PointerEvent ?? dom.window.MouseEvent;
+    const moved = jest.fn();
+    const simple = createSimpleEngine();
+    const engine = {
+      tooltip: {
+        Root: simple.dialog.Root,
+        Trigger: React.forwardRef<HTMLButtonElement, { children?: React.ReactNode }>(({ children }, ref) =>
+          React.createElement("button", { ref, onPointerMove: moved }, children),
+        ),
+      },
+    };
+    let arrive!: (value: typeof engine) => void;
+    const loader = createOverlayLoader(() => new Promise<typeof engine>((resolve) => (arrive = resolve)));
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const Root = lazyRoot("tooltip", "Root");
+    const Trigger = lazyPart("tooltip", "Trigger");
+    const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(React.createElement(Root, null, React.createElement(Trigger, null, "Help")));
+    });
+    const trigger = host.querySelector("[role=button], button") as HTMLElement;
+    const send = (type: string) =>
+      trigger.dispatchEvent(new dom.window.MouseEvent(type, { bubbles: true, relatedTarget: document.body }));
+    // React makes enter and leave out of these.
+    send("pointerover");
+    if (leaves) send("pointerout");
+    await act(async () => arrive(engine));
+    expect(moved).toHaveBeenCalledTimes(leaves ? 0 : 1);
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
   describe("a button with both a tooltip and a popover, on the real primitives", () => {
     async function mountBoth() {
       const engine = {

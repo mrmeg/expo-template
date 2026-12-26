@@ -123,7 +123,7 @@ Pick the largest scale that fits before dropping to the one below.
 |-------|----------|-----------|---------|
 | 01 Components | `packages/ui/src/components/` | `app/(main)/(demos)/components/` (card grid + per-component detail) | A single primitive: a button, an input, a sheet |
 | 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: hero, feature grid, stat row |
-| 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (card grid → the live screen) | A complete screen you adapt rather than compose |
+| 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (rows → a page per template with its folder, usage and commands, and the live screen) | A complete screen you adapt rather than compose |
 
 The Explore tab (`app/(main)/(tabs)/index.tsx`) is the entry point: a search field
 filtering all three registries at once, then one section per scale.
@@ -173,9 +173,15 @@ The corpus has three tiers:
 
 | Tier | Where | Notes |
 |------|-------|-------|
-| `core` | `assets/media/`, committed, 2.5 MB at most | `landscape.jpg`, `portrait.jpg`, `square.jpg`, `alpha.png`, `landscape.mp4`, `portrait.mp4`, `tone.m4a`, bundled with `require()`; gallery previews use these and they are always available |
+| `core` | `assets/media/`, committed, 2.5 MB at most | `landscape.jpg`, `portrait.jpg`, `square.jpg`, `alpha.png`, `landscape.mp4`, `portrait.mp4`, `tone.m4a`, bundled with `require()`; they are always available, and the gallery's video and audio samples use the clips and the tone |
 | `generated` | `public/media-fixtures/`, gitignored | Aspect ratios, formats, codecs, EXIF orientation, color profiles, rotation metadata, durations past 1 h, list-scale sets and broken files; served from the app's own origin |
 | `remote` | a public URL | Verified HLS, DASH, live, captions and alternate-audio streams |
+
+The gallery's sample pictures are not fixtures: they are six drawn scenes in
+`assets/showcase/`, listed with their alt texts in `client/showcase/pictures.ts`
+and drawn by `scripts/build-showcase-pictures.mjs`. After editing a scene, run
+`bun run showcase:pictures` (it needs `rsvg-convert` and `ffmpeg`) and commit the
+JPEGs with the script.
 
 Build the generated tier with `bun run media:fixtures`. `--core` rebuilds only
 the committed core, `--only <id,…>` builds a subset (a trailing `*` matches a

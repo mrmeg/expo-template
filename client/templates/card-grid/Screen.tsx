@@ -187,7 +187,7 @@ export function CardGridScreen<T>({
             <SelectTrigger
               size="md"
               hitSlop={4}
-              accessibilityLabel={`Sort by ${selectedSortOption?.label ?? ""}`.trim()}
+              accessibilityLabel="Sort by"
             >
               <SelectValue placeholder={selectedSortOption?.label ?? "Sort"} />
             </SelectTrigger>

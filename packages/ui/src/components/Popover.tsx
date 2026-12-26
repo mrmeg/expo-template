@@ -6,7 +6,10 @@ import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
+import { useFloatingOverlay } from "../lib/floatingOverlays";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
+import { isTypingInside, keepMovedFocus } from "../lib/typingFocus";
+import { getTabbableElements } from "../lib/webModalFocus";
 import { resolvePopoverPlacement } from "../lib/popoverPlacement";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
@@ -100,6 +103,28 @@ const WEB_PLACEMENT_STYLE = {
 const claimNoTouch = () => false;
 
 /**
+ * Web: moves the focus for a Tab from the trigger's last control into the
+ * panel, or a Shift+Tab from the panel's first control back, unless a control
+ * has already taken the key.
+ */
+function moveTab(
+  typing: { trigger: HTMLElement; content: HTMLElement } | null,
+  event: Pick<
+    KeyboardEvent,
+    "key" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey" | "defaultPrevented" | "preventDefault"
+  >,
+) {
+  if (!typing || event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.defaultPrevented) return;
+  const lastInTrigger = getTabbableElements(typing.trigger).at(-1);
+  const firstInContent = getTabbableElements(typing.content)[0];
+  const [from, to] = event.shiftKey ? [firstInContent, lastInTrigger] : [lastInTrigger, firstInContent];
+  if (!from || !to || from !== document.activeElement) return;
+  event.preventDefault();
+  to.focus();
+}
+
+/**
  * Popover Content Component
  * The content that appears in the popover overlay. `side` is a preference: on
  * native the popover opens on the other side when the content does not fit
@@ -109,10 +134,17 @@ const claimNoTouch = () => false;
  * Fades in and out (and the card scales from 0.98): the portal, overlay and
  * content are force-mounted and rendered while `usePresence` keeps them, and
  * the fading layer's own transition-end unmounts them.
+ *
+ * Web: focus moves into the popover as it opens, unless the user is typing in
+ * a text field inside its trigger: Tab then goes from the field into the
+ * popover. For a field elsewhere, call
+ * `event.preventDefault()` in `onOpenAutoFocus`.
  */
 function PopoverContent({
   portalHost,
   insets,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: PopoverContentProps) {
   const { theme, getContrastingColor } = useTheme();
@@ -120,8 +152,42 @@ function PopoverContent({
   const { open, onOpenChange } = PopoverPrimitive.useRootContext();
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  useFloatingOverlay(open, () => onOpenChange(false));
   const sheetContainer = useBottomSheetPortalContainer();
   const isWeb = Platform.OS === "web";
+  const typing = React.useRef<{ trigger: HTMLElement; content: HTMLElement } | null>(null);
+
+  // Web: the panel is at the end of the document, so from a field that kept the
+  // focus Tab went to the page behind it, which closes the panel. Tab goes from
+  // the field into the panel instead, and Shift+Tab from its start back.
+  React.useEffect(() => {
+    if (!isWeb || !open || typeof document === "undefined") return;
+    let path: EventTarget[] = [];
+    const stopWaiting = () => {
+      for (const node of path) node.removeEventListener("keydown", onEnd as EventListener);
+      path = [];
+    };
+    // The controls handle the key first and can keep it with `preventDefault()`.
+    // A listener on `document` alone would miss it, since react-native-web's
+    // `TextInput` stops the event: so this waits on every node of its path for
+    // the one where it ends.
+    const onEnd = (event: KeyboardEvent) => {
+      if (!event.cancelBubble && event.currentTarget !== window) return;
+      stopWaiting();
+      moveTab(typing.current, event);
+    };
+    const onStart = (event: KeyboardEvent) => {
+      stopWaiting();
+      if (!typing.current || event.key !== "Tab") return;
+      path = event.composedPath();
+      for (const node of path) node.addEventListener("keydown", onEnd as EventListener);
+    };
+    document.addEventListener("keydown", onStart, true);
+    return () => {
+      stopWaiting();
+      document.removeEventListener("keydown", onStart, true);
+    };
+  }, [isWeb, open]);
 
   if (!mounted) {
     return null;
@@ -149,6 +215,37 @@ function PopoverContent({
     transitionProperty: "transform",
     ...transition,
   };
+
+  // Web: Radix moves focus into the popover as it opens and to the trigger as
+  // it closes. When the trigger holds a text field the user is typing in (a
+  // search field over its results), either would take the rest of the word, so
+  // the field keeps the focus. The caller's own handler runs first.
+  const webFocus = isWeb
+    ? {
+      onOpenAutoFocus: (event: Event) => {
+        onOpenAutoFocus?.(event);
+        const content = event.currentTarget as Element;
+        const controls = [...content.ownerDocument.querySelectorAll(`[aria-controls="${content.id}"]`)];
+        const trigger = controls.find(isTypingInside);
+        typing.current = null;
+        // A caller that kept the focus itself also decides where Tab goes.
+        if (!trigger || event.defaultPrevented) return;
+        event.preventDefault();
+        typing.current = { trigger: trigger as HTMLElement, content: content as HTMLElement };
+      },
+      onCloseAutoFocus: (event: Event) => {
+        onCloseAutoFocus?.(event);
+        keepMovedFocus(event);
+      },
+      // After the panel's controls and before Radix, which answers Shift+Tab on
+      // the first of them by going to the last.
+      onKeyDown: (event: Parameters<NonNullable<ViewProps["onKeyDown"]>>[0]) => {
+        props.onKeyDown?.(event);
+        // React Native's type; on web it is React DOM's keyboard event.
+        moveTab(typing.current, event as unknown as React.KeyboardEvent);
+      },
+    }
+    : null;
 
   const card = (
     /*
@@ -178,7 +275,7 @@ function PopoverContent({
         <TextClassContext.Provider value="">
           {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
           <WebDocumentScrollOff>
-            <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} />
+            <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} {...webFocus} />
           </WebDocumentScrollOff>
         </TextClassContext.Provider>
       </TextColorContext.Provider>

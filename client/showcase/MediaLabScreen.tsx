@@ -22,6 +22,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
+import { headingProps } from "@/client/lib/headingProps";
 import { GalleryChips, type GalleryChip } from "./GalleryChips";
 import { ALL_CATEGORIES, type CategoryFilter } from "./filters";
 import { AudioSection } from "./MediaLabAudio";
@@ -758,7 +759,7 @@ const LabSection = memo(function LabSection({ def, entries, allEntries, filtered
   return (
     <View style={styles.section} testID={`section-${def.id}`}>
       <View style={[styles.gutter, styles.sectionHeader]}>
-        <StyledText semantic="heading" accessibilityRole="header">{def.title}</StyledText>
+        <StyledText semantic="heading" {...headingProps(2)}>{def.title}</StyledText>
         <StyledText semantic="caption" style={styles.dim}>{def.description}</StyledText>
         <StyledText semantic="caption" style={styles.dim} testID={`section-${def.id}-count`}>
           {`${shown.length} of ${entries.length} fixtures shown, ${availableCount} available`}

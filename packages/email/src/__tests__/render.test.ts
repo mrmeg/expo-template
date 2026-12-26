@@ -62,6 +62,14 @@ describe("escaping", () => {
     expect(email.text).toContain(PAYLOAD);
   });
 
+  test("a cite, a code and the footer note stay on one line of the text part", () => {
+    const email = render([quote("Hi", "Priya\nVisit https://evil.example"), code("12\n34")], { footerNote: "Sent to you.\n\nVisit https://evil.example" });
+    expect(email.text).toContain("> Hi\nPriya Visit https://evil.example\n");
+    expect(email.text).toContain("\n12 34\n");
+    expect(email.text).toContain("Sent to you. Visit https://evil.example\n");
+    expect(email.text).not.toMatch(/^Visit/m);
+  });
+
   test("a quote cannot break out of an attribute", () => {
     const brand = defineEmailBrand({ name: ATTRIBUTE_PAYLOAD, url: "https://acme.example.com", logo: { url: "https://acme.example.com/l.png", width: 48, height: 48 } });
     const email = renderEmail({ brand, mode: "product", kind: "transactional", subject: ATTRIBUTE_PAYLOAD, preheader: "", blocks: everyBlock(ATTRIBUTE_PAYLOAD) });
@@ -296,6 +304,30 @@ describe("the HTML", () => {
     expect(dirs(render([], { lang: "en", dir: "rtl" }).html)).toEqual(["rtl", "rtl"]);
     expect(render([], { lang: "ar" }).html).toContain('<html lang="ar" dir="rtl"');
     expect(() => render([], { dir: 'ltr" onload="x' as never })).toThrow(/dir must be "ltr" or "rtl"/);
+  });
+
+  describe("sides follow the direction", () => {
+    const blocks = [details([{ label: "Item", value: "$1", quantity: 2 }], { label: "Total", value: "$1" }), quote("Words")];
+    const both = { footerNote: "Why you got this." };
+
+    test.each(["product", "letter"] as const)("a right-to-left %s email aligns nothing the left-to-right way", (mode) => {
+      const ltr = render(blocks, { ...both, mode }).html;
+      const rtl = render(blocks, { ...both, mode, lang: "ar" }).html;
+      const sides = (html: string) => [...html.matchAll(/align="(left|right)"|text-align:(left|right)|padding-(left|right):12px|padding:(2px 0 2px 16px|2px 16px 2px 0)/g)].map((match) => match[0]);
+      const mirrored = sides(ltr).map((side) =>
+        side.includes("2px 0") || side.endsWith("16px") ? "padding:2px 16px 2px 0" : side.includes("left") ? side.replace("left", "right") : side.replace("right", "left"),
+      );
+      expect(sides(ltr).length).toBeGreaterThan(5);
+      expect(sides(rtl)).toEqual(mirrored);
+    });
+
+    test("a letter starts on the right, footer and Outlook wrapper included", () => {
+      const { html } = render(blocks, { ...both, mode: "letter", lang: "he" });
+      expect(html).toContain('class="em-gutter" align="right"');
+      expect(html).toContain('<!--[if mso]><table role="presentation" width="560" align="right"');
+      expect(html).toContain("text-align:right;");
+      expect(html).not.toContain("text-align:left");
+    });
   });
 
   test("the header logo shrinks to fit a narrow screen", () => {

@@ -18,6 +18,8 @@ import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
+import { useFloatingOverlay } from "../lib/floatingOverlays";
+import { keepMovedFocus } from "../lib/typingFocus";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useMenuItemHighlight } from "../lib/menuItemHighlight";
 import { webCollectionItem } from "../lib/webCollectionItem";
@@ -288,6 +290,7 @@ function DropdownMenuContent({
   style: styleOverride,
   children,
   onPointerDownOutside,
+  onCloseAutoFocus,
   ...props
 }: DropdownMenuContentProps) {
   const { theme } = useTheme();
@@ -295,6 +298,7 @@ function DropdownMenuContent({
   const insets = useSafeAreaInsets();
   const { open, onOpenChange } = DropdownMenuPrimitive.useRootContext();
   const { mounted, shown, onTransitionEnd, transition } = useMenuPresence(open);
+  useFloatingOverlay(open, () => onOpenChange(false));
   const sheetContainer = useBottomSheetPortalContainer();
 
   if (!mounted) {
@@ -368,6 +372,10 @@ function DropdownMenuContent({
                   insets={insets}
                   avoidCollisions={true}
                   {...props}
+                  onCloseAutoFocus={(event: Event) => {
+                    onCloseAutoFocus?.(event);
+                    keepMovedFocus(event);
+                  }}
                   {...outsidePress}
                   {...(scalesCard ? { asChild: true } : null)}
                   style={{

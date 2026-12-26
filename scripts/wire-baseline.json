@@ -1,27 +1,27 @@
 {
   "/": {
-    "bytes": 437008,
-    "requests": 31,
+    "bytes": 439178,
+    "requests": 32,
     "fontBytes": 41210
   },
   "/settings": {
-    "bytes": 417524,
-    "requests": 21,
+    "bytes": 474032,
+    "requests": 31,
     "fontBytes": 41210
   },
   "/tasks": {
-    "bytes": 509910,
-    "requests": 37,
-    "fontBytes": 41210
-  },
-  "/screen-form": {
-    "bytes": 516492,
+    "bytes": 512020,
     "requests": 38,
     "fontBytes": 41210
   },
+  "/screen-form": {
+    "bytes": 518501,
+    "requests": 39,
+    "fontBytes": 41210
+  },
   "/components": {
-    "bytes": 943142,
-    "requests": 66,
+    "bytes": 994071,
+    "requests": 68,
     "fontBytes": 146710
   }
 }

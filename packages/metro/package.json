@@ -1,6 +1,6 @@
 {
   "name": "@mrmeg/expo-metro",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "description": "Metro bundle optimizations for Expo apps: tree-shaking flags and a zod locale stub as a composable config wrapper, a Babel plugin that sees through CommonJS barrels, and a check that an export still holds the code an app needs.",
   "keywords": [

@@ -235,7 +235,8 @@ letters), the Cognito templates, and SES v2 input. It sends nothing;
 
 `EXPO_PUBLIC_APP_URL`, the origin Stripe returns to, is also the origin of every
 email link and the email logo, and no reader can open localhost. While `.env`
-holds `http://localhost:8081`, `bun run email:preview` refuses it, and
+holds `http://localhost:8081`, `bun run email:preview` links to
+`https://example.com` instead, rendering an email in the app throws, and
 `bun run auth:emails` (dry run included) refuses to store the Cognito emails.
 Give it the public origin instead, leaving `.env` as it is:
 
@@ -668,7 +669,10 @@ jobs, no app credentials required:
 `.github/workflows/package-compatibility.yml` installs the packed tarballs of
 `analytics`, `media`, `purchases`, and `ui` into Expo SDK consumer profiles on
 the same events, for changes under those package directories or the
-compatibility tooling. Publishing is
+compatibility tooling. `.github/workflows/release-smoke.yml` runs the smoke test
+a publish starts with (`bun run pkg <package> consumer-smoke`) for all eight
+packages on pull requests that touch one, so a package that would fail to publish
+fails before it merges. Publishing is
 `.github/workflows/publish-packages.yml` ([Publishing packages](#publishing-packages)).
 Every workflow installs the Bun version pinned in `.bun-version`.
 

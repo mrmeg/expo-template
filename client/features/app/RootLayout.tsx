@@ -7,7 +7,7 @@ if (__DEV__) {
 
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet } from "react-native";
-import { Stack, ThemeProvider, usePathname } from "expo-router";
+import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { colors } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
@@ -24,7 +24,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { KeyboardDismissBoundary, KeyboardProvider } from "@/client/features/keyboard/platform";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { ensureI18nInitialized, initI18n } from "@/client/features/i18n";
-import { recordPathname } from "@/client/lib/clientNavigation";
 import { validateClientEnv } from "@/client/lib/validateEnv";
 import { setupSentry } from "@/client/lib/sentry";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
@@ -40,6 +39,7 @@ import { StartupGate } from "@/client/features/app/StartupGate";
 import { statusBarOptions } from "@/client/features/app/statusBarOptions";
 import { UpdateRequiredGate } from "@/client/features/app/UpdateRequiredGate";
 import { registerApiTokenGetter } from "@/client/features/auth/provider/apiTokenGetter";
+import { RouteIdentityObserver } from "@/client/features/app/RouteIdentityObserver";
 import { RouteSeo } from "@/client/components/RouteSeo";
 import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
 
@@ -216,38 +216,6 @@ function RootLayoutContent() {
       </QueryClientProvider>
     </StartupGate>
   );
-}
-
-/**
- * Feeds the current pathname to `client/lib/clientNavigation.ts`, which lets a
- * screen tell "the visitor arrived here" (must render exactly what the exported
- * HTML shell did) from "the visitor navigated here" (free to defer expensive
- * work).
- *
- * Its own component, rendering nothing, for one reason: `usePathname()`
- * subscribes to expo-router's route store, so calling it in `RootLayoutContent`
- * would re-render every provider in this file — `ThemeProvider`'s inline `value`
- * object included — on every navigation. Isolated in a childless leaf, a
- * navigation re-renders this and nothing else.
- *
- * The render-body `recordPathname()` call is load-bearing, not a shortcut: it is
- * what guarantees the entry pathname is recorded before any leaf screen renders,
- * including a late selective-hydration pass. The effect only latches the
- * "we have navigated away" half. See clientNavigation.ts for why the previous
- * effect-only version was wrong.
- */
-function RouteIdentityObserver() {
-  const pathname = usePathname();
-
-  // Idempotent, first-write-wins: safe to call on every render, and the only
-  // placement that beats a late-hydrating leaf.
-  recordPathname(pathname);
-
-  useEffect(() => {
-    recordPathname(pathname);
-  }, [pathname]);
-
-  return null;
 }
 
 const styles = StyleSheet.create({

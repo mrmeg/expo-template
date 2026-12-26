@@ -22,8 +22,13 @@ const CHUNK_SPECIFIER = "@/client/components/mediaChunk";
 const LAZY_WRAPPERS = ["client/components/LazyVideo.tsx", "client/components/LazyMediaViewer.tsx"];
 const VIDEO = "@mrmeg/expo-ui/components/Video";
 const VIEWER = "@mrmeg/expo-ui/components/MediaViewer";
-/** What only `Video` and the viewer should drag in. A second chunk reaching them re-hoists them. */
-const MEDIA_ONLY = [VIDEO, VIEWER, "@mrmeg/expo-ui/components/MediaScrubber", "expo-video"];
+/**
+ * What only the lazy wrappers may load. A second chunk reaching them re-hoists them.
+ * `MediaScrubber` is not one: the kit's `AudioPlayer` draws it, so the showcase
+ * cluster has it anyway. It sits in a chunk the cluster and the players share,
+ * which the other routes do not load.
+ */
+const MEDIA_ONLY = [VIDEO, VIEWER, "expo-video"];
 
 const SOURCE_TREES = ["app", "client", "server", "shared"];
 
@@ -85,7 +90,7 @@ describe("media components split point", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("nothing in app, client, server or shared loads Video, MediaViewer, the scrubber or expo-video as a value", () => {
+  it("nothing in app, client, server or shared loads Video, MediaViewer or expo-video as a value", () => {
     const offenders = sources()
       .filter((file) => file !== CHUNK)
       .filter((file) => MEDIA_ONLY.some((specifier) => loads(read(file), specifier)));

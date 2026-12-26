@@ -5,9 +5,8 @@ import { preloadWhenIdle } from "../overlayPrimitives/idlePreload";
 const { window: dom } = new JSDOM("<!doctype html>");
 Object.assign(globalThis, { window: dom, document: dom.document, navigator: dom.navigator });
 
-function browser({ touch, saveData = false }: { touch: boolean; saveData?: boolean }) {
+function browser({ saveData = false }: { saveData?: boolean } = {}) {
   const idle: (() => void)[] = [];
-  window.matchMedia = ((query: string) => ({ matches: touch && query === "(hover: none)" })) as typeof window.matchMedia;
   window.requestIdleCallback = ((callback: () => void) => idle.push(callback)) as unknown as typeof window.requestIdleCallback;
   window.cancelIdleCallback = (id) => {
     idle[Number(id) - 1] = () => {};
@@ -18,8 +17,8 @@ function browser({ touch, saveData = false }: { touch: boolean; saveData?: boole
 }
 
 describe("preloadWhenIdle", () => {
-  it("loads on a touch screen once the page is idle, not before", () => {
-    const { goIdle } = browser({ touch: true });
+  it("loads once the page is idle, not before", () => {
+    const { goIdle } = browser();
     const load = jest.fn();
     preloadWhenIdle(load);
     expect(load).not.toHaveBeenCalled();
@@ -27,11 +26,8 @@ describe("preloadWhenIdle", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ["with a mouse, whose hover starts it", { touch: false }],
-    ["when the visitor saves data", { touch: true, saveData: true }],
-  ])("never loads %s", (_name, visitor) => {
-    const { goIdle } = browser(visitor);
+  it("never loads when the visitor saves data", () => {
+    const { goIdle } = browser({ saveData: true });
     const load = jest.fn();
     preloadWhenIdle(load);
     goIdle();
@@ -39,7 +35,7 @@ describe("preloadWhenIdle", () => {
   });
 
   it("does nothing after it is cancelled", () => {
-    const { goIdle } = browser({ touch: true });
+    const { goIdle } = browser();
     const load = jest.fn();
     preloadWhenIdle(load)();
     goIdle();
@@ -47,7 +43,7 @@ describe("preloadWhenIdle", () => {
   });
 
   it("waits for a page that is still loading", () => {
-    const { goIdle } = browser({ touch: true });
+    const { goIdle } = browser();
     jest.spyOn(document, "readyState", "get").mockReturnValue("interactive");
     const load = jest.fn();
     preloadWhenIdle(load);

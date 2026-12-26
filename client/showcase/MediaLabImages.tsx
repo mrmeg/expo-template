@@ -8,6 +8,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
+import { headingProps } from "@/client/lib/headingProps";
 import type { ImagePosition, ImageSizing, LabEntry, SectionRendererProps, SourceKindEntry } from "./MediaLabScreen";
 import type { MediaFixture } from "./mediaFixtures";
 
@@ -165,7 +166,7 @@ function ScaleStrip({ entries, options }: { entries: LabEntry[]; options: FrameO
 
   return (
     <View style={styles.gutter} testID="image-scale">
-      <StyledText semantic="subheading" accessibilityRole="header">List scale</StyledText>
+      <StyledText semantic="subheading" {...headingProps(3)}>List scale</StyledText>
       <StyledText semantic="caption" style={styles.dim}>
         {`${entries.length} thumbnails in a horizontal FlatList with recyclingKey. Scroll sideways.`}
       </StyledText>
@@ -205,7 +206,7 @@ function SourceKindTiles({ sourceKinds, options }: { sourceKinds: SourceKindEntr
 
   return (
     <View style={styles.gutter} testID="image-source-kinds">
-      <StyledText semantic="subheading" accessibilityRole="header">Source kinds</StyledText>
+      <StyledText semantic="subheading" {...headingProps(3)}>Source kinds</StyledText>
       <View style={styles.kinds}>
         {sourceKinds.map((kind) => (
           <View key={kind.id} style={styles.kind} testID={`image-source-${kind.id}`}>

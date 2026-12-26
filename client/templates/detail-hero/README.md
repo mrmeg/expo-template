@@ -14,4 +14,6 @@ Detail view: a hero, plain facts, sections, and one action. The demo describes t
 import { DetailHeroScreen } from "@/client/templates/detail-hero/Screen";
 ```
 
+On iOS and Android the hero moves slower than the page and fades. On web the browser scrolls the page, so the hero scrolls away with it and a title bar sticks to the top.
+
 Route: `/(main)/(demos)/detail-hero`

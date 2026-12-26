@@ -14,6 +14,7 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { closeFloatingOverlays } from "../../lib/floatingOverlays";
 import { createOverlayLoader } from "../overlayPrimitives/overlayLoader";
 import { createLazyOverlayHelpers } from "../overlayPrimitives/lazyPart";
 
@@ -362,6 +363,80 @@ describe("lazy web overlay primitives resilience", () => {
     expect(screen.getByTestId("popover-body")).toBeTruthy();
   });
 
+  it("does not open a waiting Popover once the screen has changed", async () => {
+    const mockEngine = createMockEngine();
+    let arrive = (_engine: typeof mockEngine) => {};
+    const loader = createOverlayLoader(() => new Promise<typeof mockEngine>((resolve) => (arrive = resolve)));
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const PopoverRoot = lazyRoot("popover", "Root");
+    const PopoverTrigger = lazyPart("popover", "Trigger");
+    const PopoverContent = lazyPart("popover", "Content");
+
+    await render(
+      <PopoverRoot>
+        <PopoverTrigger>
+          <Text>Show popover</Text>
+        </PopoverTrigger>
+        <PopoverContent>
+          <Text>Popover body</Text>
+        </PopoverContent>
+      </PopoverRoot>,
+    );
+    await fireEvent.press(screen.getByRole("button"));
+    closeFloatingOverlays();
+    await act(async () => arrive(mockEngine));
+    await flushMicrotasks();
+    expect(screen.queryByTestId("popover-body")).toBeNull();
+
+    // A press after that opens it as usual.
+    await fireEvent.press(screen.getByRole("button"));
+    expect(screen.getByTestId("popover-body")).toBeTruthy();
+  });
+
+  it("a chunk that arrives in the same update as a screen change does not open the waiting popover", async () => {
+    const mockEngine = createMockEngine();
+    let arrive!: (engine: typeof mockEngine) => void;
+    const loader = createOverlayLoader(() => new Promise<typeof mockEngine>((resolve) => (arrive = resolve)));
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const PopoverRoot = lazyRoot("popover", "Root");
+    const PopoverTrigger = lazyPart("popover", "Trigger");
+    const PopoverContent = lazyPart("popover", "Content");
+    let changeScreen!: (path: string) => void;
+    function App() {
+      const [path, setPath] = React.useState("/a");
+      React.useSyncExternalStore(loader.subscribe, loader.getSnapshot);
+      changeScreen = setPath;
+      return (
+        <>
+          <Closer path={path} />
+          <PopoverRoot>
+            <PopoverTrigger>
+              <Text>Open popover</Text>
+            </PopoverTrigger>
+            <PopoverContent>
+              <Text>Body</Text>
+            </PopoverContent>
+          </PopoverRoot>
+        </>
+      );
+    }
+    function Closer({ path }: { path: string }) {
+      React.useEffect(() => closeFloatingOverlays(), [path]);
+      return null;
+    }
+
+    await render(<App />);
+    await fireEvent.press(screen.getByRole("button"));
+    const unsubscribe = loader.subscribe(() => changeScreen("/b"));
+    await act(async () => arrive(mockEngine));
+    unsubscribe();
+    await flushMicrotasks();
+    expect(screen.queryByTestId("popover-body")).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button"));
+    expect(screen.getByTestId("popover-body")).toBeTruthy();
+  });
+
   it("keeps Select.Value readable while the chunk is unavailable and opens once recovered", async () => {
     const mockEngine = createMockEngine();
     const loadModule = jest
@@ -400,6 +475,36 @@ describe("lazy web overlay primitives resilience", () => {
     await fireEvent.press(screen.getByRole("button"));
     await flushMicrotasks();
 
+    expect(screen.getByTestId("select-portal")).toBeTruthy();
+  });
+
+  it.each([" ", "ArrowDown", "ArrowUp"])("the key %p opens a Select whose chunk is still on its way", async (key) => {
+    const mockEngine = createMockEngine();
+    const loader = createOverlayLoader(async () => mockEngine);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const SelectRoot = lazyRoot("select", "Root");
+    const SelectTrigger = lazyPart("select", "Trigger");
+    const SelectPortal = lazyPart("select", "Portal");
+    const onKeyDown = jest.fn();
+    // The mock trigger's types name neither prop.
+    const triggerProps = { testID: "trigger", onKeyDown };
+    await render(
+      <SelectRoot value={{ value: "us", label: "United States" }}>
+        <SelectTrigger {...triggerProps}><Text>Country</Text></SelectTrigger>
+        <SelectPortal><Text>Options</Text></SelectPortal>
+      </SelectRoot>,
+    );
+    await flushMicrotasks();
+    // A combobox has to say that it is closed.
+    expect(screen.getByTestId("trigger").props.accessibilityState).toMatchObject({ expanded: false });
+
+    const event = { key, defaultPrevented: false, preventDefault: jest.fn() };
+    await fireEvent(screen.getByTestId("trigger"), "keyDown", event);
+    await flushMicrotasks();
+
+    expect(onKeyDown).toHaveBeenCalledWith(event);
+    // Or the page would scroll.
+    expect(event.preventDefault).toHaveBeenCalled();
     expect(screen.getByTestId("select-portal")).toBeTruthy();
   });
 
