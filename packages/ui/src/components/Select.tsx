@@ -23,6 +23,8 @@ import { useFontStyle } from "../hooks/useFontStyle";
 import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
+import { useFloatingOverlay } from "../lib/floatingOverlays";
+import { keepMovedFocus } from "../lib/typingFocus";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useMenuItemHighlight } from "../lib/menuItemHighlight";
 import { verticalSlopFor } from "../lib/webHitTarget";
@@ -322,6 +324,7 @@ function SelectContent({
   portalHost,
   style: styleOverride,
   children,
+  onCloseAutoFocus,
   ...props
 }: SelectContentProps) {
   const { theme } = useTheme();
@@ -330,6 +333,7 @@ function SelectContent({
   const { open, onOpenChange } = SelectPrimitive.useRootContext();
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  useFloatingOverlay(open, () => onOpenChange(false));
   const isWeb = Platform.OS === "web";
   const sheetContainer = useBottomSheetPortalContainer();
 
@@ -395,6 +399,10 @@ function SelectContent({
                     insets={insets}
                     avoidCollisions={true}
                     {...props}
+                    onCloseAutoFocus={(event: Event) => {
+                      onCloseAutoFocus?.(event);
+                      keepMovedFocus(event);
+                    }}
                     {...(scalesCard ? { asChild: true } : null)}
                     style={{
                       backgroundColor: theme.colors.popover,

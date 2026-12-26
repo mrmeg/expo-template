@@ -22,6 +22,7 @@ import * as React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
 import { composeRefs } from "../../lib/composeRefs";
+import { useFloatingOverlay } from "../../lib/floatingOverlays";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
 import { preloadWhenIdle } from "./idlePreload";
 
@@ -59,6 +60,9 @@ const FallbackRootContext = React.createContext<FallbackRootState | null>(null);
 const PendingOpenContext = React.createContext<PendingOpenContextValue | null>(null);
 
 const noop = () => {};
+
+/** The popups `closeFloatingOverlays` closes, and whose queued open it drops. A tooltip queues none. */
+const FLOATING = new Set(["dropdownMenu", "popover", "select"]);
 
 /** What opens a list field besides Enter, which `Pressable` answers itself. */
 const LIST_OPEN_KEYS = [" ", "ArrowDown", "ArrowUp"];
@@ -218,7 +222,9 @@ function RealPopupTrigger({ useRootContext, ...props }: RealTriggerProps & { use
     if (pending?.consumePendingOpen()) onOpenChange(true);
   });
 
-  React.useLayoutEffect(() => {
+  // Passive, so a `closeFloatingOverlays()` from a screen change in the same
+  // commit runs first and drops the press.
+  React.useEffect(() => {
     openOnArrival();
   }, []);
 
@@ -328,6 +334,11 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       const cancelPendingOpen = React.useCallback(() => {
         pendingOpenRef.current = false;
       }, []);
+
+      // A press waits for the chunk here. If the screen changes first, the popup
+      // must not open over the next one. Registered after the chunk arrives too:
+      // the real trigger takes the press only later in that commit.
+      useFloatingOverlay(FLOATING.has(String(primitive)), cancelPendingOpen);
 
       const keepTriggerFocus = React.useCallback(() => {
         triggerFocusRef.current = true;
