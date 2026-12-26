@@ -41,6 +41,9 @@ ruleTester.run("no-raw-primitives", rule, {
     'import { Button } from "@expo/ui/swift-ui";',
     // Constants and hooks are the sanctioned imports.
     'import { palette, spacing } from "@mrmeg/expo-ui/constants";',
+    // The safe area's provider, hooks and types are not a page wrapper.
+    'import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";',
+    'import { type SafeAreaViewProps } from "react-native-safe-area-context";',
     // A local `Text` is not the platform primitive.
     'import { Text } from "./Text";',
     'import { TextInput } from "./TextInput";',
@@ -77,6 +80,19 @@ ruleTester.run("no-raw-primitives", rule, {
         { message: wrapped("KeyboardAvoidingView") },
         { message: wrapped("StatusBar") },
       ],
+    },
+    {
+      code: 'import { SafeAreaView, type Edge } from "react-native-safe-area-context";',
+      errors: [
+        {
+          message:
+            '`SafeAreaView` from `"react-native-safe-area-context"` pads one view for the notch and nothing else. Use `Screen` from `"@mrmeg/expo-ui/components"`: its `edges` add the safe area, and it also sets the background, the side margins and the scrolling.',
+        },
+      ],
+    },
+    {
+      code: 'import { SafeAreaView, View } from "react-native";',
+      errors: [{ messageId: "rawPrimitive" }],
     },
     {
       code: 'import * as Checkbox from "@rn-primitives/checkbox";',
@@ -146,7 +162,11 @@ describe("the react-native wrapper table comes from the design system", () => {
   });
 
   fromManifest.run("no-raw-primitives (manifest)", rule, {
-    valid: ['import { Switch, TextInput, View } from "react-native";'],
+    valid: [
+      'import { Switch, TextInput, View } from "react-native";',
+      // This one has no `Screen` to point at.
+      'import { SafeAreaView } from "react-native-safe-area-context";',
+    ],
     invalid: [
       {
         code: 'import { Image, Switch } from "react-native";',

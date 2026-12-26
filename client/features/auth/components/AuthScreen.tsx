@@ -3,6 +3,7 @@ import { View, StyleSheet, Platform, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useIsFocused } from "expo-router";
 import { Image } from "expo-image";
+// eslint-disable-next-line expo-ui/no-raw-primitives -- DismissKeyboard inside owns the scrolling and the bottom inset, so `Screen` would add a second scroller
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { AuthTitleLevelContext } from "./AuthFormCard";
 import { SignInForm } from "./SignInForm";

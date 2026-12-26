@@ -1,0 +1,49 @@
+name: Release Smoke
+
+# The consumer smoke test every publish runs, on the pull request instead:
+# build, pack, install the tarball in a throwaway project, type-check and import
+# it. All packages run, since a change in one or in the shared scripts can break
+# the pack of another.
+on:
+  pull_request:
+    paths:
+      - "packages/**"
+      - "scripts/check-package-consumer.mjs"
+      - "scripts/fix-package-esm.mjs"
+      - "scripts/run-package-script.mjs"
+      - "scripts/lib/**"
+      - ".github/workflows/release-smoke.yml"
+      - ".bun-version"
+      - "package.json"
+      - "bun.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: smoke / ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [analytics, email, lint, media, metro, ops, purchases, ui]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Pack and test as a consumer
+        run: bun run pkg ${{ matrix.package }} consumer-smoke
