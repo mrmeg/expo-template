@@ -1,0 +1,155 @@
+# Upgrading an App's `@mrmeg` Packages
+
+For an app that already uses `@mrmeg/expo-ui` or `@mrmeg/expo-metro` and wants the
+current release. Follow it top to bottom from the app's repo; it needs nothing from
+this one. An app that has neither package, or is on Expo 55 or older, starts with the
+[migration guide](migration-guide.md).
+
+Current: `@mrmeg/expo-ui` **0.49.0** and `@mrmeg/expo-metro` **0.3.0**. Check that npm
+has them (`npm view @mrmeg/expo-metro version`). Each half below works without the other,
+so if one version is not there yet, do the other half.
+
+Upgrade in a branch of its own. The gains are on web; on iOS and Android this is a
+JavaScript change.
+
+## 1. Before you start
+
+- Record the first visit to two or three routes, with an empty cache: kB downloaded,
+  number of requests, and the time until the page responds on a slow-phone profile.
+- Native app with `expo-updates`: save `bunx @expo/fingerprint fingerprint:generate`
+  for both platforms.
+
+## 2. `@mrmeg/expo-ui`
+
+1. Set the range to `^0.49.0` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.47.0` never picks up 0.49.0.
+2. Coming from below 0.48.0, read [Older versions](#older-versions) from your version up.
+3. Run `bunx expo-ui-icons`. It rejects a renamed icon and gives the new name.
+4. Close open menus when the screen changes. Render this before the navigator in the
+   root layout, inside the providers:
+
+   ```tsx
+   import { useEffect } from "react";
+   import { usePathname } from "expo-router";
+   import { closeFloatingOverlays } from "@mrmeg/expo-ui/lib";
+
+   function CloseOverlaysOnNavigate() {
+     const pathname = usePathname();
+     useEffect(() => closeFloatingOverlays(), [pathname]);
+     return null;
+   }
+   ```
+
+   Then drop any `key` the app put on a menu to close it.
+5. Give each `SelectTrigger` an `accessibilityLabel` that names its field. It warns in
+   development without one.
+6. An app that must open its first dialog offline on web calls `preloadOverlays()` from
+   `@mrmeg/expo-ui/lib` once the app has started. The code for menus and dialogs now loads
+   when the page is idle, or on first use for a visitor who saves data, not as the page
+   renders.
+7. Run `bunx expo-ui-agents`, so the app's `AGENTS.md` names the installed versions.
+
+Look for these, which can change a test or a screen:
+
+- A test that finds a labeled web `Select` as a `button`: it is a `combobox`.
+- A test that spies on `announceForAccessibility`.
+- The app's own Space key handler on a radio or toggle: the kit now has one.
+- An app that translates the kit's strings: add `alert.ok`, `errorBoundary.title`,
+  `errorBoundary.description` and `errorBoundary.retry`.
+- A bottom padding on a `KeyboardAvoidingView` that sets no `behavior`: on Android the
+  keyboard's padding now replaces it, as on iOS. Put it on a child.
+- A `size` or `style` on `SelectValue`: web used to drop both and now applies them.
+- `disabled` on `Select` itself: it had no effect and now works.
+- A check in `onValueChange` for a disabled tab: web no longer opens one, so drop it.
+
+## 3. `@mrmeg/expo-metro`
+
+1. Set it to `^0.3.0` in `devDependencies` and install.
+2. Wrap the config in `metro.config.js`, and give each checkout its own cache. Without the
+   second line a build can reuse another worktree's cache and lose its data loaders
+   without an error:
+
+   ```js
+   const { getDefaultConfig } = require("expo/metro-config");
+   const { withBundleOptimizations } = require("@mrmeg/expo-metro");
+
+   const config = withBundleOptimizations(getDefaultConfig(__dirname));
+   config.cacheVersion = [config.cacheVersion, __dirname].filter(Boolean).join(":");
+
+   module.exports = config;
+   ```
+
+   Keep the app's own resolvers and the Sentry and Reanimated wrappers; the order does not
+   matter. Then delete a zod locale resolver the app copied from this template.
+3. Add the import optimizer to `babel.config.js`, next to the plugins the app already has:
+
+   ```js
+   const barrelImports = require("@mrmeg/expo-metro/barrel-imports");
+
+   module.exports = function (api) {
+     const rewriteBarrels = api.caller(barrelImports.shouldRewriteBarrels);
+     return {
+       presets: ["babel-preset-expo"],
+       plugins: rewriteBarrels ? [barrelImports] : [],
+     };
+   };
+   ```
+
+   Replace an `api.cache(true)`: Babel refuses it together with `api.caller`. The plugin
+   only acts on production web bundles. On Expo 56 and 57 it shortens the `react-native`
+   and `react-native-screens` imports; the `expo-router` ones need 58.
+4. Clear Metro's cache once: `bunx expo export --platform web --clear`.
+5. Tree shaking is new to an app that did not set the flags before, and applies to native
+   builds too. It can drop code that is imported only for its side effect (a polyfill, a
+   module that registers itself), and only a production export shows that. Read
+   [What tree shaking breaks](../packages/metro/README.md#what-tree-shaking-breaks), then
+   add `expo-export-check` for what the app relies on. `{ treeShaking: false }` keeps the
+   app as it was.
+
+## 4. Optional, copied from the template
+
+Worth it when a web first visit matters:
+
+- **Layouts in the first file.** `entry.js`, `entry.web.js` and `"main": "entry"`. List
+  only the layouts every page draws
+  ([why](bundle-analysis.md#layouts-in-the-entry)).
+- **A small brand font on web**, preloaded and cut to the characters in use:
+  [Your own typeface](brand.md#your-own-typeface).
+
+## 5. Check it
+
+- Typecheck, lint and the full test suite.
+- The production web build in a browser, not `expo start`: open a menu, a `Select` and a
+  dialog, change the screen with a menu open, and look for console errors.
+- A release build on iOS and Android, if the app ships them: the same, plus a text field
+  above the keyboard on Android.
+- The first-visit numbers from step 1. The template's home page went from 721 to 429 kB
+  with all of the above. Your numbers depend on what else the app loads.
+
+**Native fingerprint.** Neither package has native code, and `metro.config.js`,
+`babel.config.js`, `main` and web fonts are not inputs, so the change can go out as an
+over-the-air update. These do change it: a script added to or edited in `package.json`
+(unless the app's `fingerprint.config.js` skips scripts), an upgraded native peer, the app
+config, and `.gitignore`. Compare with the value from step 1 before publishing an update.
+
+## Older versions
+
+Newest first. Read up from the version after the one the app has;
+[the changelog](../packages/ui/CHANGELOG.md) has every detail. From below 0.35.0, first
+follow the "Consumer migration" sections of the
+[migration guide](migration-guide.md#consumer-migration-to-0350).
+
+- **0.48.0** needs no code change unless the app uses one of the 12 icon names Lucide 1.93 renamed (`link-2` is `link-horizontal`, `bike` is `person-cycling`; the 0.48.0 changelog lists them, and `expo-ui-icons` rejects an old name and gives the new one), so run `bunx expo-ui-icons` after upgrading: on a server-rendered web route `Tabs`, `Accordion` and `Collapsible` link each trigger to its panel and can come out of a `Hydrated` gate (a trigger's `aria-controls` is now written once the panel it names has mounted, so a test that read it in server-rendered HTML, on a closed trigger or on an unselected tab finds none; an `id`, `aria-controls` or `aria-labelledby` you pass is kept), an `Icon` straight inside `Glass` is painted over the tint on web, and the gap under a `CardHeader` no longer depends on what the server rendered first, so drop a `View` wrapper or a `paddingBottom` an app added for either, and unselected `Toggle` / `ToggleGroup` edges, a loading `Button`'s spinner, a `TextInput`'s focus ring corners, the soft focus halo and the toast's warning glyph now hold their contrast, so drop an edge color, spinner, ring, `focusRing: "offset"` or darker `warning` an app added only for that.
+- **0.47.0** needs no code change: on web, menus, selects, popovers, dialogs and toasts opened from a `BottomSheet` now show on top of it and Escape closes a sheet before the `Drawer` under it (drop any workaround an app has for either), and a `Badge` or compact `ThemeSelector` under a centered parent is now centered, so look at the ones that were meant to sit at the start.
+- **0.46.0** needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered.
+- **0.45.0** removes `SectionHeader`'s `eyebrow` prop (move a label that carried information into `title` or `description`, or onto the data it names) and changes how screens look in the places its changelog entry lists: 48 dp touch targets on Android, a focus ring that is dark in light mode on web, no hairline border on light-mode overlays, headings that stop growing at 58 pt, and a default `ErrorBoundary` fallback.
+- **0.44.0** was never published and ships inside 0.45.0: native `TextInput` now applies `style`, `focusedStyle`, `leftElement`, `rightElement`, `clearable` and the underlined and filled variants, which iOS and Android used to drop, so look at every native field that passes them (an app that draws its own leading icon and also passes `leftElement` shows two), and an iPhone field in a bundled Allo preset renders in Allo.
+- **0.43.0** drops the muted tile behind `ItemMedia` and `EmptyState` icons (pass `tile` to keep it) and makes `useStaggeredEntrance` fade without sliding unless it gets `type: "fadeSlideUp"`.
+- **0.42.0** needs no change.
+- **0.41.0** makes `trash` a built-in icon and the default `deleteIcon` of `MediaTile` and `MediaSelectionBar` (was `x`; a `deleteIcon` the app passes is unchanged, an app's own registered `trash` still wins, and `deleteIcon="x"` keeps the old glyph).
+- **0.40.0** makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]` in the Jest config (from 0.42.0; replaces the manual `jest.mock("react-native-reanimated", …)` stub, because Reanimated 4.7 throws on import under Jest — see the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in [the changelog](../packages/ui/CHANGELOG.md), `[0.40.0]`, "Upgrading").
+- **0.39.0** makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one ([Phase 2](migration-guide.md#phase-2--server-web-output) of the migration guide), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in [the changelog](../packages/ui/CHANGELOG.md), `[0.39.0]`, "Upgrading").
+- **0.38.0** redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web).
+- **0.37.0** moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`.
+- **0.36.0** adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast).
+- **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
