@@ -158,7 +158,13 @@ jest.mock("expo-clipboard", () => ({
  */
 jest.mock("@/client/showcase/lazyGallery", () => {
   const gallery = jest.requireActual("@/client/showcase/gallery");
-  return { LazyPreview: gallery.Preview, LazyBlockStage: gallery.BlockStage };
+  const explore = jest.requireActual("@/client/showcase/explorePreviews");
+  return {
+    LazyPreview: gallery.Preview,
+    LazyBlockStage: gallery.BlockStage,
+    LazyExplorePreview: explore.ExplorePreview,
+    LazyExploreSpotlight: explore.ExploreSpotlight,
+  };
 });
 
 import ExploreScreen from "@/app/(main)/(tabs)/index";

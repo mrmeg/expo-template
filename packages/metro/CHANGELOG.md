@@ -3,6 +3,20 @@
 All notable changes to `@mrmeg/expo-metro` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0]
+
+No app has to change to upgrade from 0.2.0. The plugin is opt-in: the README has the
+`babel.config.js` lines.
+
+### Added
+
+- **`@mrmeg/expo-metro/barrel-imports`**, a Babel plugin that points imports of a
+  barrel at the module defining each export, for barrels tree shaking cannot see
+  through: `react-native` and `react-native-screens` read from CommonJS,
+  `expo-router`'s public entry, and pure re-export files inside `expo-router`. A
+  binding with any use other than a plain named read stays on the barrel.
+  `shouldRewriteBarrels` selects web production client bundles for `api.caller`.
+
 ## [0.2.0]
 
 ### Added

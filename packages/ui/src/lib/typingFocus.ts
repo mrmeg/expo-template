@@ -5,6 +5,11 @@ const TEXT_FIELD =
   "input:not([type='button']):not([type='checkbox']):not([type='color']):not([type='file'])" +
   ":not([type='image']):not([type='radio']):not([type='range']):not([type='reset']):not([type='submit'])";
 
+/** Web: whether `container` holds a text field. */
+export function hasTextField(container: Element | null): boolean {
+  return !!container?.querySelector(TEXT_FIELD);
+}
+
 /** Web: whether the user is in an editable text field inside `container`. */
 export function isTypingInside(container: Element | null): boolean {
   if (!container) return false;

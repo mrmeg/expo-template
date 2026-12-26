@@ -2,12 +2,20 @@
  * Web wrappers that load the overlay engines lazily in one chunk instead of
  * with the initial page bundle.
  *
- * Until the chunk arrives (on the server, during hydration, while downloading,
- * or after an offline / stale-chunk failure), each overlay renders a closed
- * fallback shell that keeps the trigger and page intact and never throws out
- * of the kit. Pressing the trigger (or flipping a controlled `open` prop to
- * `true`) retries a failed load and opens the overlay as soon as the chunk
- * arrives.
+ * Until the chunk arrives (on the server, during hydration, before the visitor
+ * reaches for an overlay, while downloading, or after an offline / stale-chunk
+ * failure), each overlay renders a closed fallback shell that keeps the trigger
+ * and page intact and never throws out of the kit.
+ *
+ * Rendering an overlay does not load the chunk: a closed overlay is a trigger. It
+ * loads once the page is idle (`idlePreload.ts`), or sooner on intent. Hovering or
+ * focusing a trigger starts the download; pressing it (or a controlled or default
+ * `open` of `true`) also opens the overlay as soon as the chunk arrives, and
+ * retries a failed load. The arrival waits for a press in progress (`pressHold.ts`).
+ *
+ * An overlay around a text field (a search field as a Popover's trigger) loads the
+ * chunk as it renders. The chunk's arrival replaces the elements inside, and if focus
+ * started the download that would be while the visitor types.
  *
  * `useSyncExternalStore` with a `null` server snapshot ensures the first
  * render on the server and the hydration pass on the client always produce the
@@ -18,7 +26,9 @@ import { Pressable, Text, View } from "react-native";
 import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
 import { composeRefs } from "../../lib/composeRefs";
 import { useFloatingOverlay } from "../../lib/floatingOverlays";
+import { hasTextField } from "../../lib/typingFocus";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
+import { preloadWhenIdle } from "./idlePreload";
 
 type Engine = typeof import("./engine");
 
@@ -29,6 +39,8 @@ interface RootLink<Self> {
 }
 
 interface FallbackRootState extends RootLink<FallbackRootState> {
+  /** Starts the chunk on a sign the visitor is about to open this overlay. */
+  preload: () => void;
   requestOpen: () => void;
   cancelPendingOpen: () => void;
   /** Called as the fallback trigger leaves the page while it holds keyboard focus. */
@@ -53,8 +65,8 @@ const PendingOpenContext = React.createContext<PendingOpenContextValue | null>(n
 
 const noop = () => {};
 
-/** The popups `closeFloatingOverlays` closes, and whose queued open it drops. A tooltip queues none. */
-const FLOATING = new Set(["dropdownMenu", "popover", "select"]);
+/** The popups `closeFloatingOverlays` closes, and whose queued open it drops. */
+const FLOATING = new Set(["dropdownMenu", "popover", "select", "tooltip"]);
 
 /** What opens a list field besides Enter, which `Pressable` answers itself. */
 const LIST_OPEN_KEYS = [" ", "ArrowDown", "ArrowUp"];
@@ -68,6 +80,8 @@ function FallbackTrigger({
   disabled,
   onPress,
   onPointerEnter,
+  onPointerLeave,
+  onFocus,
   onKeyDown,
   ...props
 }: Record<string, unknown> & {
@@ -114,16 +128,29 @@ function FallbackTrigger({
 
   const handlePress = (event: unknown) => {
     if (typeof onPress === "function") onPress(event);
-    if (!disabled) fallback.requestOpen();
+    if (disabled) return;
+    // A press closes a tooltip, so it drops one that is waiting to show.
+    if (fallback.primitive === "tooltip") fallback.cancelPendingOpen();
+    else fallback.requestOpen();
   };
 
-  const handlePointerEnter =
-    fallback.primitive === "tooltip"
-      ? (event: unknown) => {
-          if (typeof onPointerEnter === "function") onPointerEnter(event);
-          if (!disabled) fallback.requestOpen();
-        }
-      : onPointerEnter;
+  const handlePointerEnter = (event: unknown) => {
+    if (typeof onPointerEnter === "function") onPointerEnter(event);
+    if (disabled) return;
+    const isTouch = (event as { nativeEvent?: { pointerType?: string } } | undefined)?.nativeEvent?.pointerType === "touch";
+    if (fallback.primitive === "tooltip" && !isTouch) fallback.requestOpen();
+    else fallback.preload();
+  };
+
+  const handlePointerLeave = (event: unknown) => {
+    if (typeof onPointerLeave === "function") onPointerLeave(event);
+    if (fallback.primitive === "tooltip") fallback.cancelPendingOpen();
+  };
+
+  const handleFocus = (event: unknown) => {
+    if (typeof onFocus === "function") onFocus(event);
+    if (!disabled) fallback.preload();
+  };
 
   // A labeled `Select` is a combobox, which the browser does not press on Space.
   const isSelect = fallback.primitive === "select";
@@ -144,8 +171,10 @@ function FallbackTrigger({
       {...(isSelect ? { "aria-expanded": false } : null)}
       disabled={disabled}
       onPress={handlePress}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onFocus={handleFocus}
       {...(handleKeyDown !== undefined ? { onKeyDown: handleKeyDown } : null)}
-      {...(handlePointerEnter !== undefined ? { onPointerEnter: handlePointerEnter } : null)}
       {...props}
     />
   );
@@ -198,6 +227,29 @@ function RealTrigger({ Part, primitive, forwardedRef, ...props }: RealTriggerPro
 }
 
 /**
+ * A tooltip opens on a pointer move, and a pointer that came to rest on the fallback
+ * makes none, so this makes the move for it. The fallback drops the wait when the
+ * pointer leaves; `:hover` can't tell, since a new element matches it only later.
+ */
+function RealTooltipTrigger({ forwardedRef, ...props }: RealTriggerProps) {
+  const pending = nearestRoot(React.useContext(PendingOpenContext), props.primitive);
+  const triggerRef = React.useRef<unknown>(null);
+  const composedRef = React.useMemo(() => composeRefs(forwardedRef, triggerRef), [forwardedRef]);
+  const openOnArrival = React.useEffectEvent(() => {
+    const node = triggerRef.current;
+    if (!pending?.consumePendingOpen() || typeof PointerEvent === "undefined") return;
+    if (!(node instanceof Element)) return;
+    node.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+  });
+
+  React.useEffect(() => {
+    openOnArrival();
+  }, []);
+
+  return <RealTrigger {...props} forwardedRef={composedRef} />;
+}
+
+/**
  * Opens through the primitive's own Root, not the `open()` handle on the trigger
  * element: two primitives that share a button overwrite each other's handle.
  */
@@ -224,6 +276,12 @@ function RealPopupTrigger({ useRootContext, ...props }: RealTriggerProps & { use
 export function createLazyOverlayHelpers<E extends Record<string, Record<string, unknown>>>(
   loader: OverlayLoader<E>,
 ) {
+  // Here, not a hook in `lazyRoot`: the React Compiler lifts a callback that captures
+  // nothing from the component up to module scope, out of reach of `loader`.
+  const preloadOnIntent = () => {
+    void loader.load();
+  };
+
   function preloadOverlays(): Promise<void> {
     const promise = loader.load().then(() => undefined);
     // Mark the derived promise handled too so fire-and-forget `preloadOverlays()`
@@ -251,11 +309,11 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       if (part === "Trigger") {
         const triggerProps = { ...props, Part, primitive: String(primitive), forwardedRef: ref };
         const useRootContext = engine[primitive].useRootContext as RootContextHook | undefined;
-        // A tooltip has no root hook, and needs none: it opens on the next pointer move, or on focus.
+        // Only a tooltip has no root hook.
         return useRootContext ? (
           <RealPopupTrigger {...triggerProps} useRootContext={useRootContext} />
         ) : (
-          <RealTrigger {...triggerProps} />
+          <RealTooltipTrigger {...triggerProps} />
         );
       }
       return <Part ref={ref} {...props} />;
@@ -275,13 +333,20 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       const parentPending = React.useContext(PendingOpenContext);
       const pendingOpenRef = React.useRef(false);
       const triggerFocusRef = React.useRef(false);
-      const openProp = props.open as boolean | undefined;
-      // Kick off loading on mount, and retry when a controlled overlay transitions
-      // to `open={true}` after an earlier failed load.
+      // An overlay that is open needs the chunk now. This also retries when a
+      // controlled overlay goes to `open={true}` after an earlier failed load. A
+      // closed one waits for intent on its trigger, or for an idle page: see the top
+      // of this file.
+      const wantsOpen = props.open === true || props.defaultOpen === true;
+      const containerRef = React.useRef<unknown>(null);
+      const composedRef = React.useMemo(() => composeRefs(ref, containerRef), [ref]);
       React.useEffect(() => {
         if (engine) return;
+        const container = containerRef.current;
+        const holdsTextField = typeof Element !== "undefined" && container instanceof Element && hasTextField(container);
+        if (!wantsOpen && !holdsTextField) return preloadWhenIdle(preloadOnIntent);
         void loader.load();
-      }, [engine, openProp]);
+      }, [engine, wantsOpen]);
 
       const pendingOpenContext = React.useMemo<PendingOpenContextValue>(
         () => ({
@@ -325,6 +390,7 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
         () => ({
           primitive: String(primitive),
           parent: parentFallback,
+          preload: preloadOnIntent,
           requestOpen,
           cancelPendingOpen,
           keepTriggerFocus,
@@ -366,7 +432,7 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
         const Container = asChild ? SlotView : View;
         return (
           <FallbackRootContext.Provider key="fallback" value={fallbackState}>
-            <Container ref={ref as never} {...viewProps} />
+            <Container ref={composedRef as never} {...viewProps} />
           </FallbackRootContext.Provider>
         );
       }
