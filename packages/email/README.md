@@ -146,7 +146,9 @@ receipt(brand, data, { sender: { name: "Marsh Lane Flowers", color: "#2F6B4F" } 
 
 Any colour is safe: the ink on it is black or white, whichever reads at 4.5:1,
 and a colour that would vanish into the page gives way to the brand's button
-colours. `sender` changes the picture only. Set From ("Marsh Lane Flowers via
+colours. `sender` changes the picture, not the words: the default copy still says
+"contact Acme support" and "bought something from Acme", so override `copy` and
+`footerCopy` where the reader should turn to the business. Set From ("Marsh Lane Flowers via
 Acme") and Reply-To where you send.
 
 ## Default templates

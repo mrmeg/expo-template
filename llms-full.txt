@@ -3275,7 +3275,9 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
   the render throws without them and adds the List-Unsubscribe headers with them.
 - An email sent for another business (a shop, a contractor) passes
   `sender: { name, color }`, so that business leads and the product stays in the
-  footer. Set From and Reply-To for it where you send.
+  footer. The default words still name the product, so override `copy` (such as
+  `ignore` and `footerNote` in `receipt`) and `footerCopy`. Set From and
+  Reply-To for the business where you send.
 - One action per email: at most one `button`. Say what happens if the reader
   does nothing. Sentence case, no exclamation marks, no "click here", no
   "Success"/"Error" as a message. Subjects name the product and the thing.
