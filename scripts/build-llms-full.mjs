@@ -29,6 +29,12 @@ const sources = [
       "self-contained guide for migrating an existing Expo app to this template's baseline: tier self-assessment, server output config, loaders, ui package, screen templates, verification gates",
   },
   {
+    path: "docs/upgrading.md",
+    title: "Upgrading An App's Packages",
+    summary:
+      "the steps to take the current @mrmeg/expo-ui and @mrmeg/expo-metro in an app that has them, what can break, what to check, what each older version changed",
+  },
+  {
     path: "packages/ui/LLM_USAGE.md",
     title: "@mrmeg/expo-ui Usage",
     summary:

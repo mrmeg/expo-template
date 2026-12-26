@@ -103,6 +103,8 @@ Native's core `Animated` (see [Motion](#motion)). `BottomSheet`, `Slider`, and
 `SegmentedControl` render native `@expo/ui` controls (`SegmentedControl` is
 native except `size="lg"`, which the kit draws). i18n is optional.
 
+Upgrading an app that already has it: [`docs/upgrading.md`](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/upgrading.md).
+
 ## Imports
 
 ```tsx
