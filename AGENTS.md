@@ -29,6 +29,7 @@ unless the user asks for a plan.
 | E2E Tests | [`docs/e2e.md`](docs/e2e.md) | Maestro blank-env smoke suite: flows, setup, selector conventions, CI status |
 | Media Worker Migration | [`docs/media-worker-migration.md`](docs/media-worker-migration.md) | Shared media Worker contract and migration checklist |
 | Media Worker | [`workers/media/README.md`](workers/media/README.md) | The Cloudflare Worker behind the shared media API: deploy and token provisioning; outside the Bun workspace |
+| Static Trial Worker | [`workers/static-trial/README.md`](workers/static-trial/README.md) | A trial: the web build on Cloudflare with prerendered pages as files and Expo Server for the rest; stage, deploy, remove; outside the Bun workspace |
 | Blocks | [`client/blocks/README.md`](client/blocks/README.md) | What a block is, its rules, adding one |
 | UI Package | [`packages/ui/README.md`](packages/ui/README.md) | `@mrmeg/expo-ui` install, setup, components, theming, publishing |
 | Media Package | [`packages/media/README.md`](packages/media/README.md) | `@mrmeg/expo-media` install, setup, processing, server handlers |

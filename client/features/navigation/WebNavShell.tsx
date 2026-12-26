@@ -4,7 +4,7 @@ import { usePathname } from "expo-router";
 import { Drawer } from "@mrmeg/expo-ui/components/Drawer";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
-import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useHydrated, useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles, targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 
@@ -192,12 +192,16 @@ function Wordmark() {
 }
 
 /**
- * First-render value on both sides: the server reads the request's cookie, the
- * browser reads `document.cookie` — the same bytes, so hydration matches.
+ * The visitor's rail, from its cookie. The server reads the request's. The browser's
+ * first render reads what the HTML was made with (`data-ssr-rail`, app/+html.tsx),
+ * which for a prerendered page is not this visitor's cookie, and the cookie from the
+ * next render on.
  */
-function readNavRailCollapsed(): boolean {
-  if (typeof document !== "undefined") return parseNavRailCollapsedCookie(document.cookie);
-  return detectNavRailCollapsedFromRequestScope();
+function readNavRailCollapsed(hydrated: boolean): boolean {
+  if (typeof document === "undefined") return detectNavRailCollapsedFromRequestScope();
+  const stamped = document.documentElement.dataset.ssrRail;
+  if (!hydrated && stamped) return stamped === "collapsed";
+  return parseNavRailCollapsedCookie(document.cookie);
 }
 
 function TopBar({
@@ -238,10 +242,12 @@ export function WebNavShell({ children }: PropsWithChildren) {
   const styles = themedStyles(theme);
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [railCollapsed, setRailCollapsed] = useState(readNavRailCollapsed);
+  const hydrated = useHydrated();
+  const [railChoice, setRailChoice] = useState<boolean | null>(null);
+  const railCollapsed = railChoice ?? readNavRailCollapsed(hydrated);
 
   const setRailCollapsedPersisted = (collapsed: boolean) => {
-    setRailCollapsed(collapsed);
+    setRailChoice(collapsed);
     if (typeof document !== "undefined") document.cookie = navRailCookieString(collapsed);
   };
 

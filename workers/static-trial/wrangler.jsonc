@@ -1,0 +1,28 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "expo-template-static-trial",
+  // Matt's own account. The sign-in reaches others, so it is named here.
+  "account_id": "776658da55f21acb7c2b201bfa3096db",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Expo Server imports its build by name at run time, so those files go up as they are.
+  "base_dir": ".stage",
+  "find_additional_modules": true,
+  "rules": [
+    { "type": "CommonJS", "globs": ["server/**/*.js"], "fallthrough": false },
+    { "type": "Text", "globs": ["server/**/*.json"], "fallthrough": false }
+  ],
+  "assets": {
+    "directory": ".stage/assets",
+    "binding": "ASSETS",
+    // The default would redirect `/_pages/phone/settings.html` and show visitors that address.
+    "html_handling": "none",
+    "not_found_handling": "none",
+    // Files too: left to Cloudflare, a missing chunk gets the one-year lifetime of `_headers`.
+    "run_worker_first": true
+  }
+}
