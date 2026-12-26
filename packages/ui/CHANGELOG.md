@@ -3,6 +3,18 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.49.1]
+
+No app code has to change.
+
+### Fixed
+
+- **Web: a text field keeps the focus and the caret when the overlay chunk arrives.**
+  The arrival replaces what is inside a `Popover` or another overlay, and only the
+  trigger itself got its focus back. Someone typing in a search field in or beside a
+  `PopoverTrigger` on a slow connection lost the rest of the word. An app that focuses
+  the new field itself for this can drop that.
+
 ## [0.49.0]
 
 No app code has to change to upgrade from 0.48.0. Give each `SelectTrigger` an
