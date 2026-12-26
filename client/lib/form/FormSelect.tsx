@@ -115,7 +115,7 @@ export function FormSelect<
         }}
         disabled={disabled}
       >
-        <SelectTrigger size={size} error={!!fieldState.error}>
+        <SelectTrigger size={size} error={!!fieldState.error} accessibilityLabel={label ?? placeholder}>
           <SelectValue placeholder={placeholder} size={size} />
         </SelectTrigger>
         <SelectContent portalHost={portalHost}>
