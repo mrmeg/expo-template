@@ -1,5 +1,6 @@
 import React, { ReactNode, useCallback, useMemo } from "react";
 import {
+  Platform,
   View,
   RefreshControl,
   StyleSheet,
@@ -276,7 +277,12 @@ export function NotificationListScreen({
     section: NotificationSection;
   }) => (
     <View style={styles.sectionHeader}>
-      <EyebrowText accessibilityRole="header" style={{ color: theme.colors.mutedForeground }}>
+      <EyebrowText
+        accessibilityRole="header"
+        // The page's title is its <h1>. Without a level, web would make each group another one.
+        {...(Platform.OS === "web" ? { "aria-level": 2 } : null)}
+        style={{ color: theme.colors.mutedForeground }}
+      >
         {section.title}
       </EyebrowText>
     </View>

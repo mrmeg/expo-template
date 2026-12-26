@@ -67,6 +67,8 @@ import { LazyVideo } from "@/client/components/LazyVideo";
 import { EXPLORE_PREVIEWS, Row, Stack, SwitchPreview } from "./explorePreviews";
 import { useKeySelection, useTheme, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { palette, spacing } from "@mrmeg/expo-ui/constants";
+import { notify } from "@mrmeg/expo-ui/state";
+import { GlassSample, MediaControlSample, PictureStage, ScrubberSample } from "@/client/showcase/samples";
 
 // ---------------------------------------------------------------------------
 // Small shared helpers
@@ -628,6 +630,25 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
     />
   ),
 
+  // Imperative too (`notify`), so the preview is a trigger.
+  Notification: () => (
+    <Button
+      preset="outline"
+      size="sm"
+      text="Show notification"
+      style={CENTERED}
+      onPress={() => notify.success("Profile updated")}
+    />
+  ),
+
+  // What a reader of the page sees: the boundary's own fallback is a screenful.
+  ErrorBoundary: () => (
+    <Stack gap={spacing.xs}>
+      <SansSerifText fontWeight="semibold" style={{ textAlign: "center" }}>Something went wrong</SansSerifText>
+      <Button preset="outline" size="sm" text="Try again" style={CENTERED} />
+    </Stack>
+  ),
+
   EmptyState: () => (
     <EmptyState icon="inbox" title="No results yet" description="Try a different search." />
   ),
@@ -693,6 +714,8 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
       </BottomSheet.Content>
     </BottomSheet>
   ),
+
+  Glass: () => <GlassSample />,
 
   Dialog: () => (
     <Dialog>
@@ -855,6 +878,13 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
   Image: () => <ImagePreview />,
   Video: () => <VideoPreview />,
   MediaViewer: () => <MediaViewerPreview />,
+  MediaControlButton: () => (
+    <PictureStage>
+      <MediaControlSample control="play" />
+      <MediaControlSample control="mute" />
+    </PictureStage>
+  ),
+  MediaScrubber: () => <ScrubberSample />,
   MediaTile: () => <MediaTilePreview />,
   MediaGrid: () => <MediaGridPreview />,
   MediaSelectionBar: () => <MediaSelectionBarPreview />,

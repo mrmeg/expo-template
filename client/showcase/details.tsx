@@ -57,6 +57,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@mrmeg/expo-ui/compone
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
 import { rawThemeColors, spacing } from "@mrmeg/expo-ui/constants";
+import { notify } from "@mrmeg/expo-ui/state";
+import { GlassSample, MaterialLabButton, NotifyPromiseButton, pressed, SampleButton } from "@/client/showcase/samples";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -323,12 +325,12 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   Button: {
     summary: "Six presets and three sizes, with loading, disabled and announced-disabled (aria-disabled) states.",
     variants: [
-      { label: "default", group: "Presets", render: () => <Button preset="default" size="sm" text="Save" /> },
-      { label: "outline", group: "Presets", render: () => <Button preset="outline" size="sm" text="Cancel" /> },
-      { label: "ghost", group: "Presets", render: () => <Button preset="ghost" size="sm" text="Skip" /> },
-      { label: "secondary", group: "Presets", render: () => <Button preset="secondary" size="sm" text="Later" /> },
-      { label: "destructive", group: "Presets", render: () => <Button preset="destructive" size="sm" text="Delete" /> },
-      { label: "link", group: "Presets", render: () => <Button preset="link" size="sm" text="See all" /> },
+      { label: "default", group: "Presets", render: () => <SampleButton preset="default" size="sm" text="Save" /> },
+      { label: "outline", group: "Presets", render: () => <SampleButton preset="outline" size="sm" text="Cancel" /> },
+      { label: "ghost", group: "Presets", render: () => <SampleButton preset="ghost" size="sm" text="Skip" /> },
+      { label: "secondary", group: "Presets", render: () => <SampleButton preset="secondary" size="sm" text="Later" /> },
+      { label: "destructive", group: "Presets", render: () => <SampleButton preset="destructive" size="sm" text="Delete" /> },
+      { label: "link", group: "Presets", render: () => <SampleButton preset="link" size="sm" text="See all" /> },
       { label: "loading", group: "States", render: () => <Button preset="default" size="sm" text="Saving" loading /> },
       { label: "disabled", group: "States", render: () => <Button preset="default" size="sm" text="Save" disabled /> },
       { label: "aria-disabled", group: "States", render: () => <AriaDisabledButton /> },
@@ -694,7 +696,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
         label: "pressable",
         render: () => (
           <View style={{ minWidth: 200 }}>
-            <Card onPress={() => {}}>
+            <Card onPress={pressed("Open report")}>
               <CardHeader>
                 <CardTitle>Open report</CardTitle>
                 <CardDescription>Presses dim; keyboard focus shows the ring.</CardDescription>
@@ -725,7 +727,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
         render: () => (
           <View style={{ minWidth: 260 }}>
             <ItemGroup title="Account" footer="Signed in as jane@example.com">
-              <Item onPress={() => {}}>
+              <Item onPress={pressed("Edit profile")}>
                 <ItemMedia icon="user" />
                 <ItemContent>
                   <ItemTitle>Edit profile</ItemTitle>
@@ -912,6 +914,62 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
   change={{ value: "+12.5%", direction: "up" }}
 />`,
   },
+
+  Glass: {
+    summary:
+      "Three materials, from a thin chip over a picture to a thick panel, and a control variant that is Liquid Glass on iOS 26. Where blur is not available it draws a more opaque fill with the same edge.",
+    variants: [
+      { label: "thin", group: "Materials", render: () => <GlassSample material="thin" /> },
+      { label: "regular", group: "Materials", render: () => <GlassSample material="regular" /> },
+      { label: "thick", group: "Materials", render: () => <GlassSample material="thick" /> },
+      { label: "blur off", group: "Materials", render: () => <GlassSample blur={false} /> },
+      { label: "control", group: "Round button", render: () => <GlassSample control /> },
+      { label: "over a page that scrolls", group: "On a whole screen", render: () => <MaterialLabButton /> },
+    ],
+    usage: `import { Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glass";
+
+<GlassScene style={{ flex: 1 }}>
+  <GlassBackdrop style={{ flex: 1 }}>
+    <ScrollView>{children}</ScrollView>
+  </GlassBackdrop>
+  <Glass material="thin" style={{ position: "absolute", left: 16, bottom: 16, padding: 12 }}>
+    <SansSerifText size="sm">Lake view</SansSerifText>
+  </Glass>
+</GlassScene>`,
+  },
+
+  Notification: {
+    summary:
+      "One toast at a time, drawn by the root UIProvider. Call notify from anywhere; it needs no component on the screen.",
+    variants: [
+      { label: "loading, then the result", render: () => <NotifyPromiseButton /> },
+      {
+        label: "with an action",
+        render: () => (
+          <Button
+            preset="outline"
+            size="sm"
+            text="Archive message"
+            onPress={() =>
+              notify({
+                type: "success",
+                title: "Message archived",
+                action: { label: "Undo", onPress: () => notify.info("Message restored") },
+              })
+            }
+          />
+        ),
+      },
+    ],
+    usage: `notify.success("Profile updated");
+notify({ type: "error", title: "Upload failed", action: { label: "Try again", onPress: retryUpload } });
+
+await notify.promise(saveProfile(), {
+  loading: "Saving…",
+  success: "Profile saved",
+  error: "Couldn't save your profile",
+});`,
+  },
 };
 
 /** Detail content for a component id, or `null` when it isn't seeded yet. */
@@ -919,9 +977,15 @@ export function getComponentDetail(id: string): ComponentDetail | null {
   return COMPONENT_DETAILS[id] ?? null;
 }
 
+/** Components an app reaches through something other than their own name. */
+const IMPORT_LINES: Record<string, string> = {
+  // `UIProvider` draws `Notification`; an app calls `notify`.
+  Notification: "import { notify } from \"@mrmeg/expo-ui/state\";",
+};
+
 /** The import line every detail screen shows, seeded or not. */
 export function importSnippet(id: string, importPath: string): string {
-  return `import { ${id} } from "${importPath}";`;
+  return IMPORT_LINES[id] ?? `import { ${id} } from "${importPath}";`;
 }
 
 /** Spacing between variant tiles — exported so the screen and tests agree. */

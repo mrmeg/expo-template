@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { View, StyleSheet, Platform, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useIsFocused } from "expo-router";
 import { Image } from "expo-image";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
+import { AuthTitleLevelContext } from "./AuthFormCard";
 import { SignInForm } from "./SignInForm";
 import { SignUpForm } from "./SignUpForm";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
@@ -86,6 +88,8 @@ interface AuthScreenProps {
   initialView?: AuthView;
   /** Callback when authentication succeeds */
   onAuthenticated?: () => void;
+  /** The form title's heading level on web: 2 under a page that shows its own title. @default 1 */
+  titleLevel?: 1 | 2;
 }
 
 async function resendVerificationCode(
@@ -111,7 +115,11 @@ function signInCodeRequestError(err: any): string {
 export function AuthScreen({
   initialView = "sign-in",
   onAuthenticated,
+  titleLevel = 1,
 }: AuthScreenProps) {
+  // Screens under the top one stay in the document on web, and only the top
+  // one's title is the page's `<h1>`.
+  const focused = useIsFocused();
   const { t } = useTranslation();
   const { theme } = useTheme();
   const styles = themedStyles(theme);
@@ -619,33 +627,35 @@ export function AuthScreen({
 
   return (
     <AuthScreenFrame styles={styles} theme={theme} appName={appName}>
-      <AuthViewFields
-        view={view}
-        loading={loading}
-        error={error}
-        pendingEmail={pendingEmail}
-        forgotPasswordSuccess={forgotPasswordSuccess}
-        resetPasswordSuccess={resetPasswordSuccess}
-        resending={resending}
-        postVerifyDestination={postVerifyDestination}
-        socialPending={socialPending}
-        socialProviders={socialProviders}
-        onSignIn={handleSignIn}
-        onEmailCodeSignIn={handleContinueWithEmail}
-        onConfirmSignInCode={handleConfirmSignInCode}
-        onResendSignInCode={handleResendSignInCode}
-        onSocialSignIn={handleSocialSignIn}
-        onSignUp={handleSignUp}
-        onPasswordlessSignUp={handlePasswordlessSignUp}
-        onVerify={handleVerify}
-        onResendCode={handleResendCode}
-        onForgotPassword={handleForgotPassword}
-        onResetPassword={handleResetPassword}
-        goToSignIn={goToSignIn}
-        goToSignUp={goToSignUp}
-        goToForgotPassword={goToForgotPassword}
-        goToChangeEmail={goToChangeEmail}
-      />
+      <AuthTitleLevelContext value={focused ? titleLevel : 2}>
+        <AuthViewFields
+          view={view}
+          loading={loading}
+          error={error}
+          pendingEmail={pendingEmail}
+          forgotPasswordSuccess={forgotPasswordSuccess}
+          resetPasswordSuccess={resetPasswordSuccess}
+          resending={resending}
+          postVerifyDestination={postVerifyDestination}
+          socialPending={socialPending}
+          socialProviders={socialProviders}
+          onSignIn={handleSignIn}
+          onEmailCodeSignIn={handleContinueWithEmail}
+          onConfirmSignInCode={handleConfirmSignInCode}
+          onResendSignInCode={handleResendSignInCode}
+          onSocialSignIn={handleSocialSignIn}
+          onSignUp={handleSignUp}
+          onPasswordlessSignUp={handlePasswordlessSignUp}
+          onVerify={handleVerify}
+          onResendCode={handleResendCode}
+          onForgotPassword={handleForgotPassword}
+          onResetPassword={handleResetPassword}
+          goToSignIn={goToSignIn}
+          goToSignUp={goToSignUp}
+          goToForgotPassword={goToForgotPassword}
+          goToChangeEmail={goToChangeEmail}
+        />
+      </AuthTitleLevelContext>
     </AuthScreenFrame>
   );
 }
