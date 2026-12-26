@@ -446,7 +446,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
         label: "sm",
         render: () => (
           <Select>
-            <SelectTrigger size="sm"><SelectValue placeholder="Small" /></SelectTrigger>
+            <SelectTrigger size="sm" accessibilityLabel="Small sample"><SelectValue placeholder="Small" /></SelectTrigger>
             <SelectContent><SelectItem value="a" label="Option A" /></SelectContent>
           </Select>
         ),
@@ -455,7 +455,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
         label: "md",
         render: () => (
           <Select>
-            <SelectTrigger size="md"><SelectValue placeholder="Medium" /></SelectTrigger>
+            <SelectTrigger size="md" accessibilityLabel="Medium sample"><SelectValue placeholder="Medium" /></SelectTrigger>
             <SelectContent><SelectItem value="a" label="Option A" /></SelectContent>
           </Select>
         ),
@@ -464,7 +464,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
         label: "lg",
         render: () => (
           <Select>
-            <SelectTrigger size="lg"><SelectValue placeholder="Large" /></SelectTrigger>
+            <SelectTrigger size="lg" accessibilityLabel="Large sample"><SelectValue placeholder="Large" /></SelectTrigger>
             <SelectContent><SelectItem value="a" label="Option A" /></SelectContent>
           </Select>
         ),
@@ -473,7 +473,7 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
     usage: `const [plan, setPlan] = useState<{ value: string; label: string }>();
 
 <Select value={plan} onValueChange={setPlan}>
-  <SelectTrigger>
+  <SelectTrigger accessibilityLabel="Plan">
     <SelectValue placeholder="Pick a plan" />
   </SelectTrigger>
   <SelectContent>
