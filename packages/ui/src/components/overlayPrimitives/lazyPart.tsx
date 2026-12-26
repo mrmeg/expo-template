@@ -15,7 +15,8 @@
  *
  * An overlay around a text field (a search field as a Popover's trigger) loads the
  * chunk as it renders. The chunk's arrival replaces the elements inside, and if focus
- * started the download that would be while the visitor types.
+ * started the download that would be while the visitor types. On a slow connection it
+ * can still be, so the field that has the focus gets it back.
  *
  * `useSyncExternalStore` with a `null` server snapshot ensures the first
  * render on the server and the hydration pass on the client always produce the
@@ -26,7 +27,7 @@ import { Pressable, Text, View } from "react-native";
 import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
 import { composeRefs } from "../../lib/composeRefs";
 import { useFloatingOverlay } from "../../lib/floatingOverlays";
-import { hasTextField } from "../../lib/typingFocus";
+import { captureFieldFocus, hasTextField, restoreFieldFocus, type FieldFocus } from "../../lib/typingFocus";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
 import { preloadWhenIdle } from "./idlePreload";
 
@@ -64,6 +65,9 @@ const FallbackRootContext = React.createContext<FallbackRootState | null>(null);
 const PendingOpenContext = React.createContext<PendingOpenContextValue | null>(null);
 
 const noop = () => {};
+
+/** Whether a ref holds a DOM element; a renderer without a DOM has no `Element`. */
+const isElement = (node: unknown): node is Element => typeof Element !== "undefined" && node instanceof Element;
 
 /** The popups `closeFloatingOverlays` closes, and whose queued open it drops. */
 const FLOATING = new Set(["dropdownMenu", "popover", "select", "tooltip"]);
@@ -199,6 +203,26 @@ function FallbackSelectValue({
       {(children as React.ReactNode) ?? display}
     </Text>
   );
+}
+
+/**
+ * Notes the text field in use as the fallback leaves the page. Its own component,
+ * placed before the container: React cleans up in that order, and by the time the
+ * container or the Root is cleaned up the elements are gone.
+ */
+function FieldFocusKeeper({
+  containerRef,
+  fieldFocusRef,
+}: {
+  containerRef: React.RefObject<unknown>;
+  fieldFocusRef: React.RefObject<FieldFocus | null>;
+}) {
+  const note = React.useEffectEvent(() => {
+    const container = containerRef.current;
+    fieldFocusRef.current = isElement(container) ? captureFieldFocus(container) : null;
+  });
+  React.useLayoutEffect(() => () => note(), []);
+  return null;
 }
 
 type RootContextHook = () => { onOpenChange: (open: boolean) => void };
@@ -343,10 +367,19 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       React.useEffect(() => {
         if (engine) return;
         const container = containerRef.current;
-        const holdsTextField = typeof Element !== "undefined" && container instanceof Element && hasTextField(container);
+        const holdsTextField = isElement(container) && hasTextField(container);
         if (!wantsOpen && !holdsTextField) return preloadWhenIdle(preloadOnIntent);
         void loader.load();
       }, [engine, wantsOpen]);
+
+      const fieldFocusRef = React.useRef<FieldFocus | null>(null);
+      React.useLayoutEffect(() => {
+        const fieldFocus = fieldFocusRef.current;
+        const container = containerRef.current;
+        if (!engine || !fieldFocus) return;
+        fieldFocusRef.current = null;
+        if (isElement(container)) restoreFieldFocus(container, fieldFocus);
+      }, [engine]);
 
       const pendingOpenContext = React.useMemo<PendingOpenContextValue>(
         () => ({
@@ -432,6 +465,7 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
         const Container = asChild ? SlotView : View;
         return (
           <FallbackRootContext.Provider key="fallback" value={fallbackState}>
+            <FieldFocusKeeper containerRef={containerRef} fieldFocusRef={fieldFocusRef} />
             <Container ref={composedRef as never} {...viewProps} />
           </FallbackRootContext.Provider>
         );
@@ -440,7 +474,7 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       const Part = engine[primitive][part] as unknown as React.ElementType;
       return (
         <PendingOpenContext.Provider key="engine" value={pendingOpenContext}>
-          <Part ref={ref} {...props} />
+          <Part ref={composedRef} {...props} />
         </PendingOpenContext.Provider>
       );
     });
