@@ -220,17 +220,20 @@ on the wire that `first-load` could not see. `previews.tsx` spreads `EXPLORE_PRE
 so each preview has one definition. `gallerySplitPoint.test.ts` holds the module out of
 the cluster and every rail id in it.
 
-## Overlays Load On Intent
+## Overlays Load When Idle
 
 Rendering a closed `Select`, `Dialog`, `DropdownMenu`, `Popover` or `Tooltip` no longer
-fetches [the `engine` chunk](#the-one-split-point-rule): the closed overlay is its
-fallback trigger. Hovering or focusing a trigger starts the download, so it usually
-opens at once. A touch screen has no hover, so there the chunk loads once the page has
-gone idle (`idlePreload.ts`), unless the visitor saves data: without that, the first tap
-on a phone took about 260 ms instead of 45. `wire-budget` emulates a phone's size but
-not its touch, so it does not count those ~37 kB. Pressing a trigger, or a controlled or default `open` of `true`, also opens the
-overlay when the chunk arrives. `preloadOverlays()` still fetches it early, for a page
-where an overlay is likely to be the first thing used.
+fetches [the `engine` chunk](#the-one-split-point-rule) in competition with the page: the
+closed overlay is its fallback trigger. The chunk loads once the page has gone idle
+(`idlePreload.ts`), unless the visitor saves data. Hovering, focusing or pressing a
+trigger, or a controlled or default `open` of `true`, loads it sooner.
+`preloadOverlays()` still fetches it early.
+
+Loading on intent alone was tried and dropped, though it saves ~37 kB for a visitor who
+opens nothing. The chunk's arrival replaces every closed overlay's elements. On intent
+that happens in the middle of use: a click that began on the old trigger was lost, and
+hovering one overlay reset the state inside all the others. An arrival during a press now
+waits for its end (`pressHold.ts`).
 
 Two things to remember in `lazyPart.tsx`. A closed overlay's trigger is the fallback, so
 it must stay usable for as long as the page is open. And a callback inside `lazyRoot`

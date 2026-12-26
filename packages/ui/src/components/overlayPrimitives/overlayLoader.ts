@@ -1,3 +1,5 @@
+import { createPressHold } from "./pressHold";
+
 /**
  * Shared loader for the web overlay primitives chunk.
  *
@@ -9,6 +11,8 @@
  * - Marks its own promise handled so fire-and-forget callers never trigger an
  *   unhandled rejection, while callers that `await` or `.catch()` still receive
  *   the rejection.
+ * - Hands over a loaded module only once no pointer or key is down, because the
+ *   subscribers then replace the element being pressed (`pressHold.ts`).
  */
 export interface OverlayLoader<T> {
   /** Current loaded module, or `null` until a load succeeds. */
@@ -30,6 +34,7 @@ export function createOverlayLoader<T>(
   let loaded: T | null = null;
   let inFlight: Promise<T> | null = null;
   const listeners = new Set<() => void>();
+  const press = createPressHold();
 
   const notify = () => {
     for (const listener of listeners) {
@@ -48,13 +53,19 @@ export function createOverlayLoader<T>(
       raw = Promise.reject(error);
     }
 
-    const attempt = raw.then(
-      (mod) => {
-        loaded = mod;
-        if (inFlight === attempt) inFlight = null;
-        notify();
-        return mod;
-      },
+    const handOver = (mod: T): T | Promise<T> => {
+      const released = press.released();
+      // Asks again after it: another press may have begun.
+      if (released) return released.then(() => handOver(mod));
+      loaded = mod;
+      press.stop();
+      if (inFlight === attempt) inFlight = null;
+      notify();
+      return mod;
+    };
+
+    const attempt: Promise<T> = raw.then(
+      handOver,
       (error) => {
         if (inFlight === attempt) inFlight = null;
         onError?.(error);
@@ -74,6 +85,7 @@ export function createOverlayLoader<T>(
     getSnapshot: () => loaded,
     subscribe: (listener) => {
       listeners.add(listener);
+      if (loaded === null) press.watch();
       return () => {
         listeners.delete(listener);
       };

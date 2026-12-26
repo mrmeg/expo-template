@@ -143,9 +143,14 @@ splitting, servers send nothing to a browser, and dev keeps the stock graph.
 
 A binding with any other use (passed around, a computed read, a name with no target)
 stays on the barrel, and a relative file counts as a barrel only if its top level does
-nothing but declare re-exports, so a side effect is never skipped. The failure mode is
-shipping too much, never breaking. Pass `{ packages: [...] }` to follow barrels in other
-packages that ship compiled CommonJS; the default is `["expo-router"]`.
+nothing but declare re-exports. When the plugin is unsure it ships too much instead of
+breaking. The `import { Stack } from "expo-router"` rows need `expo-router` 58; on SDK 56
+and 57 only the `react-native` and `react-native-screens` rows apply.
+
+Pass `{ packages: [...] }` to follow barrels in other packages that ship compiled
+CommonJS; the default is `["expo-router"]`. Check such a package first: a file its barrel
+re-exports no longer runs unless something imports it, so one that others rely on for a
+side effect (a registration, a polyfill) would be skipped.
 
 Metro's transform cache does not see this plugin. After adding or changing it, delete
 the cache (`/tmp/metro-cache`) or run the export with `--clear`.

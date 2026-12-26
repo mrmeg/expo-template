@@ -7,12 +7,11 @@
  * failure), each overlay renders a closed fallback shell that keeps the trigger
  * and page intact and never throws out of the kit.
  *
- * Rendering an overlay does not load the chunk: a closed overlay is a trigger,
- * and most visitors to a page with a Select never open it. Intent does. Hovering
- * or focusing a trigger starts the download, so the overlay usually opens at once;
- * pressing it (or a controlled or default `open` of `true`) also opens the overlay
- * as soon as the chunk arrives, and retries a failed load. A touch screen has no
- * hover, so there the chunk loads once the page is idle (`idlePreload.ts`).
+ * Rendering an overlay does not load the chunk: a closed overlay is a trigger. It
+ * loads once the page is idle (`idlePreload.ts`), or sooner on intent. Hovering or
+ * focusing a trigger starts the download; pressing it (or a controlled or default
+ * `open` of `true`) also opens the overlay as soon as the chunk arrives, and
+ * retries a failed load. The arrival waits for a press in progress (`pressHold.ts`).
  *
  * An overlay around a text field (a search field as a Popover's trigger) loads the
  * chunk as it renders. The chunk's arrival replaces the elements inside, and if focus
@@ -66,8 +65,8 @@ const PendingOpenContext = React.createContext<PendingOpenContextValue | null>(n
 
 const noop = () => {};
 
-/** The popups `closeFloatingOverlays` closes, and whose queued open it drops. A tooltip queues none. */
-const FLOATING = new Set(["dropdownMenu", "popover", "select"]);
+/** The popups `closeFloatingOverlays` closes, and whose queued open it drops. */
+const FLOATING = new Set(["dropdownMenu", "popover", "select", "tooltip"]);
 
 /** What opens a list field besides Enter, which `Pressable` answers itself. */
 const LIST_OPEN_KEYS = [" ", "ArrowDown", "ArrowUp"];
@@ -81,6 +80,7 @@ function FallbackTrigger({
   disabled,
   onPress,
   onPointerEnter,
+  onPointerLeave,
   onFocus,
   onKeyDown,
   ...props
@@ -128,14 +128,23 @@ function FallbackTrigger({
 
   const handlePress = (event: unknown) => {
     if (typeof onPress === "function") onPress(event);
-    if (!disabled) fallback.requestOpen();
+    if (disabled) return;
+    // A press closes a tooltip, so it drops one that is waiting to show.
+    if (fallback.primitive === "tooltip") fallback.cancelPendingOpen();
+    else fallback.requestOpen();
   };
 
   const handlePointerEnter = (event: unknown) => {
     if (typeof onPointerEnter === "function") onPointerEnter(event);
     if (disabled) return;
-    if (fallback.primitive === "tooltip") fallback.requestOpen();
+    const isTouch = (event as { nativeEvent?: { pointerType?: string } } | undefined)?.nativeEvent?.pointerType === "touch";
+    if (fallback.primitive === "tooltip" && !isTouch) fallback.requestOpen();
     else fallback.preload();
+  };
+
+  const handlePointerLeave = (event: unknown) => {
+    if (typeof onPointerLeave === "function") onPointerLeave(event);
+    if (fallback.primitive === "tooltip") fallback.cancelPendingOpen();
   };
 
   const handleFocus = (event: unknown) => {
@@ -163,6 +172,7 @@ function FallbackTrigger({
       disabled={disabled}
       onPress={handlePress}
       onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
       onFocus={handleFocus}
       {...(handleKeyDown !== undefined ? { onKeyDown: handleKeyDown } : null)}
       {...props}
@@ -214,6 +224,29 @@ function RealTrigger({ Part, primitive, forwardedRef, ...props }: RealTriggerPro
   }, [pending]);
 
   return <Part ref={composedRef} {...props} />;
+}
+
+/**
+ * A tooltip opens on a pointer move, and a pointer that came to rest on the fallback
+ * makes none, so this makes the move for it. The fallback drops the wait when the
+ * pointer leaves; `:hover` can't tell, since a new element matches it only later.
+ */
+function RealTooltipTrigger({ forwardedRef, ...props }: RealTriggerProps) {
+  const pending = nearestRoot(React.useContext(PendingOpenContext), props.primitive);
+  const triggerRef = React.useRef<unknown>(null);
+  const composedRef = React.useMemo(() => composeRefs(forwardedRef, triggerRef), [forwardedRef]);
+  const openOnArrival = React.useEffectEvent(() => {
+    const node = triggerRef.current;
+    if (!pending?.consumePendingOpen() || typeof PointerEvent === "undefined") return;
+    if (!(node instanceof Element)) return;
+    node.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+  });
+
+  React.useEffect(() => {
+    openOnArrival();
+  }, []);
+
+  return <RealTrigger {...props} forwardedRef={composedRef} />;
 }
 
 /**
@@ -276,11 +309,11 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       if (part === "Trigger") {
         const triggerProps = { ...props, Part, primitive: String(primitive), forwardedRef: ref };
         const useRootContext = engine[primitive].useRootContext as RootContextHook | undefined;
-        // A tooltip has no root hook, and needs none: it opens on the next pointer move, or on focus.
+        // Only a tooltip has no root hook.
         return useRootContext ? (
           <RealPopupTrigger {...triggerProps} useRootContext={useRootContext} />
         ) : (
-          <RealTrigger {...triggerProps} />
+          <RealTooltipTrigger {...triggerProps} />
         );
       }
       return <Part ref={ref} {...props} />;
@@ -302,8 +335,8 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       const triggerFocusRef = React.useRef(false);
       // An overlay that is open needs the chunk now. This also retries when a
       // controlled overlay goes to `open={true}` after an earlier failed load. A
-      // closed one waits for intent on its trigger, or for an idle page on a touch
-      // screen: see the top of this file.
+      // closed one waits for intent on its trigger, or for an idle page: see the top
+      // of this file.
       const wantsOpen = props.open === true || props.defaultOpen === true;
       const containerRef = React.useRef<unknown>(null);
       const composedRef = React.useMemo(() => composeRefs(ref, containerRef), [ref]);

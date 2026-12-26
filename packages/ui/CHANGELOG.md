@@ -38,13 +38,12 @@ iOS already worked that way.
 
 ### Changed
 
-- **Web: a closed `Select`, `Dialog`, `AlertDialog`, `DropdownMenu`, `Popover` or
-  `Tooltip` no longer fetches the overlay chunk** (about 36 kB brotli) as it
-  renders. Hovering or focusing its trigger starts the download, and on a touch
-  screen it starts once the page is idle, unless the visitor saves data; pressing
-  it, or a controlled or default `open` of `true`, also opens the overlay when the
-  chunk arrives. An overlay around a text field still loads it at once. A page that
-  wants the chunk ahead of any of that can call `preloadOverlays()`.
+- **Web: the overlay chunk (about 36 kB brotli) loads once the page is idle.** A
+  closed `Select`, `Dialog`, `AlertDialog`, `DropdownMenu`, `Popover` or `Tooltip`
+  fetched it as it rendered, in competition with the page. Hovering, focusing or
+  pressing a trigger, or an `open` of `true`, still loads it sooner, and an overlay
+  around a text field loads it at once. For a visitor who saves data it loads only
+  then. A page that wants it earlier can call `preloadOverlays()`.
 - **Android: `KeyboardAvoidingView` pads by default, as on iOS**, and so do
   `UIProvider`'s root and `DismissKeyboard`. The old default, `height`, sets no
   style once the keyboard is closed, so when the last frames of the closing
@@ -60,6 +59,11 @@ iOS already worked that way.
 
 ### Fixed
 
+- **Web: a click or key press on an overlay's trigger is no longer lost** when the
+  chunk arrives between press and release. The trigger was replaced in the middle of
+  it, so nothing opened.
+- **Web: the first `Tooltip` shows for a pointer that rests on its trigger** while the
+  chunk loads. It waited for the pointer to move again.
 - **Web: typing in a field inside a `PopoverTrigger` keeps the focus.** A search
   field over its results lost it to the first control in the panel as the panel
   opened, so only the first letter typed was kept, and lost it again to the
