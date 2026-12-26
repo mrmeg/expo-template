@@ -38,6 +38,13 @@ iOS already worked that way.
 
 ### Changed
 
+- **Web: a closed `Select`, `Dialog`, `AlertDialog`, `DropdownMenu`, `Popover` or
+  `Tooltip` no longer fetches the overlay chunk** (about 36 kB brotli) as it
+  renders. Hovering or focusing its trigger starts the download, and on a touch
+  screen it starts once the page is idle, unless the visitor saves data; pressing
+  it, or a controlled or default `open` of `true`, also opens the overlay when the
+  chunk arrives. An overlay around a text field still loads it at once. A page that
+  wants the chunk ahead of any of that can call `preloadOverlays()`.
 - **Android: `KeyboardAvoidingView` pads by default, as on iOS**, and so do
   `UIProvider`'s root and `DismissKeyboard`. The old default, `height`, sets no
   style once the keyboard is closed, so when the last frames of the closing

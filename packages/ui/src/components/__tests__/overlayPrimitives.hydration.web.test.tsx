@@ -193,6 +193,40 @@ describe("web overlay SSR and hydration parity", () => {
     });
   });
 
+  it("loads as it renders around a text field, so the chunk never replaces one being typed in", async () => {
+    const engine = createSimpleEngine();
+    const loadModule = jest.fn(async () => engine);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(createOverlayLoader(loadModule));
+    const DialogRoot = lazyRoot("dialog", "Root");
+    const DialogTrigger = lazyPart("dialog", "Trigger");
+    const overlay = (child: React.ReactElement) =>
+      React.createElement(DialogRoot, null, React.createElement(DialogTrigger, null, child));
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(overlay(React.createElement("input", { type: "checkbox", readOnly: true })));
+    });
+    expect(loadModule).not.toHaveBeenCalled();
+    await act(async () => {
+      root.render(React.createElement(View, null, overlay(React.createElement("input"))));
+    });
+    expect(loadModule).toHaveBeenCalledTimes(1);
+
+    const field = host.querySelector("input") as HTMLInputElement;
+    field.focus();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.querySelector("input")).toBe(field);
+    expect(document.activeElement).toBe(field);
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
   describe("a button with both a tooltip and a popover, on the real primitives", () => {
     async function mountBoth() {
       const engine = {

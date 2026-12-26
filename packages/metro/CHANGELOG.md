@@ -3,7 +3,10 @@
 All notable changes to `@mrmeg/expo-metro` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0]
+
+No app has to change to upgrade from 0.2.0. The plugin is opt-in: the README has the
+`babel.config.js` lines.
 
 ### Added
 

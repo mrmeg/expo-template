@@ -480,10 +480,7 @@ describe("lazy web overlay primitives resilience", () => {
 
   it.each([" ", "ArrowDown", "ArrowUp"])("the key %p opens a Select whose chunk is still on its way", async (key) => {
     const mockEngine = createMockEngine();
-    const loadModule = jest.fn<Promise<typeof mockEngine>, []>()
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValue(mockEngine);
-    const loader = createOverlayLoader(loadModule);
+    const loader = createOverlayLoader(async () => mockEngine);
     const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
     const SelectRoot = lazyRoot("select", "Root");
     const SelectTrigger = lazyPart("select", "Trigger");

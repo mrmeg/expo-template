@@ -14,6 +14,10 @@
  * as soon as the chunk arrives, and retries a failed load. A touch screen has no
  * hover, so there the chunk loads once the page is idle (`idlePreload.ts`).
  *
+ * An overlay around a text field (a search field as a Popover's trigger) loads the
+ * chunk as it renders. The chunk's arrival replaces the elements inside, and if focus
+ * started the download that would be while the visitor types.
+ *
  * `useSyncExternalStore` with a `null` server snapshot ensures the first
  * render on the server and the hydration pass on the client always produce the
  * same fallback shell, even if `preloadOverlays()` resolved early.
@@ -23,6 +27,7 @@ import { Pressable, Text, View } from "react-native";
 import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
 import { composeRefs } from "../../lib/composeRefs";
 import { useFloatingOverlay } from "../../lib/floatingOverlays";
+import { hasTextField } from "../../lib/typingFocus";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
 import { preloadWhenIdle } from "./idlePreload";
 
@@ -300,9 +305,13 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       // closed one waits for intent on its trigger, or for an idle page on a touch
       // screen: see the top of this file.
       const wantsOpen = props.open === true || props.defaultOpen === true;
+      const containerRef = React.useRef<unknown>(null);
+      const composedRef = React.useMemo(() => composeRefs(ref, containerRef), [ref]);
       React.useEffect(() => {
         if (engine) return;
-        if (!wantsOpen) return preloadWhenIdle(preloadOnIntent);
+        const container = containerRef.current;
+        const holdsTextField = typeof Element !== "undefined" && container instanceof Element && hasTextField(container);
+        if (!wantsOpen && !holdsTextField) return preloadWhenIdle(preloadOnIntent);
         void loader.load();
       }, [engine, wantsOpen]);
 
@@ -390,7 +399,7 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
         const Container = asChild ? SlotView : View;
         return (
           <FallbackRootContext.Provider key="fallback" value={fallbackState}>
-            <Container ref={ref as never} {...viewProps} />
+            <Container ref={composedRef as never} {...viewProps} />
           </FallbackRootContext.Provider>
         );
       }
