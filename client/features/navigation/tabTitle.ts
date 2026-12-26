@@ -19,7 +19,7 @@ export function tabTitleFor(name: string | undefined): string {
  * screen header is the only top chrome; its table entry starts at "Explore"
  * and the nested navigator's state does not reach the stack's `options`
  * callback, so each tab screen sets the title itself. Web hides that header
- * (`WEB_SHELL_ALWAYS_HEADERLESS`), where this is harmless.
+ * (`isWebHeaderHidden`), where this is harmless.
  */
 export function useTabHeaderTitle(name: NavDestinationName, _options?: { scrollsUnderHeader?: boolean }): void {
   const navigation = useNavigation();

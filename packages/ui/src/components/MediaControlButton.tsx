@@ -130,9 +130,10 @@ export function MediaControlButton({
         styles.base,
         styles[size],
         pressed && !disabled && styles.pressed,
-        focused && !disabled && getFocusRingStyle(),
         // Spread array styles so the Pressable never receives a nested array (web).
         ...callerStyle,
+        // Last, so a caller's `boxShadow` cannot take the ring away.
+        focused && !disabled && getFocusRingStyle(),
       ]}
     >
       <Icon

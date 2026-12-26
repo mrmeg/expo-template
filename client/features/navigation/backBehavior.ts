@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import type { Href } from "expo-router";
 
 /**
  * Same as `router.canGoBack()`, but returns `false` on web.
@@ -16,6 +17,23 @@ export function canGoBack(router: { canGoBack(): boolean }): boolean {
   // the Stack navigator has a screen to go back to. After a refresh,
   // the browser still has history but the navigator has lost its state.
   return hasPreviousEntry && router.canGoBack();
+}
+
+/**
+ * Go back, or replace the screen with `fallback` when there is nothing to go
+ * back to: a page opened by its address, or refreshed. `router.canGoBack()`
+ * alone does not catch that on web, because the navigator puts its anchor
+ * screen under a page opened by address while the browser has no entry for it.
+ */
+export function goBackOr(
+  router: { canGoBack(): boolean; back(): void; replace(href: Href): void },
+  fallback: Href,
+): void {
+  if (canGoBack(router)) {
+    router.back();
+  } else {
+    router.replace(fallback);
+  }
 }
 
 function hasPreviousEntryFromSameOrigin(): boolean | undefined {

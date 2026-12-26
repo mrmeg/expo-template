@@ -4,11 +4,12 @@ import { usePathname } from "expo-router";
 import { Drawer } from "@mrmeg/expo-ui/components/Drawer";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
-import { useDimensions, useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles, targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 
 import { DrawerNavContent } from "@/client/features/navigation/DrawerNavContent";
+import { useNavRailDocks, WEB_NAV_RAIL_WIDTH } from "@/client/features/navigation/navRail";
 import { useWebGlassChromeStyle } from "@/client/features/navigation/webGlassChrome";
 import {
   useWebPageScroll,
@@ -30,10 +31,10 @@ import {
  * native app = tabs, mobile web = overlay, desktop web = rail
  * (mockups/05-mobile.html "Surfaces").
  *
- * Breakpoint: anything wider than a phone (`!useDimensions().isSmallScreen`,
- * width > SCREEN_SIZES.SMALL = 768) can dock the rail. `useDimensions` is
- * SSR-aware, so the server and the first client render pick the same mode and
- * hydration doesn't flash between them.
+ * Breakpoint: anything wider than a phone (`useNavRailDocks`,
+ * width > SCREEN_SIZES.SMALL = 768) can dock the rail. The hook is SSR-aware,
+ * so the server and the first client render pick the same mode and hydration
+ * doesn't flash between them.
  *
  * The rail starts open and its header carries a sidebar toggle. Collapsing it
  * swaps in the same slim top bar the overlay mode uses, whose toggle docks the
@@ -48,9 +49,6 @@ import {
  * under it slide away on scroll down and return on any scroll up
  * (`useWebPageScroll`, which also restores each screen's offset on back).
  */
-
-/** Rail width per the mockups' 248px drawer column. */
-export const WEB_NAV_RAIL_WIDTH = 248;
 
 /**
  * The top bar's height: `spacing.sm` above and below the 36 pt button, plus
@@ -235,8 +233,7 @@ function TopBar({
 }
 
 export function WebNavShell({ children }: PropsWithChildren) {
-  const { isSmallScreen } = useDimensions();
-  const canDock = !isSmallScreen;
+  const canDock = useNavRailDocks();
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   const pathname = usePathname();

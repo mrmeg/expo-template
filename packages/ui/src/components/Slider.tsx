@@ -1,7 +1,7 @@
 import { palette } from "../constants/colors";
 import { interaction } from "../constants/interaction";
 import { useTheme } from "../hooks/useTheme";
-import { hapticLight } from "../lib/haptics";
+import { hapticSelection } from "../lib/haptics";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import React, { useCallback, useRef } from "react";
 import { Platform, StyleProp, View, ViewStyle } from "react-native";
@@ -18,7 +18,7 @@ import { StyledText } from "./StyledText";
  *              stylesheet (see `SLIDER_WEB_CSS`)
  *
  * The public `SliderProps` surface (value / onValueChange / min / max / step /
- * disabled / showValue / size / style) is preserved, and the active track is
+ * disabled / showValue / size / accessibilityLabel / style) is preserved, and the active track is
  * themed with the design system's accent color on every platform. Thumb and
  * inactive-track tints additionally apply on Android and web (iOS draws the
  * system thumb). Haptic feedback fires on each step change, matching the prior
@@ -63,6 +63,17 @@ export interface SliderProps {
   disabled?: boolean;
   /** Show the current value as a label above the track @default false */
   showValue?: boolean;
+  /**
+   * What the slider sets, for a screen reader ("Volume"). Without it only the
+   * value is read. Needs `@expo/ui` 58.0.19 or later: an older one ignores it on
+   * iOS and web, and one before 57.0.21 on Android too.
+   */
+  accessibilityLabel?: string;
+  /**
+   * What changing it does, read after the label. iOS only, from `@expo/ui`
+   * 58.0.19: Compose and `<input>` have no hint.
+   */
+  accessibilityHint?: string;
   /** Style override for outer container */
   style?: StyleProp<ViewStyle>;
 }
@@ -77,6 +88,8 @@ function Slider({
   size: _size = "md",
   disabled = false,
   showValue = false,
+  accessibilityLabel,
+  accessibilityHint,
   style: styleOverride,
 }: SliderProps) {
   const { theme, withAlpha } = useTheme();
@@ -110,7 +123,7 @@ function Slider({
     (next: number) => {
       if (next !== lastValue.current) {
         lastValue.current = next;
-        hapticLight();
+        hapticSelection();
       }
       onValueChange?.(next);
     },
@@ -147,6 +160,8 @@ function Slider({
         maximumValue={max}
         step={step}
         disabled={disabled}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
         onValueChange={handleValueChange}
         style={[
           { width: "100%" },

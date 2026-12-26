@@ -1,6 +1,6 @@
 /**
  * The `color-scheme` cookie the server reads to paint the visitor's theme on
- * the first render. Mirrors ssrOnboarding.test.ts; `requestHeaders()` throws
+ * the first render. Mirrors ssrViewport.test.ts; `requestHeaders()` throws
  * with no active scope, so the ambient form falls back to `undefined`.
  */
 import {
@@ -19,7 +19,7 @@ describe("parseColorSchemeCookie", () => {
 
   it("finds the cookie among others regardless of position and whitespace", () => {
     expect(parseColorSchemeCookie("a=1; color-scheme= dark ;b=2")).toBe("dark");
-    expect(parseColorSchemeCookie("has-seen-onboarding=1;color-scheme=light")).toBe("light");
+    expect(parseColorSchemeCookie("nav-rail-collapsed=1;color-scheme=light")).toBe("light");
   });
 
   it("returns undefined for absent, empty, expired, or unknown values", () => {

@@ -21,7 +21,7 @@ defaults.
 | Token | Light | Dark | Role |
 |---|---|---|---|
 | `surfaceSunken` | `#FAFAFA` | `#0A0A0A` | App chrome (tab bar, rail) |
-| `background` | `#FFFFFF` | `#0A0A0A` | Content; light is also the launch background (dark launch stays `#09090B` in `app.config.ts`) |
+| `background` | `#FFFFFF` | `#0A0A0A` | Content; light and dark are also the launch backgrounds in `app.config.ts` |
 | `card` / `popover` | `#FFFFFF` | `#171717` | Raised surfaces: collection tiles, popovers, sheets |
 | `muted` | `#F5F5F5` | `#262626` | Chips, insets, skeletons |
 | `text` / `foreground` | `#0A0A0A` | `#FAFAFA` | Body text |
@@ -30,10 +30,10 @@ defaults.
 | `accent` / `accentForeground` | `#14B8A6` / `#FFFFFF` | `#2DD4BF` / `#171717` | The one brand color: the selection dot and fills |
 | `link` | `#0F766E` | `#5EEAD4` | Link text (Button `link`, "See all"); the accent is too light to read as text on white |
 | `destructive` / `destructiveForeground` | `#DC2626` / `#FFFFFF` | `#F87171` / `#171717` | Danger |
-| `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status |
+| `success` / `warning` | `#15803D` / `#F59E0B` | `#4ADE80` / `#FBBF24` | Status. Light `warning` is a fill and tint color, 2.15:1 on white: a toast darkens its glyph to 3:1, and a status word is a `tinted` `Badge`, which does the same; other text or icons use `foreground` |
 | `border` / `borderStrong` | `#E5E5E5` / `#D4D4D4` | `#262626` / `#404040` | Hairlines; strong sits on filled surfaces |
-| `input` | `#8E8E8E` | `#666666` | The edge of a control (field, Select, outline Button, OTP cell): 3:1 on `background` and `card`, where `border` stays the quiet hairline |
-| `ring` | `#171717` | `#D4D4D4` | Web focus ring; the soft halo draws it at 50% and clears 3:1 |
+| `input` | `#8E8E8E` | `#666666` | The edge of a control (field, Select, outline Button, OTP cell, unselected Toggle or ToggleGroup item): 3:1 on `background` and `card`, where `border` stays the quiet hairline |
+| `ring` | `#171717` | `#D4D4D4` | Web focus ring; the soft halo draws it at 50% and clears 3:1. A fork's lighter `ring` is drawn stronger to reach 3:1 on `background`, so give it one that is 3:1 or more when solid |
 
 **More contrast.** A second level on top of light/dark (`standard` / `more`,
 following the OS unless the user sets it) swaps a few tokens and inherits the
@@ -74,7 +74,7 @@ Two families at most.
   fall back to the system face. Roles (`StyledText` `semantic`): body
   15/24.75, label 14/21 medium, caption 12/18, subheading 18/27 medium, heading
   22/26.4 semibold, title 28/33.6 semibold; eyebrow 13 medium, sentence case,
-  untracked, `mutedForeground`. Sizes beyond the roles come from the `size`
+  untracked, in the text color unless you pass `mutedForeground`. Sizes beyond the roles come from the `size`
   scale (`xs` 11 … `display` 34).
 - **Serif (display accents):** the `serif` variant. Georgia by default; the
   package's opt-in Newsreader preset (see the package README, Typography) is
@@ -86,16 +86,16 @@ Forks replace faces with `setFonts`, never by patching `node_modules`.
 
 ## Shape, elevation, rhythm
 
-- **Radii** (`spacing.radius*`): 4 chips/checkboxes, 8 controls (Button
-  default, inputs: TextInput, the Select trigger, InputOTP cells) and menu
+- **Radii** (`spacing.radius*`): 4 checkboxes, 8 controls (Button
+  default, filter chips, inputs: TextInput, the Select trigger, InputOTP cells) and menu
   items and thumbnails, 14 collection tiles and dialogs, 24 hero media, full
   for pills and avatars. Sheets keep the platform's corner radius unless an app
   sets one. Forks retune Button (and other slots as the package adds them)
   through `setShape`.
 - **Controls:** the drawn SegmentedControl (web, and `size="lg"`) marks the
-  selection with a raised `background` segment on the `muted` track, not a teal
-  fill; Switch's on-track is `primary`; the web focus ring is a soft 3px `ring`
-  halo.
+  selection with a raised segment on the `muted` track (`background` in light,
+  `borderStrong` in dark), not a teal fill; Switch's on-track is `primary`; the
+  web focus ring is a soft 3px `ring` halo.
 - **Elevation:** surface tiers first, then a hairline. The `subtle` shadow
   (`getShadowStyle("subtle")`, on the `default` Button and on collection tiles
   (`Card`)) is a 1px light shadow in light and nothing in dark, where the 1px
@@ -150,9 +150,9 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `mark.svg` | `assets/images/icon.png` 1024² | `icon`, `ios.icon.light` (dark tile, white frame, teal dot) |
 | `mark-dark.svg` | `icon-dark.png` | `ios.icon.dark` (transparent tile) |
 | `mark-tinted.svg` | `icon-tinted.png` | `ios.icon.tinted` (grayscale for the system tint) |
-| `adaptive-foreground.svg` | `adaptive-icon.png` | Android adaptive foreground, mark at 66 % for the safe zone; background `#09090B` |
+| `adaptive-foreground.svg` | `adaptive-icon.png` | Android adaptive foreground, mark at 66 % for the safe zone; background `#0A0A0A` |
 | `adaptive-monochrome.svg` | `adaptive-icon-monochrome.png` | Android themed icon |
-| `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#09090B` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`; dark is one step off the dark `background`) |
+| `splash-light.svg` / `splash-dark.svg` | `splash-icon.png` / `splash-icon-dark.png` | Splash on `#FFFFFF` / `#0A0A0A` (launch colors set in `app.config.ts`, pinned by `brandAssets.test.ts`) |
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
@@ -163,8 +163,12 @@ sizes and the config wiring.
 ## Looks
 
 A look bundles colors, fonts, shape, and treatments (`segmentedSelection`,
-`switchTrack`, `eyebrow`, `focusRing`, `elevation`) as one named value. The
-default is Refined (`refinedLook`, everything on this page). `classicLook` is
+`switchTrack`, `eyebrow`, `focusRing`, `elevation`, `chrome`, `surface`) as one
+named value. The package default is Refined (`refinedLook`, everything on this
+page). `lumenLook` is Refined with the `chrome: "glass"` treatment, which the
+app's navigation reads to draw its tab bar, top bar and headers as glass over a
+soft ambient glow; it is this template's default style, chosen under Settings →
+Style (`client/features/app/appStyleStore.ts`). `classicLook` is
 the pre-0.35 look: Inter, zinc neutrals, teal selection, radius 10 controls,
 uppercase eyebrow, offset focus ring, layered shadows. `applyLook(look)`
 applies one through `setColors`, `setFonts`, `setShape`, and `setTreatments`;
@@ -173,9 +177,11 @@ Components, Blocks and Templates: `/looks` lists the style references (Refined,
 Classic, Meridian, Glass, Editorial) and `/looks/<id>` applies one across the app
 while the page is open, with its colors, type, shape, treatments and a copyable
 snippet. The sources are `client/showcase/LooksScreen.tsx` and
-`client/showcase/LookDetailScreen.tsx`. Two tools for testing your own palette
-live under it, linked from a Tools group on `/looks`: the Themed Showcase
-(`/looks/themed-showcase`) and the Surface Lab (`/looks/surface-lab`). Package details are in
+`client/showcase/LookDetailScreen.tsx`. Three tools live under it, linked from
+a Tools group on `/looks`: the Themed Showcase (`/looks/themed-showcase`) and
+the Surface Lab (`/looks/surface-lab`) for testing your own palette, and the
+Material Lab (`/looks/material-lab`) for comparing glass materials and blur.
+Package details are in
 [`packages/ui/README.md`](../packages/ui/README.md#looks-and-treatments).
 
 ## What a fork replaces

@@ -20,7 +20,6 @@ import { defaultShapeRadius, defaultTreatments, refinedLook } from "@mrmeg/expo-
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
 import { CodeSnippet } from "./CodeSnippet";
@@ -132,10 +131,6 @@ function LookDetail({ demo }: { demo: DemoLook }) {
   return (
     <>
       <Stack.Screen options={{ title: look.name }} />
-      <Seo
-        title={`${look.name} look - Expo Template`}
-        description={look.description ?? `The ${look.name} look for @mrmeg/expo-ui.`}
-      />
       <Screen
         edges={[]}
         padded={false}

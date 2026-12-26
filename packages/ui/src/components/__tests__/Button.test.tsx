@@ -273,6 +273,44 @@ describe("Button", () => {
       expect(hiddenContentStyle).toEqual(expect.objectContaining({ opacity: 0 }));
     });
 
+    describe("the spinner's color", () => {
+      const spinnerColor = () =>
+        screen.root!.queryAll((node) => node.type === "ActivityIndicator")[0]?.props.color;
+      const labelColor = (label: string) =>
+        (StyleSheet.flatten(screen.getByText(label).props.style) as Record<string, unknown>).color;
+
+      it("is the label's own color by default", async () => {
+        await render(<Button loading text="Save" />);
+        expect(spinnerColor()).toBe("#FAFAFA");
+        expect(labelColor("Save")).toBe("#FAFAFA");
+      });
+
+      it("follows disabledTextStyle, which colors the label while loading", async () => {
+        await render(
+          <Button loading text="Save" disabledStyle={{ backgroundColor: "#F1F5F9" }} disabledTextStyle={{ color: "#64748B" }} />
+        );
+        expect(labelColor("Save")).toBe("#64748B");
+        expect(spinnerColor()).toBe("#64748B");
+      });
+
+      it("lets textStyle win over disabledTextStyle, as on the label", async () => {
+        await render(
+          <Button loading text="Save" textStyle={{ color: "#123456" }} disabledTextStyle={{ color: "#64748B" }} />
+        );
+        expect(labelColor("Save")).toBe("#123456");
+        expect(spinnerColor()).toBe("#123456");
+      });
+
+      it("takes disabledTextStyle when the label is composed from children", async () => {
+        await render(
+          <Button loading disabledTextStyle={[{ fontSize: 12 }, { color: "#64748B" }]}>
+            <Button.Text>Save</Button.Text>
+          </Button>
+        );
+        expect(spinnerColor()).toBe("#64748B");
+      });
+    });
+
     it("preserves the previous resting width while a loading label changes", async () => {
       const { rerender } = await render(
         <Button loading={false}>

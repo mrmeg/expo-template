@@ -186,7 +186,7 @@ export default function ScreenPricingDemo() {
       title="Choose your plan"
       subtitle={
         billingDisabled
-          ? "Billing is disabled in this environment, so the buttons are preview-only."
+          ? "Sample plans and prices. Billing is off in this build, so you can't buy one."
           : "Start free, upgrade when you need more."
       }
       plans={plans}

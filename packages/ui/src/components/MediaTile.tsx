@@ -285,6 +285,8 @@ function MediaTileView({
               disabled={disabled}
               accessible={false}
               focusable={false}
+              // Web reads this one: `focusable` alone leaves a Pressable a Tab stop.
+              tabIndex={-1}
               aria-hidden
               importantForAccessibility="no-hide-descendants"
               testID="media-tile-select-target"

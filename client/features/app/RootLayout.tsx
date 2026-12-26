@@ -5,8 +5,8 @@ if (__DEV__) {
   require("@/client/lib/devtools/ReactotronConfig");
 }
 
-import { useEffect, useState, type ErrorInfo } from "react";
-import { StyleSheet } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, StyleSheet } from "react-native";
 import { Stack, ThemeProvider, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { colors } from "@mrmeg/expo-ui/constants";
@@ -22,14 +22,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@/client/lib/queryClient";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { KeyboardDismissBoundary, KeyboardProvider } from "@/client/features/keyboard/platform";
-import { ErrorBoundary } from "@mrmeg/expo-ui/components/ErrorBoundary";
-import { ErrorScreen } from "@/client/components/ErrorScreen";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { ensureI18nInitialized, initI18n } from "@/client/features/i18n";
-import Config from "@/client/config";
 import { recordPathname } from "@/client/lib/clientNavigation";
 import { validateClientEnv } from "@/client/lib/validateEnv";
-import { captureException, setupSentry } from "@/client/lib/sentry";
+import { setupSentry } from "@/client/lib/sentry";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
 import { useSafariThemeColorSync } from "@/client/features/app/safariThemeColor";
 import { useAppStyle } from "@/client/features/app/appStyleStore";
@@ -38,11 +35,13 @@ import {
   resolveSsrInitialMetrics,
   resolveSsrViewportWidthForRender,
 } from "@/client/features/app/ssrViewportMetrics";
+import { RootErrorBoundary } from "@/client/features/app/RootErrorBoundary";
 import { StartupGate } from "@/client/features/app/StartupGate";
 import { statusBarOptions } from "@/client/features/app/statusBarOptions";
 import { UpdateRequiredGate } from "@/client/features/app/UpdateRequiredGate";
 import { registerApiTokenGetter } from "@/client/features/auth/provider/apiTokenGetter";
-import { useHasSeenOnboarding } from "@/client/features/onboarding/onboardingStore";
+import { RouteSeo } from "@/client/components/RouteSeo";
+import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
 
 // Surface partial-feature env config (e.g. only one Cognito var set) at
 // startup. Always warns, never throws — the template stays runnable when
@@ -59,16 +58,6 @@ registerApiTokenGetter();
 // Make the app's icons (client/icons.json → `bun run icons`) drawable by name
 // before any route renders, on the server as well as the client.
 registerIcons(appIcons);
-
-function reportBoundaryError(error: Error, errorInfo: ErrorInfo) {
-  captureException(error, {
-    contexts: {
-      react: {
-        componentStack: errorInfo.componentStack ?? undefined,
-      },
-    },
-  });
-}
 
 // Stable element reference so `ScreenBackdropContext` never triggers extra
 // subtree re-renders when `RootLayoutContent` updates.
@@ -114,10 +103,7 @@ function RootLayoutContent() {
   // Settings → Style: Refined, or Lumen (glass chrome over an ambient glow).
   useAppStyle();
   const [i18nReady, setI18nReady] = useState(false);
-  // Store state on every platform: web reads localStorage in an effect (see
-  // useAppStartup), so returning visitors see the gate for the first frames
-  // and then the app shell. See client/features/onboarding/onboardingStore.ts.
-  const hasSeenOnboarding = useHasSeenOnboarding();
+  const hasSeenOnboarding = useOnboardingStore((state) => state.hasSeenOnboarding);
   const { ready } = useAppStartup({ fontsLoaded, i18nReady });
 
   // Seed web SSR with a real viewport instead of letting SafeAreaProvider fall
@@ -167,6 +153,7 @@ function RootLayoutContent() {
         {/* FIRST child: it records the entry pathname during render, and every
             screen that reads that record renders below it. */}
         <RouteIdentityObserver />
+        <RouteSeo />
         <SafeAreaProvider initialMetrics={ssrInitialMetrics}>
           {/* Same width the frame above was built from, so useDimensions'
               responsive branches agree with the safe-area layout instead of
@@ -193,12 +180,13 @@ function RootLayoutContent() {
                   ignores it. */}
               <UIProvider keyboardAvoiding={false} haptics="all" webDocumentScroll screenBackdrop={SCREEN_BACKDROP}>
                 <KeyboardDismissBoundary style={styles.keyboardDismissScope}>
-                  <ErrorBoundary
-                    catchErrors={Config.catchErrors}
-                    FallbackComponent={ErrorScreen}
-                    onError={reportBoundaryError}
-                  >
-                    {hasSeenOnboarding ? (
+                  <RootErrorBoundary>
+                    {/* First launch of the iOS or Android app. Never on web, where
+                        an address opens its own page for a visitor, a shared
+                        link and a crawler alike. */}
+                    {Platform.OS !== "web" && !hasSeenOnboarding ? (
+                      <OnboardingGate />
+                    ) : (
                       <Stack
                         screenOptions={{
                           headerShown: false,
@@ -211,10 +199,8 @@ function RootLayoutContent() {
                         <Stack.Screen name="(main)" />
                         <Stack.Screen name="+not-found" />
                       </Stack>
-                    ) : (
-                      <OnboardingGate />
                     )}
-                  </ErrorBoundary>
+                  </RootErrorBoundary>
                   {/* Covers everything above once the server refuses this
                       app version (`update_required`); renders nothing before. */}
                   <UpdateRequiredGate />

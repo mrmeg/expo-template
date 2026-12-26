@@ -124,7 +124,6 @@ const createStyles = (theme: Theme) =>
       borderStyle: "dashed",
       borderColor: theme.colors.border,
       borderRadius: spacing.radiusLg,
-      padding: spacing.lg,
     },
     iconWrapper: {
       width: MEDIA_SIZE,

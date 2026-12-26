@@ -25,6 +25,7 @@ import { Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glas
 
 The back button is a `Pressable` inside `Glass`, not an `IconButton`, which would draw its own fill over the glass.
 
+- Content goes straight inside `Glass`, with no wrapper needed: on web the tint and the edge sit behind whatever it holds, an `Icon` included (before 0.48.0 a bare `Icon` was painted under the tint there).
 - Android 12+ can blur only a target view: the `GlassBackdrop` of the enclosing `GlassScene`, which is why the scene exists. A `Glass` inside its own backdrop (a chip on a photo in the scroll) draws solid there.
 - Glass often draws without blur: Android 11 and older, Reduce Transparency, `blur={false}`, and an app without the optional peers `expo-blur` and `expo-glass-effect` (they load only when a `Glass` draws, so imports work without them). It then uses a more opaque tint with the same edge and shadow. Design text for that solid fill first, so it reads either way.
 - `variant="control"` is Liquid Glass on iOS 26 (`interactive` reacts to touch) and the regular material elsewhere.

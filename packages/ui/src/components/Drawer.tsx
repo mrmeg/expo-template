@@ -1,4 +1,4 @@
-import React, { createContext, use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useReducer, useRef } from "react";
+import React, { createContext, use, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useState, useReducer, useRef } from "react";
 import {
   BackHandler,
   View,
@@ -181,6 +181,12 @@ interface DrawerContentProps extends ViewProps {
   swipeThreshold?: number;
   /** Velocity threshold for quick swipe */
   velocityThreshold?: number;
+  /**
+   * Accessible name for the backdrop, which closes an overlay drawer when
+   * pressed. The rail has no backdrop.
+   * @default translateText("drawer.closeDrawer", "Close drawer")
+   */
+  backdropLabel?: string;
   /** Optional style override */
   style?: StyleProp<ViewStyle>;
   /** Children components */
@@ -472,12 +478,16 @@ function DrawerOverlayContent({
   swipeEnabled = true,
   swipeThreshold = 0.3,
   velocityThreshold = 500,
+  backdropLabel,
   style: styleOverride,
   children,
   ...props
 }: DrawerContentProps) {
   const drawerContext = useDrawerContext();
   const { open, onOpenChange, side, width, closeOnBackdropPress } = drawerContext;
+  // One entry per drawer: the host keeps one element per name, so a second
+  // open drawer under a shared name would replace the first.
+  const portalName = `drawer-portal-${useId()}`;
   const { theme } = useTheme();
   const overlayEdge = useOverlayEdge();
   // `surface: "lit"`: a band of accent light across the panel's top.
@@ -493,8 +503,9 @@ function DrawerOverlayContent({
   // Web modal focus trap, background `aria-hidden`, and focus restoration on close.
   const modalPanelRef = useWebModalFocus(open);
   const { ref: forwardedRef, ...restProps } = props as DrawerContentProps & { ref?: React.Ref<unknown> };
+  const surfaceRef = useRef<unknown>(null);
   const panelRef = useMemo(
-    () => (forwardedRef ? composeRefs(modalPanelRef, forwardedRef) : modalPanelRef),
+    () => composeRefs(modalPanelRef, surfaceRef, forwardedRef),
     [modalPanelRef, forwardedRef],
   );
 
@@ -713,9 +724,10 @@ function DrawerOverlayContent({
   // The keys that dismiss a modal: Android's Back and, on web, Escape. Without
   // them Back left the screen with the drawer still open, and a keyboard user
   // had no way out. An Escape that a layer inside the drawer already handled
-  // (an open menu or select) is left alone, and so is one meant for a sheet that
-  // opened over the drawer: `BottomSheet` is a `<dialog>` on web, so any dialog
-  // that opened after the drawer is above it and closes first.
+  // (an open menu or select) is left alone, and so is one meant for a modal that
+  // opened over the drawer, which is above it and closes first: a `BottomSheet`
+  // (a `<dialog>` on web), a React Native `Modal` (a `div` that closes on keyup,
+  // so it has not handled this keydown yet) or another drawer.
   const dismiss = useEffectEvent(() => onOpenChange(false));
   useEffect(() => {
     if (!open) return undefined;
@@ -727,14 +739,16 @@ function DrawerOverlayContent({
       return () => subscription.remove();
     }
     if (Platform.OS === "web" && typeof document !== "undefined") {
-      const openDialogs = () =>
+      const openModals = () =>
         typeof document.querySelectorAll === "function"
-          ? Array.from(document.querySelectorAll("dialog[open]"))
+          ? Array.from(document.querySelectorAll("dialog[open], [aria-modal=\"true\"]"))
           : [];
-      const below = new Set(openDialogs());
+      const below = new Set(openModals());
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
-        if (openDialogs().some((dialog) => !below.has(dialog))) return;
+        // This drawer's own panel is one of them, and so is a modal it sits in.
+        const panel = surfaceRef.current as Node | null;
+        if (openModals().some((modal) => !below.has(modal) && !(panel && modal.contains(panel)))) return;
         event.preventDefault();
         dismiss();
       };
@@ -790,7 +804,7 @@ function DrawerOverlayContent({
           style={StyleSheet.absoluteFill}
           onPress={handleBackdropPress}
           accessibilityRole="button"
-          accessibilityLabel={translateText("drawer.closeDrawer", "Close drawer") ?? "Close drawer"}
+          accessibilityLabel={backdropLabel ?? translateText("drawer.closeDrawer", "Close drawer") ?? "Close drawer"}
         />
       </Animated.View>
 
@@ -825,7 +839,7 @@ function DrawerOverlayContent({
   );
 
   const contentElement = (
-    <Portal name="drawer-portal">
+    <Portal name={portalName}>
       <FullWindowOverlay>
         {/* Re-provide context inside Portal since Portal breaks context tree */}
         <DrawerContext.Provider value={drawerContext}>
@@ -874,6 +888,7 @@ function DrawerRailContent({
   swipeEnabled: _swipeEnabled,
   swipeThreshold: _swipeThreshold,
   velocityThreshold: _velocityThreshold,
+  backdropLabel: _backdropLabel,
   style: styleOverride,
   children,
   ...props

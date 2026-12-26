@@ -1,14 +1,6 @@
 import React from "react";
-import { Alert, Platform } from "react-native";
+import { notify } from "@mrmeg/expo-ui/state";
 import { WelcomeScreen } from "./Screen";
-
-function showAlert(msg: string) {
-  if (Platform.OS === "web") {
-    window.alert(msg);
-  } else {
-    Alert.alert(msg);
-  }
-}
 
 export default function ScreenWelcomeDemo() {
   return (
@@ -17,18 +9,18 @@ export default function ScreenWelcomeDemo() {
       subtitle="Sign in or create an account to continue."
       primaryAction={{
         label: "Create an account",
-        onPress: () => showAlert("Sign up"),
+        onPress: () => notify.info("You pressed Create an account"),
       }}
       secondaryAction={{
         label: "I already have an account",
-        onPress: () => showAlert("Sign in"),
+        onPress: () => notify.info("You pressed I already have an account"),
       }}
       // Text-only: pass each provider's own logo as `mark` when you have it.
       socialProviders={[
-        { label: "Continue with Google", onPress: () => showAlert("Google") },
-        { label: "Continue with GitHub", onPress: () => showAlert("GitHub") },
+        { label: "Continue with Google", onPress: () => notify.info("You pressed Continue with Google") },
+        { label: "Continue with GitHub", onPress: () => notify.info("You pressed Continue with GitHub") },
       ]}
-      footerText="By continuing, you agree to our Terms of Service and Privacy Policy."
+      footerText="By continuing, you agree to our terms of service and privacy policy."
     />
   );
 }

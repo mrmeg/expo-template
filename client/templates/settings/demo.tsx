@@ -1,28 +1,30 @@
 import React, { useState } from "react";
-import { Alert, Platform } from "react-native";
+import { Button } from "@mrmeg/expo-ui/components/Button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@mrmeg/expo-ui/components/Dialog";
+import { notify } from "@mrmeg/expo-ui/state";
 import { SettingsScreen, type SettingsSection } from "./Screen";
-
-function showAlert(msg: string) {
-  if (Platform.OS === "web") {
-    window.alert(msg);
-  } else {
-    Alert.alert(msg);
-  }
-}
 
 export default function ScreenSettingsDemo() {
   const [notifications, setNotifications] = useState(true);
   const [biometrics, setBiometrics] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [quality, setQuality] = useState("high");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const sections: SettingsSection[] = [
     {
       title: "Account",
       items: [
-        { type: "navigate", label: "Edit profile", onPress: () => showAlert("Edit profile") },
-        { type: "navigate", label: "Change password", onPress: () => showAlert("Change password") },
-        { type: "navigate", label: "Privacy", value: "Public", onPress: () => showAlert("Privacy") },
+        { type: "navigate", label: "Edit profile", onPress: () => notify.info("You pressed Edit profile") },
+        { type: "navigate", label: "Change password", onPress: () => notify.info("You pressed Change password") },
+        { type: "navigate", label: "Privacy", value: "Public", onPress: () => notify.info("You pressed Privacy") },
       ],
     },
     {
@@ -62,10 +64,35 @@ export default function ScreenSettingsDemo() {
     {
       title: "Danger zone",
       items: [
-        { type: "destructive", label: "Delete account", onPress: () => showAlert("Delete account?") },
+        { type: "destructive", label: "Delete account", onPress: () => setConfirmingDelete(true) },
       ],
     },
   ];
 
-  return <SettingsScreen sections={sections} />;
+  return (
+    <>
+      <SettingsScreen sections={sections} />
+      <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+        <AlertDialogContent>
+          <AlertDialog.Header>
+            <AlertDialogTitle>Delete account?</AlertDialogTitle>
+            <AlertDialogDescription>This is a sample. Nothing will be deleted.</AlertDialogDescription>
+          </AlertDialog.Header>
+          <AlertDialog.Footer>
+            <AlertDialogCancel asChild>
+              <Button preset="ghost" size="sm" text="Cancel" />
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button
+                preset="destructive"
+                size="sm"
+                text="Delete"
+                onPress={() => notify.info("You pressed Delete", { messages: ["Nothing was deleted."] })}
+              />
+            </AlertDialogAction>
+          </AlertDialog.Footer>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
 }

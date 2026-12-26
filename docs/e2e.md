@@ -91,7 +91,7 @@ Read before adding a flow.
   `component-detail-playground-stage`, `component-detail-playground-<prop>`,
   `component-detail-pager-next`, `block-open-<id>`, `block-detail`.
 
-- **Tab bar items match by visible label.** `(tabs)/_layout.tsx` uses `NativeTabs`
+- **Tab bar items match by visible label.** `(tabs)/_layout.native.tsx` uses `NativeTabs`
   (`expo-router/native-tabs`), so the bar is a real `UITabBar` /
   `BottomNavigationView` and cannot carry a React `testID`. Labels come from
   `NAV_DESTINATIONS`; rename a destination and the flows need the same rename.
@@ -138,8 +138,9 @@ simulator, runs `bunx expo run:ios --configuration Release`, and calls
 
 These are separate from the Maestro smoke suite above. Use an exclusively owned
 device/emulator. `/auth-demo` uses `AuthWrapper` and the configured auth
-provider: use it for focus, typing, mode-switching, and scroll checks;
-submissions there require a configured test account/provider.
+provider, and shows a "not configured" message without one: set the provider's
+env keys to use its form for focus, typing, mode-switching, and scroll checks.
+Submissions there also require a test account.
 
 The Android input fixes were reproduced against UI 0.25.0 and rechecked with the
 fixed package dist on an Android 16/API 36 arm64 emulator, Expo SDK 58/RN 0.88 RC,

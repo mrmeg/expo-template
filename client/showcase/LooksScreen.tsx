@@ -13,9 +13,9 @@ import { refinedLook } from "@mrmeg/expo-ui/state";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 
-import { Seo } from "@/client/components/Seo";
 import { blurActiveElementOnWeb } from "@/client/features/navigation/blurActiveElementOnWeb";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
 import { LOOK_TOOLS, lookRoute } from "./filters";
 import { DEMO_LOOKS } from "./looks";
 import { LookSwatchStrip } from "./LookSwatches";
@@ -48,10 +48,6 @@ export default function LooksScreen() {
 
   return (
     <>
-      <Seo
-        title="Looks - Expo Template"
-        description="Style references for the @mrmeg/expo-ui base design system: Refined (the default), Classic, Meridian, Glass and Editorial, each with colors, type, shape and a copyable snippet."
-      />
       <Screen
         edges={[]}
         padded={false}
@@ -62,10 +58,13 @@ export default function LooksScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false }}
       >
         <View style={styles.column} onLayout={onLayout}>
-          <SansSerifText size="base" style={styles.intro}>
-            Style references for the base design system. Refined is the default. Open one to
-            preview it across the app, or use the tools to test your own palette.
-          </SansSerifText>
+          <View>
+            <PageHeading screen="(demos)/looks/index" title="Looks" style={styles.pageHeading} />
+            <SansSerifText size="base" style={styles.intro}>
+              Style references for the base design system. Refined is the default. Open one to
+              preview it across the app, or use the tools to test your own palette.
+            </SansSerifText>
+          </View>
 
           <View style={styles.grid} testID="looks-grid">
             {DEMO_LOOKS.map(({ look }) => (
@@ -121,6 +120,7 @@ export default function LooksScreen() {
 }
 
 const createStyles = (theme: Theme) => StyleSheet.create({
+  pageHeading: { marginBottom: spacing.xs },
   intro: { color: theme.colors.mutedForeground },
   scrollContent: {
     flexGrow: 1,

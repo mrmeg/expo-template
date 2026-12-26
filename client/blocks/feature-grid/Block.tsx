@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet, StyleProp, ViewStyle, type DimensionValue } from "react-native";
+import { Platform, View, StyleSheet, StyleProp, ViewStyle, type DimensionValue } from "react-native";
 import { useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
@@ -28,6 +28,10 @@ export interface FeatureGridBlockProps {
   /** Container style override. */
   style?: StyleProp<ViewStyle>;
 }
+
+// A feature sits under the page's title and a section's. Without a level, web
+// renders a header as another `<h1>`.
+const HEADING_LEVEL = Platform.OS === "web" ? { "aria-level": 3 } : null;
 
 const DEFAULT_ITEMS: FeatureGridItem[] = [
   {
@@ -91,7 +95,7 @@ export function FeatureGridBlock({ items = DEFAULT_ITEMS, style: styleOverride }
               {item.icon && (
                 <Icon name={item.icon} size={spacing.iconSm} color={theme.colors.foreground} decorative />
               )}
-              <SansSerifBoldText size="base" style={styles.title} accessibilityRole="header">
+              <SansSerifBoldText size="base" style={styles.title} accessibilityRole="header" {...HEADING_LEVEL}>
                 {item.title}
               </SansSerifBoldText>
             </View>

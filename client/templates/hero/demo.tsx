@@ -1,18 +1,11 @@
 import React from "react";
-import { Alert, Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { EyebrowText } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
+import { notify } from "@mrmeg/expo-ui/state";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { HeroScreen } from "./Screen";
-
-function showAlert(msg: string) {
-  if (Platform.OS === "web") {
-    window.alert(msg);
-  } else {
-    Alert.alert(msg);
-  }
-}
 
 export default function ScreenHeroDemo() {
   return (
@@ -32,7 +25,7 @@ export default function ScreenHeroDemo() {
           layout="centered"
           title="A starting point for your app"
           description="Sign-in, billing and media uploads are wired up, and a library of components covers the rest of the screens."
-          primaryAction={{ label: "Browse the templates", onPress: () => showAlert("Browse the templates") }}
+          primaryAction={{ label: "Browse the templates", onPress: () => notify.info("You pressed Browse the templates") }}
           style={styles.centeredScreen}
         />
       </View>
@@ -46,7 +39,7 @@ export default function ScreenHeroDemo() {
           title="Hero with an image"
           description="The image fills the screen behind a flat scrim, so the text stays readable. Pass your own image."
           image={require("@/assets/images/splash-icon.png")}
-          primaryAction={{ label: "Choose an image", onPress: () => showAlert("Choose an image") }}
+          primaryAction={{ label: "Choose an image", onPress: () => notify.info("You pressed Choose an image") }}
           style={styles.fullBleedScreen}
         />
       </View>

@@ -50,8 +50,8 @@ describe("parseSsrViewportCookie", () => {
   });
 
   it("finds the cookie among others regardless of position", () => {
-    expect(parseSsrViewportCookie("has-seen-onboarding=1; mrmeg-vw=1440")).toBe(1440);
-    expect(parseSsrViewportCookie("mrmeg-vw=1440; has-seen-onboarding=1")).toBe(1440);
+    expect(parseSsrViewportCookie("nav-rail-collapsed=1; mrmeg-vw=1440")).toBe(1440);
+    expect(parseSsrViewportCookie("mrmeg-vw=1440; nav-rail-collapsed=1")).toBe(1440);
     expect(parseSsrViewportCookie("a=b; mrmeg-vw=1440; c=d")).toBe(1440);
   });
 
@@ -81,7 +81,7 @@ describe("parseSsrViewportCookie", () => {
     expect(parseSsrViewportCookie(null)).toBeNull();
     expect(parseSsrViewportCookie(undefined)).toBeNull();
     expect(parseSsrViewportCookie("")).toBeNull();
-    expect(parseSsrViewportCookie("has-seen-onboarding=1")).toBeNull();
+    expect(parseSsrViewportCookie("nav-rail-collapsed=1")).toBeNull();
   });
 });
 

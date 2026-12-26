@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
-import { Seo } from "@/client/components/Seo";
 import { ErrorScreen } from "@/client/templates/error/Screen";
+import { routeMetadata } from "@/client/lib/pageSeo";
+
+export const generateMetadata = routeMetadata;
 
 /**
  * Catch-all for paths no route file matches.
@@ -15,12 +17,9 @@ export default function NotFoundScreen() {
   const router = useRouter();
 
   return (
-    <>
-      <Seo title="Page not found" />
-      <ErrorScreen
-        variant="not-found"
-        primaryAction={{ label: "Go home", onPress: () => router.replace("/") }}
-      />
-    </>
+    <ErrorScreen
+      variant="not-found"
+      primaryAction={{ label: "Go home", onPress: () => router.replace("/") }}
+    />
   );
 }

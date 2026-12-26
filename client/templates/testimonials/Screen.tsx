@@ -1,6 +1,6 @@
 import React from "react";
 import { View, StyleSheet, StyleProp, ViewStyle } from "react-native";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { useDimensions, useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { BodyText, SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
@@ -67,6 +67,7 @@ export function TestimonialsScreen({
 }: TestimonialsScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  const { width } = useDimensions();
 
   return (
     // The page scrolls: at an accessibility text size the title and intro
@@ -85,8 +86,8 @@ export function TestimonialsScreen({
       <SectionHeader title={title} description={description} style={styles.header} />
 
       {/*
-        itemWidth 0.8 + the default gap reproduce the hand-rolled snap row this
-        template used to own; Carousel adds the dot indicators. contentPadding
+        Each card is 0.8 of the column, in points so the first frame is right
+        (a fraction measures against the window until layout). contentPadding
         matches the header's 16pt gutter so the first card lines up with the
         title instead of sitting on Carousel's wider default inset. `flexGrow`
         on the carousel and `flex: 1` on the cards keep the full-height,
@@ -94,7 +95,7 @@ export function TestimonialsScreen({
         to the scroller height, so the card only fills it if it opts in.
       */}
       <Carousel
-        itemWidth={0.8}
+        itemWidth={Math.min(width, MAX_CONTENT_WIDTH) * 0.8}
         contentPadding={spacing.screenPadding}
         style={styles.carousel}
         testID="testimonials-carousel"
@@ -124,15 +125,20 @@ export function TestimonialsScreen({
 // ---------------------------------------------------------------------------
 
 const AVATAR_SIZE = 40;
+const MAX_CONTENT_WIDTH = 640;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     /**
      * Vertical rhythm; Screen adds the safe-area insets and the background.
      * `flexGrow` makes the content at least as tall as the screen, so the
-     * carousel below has room to grow into.
+     * carousel below has room to grow into. Wide screens cap and centre the
+     * column, so a quote keeps a readable line; the cards size to it.
      */
     content: {
+      width: "100%",
+      maxWidth: MAX_CONTENT_WIDTH,
+      alignSelf: "center",
       flexGrow: 1,
       paddingVertical: spacing.xl,
     },

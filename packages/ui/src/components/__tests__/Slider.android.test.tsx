@@ -42,6 +42,10 @@ jest.mock("@expo/ui/jetpack-compose", () => {
   };
 });
 
+jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
+  semantics: (params: unknown) => ({ semantics: params }),
+}));
+
 const nativeProps = {
   value: 2,
   minimumValue: 0,
@@ -101,6 +105,15 @@ describe("NativeSlider (Android variant)", () => {
     expect(slider.props.min).toBe(0);
     expect(slider.props.max).toBe(10);
     expect(slider.props.enabled).toBe(false);
+  });
+
+  it("names the Material slider with its accessibilityLabel", async () => {
+    const { rerender } = await render(<NativeSlider {...nativeProps} />);
+    expect(screen.getByTestId("material-slider").props.modifiers).toBeUndefined();
+    await rerender(<NativeSlider {...nativeProps} accessibilityLabel="Volume" />);
+    expect(screen.getByTestId("material-slider").props.modifiers).toEqual([
+      { semantics: { contentDescription: "Volume" } },
+    ]);
   });
 
   it("is continuous when the step is zero", async () => {

@@ -15,6 +15,7 @@ import { useTheme } from "../hooks/useTheme";
 import { useDimensions } from "../hooks/useDimensions";
 import { spacing } from "../constants/spacing";
 import { createThemedStyles } from "../lib/themedStyles";
+import { webSpacePress } from "../lib/webSpacePress";
 import { translateText } from "../lib/i18n";
 import type { Theme } from "../constants/colors";
 
@@ -362,6 +363,7 @@ export function Carousel({
               }
               hitSlop={DOT_HIT_SLOP}
               onPress={() => handleDotPress(index)}
+              {...webSpacePress()}
               style={styles.dotButton}
             >
               <View

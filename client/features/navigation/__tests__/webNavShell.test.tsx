@@ -7,8 +7,8 @@
  * the SSR viewport context the web build resolves from — there is no way to
  * drive the real hook to a chosen width here. The fake computes its flags
  * from the REAL `SCREEN_SIZES` with the hook's own comparisons, so the
- * boundary tests still pin the spec's "rail when isLargeScreen (strict >
- * MEDIUM)" contract to the actual token.
+ * boundary tests still pin `useNavRailDocks`'s "wider than SMALL" to the
+ * actual token.
  */
 import React from "react";
 import { Animated } from "react-native";
@@ -119,6 +119,7 @@ const route: { pathname: string; params: { category?: string } } = {
   pathname: "/",
   params: {},
 };
+const mockNavigate = jest.fn();
 
 jest.mock("expo-router", () => {
   const React_ = require("react");
@@ -143,6 +144,7 @@ jest.mock("expo-router", () => {
 
   return {
     useRouter: () => ({
+      navigate: (href: string) => mockNavigate(href),
       push: jest.fn(),
       replace: jest.fn(),
       back: jest.fn(),
@@ -376,7 +378,7 @@ describe("DrawerNavContent", () => {
       expect(screen.getByText(String(getBlockCount()))).toBeTruthy();
       expect(screen.getByText(String(SCREEN_TEMPLATES.length))).toBeTruthy();
 
-      // App destinations (Explore is the drawer's Overview, so it isn't repeated).
+      // App destinations (Explore is in Library, so it isn't repeated).
       for (const destination of NAV_DESTINATIONS) {
         if (destination.name === "index") continue;
         expect(screen.getByTestId(`drawer-nav-${destination.name}`)).toBeTruthy();
@@ -392,7 +394,7 @@ describe("DrawerNavContent", () => {
       screen.getByTestId(testID).props.accessibilityState?.selected;
 
     expect(selectedOf("drawer-nav-components")).toBe(true);
-    expect(selectedOf("drawer-nav-overview")).toBe(false);
+    expect(selectedOf("drawer-nav-explore")).toBe(false);
     expect(selectedOf("drawer-nav-blocks")).toBe(false);
     expect(selectedOf("drawer-nav-templates")).toBe(false);
     expect(selectedOf("drawer-nav-settings")).toBe(false);
@@ -419,15 +421,32 @@ describe("DrawerNavContent", () => {
     ).toBe(false);
   });
 
-  it("marks Overview active only on the Explore index", async () => {
+  it("marks Explore active only on the Explore index", async () => {
     await render(<DrawerNavContent />);
 
     expect(
-      screen.getByTestId("drawer-nav-overview").props.accessibilityState?.selected,
+      screen.getByTestId("drawer-nav-explore").props.accessibilityState?.selected,
     ).toBe(true);
     expect(
       screen.getByTestId("drawer-nav-components").props.accessibilityState?.selected,
     ).toBe(false);
+  });
+
+  it("opens Explore from the search box, and navigates nowhere when Explore is already open", async () => {
+    const onNavigate = jest.fn();
+    route.pathname = "/components";
+    const elsewhere = await render(<DrawerNavContent onNavigate={onNavigate} />);
+    await fireEvent.press(screen.getByTestId("drawer-search"));
+    expect(mockNavigate).toHaveBeenCalledWith("/(main)/(tabs)");
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    await elsewhere.unmount();
+
+    mockNavigate.mockClear();
+    route.pathname = "/";
+    await render(<DrawerNavContent onNavigate={onNavigate} />);
+    await fireEvent.press(screen.getByTestId("drawer-search"));
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledTimes(2);
   });
 
   it("shows the category section only on the components gallery", async () => {

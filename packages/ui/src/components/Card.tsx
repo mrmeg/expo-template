@@ -175,11 +175,67 @@ export interface CardHeaderProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** True when `style` sets any of `properties`. */
+function sets(style: ViewStyle | undefined, ...properties: (keyof ViewStyle)[]): boolean {
+  return !!style && properties.some((property) => style[property] != null);
+}
+
+/** Every style property that pads an edge of a box. */
+const PADDING_PROPERTIES: (keyof ViewStyle)[] = [
+  "padding",
+  "paddingVertical",
+  "paddingHorizontal",
+  "paddingTop",
+  "paddingBottom",
+  "paddingLeft",
+  "paddingRight",
+  "paddingStart",
+  "paddingEnd",
+  "paddingBlock",
+  "paddingBlockStart",
+  "paddingBlockEnd",
+  "paddingInline",
+  "paddingInlineStart",
+  "paddingInlineEnd",
+];
+
 function CardHeader({ children, style: styleOverride }: CardHeaderProps) {
   const { styles } = useCardContext();
+  const own = Platform.OS === "web" ? (StyleSheet.flatten(styleOverride) as ViewStyle | undefined) : undefined;
+
+  // iOS and Android: `padding` under `paddingBottom`, the composition the
+  // header has always had. Native resolves the two by property, whatever
+  // order or sheet they come in, so nothing races there, and every caller
+  // style (an `undefined` or `null` edge included) resolves as it always did.
+  //
+  // Web takes the same composition for a caller style that holds a `null`
+  // padding. `null` unsets a property for react-native-web, and the edge then
+  // falls back to the header's `padding`; only the shorthand can be that
+  // fallback.
+  if (Platform.OS !== "web" || PADDING_PROPERTIES.some((property) => own?.[property] === null)) {
+    return (
+      <View style={[styles.header, styles.headerAll, styles.headerBottom, styleOverride]}>
+        {children}
+      </View>
+    );
+  }
+
+  // Web: one longhand per edge (see `createCardStyles`). A longhand beats a
+  // shorthand, so a caller's `padding` or `paddingVertical` would no longer
+  // reach the top and sides as it did over the header's own `padding`: each
+  // edge the caller's shorthand covers is left to it.
+  const all = sets(own, "padding");
 
   return (
-    <View style={[styles.header, styleOverride]}>
+    <View
+      style={[
+        styles.header,
+        styles.headerBottom,
+        !all && !sets(own, "paddingVertical", "paddingBlock", "paddingBlockStart") && styles.headerTop,
+        !all && !sets(own, "paddingInline") && styles.headerSides,
+        styleOverride,
+      ]}
+    >
       {children}
     </View>
   );
@@ -270,10 +326,28 @@ const createCardStyles = (theme: Theme) =>
     cardGhost: {
       backgroundColor: "transparent",
     } as ViewStyle,
+    // The header's padding, one edge to a style (`CardHeader` composes
+    // them). On web it is three longhands, never `padding` with
+    // `paddingBottom` over it: on a server-rendered page a shorthand and its
+    // longhand are two rules that can reach the browser in two sheets, and
+    // then the shorthand won, so the gap under the header was `cardPadding`
+    // until the server had rendered a page that used a Card (#257). The top
+    // and sides are their own styles so `CardHeader` can leave an edge to a
+    // caller's shorthand. Native keeps `headerAll` under `headerBottom`.
     header: {
-      padding: spacing.cardPadding,
-      paddingBottom: spacing.xs,
       gap: spacing.xs,
+    } as ViewStyle,
+    headerAll: {
+      padding: spacing.cardPadding,
+    } as ViewStyle,
+    headerBottom: {
+      paddingBottom: spacing.xs,
+    } as ViewStyle,
+    headerTop: {
+      paddingTop: spacing.cardPadding,
+    } as ViewStyle,
+    headerSides: {
+      paddingHorizontal: spacing.cardPadding,
     } as ViewStyle,
     content: {
       paddingHorizontal: spacing.cardPadding,

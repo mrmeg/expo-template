@@ -525,6 +525,7 @@ const METRO_TYPES_TS = [
   "  type BundleOptimizationOptions,",
   "  type MetroResolveRequest,",
   "} from \"@mrmeg/expo-metro\";",
+  "import { checkExport, type ExportChecks } from \"@mrmeg/expo-metro/export-check\";",
   "",
   "// A config shaped like Expo's MetroConfig: the wrapper must hand back its own type.",
   "interface AppConfig {",
@@ -548,7 +549,10 @@ const METRO_TYPES_TS = [
   "// @ts-expect-error unknown options are rejected at compile time too",
   "withBundleOptimizations(config, { treeShake: true });",
   "",
-  "export { root, barrel, server, owner, flags };",
+  "const checks: ExportChecks = { web: [{ name: \"Polyfill\", marker: \"unknown locale\" }] };",
+  "const kept = (): boolean => checkExport({ exportDir: \"dist\", checks, platforms: [\"web\"] }).ok;",
+  "",
+  "export { root, barrel, server, owner, flags, kept };",
   "",
 ].join("\n");
 
@@ -628,7 +632,17 @@ const METRO_RUNTIME_CJS = [
   "const manifest = JSON.parse(fs.readFileSync(path.join(root, \"package.json\"), \"utf8\"));",
   "assert.equal(manifest.dependencies, undefined);",
   "assert.doesNotMatch(fs.readFileSync(path.join(root, \"index.js\"), \"utf8\"), /\\brequire\\(/);",
-  "console.log(\"metro consumer: flags, resolver, and package shape verified\");",
+  "",
+  "// The installed bin: passes on an export that kept the code, fails on one that dropped it.",
+  "const bundles = path.join(__dirname, \"dist\", \"client\", \"_expo\", \"static\", \"js\", \"web\");",
+  "fs.mkdirSync(bundles, { recursive: true });",
+  "fs.writeFileSync(path.join(__dirname, \"export-checks.json\"), JSON.stringify({ web: [{ name: \"Polyfill\", marker: \"unknown locale\" }] }));",
+  "for (const [bundle, status] of [[\"throw Error('unknown locale')\", 0], [\"void 0\", 1]]) {",
+  "  fs.writeFileSync(path.join(bundles, \"entry.js\"), bundle);",
+  "  const result = spawnSync(path.join(__dirname, \"node_modules\", \".bin\", \"expo-export-check\"), [], { cwd: __dirname, encoding: \"utf8\" });",
+  "  assert.equal(result.status, status, `${result.error ?? \"\"}${result.stdout}${result.stderr}`);",
+  "}",
+  "console.log(\"metro consumer: flags, resolver, export check, and package shape verified\");",
   "",
 ].join("\n");
 
@@ -1319,6 +1333,12 @@ const PACKAGES = {
       { entrypoint: "@mrmeg/expo-ui/state", key: "./state", wildcardReplacement: "" },
       { entrypoint: "@mrmeg/expo-ui/state/globalUIStore", key: "./state/*", wildcardReplacement: "globalUIStore" },
       { entrypoint: "@mrmeg/expo-ui/lib", key: "./lib", wildcardReplacement: "" },
+      { entrypoint: "@mrmeg/expo-ui/lib/i18n", key: "./lib/*", wildcardReplacement: "i18n" },
+      // Platform-split, and a `.tsx` module: `./lib/*` alone reaches neither file.
+      { entrypoint: "@mrmeg/expo-ui/lib/MotionView", key: "./lib/MotionView", wildcardReplacement: "" },
+      // Private modules `./lib/*` would otherwise hand out: a `null` target each.
+      { entrypoint: "@mrmeg/expo-ui/lib/scopeContexts", key: "./lib/scopeContexts", blocked: true },
+      { entrypoint: "@mrmeg/expo-ui/lib/loadNativeFonts", key: "./lib/loadNativeFonts", blocked: true },
       { entrypoint: "@mrmeg/expo-ui/state/lookScope", key: "./state/lookScope", wildcardReplacement: "" },
       // The file an app lists in Jest's `setupFiles`: copied into dist by the build.
       { entrypoint: "@mrmeg/expo-ui/jest-setup", key: "./jest-setup", wildcardReplacement: "" },
@@ -1743,9 +1763,12 @@ const PACKAGES = {
   metro: {
     dir: "packages/metro",
     packageName: "@mrmeg/expo-metro",
-    // Plain CommonJS, one entry point, no build step.
-    exportChecks: [{ entrypoint: "@mrmeg/expo-metro", key: ".", wildcardReplacement: "" }],
-    requiredDocs: ["index.js", "index.d.ts", "README.md", "CHANGELOG.md", "LICENSE"],
+    // Plain CommonJS, no build step.
+    exportChecks: [
+      { entrypoint: "@mrmeg/expo-metro", key: ".", wildcardReplacement: "" },
+      { entrypoint: "@mrmeg/expo-metro/export-check", key: "./export-check", wildcardReplacement: "" },
+    ],
+    requiredDocs: ["index.js", "index.d.ts", "export-check.js", "export-check.d.ts", "README.md", "CHANGELOG.md", "LICENSE"],
     fixtures: [
       {
         prefix: "expo-metro-consumer-",
@@ -1780,7 +1803,7 @@ const PACKAGES = {
         steps: [
           { kind: "assert-surface" },
           { kind: "run", command: "bun", args: ["x", "tsc", "--noEmit"] },
-          { kind: "run", command: "node", args: ["runtime.cjs"], expectStdout: "metro consumer: flags, resolver, and package shape verified" },
+          { kind: "run", command: "node", args: ["runtime.cjs"], expectStdout: "metro consumer: flags, resolver, export check, and package shape verified" },
         ],
       },
     ],
@@ -2126,6 +2149,24 @@ if (providedTarball && !existsSync(providedTarball)) {
   exitWithUsage(`no tarball at ${providedTarball}`);
 }
 
+/**
+ * A `blocked` check: the key's target is `null`, which takes a subpath back
+ * out of a pattern that would match it, and the installed package refuses it.
+ */
+function assertBlockedExport(check, exportsMap, fixtureRoot) {
+  if (!(check.key in exportsMap) || exportsMap[check.key] !== null) {
+    throw new Error(`${check.entrypoint} must be blocked: exports[${JSON.stringify(check.key)}] is not null`);
+  }
+  let resolved;
+  try {
+    resolved = createRequire(join(fixtureRoot, "package.json")).resolve(check.entrypoint);
+  } catch (error) {
+    if (error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED") return;
+    throw error;
+  }
+  throw new Error(`${check.entrypoint} is blocked in the export map but resolved to ${resolved}`);
+}
+
 /** Every declared export target and shipped doc must exist in the installed tree. */
 async function assertInstalledPackageSurface(fixtureRoot) {
   const packageRoot = join(fixtureRoot, "node_modules", target.packageName);
@@ -2137,6 +2178,10 @@ async function assertInstalledPackageSurface(fixtureRoot) {
 
   for (const check of target.exportChecks) {
     const exportValue = manifest.exports[check.key];
+    if (check.blocked) {
+      assertBlockedExport(check, manifest.exports, fixtureRoot);
+      continue;
+    }
     if (!exportValue) {
       throw new Error(`Missing package export map entry for ${check.entrypoint}`);
     }

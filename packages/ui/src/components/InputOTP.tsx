@@ -14,6 +14,7 @@ import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
+import { FieldErrorRegion, useFieldErrorAnnouncement } from "../lib/fieldError";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import { verticalSlopFor } from "../lib/webHitTarget";
 import { translateText } from "../lib/i18n";
@@ -44,7 +45,8 @@ export interface InputOTPProps {
    */
   error?: boolean;
   /**
-   * Error message displayed below the cells
+   * Error message displayed below the cells. Screen readers hear it when it
+   * appears or changes.
    */
   errorText?: string;
   /**
@@ -88,6 +90,12 @@ export interface InputOTPProps {
    * @default translateText("otp.input", "Verification code input")
    */
   accessibilityLabel?: string;
+  /**
+   * Accessible name for each cell. Gets the cell's position, counted from 1,
+   * and the number of cells.
+   * @default (position, total) => translateText("otp.digit", `Digit ${position} of ${total}`)
+   */
+  cellLabel?: (position: number, total: number) => string;
 }
 
 const CELL_WIDTH = 36;
@@ -139,6 +147,7 @@ function InputOTP({
   cellStyle,
   focusedStyle,
   accessibilityLabel,
+  cellLabel,
 }: InputOTPProps) {
   const { theme } = useTheme();
   // `ComponentRef<typeof RNTextInput>` rather than RN 0.88's `TextInputInstance`,
@@ -147,6 +156,7 @@ function InputOTP({
   const [focused, setFocused] = useState(false);
   const styles = themedStyles(theme);
   const hasError = error || !!errorText;
+  useFieldErrorAnnouncement(errorText);
 
   // Active cell index: next empty cell, or last cell when full
   const activeIndex = Math.min(value.length, length - 1);
@@ -226,6 +236,7 @@ function InputOTP({
           translateText("otp.input", "Verification code input") ??
           "Verification code input"
         }
+        aria-invalid={hasError}
         importantForAccessibility="yes"
       />
 
@@ -245,6 +256,7 @@ function InputOTP({
               key={index}
               index={index}
               total={length}
+              label={cellLabel?.(index + 1, length)}
               char={displayChar}
               isActive={isActive}
               hasError={hasError}
@@ -259,11 +271,13 @@ function InputOTP({
       </View>
 
       {/* Error text */}
-      {!!errorText && (
-        <StyledText style={styles.errorText}>
-          {errorText}
-        </StyledText>
-      )}
+      <FieldErrorRegion>
+        {!!errorText && (
+          <StyledText style={styles.errorText}>
+            {errorText}
+          </StyledText>
+        )}
+      </FieldErrorRegion>
     </View>
   );
 }
@@ -274,6 +288,8 @@ function InputOTP({
 interface OTPCellProps {
   index: number;
   total: number;
+  /** The caller's name for this cell (`cellLabel`), if it gave one. */
+  label?: string;
   char: string;
   isActive: boolean;
   hasError: boolean;
@@ -287,6 +303,7 @@ interface OTPCellProps {
 function OTPCell({
   index,
   total,
+  label,
   char,
   isActive,
   hasError,
@@ -314,6 +331,7 @@ function OTPCell({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={
+        label ??
         translateText("otp.digit", `Digit ${index + 1} of ${total}`, { n: index + 1, total }) ??
         `Digit ${index + 1} of ${total}`
       }

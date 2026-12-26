@@ -235,7 +235,7 @@ describe("UploadQueue", () => {
     describe("announcements", () => {
       let announce: jest.SpyInstance;
       beforeEach(() => {
-        announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+        announce = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions").mockImplementation(() => {});
       });
       afterEach(() => announce.mockRestore());
 
@@ -258,8 +258,8 @@ describe("UploadQueue", () => {
         );
 
         expect(announce).toHaveBeenCalledTimes(2);
-        expect(announce).toHaveBeenCalledWith("a.jpg, Uploaded");
-        expect(announce).toHaveBeenCalledWith("b.jpg, Too large");
+        expect(announce).toHaveBeenCalledWith("a.jpg, Uploaded", { queue: true });
+        expect(announce).toHaveBeenCalledWith("b.jpg, Too large", { queue: true });
       });
 
       it("stays quiet while progress ticks or the status text changes within a status", async () => {

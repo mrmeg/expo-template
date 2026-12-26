@@ -6,6 +6,7 @@ import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/Styl
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { Card } from "@mrmeg/expo-ui/components/Card";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
+import { notify } from "@mrmeg/expo-ui/state";
 import { CardGridScreen, type CardGridCategory } from "./Screen";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
@@ -17,14 +18,14 @@ interface Product {
 }
 
 const ALL_PRODUCTS: Product[] = [
-  { id: "1", title: "Wireless Headphones", price: "$79.99", category: "electronics" },
-  { id: "2", title: "Cotton T-Shirt", price: "$24.99", category: "clothing" },
-  { id: "3", title: "Ceramic Vase", price: "$34.99", category: "home" },
-  { id: "4", title: "Bluetooth Speaker", price: "$49.99", category: "electronics" },
-  { id: "5", title: "Linen Pants", price: "$59.99", category: "clothing" },
-  { id: "6", title: "Desk Lamp", price: "$42.99", category: "home" },
-  { id: "7", title: "USB-C Hub", price: "$29.99", category: "electronics" },
-  { id: "8", title: "Wool Sweater", price: "$89.99", category: "clothing" },
+  { id: "1", title: "Wireless headphones", price: "$79.99", category: "electronics" },
+  { id: "2", title: "Cotton T-shirt", price: "$24.99", category: "clothing" },
+  { id: "3", title: "Ceramic vase", price: "$34.99", category: "home" },
+  { id: "4", title: "Bluetooth speaker", price: "$49.99", category: "electronics" },
+  { id: "5", title: "Linen pants", price: "$59.99", category: "clothing" },
+  { id: "6", title: "Desk lamp", price: "$42.99", category: "home" },
+  { id: "7", title: "USB-C hub", price: "$29.99", category: "electronics" },
+  { id: "8", title: "Wool sweater", price: "$89.99", category: "clothing" },
 ];
 
 const CATEGORIES: CardGridCategory[] = [
@@ -69,6 +70,8 @@ export default function ScreenCardGridDemo() {
       data={filteredProducts}
       renderCard={renderCard}
       keyExtractor={(item) => item.id}
+      onCardPress={(item) => notify.info(`You pressed ${item.title}`)}
+      cardAccessibilityLabel={(item) => `${item.title}, ${item.price}`}
       categories={CATEGORIES}
       selectedCategory={selectedCategory}
       onCategoryChange={handleCategoryChange}

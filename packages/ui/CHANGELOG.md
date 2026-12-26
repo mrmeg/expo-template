@@ -3,6 +3,246 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.0]
+
+No app code has to change to upgrade from 0.47.0, unless it uses one of the 12
+icon names Lucide renamed. Every app with a `client/icons.json` runs
+`bunx expo-ui-icons` once, or its `expo-ui-icons --check` fails (both under
+Changed). An app that translates the kit has four new keys: `alert.ok`,
+`errorBoundary.title`, `errorBoundary.description` and `errorBoundary.retry`. An
+app that gave a radio or a `ToggleGroupItem` its own Space key on web, in
+`onKeyDown`, drops it or calls `preventDefault()` there: the kit now presses on
+Space too, and the item would be pressed twice. On a server-rendered web
+route `Tabs`, `Accordion` and `Collapsible` now link each trigger to its panel
+and can come out of a `Hydrated` gate, and an app that wrapped an `Icon` in a
+`View` inside `Glass`, or set a `CardHeader`'s `paddingBottom` to steady the gap
+under it, can drop that. An app that worked around one of the contrast faults
+below can drop that too: a `border` color changed for a `ToggleGroup` or
+`Toggle`, a spinner of its own in a loading `Button`, a focus ring redrawn
+around a `TextInput` with its own radius, and `focusRing: "offset"` or a darker
+`warning` set only to reach 3:1 on the focus halo or the toast's glyph. A test
+that reads `aria-controls` on an `Accordion`, `Collapsible` or `Tabs` trigger
+finds it only once the panel it names is in the document: none in
+server-rendered HTML, none on a closed item or an unselected tab. A test that
+spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error or
+an `UploadQueue` row must spy on `announceForAccessibilityWithOptions`. A web
+test that finds a `MediaViewer`'s counter or a finished `UploadQueue` row by its
+text can find two: what is shown and what is announced.
+
+### Fixed
+
+- **A form's errors are heard.** On web a `TextInput`'s `errorText` was linked to
+  its field but never announced when it appeared, so after a failed submit a
+  screen reader said nothing until the user went back to the field. It is now
+  drawn in a live region. On iOS each field announced its own error at once and
+  cut off the one before, so only the last was heard; they are now queued.
+  `InputOTP` announced its `errorText` on no platform, and on web did not mark
+  its input invalid. It does both.
+- **Web: `UploadQueue` announces an upload that finishes or fails, and
+  `MediaViewer` the item it moves to**, as they did on iOS and Android.
+  react-native-web's `announceForAccessibility` is an empty function. On iOS two
+  uploads that finish together are now both heard.
+- **Web: `error` on a `Checkbox`, `RadioGroup` or `SelectTrigger` sets
+  `aria-invalid`.** It only changed a color. React Native has no such state, so
+  on iOS and Android the app's own text has to say what is wrong.
+- **Web: the state of these controls reaches a screen reader.** react-native-web
+  drops `accessibilityState`, which is where they had it. A `SegmentedControl`
+  now says which segment is selected (`aria-pressed`). A `Button`, `Toggle` or
+  `Switch` that is `loading` is `aria-busy`. A `TextInput` with
+  `editable={false}` is `aria-disabled`, and still `readonly`, so it keeps its
+  Tab stop and its text can be copied.
+- **Web: a `TextInput` keeps the `aria-required` and `aria-invalid` you pass.**
+  Its own `required`, `error` and `errorText` overwrote them even when unset.
+- **`haptics="off"` turns every control off.** On iOS and Android a `RadioGroup`,
+  a `Slider` and a `TextInput`'s clear button vibrated whatever `<UIProvider
+  haptics>` or `setHaptics` said. They now follow it like the other controls, and
+  still vibrate under `"selection"` (the default) and `"all"`.
+- **Web: `UIProvider` keeps the scheme of an `InitialSchemeProvider` around it.**
+  Without its own `initialScheme` it reset the hint, so under it a dark-mode
+  visitor's server render and first client render had the light theme's values
+  (`useTheme().scheme`, `theme.dark`, shadows). Nothing changes for an app that
+  passes `initialScheme`, or on iOS and Android.
+- **Two open `Drawer`s are both on screen.** They shared one place in the portal,
+  so opening a second one, such as a filter drawer over a menu, took the first
+  away until something rendered it again.
+- **README and component docs: examples and tables that were wrong.** A `Button`
+  example with a bare string child, which crashes on iOS and Android, now uses
+  `text`. `Video` needs `expo-image` as well as `expo-video`. The tables for
+  `UIProvider` props, hooks, components and shape slots list what was missing.
+- **Web: Escape with a `Modal` open over a `Drawer` closed both.** The drawer
+  left the key alone only for a `<dialog>`, such as a `BottomSheet`. A React
+  Native `Modal` is a `div` on web and closes when the key comes up, so the
+  drawer had already closed by then, and what was typed in the `Modal` was
+  lost. The same went for a `MediaViewer` over a drawer, and with two drawers
+  open Escape closed the one underneath. Now the modal on top closes and the
+  drawer stays for the next Escape. An app that ignored `onOpenChange(false)`
+  while one of its own dialogs was open can drop that.
+- **Web: Space selects a radio, a single-select `ToggleGroup` item, a
+  `ThemeSelector` option and a `Carousel` dot.** react-native-web presses on
+  Space only when the element is a `<button>`, and these are not, so Space
+  scrolled the page and selected nothing. In a `RadioGroup` with nothing chosen
+  that is the key a keyboard user reaches for first. Enter and the arrow keys
+  work as they did. Space on a `Switch` already toggled it, and no longer
+  scrolls the page too, nor toggles a switch that a save has just disabled.
+- **Web: arrow keys follow the order on screen in `RadioGroup`, `Tabs`,
+  `ToggleGroup` and `DropdownMenu`.** After focus left a group and came back, an
+  arrow could go to the wrong item: from the second of four, Right went to the
+  first. In `RadioGroup` and `Tabs` the arrows also select, so it chose the wrong
+  radio or opened the wrong tab. A menu item that appeared while the menu was
+  open came last, wherever it was drawn. Radix orders items by a `data-*`
+  attribute that react-native-web drops, and fell back to the order they last
+  rendered; the kit now sets it. An app that turned `rovingFocus` off on a
+  `ToggleGroup` because of this can drop that.
+- **Web: `ThemeSelector` is one Tab stop and the arrow keys choose**, like any
+  radio group. Each of its three options was a stop and the arrows did nothing.
+- **Web: a labeled `RadioGroupItem` or `Checkbox` is one Tab stop.** The row
+  around the control was a second one, with no name or role, and so was the
+  hidden select target of a `MediaTile`. The kit already marked all three
+  `focusable={false}`, but react-native-web gives every `Pressable` a `tabIndex`
+  of 0 and lets it win. If your own `Pressable` must not be a Tab stop, set
+  `tabIndex={-1}` as well.
+- **Web: the gap under a `CardHeader` no longer depends on what the server
+  rendered first.** The header set `padding` and then `paddingBottom`. On a
+  server-rendered page those are two CSS rules, and they can reach the browser
+  in two style sheets (the one in the server's HTML and the one the page
+  builds). While the server had not yet rendered a card, only `padding` was in
+  its sheet and it won, so the gap under the header was 16 instead of 4 until
+  some page with a card had been rendered. On web the header now writes
+  `paddingTop`, `paddingHorizontal` and `paddingBottom`. Every `style` you
+  pass resolves as it did: a `padding`, `paddingVertical` or
+  `paddingHorizontal` still sets the top and sides, and `paddingBottom` the
+  gap under the header. iOS and Android keep the header's style as it was,
+  where the two never raced.
+- **Web: the same pair is gone from `TextInput` and `EmptyState`.** An
+  underlined or filled web `TextInput` set `borderWidth: 0` and then
+  `borderBottomWidth: 2`, so its bottom edge could be missing in the same
+  window; each variant now writes its border width once. A bordered
+  `EmptyState` set `padding` under the `paddingVertical` and
+  `paddingHorizontal` every `EmptyState` has, so its top and bottom padding
+  could be 24 instead of 32; the unused `padding` is removed. A test now loads
+  every kit module as iOS, Android and web and fails on a style object that
+  sets a shorthand and one of its longhands.
+- **Web: `Accordion`, `Collapsible` and `Tabs` link each trigger to its
+  panel.** They carried the ids of the Radix engine under them, and on a
+  server-rendered route those differ between the server's HTML and the
+  hydrated page: every `Accordion` trigger's `aria-controls` and the open
+  panel's `aria-labelledby` named ids that were on no element, and each trigger
+  id was in the document twice (the web primitive renders a hidden button
+  beside the visible one). The same went for a `Collapsible` or a tab opened
+  after hydration. Each trigger and its panel now carry the kit's own pair,
+  which matches in the server's HTML, after hydration and when a panel opens
+  later, and no id is repeated. A trigger's `aria-controls` is written once
+  the panel it names has mounted, and removed when that panel goes: the
+  server's HTML has none, and a selected tab or an open item whose content is
+  not rendered yet names nothing. An `id`, `aria-controls` or `aria-labelledby`
+  you pass to a trigger or a panel is kept, and the other half's link names
+  the id you gave. A tab `value` with a space in it no longer splits
+  `aria-controls` in two. `Tabs` and `Collapsible` no longer log React's
+  attribute mismatch in development. `Accordion` still does, for its hidden
+  button, whose own id and `aria-controls` the kit removes once the trigger has
+  mounted. iOS and Android are unchanged.
+- **Web: an `Icon` straight inside `Glass` is painted over the tint.** The tint
+  and the edge are positioned layers, which a browser paints over content that
+  is not positioned, so an `Icon` (a bare `<svg>`) with no `View` around it was
+  drawn under them. Both layers now sit behind whatever the `Glass` holds, and
+  the `Glass` keeps a stacking context of its own (`isolation`) whatever
+  `position` or `zIndex` your `style` gives it. `View` and text children, and
+  native, look the same as before.
+- **`Alert.show`'s default "OK" and `ErrorBoundary`'s fallback can be
+  translated.** They were the last built-in strings outside
+  `configureExpoUiI18n`. `alert.ok`, `errorBoundary.title`,
+  `errorBoundary.description` and `errorBoundary.retry` join the key table in
+  the README, with today's English as the fallback. A translator that throws
+  leaves these in English, so the alert still shows and the fallback still draws.
+- **`SegmentedControl`'s `tintColor` note says what dark mode draws.** The
+  selected segment under the `"surface"` treatment is `background` in light and
+  `borderStrong` in dark (since 0.47.0); the prop's doc, the README and
+  `docs/brand.md` still said `background` for both. No behavior changed.
+
+- **An unselected `ToggleGroup` or `Toggle` item has a visible edge.** The
+  `default`, `outline` and `chip` items of a group, and the `default` `Toggle`,
+  drew it in `border`, 1.26:1 on the light background and 1.31:1 on the dark
+  one. They now draw `input`, as `Select`, `InputOTP` and the outline `Button`
+  do: 3.28:1 and 3.45:1. A selected item keeps its `primary` edge and fill.
+- **`Button`'s spinner is the color of its label.** It took the preset's text
+  color and ignored `disabledTextStyle`, so a loading button with a `muted`
+  `disabledStyle` had a near-white spinner on near-white. It now takes the color
+  the label has in that state, `textStyle` and `disabledTextStyle` included,
+  and a button whose label is composed from children takes it from those props
+  too. A button that sets neither looks the same.
+- **Web: the focus ring of a `TextInput` follows the field's corners.** A field
+  with its own `borderRadius`, or a single corner, in `style` or `focusedStyle`
+  got a ring at the look's field radius, such as an 8 px ring on a 26 px pill.
+- **Web: the soft focus halo reaches 3:1 with a brand-colored `ring`.** It drew
+  every `ring` at 50%, which clears 3:1 only when `ring` is near black (near
+  white in dark). A lighter one is now drawn just strong enough to reach 3:1 on
+  `background`: `#0F766E` on white goes from 2.14:1 to 3.07:1, at 70%. The
+  default ring is unchanged. A `ring` under 3:1 when solid is drawn solid, and
+  needs a darker value to pass.
+- **Web: keyboard focus draws one ring, not two.** `Button`, `IconButton`,
+  `Checkbox`, `RadioGroup`, `Switch`, `Toggle`, `ToggleGroup`, `AudioPlayer`,
+  `MediaScrubber` and `MediaControlButton` drew the kit's ring and left the
+  browser's blue outline on as well. `getFocusRingStyle()` now replaces that
+  outline with a transparent one, so your own controls that use it get one ring
+  too, and Windows high contrast, which drops the kit's ring, paints the outline
+  in a system color. If you draw that ring on a box inside the focused element,
+  set `outlineStyle: "none"` on the element while it shows.
+- **Web: a `boxShadow` in `style` no longer takes the focus ring away.** On
+  these controls and on `Tabs`, `Select`, `Accordion` and `Collapsible` it
+  replaced the ring, and the last four then showed nothing on keyboard focus.
+- **Web: a click on a small `Button` or `Toggle` focuses it.** The strip that
+  brings its target to 44 px took the focus instead, so a drawer or dialog
+  opened by a click near the edge gave the focus back to an unnamed box.
+- **A toast's status glyph reads at 3:1.** The default light `warning` was
+  2.15:1 on the toast. The glyph alone is now moved toward the toast's text
+  color until it reaches 3:1 (`#C6800B`, 3.23:1), and so is a look's own status
+  color, such as `classicLook`'s light `success`. The tokens keep their values.
+  A `warning` changed only in `getThemeCssVariables` is not seen here: give
+  `setColors` the same overrides, as the README says.
+
+### Added
+
+- **`Slider` takes an `accessibilityLabel`**, and an `accessibilityHint` on iOS.
+  It had no way to be named, so a screen reader read its value and not what it
+  sets. Give every slider one; a label on a `View` around it does not reach the
+  control on web. It needs `@expo/ui` 58.0.19 or later. On SDK 56 and 57 iOS and
+  web ignore it, because Expo's slider there takes no label, and so does Android
+  before 57.0.21.
+- **Label props for the names 0.47.0 made translatable.** A key translates a
+  name everywhere; these name one control in one place, and win over the key:
+  `TextInput` takes `clearLabel`, `showPasswordLabel`, `hidePasswordLabel` and
+  `errorLabel` (the web error icon); `BottomSheet` takes `closeLabel` for the X
+  it adds itself; `Drawer.Content` takes `backdropLabel`; `InputOTP` takes
+  `cellLabel={(position, total) => …}`. The defaults are unchanged.
+- **`lib/*` modules are importable by subpath**, such as
+  `@mrmeg/expo-ui/lib/i18n` or `@mrmeg/expo-ui/lib/mediaTime`, for code that
+  should not load the whole `lib` barrel: each module the barrel exports, plus
+  `lib/mediaZoom` and `lib/webFullscreen`. `MotionView` and `overlays`
+  resolve to their native file on iOS and Android. The package's internal
+  modules are blocked under their own names; do not import what the barrel does
+  not export.
+- **`webSpacePress`** (`@mrmeg/expo-ui/lib`) gives your own `Pressable` with a
+  role other than `button` the same Space key on web:
+  `<Pressable accessibilityRole="radio" onPress={choose} {...webSpacePress()} />`.
+
+### Changed
+
+- **The Lucide snapshot moves from 1.77.0 to 1.93.0, which renames 12 icons.**
+  `expo-ui-icons` rejects an old name in `client/icons.json` and names the new
+  one: `accessibility` → `person-wheelchair-mobility`, `bike` →
+  `person-cycling`, `link-2` → `link-horizontal`, `link-2-off` →
+  `link-horizontal-off`, `navigation-2` → `navigation-vertical`,
+  `navigation-2-off` → `navigation-vertical-off`, `person-standing` →
+  `person-arms-spread`, `rectangle-landscape-play` →
+  `rectangle-horizontal-play`, `square-split-horizontal` →
+  `square-axis-vertical`, `square-split-vertical` → `square-axis-horizontal`,
+  `unlink` → `link-broken` and `unlink-2` → `link-horizontal-broken`. A name
+  your code gets at runtime, such as from a database, is not checked: an old one
+  draws nothing and warns in development. Run
+  `bunx expo-ui-icons` (and `bunx expo-ui-icons tabs`) after upgrading, even
+  with none of them. Of the glyphs the kit itself draws, only `smartphone`
+  (`ThemeSelector` on iOS and Android) looks different: it is narrower.
+
 ## [0.47.0]
 
 No app code has to change to upgrade from 0.46.0. On web, anything opened from

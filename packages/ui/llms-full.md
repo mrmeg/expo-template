@@ -79,7 +79,8 @@ Two pieces follow, and both are needed:
 A server-rendered web route paints the visitor's scheme when the root is wrapped
 in `<InitialSchemeProvider scheme>` (`state`), with `"light"`/`"dark"` read from
 a cookie on both server and client; `useTheme()` uses it until the store has
-loaded. `localStorage` is not available to the server, so a first render that
+loaded. `<UIProvider initialScheme>` sets it for the tree below, and without the
+prop keeps the scheme of the provider around it. `localStorage` is not available to the server, so a first render that
 reads it fails hydration.
 
 On web, animate with `useNativeDriver: shouldUseNativeDriver` (`lib`) and put
@@ -129,9 +130,9 @@ is plain CSS and the web bundle carries no animation library. Jest needs
   value inside a fixed track).
 - Call `setFonts` before mount: an overridden `sansSerif` is what tells
   `useResources` to skip the Allo download. `setShape` slots reach several
-  components: `input` is TextInput, Select and InputOTP; `card` is Card,
-  StatCard, a bordered EmptyState and SkeletonCard; `sheet` is the BottomSheet's
-  top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
+  components: `button` is Button and a chip ToggleGroup; `input` is TextInput,
+  Select and InputOTP; `card` is Card, StatCard, a bordered EmptyState,
+  SkeletonCard and the toasts; `sheet` is the BottomSheet's top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
   `style` still win.
 - An extra color token is declared by augmenting `ThemeColorExtensions`, with
   every key in both schemes (README "Extending the palette").
@@ -218,8 +219,8 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 ## Component Use-Case Index
 
 Check this before writing an app-local primitive. Everything comes from
-`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except the
-media components below.
+`@mrmeg/expo-ui/components` or `@mrmeg/expo-ui/components/<Name>`, except
+`Glass` and the media components below (subpath-only).
 
 <!-- component-index:start -->
 | Component | Use for |
@@ -243,7 +244,7 @@ media components below.
 | [EmptyState](docs/components/EmptyState.md) | No-data or recoverable error regions |
 | [ErrorBoundary](docs/components/ErrorBoundary.md) | React render error fallback |
 | [Glass](docs/components/Glass.md) | Chrome floating over content: back button, chip, buy bar |
-| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
+| [Hydrated](docs/components/Hydrated.md) | Holding a Radix-backed overlay (Select, DropdownMenu, Popover) until hydration on a server-rendered web route |
 | [Icon](docs/components/Icon.md) | Registered Lucide glyphs or custom art with theme tokens |
 | [IconButton](docs/components/IconButton.md) | Icon-only command |
 | [Image](docs/components/Image.md) | Any picture |
@@ -286,9 +287,11 @@ media components below.
   a flip that races a navigation pop crashes. Spread `stateSurfaceProps()`
   (`lib`) on app-owned surfaces; the kit's own surfaces and `Pressable` are
   already pinned.
-- `Image`, `Video`, `AudioPlayer` and `MediaViewer` import only from their own
-  subpaths (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves
-  them out so an app that never renders media installs no media peers. Peers
+- `Glass` and the media components (`Image`, `Video`, `AudioPlayer`,
+  `MediaViewer`, `MediaTile`, `MediaGrid`, `MediaSelectionBar`, `UploadQueue`,
+  `MediaControlButton`, `MediaScrubber`) import only from their own subpaths
+  (`@mrmeg/expo-ui/components/Image` and so on). The barrel leaves them out so
+  an app that never renders one installs none of their optional peers. Peers
   and the iOS 26 swipe-back trap: [`docs/components/Media.md`](docs/components/Media.md).
 
 ---
@@ -303,7 +306,7 @@ media components below.
 
 - On native the content is measured out of flow and adds nothing to the accordion's width, so give `Accordion` its width from the parent (stretch); left to shrink-wrap, it collapses to its triggers.
 - Closed content unmounts once the close has run, which drops its state. Pass `forceMount` to keep it mounted, clipped and hidden from assistive tech.
-- On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
+- On web each trigger and its panel carry one pair of ids in server-rendered HTML, after hydration and when another item opens: an `id` on each, and `aria-labelledby` on the panel naming its trigger. The trigger's `aria-controls` is written once its panel is in the document, so server-rendered HTML has none and it never names an element that is not there. An `id`, `aria-controls` or `aria-labelledby` you pass to `AccordionTrigger` or `AccordionContent` wins, and the other half's link names the id you gave. It can be server-rendered as it is. React still logs a `useId` attribute mismatch in development for the hidden button the web primitive renders beside each trigger; wrap the accordion in [`Hydrated`](Hydrated.md) to silence it where the content need not be in the server HTML.
 
 ---
 
@@ -316,6 +319,8 @@ media components below.
 - Instead of: `window.alert` or duplicated RN/web branching
 
 On web `Alert.show` falls back to the browser's `confirm` or `alert`: your button labels are not shown, and only one confirm and one cancel button act. Use `AlertDialog` when the labels matter or there are more than two choices.
+
+Without `buttons` the native alert has one button, "OK", which goes through `configureExpoUiI18n` (`alert.ok`).
 
 ---
 
@@ -404,7 +409,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Taps: `BottomSheet.Content` owns tap-away dismissal and `Body` sets `keyboardShouldPersistTaps="always"` for it, so do not pass `"never"`. Sheet content stays in the screen's React tree although it draws in another window, so a `ScrollView` around the `BottomSheet` with the default `"never"` takes the first tap on any sheet control while a sheet field is focused and blurs the field. Give such scroll views `"always"` or `"handled"`, or use `DismissKeyboard`.
 - Opening the next modal: do it from `onDismissed`, which fires once the sheet is fully gone on every platform. On iOS the sheet is still dismissing when `onOpenChange(false)` fires, and a `Modal` presented then is rejected; a timer only guesses.
 - Custom chrome: `BottomSheet.Content` paints the native surface with the card color. For a glass backdrop or other chrome to show through, pass `backgroundStyle={{ backgroundColor: "transparent" }}` and a `style` that clears the content column's fill.
-- Close & Handle: `BottomSheet.Close` gives its default `Pressable` `accessibilityRole="button"` and a translated `"Close"` label (`sheet.close`), so an icon-only close is announced by screen readers without extra props; pass `accessibilityLabel` to name it yourself. With `asChild`, the child keeps any role or label it sets itself (and a `Button` keeps its visible `text`/`tx` label) and gets the button role and label only when it has none. `BottomSheet.Handle` uses `sheet.changeHeight` and `sheet.changeHeightHint` and accepts `accessibilityLabel` / `accessibilityHint` overrides.
+- Close & Handle: `BottomSheet.Close` gives its default `Pressable` `accessibilityRole="button"` and a translated `"Close"` label (`sheet.close`), so an icon-only close is announced by screen readers without extra props; pass `accessibilityLabel` to name it yourself. With `asChild`, the child keeps any role or label it sets itself (and a `Button` keeps its visible `text`/`tx` label) and gets the button role and label only when it has none. `BottomSheet.Handle` uses `sheet.changeHeight` and `sheet.changeHeightHint` and accepts `accessibilityLabel` / `accessibilityHint` overrides. The X the sheet adds itself (when the body scrolls or `closeOnBackdropPress` is `false`) is named by `sheet.close` too; pass `closeLabel` to `BottomSheet` to name it yourself.
 - Stacked sheets on web: with a sheet open over another sheet, `@expo/ui` before 58.0.30 closes both on one Escape or one drag down; 58.0.30 and later close only the top one. The fix is `npx expo install --fix`.
 
 ---
@@ -418,6 +423,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Instead of: Pressable plus custom text styling
 
 - `disabled` removes the press entirely, including from the web tab order. When a press should still explain why it cannot proceed, use `aria-disabled` (or `accessibilityState={{ disabled: true }}`): the button is announced and dimmed as disabled but stays focusable and pressable. An opacity style of your own announces nothing.
+- A loading button is disabled, and its spinner is drawn in the label's color. Give a `disabledStyle` fill its ink with `disabledTextStyle={{ color }}` and both follow it, a composed (`Button.Text`) button's spinner included.
 - Short buttons reach 44 pt through vertical `hitSlop` on native. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
 - A button is as wide as its content and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `fullWidth` to stretch it, or `style={{ alignSelf }}` to place it whatever the parent says.
 - A button whose `style` is measured against its parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`) does not follow the parent's `alignItems`; it sits at the start unless you also pass `alignSelf`. `style` lands on the drawn surface, so `flex: 1` does not share a row between two buttons: each stays as wide as its label. For equal halves, put each `fullWidth` button in a `View` with `flex: 1`.
@@ -435,6 +441,8 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 Not a layout box. Around a section, a form or a row group, and nested in another card, it spends the screen's width on borders and insets; see Screen layout in `LLM_USAGE.md`.
 
 The `surface: "lit"` treatment (`useThemeStore.getState().setTreatments`) lights the `default` variant with a soft `accent` wash from its top, plus a 1px top highlight in dark. An app's own tile matches it with `useLitSurface("card")` from `hooks`; never put an `AmbientGlow` behind a card.
+
+`CardHeader` pads its top and sides by `spacing.cardPadding` and its bottom by `spacing.xs`. A `padding`, `paddingVertical` or `paddingHorizontal` in its `style` sets the top and sides it covers. Set the gap under the header with `paddingBottom`: a `padding` or `paddingVertical` leaves it at `spacing.xs` on iOS and Android, and on web when the style comes from `StyleSheet.create`, but sets it too on web when the style is a plain object, because that becomes the element's `style` attribute.
 
 ---
 
@@ -473,7 +481,7 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - On native the content is measured out of flow and adds nothing to the collapsible's width, so give `Collapsible` its width from the parent (stretch) rather than letting it shrink-wrap.
 - Closed content unmounts once the close has run, which drops its state. Pass `forceMount` to keep it mounted, clipped and hidden from assistive tech.
 - `CollapsibleContent` throws outside this package's `Collapsible`, including another library's.
-- On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
+- On web the trigger's `aria-controls` names the content's `id` once the content is in the document: after hydration and whenever it opens later, never in server-rendered HTML, and never while there is no content to name. An `aria-controls` you pass to `CollapsibleTrigger` or an `id` you pass to `CollapsibleContent` wins, and the trigger then names the id you gave. It can be server-rendered as it is.
 
 ---
 
@@ -516,9 +524,9 @@ Its scroll view centres the content and scrolls when the content is taller than 
 
 `Drawer.Content` owns the safe-area padding at the top and bottom; padding the children for it too doubles the gap.
 
-An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. On web, opening an overlay drawer moves keyboard focus inside the panel, traps `Tab` and `Shift+Tab` inside it, hides the page behind it from screen readers (`aria-hidden="true"`), and restores focus to the element that opened it on close if it is still on the page. The `rail` variant is docked, not modal, so none of these apply to it.
+An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. A modal opened over it (a `BottomSheet`, a `MediaViewer`, a React Native `Modal` or another drawer) takes Escape first. On web, opening an overlay drawer moves keyboard focus inside the panel, traps `Tab` and `Shift+Tab` inside it, hides the page behind it from screen readers (`aria-hidden="true"`), and restores focus to the element that opened it on close if it is still on the page. The `rail` variant is docked, not modal, so none of these apply to it.
 
-`Drawer.Close` and `Drawer.ToggleCollapse` default their accessible names through `configureExpoUiI18n` (`drawer.close`, `drawer.collapseSidebar`, `drawer.expandSidebar`), and the backdrop uses `drawer.closeDrawer`; pass `accessibilityLabel` to override a control's name.
+`Drawer.Close` and `Drawer.ToggleCollapse` default their accessible names through `configureExpoUiI18n` (`drawer.close`, `drawer.collapseSidebar`, `drawer.expandSidebar`), and the backdrop uses `drawer.closeDrawer`; pass `accessibilityLabel` to override a control's name, and `backdropLabel` to `Drawer.Content` for the backdrop's.
 
 Under the `surface: "lit"` treatment both variants get a band of `accent` light behind the header, short enough that a selected row lower down keeps its contrast. `useLitSurface("panel")` gives an app's own side panel the same band.
 
@@ -570,7 +578,7 @@ import { EmptyState } from "@mrmeg/expo-ui/components";
 
 Wrap a route or a feature, so one failing subtree does not blank the whole app.
 
-- Without a `FallbackComponent` it draws "Something went wrong" with a "Try again" button that calls `resetError`. Pass your own (`ErrorFallbackProps`: `error`, `errorInfo`, `resetError`) when the way out is something else, such as going back or signing out.
+- Without a `FallbackComponent` it draws "Something went wrong" with a "Try again" button that calls `resetError`. Its three strings go through `configureExpoUiI18n` (`errorBoundary.title`, `errorBoundary.description`, `errorBoundary.retry`), and a translator that throws leaves them in English. Pass your own (`ErrorFallbackProps`: `error`, `errorInfo`, `resetError`) when the way out is something else, such as going back or signing out.
 - `resetError` renders the children again, so it only helps when the cause can change. If the same state would throw again, clear or refetch it before calling it.
 
 ---
@@ -602,6 +610,7 @@ import { Glass, GlassBackdrop, GlassScene } from "@mrmeg/expo-ui/components/Glas
 
 The back button is a `Pressable` inside `Glass`, not an `IconButton`, which would draw its own fill over the glass.
 
+- Content goes straight inside `Glass`, with no wrapper needed: on web the tint and the edge sit behind whatever it holds, an `Icon` included (before 0.48.0 a bare `Icon` was painted under the tint there).
 - Android 12+ can blur only a target view: the `GlassBackdrop` of the enclosing `GlassScene`, which is why the scene exists. A `Glass` inside its own backdrop (a chip on a photo in the scroll) draws solid there.
 - Glass often draws without blur: Android 11 and older, Reduce Transparency, `blur={false}`, and an app without the optional peers `expo-blur` and `expo-glass-effect` (they load only when a `Glass` draws, so imports work without them). It then uses a more opaque tint with the same edge and shadow. Design text for that solid fill first, so it reads either way.
 - `variant="control"` is Liquid Glass on iOS 26 (`interactive` reacts to touch) and the regular material elsewhere.
@@ -614,10 +623,12 @@ The back button is a `Pressable` inside `Glass`, not an `IconButton`, which woul
 # Hydrated
 
 - Components: `Hydrated`
-- Use for: Holding a Radix-backed subtree (Tabs, Accordion, Collapsible, Select, DropdownMenu, Popover) until hydration on a server-rendered web route
+- Use for: Holding a Radix-backed overlay (Select, DropdownMenu, Popover) until hydration on a server-rendered web route
 - Instead of: Branching on `typeof window`
 
-The Radix-backed components (`Tabs`, `Accordion`, `Collapsible`, `Select`, `DropdownMenu`, `Popover`) log a `useId` hydration mismatch on a server-rendered web route, because Expo Router hydrates `#root` while the server rendered `+html.tsx`, so the generated ids differ. Wrap that subtree, not the page, in `<Hydrated fallback={…}>` with a fallback that holds its height, so nothing shifts when it swaps. Branching on `typeof window` causes the mismatch it is meant to avoid. Content that must be in the server HTML stays outside the gate.
+The Radix-backed overlays (`Select`, `DropdownMenu`, `Popover`) log a `useId` hydration mismatch on a server-rendered web route, because Expo Router hydrates `#root` while the server rendered `+html.tsx`, so the generated ids differ. Wrap that subtree, not the page, in `<Hydrated fallback={…}>` with a fallback that holds its height, so nothing shifts when it swaps. Branching on `typeof window` causes the mismatch it is meant to avoid. Content that must be in the server HTML stays outside the gate.
+
+`Tabs`, `Collapsible` and `Accordion` write their own trigger and panel ids, which hold through hydration, so they need no gate; `Accordion` alone still logs the mismatch in development (its docs say why).
 
 ---
 
@@ -681,7 +692,7 @@ import { Image } from "@mrmeg/expo-ui/components/Image";
 
 One component for the whole code, in place of a row of separate inputs.
 
-The hidden input and digit cells read their accessible names through `configureExpoUiI18n` (`otp.input` and `otp.digit`); pass `accessibilityLabel` to name the input yourself.
+The hidden input and digit cells read their accessible names through `configureExpoUiI18n` (`otp.input` and `otp.digit`); pass `accessibilityLabel` to name the input yourself, and `cellLabel={(position, total) => …}` to name the cells.
 
 Cells draw their edge in `input`, like `TextInput`. `cellStyle` styles every cell (`borderColor`, `borderWidth`, `borderRadius`, `backgroundColor`) and `focusedStyle`, the name `TextInput` uses, is merged over it on the cell that takes the next digit while the code is focused; the error color still wins over a `borderColor` you set.
 
@@ -813,7 +824,7 @@ const styles = StyleSheet.create({
 - Use for: Centered responsive width
 - Instead of: Per-screen max-width wrappers
 
-Caps and centers content on web and tablets.
+Caps and centers content on web. On iOS and Android, tablets included, it does not cap the width.
 
 ---
 
@@ -826,7 +837,7 @@ Caps and centers content on web and tablets.
 
 The media components (`Image`, `Video`, `AudioPlayer`, `MediaViewer`, and these primitives) import from subpaths such as `@mrmeg/expo-ui/components/Video`, so an app pays only for what it uses. None knows about storage; `@mrmeg/expo-media` supplies the data.
 
-- Peers are optional and per component: `expo-image` for `Image`, `expo-video` for `Video`, `expo-audio` plus `expo-image` for `AudioPlayer`, and `MediaViewer` needs the peers of what it shows. Install with `npx expo install <name>` for the SDK's version. `expo-audio` adds native code, so a dev client built before it was installed needs a rebuild.
+- Peers are optional and per component: `expo-image` for `Image`, `expo-video` plus `expo-image` for `Video`, `expo-audio` plus `expo-image` for `AudioPlayer`, and `MediaViewer` needs the peers of what it shows. Install with `npx expo install <name>` for the SDK's version. `expo-audio` adds native code, so a dev client built before it was installed needs a rebuild.
 - On iOS 26 the native stack backs out on a horizontal swipe anywhere on the screen, and a JS gesture cannot stop it, so dragging a seek bar (`Video` custom controls, `AudioPlayer`, any `MediaScrubber`) pops the screen. Set `fullScreenGestureEnabled: false` in those screens' stack options; the edge swipe still goes back.
 - `MediaControlButton` is for chrome over video or images (a white glyph on a translucent black circle that reads over any frame). On a themed surface use `IconButton`.
 - `MediaScrubber`, not `Slider`, for seeking: `Slider` reports no drag start or end, which a seek bar needs to pause and resume playback.
@@ -914,6 +925,7 @@ const [open, setOpen] = useState<number | null>(null);
 Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws it.
 
 - Placement is the global stack's job, so do not position a toast yourself. Bottom toasts still need to clear a tab bar: the layout that owns the bar calls `useNotificationOffset({ bottom })` (`@mrmeg/expo-ui/hooks`) with the bar's distance from the window edge, inset included (`useBottomTabBarHeight()` for a JS `<Tabs>` layout, the bar height plus `useWindowInsets().bottom` for `NativeTabs`), and `null` while the bar is hidden.
+- The status glyph takes `destructive`, `success` or `warning`, darkened (lightened in dark) only as far as it needs to read at 3:1 on the toast, so a bright amber `warning` works there as it is.
 - To read the store in a component, use zustand's `useStore(globalUIStore, selector)`, not `globalUIStore()`. The React Compiler treats only `use*` calls as hooks, caches the bare call, and the next render crashes with React error #311.
 - `notify.loading` never dismisses itself: it stays until another toast replaces it or `notify.hide()` runs, so pair it with one of those on every path, failure included (`notify.promise` does this for you).
 - Write the title as the whole message ("Profile updated", not "Success"); `messages` are for a detail line under it.
@@ -1073,6 +1085,8 @@ Size each placeholder like the content it stands for, so nothing shifts when tha
 
 The platform's own control through `@expo/ui`. A media seek bar is `MediaScrubber`, because `Slider` reports no drag start or end.
 
+Give every slider an `accessibilityLabel` ("Volume"). It names the control itself; a text label beside it, or a label on a `View` around it, is not read with it. `accessibilityHint` is read on iOS only. Both need `@expo/ui` 58.0.19 or later: on SDK 56 and 57, Expo's slider takes no label on iOS and web, and the prop does nothing there.
+
 On Android, Material draws a dot per step. The kit shows them on a slider with ten stops or fewer between its ends (`step={25}` over 0 to 100) and hides them on a finer one, where they would run together.
 
 ---
@@ -1181,7 +1195,7 @@ The on-track is `primary` on every platform, iOS included, so it matches the app
 - Use for: In-page tabbed views
 - Instead of: Custom segmented/tab controls
 
-On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
+On web each trigger and the selected tab's panel carry one pair of ids in server-rendered HTML, after hydration and when another tab is selected: an `id` on each, and `aria-labelledby` on the panel naming its trigger. A trigger's `aria-controls` is written once its panel is in the document, so server-rendered HTML has none, and a selected tab whose `TabsContent` is not rendered yet names nothing. An `id`, `aria-controls` or `aria-labelledby` you pass to `TabsTrigger` or `TabsContent` wins, and the other half's link names the id you gave. So it can be server-rendered as it is. Only the selected tab's panel is in the document.
 
 ---
 
@@ -1193,11 +1207,13 @@ On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
 - Use for: Text entry with label, helper/error text, clear, password reveal
 - Instead of: Raw `TextInput` plus repeated label/error code
 
+On web the focus ring follows the field's corners: a `borderRadius` or a single corner in `style` or `focusedStyle` shapes both.
+
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
 - `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours. The field's edge moves to `ring` while it has focus, as on web, with no change of width; your `style` or `focusedStyle` `borderColor` replaces it, so an app that passed one for focus keeps its look and can drop it.
 - Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
-- Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`); passing `requiredHint` still wins over `input.required`.
+- Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`). A field's own `clearLabel`, `showPasswordLabel`, `hidePasswordLabel`, `errorLabel` (the web error icon) or `requiredHint` wins over the key, for a name that fits the field, such as `clearLabel="Clear search"`.
 - `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
 
 ```tsx
@@ -1291,7 +1307,7 @@ On native a trigger press closes it with a fade, but a tap away, Android back, a
 - Components: `Video`
 - Use for: Inline video
 
-`@mrmeg/expo-ui/components/Video`, needs `expo-video`. A black frame sized like `Image`, with the platform's controls (`controls="native"`, the default), themed controls that look the same everywhere (`"custom"`), or none (`"none"`).
+`@mrmeg/expo-ui/components/Video`, needs `expo-video` and `expo-image` (which draws the poster). A black frame sized like `Image`, with the platform's controls (`controls="native"`, the default), themed controls that look the same everywhere (`"custom"`), or none (`"none"`).
 
 ```tsx
 import { Video } from "@mrmeg/expo-ui/components/Video";

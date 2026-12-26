@@ -13,7 +13,7 @@ import { Separator } from "@mrmeg/expo-ui/components/Separator";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { useThemeStore } from "@mrmeg/expo-ui/state";
+import { notify, useThemeStore } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -82,7 +82,7 @@ const PRINCIPLES: { title: string; body: string }[] = [
 ];
 
 const FEED: { title: string; body: string; tag: string }[] = [
-  { title: "Weekly summary", body: "Revenue is up 12% on last week across every channel.", tag: "Report" },
+  { title: "Weekly summary", body: "A sample entry, to judge a line of body text on each surface.", tag: "Report" },
   { title: "Comment on Atlas", body: "Maya replied to your design review thread.", tag: "Mention" },
   { title: "Deploy finished", body: "Build 4.18.2 is live in all regions.", tag: "Release" },
 ];
@@ -296,7 +296,7 @@ export default function SurfaceLabScreen() {
 
       <LabSection
         title="Cards on background"
-        description="Collection items: a card is one entry in a feed."
+        description="Collection items: a card is one entry in a feed. Sample figures, not live data."
       >
         <View style={styles.cardStack}>
           {FEED.map((entry) => (
@@ -414,7 +414,7 @@ export default function SurfaceLabScreen() {
               />
             </ItemActions>
           </Item>
-          <Item onPress={() => {}}>
+          <Item onPress={() => notify.info("You pressed Appearance")}>
             <ItemMedia icon="moon" />
             <ItemContent>
               <ItemTitle>Appearance</ItemTitle>

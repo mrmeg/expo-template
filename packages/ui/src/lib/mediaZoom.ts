@@ -1,8 +1,9 @@
 /**
  * Pure zoom, pan and gesture math for `MediaViewer`.
  *
- * Internal: not re-exported from `lib/index.ts`, and no imports at all, so it
- * runs in Jest and on the server unchanged.
+ * Not re-exported from `lib/index.ts`; importable as `lib/mediaZoom` by code
+ * that draws its own viewer. No imports at all, so it runs in Jest and on the
+ * server unchanged.
  *
  * The model every function shares: a page is a `viewport`-sized frame whose
  * contents are drawn contain-fit and centered, then transformed about the

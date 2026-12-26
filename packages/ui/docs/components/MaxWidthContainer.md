@@ -6,4 +6,4 @@ instead-of: "Per-screen max-width wrappers"
 
 # MaxWidthContainer
 
-Caps and centers content on web and tablets.
+Caps and centers content on web. On iOS and Android, tablets included, it does not cap the width.

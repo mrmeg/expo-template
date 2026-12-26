@@ -6,6 +6,16 @@ package installs in your own Postgres, and the server computes product,
 retention, funnel, acquisition, web and revenue reports from them, served as
 JSON, CSV and a built-in dashboard.
 
+**Status:** on npm.
+
+```bash
+bun add @mrmeg/expo-analytics
+```
+
+Then three steps: create the tables ([Install and remove](#install-and-remove)),
+mount the ingest endpoint and the reports ([Server setup](#server-setup)), and
+start a tracker in the app ([Client setup](#client-setup)).
+
 What it is:
 
 - An event tracker for the browser (`./web`), React Native (`./native`) and any

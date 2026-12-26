@@ -40,9 +40,9 @@ export function useAppStartup({ fontsLoaded, i18nReady }: StartupInputs): Startu
 
   // Load onboarding from persistence once, then mark as loaded so downstream
   // checks can trust `hasSeenOnboarding`. `loadOnboarding()` resolves only after
-  // the persisted value has been read (AsyncStorage on native, localStorage on
-  // web), so awaiting it is what keeps the native splash up until the real flag
-  // is known instead of flashing the default-false gate.
+  // the persisted value has been read, so awaiting it is what keeps the native
+  // splash up until the real flag is known instead of flashing the default-false
+  // gate. Web never shows the gate and renders without waiting on this.
   useEffect(() => {
     let cancelled = false;
     useOnboardingStore.getState().loadOnboarding().finally(() => {

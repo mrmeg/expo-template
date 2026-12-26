@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Platform } from "react-native";
+import { notify } from "@mrmeg/expo-ui/state";
 import { FaqScreen, type FaqItem } from "./Screen";
 
 const ITEMS: FaqItem[] = [
@@ -29,14 +29,6 @@ const ITEMS: FaqItem[] = [
   },
 ];
 
-function showAlert(msg: string) {
-  if (Platform.OS === "web") {
-    window.alert(msg);
-  } else {
-    Alert.alert(msg);
-  }
-}
-
 export default function ScreenFaqDemo() {
   return (
     <FaqScreen
@@ -46,7 +38,7 @@ export default function ScreenFaqDemo() {
       footerTitle="Still need help?"
       footerDescription="Send us your question and we'll reply by email."
       footerActionLabel="Contact support"
-      onFooterAction={() => showAlert("Contact support")}
+      onFooterAction={() => notify.info("You pressed Contact support")}
     />
   );
 }

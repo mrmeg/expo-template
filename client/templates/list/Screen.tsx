@@ -115,27 +115,29 @@ export function ListScreen<T>({
   if (loading) {
     return (
       <Screen edges={edges} padded={false} style={styleOverride} testID="list-screen">
-        {header}
-        {searchable && (
-          <View style={styles.searchContainer}>
-            <TextInput
-              placeholder={searchPlaceholder}
-              value=""
-              editable={false}
-              leftElement={<Icon name="search" size={18} color={theme.colors.mutedForeground} />}
-            />
-          </View>
-        )}
-        <View style={styles.skeletonList}>
-          {Array.from({ length: skeletonCount }).map((_, i) => (
-            <View key={i} style={styles.skeletonItem}>
-              <Skeleton width={40} height={40} borderRadius={spacing.radiusMd} />
-              <View style={styles.skeletonText}>
-                <Skeleton width="70%" height={16} />
-                <Skeleton width="40%" height={12} />
-              </View>
+        <View style={styles.column}>
+          {header}
+          {searchable && (
+            <View style={styles.searchContainer}>
+              <TextInput
+                placeholder={searchPlaceholder}
+                value=""
+                editable={false}
+                leftElement={<Icon name="search" size={18} color={theme.colors.mutedForeground} />}
+              />
             </View>
-          ))}
+          )}
+          <View style={styles.skeletonList}>
+            {Array.from({ length: skeletonCount }).map((_, i) => (
+              <View key={i} style={styles.skeletonItem}>
+                <Skeleton width={40} height={40} borderRadius={spacing.radiusMd} />
+                <View style={styles.skeletonText}>
+                  <Skeleton width="70%" height={16} />
+                  <Skeleton width="40%" height={12} />
+                </View>
+              </View>
+            ))}
+          </View>
         </View>
       </Screen>
     );
@@ -182,7 +184,8 @@ export function ListScreen<T>({
         ListHeaderComponent={listHeader}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
-          data.length === 0 ? styles.emptyFlatList : styles.listContent,
+          styles.column,
+          data.length === 0 && styles.emptyFlatList,
           topHeaderInset > 0 ? { paddingTop: topHeaderInset } : null,
           { paddingBottom: (data.length === 0 ? 0 : spacing.xxl) + bottomInset },
         ]}
@@ -202,12 +205,17 @@ export function ListScreen<T>({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // Wide screens cap and centre the column instead of boxing it.
+    column: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
+    },
     searchContainer: {
       paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.md,
       paddingBottom: spacing.sm,
     },
-    listContent: {},
     emptyFlatList: {
       flexGrow: 1,
     },

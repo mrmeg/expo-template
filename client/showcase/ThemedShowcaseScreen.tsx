@@ -12,7 +12,7 @@ import { Separator } from "@mrmeg/expo-ui/components/Separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@mrmeg/expo-ui/components/Tabs";
 import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { useThemeStore, type ShapeOverrides } from "@mrmeg/expo-ui/state";
+import { notify, useThemeStore, type ShapeOverrides } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme, ThemeColors } from "@mrmeg/expo-ui/constants";
@@ -307,18 +307,18 @@ export default function ThemedShowcaseScreen() {
 
           <Section title="Buttons">
             <View style={styles.row}>
-              <Button preset="default" text="Default" onPress={() => {}} />
-              <Button preset="secondary" text="Secondary" onPress={() => {}} />
-              <Button preset="outline" onPress={() => {}}>
+              <Button preset="default" text="Default" onPress={() => notify.info("You pressed Default")} />
+              <Button preset="secondary" text="Secondary" onPress={() => notify.info("You pressed Secondary")} />
+              <Button preset="outline" onPress={() => notify.info("You pressed Outline")}>
                 <StyledText fontWeight="bold" style={styles.outlineText}>Outline</StyledText>
               </Button>
-              <Button preset="ghost" onPress={() => {}}>
+              <Button preset="ghost" onPress={() => notify.info("You pressed Ghost")}>
                 <StyledText fontWeight="bold" style={styles.ghostText}>Ghost</StyledText>
               </Button>
-              <Button preset="link" onPress={() => {}}>
+              <Button preset="link" onPress={() => notify.info("You pressed Link")}>
                 <StyledText fontWeight="bold" style={styles.linkText}>Link</StyledText>
               </Button>
-              <Button preset="destructive" text="Destructive" onPress={() => {}} />
+              <Button preset="destructive" text="Destructive" onPress={() => notify.info("You pressed Destructive")} />
             </View>
           </Section>
 
@@ -347,12 +347,14 @@ export default function ThemedShowcaseScreen() {
             <SubSection label="Switch & Checkbox">
               <View style={styles.controlRow}>
                 <Switch
+                  accessibilityLabel="Sample switch"
                   checked={switchOn}
                   onCheckedChange={(value) =>
                     dispatch({ type: "switchChanged", switchOn: value })
                   }
                 />
                 <Checkbox
+                  accessibilityLabel="Sample checkbox"
                   checked={checked}
                   onCheckedChange={(value) =>
                     dispatch({ type: "checkedChanged", checked: value })
@@ -421,7 +423,7 @@ export default function ThemedShowcaseScreen() {
                 </StyledText>
               </CardContent>
               <CardFooter>
-                <Button preset="default" size="sm" text="Primary action" onPress={() => {}} />
+                <Button preset="default" size="sm" text="Primary action" onPress={() => notify.info("You pressed Primary action")} />
               </CardFooter>
             </Card>
           </Section>

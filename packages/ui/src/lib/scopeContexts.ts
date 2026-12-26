@@ -6,8 +6,9 @@ import { useThemeStore, type ColorOverrides } from "../state/themeStore";
 /**
  * The React contexts behind `ThemeColorScope` and `LookScope`, in one module
  * so each scope can reset the other's: a `LookScope` starts its subtree with
- * no color scope from above. Internal (not exported): apps use the components
- * and the `useThemeColorScope` / `useLookScope` hooks.
+ * no color scope from above. Internal (not in the `lib` barrel, and blocked in
+ * the export map): apps use the components and the `useThemeColorScope` /
+ * `useLookScope` hooks.
  */
 export const ThemeColorScopeContext = createContext<ColorOverrides | null>(null);
 

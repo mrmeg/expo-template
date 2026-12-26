@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { View, StyleSheet, Alert, Platform } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { ToggleGroup, ToggleGroupItem } from "@mrmeg/expo-ui/components/ToggleGroup";
+import { notify } from "@mrmeg/expo-ui/state";
 import { ErrorScreen, type ErrorVariant } from "./Screen";
 
 const VARIANTS: { key: ErrorVariant; label: string }[] = [
@@ -12,14 +13,6 @@ const VARIANTS: { key: ErrorVariant; label: string }[] = [
   { key: "permission-denied", label: "Permission" },
   { key: "generic", label: "Generic" },
 ];
-
-function showAlert(msg: string) {
-  if (Platform.OS === "web") {
-    window.alert(msg);
-  } else {
-    Alert.alert(msg);
-  }
-}
 
 export default function ScreenErrorDemo() {
   const [variant, setVariant] = useState<ErrorVariant>("generic");
@@ -56,11 +49,11 @@ export default function ScreenErrorDemo() {
       estimatedReturn={variant === "maintenance" ? "Back by 3:00 PM EST" : undefined}
       primaryAction={{
         label: "Try again",
-        onPress: () => showAlert(`"Try again" pressed in the "${variant}" state`),
+        onPress: () => notify.info("You pressed Try again"),
       }}
       secondaryAction={{
         label: "Go home",
-        onPress: () => showAlert("Navigate home"),
+        onPress: () => notify.info("You pressed Go home"),
       }}
     />
   );

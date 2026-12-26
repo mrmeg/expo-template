@@ -8,7 +8,8 @@
  *     byte-identical to the file it was copied from: `@mrmeg/expo-ui`'s
  *     `fonts/allo/web/` for Allo, the pinned `@fontsource-variable/{inter,newsreader}`
  *     for the others (a regenerated cut or a package bump without re-copying
- *     fails here);
+ *     fails here), and its `unicode-range` is the package's own: a bump can move
+ *     characters between subsets, and a stale range leaves them in a fallback face;
  *   - only Allo's Latin file is preloaded (Inter is not), as a CORS font preload so the
  *     browser reuses it for the @font-face fetch;
  *   - the @font-face rules sit inline in an element whose id is the one
@@ -28,6 +29,23 @@ const html = readFileSync(join(root, "app/+html.tsx"), "utf8");
 const referenced = Array.from(
   new Set(Array.from(html.matchAll(/\/fonts\/inter\/([\w.-]+\.woff2)/g), (match) => match[1])),
 );
+
+/** A `unicode-range` as a set of ranges: neither their order nor their case matters. */
+const rangeKey = (range: string) => range.toUpperCase().replace(/\s/g, "").split(",").sort().join(",");
+
+/** The range the document gives a served file. */
+function servedRange(url: string): string {
+  return rangeKey(html.slice(html.indexOf(url)).match(/unicodeRange: "([^"]+)"/)?.[1] ?? "");
+}
+
+/** The range the package's own stylesheet gives the file. */
+function packageRange(family: "inter" | "newsreader", file: string): string {
+  const sheet = file.includes("-italic") ? "wght-italic.css" : "index.css";
+  const css = readFileSync(join(root, "node_modules/@fontsource-variable", family, sheet), "utf8");
+  const range = css.slice(css.indexOf(`/${file}`)).match(/unicode-range:\s*([^;}]+)/)?.[1];
+  if (!css.includes(`/${file}`) || !range) throw new Error(`${sheet} has no rule for ${file}`);
+  return rangeKey(range);
+}
 
 describe("self-hosted Allo (the default sans)", () => {
   const servedDir = join(root, "public/fonts/allo");
@@ -89,6 +107,10 @@ describe("self-hosted Inter (opt-in classic sans)", () => {
     ]);
   });
 
+  it.each(referenced)("gives %s the package's unicode-range", (file) => {
+    expect(servedRange(`/fonts/inter/${file}`)).toBe(packageRange("inter", file));
+  });
+
   it.each(referenced)("serves %s from public/, unchanged from the package", (file) => {
     const served = join(root, "public/fonts/inter", file);
     const source = join(root, "node_modules/@fontsource-variable/inter/files", file);
@@ -126,6 +148,10 @@ describe("self-hosted Newsreader (the kit's serif preset)", () => {
       "newsreader-vietnamese-wght-italic.woff2",
       "newsreader-vietnamese-wght-normal.woff2",
     ]);
+  });
+
+  it.each(referencedNewsreader)("gives %s the package's unicode-range", (file) => {
+    expect(servedRange(`/fonts/newsreader/${file}`)).toBe(packageRange("newsreader", file));
   });
 
   it.each(referencedNewsreader)("serves %s from public/, unchanged from the package", (file) => {

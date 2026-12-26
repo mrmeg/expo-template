@@ -5,7 +5,8 @@
  * React's `onWheel` is passive, so `preventDefault` there cannot stop the
  * browser zooming the page on Ctrl + wheel; the listener has to be added by
  * hand with `{ passive: false }`. Every DOM access is guarded: this file is
- * imported on the server too. Internal: not in the `lib` barrel.
+ * imported on the server too. Internal: not in the `lib` barrel, and blocked in
+ * the export map.
  */
 import { wheelZoomFactor, type Point } from "./mediaZoom";
 

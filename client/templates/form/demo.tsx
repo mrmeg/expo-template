@@ -1,9 +1,10 @@
 import React from "react";
-import { View, Alert, Platform, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 import * as z from "zod/mini";
 import { useForm, zodResolver, FormTextInput, FormCheckbox } from "@/client/lib/form";
 import { FormScreen, type FormStep } from "./Screen";
 import { spacing } from "@mrmeg/expo-ui/constants";
+import { notify } from "@mrmeg/expo-ui/state";
 
 // zod/mini's function-style API tree-shakes to a fraction of classic zod's
 // bundle weight; classic `import { z } from "zod"` pulls the full method-chain
@@ -22,12 +23,10 @@ const formSchema = z.object({
 type FormData = z.infer<typeof formSchema>;
 
 const handleSubmit = (data: FormData) => {
-  const summary = JSON.stringify(data, null, 2);
-  if (Platform.OS === "web") {
-    window.alert(summary);
-  } else {
-    Alert.alert("Form submitted", summary);
-  }
+  const updates = data.newsletter ? "wants product updates" : "no product updates";
+  notify.success("Form submitted", {
+    messages: [`${data.name} (${data.email}), from ${data.city}, ${data.country}, ${updates}.`],
+  });
 };
 
 const STEPS: FormStep[] = [

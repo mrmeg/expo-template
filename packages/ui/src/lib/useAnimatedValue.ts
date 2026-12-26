@@ -12,7 +12,8 @@ import { Animated } from "react-native";
  * returns a plain value the compiler can reason about. Like the ref version,
  * only the first render's `initialValue` is used.
  *
- * Private to the package: not re-exported from `lib/index.ts`.
+ * Private to the package: not re-exported from `lib/index.ts`, and blocked
+ * in the export map.
  */
 export function useAnimatedValue(initialValue: number): Animated.Value {
   const [value] = useState(() => new Animated.Value(initialValue));

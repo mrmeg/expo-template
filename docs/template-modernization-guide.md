@@ -52,11 +52,22 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
   declared once with zod input and output and who may call it), one handler
   each, and the transactional runtime that serves them to every caller (app,
   web loaders, widgets, Siri, assistants) with a journal, undo, confirmation and
-  an outbox. Not used by the template app yet.
+  an outbox. The template's own server functions run on it (`/api/ops`, the
+  Tasks demo).
 - `@mrmeg/email` from `packages/email`: branded HTML and plain-text email from
   one brand object (blocks, thirteen default templates, Cognito templates, SES
   v2 input); sends nothing. The template uses it for its Cognito emails
   (`bun run auth:emails`), with the brand in `server/email/brand.ts`.
+- `@mrmeg/expo-metro` from `packages/metro`: `withBundleOptimizations` for
+  `metro.config.js` (tree-shaking flags on every build, the zod locale stub),
+  and `expo-export-check`, which fails CI when an export lost code the app needs.
+  Node only, never bundled.
+- `@mrmeg/eslint-plugin-expo-ui` from `packages/lint`: the design-system rules
+  as ESLint diagnostics (`bun lint:ui`).
+
+`@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-analytics` and
+`@mrmeg/expo-metro` are on npm; the other four are not yet, so another project
+cannot install them until their first release.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
@@ -93,7 +104,7 @@ email rendering in `packages/email`.
 - Web routes are server-rendered per request, so persisted browser state
   (localStorage, `matchMedia`, dimensions) is unavailable in that first render. It
   must be derived from the request — the way `shared/ssrViewport.ts` and
-  `shared/ssrOnboarding.ts` read cookies — or read after mount. Changes to
+  `shared/ssrColorScheme.ts` read cookies — or read after mount. Changes to
   `app/+html.tsx`, root/theme/i18n startup, onboarding, viewport logic, or font
   loading must be verified in a browser against `bun run build && bun run start`.
 - Add showcase coverage for any new reusable component, block, or screen template.
@@ -189,7 +200,7 @@ generated and remote fixture after mount and shows one of four states:
 that is not available is never handed to a renderer; an intentionally broken one
 is available and carries an `expects error` tag, so the two never look alike.
 
-To record what a component does, edit `observed` in `mediaFixtures.ts` for the
+To record what a component does, edit `OBSERVED` in `mediaObserved.ts` for the
 fixture and surface you actually ran (`ios`, `android`, `web-chrome`,
 `web-safari`, `web-firefox`) with `works`, `fails` or `partial`, and leave
 every surface you did not test unset (shown as `unverified`). Never fill support

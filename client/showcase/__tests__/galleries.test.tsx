@@ -39,6 +39,8 @@ import {
 } from "../filters";
 import { buildCategoryChips } from "../GalleryChips";
 import { DEMO_LOOKS } from "../looks";
+import { getPlayground } from "../playgrounds";
+import { COMPONENT_USAGE } from "../usage";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -633,17 +635,35 @@ describe("component detail", () => {
     expect(screen.getByTestId("component-detail-usage")).toBeTruthy();
   });
 
-  it("falls back to the live preview for an unseeded component", async () => {
-    const unseeded = COMPONENTS.find((entry) => !(entry.id in COMPONENT_DETAILS));
-    expect(unseeded).toBeTruthy();
-    routeParams.id = unseeded!.id;
+  const unseeded = COMPONENTS.map((entry) => entry.id).filter(
+    (id) => !(id in COMPONENT_DETAILS) && !getPlayground(id),
+  );
+
+  it("has code to copy for every component", () => {
+    expect(unseeded.filter((id) => !COMPONENT_USAGE[id])).toEqual([]);
+    // An example nobody sees goes stale: these pages show their own instead.
+    expect(Object.keys(COMPONENT_USAGE).filter((id) => !unseeded.includes(id))).toEqual([]);
+  });
+
+  it("falls back to the live preview and a usage example for an unseeded component", async () => {
+    routeParams.id = unseeded[0];
 
     await render(<ComponentDetailScreen />);
 
     expect(screen.queryByTestId("component-detail-variants")).toBeNull();
-    expect(screen.queryByTestId("component-detail-usage")).toBeNull();
-    // The import line is the one thing every component gets.
+    expect(screen.getByTestId("component-detail-preview")).toBeTruthy();
     expect(screen.getByTestId("component-detail-import")).toBeTruthy();
+    expect(screen.getByTestId("component-detail-usage")).toBeTruthy();
+  });
+
+  it("links to the component's guide and the install steps", async () => {
+    routeParams.id = "Badge";
+    await render(<ComponentDetailScreen />);
+
+    expect(screen.getByTestId("component-detail-doc")).toHaveTextContent(
+      "Badge guide: rules and edge cases",
+    );
+    expect(screen.getByTestId("component-detail-install")).toBeTruthy();
   });
 
   it("shows the copyable import line for the requested component", async () => {

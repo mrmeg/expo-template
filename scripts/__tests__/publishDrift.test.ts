@@ -236,6 +236,47 @@ describe("packages:drift-check", () => {
     expect(result.output).toContain("the local exports differ");
   });
 
+  describe("docs that call a package unpublished", () => {
+    const STATUS = "# @fixture/x\n\nWhat it is.\n\n**Status:** not on npm yet. Its first release is pending.\n";
+    const row = (name: string, onNpm: string) => `| [\`${name}\`](packages/x/README.md) | What it is for | ${onNpm} | Yes |`;
+
+    it("fails once npm has a package whose README still says it is not on npm", async () => {
+      const dir = repoRoot();
+      writeFileSync(join(dir, "packages", "ui", "README.md"), STATUS);
+
+      const result = await drift(["ui", "--root", dir, "--registry", registry]);
+
+      expect(result.status).toBe(1);
+      expect(result.output).toContain("FAIL @fixture/ui is on npm, but the docs still say it is not:");
+      expect(result.output).toContain("packages/ui/README.md (its Status line)");
+    });
+
+    it("fails on a Not yet in the package's row of the root README, even for an unreleased version", async () => {
+      const dir = repoRoot();
+      writeFileSync(join(dir, "README.md"), [row("@fixture/ui", "Yes"), row("@fixture/lint", "Not yet")].join("\n"));
+
+      const result = await drift(["ui", "lint", "--root", dir, "--registry", registry]);
+
+      expect(result.status).toBe(1);
+      expect(result.output).toContain("ok @fixture/ui@1.0.0 matches npm");
+      expect(result.output).toContain("FAIL @fixture/lint is on npm, but the docs still say it is not:");
+      expect(result.output).toContain("README.md (its row in the package table)");
+    });
+
+    it("lets a package npm does not have say so, and one it has say it is on npm", async () => {
+      const dir = repoRoot();
+      writeFileSync(join(dir, "packages", "purchases", "README.md"), STATUS);
+      writeFileSync(join(dir, "packages", "ui", "README.md"), "# @fixture/ui\n\n**Status:** on npm.\n");
+      writeFileSync(join(dir, "README.md"), [row("@fixture/ui", "Yes"), row("@fixture/purchases", "Not yet")].join("\n"));
+
+      const result = await drift(["ui", "purchases", "--root", dir, "--registry", registry]);
+
+      expect(result.status).toBe(0);
+      expect(result.output).toContain("ok @fixture/ui@1.0.0 matches npm");
+      expect(result.output).toContain("skip @fixture/purchases is not on npm yet");
+    });
+  });
+
   it("skips private packages", async () => {
     const result = await drift([
       "media",

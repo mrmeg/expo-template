@@ -230,32 +230,34 @@ export function SearchResultsScreen<T>({
   if (loading) {
     return (
       <Screen edges={edges} padded={false} style={styleOverride} testID={testID}>
-        {header}
-        {renderHeaderContent(false)}
-        <View style={styles.skeletonList}>
-          {isGrid ? (
-            <View style={styles.skeletonGrid}>
-              {Array.from({ length: skeletonCount }).map((_, i) => (
-                <View key={i} style={[styles.skeletonGridItem, { width: `${100 / gridColumns - 2}%` as `${number}%` }]}>
-                  <Skeleton width="100%" height={120} borderRadius={spacing.radiusLg} />
+        <View style={styles.column}>
+          {header}
+          {renderHeaderContent(false)}
+          <View style={styles.skeletonList}>
+            {isGrid ? (
+              <View style={styles.skeletonGrid}>
+                {Array.from({ length: skeletonCount }).map((_, i) => (
+                  <View key={i} style={[styles.skeletonGridItem, { width: `${100 / gridColumns - 2}%` as `${number}%` }]}>
+                    <Skeleton width="100%" height={120} borderRadius={spacing.radiusLg} />
+                    <View style={styles.skeletonText}>
+                      <Skeleton width="80%" height={14} />
+                      <Skeleton width="50%" height={12} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              Array.from({ length: skeletonCount }).map((_, i) => (
+                <View key={i} style={styles.skeletonItem}>
+                  <Skeleton width={40} height={40} borderRadius={spacing.radiusMd} />
                   <View style={styles.skeletonText}>
-                    <Skeleton width="80%" height={14} />
-                    <Skeleton width="50%" height={12} />
+                    <Skeleton width="70%" height={16} />
+                    <Skeleton width="40%" height={12} />
                   </View>
                 </View>
-              ))}
-            </View>
-          ) : (
-            Array.from({ length: skeletonCount }).map((_, i) => (
-              <View key={i} style={styles.skeletonItem}>
-                <Skeleton width={40} height={40} borderRadius={spacing.radiusMd} />
-                <View style={styles.skeletonText}>
-                  <Skeleton width="70%" height={16} />
-                  <Skeleton width="40%" height={12} />
-                </View>
-              </View>
-            ))
-          )}
+              ))
+            )}
+          </View>
         </View>
       </Screen>
     );
@@ -322,7 +324,8 @@ export function SearchResultsScreen<T>({
         ListHeaderComponent={listHeader}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
-          data.length === 0 ? styles.emptyFlatList : styles.listContent,
+          styles.column,
+          data.length === 0 && styles.emptyFlatList,
           topHeaderInset > 0 ? { paddingTop: topHeaderInset } : null,
           { paddingBottom: (data.length === 0 ? 0 : spacing.xxl) + bottomInset },
         ]}
@@ -513,6 +516,12 @@ const SearchResultsHeader = React.memo(function SearchResultsHeader({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // Wide screens cap and centre the column instead of boxing it.
+    column: {
+      width: "100%",
+      maxWidth: 640,
+      alignSelf: "center",
+    },
 
     // Search
     searchContainer: {
@@ -557,9 +566,6 @@ const createStyles = (theme: Theme) =>
     },
 
     // List
-    listContent: {
-      paddingBottom: spacing.xxl,
-    },
     emptyFlatList: {
       flexGrow: 1,
     },

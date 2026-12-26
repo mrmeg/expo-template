@@ -1,19 +1,11 @@
 import React from "react";
-import { Alert, Platform } from "react-native";
+import { notify } from "@mrmeg/expo-ui/state";
 import { ProfileScreen, type ProfileAction, type ProfileSection } from "./Screen";
-
-function showAlert(msg: string) {
-  if (Platform.OS === "web") {
-    window.alert(msg);
-  } else {
-    Alert.alert(msg);
-  }
-}
 
 export default function ScreenProfileDemo() {
   const actions: ProfileAction[] = [
-    { label: "Edit profile", preset: "default", onPress: () => showAlert("Edit profile") },
-    { label: "Share", preset: "outline", onPress: () => showAlert("Share") },
+    { label: "Edit profile", preset: "default", onPress: () => notify.info("You pressed Edit profile") },
+    { label: "Share", preset: "outline", onPress: () => notify.info("You pressed Share") },
   ];
 
   const sections: ProfileSection[] = [
@@ -28,9 +20,9 @@ export default function ScreenProfileDemo() {
     {
       title: "Settings",
       items: [
-        { label: "Notifications", onPress: () => showAlert("Notifications") },
-        { label: "Privacy", onPress: () => showAlert("Privacy") },
-        { label: "Help and support", onPress: () => showAlert("Help") },
+        { label: "Notifications", onPress: () => notify.info("You pressed Notifications") },
+        { label: "Privacy", onPress: () => notify.info("You pressed Privacy") },
+        { label: "Help and support", onPress: () => notify.info("You pressed Help and support") },
       ],
     },
   ];
@@ -38,7 +30,7 @@ export default function ScreenProfileDemo() {
   return (
     <ProfileScreen
       name="Alex Rivera"
-      subtitle="Senior Product Designer"
+      subtitle="Senior product designer"
       badge="Pro member"
       actions={actions}
       sections={sections}

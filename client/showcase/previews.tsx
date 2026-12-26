@@ -609,7 +609,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
     </Select>
   ),
 
-  Slider: () => <View style={{ alignSelf: "stretch" }}><Slider value={62} /></View>,
+  Slider: () => <View style={{ alignSelf: "stretch" }}><Slider value={62} accessibilityLabel="Volume" /></View>,
 
   ThemeSelector: () => (
     <View style={{ alignSelf: "stretch", alignItems: "center", gap: spacing.md }}>

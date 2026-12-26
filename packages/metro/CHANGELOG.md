@@ -3,6 +3,19 @@
 All notable changes to `@mrmeg/expo-metro` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0]
+
+### Added
+
+- **`expo-export-check`**, a command that fails when tree shaking removed code
+  the app needs from a finished `expo export`. `export-checks.json` lists, per
+  platform, a name and a string that must be in the client JavaScript (`.js` or
+  Hermes `.hbc`). It exits 1 naming each missing one and what to do, and also
+  when it cannot tell: a wrong or empty folder, no checks, an unreadable file, or
+  a marker that could match something other than its module.
+- `checkExport` from `@mrmeg/expo-metro/export-check`, the same check as a
+  function.
+
 ## [0.1.0]
 
 ### Added

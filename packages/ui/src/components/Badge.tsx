@@ -5,6 +5,7 @@ import { shapeRadius, useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
+import { contrastRatio, mix, parseRgb, shiftToContrast, toHex, type Rgb } from "../lib/colorContrast";
 import { isSizedByParent } from "../lib/parentAlignment";
 import { resolveRawColor, type ResolvedContrast, type Theme, type ThemeColors } from "../constants/colors";
 
@@ -45,42 +46,6 @@ const TINT_AMOUNT = { light: 0.14, dark: 0.2 } as const;
 /** The least contrast the ink keeps on its fill (WCAG AA, normal text). */
 const MIN_INK_CONTRAST = 4.5;
 
-type Rgb = [number, number, number];
-
-function parseRgb(color: string): Rgb | null {
-  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(color);
-  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
-  let hex = color.trim().replace(/^#/, "");
-  if (hex.length === 3) hex = hex.split("").map((c) => c + c).join("");
-  if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
-  return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
-}
-
-function toHex([r, g, b]: Rgb): string {
-  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-}
-
-/**
- * `from` moved `amount` (0-1) of the way to `to`, rounded to whole channels so
- * the contrast is checked on the color that is drawn.
- */
-function mix(from: Rgb, to: Rgb, amount: number): Rgb {
-  return [0, 1, 2].map((i) => Math.round(from[i] + (to[i] - from[i]) * amount)) as Rgb;
-}
-
-function luminance(rgb: Rgb): number {
-  const [r, g, b] = rgb.map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrastRatio(a: Rgb, b: Rgb): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
 /**
  * A `tinted` badge's fill and ink. The fill is the tone's color laid over
  * `background` at `TINT_AMOUNT` (opaque, so the ink's contrast does not depend
@@ -105,10 +70,8 @@ function tintedColors(
   }
 
   const fill = mix(background, toneColor, TINT_AMOUNT[scheme]);
-  for (let step = 0; step <= 20; step += 1) {
-    const ink = mix(toneColor, foreground, step / 20);
-    if (contrastRatio(ink, fill) >= MIN_INK_CONTRAST) return { fill: toHex(fill), ink: toHex(ink) };
-  }
+  const shifted = shiftToContrast(toneColor, foreground, fill, MIN_INK_CONTRAST);
+  if (shifted) return { fill: toHex(fill), ink: toHex(shifted) };
   // A palette whose foreground does not read on its own background: the
   // better of black and white.
   const black: Rgb = [0, 0, 0];

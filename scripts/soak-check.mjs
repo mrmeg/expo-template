@@ -146,8 +146,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function fetchHtml(base, route) {
   const response = await fetch(base + route, {
-    // Without this cookie every route server-renders onboarding, not its screen.
-    headers: { accept: "text/html", cookie: "has-seen-onboarding=1" },
+    headers: { accept: "text/html" },
     redirect: "manual",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });

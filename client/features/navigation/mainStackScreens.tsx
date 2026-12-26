@@ -120,14 +120,23 @@ export const MAIN_STACK_SCREENS: readonly MainStackScreen[] = [
  * widths — the drawer doesn't link there, so the header's back button is the
  * only way home that isn't the browser's.
  */
-export const WEB_SHELL_RAIL_HEADERLESS = new Set<string>([
+const WEB_SHELL_RAIL_HEADERLESS = new Set<string>([
   "(demos)/components/index",
   "(demos)/blocks/index",
   "(demos)/templates/index",
   "(demos)/looks/index",
 ]);
 
-export const WEB_SHELL_ALWAYS_HEADERLESS = new Set<string>(["(tabs)"]);
+const WEB_SHELL_ALWAYS_HEADERLESS = new Set<string>(["(tabs)"]);
+
+/**
+ * Whether the web shell hides this screen's stack header. `railDocks` is
+ * `useNavRailDocks()`. A gallery index without its header shows a
+ * `PageHeading` instead.
+ */
+export function isWebHeaderHidden(name: string, railDocks: boolean): boolean {
+  return WEB_SHELL_ALWAYS_HEADERLESS.has(name) || (railDocks && WEB_SHELL_RAIL_HEADERLESS.has(name));
+}
 
 /**
  * Native stack routes whose primary content sits behind the header at rest

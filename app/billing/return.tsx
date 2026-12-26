@@ -29,6 +29,9 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { useAuthStore } from "@/client/features/auth/stores/authStore";
 import { billingSummaryQueryKey } from "@/client/features/billing";
+import { routeMetadata } from "@/client/lib/pageSeo";
+
+export const generateMetadata = routeMetadata;
 
 export default function BillingReturnScreen() {
   const { theme } = useTheme();

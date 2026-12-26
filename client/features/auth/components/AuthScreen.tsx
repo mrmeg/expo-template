@@ -705,6 +705,9 @@ function AuthScreenFrame({
           >
             <Image
               source={require("@/assets/images/icon.png")}
+              // Decorative: the app's name is the text below it.
+              alt=""
+              accessible={false}
               style={styles.logo}
               contentFit="contain"
             />

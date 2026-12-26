@@ -1,6 +1,6 @@
 {
   "name": "@mrmeg/expo-ui",
-  "version": "0.47.0",
+  "version": "0.48.0",
   "private": false,
   "description": "Reusable Expo and React Native UI primitives for MrMeg projects.",
   "keywords": [
@@ -171,10 +171,57 @@
       "types": "./dist/state/*.d.ts",
       "default": "./dist/state/*.js"
     },
+    "./lib/alloFontMap": null,
+    "./lib/alloFonts": null,
+    "./lib/alloFriendlyFonts": null,
+    "./lib/alloRoundFonts": null,
+    "./lib/busyState": null,
+    "./lib/colorContrast": null,
+    "./lib/fieldError": null,
+    "./lib/loadNativeFonts": null,
+    "./lib/menuItemHighlight": null,
+    "./lib/modalOrientations": null,
+    "./lib/parentAlignment": null,
+    "./lib/popoverPlacement": null,
+    "./lib/scopeContexts": null,
+    "./lib/selectionFill": null,
+    "./lib/useAnimatedValue": null,
+    "./lib/webCollectionItem": null,
+    "./lib/webModalFocus": null,
+    "./lib/webStatus": null,
+    "./lib/webZoomEvents": null,
+    "./lib/MotionView": {
+      "@mrmeg/source": {
+        "react-native": "./src/lib/MotionView.native.tsx",
+        "default": "./src/lib/MotionView.tsx"
+      },
+      "types": "./dist/lib/MotionView.d.ts",
+      "react-native": "./dist/lib/MotionView.native.js",
+      "default": "./dist/lib/MotionView.js"
+    },
+    "./lib/overlays": {
+      "@mrmeg/source": {
+        "react-native": "./src/lib/overlays.native.ts",
+        "default": "./src/lib/overlays.ts"
+      },
+      "types": "./dist/lib/overlays.d.ts",
+      "react-native": "./dist/lib/overlays.native.js",
+      "default": "./dist/lib/overlays.js"
+    },
+    "./lib/webHitTarget": {
+      "@mrmeg/source": "./src/lib/webHitTarget.tsx",
+      "types": "./dist/lib/webHitTarget.d.ts",
+      "default": "./dist/lib/webHitTarget.js"
+    },
     "./lib": {
       "@mrmeg/source": "./src/lib/index.ts",
       "types": "./dist/lib/index.d.ts",
       "default": "./dist/lib/index.js"
+    },
+    "./lib/*": {
+      "@mrmeg/source": "./src/lib/*.ts",
+      "types": "./dist/lib/*.d.ts",
+      "default": "./dist/lib/*.js"
     },
     "./fonts/allo-friendly": {
       "@mrmeg/source": "./src/fonts/alloFriendly.ts",

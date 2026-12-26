@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { CaptionText, EyebrowText, StyledText, type FontSize } from "@mrmeg/expo-ui/components/StyledText";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { shapeRadius, useShape, useTheme } from "@mrmeg/expo-ui/hooks";
+import { webSpacePress } from "@mrmeg/expo-ui/lib/webSpacePress";
 
 import { useLookDisplay, type SampleScreen } from "./context";
 
@@ -315,6 +316,8 @@ export function MockTabBar({
             key={tab.key}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            aria-selected={on}
+            {...webSpacePress()}
             accessibilityLabel={tab.label}
             onPress={() => {
               setSelected(tab.key);

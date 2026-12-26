@@ -87,7 +87,9 @@ describe("Toggle pointer target (web)", () => {
 
     const el = hit();
     expect(el.props["aria-hidden"]).toBe(true);
-    expect(el.props.focusable).toBe(false);
+    // `focusable={false}` would be `tabindex="-1"`, which a click still focuses.
+    expect(el.props.focusable).toBeUndefined();
+    expect(el.props.tabIndex).toBeUndefined();
     const buttons = screen.getAllByRole("switch");
     expect(buttons).toHaveLength(1);
     expect(flat(buttons[0]).minHeight).toBe(32);

@@ -52,7 +52,7 @@ jest.mock("../../hooks/useTheme", () => ({
 
 const { act } = require("react") as typeof import("react");
 const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
-const { Pressable, Text, View } = require("react-native") as typeof import("react-native");
+const { Modal, Pressable, Text, TextInput, View } = require("react-native") as typeof import("react-native");
 const { PortalHost } = require("@rn-primitives/portal") as typeof import("@rn-primitives/portal");
 const { Drawer } = require("../Drawer") as typeof import("../Drawer");
 
@@ -62,6 +62,12 @@ function dispatchKeyDown(key: string, opts: KeyboardEventInit = {}) {
     document.dispatchEvent(event);
   });
   return event;
+}
+
+async function dispatchKeyUp(key: string) {
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }));
+  });
 }
 
 function focusNode(el: HTMLElement) {
@@ -222,6 +228,113 @@ describe("Drawer web keyboard focus and aria-hidden", () => {
     await mount(drawer(false));
     sheet.setAttribute("open", "");
     await mount(drawer(true));
+    dispatchKeyDown("Escape");
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves Escape to a React Native Modal opened from inside it", async () => {
+    // The Modal is a `div`, not a `<dialog>`, and it closes on keyup: a drawer
+    // that took the keydown closed too, and what was typed in the Modal was lost.
+    const closed: string[] = [];
+    function Harness() {
+      const [open, setOpen] = React.useState(true);
+      const [editing, setEditing] = React.useState(false);
+      return (
+        <View>
+          <Drawer
+            open={open}
+            onOpenChange={(next: boolean) => {
+              if (!next) closed.push("drawer");
+              setOpen(next);
+            }}
+          >
+            <Drawer.Content testID="drawer-panel">
+              <Pressable testID="edit" onPress={() => setEditing(true)}>
+                <Text>Edit</Text>
+              </Pressable>
+              <Modal
+                visible={editing}
+                onRequestClose={() => {
+                  closed.push("modal");
+                  setEditing(false);
+                }}
+              >
+                <TextInput testID="field" defaultValue="" />
+              </Modal>
+            </Drawer.Content>
+          </Drawer>
+          <PortalHost />
+        </View>
+      );
+    }
+    await mount(<Harness />);
+    await act(async () => {
+      (document.querySelector("[data-testid=\"edit\"]") as HTMLElement).click();
+    });
+    const field = document.querySelector("[data-testid=\"field\"]") as HTMLElement;
+    expect(field.closest("[aria-modal=\"true\"]")!.tagName).toBe("DIV");
+    focusNode(field);
+
+    expect(dispatchKeyDown("Escape").defaultPrevented).toBe(false);
+    await dispatchKeyUp("Escape");
+    expect(closed).toEqual(["modal"]);
+
+    dispatchKeyDown("Escape");
+    await dispatchKeyUp("Escape");
+    expect(closed).toEqual(["modal", "drawer"]);
+  });
+
+  it("closes the drawer on top when two are open", async () => {
+    const closed: string[] = [];
+    const drawers = (first: boolean, second: boolean) => (
+      <View>
+        <Drawer open={first} onOpenChange={() => closed.push("first")}>
+          <Drawer.Content testID="first-panel">
+            <Text>Menu</Text>
+          </Drawer.Content>
+        </Drawer>
+        <Drawer open={second} onOpenChange={() => closed.push("second")}>
+          <Drawer.Content testID="second-panel">
+            <Text>Filters</Text>
+          </Drawer.Content>
+        </Drawer>
+        <PortalHost />
+      </View>
+    );
+    await mount(drawers(true, false));
+    await mount(drawers(true, true));
+    // Each keeps its own place in the portal: the second does not replace the first.
+    expect(document.body.textContent).toContain("Menu");
+    expect(document.body.textContent).toContain("Filters");
+    dispatchKeyDown("Escape");
+    expect(closed).toEqual(["second"]);
+
+    await mount(drawers(true, false));
+    expect(document.body.textContent).toContain("Menu");
+    dispatchKeyDown("Escape");
+    expect(closed).toEqual(["second", "first"]);
+  });
+
+  it("closes on Escape inside a Modal that was open before it", async () => {
+    const onOpenChange = jest.fn();
+    const inModal = (open: boolean) => (
+      <View>
+        <Modal visible>
+          <Drawer open={open} onOpenChange={onOpenChange}>
+            <Drawer.Content testID="drawer-panel">
+              <Text>Menu</Text>
+            </Drawer.Content>
+          </Drawer>
+          <PortalHost />
+        </Modal>
+      </View>
+    );
+    await mount(inModal(true));
+    dispatchKeyDown("Escape");
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+
+    await mount(inModal(false));
+    await mount(inModal(true));
     dispatchKeyDown("Escape");
     expect(onOpenChange).toHaveBeenCalledTimes(2);
   });

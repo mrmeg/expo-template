@@ -8,8 +8,9 @@ import {
   Platform,
   Pressable,
   type ListViewToken,
-  type DimensionValue,
+  type LayoutChangeEvent,
   type ViewProps,
+  type ViewStyle,
 } from "react-native";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -104,12 +105,18 @@ export function OnboardingFlow({
 }: OnboardingFlowProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
-  // Web pages are sized in CSS (styles.pageWeb, 100vw) so the HTML shell
-  // rendered at `expo export` time is laid out correctly at any real viewport
-  // — this JS width is a fictional default until a post-mount effect reads
-  // the window. It still drives FlatList scroll math on every platform, which
-  // is safe because scrolling can't happen before mount syncs it.
-  const { width: screenWidth } = useDimensions();
+  // Web pages are sized in CSS (webStyles.page), so the server's HTML is laid
+  // out correctly at any window size and nothing moves when a measured width
+  // arrives. The JS width only drives FlatList's scroll math. On web that is
+  // the flow's own measured width: beside a docked sidebar the flow is
+  // narrower than the window.
+  const { width: windowWidth } = useDimensions();
+  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
+  const pageWidth = measuredWidth ?? windowWidth;
+  const measureOnWeb =
+    Platform.OS === "web"
+      ? { onLayout: (event: LayoutChangeEvent) => setMeasuredWidth(event.nativeEvent.layout.width) }
+      : null;
 
   const flatListRef = useRef<FlatList>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -185,7 +192,7 @@ export function OnboardingFlow({
   const renderPage = ({ item }: { item: OnboardingPage }) => (
     <View
       testID="onboarding-page"
-      style={[styles.page, Platform.OS === "web" ? styles.pageWeb : { width: screenWidth }]}
+      style={[styles.page, Platform.OS === "web" ? webStyles.page : { width: pageWidth }]}
     >
       <ScrollView
         style={styles.pageScroll}
@@ -202,7 +209,11 @@ export function OnboardingFlow({
   );
 
   return (
-    <View testID="onboarding-flow" style={styles.container}>
+    <View
+      testID="onboarding-flow"
+      style={[styles.container, Platform.OS === "web" && webStyles.container]}
+      {...measureOnWeb}
+    >
       {/* Skip button */}
       <View testID="onboarding-skip" style={styles.skipContainer}>
         {!isLastPage && (
@@ -215,6 +226,7 @@ export function OnboardingFlow({
       {/* Pages */}
       <FlatList
         ref={flatListRef}
+        testID="onboarding-pages"
         style={styles.pages}
         contentContainerStyle={styles.pagesContent}
         data={pages}
@@ -228,12 +240,12 @@ export function OnboardingFlow({
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={VIEWABILITY_CONFIG}
         getItemLayout={(_, index) => ({
-          length: screenWidth,
-          offset: screenWidth * index,
+          length: pageWidth,
+          offset: pageWidth * index,
           index,
         })}
         {...(Platform.OS === "web" && {
-          snapToInterval: screenWidth,
+          snapToInterval: pageWidth,
           decelerationRate: "fast",
         })}
       />
@@ -289,6 +301,15 @@ export function OnboardingFlow({
 // Styles
 // ============================================================================
 
+// Each page is as wide as the flow, whatever sits beside it: the flow is a CSS
+// size container and a page is 100% of it (`cqw`). A percentage would not do:
+// react-native-web wraps each page of a paging list in a box of its own.
+// Neither is in RN's style types; react-native-web passes both through to CSS.
+const webStyles = {
+  container: { containerType: "inline-size" } as ViewStyle,
+  page: { width: "100cqw" } as unknown as ViewStyle,
+};
+
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     // No background: the host's `Screen` paints the page and the glow, and a
@@ -328,13 +349,6 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
       paddingHorizontal: spacing.xl,
       paddingVertical: spacing.xl,
-    },
-    pageWeb: {
-      // Viewport units aren't in RN's style types, but react-native-web
-      // passes the string through to CSS. Sizing pages off the viewport (not
-      // a JS-measured width) is what keeps the export-time HTML shell correct
-      // at any window size on first paint.
-      width: "100vw" as DimensionValue,
     },
     iconContainer: {
       marginBottom: spacing.xl,

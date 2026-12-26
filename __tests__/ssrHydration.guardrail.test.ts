@@ -36,8 +36,9 @@ describe("app/+html.tsx adopts the client sheet deliberately", () => {
   const ANCHOR = '<style id="react-native-stylesheet" />';
 
   it("filters the framework's react-native-stylesheet snapshot out of headNodes", () => {
-    expect(html).toMatch(/props\.id === "react-native-stylesheet"/);
-    expect(html).toContain("{filteredHeadNodes}");
+    // What it filters is in client/features/app/__tests__/documentHead.test.tsx.
+    expect(html).toContain("prepareHeadNodes(headNodes)");
+    expect(html).toContain("{nodes}");
     // Rendering the raw list would reintroduce the incomplete snapshot and a
     // duplicate id, so RNW's getElementById could adopt the wrong node.
     expect(html).not.toContain("{headNodes}");
@@ -51,7 +52,7 @@ describe("app/+html.tsx adopts the client sheet deliberately", () => {
   });
 
   it("orders the head: filtered nodes, then the anchor, then scripts", () => {
-    const filtered = html.indexOf("{filteredHeadNodes}");
+    const filtered = html.indexOf("{nodes}");
     const anchor = html.indexOf(ANCHOR);
     const firstScript = html.indexOf("<script>");
 

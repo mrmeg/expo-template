@@ -41,13 +41,13 @@ interface MaxWidthContainerProps {
 
 /**
  * Max Width Container Component
- * Constrains content width on large screens (web only by default)
+ * Constrains content width on large screens (web only)
  *
  * Features:
  * - Preset width options (sm, md, lg, xl, 2xl, full)
  * - Custom max width
  * - Automatic centering
- * - Platform-aware (only applies on web by default)
+ * - Platform-aware (on iOS and Android it does not cap the width)
  *
  * Usage:
  * ```tsx

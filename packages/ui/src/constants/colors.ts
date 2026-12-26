@@ -233,8 +233,9 @@ const lightTheme: BaseTheme = {
     // A control's edge, 3:1 on `background`, `card` and `popover`. `border`
     // stays the quiet hairline for dividers and panels.
     input: palette.neutral450,
-    // The soft focus halo draws this at 50%: neutral900 is the lightest grey
-    // that still clears 3:1 as drawn (3.4:1 on white, 3.3:1 on `muted`).
+    // The soft focus halo draws this at 50% (a lighter app `ring` is drawn
+    // stronger, see `useTheme`): neutral900 is the lightest grey that still
+    // clears 3:1 at that strength (3.4:1 on white, 3.3:1 on `muted`).
     ring: palette.neutral900,
     overlay: "rgba(0, 0, 0, 0.5)",
   },
