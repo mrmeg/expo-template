@@ -32,16 +32,16 @@ profile, over HTTP/1.1 to `bun run start`, blank env, headers included:
 
 | Route | Start | Now | Requests |
 |-------|-------|-----|----------|
-| `/` | 733 kB | 427 kB | 109 to 31 |
-| `/settings` | 558 kB | 408 kB | 83 to 21 |
-| `/tasks` | 795 kB | 498 kB | 112 to 37 |
-| `/screen-form` | 800 kB | 504 kB | 112 to 38 |
+| `/` | 733 kB | 429 kB | 109 to 32 |
+| `/settings` | 558 kB | 463 kB | 83 to 31 |
+| `/tasks` | 795 kB | 500 kB | 112 to 38 |
+| `/screen-form` | 800 kB | 506 kB | 112 to 39 |
 
 Both columns were measured on the same dependencies. What moved it, largest first:
 
 | Change | Effect |
 |--------|--------|
-| [Overlays load on intent](#overlays-load-on-intent) | Routes that render a closed overlay: -50 kB (`/settings`) to -205 kB (`/tasks`, `/screen-form`) |
+| [Overlays load when idle](#overlays-load-when-idle) | `/tasks` and `/screen-form`: -205 kB. `/settings`, which has a closed overlay, still fetches the ~50 kB, but after the page is idle |
 | [Explore's own chunk](#explores-own-chunk), with the overlays it no longer renders | `/` only: -207 kB (714 to 507) |
 | [Layouts in the entry](#layouts-in-the-entry) | Every route: about -74 kB, 55 fewer requests |
 | [Barrel imports](#barrel-imports) | Every route: about -22 kB |
@@ -61,8 +61,10 @@ page fetches once it hydrates. `/` once transferred 733 kB while `first-load`
 reported 388 kB. `scripts/check-wire.ts` starts the production server, opens each
 route in `ROUTES` in headless Chrome with a cold cache, waits for the network to go
 quiet, and sums what Chrome says came over the wire. Growth beyond 5% of
-`scripts/wire-baseline.json` exits 1, and so does a route with no budget or a page
-that throws while loading. Chrome is `$CHROME_PATH`, else the first of the usual
+`scripts/wire-baseline.json` exits 1, and so does a route with no budget, one that
+fetches over 120 kB of fonts, or a page that throws while loading. `/components`, the
+gallery, is held to its recorded `fontBytes` plus 5% instead (`OWN_FONT_RECORD`). A page
+counts as quiet after 1.5 s without a request, so a font asked for later is not counted. Chrome is `$CHROME_PATH`, else the first of the usual
 names on `PATH`.
 
 When it fails, list what the page fetched in the browser's network panel, then find
@@ -101,6 +103,11 @@ is the check that catches a lazy graph moving into a chunk `/` loads (a
 it fails, find what moved with `bun run analyze`. It stands at 326.1 kB brotli, 12
 scripts. It counts only what the HTML names: [the wire budget](#wire-budget) counts
 the rest.
+
+The same check fails when the fonts `/` preloads pass a fixed 120 kB
+(`MAX_FONT_BYTES`; the template preloads 40 kB). `expo-font` on web preloads whole
+TTFs, so adding a face that way trips it. Fonts from another host are not counted here. The fix is in
+[brand.md](brand.md#your-own-typeface).
 
 Run the check before merging changes to dependencies, asset loading, routing, or
 build output.

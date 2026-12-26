@@ -10,6 +10,11 @@
  * profile with a cold cache, waits for the network to go quiet, and sums what Chrome
  * says came over the wire, headers included.
  *
+ * Fonts are counted on their own too, against the limit `first-load` uses. That one
+ * reads preloads; this one also sees a face `Font.loadAsync` fetches after hydration.
+ * Routes in `OWN_FONT_RECORD` are held to their recorded fonts plus the threshold
+ * instead. A font asked for after the page has been quiet for 1.5 s is not counted.
+ *
  * Usage:
  *   bun run build && bun run wire-budget
  *   bun run wire-budget --update   # rewrite the baseline; commit the result
@@ -22,8 +27,12 @@ import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { MAX_FONT_BYTES } from "./check-first-load";
+
 export const THRESHOLD = 0.05;
 export const ROUTES = ["/", "/settings", "/tasks", "/screen-form", "/components"];
+/** Routes that draw more than `MAX_FONT_BYTES` on purpose: the gallery shows every family. */
+export const OWN_FONT_RECORD = new Set(["/components"]);
 
 const BASELINE_PATH = path.join(__dirname, "wire-baseline.json");
 const QUIET_MS = 1500;
@@ -31,7 +40,7 @@ const ROUTE_TIMEOUT_MS = 60_000;
 const PHONE_USER_AGENT =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
-type RouteMeasure = { bytes: number; requests: number };
+type RouteMeasure = { bytes: number; requests: number; fontBytes: number };
 type CdpMessage = { id?: number; sessionId?: string; method?: string; params?: any; result?: any; error?: { message: string } };
 type Cdp = {
   send: (method: string, params?: object, sessionId?: string) => Promise<any>;
@@ -47,12 +56,18 @@ const kB = (bytes: number) => `${(bytes / 1024).toFixed(1)} kB`;
  */
 export function compareToBaseline(
   measured: Record<string, RouteMeasure>,
-  baseline: Record<string, { bytes: number }>,
+  baseline: Record<string, { bytes: number; fontBytes?: number }>,
   threshold = THRESHOLD,
 ) {
   const lines: string[] = [];
   let failed = false;
-  for (const [route, { bytes, requests }] of Object.entries(measured)) {
+  for (const [route, { bytes, requests, fontBytes }] of Object.entries(measured)) {
+    const record = OWN_FONT_RECORD.has(route) ? (baseline[route]?.fontBytes ?? 0) : 0;
+    const fontLimit = Math.max(MAX_FONT_BYTES, record * (1 + threshold));
+    if (fontBytes > fontLimit) {
+      failed = true;
+      lines.push(`${route}: ${kB(fontBytes)} of fonts, over the ${kB(fontLimit)} limit. See docs/brand.md, Your own typeface.`);
+    }
     const budget = baseline[route]?.bytes;
     if (budget === undefined) {
       failed = true;
@@ -170,6 +185,8 @@ async function measureRoute(cdp: Cdp, url: string): Promise<RouteMeasure> {
   const uncaught: string[] = [];
   let bytes = 0;
   let requests = 0;
+  let fontBytes = 0;
+  const fonts = new Set<string>();
   let lastActivity = Date.now();
   const off = cdp.on((message) => {
     if (message.sessionId !== sessionId) return;
@@ -178,9 +195,12 @@ async function measureRoute(cdp: Cdp, url: string): Promise<RouteMeasure> {
       inFlight.add(params.requestId);
       requests += 1;
       lastActivity = Date.now();
+    } else if (method === "Network.responseReceived") {
+      if (params.type === "Font") fonts.add(params.requestId);
     } else if (method === "Network.loadingFinished") {
       inFlight.delete(params.requestId);
       bytes += params.encodedDataLength;
+      if (fonts.has(params.requestId)) fontBytes += params.encodedDataLength;
       lastActivity = Date.now();
     } else if (method === "Network.loadingFailed") {
       inFlight.delete(params.requestId);
@@ -205,7 +225,7 @@ async function measureRoute(cdp: Cdp, url: string): Promise<RouteMeasure> {
   off();
   await cdp.send("Target.disposeBrowserContext", { browserContextId });
   if (uncaught.length > 0) throw new Error(`${url} threw while loading: ${uncaught[0]}`);
-  return { bytes, requests };
+  return { bytes, requests, fontBytes };
 }
 
 async function main() {
@@ -226,8 +246,8 @@ async function main() {
 
     if (process.argv.includes("--update")) {
       writeFileSync(BASELINE_PATH, `${JSON.stringify(measured, null, 2)}\n`);
-      for (const [route, { bytes, requests }] of Object.entries(measured)) {
-        console.log(`${route}: ${kB(bytes)} in ${requests} requests`);
+      for (const [route, { bytes, requests, fontBytes }] of Object.entries(measured)) {
+        console.log(`${route}: ${kB(bytes)} in ${requests} requests, ${kB(fontBytes)} of it fonts`);
       }
       console.log("Baseline updated.");
       return;
@@ -238,7 +258,7 @@ async function main() {
     for (const line of lines) console.log(line);
     if (failed) {
       console.error(
-        `A route grew past ${THRESHOLD * 100}%. Find what it fetches with \`bun run analyze\`, then see ` +
+        `A route is over its budget. Find what it fetches with \`bun run analyze\`, then see ` +
           "docs/bundle-analysis.md, Wire Budget.",
       );
       process.exitCode = 1;
