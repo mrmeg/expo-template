@@ -34,6 +34,10 @@ Changes on top of the 0.1.0 notes below, which have not been published yet.
 
 ### Added
 
+- **`no-raw-primitives` reports `SafeAreaView`**, from `react-native` or
+  `react-native-safe-area-context`, and names `Screen`. The provider, the hooks
+  and type-only imports stay allowed, and so does the component where the design
+  system in use has no `Screen`.
 - **`icon-source`, the plugin's first fixable rule.** Every import of Lucide's
   React packages (`lucide-react-native`, `lucide-react`) and of the vector-icon
   fonts (`@expo/vector-icons`, `react-native-vector-icons`,
