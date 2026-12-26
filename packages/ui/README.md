@@ -1848,7 +1848,23 @@ render from) is written once per page view and then once resizing settles.
   flips it and the card is capped to the space Radix measures; the primitive
   cannot pass Radix a collision padding, so a card wider than the room beside
   its trigger can sit flush against the viewport edge. A `PopoverTrigger` ref
-  (`PopoverTriggerRef`) exposes `open()` and `close()`.
+  (`PopoverTriggerRef`) exposes `open()` and `close()`. On web the popover takes
+  the focus as it opens, unless the user is typing in a field inside its trigger
+  (a search field over its results); Tab then goes from the field into the
+  popover. For a field outside the trigger, call
+  `event.preventDefault()` in `onOpenAutoFocus`.
+- `DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole
+  app, so an open one outlives the screen it belongs to. Call
+  `closeFloatingOverlays()` from `@mrmeg/expo-ui/lib` when the pathname changes,
+  in a component of its own in the root layout, before the navigator:
+
+  ```tsx
+  function CloseOverlaysOnNavigate() {
+    const pathname = usePathname();
+    useEffect(() => closeFloatingOverlays(), [pathname]);
+    return null;
+  }
+  ```
 - `Carousel` renders every child (no virtualization), so slides survive into
   the exported HTML shell and the first client frame; use `FlatList` for large
   or unbounded data. An `itemWidth` of 1 or less (default `0.85`) is a fraction of

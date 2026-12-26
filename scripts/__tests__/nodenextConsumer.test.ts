@@ -182,7 +182,6 @@ const EXPECTED_INHERITED_ANY = [
   "DropdownMenuRadioGroup (@rn-primitives/dropdown-menu)",
   "DropdownMenuSub (@rn-primitives/dropdown-menu)",
   "Popover (@rn-primitives/popover)",
-  "TooltipTrigger (@rn-primitives/tooltip)",
 ];
 
 /**
