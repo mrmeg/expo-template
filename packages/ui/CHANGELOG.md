@@ -3,16 +3,21 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.49.0]
 
-### Changed
+No app code has to change to upgrade from 0.48.0.
 
-- On web, rendering a closed `Select`, `Dialog`, `AlertDialog`, `DropdownMenu`,
-  `Popover` or `Tooltip` no longer fetches the overlay chunk (~36 kB brotli). Hovering
-  or focusing its trigger starts the download, and on a touch screen it starts once the
-  page is idle, unless the visitor saves data; pressing it, or a controlled or default
-  `open` of `true`, also opens the overlay when the chunk arrives. A page that wants the
-  chunk ahead of any of that can still call `preloadOverlays()`.
+### Fixed
+
+- **Web: a disabled tab no longer opens.** Pressing the label of a disabled
+  `TabsTrigger` selected it, and so did reaching it with an arrow key, Space or
+  Enter: the primitive disables the pressable but does not tell Radix, which
+  selects a tab by itself. `Tabs` no longer calls `onValueChange` for a disabled
+  trigger. iOS and Android never did.
+- **Web: keyboard focus shows on a disabled tab or radio.** The arrow keys stop
+  on a disabled `TabsTrigger` or `RadioGroupItem` without selecting it, so that
+  a keyboard or screen reader user can find it. The focus ring was hidden there,
+  so focus seemed to vanish until the next arrow press.
 
 ## [0.48.0]
 
