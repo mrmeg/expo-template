@@ -56,6 +56,10 @@ test("--brand loads a module's default export, defined or not", async () => {
   expect(await runCli(["cognito", "--brand", "brand.ts", "--out", "b"], second.io)).toBe(0);
   expect(readFileSync(join(dir, "b", "invite.subject.txt"), "utf8")).toBe("Your Cedar account\n");
 
+  const lazy = io({ importModule: async () => ({ default: () => defined }) });
+  expect(await runCli(["cognito", "--brand", "brand.ts", "--out", "d"], lazy.io)).toBe(0);
+  expect(readFileSync(join(dir, "d", "invite.subject.txt"), "utf8")).toBe("Your Birch account\n");
+
   const third = io({ importModule: async () => ({ default: undefined }) });
   expect(await runCli(["preview", "--brand", "brand.ts", "--out", "c"], third.io)).toBe(1);
   expect(third.err.join("\n")).toMatch(/brand\.ts has no default export that is an EmailBrand/);

@@ -18,9 +18,9 @@ export function hasSourceCondition(execArgv: readonly string[] = process.execArg
   return execArgv.includes(FLAG);
 }
 
-/** Spawn `bun --conditions=@mrmeg/source <args>` with inherited stdio; resolves its exit status. */
-export function runWithSourceCondition(args: readonly string[]): number {
-  const result = spawnSync(process.execPath, [FLAG, ...args], { stdio: "inherit" });
+/** Spawn `bun --conditions=@mrmeg/source <args>` with inherited stdio, `env` over this process's; resolves its exit status. */
+export function runWithSourceCondition(args: readonly string[], env: Record<string, string> = {}): number {
+  const result = spawnSync(process.execPath, [FLAG, ...args], { stdio: "inherit", env: { ...process.env, ...env } });
   if (result.error) throw result.error;
   return result.status ?? 1;
 }

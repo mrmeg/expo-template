@@ -12,19 +12,21 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
+  COGNITO_CODE_PLACEHOLDER as CODE_PLACEHOLDER,
+  COGNITO_MAX_BODY_LENGTH as MAX_BODY_LENGTH,
+  COGNITO_MAX_SUBJECT_LENGTH as MAX_SUBJECT_LENGTH,
+  COGNITO_USERNAME_PLACEHOLDER as USERNAME_PLACEHOLDER,
+} from "@mrmeg/email";
+import {
   buildUserPoolUpdate,
-  CODE_PLACEHOLDER,
   FALLBACK_APP_URL,
-  MAX_BODY_LENGTH,
-  MAX_SUBJECT_LENGTH,
   parseArgs,
   readEnvFile,
   regionFromPoolId,
   renderBrandTemplates,
   renderTemplatesDir,
   resolveEmailAppUrl,
-  USERNAME_PLACEHOLDER,
-  validateRendered,
+  validateHandWritten,
   type RenderedEmailTemplates,
 } from "../apply-cognito-email-templates";
 
@@ -149,25 +151,46 @@ describe("renderTemplatesDir", () => {
   });
 });
 
-describe("validateRendered", () => {
+describe("validateHandWritten", () => {
   const good = renderBrandTemplates({ appName: "Acme", env: NO_ENV });
 
   it("names every broken rule", () => {
     expect(() =>
-      validateRendered({
+      validateHandWritten({
         verification: { subject: "x".repeat(MAX_SUBJECT_LENGTH + 1), html: "<p>no code</p>" },
         invite: { subject: "<b>html</b>", html: "{####} but no username" },
       }),
-    ).toThrow(/verification-code: body must contain \{####\}[\s\S]*subject is 141 chars[\s\S]*invite: body must contain \{username\}[\s\S]*subject must be plain text/);
+    ).toThrow(/verification: body must contain \{####\}[\s\S]*subject is 141 characters[\s\S]*invite: body must contain \{username\}[\s\S]*subject must be plain text/);
   });
 
   it("rejects an oversized body", () => {
     expect(() =>
-      validateRendered({
+      validateHandWritten({
         ...good,
         verification: { ...good.verification, html: good.verification.html + "x".repeat(MAX_BODY_LENGTH) },
       }),
     ).toThrow(/Cognito allows 20000/);
+  });
+
+  it("rejects a placeholder written twice, and a character outside Cognito's pattern", () => {
+    const body = (html: string) => ({ ...good, verification: { subject: "Your code", html } });
+    expect(() => validateHandWritten(body("{####} or {####}"))).toThrow(/verification: body contains \{####\} 2 times/);
+    expect(() => validateHandWritten(body("Votre code\u00A0: {####}"))).toThrow(/verification: body contains U\+00A0/);
+    expect(() => validateHandWritten(body("{{APP_NAME}}: {####}"))).toThrow(/verification: unreplaced \{\{APP_NAME\}\}/);
+  });
+
+  it.each(["http://localhost:8081/x", "https://app.localhost", "http://127.0.0.1:3000", "https://acme.example.com", "https://EXAMPLE.com/logo.png"])(
+    "rejects a link to %s, which no reader can open",
+    (url) => {
+      expect(() => validateHandWritten({ ...good, invite: { subject: "Your account", html: `<a href="${url}">{username} {####}</a>` } })).toThrow(
+        `invite: ${url} is a local or placeholder address`,
+      );
+    },
+  );
+
+  it("takes a public link", () => {
+    const html = '<a href="https://acme.test/start">{username} {####}</a>';
+    expect(() => validateHandWritten({ verification: { subject: "Code", html: "{####}" }, invite: { subject: "Your account", html } })).not.toThrow();
   });
 });
 
@@ -254,6 +277,29 @@ describe("the app URL in the email links", () => {
       const { FALLBACK_EMAIL_URL } = require("../../server/email/brand") as typeof import("../../server/email/brand");
       expect(FALLBACK_APP_URL).toBe(FALLBACK_EMAIL_URL);
     });
+  });
+
+  it("builds the brand on use: importing it with a localhost origin does not throw, rendering does", () => {
+    const saved = process.env.EXPO_PUBLIC_APP_URL;
+    process.env.EXPO_PUBLIC_APP_URL = "http://localhost:8081";
+    try {
+      jest.isolateModules(() => {
+        const { getEmailBrand } = require("../../server/email/brand") as typeof import("../../server/email/brand");
+        expect(getEmailBrand).toThrow(/url points at localhost/);
+        process.env.EXPO_PUBLIC_APP_URL = "https://app.example.org";
+        expect(getEmailBrand().url).toBe("https://app.example.org");
+        expect(getEmailBrand()).toBe(getEmailBrand());
+      });
+    } finally {
+      if (saved === undefined) delete process.env.EXPO_PUBLIC_APP_URL;
+      else process.env.EXPO_PUBLIC_APP_URL = saved;
+    }
+  });
+
+  it("shows no logo for the fallback origin, set or not", () => {
+    const { emailBrandInput } = require("../../server/email/brand") as typeof import("../../server/email/brand");
+    expect(emailBrandInput({}).logo).toBeUndefined();
+    expect(emailBrandInput({ EXPO_PUBLIC_APP_URL: "https://example.com/" }).logo).toBeUndefined();
   });
 
   it("renders with --app-url while the environment (and so .env) holds localhost", () => {
