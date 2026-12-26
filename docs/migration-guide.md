@@ -98,6 +98,8 @@ Then:
 
 ## Phase 3 — Data Loaders
 
+If you work in more than one checkout of the repo, first add `config.cacheVersion = [config.cacheVersion, __dirname].filter(Boolean).join(":")` to `metro.config.js`. Without it, a build can reuse another checkout's Metro cache and leave every loader out without an error.
+
 Routes that need server data export a typed `loader` beside the screen. Keep the route file thin, but make each export a **declaration** — a specifier re-export is invisible to `expo export`:
 
 ```ts
