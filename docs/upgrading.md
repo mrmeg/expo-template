@@ -10,7 +10,8 @@ has them (`npm view @mrmeg/expo-metro version`). Each half below works without t
 so if one version is not there yet, do the other half.
 
 Upgrade in a branch of its own. The gains are on web; on iOS and Android this is a
-JavaScript change.
+JavaScript change. `expo-ui` alone may not make the first visit any smaller (one app stayed
+at about 660 kB); expect that from `expo-metro` and the optional steps.
 
 ## 1. Before you start
 
@@ -54,8 +55,14 @@ Look for these, which can change a test or a screen:
 - A test that finds a labeled web `Select` as a `button`: it is a `combobox`.
 - A test that spies on `announceForAccessibility`.
 - The app's own Space key handler on a radio or toggle: the kit now has one.
-- An app that translates the kit's strings: add `alert.ok`, `errorBoundary.title`,
-  `errorBoundary.description` and `errorBoundary.retry`.
+- An app that translates the kit's strings: new since 0.47.0 are `alert.ok`,
+  `errorBoundary.title`, `errorBoundary.description` and `errorBoundary.retry`. Compare the
+  app's list with [all the keys](../packages/ui/README.md#translation-keys) too: a missing
+  one shows in English without a warning, and older ones such as `input.required` are easy
+  to have missed.
+- The app's own `event.preventDefault()` in `onOpenAutoFocus`, on a popover whose trigger
+  holds a search field: drop it. The kit now leaves the focus in the field, and while that
+  line is there Tab does not go from the field into the results.
 - A bottom padding on a `KeyboardAvoidingView` that sets no `behavior`: on Android the
   keyboard's padding now replaces it, as on iOS. Put it on a child.
 - A `size` or `style` on `SelectValue`: web used to drop both and now applies them.
