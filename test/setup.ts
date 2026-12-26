@@ -272,6 +272,7 @@ jest.mock("expo-router", () => ({
   // Tab screens retitle the parent stack header on focus (useTabHeaderTitle).
   useNavigation: () => ({ getParent: () => ({ setOptions: jest.fn() }), setOptions: jest.fn() }),
   useFocusEffect: () => {},
+  useIsFocused: () => true,
   Link: "Link",
   Stack: {
     Screen: "Screen",

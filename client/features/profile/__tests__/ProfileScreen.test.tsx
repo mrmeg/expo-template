@@ -11,6 +11,7 @@
  */
 
 import React from "react";
+import { Platform } from "react-native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -47,6 +48,7 @@ jest.mock("expo-router", () => ({
   // The tab screen retitles the parent stack header on focus.
   useNavigation: () => ({ getParent: () => ({ setOptions: jest.fn() }) }),
   useFocusEffect: () => {},
+  useIsFocused: () => true,
   usePathname: () => "/profile",
   useSegments: () => ["(main)", "(tabs)"],
   Link: ({ children }: { children: React.ReactNode }) => children,
@@ -114,6 +116,18 @@ describe("Profile tab", () => {
     expect(screen.queryByText("Sign out")).toBeNull();
     // Notifications are real switches bound to the store.
     expect(screen.getAllByRole("switch")).toHaveLength(3);
+  });
+
+  it("titles its page on web, where the shell hides the header", async () => {
+    const realOS = Platform.OS;
+    Platform.OS = "web";
+    try {
+      await render(<ProfileRoute />);
+      await act(async () => {});
+      expect(screen.getByRole("header", { name: "Profile" }).props["aria-level"]).toBe(1);
+    } finally {
+      Platform.OS = realOS;
+    }
   });
 
   it("reveals the privacy switches from the Privacy settings row", async () => {

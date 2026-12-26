@@ -24,7 +24,8 @@ import Config from "@/client/config";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
-import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
+import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { routeMetadata } from "@/client/lib/pageSeo";
 
 // Each language is labelled in its own language, so it stays findable whatever
@@ -82,6 +83,7 @@ export default function SettingsRoute() {
             neither the scroll view nor the groups add horizontal padding.
             Each preference is one row with its control trailing. */}
         <View style={styles.column}>
+          <PageHeading screen="(tabs)" title={tabTitleFor("settings")} style={styles.pageHeading} />
           <ItemGroup title={t("settings.preferences")}>
             <Item>
               <ItemContent>
@@ -210,6 +212,9 @@ const createStyles = (theme: Theme) =>
       maxWidth: MAX_CONTENT_WIDTH,
       alignSelf: "center",
       gap: spacing.sectionSpacing,
+    },
+    pageHeading: {
+      marginHorizontal: spacing.screenPadding,
     },
     // The native control takes no intrinsic width: it stretches across the column.
     styleControl: {

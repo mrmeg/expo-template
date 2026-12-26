@@ -1,4 +1,4 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { View, Platform } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
@@ -7,7 +7,14 @@ import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScro
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
 import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
+import { headingProps } from "@/client/lib/headingProps";
 import { authFormStyles } from "./authFormStyles";
+
+/**
+ * The form title's heading level on web. 1 where the form is the page's title
+ * (a signed-out tab), 2 under a page that shows its own. `AuthScreen` sets it.
+ */
+export const AuthTitleLevelContext = createContext<1 | 2>(1);
 
 /**
  * The shell every auth form renders, laid flat on the screen gutter (no card,
@@ -58,12 +65,13 @@ export function AuthFormCard({
   const { headerInset } = useScreenChrome();
   const handleScroll = useScreenScrollHandler();
   const styles = authFormStyles(theme);
+  const titleLevel = useContext(AuthTitleLevelContext);
 
   const form = (
     <View style={styles.formWrapper}>
       {logo && <View style={styles.logoContainer}>{logo}</View>}
       <View style={styles.header}>
-        <StyledText semantic="heading" accessibilityRole="header" style={styles.title}>
+        <StyledText semantic="heading" {...headingProps(titleLevel)} style={styles.title}>
           {title}
         </StyledText>
         {!!description && (

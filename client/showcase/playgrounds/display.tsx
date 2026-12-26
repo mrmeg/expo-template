@@ -34,7 +34,18 @@ import { StatCard } from "@mrmeg/expo-ui/components/StatCard";
 import { BodyText, SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@mrmeg/expo-ui/components/Tooltip";
 import { spacing } from "@mrmeg/expo-ui/constants";
+import { notify } from "@mrmeg/expo-ui/state";
 
+import {
+  CopyLinkButton,
+  ErrorBoundarySample,
+  MediaControlSample,
+  PictureStage,
+  pressed,
+  SCRUBBER_BUFFERED,
+  SCRUBBER_DURATION,
+  ScrubberSample,
+} from "../samples";
 import { choice, definePlayground, jsx, number, raw, text, toggle, type AnyPlayground } from "../playground";
 
 /** The Media Lab's bundled fixtures, as the gallery's Image preview uses them. */
@@ -52,6 +63,8 @@ function PopoverCheckbox() {
   const [unreadOnly, setUnreadOnly] = React.useState(false);
   return <Checkbox checked={unreadOnly} onCheckedChange={setUnreadOnly} label="Only unread" />;
 }
+
+const NOTIFICATION_DETAIL = "Your new name shows on every device.";
 
 const CAROUSEL_SLIDES = ["First slide", "Second slide", "Third slide"];
 
@@ -108,7 +121,7 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
         title={title}
         description="Try a different search."
         actionLabel={actionLabel || undefined}
-        onAction={actionLabel ? () => {} : undefined}
+        onAction={actionLabel ? pressed(actionLabel) : undefined}
         tile={tile}
         bordered={bordered}
       />
@@ -126,6 +139,118 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
           bordered,
         },
         { defaults: { tile: false, bordered: false } },
+      ),
+  }),
+
+  Notification: definePlayground({
+    controls: {
+      type: choice("Type", ["success", "error", "info", "warning"]),
+      title: text("Title", "Profile updated"),
+      detail: toggle("Detail line"),
+      position: choice("Position", ["top", "bottom"]),
+      stays: toggle("Stays until closed"),
+    },
+    render: ({ type, title, detail, position, stays }) => (
+      <Button
+        preset="outline"
+        text="Show notification"
+        onPress={() =>
+          notify({
+            type,
+            title,
+            messages: detail ? [NOTIFICATION_DETAIL] : undefined,
+            position,
+            duration: stays ? 0 : undefined,
+          })
+        }
+      />
+    ),
+    code: ({ type, title, detail, position, stays }) => {
+      const options = [
+        detail ? `messages: [${JSON.stringify(NOTIFICATION_DETAIL)}],` : null,
+        position === "top" ? null : `position: ${JSON.stringify(position)},`,
+        stays ? "duration: 0," : null,
+      ].filter(Boolean);
+      const call =
+        options.length === 0
+          ? `notify.${type}(${JSON.stringify(title)})`
+          : [`notify.${type}(${JSON.stringify(title)}, {`, ...options.map((line) => `  ${line}`), "})"].join("\n");
+      return ["<Button", "  text=\"Show notification\"", "  onPress={() =>", indent(call, 2), "  }", "/>"].join("\n");
+    },
+  }),
+
+  ErrorBoundary: definePlayground({
+    layout: "fill",
+    controls: {
+      fallback: choice("Fallback", ["built in", "your own"]),
+    },
+    // Keyed, so a section broken under one fallback starts whole under the other.
+    render: ({ fallback }) => <ErrorBoundarySample key={fallback} custom={fallback === "your own"} />,
+    code: ({ fallback }) =>
+      jsx(
+        "ErrorBoundary",
+        { catchErrors: "always", FallbackComponent: fallback === "your own" ? raw("OrdersFallback") : undefined },
+        { children: "<RecentOrders />" },
+      ),
+  }),
+
+  // ── Media ───────────────────────────────────────────────────────────────
+  MediaControlButton: definePlayground({
+    layout: "fill",
+    controls: {
+      control: choice("Control", ["play", "mute"]),
+      size: choice("Size", ["sm", "md", "lg"], "md"),
+      disabled: toggle("Disabled"),
+    },
+    render: ({ control, size, disabled }) => (
+      <PictureStage>
+        <MediaControlSample key={control} control={control} size={size} disabled={disabled} />
+      </PictureStage>
+    ),
+    code: ({ control, size, disabled }) =>
+      jsx(
+        "MediaControlButton",
+        control === "play"
+          ? {
+            icon: raw("playing ? \"pause\" : \"play\""),
+            accessibilityLabel: raw("playing ? \"Pause\" : \"Play\""),
+            size,
+            disabled,
+            onPress: raw("togglePlaying"),
+          }
+          : {
+            icon: raw("muted ? \"volume-x\" : \"volume-2\""),
+            accessibilityLabel: "Mute",
+            selected: raw("muted"),
+            size,
+            disabled,
+            onPress: raw("toggleMuted"),
+          },
+        { defaults: { size: "md", disabled: false } },
+      ),
+  }),
+
+  MediaScrubber: definePlayground({
+    layout: "fill",
+    controls: {
+      tone: choice("Tone", ["default", "overlay"]),
+      buffered: toggle("Buffered", true),
+      disabled: toggle("Disabled"),
+    },
+    render: ({ tone, buffered, disabled }) => <ScrubberSample tone={tone} buffered={buffered} disabled={disabled} />,
+    code: ({ tone, buffered, disabled }) =>
+      jsx(
+        "MediaScrubber",
+        {
+          value: raw("position"),
+          duration: SCRUBBER_DURATION,
+          buffered: buffered ? SCRUBBER_BUFFERED : undefined,
+          tone,
+          disabled,
+          onScrubChange: raw("setPosition"),
+          onScrubEnd: raw("setPosition"),
+        },
+        { defaults: { tone: "default", disabled: false } },
       ),
   }),
 
@@ -162,7 +287,7 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
       disabled: toggle("Disabled"),
     },
     render: ({ variant, pressable, disabled }) => (
-      <Card variant={variant} onPress={pressable ? () => {} : undefined} disabled={disabled}>
+      <Card variant={variant} onPress={pressable ? pressed("Weekly report") : undefined} disabled={disabled}>
         <CardHeader>
           <CardTitle>Weekly report</CardTitle>
           <CardDescription>Updated every Monday</CardDescription>
@@ -201,7 +326,7 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
       disabled: toggle("Disabled"),
     },
     render: ({ tile, pressable, separator, disabled }) => (
-      <Item onPress={pressable ? () => {} : undefined} separator={separator} disabled={disabled}>
+      <Item onPress={pressable ? pressed("Notifications") : undefined} separator={separator} disabled={disabled}>
         <ItemMedia icon="bell" tile={tile} />
         <ItemContent>
           <ItemTitle>Notifications</ItemTitle>
@@ -444,7 +569,7 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
     render: ({ variant, side, align }) => (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button preset="outline" size="sm" text="Copy link" onPress={() => {}} />
+          <CopyLinkButton />
         </TooltipTrigger>
         <TooltipContent variant={variant} side={side} align={align}>
           <StyledText size="sm">Anyone with the link can view</StyledText>

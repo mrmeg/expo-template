@@ -17,6 +17,7 @@ import { notify, useThemeStore } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { headingProps } from "@/client/lib/headingProps";
 import { ThemeToggle } from "@/client/showcase";
 import {
   DARK_CANDIDATES,
@@ -154,7 +155,7 @@ function LabSection({ title, description, inset = true, children }: LabSectionPr
   return (
     <View style={styles.section}>
       <View style={[styles.gutter, styles.sectionHeader]}>
-        <StyledText semantic="heading" accessibilityRole="header">{title}</StyledText>
+        <StyledText semantic="heading" {...headingProps(2)}>{title}</StyledText>
         {!!description && <StyledText semantic="caption" style={styles.dim}>{description}</StyledText>}
       </View>
       {inset ? <View style={styles.gutter}>{children}</View> : children}

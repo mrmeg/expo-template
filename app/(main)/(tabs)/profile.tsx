@@ -43,7 +43,8 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
-import { useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { PageHeading } from "@/client/features/navigation/PageHeading";
+import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
 import { routeMetadata } from "@/client/lib/pageSeo";
 
@@ -209,6 +210,7 @@ function ProfileScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
       >
         <View style={styles.column}>
+          <PageHeading screen="(tabs)" title={tabTitleFor("profile")} style={styles.pageHeading} />
           {/* Profile Header: free-form, so it pads itself. The grouped rows below
             carry the screen's 16pt inset, so the scroll view adds none. */}
           <View style={styles.headerSection}>
@@ -571,6 +573,9 @@ const createStyles = (theme: Theme) =>
       maxWidth: MAX_CONTENT_WIDTH,
       alignSelf: "center",
       gap: spacing.sectionSpacing,
+    },
+    pageHeading: {
+      marginHorizontal: spacing.screenPadding,
     },
     headerSection: {
       alignItems: "center",
