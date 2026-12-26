@@ -5,7 +5,8 @@
  * Three tiers:
  *
  * - `core`: committed in `assets/media/`, bundled with `require()`, always
- *   available. Gallery previews use these. Also the inline data-URI entry.
+ *   available. The gallery's video and audio samples use the clips and the
+ *   tone; its pictures are in `pictures.ts`. Also the inline data-URI entry.
  * - `generated`: built on demand into `public/media-fixtures/` by
  *   `bun run media:fixtures` (`scripts/build-media-fixtures.mjs`) and served
  *   from the app's own origin. Gitignored. Every id and path here must match a

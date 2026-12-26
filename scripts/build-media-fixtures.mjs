@@ -6,7 +6,7 @@
  * `mandelbrot`, `sine`, `anullsrc`, geq/hue filters, hand-written bytes), so the
  * repo carries no third-party media. Two tiers:
  *
- *   core       `assets/media/`           small, opaque, committed; gallery previews use it
+ *   core       `assets/media/`           small, opaque, committed; the gallery uses its clips and tone
  *   generated  `public/media-fixtures/`  large and gitignored; built on demand
  *
  * Usage:

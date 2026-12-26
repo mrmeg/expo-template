@@ -107,6 +107,7 @@ const FULL_ROW_ON_PHONE = new Set([
   "InputOTP",
   "Item",
   "Label",
+  "MediaScrubber",
   "SegmentedControl",
   "Tabs",
   "TextInput",

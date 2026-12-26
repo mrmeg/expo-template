@@ -47,6 +47,7 @@ Working in-app examples for every component and screen template; the best refere
 - app/(main)/(demos)/server-alpha/[example].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/%5Bexample%5D.tsx
 - app/(main)/(demos)/server-alpha/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/index.tsx
 - app/(main)/(demos)/tasks.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/tasks.tsx
+- app/(main)/(demos)/templates/[id].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/templates/%5Bid%5D.tsx
 - app/(main)/(demos)/templates/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/templates/index.tsx
 
 ## Screen Templates (`client/templates/`)
@@ -202,10 +203,12 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/overlayPrimitives/dropdownMenu.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/dropdownMenu.native.ts
 - packages/ui/src/components/overlayPrimitives/dropdownMenu.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/dropdownMenu.ts
 - packages/ui/src/components/overlayPrimitives/engine.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/engine.ts
+- packages/ui/src/components/overlayPrimitives/idlePreload.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/idlePreload.ts
 - packages/ui/src/components/overlayPrimitives/lazyPart.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/lazyPart.tsx
 - packages/ui/src/components/overlayPrimitives/overlayLoader.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/overlayLoader.ts
 - packages/ui/src/components/overlayPrimitives/popover.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/popover.native.ts
 - packages/ui/src/components/overlayPrimitives/popover.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/popover.ts
+- packages/ui/src/components/overlayPrimitives/pressHold.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/pressHold.ts
 - packages/ui/src/components/overlayPrimitives/select.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/select.native.ts
 - packages/ui/src/components/overlayPrimitives/select.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/select.ts
 - packages/ui/src/components/overlayPrimitives/tooltip.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/tooltip.native.ts

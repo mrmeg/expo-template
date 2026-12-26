@@ -1787,9 +1787,11 @@ render from) is written once per page view and then once resizing settles.
   `{ backgroundColor: "transparent" }` alone lets custom chrome such as a glass
   backdrop show through.
 - `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip`
-  load their web engine in one separate chunk on first mount rather than with
-  the page bundle. If that fetch fails (offline, or a stale chunk after a
-  deploy), the kit logs the error once to `console.error`, leaves the page and
+  load their web engine in one separate chunk once the page is idle, or sooner
+  when a visitor reaches for one (hovering, focusing or pressing a trigger, or an
+  `open` of `true`), not with the page bundle. A visitor who saves data gets it
+  only when they reach for one. If that fetch fails (offline, or a
+  stale chunk after a deploy), the kit logs the error once to `console.error`, leaves the page and
   trigger intact with the pop-up closed, and tries again on the next press or
   state-driven open. Call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when a
   page is idle (for example, in an effect on your root layout or home route) if
@@ -1848,7 +1850,23 @@ render from) is written once per page view and then once resizing settles.
   flips it and the card is capped to the space Radix measures; the primitive
   cannot pass Radix a collision padding, so a card wider than the room beside
   its trigger can sit flush against the viewport edge. A `PopoverTrigger` ref
-  (`PopoverTriggerRef`) exposes `open()` and `close()`.
+  (`PopoverTriggerRef`) exposes `open()` and `close()`. On web the popover takes
+  the focus as it opens, unless the user is typing in a field inside its trigger
+  (a search field over its results); Tab then goes from the field into the
+  popover. For a field outside the trigger, call
+  `event.preventDefault()` in `onOpenAutoFocus`.
+- `DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole
+  app, so an open one outlives the screen it belongs to. Call
+  `closeFloatingOverlays()` from `@mrmeg/expo-ui/lib` when the pathname changes,
+  in a component of its own in the root layout, before the navigator:
+
+  ```tsx
+  function CloseOverlaysOnNavigate() {
+    const pathname = usePathname();
+    useEffect(() => closeFloatingOverlays(), [pathname]);
+    return null;
+  }
+  ```
 - `Carousel` renders every child (no virtualization), so slides survive into
   the exported HTML shell and the first client frame; use `FlatList` for large
   or unbounded data. An `itemWidth` of 1 or less (default `0.85`) is a fraction of

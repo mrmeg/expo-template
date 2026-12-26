@@ -235,7 +235,8 @@ letters), the Cognito templates, and SES v2 input. It sends nothing;
 
 `EXPO_PUBLIC_APP_URL`, the origin Stripe returns to, is also the origin of every
 email link and the email logo, and no reader can open localhost. While `.env`
-holds `http://localhost:8081`, `bun run email:preview` refuses it, and
+holds `http://localhost:8081`, `bun run email:preview` links to
+`https://example.com` instead, rendering an email in the app throws, and
 `bun run auth:emails` (dry run included) refuses to store the Cognito emails.
 Give it the public origin instead, leaving `.env` as it is:
 
@@ -322,6 +323,8 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run export-check` | Fail when tree shaking dropped code named in `export-checks.json` from the web export |
 | `bun run bundle-size` | Compare client JS against `scripts/bundle-baseline.json` |
 | `bun run first-load` | Compare the JS `/` downloads against `scripts/first-load-baseline.json` |
+| `bun run wire-budget` | Compare what a first visit to each route really transfers, measured in headless Chrome, against `scripts/wire-baseline.json` |
+| `bun run fonts:web` | Pack your own typeface into small WOFF2 files for the web ([docs/brand.md](docs/brand.md#your-own-typeface)) |
 | `bun run server-html` | Read every page of the web build as a crawler does; fail without its own title and description |
 | `bun run analyze` | `source-map-explorer` treemap of the client bundle |
 | `bun run generate component\|screen\|hook\|form\|operation <name>` | Scaffold a module — see [Generator CLI](#generator-cli) |
@@ -666,7 +669,10 @@ jobs, no app credentials required:
 `.github/workflows/package-compatibility.yml` installs the packed tarballs of
 `analytics`, `media`, `purchases`, and `ui` into Expo SDK consumer profiles on
 the same events, for changes under those package directories or the
-compatibility tooling. Publishing is
+compatibility tooling. `.github/workflows/release-smoke.yml` runs the smoke test
+a publish starts with (`bun run pkg <package> consumer-smoke`) for all eight
+packages on pull requests that touch one, so a package that would fail to publish
+fails before it merges. Publishing is
 `.github/workflows/publish-packages.yml` ([Publishing packages](#publishing-packages)).
 Every workflow installs the Bun version pinned in `.bun-version`.
 
@@ -768,7 +774,7 @@ GitHub Actions CI to EAS Workflows are not configured here.
 | [`docs/server-guide.md`](docs/server-guide.md) | Server output and rendering, web document scrolling, the production server, API routes, the database, operations, data loaders, middleware |
 | [`docs/template-modernization-guide.md`](docs/template-modernization-guide.md) | The LLM-facing map: repo layout, component selection, blocks, screen templates, feature patterns |
 | [`docs/migration-guide.md`](docs/migration-guide.md) | Moving an existing Expo app onto this baseline; self-contained |
-| [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | The bundle-size and first-load guards, code splitting, updating the baselines |
+| [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | What a first visit costs, the wire budget, the bundle-size and first-load guards, code splitting, updating the baselines |
 | [`docs/styling-engine-comparison.md`](docs/styling-engine-comparison.md) | Measured styling-engine pilots and the decision to keep `StyleSheet` |
 | [`docs/error-tracking.md`](docs/error-tracking.md) | Sentry runtime and native upload setup |
 | [`docs/e2e.md`](docs/e2e.md) | The Maestro native smoke suite |

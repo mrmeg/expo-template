@@ -88,8 +88,9 @@ It validates and fills defaults, and throws with the field named:
 - `logo.width` is at most 520 px, the card's width; the logo also shrinks to
   fit a narrower screen.
 - Colours are `#rgb` or `#rrggbb`. In both schemes, `accentText` on `accent`,
-  `text`, `heading`, `muted` and `link` on `card`, and `muted` on `page` must
-  reach 4.5:1 (WCAG contrast, computed here).
+  `text`, `heading`, `muted` and `link` on `card`, `muted` on `page`, and `text`,
+  `heading` and `muted` on `inset` must reach 4.5:1 (WCAG contrast, computed
+  here).
 - `name`, `legalName`, `address` and `from.name` are single lines; addresses
   are addresses.
 - Font names are family names only. Nothing is loaded: the name goes first in
@@ -100,8 +101,8 @@ It validates and fills defaults, and throws with the field named:
 `accent`, `accentText`, `link`, `inset` and `insetBorder`. The defaults
 (`DEFAULT_EMAIL_COLORS`) are the `@mrmeg/expo-ui` kit's default light and dark
 colours, so an email reads like the app's own sign-in screen. Callout tints are
-derived from the brand for each scheme and stepped until their text reads at
-4.5:1.
+derived from the brand for each scheme and stepped until their text and links
+read at 4.5:1.
 
 ## Default templates
 
@@ -206,8 +207,9 @@ const email = renderEmail({
 
 `product` mode is the product's own voice: the page background, the logo (or
 the name), one card up to 520 px, the footer under it. `letter` mode is mail
-written as from a person: no card, reading-size text left-aligned, buttons as
-text links, a signature, a quiet footer.
+written as from a person: no card, reading-size text from the start of the
+line, buttons as text links, a signature, a quiet footer. Both mirror under
+`dir="rtl"`.
 
 `RenderedEmail` is `{ subject, html, text, headers, from, replyTo }`:
 
@@ -316,7 +318,8 @@ Cognito's rules, which `cognitoTemplates` checks (`assertCognitoTemplates`):
 - A body is at most 20,000 characters; a subject at most 140, plain text.
 - Every character matches Cognito's message pattern
   (`[\p{L}\p{M}\p{S}\p{N}\p{P}\s*]*`); the first one that does not is named
-  (a zero-width joiner in a brand name, `U+200D`, is one).
+  (a zero-width joiner in a brand name, `U+200D`, is one). Only ASCII spaces
+  count as whitespace, so `cognitoTemplates` writes a no-break space as `&#160;`.
 - Cognito sends the HTML as it is, so it is the same table layout with inline
   light styles and the two `<style>` blocks. Images must be absolute `https`
   URLs.
@@ -360,8 +363,8 @@ mrmeg-email preview [--brand <module>] --out <dir>   # <template>.html and .txt 
 mrmeg-email cognito [--brand <module>] --out <dir>   # verification-code.html, verification-code.subject.txt, invite.html, invite.subject.txt
 ```
 
-`--brand` is a module whose default export is an `EmailBrand` (or the input to
-`defineEmailBrand`); without it the sample brand, Acme, is used. Where the
+`--brand` is a module whose default export is an `EmailBrand`, the input to
+`defineEmailBrand`, or a function that returns either; without it the sample brand, Acme, is used. Where the
 sample data names Acme in its words, a preview for another brand shows that
 brand's name instead. Open
 `index.html` at phone and desktop width, in light and dark, before shipping a

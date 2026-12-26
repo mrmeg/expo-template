@@ -4,6 +4,7 @@
  * device. (`react-i18next` is mocked in test/setup.ts: `t` returns the key.)
  */
 import React from "react";
+import { Platform } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useThemeStore } from "@mrmeg/expo-ui/state";
 
@@ -11,6 +12,7 @@ import SettingsRoute from "@/app/(main)/(tabs)/settings";
 
 jest.mock("expo-router", () => ({
   useFocusEffect: jest.fn(),
+  useIsFocused: () => true,
   useNavigation: () => ({ getParent: () => undefined }),
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -65,4 +67,17 @@ describe("Settings contrast row", () => {
     await fireEvent.press(screen.getByTestId(SWITCH));
     expect(useThemeStore.getState().userContrast).toBe("system");
   });
+});
+
+it("titles its page on web, where the shell hides the header", async () => {
+  const realOS = Platform.OS;
+  Platform.OS = "web";
+  try {
+    await render(<SettingsRoute />);
+    const levels = screen.getAllByRole("header").map((node) => node.props["aria-level"]);
+    expect(screen.getByRole("header", { name: "Settings" }).props["aria-level"]).toBe(1);
+    expect(levels.filter((level) => level === 1 || level === undefined)).toHaveLength(1);
+  } finally {
+    Platform.OS = realOS;
+  }
 });

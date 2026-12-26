@@ -165,7 +165,7 @@ Pick the largest scale that fits before dropping to the one below.
 |-------|----------|-----------|---------|
 | 01 Components | `packages/ui/src/components/` | `app/(main)/(demos)/components/` (card grid + per-component detail) | A single primitive: a button, an input, a sheet |
 | 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: hero, feature grid, stat row |
-| 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (card grid → the live screen) | A complete screen you adapt rather than compose |
+| 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (rows → a page per template with its folder, usage and commands, and the live screen) | A complete screen you adapt rather than compose |
 
 The Explore tab (`app/(main)/(tabs)/index.tsx`) is the entry point: a search field
 filtering all three registries at once, then one section per scale.
@@ -215,9 +215,15 @@ The corpus has three tiers:
 
 | Tier | Where | Notes |
 |------|-------|-------|
-| `core` | `assets/media/`, committed, 2.5 MB at most | `landscape.jpg`, `portrait.jpg`, `square.jpg`, `alpha.png`, `landscape.mp4`, `portrait.mp4`, `tone.m4a`, bundled with `require()`; gallery previews use these and they are always available |
+| `core` | `assets/media/`, committed, 2.5 MB at most | `landscape.jpg`, `portrait.jpg`, `square.jpg`, `alpha.png`, `landscape.mp4`, `portrait.mp4`, `tone.m4a`, bundled with `require()`; they are always available, and the gallery's video and audio samples use the clips and the tone |
 | `generated` | `public/media-fixtures/`, gitignored | Aspect ratios, formats, codecs, EXIF orientation, color profiles, rotation metadata, durations past 1 h, list-scale sets and broken files; served from the app's own origin |
 | `remote` | a public URL | Verified HLS, DASH, live, captions and alternate-audio streams |
+
+The gallery's sample pictures are not fixtures: they are six drawn scenes in
+`assets/showcase/`, listed with their alt texts in `client/showcase/pictures.ts`
+and drawn by `scripts/build-showcase-pictures.mjs`. After editing a scene, run
+`bun run showcase:pictures` (it needs `rsvg-convert` and `ffmpeg`) and commit the
+JPEGs with the script.
 
 Build the generated tier with `bun run media:fixtures`. `--core` rebuilds only
 the committed core, `--only <id,…>` builds a subset (a trailing `*` matches a
@@ -519,6 +525,77 @@ Two families at most.
 
 Forks replace faces with `setFonts`, never by patching `node_modules`.
 
+### Your own typeface
+
+**On web, don't load a face with `expo-font`.** `useFonts` and `Font.loadAsync`
+put a preload for every whole TTF in the server's HTML, drawn or not, and those
+files share a phone's line with the page's scripts. Two apps on this template
+sent 345 and 604 kB of fonts that way before a button worked: roughly 1.5 and 2.5
+seconds too many at 1.6 Mbps. On this template, nine faces of Inter and Newsreader
+made Explore respond after 7.1 s that way and after 3.5 s packed.
+
+1. **Pack the faces.** `bun run fonts:web` (needs `uvx`) splits each TTF into a
+   Latin WOFF2, 14 to 33 kB for most faces, and one with every other character,
+   which a browser fetches only for a page that draws one. No character is lost;
+   kerning between a letter of one file and a letter of the other is (`Tő`):
+
+   ```bash
+   bun run fonts:web --out public/fonts/brand --module client/lib/fonts/brandFonts.generated.ts \
+     --preload Inter_400Regular,Inter_500Medium \
+     node_modules/@expo-google-fonts/inter/{400Regular,500Medium,600SemiBold}/*.ttf
+   ```
+
+   `app/+html.tsx` serves every address, so preload only faces that most first pages
+   draw: a direct visit to any page downloads them. Commit the files, the module and
+   the font's license.
+2. **Put the rules in the page.** In `app/+html.tsx`, put these where Allo's preload
+   and rules are, and leave an empty `<style id={sansStylesheetIds.allo} />`: the kit
+   looks for that id before it fetches Allo, and Allo's rules would download it, since
+   the server's HTML names it (step 4). `__tests__/webFonts.guardrail.test.ts` holds
+   the Allo tags; change it to yours.
+
+   ```tsx
+   {brandFontPreloads.map((href) => (
+     <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="anonymous" />
+   ))}
+   <style>{brandFontFaceCss}</style>
+   ```
+
+3. **Keep `expo-font` for the phones.** Put the TTF map in a `.native.ts` file with
+   a web twin that exports `null`, as `client/lib/fonts/newsreaderFonts.native.ts`
+   does, and let nothing on web wait for a font. Register the map yourself: with
+   `setFonts` faces set, `useResources` loads no sans or serif of its own, and a native
+   font name that is not registered is an error.
+
+   ```tsx
+   // client/lib/fonts/brandFonts.native.ts, `useFonts` from expo-font
+   export function useBrandFonts(): boolean {
+     const [loaded, error] = useFonts(brandFontMap);
+     return loaded || error !== null;
+   }
+   // client/lib/fonts/brandFonts.ts, the web twin
+   export const useBrandFonts = (): boolean => true;
+   ```
+
+   In `client/features/app/RootLayout.tsx`, hold the app until both `useBrandFonts()`
+   and `useResources()` are ready.
+4. **Name them to the kit.** The family names are the ones `expo-font` uses, so one
+   map serves every platform, with `webWeightStrategy: "family"` and, on web, a
+   system stack behind each name (`'"Inter_400Regular", system-ui, sans-serif'`), or
+   a late face shows in Times. Call `setFonts` at module scope, and give the same map
+   as `fonts` to the looks in `client/features/app/appStyleStore.ts`: applying a look
+   clears `setFonts`. The server's HTML still names the kit's own face, because the
+   kit reads overrides only once the page hydrates. The text changes face then, and a
+   line near its width limit can wrap differently: look at the first screen's headings
+   while the page starts.
+
+Text shows at once. By default (`font-display: optional`) a face whose file is late
+stays away for that visit, so its arrival moves nothing; `--display swap` shows it late,
+and the text can jump. An arrow (`→`) or a tick is outside the Latin file, so draw it as an icon on
+a first screen. `bun run first-load` fails when `/` preloads more than 120 kB of fonts, and
+`bun run wire-budget` when a route fetches more than that (or, for a route recorded above
+it, more than its record plus 5%).
+
 ## Shape, elevation, rhythm
 
 - **Radii** (`spacing.radius*`): 4 checkboxes, 8 controls (Button
@@ -631,8 +708,9 @@ Package details are in
    To start from another look, `applyLook(look)` instead (or after, to layer
    brand colors on a look), and pass the same colors to
    `getThemeCssVariables` in `app/+html.tsx`.
-4. Type: `setFonts` with the brand faces, loaded through `expo-font`, or a
-   look's `sans`/`serif` preset.
+4. Type: a look's `sans`/`serif` preset, or `setFonts` with the brand's own faces:
+   `expo-font` on iOS and Android, packed files on web
+   ([Your own typeface](#your-own-typeface)).
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
 6. Wordmark: `client/features/navigation/WebNavShell.tsx` (`Wordmark`).
@@ -683,7 +761,7 @@ Self-contained: use this in any Expo app to reach the [mrmeg/expo-template](http
 | react / react-dom | 19.3.0 |
 | react-native | 0.88.1 |
 | react-native-web | ^0.21.4 |
-| @mrmeg/expo-ui | ^0.48.0 |
+| @mrmeg/expo-ui | ^0.49.0 |
 | @mrmeg/expo-media (if using media) | ^0.7.0 |
 | zustand | ^5.1.0 |
 | @tanstack/react-query | ^5.108.2 |
@@ -750,6 +828,8 @@ Then:
 
 ## Phase 3 — Data Loaders
 
+If you work in more than one checkout of the repo, first add `config.cacheVersion = [config.cacheVersion, __dirname].filter(Boolean).join(":")` to `metro.config.js`. Without it, a build can reuse another checkout's Metro cache and leave every loader out without an error.
+
 Routes that need server data export a typed `loader` beside the screen. Keep the route file thin, but make each export a **declaration** — a specifier re-export is invisible to `expo export`:
 
 ```ts
@@ -810,7 +890,7 @@ Conventions:
 
 ## Phase 4 — @mrmeg/expo-ui
 
-Upgrade to `@mrmeg/expo-ui@^0.48.0`; 0.48.0 needs no code change unless the app uses one of the 12 icon names Lucide 1.93 renamed (`link-2` is `link-horizontal`, `bike` is `person-cycling`; the 0.48.0 changelog lists them, and `expo-ui-icons` rejects an old name and gives the new one), so run `bunx expo-ui-icons` after upgrading: on a server-rendered web route `Tabs`, `Accordion` and `Collapsible` link each trigger to its panel and can come out of a `Hydrated` gate (a trigger's `aria-controls` is now written once the panel it names has mounted, so a test that read it in server-rendered HTML, on a closed trigger or on an unselected tab finds none; an `id`, `aria-controls` or `aria-labelledby` you pass is kept), an `Icon` straight inside `Glass` is painted over the tint on web, and the gap under a `CardHeader` no longer depends on what the server rendered first, so drop a `View` wrapper or a `paddingBottom` an app added for either, and unselected `Toggle` / `ToggleGroup` edges, a loading `Button`'s spinner, a `TextInput`'s focus ring corners, the soft focus halo and the toast's warning glyph now hold their contrast, so drop an edge color, spinner, ring, `focusRing: "offset"` or darker `warning` an app added only for that; 0.47.0 needs no code change: on web, menus, selects, popovers, dialogs and toasts opened from a `BottomSheet` now show on top of it and Escape closes a sheet before the `Drawer` under it (drop any workaround an app has for either), and a `Badge` or compact `ThemeSelector` under a centered parent is now centered, so look at the ones that were meant to sit at the start; 0.46.0 needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered; 0.45.0 removes `SectionHeader`'s `eyebrow` prop (move a label that carried information into `title` or `description`, or onto the data it names) and changes how screens look in the places its changelog entry lists: 48 dp touch targets on Android, a focus ring that is dark in light mode on web, no hairline border on light-mode overlays, headings that stop growing at 58 pt, and a default `ErrorBoundary` fallback; 0.44.0 was never published and ships inside 0.45.0: native `TextInput` now applies `style`, `focusedStyle`, `leftElement`, `rightElement`, `clearable` and the underlined and filled variants, which iOS and Android used to drop, so look at every native field that passes them (an app that draws its own leading icon and also passes `leftElement` shows two), and an iPhone field in a bundled Allo preset renders in Allo; 0.43.0 drops the muted tile behind `ItemMedia` and `EmptyState` icons (pass `tile` to keep it) and makes `useStaggeredEntrance` fade without sliding unless it gets `type: "fadeSlideUp"`; 0.42.0 needs no change; 0.41.0 makes `trash` a built-in icon and the default `deleteIcon` of `MediaTile` and `MediaSelectionBar` (was `x`; a `deleteIcon` the app passes is unchanged, an app's own registered `trash` still wins, and `deleteIcon="x"` keeps the old glyph); 0.40.0 makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]` in the Jest config (from 0.42.0; replaces the manual `jest.mock("react-native-reanimated", …)` stub, because Reanimated 4.7 throws on import under Jest — see the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in `packages/ui/CHANGELOG.md`, `[0.40.0]`, "Upgrading"); 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the components that use them: `expo-image`, `expo-video`, `expo-audio` for media, and `expo-blur`, `expo-glass-effect` for `Glass`, each ≥ 56 < 59.
+Upgrade to `@mrmeg/expo-ui@^0.49.0`; 0.49.0 needs no code change: on web a disabled `TabsTrigger` can no longer be opened, so drop a check an app added for that in `onValueChange`, a `Select` opens on a tap and no longer when a finger lands on it to scroll, and `disabled` on `Select` itself now works, so look at the ones that set it, and on web `SelectValue` now applies its `size` and `style`, which Radix dropped, so look at the ones that pass either; name each `SelectTrigger` with an `accessibilityLabel` (it warns in development without one, and on web a named one is a `combobox`, so a test that finds it as a `button` changes); 0.48.0 needs no code change unless the app uses one of the 12 icon names Lucide 1.93 renamed (`link-2` is `link-horizontal`, `bike` is `person-cycling`; the 0.48.0 changelog lists them, and `expo-ui-icons` rejects an old name and gives the new one), so run `bunx expo-ui-icons` after upgrading: on a server-rendered web route `Tabs`, `Accordion` and `Collapsible` link each trigger to its panel and can come out of a `Hydrated` gate (a trigger's `aria-controls` is now written once the panel it names has mounted, so a test that read it in server-rendered HTML, on a closed trigger or on an unselected tab finds none; an `id`, `aria-controls` or `aria-labelledby` you pass is kept), an `Icon` straight inside `Glass` is painted over the tint on web, and the gap under a `CardHeader` no longer depends on what the server rendered first, so drop a `View` wrapper or a `paddingBottom` an app added for either, and unselected `Toggle` / `ToggleGroup` edges, a loading `Button`'s spinner, a `TextInput`'s focus ring corners, the soft focus halo and the toast's warning glyph now hold their contrast, so drop an edge color, spinner, ring, `focusRing: "offset"` or darker `warning` an app added only for that; 0.47.0 needs no code change: on web, menus, selects, popovers, dialogs and toasts opened from a `BottomSheet` now show on top of it and Escape closes a sheet before the `Drawer` under it (drop any workaround an app has for either), and a `Badge` or compact `ThemeSelector` under a centered parent is now centered, so look at the ones that were meant to sit at the start; 0.46.0 needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered; 0.45.0 removes `SectionHeader`'s `eyebrow` prop (move a label that carried information into `title` or `description`, or onto the data it names) and changes how screens look in the places its changelog entry lists: 48 dp touch targets on Android, a focus ring that is dark in light mode on web, no hairline border on light-mode overlays, headings that stop growing at 58 pt, and a default `ErrorBoundary` fallback; 0.44.0 was never published and ships inside 0.45.0: native `TextInput` now applies `style`, `focusedStyle`, `leftElement`, `rightElement`, `clearable` and the underlined and filled variants, which iOS and Android used to drop, so look at every native field that passes them (an app that draws its own leading icon and also passes `leftElement` shows two), and an iPhone field in a bundled Allo preset renders in Allo; 0.43.0 drops the muted tile behind `ItemMedia` and `EmptyState` icons (pass `tile` to keep it) and makes `useStaggeredEntrance` fade without sliding unless it gets `type: "fadeSlideUp"`; 0.42.0 needs no change; 0.41.0 makes `trash` a built-in icon and the default `deleteIcon` of `MediaTile` and `MediaSelectionBar` (was `x`; a `deleteIcon` the app passes is unchanged, an app's own registered `trash` still wins, and `deleteIcon="x"` keeps the old glyph); 0.40.0 makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]` in the Jest config (from 0.42.0; replaces the manual `jest.mock("react-native-reanimated", …)` stub, because Reanimated 4.7 throws on import under Jest — see the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in `packages/ui/CHANGELOG.md`, `[0.40.0]`, "Upgrading"); 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the components that use them: `expo-image`, `expo-video`, `expo-audio` for media, and `expo-blur`, `expo-glass-effect` for `Glass`, each ≥ 56 < 59.
 
 **Required root setup:**
 
@@ -1210,6 +1290,11 @@ export function RootLayout() {
   );
 }
 ```
+
+`DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole app,
+so close them when the screen changes: in a component of its own in the root
+layout, before the navigator, `useEffect(() => closeFloatingOverlays(), [pathname])` (`lib`, with
+`usePathname()` from the router).
 
 UIProvider already mounts a `KeyboardAvoidingView` at the root; use one directly
 only for a subtree that needs different behavior. Haptics are one app setting,
@@ -2241,6 +2326,8 @@ import { SectionHeader } from "@mrmeg/expo-ui/components";
 - Use for: Option menus
 - Instead of: Custom dropdowns
 
+- Name the field with `accessibilityLabel` on `SelectTrigger`, for example `accessibilityLabel="Language"`. A screen reader then reads the name and the chosen value, and on web says it is a combobox. Without a label it reads only the value, on web as a button, and the kit warns in development. Leave the value out of the label.
+- `disabled` works on `Select` and on `SelectTrigger`.
 - On web it closes without an exit animation, because Radix Select cannot keep closed content mounted. On native, Android back, accessibility escape and a trigger ref's `close()` also close it at once.
 - A `Dialog` cannot open from inside its content on iOS; see [Dialog](Dialog.md).
 - On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
@@ -2400,6 +2487,8 @@ The on-track is `primary` on every platform, iOS included, so it matches the app
 - Instead of: Custom segmented/tab controls
 
 On web each trigger and the selected tab's panel carry one pair of ids in server-rendered HTML, after hydration and when another tab is selected: an `id` on each, and `aria-labelledby` on the panel naming its trigger. A trigger's `aria-controls` is written once its panel is in the document, so server-rendered HTML has none, and a selected tab whose `TabsContent` is not rendered yet names nothing. An `id`, `aria-controls` or `aria-labelledby` you pass to `TabsTrigger` or `TabsContent` wins, and the other half's link names the id you gave. So it can be server-rendered as it is. Only the selected tab's panel is in the document.
+
+A `disabled` `TabsTrigger` cannot be opened. On web the arrow keys still stop on it, with the focus ring and without selecting it, so a keyboard or screen reader user can find it.
 
 ---
 
@@ -3259,7 +3348,7 @@ an `eslint.config.ts`; the package is MIT-licensed ([`LICENSE`](LICENSE)).
 | `expo-ui/no-raw-colors` | Hex, `rgb()`/`rgba()`/`hsl()`/`hsla()`, or CSS color keywords in a color property of a [style](#what-counts-as-a-style), or in a color-valued prop of a design-system component. `"transparent"` is allowed. |
 | `expo-ui/no-arbitrary-values` | Numeric literals off the `spacing` and radius scales in the `padding*`, `margin*`, `gap`, `rowGap`, `columnGap`, and `border*Radius` properties of a [style](#what-counts-as-a-style). `0` is allowed. |
 | `expo-ui/no-restyle` | `style` / `*Style` props on design-system components that override appearance the component owns. |
-| `expo-ui/no-raw-primitives` | Importing a primitive the design system already wraps: a `react-native` component the design system exports a same-named component for (`TextInput`, `Switch`, `Button`, `KeyboardAvoidingView`, `StatusBar` today — read from the design system, not listed in the rule), `Text` from `react-native`, anything from `@rn-primitives/*`, and the wrapped `@expo/ui` surfaces. React Native APIs (`Alert`, `Keyboard`, …) are not primitives. A type-only import (`import type { Text }`, `import { type Text as T }`) is ignored — it renders nothing, so it cannot render unthemed. |
+| `expo-ui/no-raw-primitives` | Importing a primitive the design system already wraps: a `react-native` component the design system exports a same-named component for (`TextInput`, `Switch`, `Button`, `KeyboardAvoidingView`, `StatusBar` today — read from the design system, not listed in the rule), `Text` from `react-native`, `SafeAreaView` from `react-native` or `react-native-safe-area-context` (use `Screen`), anything from `@rn-primitives/*`, and the wrapped `@expo/ui` surfaces. React Native APIs (`Alert`, `Keyboard`, …) are not primitives. A type-only import (`import type { Text }`, `import { type Text as T }`) is ignored — it renders nothing, so it cannot render unthemed. |
 | `expo-ui/no-raw-typography` | Numeric `fontSize` and `lineHeight` literals and string `fontFamily` literals in a [style](#what-counts-as-a-style). The message names the `StyledText` `size` whose font size or line height the literal matches, or the two sizes that bracket it; a `fontFamily` that is one of the kit's faces is named with its `variant` and weight. `0` and `undefined` are allowed. |
 | `expo-ui/icon-source` | Importing an icon library: `lucide-react-native`, `lucide-react`, `@expo/vector-icons`, `react-native-vector-icons`, or `@react-native-vector-icons/*`, by `import`, re-export, `import()`, `require()`, `import X = require()`, or an `import()` type (`typeof import("lucide-react-native").Home`). The message names the replacement, `<Icon name="…" />`, and how to register the name. Also **fixable**: Lucide's old (alias) icon names in a `name` or `icon` JSX attribute are rewritten to the canonical name. |
 
@@ -4079,6 +4168,52 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 Also exported: `isServerEnvironment(environment)`, `packageOfModulePath(filePath)`
 and `TREE_SHAKING_ENV`.
 
+## See through barrels
+
+Tree shaking keeps every export of a barrel that a CommonJS module requires, since
+`require()` can reach any of them, and it is global: an export used by any route stays
+alive in the barrel, so a barrel the first chunk imports brings all of it along.
+`expo-router` ships CommonJS, which holds react-native-web's whole index and the router's
+own tab views, toolbars and previews for an app that uses only `Stack`. A Babel plugin
+points those reads at the module that defines each export:
+
+```js
+// babel.config.js
+const barrelImports = require("@mrmeg/expo-metro/barrel-imports");
+
+module.exports = function (api) {
+  const rewriteBarrels = api.caller(barrelImports.shouldRewriteBarrels);
+  return {
+    presets: ["babel-preset-expo"],
+    plugins: rewriteBarrels ? [barrelImports] : [],
+  };
+};
+```
+
+`shouldRewriteBarrels` accepts web production client bundles only. Native has no
+splitting, servers send nothing to a browser, and dev keeps the stock graph.
+
+| Form | Becomes |
+|------|---------|
+| `_reactnative().View`, `rn.View` from `require("react-native")` | `require("react-native-web/dist/exports/View").default` |
+| `screens.featureFlags` from `require("react-native-screens")` | `require("react-native-screens/lib/module/flags").featureFlags` |
+| `import { Stack } from "expo-router"` | `import { default as Stack } from "expo-router/build/layouts/StackClient"` |
+| Inside `expo-router`: a relative `require` of a pure re-export file | A `require` of the module that defines the name |
+
+A binding with any other use (passed around, a computed read, a name with no target)
+stays on the barrel, and a relative file counts as a barrel only if its top level does
+nothing but declare re-exports. When the plugin is unsure it ships too much instead of
+breaking. The `import { Stack } from "expo-router"` rows need `expo-router` 58; on SDK 56
+and 57 only the `react-native` and `react-native-screens` rows apply.
+
+Pass `{ packages: [...] }` to follow barrels in other packages that ship compiled
+CommonJS; the default is `["expo-router"]`. Check such a package first: a file its barrel
+re-exports no longer runs unless something imports it, so one that others rely on for a
+side effect (a registration, a polyfill) would be skipped.
+
+Metro's transform cache does not see this plugin. After adding or changing it, delete
+the cache (`/tmp/metro-cache`) or run the export with `--clear`.
+
 ## What tree shaking breaks
 
 Tree shaking drops an export nothing imports, so side effects that depend on an
@@ -4331,10 +4466,10 @@ A crawler or a link preview sends no cookies and may never run JavaScript, so wh
 
 - **A page's title and description are in the server's HTML.** They live in one table, `client/lib/pageSeo.ts`. Every page file in `app/` declares `export const generateMetadata = routeMetadata;`, which Expo Router runs per request, and `app/+html.tsx` renders its own default title only for a page without one. Declare it, do not re-export it: Expo's Babel plugin strips only a declaration from the browser bundle. Gallery pages take their entries from the registries; any other new page needs one, and `client/lib/__tests__/pageSeo.test.ts` fails until it has it.
 - **`<Head>` works in the browser only.** Nothing inside it reaches the server's HTML. `RouteSeo` in the root layout uses it to keep the tab's title on the current page from the same table, and a screen renders `<Seo>` (`client/components/Seo.tsx`) only for what is known after the page loads: a translated title, a fetched name. `prepareHeadNodes` (`client/features/app/documentHead.tsx`) marks the server's tags `data-rh`, so `<Head>` replaces them instead of adding a second set.
-- **A page has one `<h1>`, its title.** The stack header renders it. Where the web shell hides that header (Explore, and the gallery indexes beside the sidebar), the screen puts a `PageHeading` (`client/features/navigation/PageHeading.tsx`) at the top of its column. Headings below it take `headingProps(2)` (`client/lib/headingProps.ts`): react-native-web renders `accessibilityRole="header"` with no level as another `<h1>`.
+- **A page has one `<h1>`, its title.** The stack header renders it. Where the web shell hides that header (the tabs, and the gallery indexes beside the sidebar), the screen puts a `PageHeading` (`client/features/navigation/PageHeading.tsx`) at the top of its column. Headings below it take `headingProps(2)` (`client/lib/headingProps.ts`): react-native-web renders `accessibilityRole="header"` with no level as another `<h1>`. A screen or block meant to be copied sets `aria-level` itself on web, so it needs no import from the app.
 - **Nothing covers a page on a first visit.** Onboarding shows in the iOS and Android apps only. A web screen that depends on "has this visitor been here" (onboarding, a consent wall, a splash) renders in place of every page for a crawler, because each of its requests is a first visit. If the web app needs one, give it its own route or lay it over the page's content.
 
-`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
+`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. It also fails when a route declares a `loader` the build left out. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
 
 ## Web Document Scrolling
 
@@ -4350,7 +4485,7 @@ On web the browser scrolls the page itself, not a `ScrollView` inside a viewport
 
 **How the focused screen joins the page.** React Navigation's web stack gives every screen an absolutely positioned full-size box and hides the unfocused ones with `display: none` + `inert`; an absolute box adds nothing to the page's height. The kit stylesheet undoes the `html`, `body`, `#root` `height: 100%` and `body { overflow: hidden }` that `ScrollViewStyleReset` (`app/+html.tsx`) sets, keeps `#root` at least `100dvh` tall so a short page still fills the window, and puts every element that contains a page back in normal flow: `#root div:has([data-document-scroll-page]) { position: relative }`. Hidden screens stay `display: none`, so they add no height and keep their scroll state in memory; a screen with no page marker keeps its viewport box. No navigator is forked or patched, and every rule keys on an attribute or `testID` the app sets, never on react-native-web's generated class names. Rejected: patching the stack view (a patch per Expo upgrade, and `patch-package` is not used here); a scroll proxy that keeps the inner `ScrollView` and fakes the toolbar (the browser decides from its root scroller); one model for phones only (the sticky rail makes the same model work at every width, so there is one to test).
 
-**Screens that keep scrolling inside.** A screen whose main scroller is a virtualized list keeps it: the Media tab (`MediaGrid`) and the list, search, card-grid, notifications and chat templates (`FlatList` / `SectionList`). So do the auth form screens (`AuthFormCard`), the form template's wizard (its step buttons are pinned under the scroller), the detail-hero template (its parallax reads the `ScrollView`'s `onScroll`), and the onboarding pager. On those screens the browser toolbar stays out, as before.
+**Screens that keep scrolling inside.** A screen whose main scroller is a virtualized list keeps it: the Media tab (`MediaGrid`) and the list, search, card-grid, notifications and chat templates (`FlatList` / `SectionList`). So do the auth form screens (`AuthFormCard`), the form template's wizard (its step buttons are pinned under the scroller), and the onboarding pager. On those screens the browser toolbar stays out, as before. The detail-hero template is a page on web without its native parallax, which needs a scroll view of its own; its title bar is `position: sticky`.
 
 **Adopt it in another app.**
 
@@ -4549,6 +4684,8 @@ A loader declares a web route's initial data as server code instead of a client 
 
 **Declare the loader in the route file.** `expo export` decides which routes have loaders from a Babel pass over `app/` (`babel-preset-expo`'s `server-data-loaders-plugin`) recognizing only a `loader` **declaration** in the route file: `export const loader = …` or `export function loader…`. Export specifiers are skipped, so `export { serverAlphaLoader as loader } from "…"` silently ships no loader — no loader bundle, no `loader` entry in `dist/server/_expo/routes.json`, `/_expo/loaders/<route>` 404s, and the server render falls through to `useLoaderData`'s client fetch, which throws `TypeError: fetch() URL is invalid` inside the route's Suspense boundary. Development hides it: the dev server marks every HTML route as having a loader. `server/__tests__/loaderExportShape.test.ts` guards the shape.
 
+**Keep the Metro cache per checkout.** Expo stores a loader route's absolute path in Metro's transform cache, and Metro keys that cache by relative path in a temp directory all checkouts share. A second worktree or clone can then export a site with no loaders and no error: its pages answer 200 and their data never loads. `metro.config.js` adds `__dirname` to `cacheVersion` to prevent it; copy that line with the loaders.
+
 Declare the screen's default export on a loader route too. The plugin drops a declared `export default` from the loader bundle, but an `export { default } from "…"` specifier line survives and drags the whole screen graph in — roughly 1.2 MB against the 15 KB this demo's loader bundle ships. Loader-less routes keep the one-line `export { default } from "…"` convention.
 
 **Param'd routes.** Loader requests are matched against the route manifest by the route's regex with params parsed out, so a param'd loader is addressable under server rendering. The demo still keeps the API-route split, the one data path working on every rendering mode including native and a static web export: `[example].tsx` exports no `loader`, and `client/features/server-alpha/ServerAlphaExampleScreen.tsx` reads `useLocalSearchParams()` and fetches `/api/template/examples`.
@@ -4729,6 +4866,7 @@ Working in-app examples for every component and screen template; the best refere
 - app/(main)/(demos)/server-alpha/[example].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/%5Bexample%5D.tsx
 - app/(main)/(demos)/server-alpha/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/index.tsx
 - app/(main)/(demos)/tasks.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/tasks.tsx
+- app/(main)/(demos)/templates/[id].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/templates/%5Bid%5D.tsx
 - app/(main)/(demos)/templates/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/templates/index.tsx
 
 ## Screen Templates (`client/templates/`)
@@ -4884,10 +5022,12 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/overlayPrimitives/dropdownMenu.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/dropdownMenu.native.ts
 - packages/ui/src/components/overlayPrimitives/dropdownMenu.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/dropdownMenu.ts
 - packages/ui/src/components/overlayPrimitives/engine.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/engine.ts
+- packages/ui/src/components/overlayPrimitives/idlePreload.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/idlePreload.ts
 - packages/ui/src/components/overlayPrimitives/lazyPart.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/lazyPart.tsx
 - packages/ui/src/components/overlayPrimitives/overlayLoader.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/overlayLoader.ts
 - packages/ui/src/components/overlayPrimitives/popover.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/popover.native.ts
 - packages/ui/src/components/overlayPrimitives/popover.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/popover.ts
+- packages/ui/src/components/overlayPrimitives/pressHold.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/pressHold.ts
 - packages/ui/src/components/overlayPrimitives/select.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/select.native.ts
 - packages/ui/src/components/overlayPrimitives/select.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/select.ts
 - packages/ui/src/components/overlayPrimitives/tooltip.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/tooltip.native.ts

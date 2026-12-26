@@ -13,6 +13,15 @@ type KeyboardAvoidingBehavior = "height" | "padding" | "position" | "translate-w
 export interface KeyboardAvoidingViewProps extends ViewProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /**
+   * How the view makes room for the keyboard. `"padding"` sets `paddingBottom`,
+   * so put a bottom padding of your own on a child. Avoid `"height"` on Android:
+   * with the keyboard closed it sets no style at all, so if the last frames of
+   * the closing animation are lost the view keeps its short height, and a blank
+   * strip stays at the foot until the app restarts.
+   *
+   * @default "padding"
+   */
   behavior?: KeyboardAvoidingBehavior;
   contentContainerStyle?: ViewProps["style"];
   keyboardVerticalOffset?: number;
@@ -36,16 +45,12 @@ export function useKeyboardAvoidance() {
 export function KeyboardAvoidingView({
   children,
   style,
-  behavior: behaviorProp,
+  behavior = "padding",
   automaticOffset = true,
   contentContainerStyle,
   keyboardVerticalOffset,
   ...props
 }: KeyboardAvoidingViewProps) {
-  // Resolved in the body rather than as a default parameter: the React
-  // Compiler can't reorder a computed default, and skipped the component.
-  const behavior = behaviorProp === undefined ? (Platform.OS === "ios" ? "padding" : "height") : behaviorProp;
-
   if (Platform.OS === "web") {
     return (
       <KeyboardAvoidanceContext.Provider value>

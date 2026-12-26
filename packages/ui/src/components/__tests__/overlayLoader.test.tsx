@@ -6,12 +6,15 @@
  *   tries again and opens the pop-up once the chunk arrives.
  * - A pop-up opened by app state before its chunk arrives opens when the chunk
  *   arrives.
+ * - Rendering a closed overlay does not fetch the chunk: intent on its trigger
+ *   (hover, focus, press) or an open state does.
  * - `preloadOverlays` resolves when ready and rejects without emitting an
  *   unhandled rejection of its own.
  */
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { closeFloatingOverlays } from "../../lib/floatingOverlays";
 import { createOverlayLoader } from "../overlayPrimitives/overlayLoader";
 import { createLazyOverlayHelpers } from "../overlayPrimitives/lazyPart";
 
@@ -266,7 +269,7 @@ describe("lazy web overlay primitives resilience", () => {
     const onError = jest.fn();
     const loadModule = jest
       .fn<Promise<typeof mockEngine>, []>()
-      .mockRejectedValueOnce(new Error("offline on mount"))
+      .mockRejectedValueOnce(new Error("offline"))
       .mockRejectedValueOnce(new Error("still offline"))
       .mockResolvedValueOnce(mockEngine);
 
@@ -276,7 +279,7 @@ describe("lazy web overlay primitives resilience", () => {
     const Trigger = lazyPart("dialog", "Trigger");
     const Content = lazyPart("dialog", "Content");
 
-    // 1. First render (offline): no throw, trigger & surrounding page stay rendered, pop-up stays closed.
+    // 1. First render: no throw, trigger & surrounding page stay rendered, pop-up stays closed, nothing fetched.
     await render(
       <View>
         <Text>Page stays visible</Text>
@@ -295,14 +298,20 @@ describe("lazy web overlay primitives resilience", () => {
     expect(screen.getByText("Page stays visible")).toBeTruthy();
     expect(screen.getByText("Open dialog")).toBeTruthy();
     expect(screen.queryByTestId("dialog-body")).toBeNull();
-    expect(loadModule).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenCalledTimes(1);
+    expect(loadModule).not.toHaveBeenCalled();
 
-    // 2. First press while still offline: retries, logs once more, stays closed.
+    // 2. Presses while offline: each tries, logs once, and stays closed.
     await fireEvent.press(screen.getByRole("button"));
     await flushMicrotasks();
 
     expect(screen.getByText("Open dialog")).toBeTruthy();
+    expect(screen.queryByTestId("dialog-body")).toBeNull();
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+
     expect(screen.queryByTestId("dialog-body")).toBeNull();
     expect(loadModule).toHaveBeenCalledTimes(2);
     expect(onError).toHaveBeenCalledTimes(2);
@@ -342,10 +351,89 @@ describe("lazy web overlay primitives resilience", () => {
     await flushMicrotasks();
     expect(screen.queryByTestId("popover-body")).toBeNull();
 
+    // Press while offline: fails and stays closed.
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+    expect(screen.queryByTestId("popover-body")).toBeNull();
+
     // Press once network is back: loads and opens through the real trigger handle.
     await fireEvent.press(screen.getByRole("button"));
     await flushMicrotasks();
 
+    expect(screen.getByTestId("popover-body")).toBeTruthy();
+  });
+
+  it("does not open a waiting Popover once the screen has changed", async () => {
+    const mockEngine = createMockEngine();
+    let arrive = (_engine: typeof mockEngine) => {};
+    const loader = createOverlayLoader(() => new Promise<typeof mockEngine>((resolve) => (arrive = resolve)));
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const PopoverRoot = lazyRoot("popover", "Root");
+    const PopoverTrigger = lazyPart("popover", "Trigger");
+    const PopoverContent = lazyPart("popover", "Content");
+
+    await render(
+      <PopoverRoot>
+        <PopoverTrigger>
+          <Text>Show popover</Text>
+        </PopoverTrigger>
+        <PopoverContent>
+          <Text>Popover body</Text>
+        </PopoverContent>
+      </PopoverRoot>,
+    );
+    await fireEvent.press(screen.getByRole("button"));
+    closeFloatingOverlays();
+    await act(async () => arrive(mockEngine));
+    await flushMicrotasks();
+    expect(screen.queryByTestId("popover-body")).toBeNull();
+
+    // A press after that opens it as usual.
+    await fireEvent.press(screen.getByRole("button"));
+    expect(screen.getByTestId("popover-body")).toBeTruthy();
+  });
+
+  it("a chunk that arrives in the same update as a screen change does not open the waiting popover", async () => {
+    const mockEngine = createMockEngine();
+    let arrive!: (engine: typeof mockEngine) => void;
+    const loader = createOverlayLoader(() => new Promise<typeof mockEngine>((resolve) => (arrive = resolve)));
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const PopoverRoot = lazyRoot("popover", "Root");
+    const PopoverTrigger = lazyPart("popover", "Trigger");
+    const PopoverContent = lazyPart("popover", "Content");
+    let changeScreen!: (path: string) => void;
+    function App() {
+      const [path, setPath] = React.useState("/a");
+      React.useSyncExternalStore(loader.subscribe, loader.getSnapshot);
+      changeScreen = setPath;
+      return (
+        <>
+          <Closer path={path} />
+          <PopoverRoot>
+            <PopoverTrigger>
+              <Text>Open popover</Text>
+            </PopoverTrigger>
+            <PopoverContent>
+              <Text>Body</Text>
+            </PopoverContent>
+          </PopoverRoot>
+        </>
+      );
+    }
+    function Closer({ path }: { path: string }) {
+      React.useEffect(() => closeFloatingOverlays(), [path]);
+      return null;
+    }
+
+    await render(<App />);
+    await fireEvent.press(screen.getByRole("button"));
+    const unsubscribe = loader.subscribe(() => changeScreen("/b"));
+    await act(async () => arrive(mockEngine));
+    unsubscribe();
+    await flushMicrotasks();
+    expect(screen.queryByTestId("popover-body")).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button"));
     expect(screen.getByTestId("popover-body")).toBeTruthy();
   });
 
@@ -381,6 +469,42 @@ describe("lazy web overlay primitives resilience", () => {
     await fireEvent.press(screen.getByRole("button"));
     await flushMicrotasks();
 
+    expect(screen.getByText("United States")).toBeTruthy();
+    expect(screen.queryByTestId("select-portal")).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button"));
+    await flushMicrotasks();
+
+    expect(screen.getByTestId("select-portal")).toBeTruthy();
+  });
+
+  it.each([" ", "ArrowDown", "ArrowUp"])("the key %p opens a Select whose chunk is still on its way", async (key) => {
+    const mockEngine = createMockEngine();
+    const loader = createOverlayLoader(async () => mockEngine);
+    const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+    const SelectRoot = lazyRoot("select", "Root");
+    const SelectTrigger = lazyPart("select", "Trigger");
+    const SelectPortal = lazyPart("select", "Portal");
+    const onKeyDown = jest.fn();
+    // The mock trigger's types name neither prop.
+    const triggerProps = { testID: "trigger", onKeyDown };
+    await render(
+      <SelectRoot value={{ value: "us", label: "United States" }}>
+        <SelectTrigger {...triggerProps}><Text>Country</Text></SelectTrigger>
+        <SelectPortal><Text>Options</Text></SelectPortal>
+      </SelectRoot>,
+    );
+    await flushMicrotasks();
+    // A combobox has to say that it is closed.
+    expect(screen.getByTestId("trigger").props.accessibilityState).toMatchObject({ expanded: false });
+
+    const event = { key, defaultPrevented: false, preventDefault: jest.fn() };
+    await fireEvent(screen.getByTestId("trigger"), "keyDown", event);
+    await flushMicrotasks();
+
+    expect(onKeyDown).toHaveBeenCalledWith(event);
+    // Or the page would scroll.
+    expect(event.preventDefault).toHaveBeenCalled();
     expect(screen.getByTestId("select-portal")).toBeTruthy();
   });
 
@@ -418,36 +542,39 @@ describe("lazy web overlay primitives resilience", () => {
     expect(screen.getByText("State-opened content")).toBeTruthy();
   });
 
-  it("retries when a controlled overlay flips open after an earlier offline mount", async () => {
+  it("retries when a controlled overlay flips open after an earlier failed open", async () => {
     const mockEngine = createMockEngine();
     const loadModule = jest
       .fn<Promise<typeof mockEngine>, []>()
-      .mockRejectedValueOnce(new Error("offline on mount"))
+      .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(mockEngine);
 
     const loader = createOverlayLoader(loadModule);
     const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
     const Root = lazyRoot("dialog", "Root");
     const Content = lazyPart("dialog", "Content");
-
-    const { rerender } = await render(
-      <Root open={false} onOpenChange={() => {}}>
+    const withOpen = (open: boolean) => (
+      <Root open={open} onOpenChange={() => {}}>
         <Content>
           <Text>Controlled content</Text>
         </Content>
-      </Root>,
+      </Root>
     );
+
+    const { rerender } = await render(withOpen(false));
+    await flushMicrotasks();
+    expect(loadModule).not.toHaveBeenCalled();
+
+    await rerender(withOpen(true));
     await flushMicrotasks();
     expect(loadModule).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("dialog-body")).toBeNull();
 
-    await rerender(
-      <Root open onOpenChange={() => {}}>
-        <Content>
-          <Text>Controlled content</Text>
-        </Content>
-      </Root>,
-    );
+    await rerender(withOpen(false));
+    await flushMicrotasks();
+    expect(loadModule).toHaveBeenCalledTimes(1);
+
+    await rerender(withOpen(true));
     await flushMicrotasks();
 
     expect(loadModule).toHaveBeenCalledTimes(2);
@@ -458,8 +585,7 @@ describe("lazy web overlay primitives resilience", () => {
     const mockEngine = createMockEngine();
     const loadModule = jest
       .fn<Promise<typeof mockEngine>, []>()
-      .mockRejectedValueOnce(new Error("offline on mount"))
-      .mockRejectedValueOnce(new Error("still offline"))
+      .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(mockEngine);
 
     const loader = createOverlayLoader(loadModule);
@@ -503,6 +629,88 @@ describe("lazy web overlay primitives resilience", () => {
     await flushMicrotasks();
     expect(onOpenChange).toHaveBeenCalledWith(true);
     expect(screen.getByTestId("dialog-body")).toBeTruthy();
+  });
+
+  describe("loading on intent", () => {
+    function closedDialog() {
+      const mockEngine = createMockEngine();
+      const loadModule = jest.fn(async () => mockEngine);
+      const { lazyRoot, lazyPart } = createLazyOverlayHelpers(createOverlayLoader(loadModule));
+      const Root = lazyRoot("dialog", "Root");
+      const Trigger = lazyPart("dialog", "Trigger");
+      const Content = lazyPart("dialog", "Content");
+      const tree = (
+        <Root>
+          <Trigger>
+            <Text>Open dialog</Text>
+          </Trigger>
+          <Content>
+            <Text>Dialog body</Text>
+          </Content>
+        </Root>
+      );
+      return { loadModule, tree };
+    }
+
+    it("fetches nothing for a closed overlay nobody reaches for", async () => {
+      const { loadModule, tree } = closedDialog();
+      await render(tree);
+      await flushMicrotasks();
+
+      expect(screen.getByText("Open dialog")).toBeTruthy();
+      expect(loadModule).not.toHaveBeenCalled();
+    });
+
+    it.each(["pointerEnter", "focus"])("starts the chunk on %s without opening", async (eventName) => {
+      const { loadModule, tree } = closedDialog();
+      await render(tree);
+
+      await fireEvent(screen.getByRole("button"), eventName);
+      await flushMicrotasks();
+
+      expect(loadModule).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId("dialog-body")).toBeNull();
+    });
+
+    it("does not load for a disabled trigger", async () => {
+      const mockEngine = createMockEngine();
+      const loadModule = jest.fn(async () => mockEngine);
+      const { lazyRoot, lazyPart } = createLazyOverlayHelpers(createOverlayLoader(loadModule));
+      const Root = lazyRoot("dialog", "Root");
+      const Trigger = lazyPart("dialog", "Trigger");
+      await render(
+        <Root>
+          <Trigger {...({ disabled: true, testID: "trigger" } as object)}>
+            <Text>Open dialog</Text>
+          </Trigger>
+        </Root>,
+      );
+
+      await fireEvent(screen.getByTestId("trigger"), "pointerEnter");
+      await fireEvent(screen.getByTestId("trigger"), "focus");
+      await flushMicrotasks();
+
+      expect(loadModule).not.toHaveBeenCalled();
+    });
+
+    it("fetches at once for an overlay that starts open", async () => {
+      const mockEngine = createMockEngine();
+      const loadModule = jest.fn(async () => mockEngine);
+      const { lazyRoot, lazyPart } = createLazyOverlayHelpers(createOverlayLoader(loadModule));
+      const Root = lazyRoot("dialog", "Root");
+      const Content = lazyPart("dialog", "Content");
+      await render(
+        <Root defaultOpen>
+          <Content>
+            <Text>Dialog body</Text>
+          </Content>
+        </Root>,
+      );
+      await flushMicrotasks();
+
+      expect(loadModule).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("dialog-body")).toBeTruthy();
+    });
   });
 
   it("preloadOverlays resolves when ready and rejects without an unhandled rejection when ignored", async () => {

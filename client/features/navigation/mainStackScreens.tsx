@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import { Stack } from "expo-router";
 import { WebBackButton } from "@/client/features/navigation/WebBackButton";
 import { getDemoLook } from "@/client/showcase/lookReference";
-import { BLOCKS } from "@/client/showcase/registry";
+import { BLOCKS, SCREEN_TEMPLATES } from "@/client/showcase/registry";
 
 const isWeb = Platform.OS === "web";
 const webHeaderLeft = isWeb
@@ -63,6 +63,17 @@ export const MAIN_STACK_SCREENS: readonly MainStackScreen[] = [
     }),
   },
   { name: "(demos)/templates/index", options: { title: "Screen templates", ...webHeaderLeft } },
+  /* A template's code. The live screen is a route of its own (`screen-<id>`).
+     Titled from the registry for the same reason as `blocks/[id]`. */
+  {
+    name: "(demos)/templates/[id]",
+    options: ({ route }) => ({
+      title:
+        SCREEN_TEMPLATES.find((template) => template.id === (route.params as { id?: string } | undefined)?.id)
+          ?.label ?? "Screen template",
+      ...webHeaderLeft,
+    }),
+  },
   { name: "(demos)/looks/index", options: { title: "Looks", ...webHeaderLeft } },
   /* `looks/[id]` titles itself with the look's name for the same reason as
      `components/[id]`; an id the list doesn't have falls back to "Look". */

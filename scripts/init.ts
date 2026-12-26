@@ -314,6 +314,9 @@ export interface SourceFile {
  * are wired into app code — `client/features/billing/lib/pricing.ts` imports a
  * type from `client/templates/pricing/Screen`. Deleting that folder would break
  * `tsc`, so the CLI needs to see the reference before it removes anything.
+ *
+ * An escaped quote is text inside a string, not an import: the gallery's
+ * generated docs hold a usage example for every template.
  */
 export function collectTemplateReferences(
   files: SourceFile[],
@@ -324,7 +327,7 @@ export function collectTemplateReferences(
 
   for (const file of files) {
     for (const match of file.content.matchAll(
-      /["'](?:@\/)?client\/templates\/([a-z0-9-]+)\//g,
+      /(?<!\\)["'](?:@\/)?client\/templates\/([a-z0-9-]+)\//g,
     )) {
       const id = match[1];
       if (!pruned.has(id)) continue;

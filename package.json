@@ -1,6 +1,6 @@
 {
   "name": "template",
-  "main": "expo-router/entry",
+  "main": "entry",
   "version": "0.0.1",
   "workspaces": [
     "packages/*"
@@ -19,6 +19,7 @@
     "gen:showcase": "node scripts/generate-showcase-docs.mjs",
     "gen:showcase:check": "node scripts/generate-showcase-docs.mjs --check",
     "brand:assets": "node scripts/build-brand-assets.mjs",
+    "showcase:pictures": "node scripts/build-showcase-pictures.mjs",
     "ui:icons": "node scripts/build-icon-registry.mjs",
     "ui:icons:check": "node scripts/build-icon-registry.mjs --check",
     "icons": "node packages/ui/bin/expo-ui-icons.mjs",
@@ -36,6 +37,8 @@
     "export-check": "node packages/metro/export-check.js",
     "bundle-size": "node scripts/check-bundle-size.js",
     "first-load": "bun scripts/check-first-load.ts",
+    "fonts:web": "bun scripts/build-web-fonts.ts",
+    "wire-budget": "bun scripts/check-wire.ts",
     "server-html": "bun scripts/check-server-html.ts",
     "check:features": "node scripts/check-feature-isolation.js",
     "db:local": "bash scripts/db-local.sh",

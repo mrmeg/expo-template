@@ -100,6 +100,15 @@ describe("defineEmailBrand refuses", () => {
     ).not.toThrow();
   });
 
+  test.each([
+    ["heading", { heading: "#767676" }],
+    ["text", { text: "#767676" }],
+    ["muted", { muted: "#767676", page: "#FFFFFF" }],
+  ])("%s that reads on the card but not on the code box and details panel", (name, light) => {
+    expect(contrastRatio("#767676", "#FFFFFF")).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    expect(() => defineEmailBrand({ ...base, colors: { light } })).toThrow(new RegExp(`colors\\.light\\.${name} \\(#767676\\) on colors\\.light\\.inset`));
+  });
+
   test("a logo wider than the 520 px card", () => {
     const logo = { url: "https://acme.example.com/l.png", height: 48 };
     expect(() => defineEmailBrand({ ...base, logo: { ...logo, width: 521 } })).toThrow(/logo\.width .*520/);
@@ -134,6 +143,13 @@ describe("callout tints", () => {
         const colors = brand.callouts[scheme][tone];
         expect(contrastRatio(colors.text, colors.background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
       }
+    }
+  });
+
+  test("a link in a callout reads at 4.5:1 too, even one that only just does on the card", () => {
+    const brand = defineEmailBrand({ ...base, colors: { light: { link: "#767676" } } });
+    for (const tone of CALLOUT_TONES) {
+      expect(contrastRatio("#767676", brand.callouts.light[tone].background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
     }
   });
 });
