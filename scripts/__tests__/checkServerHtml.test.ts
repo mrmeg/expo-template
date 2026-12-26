@@ -1,4 +1,4 @@
-import { addressOf, problemsWith, repeatedTitles, titleOf } from "../check-server-html";
+import { addressOf, declaresLoader, missingLoaders, problemsWith, repeatedTitles, titleOf } from "../check-server-html";
 
 const page = (head: string, body = "") => `<html><head>${head}</head><body>${body}</body></html>`;
 
@@ -60,5 +60,29 @@ describe("repeatedTitles", () => {
     const pages = ["/looks", "/blocks"].map((address) => ({ address, status: 200, html: GOOD }));
     expect(repeatedTitles(pages)).toEqual(['"Looks" is the title of /looks, /blocks']);
     expect(repeatedTitles(pages.slice(0, 1))).toEqual([]);
+  });
+});
+
+describe("missingLoaders", () => {
+  const files: Record<string, string> = {
+    "/tasks": 'import { tasksLoader } from "./loader";\nexport const loader = tasksLoader;\n',
+    "/news": "export async function loader() {}\n",
+    "/about": "export { default } from './About';\n",
+  };
+  const sourceOf = (page: string) => files[page];
+
+  it("names a page whose route declares a loader the build left out", () => {
+    expect(missingLoaders([{ page: "/tasks" }, { page: "/news" }, { page: "/about" }, { page: "/_sitemap" }], sourceOf)).toEqual([
+      "/tasks",
+      "/news",
+    ]);
+  });
+
+  it("passes when the build has the loader", () => {
+    expect(missingLoaders([{ page: "/tasks", loader: "_expo/loaders/tasks.js" }, { page: "/about" }], sourceOf)).toEqual([]);
+  });
+
+  it("does not take another export for a loader", () => {
+    expect(declaresLoader("export const loaderState = 1;\nconst loader = 2;")).toBe(false);
   });
 });
