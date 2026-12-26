@@ -97,6 +97,7 @@ auth, billing, media, Sentry and the database are off until configured.
 | Use another package | Its README, linked in the table above |
 | Rebrand a fork | [`docs/brand.md`](docs/brand.md#what-a-fork-replaces) |
 | Move an existing Expo app onto this baseline | [`docs/migration-guide.md`](docs/migration-guide.md) |
+| Upgrade the packages in an app that has them | [`docs/upgrading.md`](docs/upgrading.md) |
 | Point a coding agent at the template | [`llms.txt`](llms.txt), or [Template docs](#template-docs) for the prompt |
 | Contribute, or read what each check does | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
@@ -774,6 +775,7 @@ GitHub Actions CI to EAS Workflows are not configured here.
 | [`docs/server-guide.md`](docs/server-guide.md) | Server output and rendering, web document scrolling, the production server, API routes, the database, operations, data loaders, middleware |
 | [`docs/template-modernization-guide.md`](docs/template-modernization-guide.md) | The LLM-facing map: repo layout, component selection, blocks, screen templates, feature patterns |
 | [`docs/migration-guide.md`](docs/migration-guide.md) | Moving an existing Expo app onto this baseline; self-contained |
+| [`docs/upgrading.md`](docs/upgrading.md) | Upgrading `@mrmeg/expo-ui` and `@mrmeg/expo-metro` in an app: the steps, what can break, what to check, and each older version's changes |
 | [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | What a first visit costs, the wire budget, the bundle-size and first-load guards, code splitting, updating the baselines |
 | [`docs/styling-engine-comparison.md`](docs/styling-engine-comparison.md) | Measured styling-engine pilots and the decision to keep `StyleSheet` |
 | [`docs/error-tracking.md`](docs/error-tracking.md) | Sentry runtime and native upload setup |

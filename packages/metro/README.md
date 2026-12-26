@@ -30,6 +30,8 @@ Node only: it runs while Metro loads `metro.config.js`. Never import it from
 (`>=52`): the package never requires it, but the env flags mean nothing without
 Expo's CLI.
 
+Upgrading an app that already has it: [`docs/upgrading.md`](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/upgrading.md).
+
 ## Usage
 
 ```js
