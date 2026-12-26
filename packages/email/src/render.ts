@@ -11,8 +11,8 @@
  * the same words and every URL.
  */
 import type { CalloutTone, EmailBrand, EmailColors } from "./brand";
-import { CALLOUT_TONES } from "./brand";
-import type { Block, DetailsBlock, Inline } from "./blocks";
+import { CALLOUT_TONES, contrastRatio, normalizeHex, readableInk } from "./brand";
+import type { Block, DetailsBlock, Inline, RuledBlock } from "./blocks";
 import {
   assertEmailAddress,
   assertHttpsUrl,
@@ -53,8 +53,18 @@ export const footerCopy: FooterCopy = {
   preferences: "Email preferences",
 };
 
+/** A business the product sends for, such as a shop on a marketplace: its name and colour lead the email. */
+export interface EmailSender {
+  /** Shown in the header instead of the product, which stays in the footer. */
+  name: string;
+  /** `#rgb` or `#rrggbb`, any colour: the ink on it is black or white, whichever reads at 4.5:1. */
+  color: string;
+}
+
 export interface RenderEmailInput {
   brand: EmailBrand;
+  /** Product mode only: lead with this business instead of the brand. Set From and Reply-To where you send. */
+  sender?: EmailSender;
   /** `product`: logo, one card, footer. `letter`: no card, reading-size text, as from a person. */
   mode: EmailMode;
   /** `bulk` needs `unsubscribe.url` and `brand.address`. */
@@ -199,6 +209,20 @@ function checkBlock(block: Block, index: number, rules: UrlRules): Block {
         checkString(block.total.value, `${where}.total.value`);
       }
       return block;
+    case "ruled":
+      if (!Array.isArray(block.rows) || block.rows.length === 0) throw new Error(`renderEmail: ${where}.rows needs at least one row`);
+      block.rows.forEach((cells, rowIndex) => {
+        if (!Array.isArray(cells) || cells.length < 1 || cells.length > 2) {
+          throw new Error(`renderEmail: ${where}.rows[${rowIndex}] must hold one or two cells; three do not fit a phone`);
+        }
+        cells.forEach((cell, cellIndex) => {
+          const at = `${where}.rows[${rowIndex}][${cellIndex}]`;
+          checkString(cell?.label, `${at}.label`);
+          checkString(cell.value, `${at}.value`);
+          if (cell.note !== undefined) checkString(cell.note, `${at}.note`);
+        });
+      });
+      return block;
     case "quote":
       // Someone else's words: a visitor may well type "{{", so only the type is checked.
       checkString(block.text, `${where}.text`, false);
@@ -235,10 +259,29 @@ function checkBlock(block: Block, index: number, rules: UrlRules): Block {
 // Styles
 // ---------------------------------------------------------------------------
 
+interface ButtonColors {
+  fill: string;
+  label: string;
+  edge: string;
+}
+
+/** Below this against the page, a fill can't be told from it. */
+const MIN_FILL_CONTRAST = 1.5;
+
+/** The sender's colour as a fill with its ink, or the brand's button colours where it would vanish into the page. */
+function senderFill(color: string, colors: EmailColors, surface: string): ButtonColors {
+  if (contrastRatio(color, surface) < MIN_FILL_CONTRAST) return { fill: colors.accent, label: colors.accentText, edge: colors.accent };
+  return { fill: color, label: readableInk(color), edge: color };
+}
+
 interface Theme {
   brand: EmailBrand;
   light: EmailColors;
   mode: EmailMode;
+  /** No card: the brand's `open` layout. */
+  open: boolean;
+  /** The button's fill, label and edge, per scheme: the brand's, or the sender's. */
+  button: { light: ButtonColors; dark: ButtonColors };
   /** The side a line starts on, and the side it ends on: swapped under `dir="rtl"`. */
   start: "left" | "right";
   end: "left" | "right";
@@ -302,8 +345,9 @@ function detailsHtml(block: DetailsBlock, theme: Theme): string {
   const hasQuantity = block.rows.some((row) => row.quantity !== undefined && String(row.quantity) !== "");
   const size = theme.mode === "letter" ? 15 : 14;
   const line = theme.mode === "letter" ? 22 : 20;
-  const cell = (first: boolean) => `padding:10px 0;${first ? "" : `border-top:1px solid ${c.insetBorder};`}`;
-  const rowClass = (first: boolean) => (first ? "" : " em-row");
+  const rowLine = theme.open ? c.border : c.insetBorder;
+  const cell = (first: boolean) => `padding:10px 0;${first ? "" : `border-top:1px solid ${rowLine};`}`;
+  const rowClass = (first: boolean) => (first ? "" : theme.open ? " em-rule" : " em-row");
   const gap = `padding-${theme.end}:12px;`;
   const rows = block.rows.map((row, index) => {
     const first = index === 0;
@@ -326,17 +370,69 @@ function detailsHtml(block: DetailsBlock, theme: Theme): string {
       [
         "<tr>",
         `<td class="em-h${rowClass(first)}" valign="top" style="${cell(first)}${gap}${fontStyle(theme, size, line, c.heading, strong)}">${escapeHtml(block.total.label)}</td>`,
-        hasQuantity ? `<td${first ? "" : ' class="em-row"'} style="${cell(first)}"></td>` : "",
+        hasQuantity ? `<td${first ? "" : ` class="${rowClass(first).trim()}"`} style="${cell(first)}"></td>` : "",
         `<td class="em-h${rowClass(first)}" valign="top" align="${theme.end}" style="${cell(first)}${fontStyle(theme, size, line, c.heading, strong)}">${escapeHtml(block.total.value)}</td>`,
         "</tr>",
       ].join(""),
     );
   }
   const table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.join("")}</table>`;
+  // An open layout has no panels: the rows sit on the page.
+  if (theme.open) return table;
   return box(
     `class="em-inset" style="padding:4px 16px;background-color:${c.inset};border:1px solid ${c.insetBorder};border-radius:${theme.brand.radius.inset}px;"`,
     table,
   );
+}
+
+function ruledHtml(block: RuledBlock, theme: Theme): string {
+  const c = theme.light;
+  const line = `2px solid ${c.rule}`;
+  const rows = block.rows.map((cells, rowIndex) => {
+    const last = rowIndex === block.rows.length - 1;
+    const tds = cells.map((cell, index) => {
+      const second = index === 1;
+      const single = cells.length === 1;
+      const note =
+        cell.note !== undefined && cell.note.trim() !== ""
+          ? `<p class="em-m" style="${textStyle(theme, 14, 20, c.muted)}">${escapeHtml(cell.note)}</p>`
+          : "";
+      const side = second ? `border-${theme.start}:${line};padding-${theme.start}:16px;` : single ? "" : `padding-${theme.end}:12px;`;
+      return [
+        `<td class="em-line" valign="top" ${single ? 'colspan="2"' : 'width="50%"'} style="padding-top:12px;padding-bottom:12px;border-top:${line};${last ? `border-bottom:${line};` : ""}${side}word-break:break-word;">`,
+        `<p class="em-m" style="${textStyle(theme, 14, 20, c.muted)}">${escapeHtml(cell.label)}</p>`,
+        `<p class="em-h" style="${textStyle(theme, 18, 26, c.heading, "font-weight:700;")}">${escapeHtml(cell.value)}</p>`,
+        note,
+        "</td>",
+      ].join("");
+    });
+    return `<tr>${tds.join("")}</tr>`;
+  });
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">${rows.join("")}</table>`;
+}
+
+function codeHtml(value: string, theme: Theme): string {
+  const c = theme.light;
+  const { brand } = theme;
+  // One text node, no whitespace around it: what mail clients detect and copy.
+  const text = escapeHtml(value);
+  const select = "-webkit-user-select:all;user-select:all;";
+  if (brand.codeLook === "box") {
+    return box(
+      `class="em-inset em-h em-code" align="center" style="padding:16px 16px 16px 24px;background-color:${c.inset};border:1px solid ${c.insetBorder};border-radius:${brand.radius.inset}px;font-family:${brand.fonts.mono};font-size:30px;line-height:36px;font-weight:700;letter-spacing:8px;color:${c.heading};${select}"`,
+      text,
+    );
+  }
+  const type = `font-family:${brand.fonts.mono};font-size:44px;line-height:52px;font-weight:700;letter-spacing:4px;`;
+  if (brand.codeLook === "line") {
+    return box(`class="em-h em-code-l" align="${theme.start}" style="${type}color:${c.heading};${select}"`, text);
+  }
+  // The table is as wide as the code, so the mark hugs it.
+  return [
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr>`,
+    `<td class="em-hl em-code-l" bgcolor="${c.highlight}" style="padding:6px 14px 6px 18px;background-color:${c.highlight};border-radius:${brand.radius.inset}px;${type}color:${c.highlightText};${select}">${text}</td>`,
+    `</tr></table>`,
+  ].join("");
 }
 
 function blockHtml(block: Block, theme: Theme, headingIndex: number): string {
@@ -346,14 +442,14 @@ function blockHtml(block: Block, theme: Theme, headingIndex: number): string {
   switch (block.kind) {
     case "heading": {
       const first = headingIndex === 0;
-      const [size, line] = first ? (letter ? [20, 28] : [22, 28]) : letter ? [17, 26] : [17, 24];
+      const [size, line] = first ? (letter ? [20, 28] : theme.open ? [28, 34] : [22, 28]) : letter ? [17, 26] : [17, 24];
       const tag = first ? "h1" : "h2";
       return `<${tag} class="em-h" style="margin:0;font-family:${brand.fonts.heading};font-size:${size}px;line-height:${line}px;font-weight:600;letter-spacing:-0.01em;color:${c.heading};">${escapeHtml(block.text)}</${tag}>`;
     }
     case "paragraph":
       return `<p class="em-t" style="${textStyle(theme, theme.body.size, theme.body.line, c.text)}">${inlineHtml(block.content, theme)}</p>`;
     case "finePrint":
-      return `<p class="em-m" style="${textStyle(theme, 13, 20, c.muted)}">${inlineHtml(block.content, theme, "em-m", c.muted)}</p>`;
+      return `<p class="em-m" style="${textStyle(theme, 14, 21, c.muted)}">${inlineHtml(block.content, theme, "em-m", c.muted)}</p>`;
     case "callout": {
       const tone = brand.callouts.light[block.tone];
       return box(
@@ -378,26 +474,27 @@ function blockHtml(block: Block, theme: Theme, headingIndex: number): string {
         return `<p class="em-t" style="${textStyle(theme, theme.body.size, theme.body.line, c.text)}">${linkHtml(block.label, block.url, "em-a", c.link)}</p>`;
       }
       const radius = brand.radius.button;
+      const { fill, label, edge } = theme.button.light;
+      // The dark layer may draw an edge the light scheme has none of: both keep its width.
+      const edged = edge !== fill || theme.button.dark.edge !== theme.button.dark.fill;
       return [
         `<table role="presentation" class="em-btn-wrap" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">`,
-        `<tr><td class="em-btn" align="center" bgcolor="${c.accent}" style="background-color:${c.accent};border-radius:${radius}px;mso-padding-alt:12px 24px;">`,
-        `<a href="${escapeHtml(block.url)}" target="_blank" class="em-btn-t" style="display:inline-block;padding:12px 24px;font-family:${brand.fonts.sans};font-size:15px;line-height:20px;font-weight:600;color:${c.accentText};text-decoration:none;border-radius:${radius}px;">${escapeHtml(block.label)}</a>`,
+        `<tr><td class="em-btn" align="center" bgcolor="${fill}" style="background-color:${fill};${edged ? `border:2px solid ${edge};` : ""}border-radius:${radius}px;mso-padding-alt:12px 24px;">`,
+        `<a href="${escapeHtml(block.url)}" target="_blank" class="em-btn-t" style="display:inline-block;padding:12px 24px;font-family:${brand.fonts.sans};font-size:15px;line-height:20px;font-weight:600;color:${label};text-decoration:none;border-radius:${radius}px;">${escapeHtml(block.label)}</a>`,
         `</td></tr></table>`,
       ].join("");
     }
     case "code":
-      // One text node, no whitespace around it: what mail clients detect and copy.
-      return box(
-        `class="em-inset em-h em-code" align="center" style="padding:16px 16px 16px 24px;background-color:${c.inset};border:1px solid ${c.insetBorder};border-radius:${brand.radius.inset}px;font-family:${brand.fonts.mono};font-size:30px;line-height:36px;font-weight:700;letter-spacing:8px;color:${c.heading};-webkit-user-select:all;user-select:all;"`,
-        escapeHtml(block.value),
-      );
+      return codeHtml(block.value, theme);
     case "details":
       return detailsHtml(block, theme);
+    case "ruled":
+      return ruledHtml(block, theme);
     case "quote": {
       const lines = escapeHtml(block.text.replace(/\r\n?/g, "\n")).split("\n").join("<br>");
       const cite =
         block.cite !== undefined && block.cite.trim() !== ""
-          ? `<p class="em-m" style="margin:8px 0 0 0;${fontStyle(theme, 13, 20, c.muted)}">${escapeHtml(block.cite)}</p>`
+          ? `<p class="em-m" style="margin:8px 0 0 0;${fontStyle(theme, 14, 21, c.muted)}">${escapeHtml(block.cite)}</p>`
           : "";
       return box(
         `class="em-quote" style="padding:${theme.start === "left" ? "2px 0 2px 16px" : "2px 16px 2px 0"};"`,
@@ -471,6 +568,14 @@ function blockText(block: Block): string {
       if (block.total) lines.push(`${oneLine(block.total.label)}: ${oneLine(block.total.value)}`);
       return lines.join("\n");
     }
+    case "ruled":
+      return block.rows
+        .flat()
+        .map((cell) => {
+          const note = cell.note !== undefined && cell.note.trim() !== "" ? ` (${oneLine(cell.note)})` : "";
+          return `${oneLine(cell.label)}: ${oneLine(cell.value)}${note}`;
+        })
+        .join("\n");
     case "quote": {
       // Several lines on purpose; each is marked as quoted.
       const lines = block.text.replace(/\r\n?/g, "\n").split("\n").map((line) => `> ${line}`.trimEnd());
@@ -558,7 +663,7 @@ function footerHtml(parts: FooterParts, theme: Theme, align: "center" | "left" |
   return lines
     .map(
       (line, index) =>
-        `<p class="em-m" style="margin:${index === lines.length - 1 ? "0" : "0 0 6px 0"};${fontStyle(theme, 12, 18, c.muted, `text-align:${align};`)}">${line}</p>`,
+        `<p class="em-m" style="margin:${index === lines.length - 1 ? "0" : "0 0 6px 0"};${fontStyle(theme, 14, 20, c.muted, `text-align:${align};`)}">${line}</p>`,
     )
     .join("");
 }
@@ -573,7 +678,7 @@ function footerText(parts: FooterParts): string {
 // Document
 // ---------------------------------------------------------------------------
 
-function darkLayer(brand: EmailBrand, mode: EmailMode): string {
+function darkLayer(brand: EmailBrand, mode: EmailMode, buttonColors: ButtonColors, band: ButtonColors | undefined): string {
   const d = brand.colors.dark;
   const callouts = brand.callouts.dark;
   const pageColor = mode === "letter" ? d.card : d.page;
@@ -584,8 +689,10 @@ function darkLayer(brand: EmailBrand, mode: EmailMode): string {
     `.em-t{color:${d.text}!important}`,
     `.em-m{color:${d.muted}!important}`,
     `.em-a{color:${d.link}!important}`,
-    `.em-btn{background-color:${d.accent}!important}`,
-    `.em-btn-t{color:${d.accentText}!important}`,
+    `.em-btn{background-color:${buttonColors.fill}!important;border-color:${buttonColors.edge}!important}`,
+    `.em-btn-t{color:${buttonColors.label}!important}`,
+    `.em-hl{background-color:${d.highlight}!important;color:${d.highlightText}!important}`,
+    `.em-line{border-color:${d.rule}!important}`,
     `.em-inset{background-color:${d.inset}!important;border-color:${d.insetBorder}!important}`,
     `.em-row{border-color:${d.insetBorder}!important}`,
     `.em-rule{border-color:${d.border}!important}`,
@@ -593,17 +700,20 @@ function darkLayer(brand: EmailBrand, mode: EmailMode): string {
       (tone) => `.em-co-${tone}{background-color:${callouts[tone].background}!important;border-color:${callouts[tone].border}!important}`,
     ),
   ];
+  if (band) rules.push(`.em-band{background-color:${band.fill}!important}`, `.em-band-t{color:${band.label}!important}`);
   if (brand.logo?.darkUrl) {
     rules.push(".em-logo-l{display:none!important}", ".em-logo-d{display:block!important;max-height:none!important;overflow:visible!important}");
   }
   return rules.join("\n");
 }
 
-function phoneRules(mode: EmailMode): string {
+function phoneRules(mode: EmailMode, open: boolean): string {
   if (mode === "letter") return ".em-gutter{padding:24px 16px!important}";
   return [
-    ".em-gutter{padding:24px 12px!important}",
+    open ? ".em-gutter{padding:24px 20px!important}" : ".em-gutter{padding:24px 12px!important}",
     ".em-pad{padding:28px 20px!important}",
+    ".em-band{padding:24px 20px!important}",
+    ".em-code-l{font-size:38px!important;line-height:46px!important;letter-spacing:3px!important}",
     ".em-btn-wrap{width:100%!important}",
     ".em-btn-t{display:block!important}",
     ".em-code{font-size:26px!important;letter-spacing:6px!important;padding-left:22px!important}",
@@ -612,15 +722,21 @@ function phoneRules(mode: EmailMode): string {
 
 function headerHtml(brand: EmailBrand, theme: Theme): string {
   const logo = brand.logo;
+  const side = theme.open ? theme.start : "center";
   if (!logo) {
-    return `<p class="em-h" style="margin:0;font-family:${brand.fonts.heading};font-size:14px;line-height:20px;font-weight:600;letter-spacing:0.01em;text-align:center;color:${theme.light.heading};">${escapeHtml(brand.name)}</p>`;
+    return `<p class="em-h" style="margin:0;font-family:${brand.fonts.heading};font-size:${theme.open ? "18px;line-height:24px" : "14px;line-height:20px"};font-weight:600;letter-spacing:0.01em;text-align:${side};color:${theme.light.heading};">${escapeHtml(brand.name)}</p>`;
   }
   const img = (src: string, className: string, display: string) =>
-    `<img class="${className}" src="${escapeHtml(src)}" alt="${escapeHtml(logo.alt)}" width="${logo.width}" height="${logo.height}" style="display:${display};width:${logo.width}px;max-width:100%;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;border-radius:${brand.radius.button}px;">`;
+    `<img class="${className}" src="${escapeHtml(src)}" alt="${escapeHtml(logo.alt)}" width="${logo.width}" height="${logo.height}" style="display:${display};width:${logo.width}px;max-width:100%;height:auto;margin:${theme.open ? "0" : "0 auto"};border:0;outline:none;text-decoration:none;border-radius:${brand.radius.button}px;">`;
   const light = img(logo.url, "em-logo-l", "block");
   if (!logo.darkUrl) return light;
   // Hidden until the dark layer shows it; Outlook never sees it.
   return `${light}<!--[if !mso]><!--><div class="em-logo-d" style="display:none;max-height:0;overflow:hidden;">${img(logo.darkUrl, "", "block")}</div><!--<![endif]-->`;
+}
+
+/** The sender's name on their own colour. `corners` rounds the top to meet the card. */
+function bandHtml(sender: EmailSender, band: ButtonColors, theme: Theme, corners: number): string {
+  return `<td class="em-band" bgcolor="${band.fill}" align="${theme.start}" style="padding:28px 32px;background-color:${band.fill};${corners > 0 ? `border-radius:${corners}px ${corners}px 0 0;` : ""}"><p class="em-band-t" style="margin:0;font-family:${theme.brand.fonts.heading};font-size:26px;line-height:32px;font-weight:600;word-break:break-word;color:${band.label};">${escapeHtml(sender.name)}</p></td>`;
 }
 
 /** UTF-8 byte length without TextEncoder. */
@@ -753,14 +869,32 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
 
   const mode = input.mode;
   const letter = mode === "letter";
+  const open = !letter && brand.layout === "open";
   const light = brand.colors.light;
+  const dark = brand.colors.dark;
+
+  let sender: EmailSender | undefined;
+  if (input.sender) {
+    if (letter) throw new Error("renderEmail: sender needs product mode; a letter has no header to lead");
+    const name = checkString(input.sender.name, "sender.name").replace(/\s+/g, " ").trim();
+    if (name === "") throw new Error("renderEmail: sender.name is empty");
+    sender = { name, color: normalizeHex(input.sender.color, "sender.color", "renderEmail") };
+  }
+  const buttonColors = (colors: EmailColors): ButtonColors =>
+    sender
+      ? senderFill(sender.color, colors, open ? colors.page : colors.card)
+      : { fill: colors.accent, label: colors.accentText, edge: colors.buttonBorder };
+  const buttons = { light: buttonColors(light), dark: buttonColors(dark) };
+  const band = sender ? { light: senderFill(sender.color, light, light.page), dark: senderFill(sender.color, dark, dark.page) } : undefined;
   const theme: Theme = {
     brand,
     light,
     mode,
+    open,
+    button: buttons,
     start: dir === "rtl" ? "right" : "left",
     end: dir === "rtl" ? "left" : "right",
-    contentWidth: letter ? LETTER_WIDTH : CARD_WIDTH - CARD_PADDING * 2,
+    contentWidth: letter ? LETTER_WIDTH : open ? CARD_WIDTH : CARD_WIDTH - CARD_PADDING * 2,
     body: letter ? { size: 16, line: 26 } : { size: 15, line: 24 },
   };
 
@@ -782,7 +916,9 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     `<table role="presentation" ${attributes} cellpadding="0" cellspacing="0" border="0">${inner}</table>`;
   const pageColor = letter ? light.card : light.page;
   const fixedWidth = letter ? LETTER_WIDTH : CARD_WIDTH;
-  const align = letter ? theme.start : "center";
+  const align = letter || open ? theme.start : "center";
+  // A letter's column sits at the start of the window; the others sit in its middle.
+  const columnAlign = letter ? theme.start : "center";
 
   let column: string;
   if (letter) {
@@ -794,12 +930,24 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
         `<tr><td style="padding:16px 0 0 0;">${footerHtml(parts, theme, align)}</td></tr>`,
       ].join("\n"),
     );
+  } else if (open) {
+    const header =
+      sender && band
+        ? `<tr>${bandHtml(sender, band.light, theme, 0)}</tr><tr><td style="font-size:1px;line-height:28px;height:28px;">&nbsp;</td></tr>`
+        : `<tr><td align="${align}" style="padding:0 0 28px 0;">${headerHtml(brand, theme)}</td></tr>`;
+    column = table(
+      `width="100%" style="max-width:${CARD_WIDTH}px;"`,
+      [header, `<tr><td align="${align}">${content}</td></tr>`, `<tr><td align="${align}" style="padding:32px 0 0 0;">${footerHtml(parts, theme, align)}</td></tr>`].join("\n"),
+    );
   } else {
+    const corners = band ? `0 0 ${brand.radius.card}px ${brand.radius.card}px` : `${brand.radius.card}px`;
     column = table(
       `width="100%" style="max-width:${CARD_WIDTH}px;"`,
       [
-        `<tr><td align="center" style="padding:0 0 24px 0;">${headerHtml(brand, theme)}</td></tr>`,
-        `<tr><td class="em-card em-pad" style="padding:${CARD_PADDING}px;background-color:${light.card};border:1px solid ${light.border};border-radius:${brand.radius.card}px;">${content}</td></tr>`,
+        sender && band
+          ? `<tr>${bandHtml(sender, band.light, theme, brand.radius.card)}</tr>`
+          : `<tr><td align="center" style="padding:0 0 24px 0;">${headerHtml(brand, theme)}</td></tr>`,
+        `<tr><td class="em-card em-pad" style="padding:${CARD_PADDING}px;background-color:${light.card};border:1px solid ${light.border};${band ? "border-top:0;" : ""}border-radius:${corners};">${content}</td></tr>`,
         `<tr><td style="padding:24px 16px 0 16px;">${footerHtml(parts, theme, align)}</td></tr>`,
       ].join("\n"),
     );
@@ -810,6 +958,8 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
       ? ""
       : `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${escapeHtml(preheader)}${"&zwnj;&nbsp;".repeat(60)}</div>`;
 
+  // A dark-only brand says so, and its light colours are its dark ones.
+  const colorScheme = brand.scheme === "dark" ? "dark" : "light dark";
   const html = [
     "<!doctype html>",
     `<html lang="${lang}" dir="${dir}" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">`,
@@ -817,20 +967,20 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta http-equiv="X-UA-Compatible" content="IE=edge">',
-    '<meta name="color-scheme" content="light dark">',
-    '<meta name="supported-color-schemes" content="light dark">',
+    `<meta name="color-scheme" content="${colorScheme}">`,
+    `<meta name="supported-color-schemes" content="${colorScheme}">`,
     `<title>${escapeHtml(subject)}</title>`,
     // Outlook on Windows scales images by the screen's DPI without this.
     "<!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->",
     // Two blocks: a client that drops one it cannot parse keeps the other.
     "<style>",
     "@media only screen and (max-width: 600px) {",
-    phoneRules(mode),
+    phoneRules(mode, open),
     "}",
     "</style>",
     "<style>",
     "@media (prefers-color-scheme: dark) {",
-    darkLayer(brand, mode),
+    darkLayer(brand, mode, buttons.dark, band?.dark),
     "}",
     "</style>",
     "</head>",
@@ -840,8 +990,8 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     table(
       `class="em-bg" width="100%" style="background-color:${pageColor};"`,
       [
-        `<tr><td class="em-gutter" align="${align}" style="padding:${letter ? "32px 24px" : "40px 16px"};">`,
-        `<!--[if mso]><table role="presentation" width="${fixedWidth}" align="${align}" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`,
+        `<tr><td class="em-gutter" align="${columnAlign}" style="padding:${letter ? "32px 24px" : "40px 16px"};">`,
+        `<!--[if mso]><table role="presentation" width="${fixedWidth}" align="${columnAlign}" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`,
         column,
         "<!--[if mso]></td></tr></table><![endif]-->",
         "</td></tr>",

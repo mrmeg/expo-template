@@ -72,6 +72,7 @@ export function welcome(brand: EmailBrand, data: WelcomeData = {}, options: Temp
     lang: options.lang,
     dir: options.dir,
     footerCopy: options.footerCopy,
+    sender: options.sender,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks,
   });

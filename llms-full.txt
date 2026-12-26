@@ -3233,9 +3233,9 @@ Everything is on the root entry, `@mrmeg/email`:
 
 | Group | Names |
 |---|---|
-| Brand | `defineEmailBrand`, `DEFAULT_EMAIL_COLORS`, `contrastRatio`, `CALLOUT_TONES`; types `EmailBrand`, `EmailBrandInput`, `EmailColors` |
-| Blocks | `heading`, `paragraph`, `list`, `divider`, `finePrint`, `callout`, `button`, `code`, `details`, `quote`, `image`, `signature`, `trustedHtml`; inline `bold`, `link` |
-| Render | `renderEmail`, `footerCopy`, `MAX_SUBJECT_LENGTH`, `MAX_HTML_BYTES`; types `RenderEmailInput`, `RenderedEmail`, `EmailUnsubscribe` |
+| Brand | `defineEmailBrand`, `DEFAULT_EMAIL_COLORS`, `contrastRatio`, `readableInk`, `CALLOUT_TONES`; types `EmailBrand`, `EmailBrandInput`, `EmailColors` |
+| Blocks | `heading`, `paragraph`, `list`, `divider`, `finePrint`, `callout`, `button`, `code`, `details`, `ruled`, `quote`, `image`, `signature`, `trustedHtml`; inline `bold`, `link` |
+| Render | `renderEmail`, `footerCopy`, `MAX_SUBJECT_LENGTH`, `MAX_HTML_BYTES`; types `RenderEmailInput`, `RenderedEmail`, `EmailSender`, `EmailUnsubscribe` |
 | Templates | `verificationCode`, `magicLink`, `passwordReset`, `invite`, `welcome`, `receipt`, `subscriptionNotice`, `accountDeletion`, `notification`, `contactFormRelay`, `contactFormReceipt`, `opsAlert`, `letter`; each with `*Copy` (its words) and `*Sample` (preview data) |
 | Cognito | `cognitoTemplates`, `assertCognitoTemplates`, `COGNITO_CODE_PLACEHOLDER` (`{####}`), `COGNITO_USERNAME_PLACEHOLDER` (`{username}`) |
 | Sending | `toSesV2Input` |
@@ -3251,6 +3251,9 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
    `export const emailBrand = defineEmailBrand({ name, url, logo?, from, replyTo?, support?, legalName?, address? })`.
    `url` is the public https origin; the logo is an https PNG served at twice
    its display size.
+   Give it the app's own shape, not only its colours: `layout: "open"` (no
+   card), `codeLook` (`box`, `line`, `highlight`), a `fonts.heading` list of
+   faces readers have, `radius: { card, inset, button }`, `scheme: "dark"`.
 2. Render: a default template (`receipt(emailBrand, data)`) or
    `renderEmail({ brand, mode, kind, subject, preheader, blocks, footerNote? })`.
 3. Send what comes back: `toSesV2Input(email, { to })` for SES v2
@@ -3270,6 +3273,9 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
 - Bulk mail (`kind: "bulk"`, a newsletter or digest) needs
   `unsubscribe: { url }` (a POST-able one-click endpoint) and `brand.address`;
   the render throws without them and adds the List-Unsubscribe headers with them.
+- An email sent for another business (a shop, a contractor) passes
+  `sender: { name, color }`, so that business leads and the product stays in the
+  footer. Set From and Reply-To for it where you send.
 - One action per email: at most one `button`. Say what happens if the reader
   does nothing. Sentence case, no exclamation marks, no "click here", no
   "Success"/"Error" as a message. Subjects name the product and the thing.

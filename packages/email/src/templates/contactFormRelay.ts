@@ -84,6 +84,7 @@ export function contactFormRelay(
     lang: options.lang,
     dir: options.dir,
     footerCopy: options.footerCopy,
+    sender: options.sender,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks: [heading(t("heading")), paragraph(t("body")), quote(message, fullName), details(rows), finePrint(t("replyHint"))],
   });

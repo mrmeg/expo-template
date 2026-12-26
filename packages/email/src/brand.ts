@@ -34,12 +34,29 @@ export interface EmailColors {
   inset: string;
   /** Code box and details panel border. */
   insetBorder: string;
+  /** Edge of the button. Same as `accent` unless set, which draws none. */
+  buttonBorder: string;
+  /** Fill behind the code in the `highlight` code look. Same as `inset` unless set. */
+  highlight: string;
+  /** The code on `highlight`. Same as `heading` unless set. */
+  highlightText: string;
+  /** The lines of a `ruled` block. Same as `insetBorder` unless set. */
+  rule: string;
 }
 
 export type EmailScheme = "light" | "dark";
 
 /** The tones a `callout` block takes. */
 export type CalloutTone = "info" | "success" | "warning" | "danger";
+
+/** `card`: the logo centred over one card. `open`: no card, everything from the start of the line. */
+export type EmailLayout = "card" | "open";
+
+/** How a one-time code is drawn: in a box, as a large line on its own, or as a line on `colors.highlight`. */
+export type EmailCodeLook = "box" | "line" | "highlight";
+
+/** One family name (a system stack follows it), or the complete stack, ending in a generic family. */
+export type EmailFontInput = string | readonly string[];
 
 export const CALLOUT_TONES: readonly CalloutTone[] = ["info", "success", "warning", "danger"];
 
@@ -70,10 +87,19 @@ export interface EmailBrandInput {
   url: string;
   logo?: EmailLogoInput;
   colors?: { light?: Partial<EmailColors>; dark?: Partial<EmailColors> };
-  /** Family names; safe fallbacks are appended. Nothing is loaded. */
-  fonts?: { sans?: string; heading?: string; mono?: string };
-  /** Card corner in px; the button and insets follow in proportion. Default 14 (button 10). */
-  radius?: number;
+  /**
+   * `dark` sends the dark colours to every reader, for a product that is only ever
+   * dark; `colors.light` is then refused. Default `auto`: light, with a dark layer.
+   */
+  scheme?: "auto" | "dark";
+  /** Family names; safe fallbacks are appended. A list is the whole stack, as written. Nothing is loaded. */
+  fonts?: { sans?: EmailFontInput; heading?: EmailFontInput; mono?: EmailFontInput };
+  /** Card corner in px; the button and insets follow in proportion. Default 14 (button 10). An object sets each. */
+  radius?: number | { card?: number; inset?: number; button?: number };
+  /** Default `card`. */
+  layout?: EmailLayout;
+  /** Default `box`. */
+  codeLook?: EmailCodeLook;
   /** Default From; `name` defaults to the brand name. */
   from?: { name?: string; email: string };
   /** Default Reply-To; defaults to `support.email` when that is set. */
@@ -93,6 +119,9 @@ export interface EmailBrand {
   colors: { light: EmailColors; dark: EmailColors };
   /** Callout tints, derived from `colors` so text on them stays at 4.5:1 or more. */
   callouts: { light: Record<CalloutTone, CalloutColors>; dark: Record<CalloutTone, CalloutColors> };
+  scheme: "auto" | "dark";
+  layout: EmailLayout;
+  codeLook: EmailCodeLook;
   /** Complete CSS font stacks. */
   fonts: { sans: string; heading: string; mono: string };
   /** Corners in px. */
@@ -107,7 +136,8 @@ export interface EmailBrand {
 /**
  * The kit's default light and dark colours (`packages/ui/src/constants/colors.ts`):
  * `surfaceSunken`, `card`, `border`, `foreground`, `textDim`, `mutedForeground`,
- * `primary`, `primaryForeground`, `link`, `muted`, `borderStrong`. Email HTML cannot
+ * `primary`, `primaryForeground`, `link`, `muted`, `borderStrong`. The last four
+ * follow another colour unless a brand sets them. Email HTML cannot
  * import the theme, so the values are copied; a root test fails when they drift.
  */
 export const DEFAULT_EMAIL_COLORS: { light: EmailColors; dark: EmailColors } = {
@@ -123,6 +153,10 @@ export const DEFAULT_EMAIL_COLORS: { light: EmailColors; dark: EmailColors } = {
     link: "#0F766E",
     inset: "#F5F5F5",
     insetBorder: "#D4D4D4",
+    buttonBorder: "#171717",
+    highlight: "#F5F5F5",
+    highlightText: "#0A0A0A",
+    rule: "#D4D4D4",
   },
   dark: {
     page: "#0A0A0A",
@@ -136,6 +170,10 @@ export const DEFAULT_EMAIL_COLORS: { light: EmailColors; dark: EmailColors } = {
     link: "#5EEAD4",
     inset: "#262626",
     insetBorder: "#404040",
+    buttonBorder: "#E5E5E5",
+    highlight: "#262626",
+    highlightText: "#FAFAFA",
+    rule: "#404040",
   },
 };
 
@@ -170,6 +208,22 @@ const CONTRAST_PAIRS: readonly (readonly [keyof EmailColors, keyof EmailColors])
   ["heading", "inset"],
   ["text", "inset"],
   ["muted", "inset"],
+  ["highlightText", "highlight"],
+];
+
+/** Pairs that only an open layout draws: with no card, body text sits on the page. */
+const OPEN_CONTRAST_PAIRS: typeof CONTRAST_PAIRS = [
+  ["text", "page"],
+  ["heading", "page"],
+  ["link", "page"],
+];
+
+/** Colours that take another colour's value until a brand sets them. */
+const FOLLOWS: readonly (readonly [keyof EmailColors, keyof EmailColors])[] = [
+  ["buttonBorder", "accent"],
+  ["highlight", "inset"],
+  ["highlightText", "heading"],
+  ["rule", "insetBorder"],
 ];
 
 const COLOR_KEYS: readonly (keyof EmailColors)[] = [
@@ -184,14 +238,18 @@ const COLOR_KEYS: readonly (keyof EmailColors)[] = [
   "link",
   "inset",
   "insetBorder",
+  "buttonBorder",
+  "highlight",
+  "highlightText",
+  "rule",
 ];
 
 const HEX_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /** `#abc` or `#aabbcc` to `#AABBCC`; throws on anything else. */
-export function normalizeHex(value: string, field: string): string {
+export function normalizeHex(value: string, field: string, context = "defineEmailBrand"): string {
   if (typeof value !== "string" || !HEX_PATTERN.test(value)) {
-    throw new Error(`defineEmailBrand: ${field} must be a #rgb or #rrggbb colour, got ${JSON.stringify(value)}`);
+    throw new Error(`${context}: ${field} must be a #rgb or #rrggbb colour, got ${JSON.stringify(value)}`);
   }
   const hex = value.slice(1);
   const full = hex.length === 3 ? hex.replace(/./g, (c) => c + c) : hex;
@@ -216,6 +274,11 @@ export function relativeLuminance(hex: string): number {
 export function contrastRatio(a: string, b: string): number {
   const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x) as [number, number];
   return (light + 0.05) / (dark + 0.05);
+}
+
+/** White or black, whichever a reader can read on `color`: white at 4.5:1 or more, else black, which then has at least that. */
+export function readableInk(color: string): string {
+  return contrastRatio("#FFFFFF", color) >= MIN_CONTRAST ? "#FFFFFF" : "#000000";
 }
 
 /** `amount` of `top` over `bottom`, mixed per channel in sRGB. */
@@ -250,16 +313,49 @@ function deriveCallouts(scheme: EmailScheme, colors: EmailColors): Record<Callou
 
 const FONT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/;
 
-function fontStack(name: string | undefined, fallback: string, field: string): string {
+const GENERIC_FAMILIES = ["serif", "sans-serif", "monospace"];
+/** A list may also name the system faces that start with a hyphen (`-apple-system`). */
+const LISTED_FONT_PATTERN = /^-?[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/;
+
+function quoteFamily(name: string): string {
+  return /^-?[A-Za-z][A-Za-z0-9-]*$/.test(name) ? name : `'${name}'`;
+}
+
+function fontStack(name: EmailFontInput | undefined, fallback: string, field: string): string {
   if (name === undefined) return fallback;
+  if (typeof name !== "string") {
+    const names = Array.isArray(name) ? name.map((family: unknown) => (typeof family === "string" ? family.trim() : "")) : [];
+    if (names.length === 0 || !names.every((family) => LISTED_FONT_PATTERN.test(family))) {
+      throw new Error(`defineEmailBrand: fonts.${field} must list family names (letters, digits, spaces, hyphens), got ${JSON.stringify(name)}`);
+    }
+    if (!GENERIC_FAMILIES.includes(names[names.length - 1] as string)) {
+      throw new Error(`defineEmailBrand: fonts.${field} must end in ${GENERIC_FAMILIES.join(", ")}, so a reader without the others still gets the right kind of face`);
+    }
+    return names.map(quoteFamily).join(",");
+  }
   const trimmed = name.trim();
   if (!FONT_NAME_PATTERN.test(trimmed)) {
     throw new Error(
       `defineEmailBrand: fonts.${field} must be one family name (letters, digits, spaces, hyphens), got ${JSON.stringify(name)}`,
     );
   }
-  const quoted = /^[A-Za-z][A-Za-z0-9-]*$/.test(trimmed) ? trimmed : `'${trimmed}'`;
-  return `${quoted},${fallback}`;
+  return `${quoteFamily(trimmed)},${fallback}`;
+}
+
+/** A corner in px, rounded. */
+function corner(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 40) {
+    throw new Error(`defineEmailBrand: ${field} must be from 0 to 40 px, got ${JSON.stringify(value)}`);
+  }
+  return Math.round(value);
+}
+
+function oneOf<T extends string>(value: T | undefined, allowed: readonly T[], field: string): T {
+  if (value === undefined) return allowed[0] as T;
+  if (!allowed.includes(value)) {
+    throw new Error(`defineEmailBrand: ${field} must be ${allowed.map((item) => `"${item}"`).join(" or ")}, got ${JSON.stringify(value)}`);
+  }
+  return value;
 }
 
 function positiveInteger(value: number, field: string, max: number, why = ""): number {
@@ -287,25 +383,37 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
 
   const url = assertHttpsUrl(input.url, "defineEmailBrand: url").replace(/\/+$/, "");
 
+  const scheme = oneOf(input.scheme, ["auto", "dark"], "scheme");
+  const layout = oneOf<EmailLayout>(input.layout, ["card", "open"], "layout");
+  const codeLook = oneOf<EmailCodeLook>(input.codeLook, ["box", "line", "highlight"], "codeLook");
+  if (scheme === "dark" && input.colors?.light) {
+    throw new Error('defineEmailBrand: scheme "dark" sends colors.dark to every reader; remove colors.light');
+  }
+
   const colors = { light: { ...DEFAULT_EMAIL_COLORS.light }, dark: { ...DEFAULT_EMAIL_COLORS.dark } };
-  for (const scheme of ["light", "dark"] as const) {
-    const overrides = input.colors?.[scheme] ?? {};
+  for (const side of ["light", "dark"] as const) {
+    const overrides = input.colors?.[side] ?? {};
     for (const key of Object.keys(overrides) as (keyof EmailColors)[]) {
-      if (!COLOR_KEYS.includes(key)) throw new Error(`defineEmailBrand: colors.${scheme}.${String(key)} is not an email colour`);
+      if (!COLOR_KEYS.includes(key)) throw new Error(`defineEmailBrand: colors.${side}.${String(key)} is not an email colour`);
       const value = overrides[key];
       if (value === undefined) continue;
-      colors[scheme][key] = normalizeHex(value, `colors.${scheme}.${key}`);
+      colors[side][key] = normalizeHex(value, `colors.${side}.${key}`);
     }
-    const c = colors[scheme];
-    for (const [fg, bg] of CONTRAST_PAIRS) {
+    const c = colors[side];
+    for (const [key, source] of FOLLOWS) {
+      if (overrides[key] === undefined) c[key] = c[source];
+    }
+    for (const [fg, bg] of layout === "open" ? [...CONTRAST_PAIRS, ...OPEN_CONTRAST_PAIRS] : CONTRAST_PAIRS) {
       const ratio = contrastRatio(c[fg], c[bg]);
       if (ratio < MIN_CONTRAST) {
         throw new Error(
-          `defineEmailBrand: colors.${scheme}.${fg} (${c[fg]}) on colors.${scheme}.${bg} (${c[bg]}) is ${ratio.toFixed(2)}:1; email text needs ${MIN_CONTRAST}:1`,
+          `defineEmailBrand: colors.${side}.${fg} (${c[fg]}) on colors.${side}.${bg} (${c[bg]}) is ${ratio.toFixed(2)}:1; email text needs ${MIN_CONTRAST}:1`,
         );
       }
     }
   }
+
+  if (scheme === "dark") colors.light = { ...colors.dark };
 
   let logo: EmailBrand["logo"];
   if (input.logo) {
@@ -316,14 +424,19 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
       alt: optionalLine(input.logo.alt, "logo.alt") ?? name,
     };
     if (input.logo.darkUrl !== undefined) logo.darkUrl = assertHttpsUrl(input.logo.darkUrl, "defineEmailBrand: logo.darkUrl");
+    if (scheme === "dark" && logo.darkUrl) {
+      logo.url = logo.darkUrl;
+      delete logo.darkUrl;
+    }
   }
 
-  const radiusInput = input.radius ?? 14;
-  if (typeof radiusInput !== "number" || !Number.isFinite(radiusInput) || radiusInput < 0 || radiusInput > 40) {
-    throw new Error(`defineEmailBrand: radius must be from 0 to 40 px, got ${JSON.stringify(input.radius)}`);
-  }
-  const card = Math.round(radiusInput);
-  const radius = { card, inset: Math.round((card * 6) / 7), button: Math.round((card * 5) / 7) };
+  const corners = typeof input.radius === "object" && input.radius !== null ? input.radius : { card: input.radius };
+  const card = corner(corners.card ?? 14, typeof input.radius === "object" ? "radius.card" : "radius");
+  const radius = {
+    card,
+    inset: corners.inset === undefined ? Math.round((card * 6) / 7) : corner(corners.inset, "radius.inset"),
+    button: corners.button === undefined ? Math.round((card * 5) / 7) : corner(corners.button, "radius.button"),
+  };
 
   let support: EmailBrand["support"];
   if (input.support) {
@@ -354,7 +467,10 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
     name,
     url,
     colors,
-    callouts: { light: deriveCallouts("light", colors.light), dark: deriveCallouts("dark", colors.dark) },
+    scheme,
+    layout,
+    codeLook,
+    callouts: { light: deriveCallouts(scheme === "dark" ? "dark" : "light", colors.light), dark: deriveCallouts("dark", colors.dark) },
     fonts: {
       sans: fontStack(input.fonts?.sans, SANS_FALLBACK, "sans"),
       heading: fontStack(input.fonts?.heading ?? input.fonts?.sans, SANS_FALLBACK, "heading"),

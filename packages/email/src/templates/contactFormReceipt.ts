@@ -40,6 +40,7 @@ export function contactFormReceipt(
     lang: options.lang,
     dir: options.dir,
     footerCopy: options.footerCopy,
+    sender: options.sender,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks: [heading(t("heading")), paragraph(t("body")), finePrint(t("ignore"))],
   });

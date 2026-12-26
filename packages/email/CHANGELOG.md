@@ -9,6 +9,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `mrmeg-email --brand` takes a module whose default export is a function that
   returns the brand, for a brand built on use.
+- Brand fields that change an email's shape: `layout: "open"` (no card),
+  `codeLook` (`box`, `line`, `highlight`), `scheme: "dark"`, a radius per corner,
+  a whole font stack as a list, and the colours `buttonBorder`, `highlight`,
+  `highlightText` and `rule`.
+- `sender: { name, color }` on `renderEmail` and every product-mode template: the
+  business an email is sent for leads it, in its own colour with readable ink.
+- `ruled` block: one or two labelled cells a row, between firm lines.
+- `readableInk(color)`.
 
 ### Changed
 
@@ -18,6 +26,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `assertCognitoTemplates` counts only ASCII spaces and line breaks as
   whitespace. `cognitoTemplates` writes a no-break space as `&#160;`, so copy
   that uses one still passes.
+- The footer, fine print and a quote's `cite` are 14 px (they were 12 and 13).
 - `quote` blocks now indent without a left rule and render attribution on its own muted line without an em dash.
 
 ### Fixed
