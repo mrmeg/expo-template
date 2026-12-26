@@ -5,7 +5,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.49.0** and `@mrmeg/expo-metro` **0.3.0**. Check that npm
+Current: `@mrmeg/expo-ui` **0.49.1** and `@mrmeg/expo-metro` **0.3.0**. Check that npm
 has them (`npm view @mrmeg/expo-metro version`). Each half below works without the other,
 so if one version is not there yet, do the other half.
 
@@ -22,7 +22,7 @@ at about 660 kB); expect that from `expo-metro` and the optional steps.
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.49.0` and install. Below 1.0 a caret stops at the minor version,
+1. Set the range to `^0.49.1` and install. Below 1.0 a caret stops at the minor version,
    so `^0.47.0` never picks up 0.49.0.
 2. Coming from below 0.48.0, read [Older versions](#older-versions) from your version up.
 3. Run `bunx expo-ui-icons`. It rejects a renamed icon and gives the new name.
