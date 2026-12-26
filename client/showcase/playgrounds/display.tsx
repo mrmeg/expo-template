@@ -36,6 +36,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@mrmeg/expo-ui/componen
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { notify } from "@mrmeg/expo-ui/state";
 
+import { PICTURES, type SamplePicture } from "../pictures";
 import {
   CopyLinkButton,
   ErrorBoundarySample,
@@ -48,9 +49,8 @@ import {
 } from "../samples";
 import { choice, definePlayground, jsx, number, raw, text, toggle, type AnyPlayground } from "../playground";
 
-/** The Media Lab's bundled fixtures, as the gallery's Image preview uses them. */
-const LANDSCAPE = require("@/assets/media/landscape.jpg");
-const SQUARE = require("@/assets/media/square.jpg");
+/** The `require()` an app would write for a picture, for the snippets. */
+const requirePicture = ({ path }: SamplePicture) => raw(`require("${path}")`);
 
 /** A slider value without float noise, so the snippet prints `0.7`, not `0.7000000000000001`. */
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -264,13 +264,13 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
     },
     // Clear the name to see the last fallback, the `user` icon.
     render: ({ size, shape, name, image }) => (
-      <Avatar size={size} shape={shape} name={name || undefined} source={image ? SQUARE : undefined} />
+      <Avatar size={size} shape={shape} name={name || undefined} source={image ? PICTURES.dunes.source : undefined} />
     ),
     code: ({ size, shape, name, image }) =>
       jsx(
         "Avatar",
         {
-          source: image ? raw("require(\"@/assets/media/square.jpg\")") : undefined,
+          source: image ? requirePicture(PICTURES.dunes) : undefined,
           name: name || undefined,
           size,
           shape,
@@ -511,12 +511,12 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
     },
     // A landscape picture in a frame of another ratio, so each fit looks different.
     render: ({ fit, aspectRatio, radius }) => (
-      <Image source={LANDSCAPE} alt="Color bars" fit={fit} aspectRatio={aspectRatio} radius={radius} />
+      <Image source={PICTURES.lake.source} alt={PICTURES.lake.alt} fit={fit} aspectRatio={aspectRatio} radius={radius} />
     ),
     code: ({ fit, aspectRatio, radius }) =>
       jsx(
         "Image",
-        { source: raw("require(\"@/assets/media/landscape.jpg\")"), alt: "Color bars", fit, aspectRatio, radius },
+        { source: requirePicture(PICTURES.lake), alt: PICTURES.lake.alt, fit, aspectRatio, radius },
         { defaults: { fit: "cover", radius: "none" } },
       ),
   }),
