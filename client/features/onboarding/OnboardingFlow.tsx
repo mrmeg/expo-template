@@ -276,7 +276,7 @@ export function OnboardingFlow({
                       backgroundColor:
                         index === currentIndex
                           ? theme.colors.accent
-                          : theme.colors.muted,
+                          : theme.colors.input,
                     },
                   ]}
                 />
@@ -328,11 +328,12 @@ const createStyles = (theme: Theme) =>
     // The Skip row, the pages and the controls stack: a page that does not
     // fit scrolls between the two instead of drawing under either.
     // A row, so the button sits at the trailing edge: a kit Button aligns
-    // itself to the start of a column.
+    // itself to the start of a column. The inset leaves out the button's own
+    // 12 pt, so the word "Skip" ends on the screen's gutter.
     skipContainer: {
       flexDirection: "row",
       justifyContent: "flex-end",
-      paddingHorizontal: spacing.md,
+      paddingEnd: spacing.screenPadding - spacing.smd,
       paddingTop: spacing.sm,
       minHeight: 44,
     },

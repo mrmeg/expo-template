@@ -180,12 +180,11 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     resendRow: {
       flexDirection: "row",
-      justifyContent: "center",
       alignItems: "center",
       flexWrap: "wrap",
     },
     changeEmail: {
-      alignSelf: "center",
+      alignSelf: "flex-start",
     },
     /** Inherits the 13px size from the surrounding hint text. */
     changeEmailLink: {
