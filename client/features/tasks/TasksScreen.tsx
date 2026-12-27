@@ -100,7 +100,7 @@ function TasksState({ view, onRetry }: { view: TasksView; onRetry: () => void })
         title={t("tasks.signedOutTitle")}
         description={t("tasks.signedOutDescription")}
         actionLabel={t("tasks.signIn")}
-        onAction={() => router.push("/(main)/(tabs)/profile")}
+        onAction={() => router.push("/profile")}
       />
     );
   case "error":

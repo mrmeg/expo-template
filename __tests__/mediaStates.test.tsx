@@ -104,7 +104,7 @@ describe("media tab states", () => {
     expect(state.getByText(/Sign in to upload, view, and delete them/)).toBeTruthy();
 
     await fireEvent.press(state.getByRole("button", { name: "Sign in" }));
-    expect(mockNavigate).toHaveBeenCalledWith("/(main)/(tabs)/profile");
+    expect(mockNavigate).toHaveBeenCalledWith("/profile");
   });
 
   it("offers a retry, not sign-in, when auth is off", async () => {

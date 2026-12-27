@@ -1,16 +1,16 @@
 import React, { useState, type PropsWithChildren, type ReactNode } from "react";
-import { Platform, Pressable, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { usePathname } from "expo-router";
 import { Drawer } from "@mrmeg/expo-ui/components/Drawer";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
-import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
-import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles, targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 
 import { DrawerNavContent } from "@/client/features/navigation/DrawerNavContent";
 import { useNavRailDocks, WEB_NAV_RAIL_WIDTH } from "@/client/features/navigation/navRail";
 import { useWebGlassChromeStyle } from "@/client/features/navigation/webGlassChrome";
+import { Wordmark } from "@/client/features/navigation/Wordmark";
 import {
   useWebPageScroll,
   WEB_TOP_BAR_HIDDEN_ATTRIBUTE,
@@ -169,25 +169,6 @@ function WebNavShellStyles() {
     <style href="web-nav-shell" precedence="app">
       {getWebNavShellCss()}
     </style>
-  );
-}
-
-function Wordmark() {
-  const { theme } = useTheme();
-  const glassChrome = useTreatment("chrome") === "glass";
-  const styles = themedStyles(theme);
-  return (
-    <View style={styles.wordmark}>
-      <View
-        style={[
-          styles.wordmarkDot,
-          glassChrome
-            ? ({ boxShadow: `0px 0px 8px ${withAlpha(theme.colors.accent, 0.55)}` } as ViewStyle)
-            : null,
-        ]}
-      />
-      <SansSerifBoldText size="base" style={styles.wordmarkText}>@mrmeg/expo-ui</SansSerifBoldText>
-    </View>
   );
 }
 
@@ -367,20 +348,6 @@ const createStyles = (theme: Theme) =>
       alignItems: "center",
       justifyContent: "center",
       borderRadius: spacing.radiusSm,
-    },
-    wordmark: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.sm,
-    },
-    wordmarkDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: theme.colors.accent,
-    },
-    wordmarkText: {
-      color: theme.colors.text,
     },
     overlayContent: {
       padding: 0,

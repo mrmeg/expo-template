@@ -113,7 +113,7 @@ describe("states", () => {
     mockRoutes.set("tasks.board", () => ({ status: 401, body: { error: { code: "unauthenticated", message: "Sign in, then try again." } } }));
     await renderScreen();
     await fireEvent.press(await screen.findByText("tasks.signIn"));
-    expect(mockPush).toHaveBeenCalledWith("/(main)/(tabs)/profile");
+    expect(mockPush).toHaveBeenCalledWith("/profile");
   });
 
   it("another refusal: its sentence and a retry", async () => {

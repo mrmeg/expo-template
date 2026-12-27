@@ -13,6 +13,8 @@ import { claimLook } from "../looks/lookSession";
 let mockPending: { resolve: () => void }[] = [];
 let mockGate = false;
 
+// The app may have colors of its own; the looks are checked over the kit's.
+jest.mock("@/client/config/brandColors", () => ({ brandColors: {} }));
 jest.mock("../looks/loadLookFonts", () => ({
   loadLookFonts: jest.fn(() => {
     if (!mockGate) return Promise.resolve();

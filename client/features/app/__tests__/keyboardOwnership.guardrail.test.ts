@@ -38,18 +38,19 @@ describe("keyboard ownership", () => {
 
   it("gives every tab screen with a text input its own keyboard handling", () => {
     const tabsDir = join(root, "app", "(main)", "(tabs)");
-    const screens = readdirSync(tabsDir).filter(
-      (name) => /\.tsx$/.test(name) && !name.startsWith("_layout"),
-    );
-    const withInputs = screens.filter((name) =>
-      TEXT_INPUT_USE.test(readFileSync(join(tabsDir, name), "utf8")),
-    );
+    const screens = [
+      "client/showcase/ExploreScreen.tsx",
+      ...readdirSync(tabsDir)
+        .filter((name) => /\.tsx$/.test(name) && !name.startsWith("_layout"))
+        .map((name) => `app/(main)/(tabs)/${name}`),
+    ];
+    const withInputs = screens.filter((name) => TEXT_INPUT_USE.test(read(name)));
 
     // The Explore search field is the one today; the list must not go empty
     // silently (e.g. after a rename), or this check would stop checking.
-    expect(withInputs).toContain("index.tsx");
+    expect(withInputs).toContain("client/showcase/ExploreScreen.tsx");
     for (const name of withInputs) {
-      const source = readFileSync(join(tabsDir, name), "utf8");
+      const source = read(name);
       expect({ name, ownsKeyboard: KEYBOARD_OWNER.test(source) }).toEqual({
         name,
         ownsKeyboard: true,

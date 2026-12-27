@@ -1,15 +1,22 @@
 import React from "react";
-import { Platform, Pressable, ScrollView, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { Link, usePathname, useGlobalSearchParams, useRouter } from "expo-router";
-import { useTheme, useTreatment, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles, targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
 import { spacing, type Theme } from "@mrmeg/expo-ui/constants";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 
 import { requestExploreSearch } from "@/client/features/navigation/exploreSearch";
-import { NAV_DESTINATIONS } from "@/client/features/navigation/navDestinations";
+import {
+  APP_PAGES,
+  destinationHref,
+  GALLERY_HOME,
+  IS_GALLERY_APP,
+  NAV_DESTINATIONS,
+} from "@/client/features/navigation/navDestinations";
 import { linkPressableStyle } from "@/client/features/navigation/linkPressableStyle";
+import { Wordmark } from "@/client/features/navigation/Wordmark";
 import {
   ALL_CATEGORIES,
   COMPONENT_CATEGORIES,
@@ -119,13 +126,39 @@ function SectionTitle({ children }: { children: string }) {
   return <SansSerifBoldText semantic="eyebrow" style={styles.sectionTitle}>{children}</SansSerifBoldText>;
 }
 
+/** The app's own rows: its tabs, then the pages that are not tabs. */
+function AppNav({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const { theme } = useTheme();
+  const styles = themedStyles(theme);
+  // While the gallery is home, Explore is its row, in the Library section.
+  const rows = [...NAV_DESTINATIONS, ...APP_PAGES.filter((page) => !page.unlisted)].filter(
+    ({ name }) => !IS_GALLERY_APP || name !== "index",
+  );
+  return (
+    <View style={styles.nav} testID="drawer-app-nav">
+      {rows.map(({ name, label }) => {
+        const href = destinationHref(name);
+        return (
+          <DrawerNavItem
+            key={name}
+            label={label}
+            href={href}
+            active={href === "/" ? pathname === "/" : pathname.startsWith(href)}
+            testID={`drawer-nav-${name}`}
+            onNavigate={onNavigate}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
 export function DrawerNavContent({
   onNavigate,
   onToggleSidebar,
   toggleSidebarLabel = "Close sidebar",
 }: DrawerNavContentProps) {
   const { theme, toggleTheme, currentTheme, scheme } = useTheme();
-  const glassChrome = useTreatment("chrome") === "glass";
   const styles = themedStyles(theme);
   const pathname = usePathname();
   const router = useRouter();
@@ -146,7 +179,7 @@ export function DrawerNavContent({
 
   const openSearch = () => {
     requestExploreSearch();
-    if (pathname !== "/") router.navigate("/(main)/(tabs)" as never);
+    if (pathname !== GALLERY_HOME) router.navigate(GALLERY_HOME as never);
     onNavigate?.();
   };
 
@@ -165,7 +198,7 @@ export function DrawerNavContent({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          {/* Wordmark — accent dot + package name, links home like the mockups'. */}
+          {/* Links home, like the mockups'. */}
           <Link href={"/(main)/(tabs)" as never} asChild>
             <Pressable
               accessibilityRole="link"
@@ -173,15 +206,7 @@ export function DrawerNavContent({
               onPress={onNavigate}
               style={linkPressableStyle(styles.wordmark)}
             >
-              <View
-                style={[
-                  styles.wordmarkDot,
-                  glassChrome
-                    ? ({ boxShadow: `0px 0px 8px ${withAlpha(theme.colors.accent, 0.55)}` } as ViewStyle)
-                    : null,
-                ]}
-              />
-              <SansSerifBoldText size="base" style={styles.wordmarkText}>@mrmeg/expo-ui</SansSerifBoldText>
+              <Wordmark />
             </Pressable>
           </Link>
           {onToggleSidebar && (
@@ -199,60 +224,68 @@ export function DrawerNavContent({
           )}
         </View>
 
-        {/* Search affordance. The real search field lives on Explore, so this
-            goes there and puts the cursor in it. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Search the library on Explore"
-          testID="drawer-search"
-          onPress={openSearch}
-          style={styles.search}
-        >
-          <SansSerifText size="base" style={styles.searchText}>Search…</SansSerifText>
-        </Pressable>
+        {/* An app with tabs of its own: they lead, and the gallery follows in
+            development only. */}
+        {IS_GALLERY_APP ? null : <AppNav pathname={pathname} onNavigate={onNavigate} />}
 
-        <SectionTitle>Library</SectionTitle>
-        <View style={styles.nav}>
-          <DrawerNavItem
-            label="Explore"
-            href="/(main)/(tabs)"
-            active={pathname === "/"}
-            testID="drawer-nav-explore"
-            onNavigate={onNavigate}
-          />
-          <DrawerNavItem
-            label="Components"
-            href={SHOWCASE_ROUTES.components}
-            active={onComponentsGallery}
-            count={getComponentCount()}
-            testID="drawer-nav-components"
-            onNavigate={onNavigate}
-          />
-          <DrawerNavItem
-            label="Blocks"
-            href={SHOWCASE_ROUTES.blocks}
-            active={pathname.startsWith("/blocks")}
-            count={getBlockCount()}
-            testID="drawer-nav-blocks"
-            onNavigate={onNavigate}
-          />
-          <DrawerNavItem
-            label="Templates"
-            href={SHOWCASE_ROUTES.templates}
-            active={pathname.startsWith("/templates")}
-            count={SCREEN_TEMPLATES.length}
-            testID="drawer-nav-templates"
-            onNavigate={onNavigate}
-          />
-          <DrawerNavItem
-            label="Looks"
-            href={SHOWCASE_ROUTES.looks}
-            active={pathname.startsWith("/looks")}
-            count={DEMO_LOOKS.length}
-            testID="drawer-nav-looks"
-            onNavigate={onNavigate}
-          />
-        </View>
+        {IS_GALLERY_APP || __DEV__ ? (
+          <>
+            {/* Search affordance. The real search field lives on Explore, so this
+                goes there and puts the cursor in it. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Search the library on Explore"
+              testID="drawer-search"
+              onPress={openSearch}
+              style={styles.search}
+            >
+              <SansSerifText size="base" style={styles.searchText}>Search…</SansSerifText>
+            </Pressable>
+
+            <SectionTitle>Library</SectionTitle>
+            <View style={styles.nav}>
+              <DrawerNavItem
+                label="Explore"
+                href={GALLERY_HOME}
+                active={pathname === GALLERY_HOME}
+                testID="drawer-nav-explore"
+                onNavigate={onNavigate}
+              />
+              <DrawerNavItem
+                label="Components"
+                href={SHOWCASE_ROUTES.components}
+                active={onComponentsGallery}
+                count={getComponentCount()}
+                testID="drawer-nav-components"
+                onNavigate={onNavigate}
+              />
+              <DrawerNavItem
+                label="Blocks"
+                href={SHOWCASE_ROUTES.blocks}
+                active={pathname.startsWith("/blocks")}
+                count={getBlockCount()}
+                testID="drawer-nav-blocks"
+                onNavigate={onNavigate}
+              />
+              <DrawerNavItem
+                label="Templates"
+                href={SHOWCASE_ROUTES.templates}
+                active={pathname.startsWith("/templates")}
+                count={SCREEN_TEMPLATES.length}
+                testID="drawer-nav-templates"
+                onNavigate={onNavigate}
+              />
+              <DrawerNavItem
+                label="Looks"
+                href={SHOWCASE_ROUTES.looks}
+                active={pathname.startsWith("/looks")}
+                count={DEMO_LOOKS.length}
+                testID="drawer-nav-looks"
+                onNavigate={onNavigate}
+              />
+            </View>
+          </>
+        ) : null}
 
         {/* Page-contextual section. On a component's or a block's own page:
             its siblings. On the components gallery: the categories, whose
@@ -324,21 +357,12 @@ export function DrawerNavContent({
           </>
         )}
 
-        <SectionTitle>App</SectionTitle>
-        <View style={styles.nav}>
-          {NAV_DESTINATIONS.filter((destination) => destination.name !== "index").map(
-            (destination) => (
-              <DrawerNavItem
-                key={destination.name}
-                label={destination.label}
-                href={`/(main)/(tabs)/${destination.name}`}
-                active={pathname.startsWith(`/${destination.name}`)}
-                testID={`drawer-nav-${destination.name}`}
-                onNavigate={onNavigate}
-              />
-            ),
-          )}
-        </View>
+        {IS_GALLERY_APP ? (
+          <>
+            <SectionTitle>App</SectionTitle>
+            <AppNav pathname={pathname} onNavigate={onNavigate} />
+          </>
+        ) : null}
       </ScrollView>
 
       {/* Theme footer — label + toggle, like the mockups' `.d-foot`. */}
@@ -385,20 +409,9 @@ const createStyles = (theme: Theme) =>
       borderRadius: spacing.radiusSm,
     },
     wordmark: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.sm,
+      flexShrink: 1,
       paddingVertical: spacing.sm,
       paddingHorizontal: spacing.xs,
-    },
-    wordmarkDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: theme.colors.accent,
-    },
-    wordmarkText: {
-      color: theme.colors.text,
     },
     search: {
       flexDirection: "row",

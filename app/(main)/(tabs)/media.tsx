@@ -63,7 +63,8 @@ import { logDev } from "@/client/lib/devtools";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { PageHeading } from "@/client/features/navigation/PageHeading";
-import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { stackScreenOf } from "@/client/features/navigation/navDestinations";
+import { tabScreenEdges, tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { NativeHeaderScrollView, useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
@@ -189,7 +190,7 @@ function useMediaScreenContent() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   const { headerInset } = useScreenChrome();
-  const tabScrollProps = useTabScrollProps();
+  const tabScrollProps = useTabScrollProps("media");
   const handleGridScroll = useScreenScrollHandler();
   const gridScrollRef = useNativeHeaderScrollRef<FlatList<MediaItem>>();
   const [filter, setFilter] = useState<FilterType>("all");
@@ -620,7 +621,7 @@ function useMediaScreenContent() {
 
   const controlsBlock = (
     <>
-      <PageHeading screen="(tabs)" title={tabTitleFor("media")} style={styles.pageHeading} />
+      <PageHeading screen={stackScreenOf("media")} title={tabTitleFor("media")} style={styles.pageHeading} />
       {/* Which folder the grid shows. The kit control carries the touch
           targets, the selected state and the roles. */}
       <View style={styles.filterRow}>
@@ -751,7 +752,7 @@ function useMediaScreenContent() {
           title="Sign in to see your media"
           description="Your photos and videos are stored with your account. Sign in to upload, view, and delete them."
           actionLabel="Sign in"
-          onAction={() => router.navigate("/(main)/(tabs)/profile")}
+          onAction={() => router.navigate("/profile")}
         />
       ) : (
         <EmptyState
@@ -812,7 +813,7 @@ function useMediaScreenContent() {
         // child (the native tab bar finds it that way) and adds the header
         // inset; its backdrop is the app's screen glow.
         <Screen
-          edges={[]}
+          edges={tabScreenEdges("media")}
           padded={false}
           scroll
           scrollComponent={NativeHeaderScrollView}

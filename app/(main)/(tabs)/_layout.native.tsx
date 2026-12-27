@@ -96,7 +96,9 @@ export default function TabLayout() {
       {NAV_DESTINATIONS.map((destination) => (
         <NativeTabs.Trigger key={destination.name} name={destination.name}>
           <NativeTabs.Trigger.Label>{destination.label}</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon src={TAB_ICONS[destination.icon]} renderingMode="template" />
+          {destination.icon ? (
+            <NativeTabs.Trigger.Icon src={TAB_ICONS[destination.icon]} renderingMode="template" />
+          ) : null}
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>
