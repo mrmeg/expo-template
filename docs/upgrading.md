@@ -5,7 +5,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.49.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.49.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -24,7 +24,7 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.49.0` and install. Below 1.0 a caret stops at the minor version,
+1. Set the range to `^0.49.1` and install. Below 1.0 a caret stops at the minor version,
    so `^0.47.0` never picks up 0.49.0.
 2. Coming from below 0.48.0, read [Older versions](#older-versions) from your version up.
 3. If the app has a `client/icons.json`, run `bunx expo-ui-icons`, and `bunx expo-ui-icons tabs`
