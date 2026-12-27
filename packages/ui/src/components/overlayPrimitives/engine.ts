@@ -78,6 +78,8 @@ const DialogContent = (props: React.ComponentProps<typeof dialogPrimitive.Conten
       })
     : element;
 };
-DialogContent.displayName = "DialogContent";
 
-export const dialog: typeof dialogPrimitive = { ...dialogPrimitive, Content: DialogContent };
+export const dialog: typeof dialogPrimitive = {
+  ...dialogPrimitive,
+  Content: DialogContent as typeof dialogPrimitive.Content,
+};
