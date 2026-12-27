@@ -54,10 +54,11 @@ export function RootLayout() {
 }
 ```
 
-`DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole app,
-so close them when the screen changes: in a component of its own in the root
-layout, before the navigator, `useEffect(() => closeFloatingOverlays(), [pathname])` (`lib`, with
-`usePathname()` from the router).
+Menus, popovers, selects, tooltips and dialogs are drawn above the whole app, so
+close them when the screen changes: in a component of its own in the root layout,
+before the navigator, `useEffect(() => closeFloatingOverlays({ dialogs: true }), [pathname])`
+(`lib/floatingOverlays`, with `usePathname()` from the router). Without `dialogs`,
+dialogs stay open.
 
 UIProvider already mounts a `KeyboardAvoidingView` at the root; use one directly
 only for a subtree that needs different behavior. Haptics are one app setting,
@@ -528,6 +529,8 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - On iOS, `Drawer`, `Popover`, `Select`, `DropdownMenu` and `Tooltip` draw in react-native-screens' `FullWindowOverlay`, which has no view controller. There, `@expo/ui` controls (`TextInput`, `Slider`, `SegmentedControl`) render as empty, unfocusable boxes, and a `Dialog` has nothing to present from. Keep those controls out of the overlays, and render the `Dialog` at screen level, opened from the item's `onPress`.
 - The dialog owns keyboard avoidance and tap-away dismissal on iOS and Android: its content sits outside the root avoidance, so it brings its own. Another `KeyboardAvoidingView` inside pads twice, and `DismissKeyboard` inside adds nothing.
 - On web, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip` load their shared engine lazily. A failed fetch logs once to `console.error`, keeps the trigger and page intact, and retries on the next press or state open; call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when idle to fetch the chunk early.
+- An open dialog stays open when the screen changes, unless the app calls `closeFloatingOverlays({ dialogs: true })` on a pathname change (`@mrmeg/expo-ui/lib/floatingOverlays`). It then closes as if the user had, so one whose app keeps `open` true stays.
+- A `Dialog` with nothing to add under its title takes `aria-describedby={undefined}` on `Dialog.Content`. Without that or a `Dialog.Description` it warns on web in development. An `AlertDialog` always needs its description.
 
 ---
 
@@ -1309,6 +1312,8 @@ The compact (icon-only) track is as wide as its segments and follows its parent'
 
 `Button` is for commands and `Switch` for a setting.
 
+The label and `ToggleIcon` take their color from the toggle. A `primary` too light or too dark for a label is drawn as the nearest shade that reads at 4.5:1; the edge and the fill keep the app's color.
+
 ---
 
 <!-- Source: docs/components/ToggleGroup.md -->
@@ -1321,6 +1326,7 @@ The compact (icon-only) track is as wide as its segments and follows its parent'
 
 - Give an item's label as `StyledText`, never a bare string: a bare string is not inside a text component on native, and it would not take the selected text color.
 - `variant="chip"` is a wrapping row of separate chips with the look's control radius (the `button` shape slot), for filters.
+- A selected `chip` or `outline` item's label is the theme color that reads better on `primary`, or black or white when neither reaches 4.5:1.
 - `count` draws a number after the label in tabular figures, so a changing count does not shift the label.
 
 ```tsx

@@ -5,9 +5,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.50.0]
 
-No app code has to change, and nothing looks different until an app asks for it.
+No app code has to change. In an app with its own `primary`, a toggle's or chip's
+label can come out a shade darker or lighter, where it was hard to read before (the
+first entry under Fixed). Nothing else looks different until an app asks for it. Run
+`bunx expo-ui-agents` again: its section has one new line.
 
 ### Added
+
+- **`closeFloatingOverlays({ dialogs: true })` also closes `Dialog` and `AlertDialog`.**
+  Without it they stay open when the screen changes, as before, and float over the next
+  one. It drops a dialog still waiting for its code too. Leave it out if a dialog holds
+  text that must survive a change of screen. `Drawer` and `BottomSheet` are not affected.
+- **`@mrmeg/expo-ui/lib/floatingOverlays` can be imported on its own**, without the rest
+  of `@mrmeg/expo-ui/lib`. The exports map refused it.
 
 - **`EmptyState` takes `align="leading"`.** The icon, title, description and button
   start on the 16 pt gutter, in line with the rows the state stands in for. The
@@ -21,6 +31,22 @@ No app code has to change, and nothing looks different until an app asks for it.
   components render as before.
 - **`LLM_USAGE.md` says how to choose tabs, what a first screen shows, and to compare a
   screen side by side** with the same screen in two other apps before calling it done.
+
+### Fixed
+
+- **Toggle and chip labels hold 4.5:1 with any `primary`.** The label of an `outline`
+  `Toggle` that is off, and of a default `Toggle` that is on, was `primary` whatever its
+  contrast: an orange brand gave 2.8:1 on white. It is now the nearest shade that reads
+  on the page, a card and a popover. On a selected `outline` or `chip` item of a
+  `ToggleGroup`, a mid-tone `primary` left the better theme color just under (4.2:1 at
+  worst), and the label is then black or white. A color that already read is unchanged,
+  and so are edges and fills.
+- **Web: `aria-describedby` on `Dialog.Content` reaches the dialog.** It landed on a view
+  inside, so `aria-describedby={undefined}`, which says a dialog has no description, still
+  logged a warning in development, and an id of the app's own described nothing.
+- **`expo-ui-agents` says the app's own rules win.** The section it writes gave the
+  packages' defaults for layout, copy and components as rules, next to an app's own that
+  said otherwise.
 
 ## [0.49.1]
 

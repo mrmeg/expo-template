@@ -1857,15 +1857,17 @@ render from) is written once per page view and then once resizing settles.
   (a search field over its results); Tab then goes from the field into the
   popover. For a field outside the trigger, call
   `event.preventDefault()` in `onOpenAutoFocus`.
-- `DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole
-  app, so an open one outlives the screen it belongs to. Call
-  `closeFloatingOverlays()` from `@mrmeg/expo-ui/lib` when the pathname changes,
-  in a component of its own in the root layout, before the navigator:
+- `DropdownMenu`, `Popover`, `Select`, `Tooltip`, `Dialog` and `AlertDialog` are
+  drawn above the whole app, so an open one outlives the screen it belongs to. Call
+  `closeFloatingOverlays()` from `@mrmeg/expo-ui/lib/floatingOverlays` when the
+  pathname changes, in a component of its own in the root layout, before the
+  navigator. It closes a dialog only with `dialogs: true`: leave that out if a
+  dialog in the app holds text that must survive a change of screen.
 
   ```tsx
   function CloseOverlaysOnNavigate() {
     const pathname = usePathname();
-    useEffect(() => closeFloatingOverlays(), [pathname]);
+    useEffect(() => closeFloatingOverlays({ dialogs: true }), [pathname]);
     return null;
   }
   ```
