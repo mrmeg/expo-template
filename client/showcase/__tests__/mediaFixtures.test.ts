@@ -14,7 +14,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Platform } from "react-native";
 
-let mockExpoConfig: { hostUri?: string } | null = { hostUri: "192.168.4.28:8081" };
+let mockExpoConfig: { hostUri?: string } | null = { hostUri: "192.168.1.20:8081" };
 jest.mock("expo-constants", () => ({
   __esModule: true,
   default: {
@@ -232,7 +232,7 @@ describe("resolveFixtureUri", () => {
   };
 
   beforeEach(() => {
-    mockExpoConfig = { hostUri: "192.168.4.28:8081" };
+    mockExpoConfig = { hostUri: "192.168.1.20:8081" };
   });
 
   afterEach(() => {
@@ -260,7 +260,7 @@ describe("resolveFixtureUri", () => {
     setApiUrl(undefined);
     globalWithDev.__DEV__ = true;
 
-    expect(resolveFixtureUri(generatedFixture)).toBe(`http://192.168.4.28:8081${generatedFixture.source}`);
+    expect(resolveFixtureUri(generatedFixture)).toBe(`http://192.168.1.20:8081${generatedFixture.source}`);
   });
 
   it("falls back to localhost:8081 when the dev server host is unknown", () => {
