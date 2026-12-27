@@ -113,6 +113,24 @@ describe("while the page starts", () => {
     expect(log).toEqual(["pay"]);
   });
 
+  it("does not fade the page again for a tap on a button that was replaced as it started", () => {
+    (document as unknown as Record<string, unknown>)["_reactListening-test"] = true;
+    // Looked at after the page is done, as a busy phone may order it.
+    const { setTimeout: later } = window;
+    let look = () => {};
+    window.setTimeout = ((run: () => void) => { look = run; }) as never;
+    const old = at("pay");
+    send(old, "click");
+    window.setTimeout = later;
+    hydrate();
+    wait(500);
+    expect(root.hasAttribute("data-starting")).toBe(false);
+    // React drew a new button; the tapped one was never its own.
+    for (const key of Object.keys(old)) if (key.startsWith("__react")) delete (old as never as Record<string, unknown>)[key];
+    look();
+    expect(root.hasAttribute("data-starting")).toBe(false);
+  });
+
   it("leaves a link to the browser", () => {
     tap(document.querySelector("#link")!);
     expect(root.getAttribute("data-starting")).toBe("");
@@ -145,11 +163,28 @@ describe("a control that keeps its early tap", () => {
     expect(log).toEqual(["menu"]);
   });
 
+  it("is pressed once when a screen reader, which sends only a click, activates it again", () => {
+    tap(at("menu"));
+    hydrate();
+    act(() => void send(at("menu"), "click"));
+    wait(1000);
+    expect(log).toEqual(["menu"]);
+  });
+
+  it("ignores a click with a modifier key, as the control itself does", () => {
+    at("menu").dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 1, altKey: true }));
+    under = at("menu");
+    hydrate();
+    wait(1000);
+    expect(log).toEqual([]);
+  });
+
   const drops: [string, () => void][] = [
     ["another button was pressed since", () => tap(at("pay"))],
     ["the page was scrolled since", () => void document.dispatchEvent(new window.Event("scroll"))],
     ["a key was pressed since", () => void document.body.dispatchEvent(new window.Event("keydown", { bubbles: true }))],
     ["the person left the page", () => void window.dispatchEvent(new window.Event("pagehide"))],
+    ["the person went back and forward", () => void window.dispatchEvent(new window.Event("popstate"))],
     ["the address changed", () => window.eval("location.hash = '#other'")],
     ["something covers it", () => { under = document.body; }],
     ["it moved", () => { at("menu").getBoundingClientRect = () => ({ left: 0, top: 40, width: 80, height: 40 }) as DOMRect; }],

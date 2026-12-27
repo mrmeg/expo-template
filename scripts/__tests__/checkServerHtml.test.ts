@@ -70,6 +70,7 @@ describe("missingWords", () => {
   it("passes a page with its title and a sentence", () => {
     expect(missingWords(page("", '<h1 class="t">Stock</h1><div><span>Nothing here yet.</span></div>'))).toBeUndefined();
     expect(missingWords(page("", "<h1>Аренда</h1><p>Свободные дорожки</p>"))).toBeUndefined();
+    expect(missingWords(page("", "<h1>首页</h1><p><span>我</span><span>们</span></p>"))).toBeUndefined();
   });
 
   it("names a page with only its title, whatever the screen under it says", () => {

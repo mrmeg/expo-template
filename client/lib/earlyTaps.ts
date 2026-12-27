@@ -16,8 +16,8 @@
  * A page that starts quickly never shows the fade: it waits `FADE_AFTER_MS`.
  *
  * A kept tap is dropped when anything happened that could change what it meant:
- * any other press, key, scroll or wheel; leaving or hiding the page; another
- * address; or a control that was replaced, renamed, moved, covered or switched
+ * any other press, key, scroll or wheel; leaving or hiding the page; Back or
+ * another address; or a control that was replaced, renamed, moved, covered or switched
  * off, also as the page starts: the tap waits one more look after its control
  * works. After `KEEP_MS` it is dropped too. One tap is kept at a time, the last.
  *
@@ -51,7 +51,8 @@ ${waitingOn("")}{cursor:progress;animation:app-starting 200ms ease-out ${FADE_AF
 ${waitingOn("=tapped")}{animation-delay:0s}`;
 
 export const EARLY_TAP_SCRIPT = `(function(){
-var root=document.documentElement,CONTROLS="${controls()}",WAITING="${controls(":not([data-live])")}",began=Date.now(),kept=null;
+var root=document.documentElement,CONTROLS="${controls()}",WAITING="${controls(":not([data-live])")}",began=Date.now(),kept=null,done=false,
+ENDS=["pointerdown","keydown","wheel","scroll","popstate"];
 function has(node,key){return Object.keys(node).some(function(name){return name.indexOf(key)===0})}
 function live(el){return has(el,"__reactProps$")}
 function off(el){return el.disabled||el.getAttribute("aria-disabled")==="true"}
@@ -68,19 +69,20 @@ else if(kept&&live(kept.el))kept.met=true;
 var waiting=0;
 document.querySelectorAll(WAITING).forEach(function(el){if(live(el))el.setAttribute("data-live","");else waiting++});
 if(document.readyState!=="loading"&&!waiting&&!kept||Date.now()-began>${GIVE_UP_MS}){
-drop();root.removeAttribute("data-starting");
+done=true;drop();root.removeAttribute("data-starting");
 document.querySelectorAll("[data-live]").forEach(function(el){el.removeAttribute("data-live")});
-["pointerdown","keydown","wheel","scroll"].forEach(function(type){removeEventListener(type,drop,true)});
+ENDS.forEach(function(type){removeEventListener(type,drop,true)});
 removeEventListener("click",onClick,true)}
 else setTimeout(check,100)}
 function onClick(event){
+drop();if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
 var el=event.target.closest&&event.target.closest(CONTROLS+",a[href]");
 if(!el||!el.matches(CONTROLS)||off(el)||live(el))return;
 var box=el.getBoundingClientRect(),tap={el:el,name:name(el),href:location.href,at:Date.now(),x:event.detail?event.clientX:box.left+box.width/2,y:event.detail?event.clientY:box.top+box.height/2,left:box.left,top:box.top};
-function early(){root.setAttribute("data-starting","tapped");if(el.getAttribute("data-early-tap")==="keep")kept=tap}
+function early(){if(done||!el.isConnected)return;root.setAttribute("data-starting","tapped");if(el.getAttribute("data-early-tap")==="keep")kept=tap}
 if(has(document,"_reactListening"))setTimeout(function(){if(!live(el))early()},0);else early()}
 root.setAttribute("data-starting","");
-["pointerdown","keydown","wheel","scroll"].forEach(function(type){addEventListener(type,drop,true)});
+ENDS.forEach(function(type){addEventListener(type,drop,true)});
 addEventListener("click",onClick,true);
 addEventListener("pagehide",drop);document.addEventListener("visibilitychange",drop);
 setTimeout(check,100)})()`;
