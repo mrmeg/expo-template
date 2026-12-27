@@ -165,7 +165,7 @@ Pick the largest scale that fits before dropping to the one below.
 | Scale | Lives in | Browse at | Use for |
 |-------|----------|-----------|---------|
 | 01 Components | `packages/ui/src/components/` | `app/(main)/(demos)/components/` (card grid + per-component detail) | A single primitive: a button, an input, a sheet |
-| 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: hero, feature grid, stat row |
+| 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: the sign-in form beside a piece of the product |
 | 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (rows → a page per template with its folder, usage and commands, and the live screen) | A complete screen you adapt rather than compose |
 
 The Explore tab (`client/showcase/ExploreScreen.tsx`) is the entry point: a search field
@@ -299,12 +299,11 @@ block composes — which the gallery renders as links into the component detail.
 
 | Block | Category | Use for |
 |-------|----------|---------|
-| Hero | marketing | Landing headline, subcopy, primary/secondary actions |
-| Feature grid | marketing | Three-up capability grid with icons |
-| Stat row | data | A row of metrics with change indicators |
-| CTA banner | marketing | A single mid-page conversion prompt |
-| FAQ section | content | Accordion of common questions |
-| Sign-in form | auth | Email/password entry with social options |
+| Sign-in form | auth | Email and password entry beside a real piece of the product |
+
+There is no hero, feature grid, stat row, banner or testimonial to copy. Those
+parts say nothing about a product and make two apps look alike. Write a landing
+page as one page that shows the thing: the Product page template.
 
 Reach for a block before hand-composing a section out of primitives, and before
 copying a whole screen template you only need one band of.
@@ -319,12 +318,10 @@ those metas into `client/templates/registry.generated.ts`; navigate by an entry'
 
 | Template | Category | Use for |
 |----------|----------|---------|
-| Welcome | marketing | First-run welcome and authentication entry |
-| Hero | marketing | Landing page: centered and full-bleed variants |
+| Welcome | marketing | First run: a real piece of the product, then the way in |
+| Product page | marketing | What it is, the thing itself, and the facts people ask for |
 | Pricing | marketing | Plans, billing intervals, comparison states |
-| Testimonials | marketing | Snap-scrolling social proof |
 | Dashboard | data | Metrics, charts, activity feeds |
-| Stats | data | Metric grid with change indicators |
 | List | content | Searchable lists, refresh, loading and empty states |
 | Card Grid | content | Filterable card collections |
 | Detail / Hero | content | Object detail pages with prominent media |
@@ -700,9 +697,19 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
-The showcase's sample avatar and the auth screen's logo `require` `icon.png`,
-so they follow the mark automatically. `__tests__/brandAssets.test.ts` pins the
+The showcase's sample avatar `require`s `icon.png`, so it follows the mark
+automatically. The auth screen shows the app's name, not the mark. `__tests__/brandAssets.test.ts` pins the
 sizes and the config wiring.
+
+## First run and sign-in
+
+Both show a real piece of the product or nothing. They start empty in
+`client/features/app/firstRun.tsx`: `FIRST_RUN_PAGES` (iOS and Android) and
+`SIGN_IN_VISUAL`. Fill them with something the app has, such as today's list or
+a photo of the place. Give
+it a heading that says what it is ("Free lanes today"); rows with no heading look
+pasted in. Leave out a page that has nothing to show: an icon over a
+heading and a gray sentence is the first screen of every generated app.
 
 ## Looks
 
@@ -983,7 +990,7 @@ await notify.promise(saveProfile(), {
 
 ## Phase 5 — Screen Templates
 
-17 self-contained screen templates live under `client/templates/<id>/`: `Screen.tsx` (the reusable screen, a named `<Name>Screen` export), `demo.tsx` (worked example with sample data), `meta.ts` (registry entry), `README.md`. `client/templates/registry.generated.ts` is produced by `bun run gen:templates` (verified by `gen:templates:check`) — rerun after adding or changing a folder. Demo routes at `app/(main)/(demos)/screen-<id>.tsx` re-export `demo.tsx` (`detail-hero.tsx` for `detail-hero`). Smaller composable sections follow the same pattern in `client/blocks/` with `bun run gen:blocks`.
+15 self-contained screen templates live under `client/templates/<id>/`: `Screen.tsx` (the reusable screen, a named `<Name>Screen` export), `demo.tsx` (worked example with sample data), `meta.ts` (registry entry), `README.md`. `client/templates/registry.generated.ts` is produced by `bun run gen:templates` (verified by `gen:templates:check`) — rerun after adding or changing a folder. Demo routes at `app/(main)/(demos)/screen-<id>.tsx` re-export `demo.tsx` (`detail-hero.tsx` for `detail-hero`). Smaller composable sections follow the same pattern in `client/blocks/` with `bun run gen:blocks`.
 
 Copy the folders you need (raw path `client/templates/<id>/Screen.tsx`), then refactor your screens to compose them. Templates are **starting points, not containers**: domain logic stays in `client/features/<feature>/` and passes data and callbacks in.
 
@@ -996,16 +1003,14 @@ Copy the folders you need (raw path `client/templates/<id>/Screen.tsx`), then re
 | `error` | Error states (`not-found`, `offline`, `maintenance`, `permission-denied`, `generic`) |
 | `faq` | Accordion of questions and answers |
 | `form` | Multi-step wizard with validation |
-| `hero` | Landing hero, centered and full-bleed |
 | `list` | Search and pull to refresh |
 | `notifications` | Grouped notification list |
 | `pricing` | Plans and comparison |
+| `product` | One page that shows the product and the facts about it |
 | `profile` | Avatar, stats, sections |
 | `search` | Filtered search results |
 | `settings` | Grouped lists and toggles |
-| `stats` | Metric grid with change indicators |
-| `testimonials` | Snap-scrolling quote cards |
-| `welcome` | Landing and social login |
+| `welcome` | First run: a real piece of the product, then the way in |
 
 ## Phase 6 — App Conventions
 
@@ -5114,15 +5119,13 @@ Working in-app examples for every component and screen template; the best refere
 - app/(main)/(demos)/screen-error.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-error.tsx
 - app/(main)/(demos)/screen-faq.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-faq.tsx
 - app/(main)/(demos)/screen-form.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-form.tsx
-- app/(main)/(demos)/screen-hero.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-hero.tsx
 - app/(main)/(demos)/screen-list.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-list.tsx
 - app/(main)/(demos)/screen-notifications.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-notifications.tsx
 - app/(main)/(demos)/screen-pricing.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-pricing.tsx
+- app/(main)/(demos)/screen-product.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-product.tsx
 - app/(main)/(demos)/screen-profile.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-profile.tsx
 - app/(main)/(demos)/screen-search.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-search.tsx
 - app/(main)/(demos)/screen-settings.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-settings.tsx
-- app/(main)/(demos)/screen-stats.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-stats.tsx
-- app/(main)/(demos)/screen-testimonials.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-testimonials.tsx
 - app/(main)/(demos)/screen-welcome.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-welcome.tsx
 - app/(main)/(demos)/server-alpha/[example].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/%5Bexample%5D.tsx
 - app/(main)/(demos)/server-alpha/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/index.tsx
@@ -5155,9 +5158,6 @@ Self-contained template folders: Screen.tsx is the reusable, props-driven compon
 - client/templates/form/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/form/Screen.tsx
 - client/templates/form/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/form/demo.tsx
 - client/templates/form/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/form/meta.ts
-- client/templates/hero/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/hero/Screen.tsx
-- client/templates/hero/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/hero/demo.tsx
-- client/templates/hero/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/hero/meta.ts
 - client/templates/list/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/list/Screen.tsx
 - client/templates/list/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/list/demo.tsx
 - client/templates/list/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/list/meta.ts
@@ -5167,6 +5167,9 @@ Self-contained template folders: Screen.tsx is the reusable, props-driven compon
 - client/templates/pricing/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/pricing/Screen.tsx
 - client/templates/pricing/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/pricing/demo.tsx
 - client/templates/pricing/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/pricing/meta.ts
+- client/templates/product/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/product/Screen.tsx
+- client/templates/product/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/product/demo.tsx
+- client/templates/product/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/product/meta.ts
 - client/templates/profile/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/profile/Screen.tsx
 - client/templates/profile/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/profile/demo.tsx
 - client/templates/profile/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/profile/meta.ts
@@ -5177,12 +5180,6 @@ Self-contained template folders: Screen.tsx is the reusable, props-driven compon
 - client/templates/settings/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/settings/Screen.tsx
 - client/templates/settings/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/settings/demo.tsx
 - client/templates/settings/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/settings/meta.ts
-- client/templates/stats/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/stats/Screen.tsx
-- client/templates/stats/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/stats/demo.tsx
-- client/templates/stats/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/stats/meta.ts
-- client/templates/testimonials/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/testimonials/Screen.tsx
-- client/templates/testimonials/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/testimonials/demo.tsx
-- client/templates/testimonials/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/testimonials/meta.ts
 - client/templates/types.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/types.ts
 - client/templates/welcome/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/welcome/Screen.tsx
 - client/templates/welcome/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/welcome/demo.tsx

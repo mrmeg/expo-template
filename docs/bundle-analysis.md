@@ -220,7 +220,7 @@ every observer any route uses, about 40 kB raw) but exports no deep path to poin
 
 ## Explore's Own Chunk
 
-Explore's component rail and block spotlight come from `client/showcase/explorePreviews.tsx`,
+Explore's component rail comes from `client/showcase/explorePreviews.tsx`,
 which `lazyGallery.tsx` loads through its own `import()`. Through `gallery.tsx` those
 eight small previews cost `/` the whole showcase cluster right after hydration: 305 kB
 on the wire that `first-load` could not see. `previews.tsx` spreads `EXPLORE_PREVIEWS`,

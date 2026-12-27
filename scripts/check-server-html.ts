@@ -21,7 +21,7 @@ const CRAWLER = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/
 /** An address for each route with a parameter, and one that no page answers. */
 const EXAMPLES: Record<string, string> = {
   "/components/[id]": "/components/Button",
-  "/blocks/[id]": "/blocks/hero",
+  "/blocks/[id]": "/blocks/sign-in-form",
   "/templates/[id]": "/templates/pricing",
   "/looks/[id]": "/looks/glass",
   "/server-alpha/[example]": "/server-alpha/api-route",

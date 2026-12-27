@@ -23,12 +23,16 @@ env:
 - launchApp:
     clearState: true
 
-# Get past the onboarding gate — it replaces the whole (main) Stack, tabs
-# included, until the persisted flag flips.
-- assertVisible:
-    id: "onboarding-gate"
-- tapOn:
-    id: "onboarding-skip-button"
+# The first run replaces the whole (main) Stack, tabs included, until it is done.
+# The template has no first-run pages (`FIRST_RUN_PAGES`), so this only matters
+# in an app that added some.
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-gate"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-button"
 
 # Explore (the initial tab).
 - assertVisible:

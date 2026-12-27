@@ -4,6 +4,7 @@ import { useAuthStore } from "@/client/features/auth/stores/authStore";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
+import { SIGN_IN_VISUAL } from "./firstRun";
 import { isAuthEnabled } from "./isAuthEnabled";
 
 /**
@@ -59,7 +60,7 @@ export function AuthGate({ children }: AuthGateProps) {
   if (state !== "authenticated") {
     return (
       <Suspense fallback={loading}>
-        <AuthScreen />
+        <AuthScreen visual={SIGN_IN_VISUAL} />
       </Suspense>
     );
   }

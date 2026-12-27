@@ -8,7 +8,7 @@ The middle tier of the template's three scales:
 | **Block** | **`client/blocks/<id>/`** | **composed section of a screen** |
 | Screen template | `client/templates/<id>/` | full screen with routing + state |
 
-A block is one section — a hero, a stat row, an FAQ. It sizes to its content
+A block is one section, such as a sign-in form. It sizes to its content
 and renders no chrome: **no `flex: 1` root, no `ScrollView`, no safe-area
 insets**. The host screen owns scrolling and edge insets, so blocks stack
 cleanly in any order.
@@ -20,7 +20,7 @@ a copied block has no dependency on this repo.
 ## Adding a block
 
 1. `mkdir client/blocks/<id>` — kebab-case, matching `meta.id`.
-2. `Block.tsx` — a props-driven component named `<Name>Block`, with a default for **every** prop so `<XBlock />` previews without configuration.
+2. `Block.tsx` — a props-driven component named `<Name>Block`, with a default for every prop that has an honest one. Content only the app can supply (a photo, a live list) is a required prop, and the gallery passes a sample in `client/showcase/blockStages.tsx`.
 3. `meta.ts` — `export const meta: BlockEntry = { ... }` (see `types.ts`). `recipe` lists the `COMPONENTS` ids the block composes; the gallery renders it as the "built from" strip.
 4. `README.md` — what it is, the files, a usage snippet. The first paragraph and the `tsx` fence under "## Use it" are what the block's gallery page (`/blocks/<id>`) shows.
 5. `bun run gen` and commit `registry.generated.ts` and `client/showcase/docs.generated.ts` (`gen:blocks` and `gen:showcase` are the two generators involved).
@@ -28,6 +28,10 @@ a copied block has no dependency on this repo.
 `registry.generated.ts` is codegen — never hand-edit it. `gen:blocks:check` runs
 in CI and in `bun run verify`, so a new folder without a regenerate fails before
 review.
+
+What belongs here is a section that takes the product's own content. A hero, a
+feature grid, a row of figures or a quote carousel does not: with sample words in
+it, it makes every app that copies it look the same.
 
 ## Rules that aren't optional
 
@@ -50,15 +54,8 @@ review.
 The first two are asserted against every block's source in
 `client/blocks/__tests__/blocks.test.tsx`.
 
-## Launch set
+## The set
 
 | Block | Category | Built from |
 |-------|----------|-----------|
-| `hero` | marketing | SectionHeader, Button |
-| `feature-grid` | marketing | Icon, StyledText |
-| `stat-row` | data | SectionHeader, StyledText, Icon |
-| `cta-banner` | marketing | StyledText, Button |
-| `faq-section` | content | SectionHeader, Accordion, StyledText |
 | `sign-in-form` | auth | Label, TextInput, Button, Separator, StyledText |
-
-Screen templates still carry their own copies of these patterns.

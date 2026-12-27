@@ -22,11 +22,9 @@ import { FaqScreen } from "../faq/Screen";
 import { NotificationListScreen } from "../notifications/Screen";
 import { PricingScreen } from "../pricing/Screen";
 import { SearchResultsScreen } from "../search/Screen";
-import { HeroScreen } from "../hero/Screen";
 import { ListScreen } from "../list/Screen";
 import { SettingsScreen } from "../settings/Screen";
-import { StatsScreen } from "../stats/Screen";
-import { TestimonialsScreen } from "../testimonials/Screen";
+import { ProductScreen } from "../product/Screen";
 import { WelcomeScreen } from "../welcome/Screen";
 
 const ISLAND_INSETS = { top: 59, bottom: 34, left: 0, right: 0 };
@@ -77,6 +75,7 @@ describe("WelcomeScreen", () => {
     const onPrimary = jest.fn();
     await render(
       <WelcomeScreen
+        visual={<Text>Lane 4 is free</Text>}
         title="Welcome"
         subtitle="Get started"
         primaryAction={{ label: "Sign in", onPress: onPrimary }}
@@ -84,6 +83,7 @@ describe("WelcomeScreen", () => {
       />,
     );
 
+    expect(screen.getByText("Lane 4 is free")).toBeTruthy();
     expect(screen.getByText("Welcome")).toBeTruthy();
     expect(screen.getByText("Get started")).toBeTruthy();
     expect(screen.getByText("Sign in")).toBeTruthy();
@@ -236,118 +236,28 @@ describe("ListScreen", () => {
   });
 });
 
-describe("HeroScreen", () => {
-  it("renders title, description, and both CTAs (centered layout)", async () => {
-    const onPrimary = jest.fn();
-    const onSecondary = jest.fn();
-    await render(
-      <HeroScreen
-        layout="centered"
-        title="Ship your app faster"
-        description="A production-ready Expo template."
-        primaryAction={{ label: "Get Started", onPress: onPrimary }}
-        secondaryAction={{ label: "Learn More", onPress: onSecondary }}
-      />,
-    );
+describe("ProductScreen", () => {
+  const props = {
+    title: "Harbour Baths",
+    summary: "A public pool.",
+    product: <Text>Lane 4 is free</Text>,
+    action: { label: "Book a lane", onPress: jest.fn() },
+  };
 
-    expect(screen.getByText("Ship your app faster")).toBeTruthy();
-    expect(screen.getByText("A production-ready Expo template.")).toBeTruthy();
-    expect(screen.getByText("Get Started")).toBeTruthy();
-    expect(screen.getByText("Learn More")).toBeTruthy();
-
-    await fireEvent.press(screen.getByText("Get Started"));
-    expect(onPrimary).toHaveBeenCalledTimes(1);
-  });
-
-  it("renders the full-bleed layout with an image and CTA", async () => {
-    const onPrimary = jest.fn();
-    await render(
-      <HeroScreen
-        layout="fullBleed"
-        title="Built for teams that ship"
-        image="https://example.com/hero.png"
-        primaryAction={{ label: "Start free", onPress: onPrimary }}
-      />,
-    );
-
-    expect(screen.getByText("Built for teams that ship")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Start free"));
-    expect(onPrimary).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("StatsScreen", () => {
   it("puts the bottom inset on its content and leaves the top to the header by default", async () => {
-    await expectBottomInsetOnContent(<StatsScreen title="Numbers" stats={[{ label: "Revenue", value: "1" }]} />, "stats-screen");
+    await expectBottomInsetOnContent(<ProductScreen {...props} />, "product-screen");
   });
 
   it("takes the top too when told it has no header", async () => {
-    await expectTopInsetWhenHeaderless(<StatsScreen edges={["top", "bottom"]} title="Numbers" stats={[{ label: "Revenue", value: "1" }]} />, "stats-screen");
+    await expectTopInsetWhenHeaderless(<ProductScreen {...props} edges={["top", "bottom"]} />, "product-screen");
   });
 
-  it("renders the section header, stat cards, and footer note", async () => {
-    await render(
-      <StatsScreen
-        title="Trusted at scale"
-        description="A snapshot of platform health."
-        stats={[
-          { label: "Revenue", value: "48.2", unit: "k", change: { value: "+12.5%", direction: "up" } },
-          { label: "Churn", value: "2.3", unit: "%", change: { value: "-0.4%", direction: "down" } },
-        ]}
-        footerNote="Updated daily."
-      />,
-    );
-
-    expect(screen.getByText("Trusted at scale")).toBeTruthy();
-    expect(screen.getByText("Revenue")).toBeTruthy();
-    expect(screen.getByText("48.2")).toBeTruthy();
-    expect(screen.getByText("Churn")).toBeTruthy();
-    expect(screen.getByText("+12.5%")).toBeTruthy();
-    expect(screen.getByText("-0.4%")).toBeTruthy();
-    expect(screen.getByText("Updated daily.")).toBeTruthy();
-  });
-});
-
-describe("TestimonialsScreen", () => {
-  it("puts the bottom inset on its content and leaves the top to the header by default", async () => {
-    await expectBottomInsetOnContent(<TestimonialsScreen title="Loved" testimonials={[{ quote: "Great", name: "Ada", role: "CTO" }]} />, "testimonials-screen");
-  });
-
-  it("takes the top too when told it has no header", async () => {
-    await expectTopInsetWhenHeaderless(<TestimonialsScreen edges={["top", "bottom"]} title="Loved" testimonials={[{ quote: "Great", name: "Ada", role: "CTO" }]} />, "testimonials-screen");
-  });
-
-  const TESTIMONIALS = [
-    { quote: "This cut our setup time from days to hours.", name: "Jamie Lee", role: "CTO, Acme" },
-    { quote: "Our team shipped an MVP in two weeks.", name: "Marcus Chen", role: "Founder, Loopwork" },
-  ];
-
-  it("renders the section header and each testimonial's quote and author", async () => {
-    await render(
-      <TestimonialsScreen
-        title="Loved by teams everywhere"
-        testimonials={TESTIMONIALS}
-      />,
-    );
-
-    expect(screen.getByText("Loved by teams everywhere")).toBeTruthy();
-    expect(screen.getByText(/This cut our setup time/)).toBeTruthy();
-    expect(screen.getByText("Jamie Lee")).toBeTruthy();
-    expect(screen.getByText("CTO, Acme")).toBeTruthy();
-    expect(screen.getByText(/Our team shipped an MVP/)).toBeTruthy();
-    expect(screen.getByText("Marcus Chen")).toBeTruthy();
-  });
-
-  it("pages the quotes through Carousel: one slide and one dot per testimonial", async () => {
-    await render(
-      <TestimonialsScreen title="Loved by teams everywhere" testimonials={TESTIMONIALS} />,
-    );
-
-    expect(screen.getByTestId("testimonials-carousel-item-0")).toBeTruthy();
-    expect(screen.getByTestId("testimonials-carousel-item-1")).toBeTruthy();
-    expect(screen.queryByTestId("testimonials-carousel-item-2")).toBeNull();
-    expect(screen.getByTestId("testimonials-carousel-dot-0")).toBeTruthy();
-    expect(screen.getByTestId("testimonials-carousel-dot-1")).toBeTruthy();
+  it("shows the product itself, the action and the facts", async () => {
+    await render(<ProductScreen {...props} facts={[{ label: "Price", value: "£4.80 a swim" }]} />);
+    expect(screen.getByText("Lane 4 is free")).toBeTruthy();
+    expect(screen.getByText("£4.80 a swim")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Book a lane"));
+    expect(props.action.onPress).toHaveBeenCalledTimes(1);
   });
 });
 

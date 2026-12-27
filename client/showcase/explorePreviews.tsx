@@ -1,6 +1,5 @@
 /**
- * The Explore tab's previews: its component rail and block spotlight, and nothing
- * else.
+ * The Explore tab's previews: its component rail, and nothing else.
  *
  * The rail shows eight small components. Reached through `gallery.tsx`, they cost
  * `/` the whole showcase cluster on every visit: every previewed component, the
@@ -14,7 +13,7 @@
  */
 
 import React from "react";
-import { View, type StyleProp, type ViewStyle } from "react-native";
+import { View } from "react-native";
 
 import { Badge } from "@mrmeg/expo-ui/components/Badge";
 import { Button } from "@mrmeg/expo-ui/components/Button";
@@ -25,7 +24,6 @@ import { Slider } from "@mrmeg/expo-ui/components/Slider";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { Tabs, TabsList, TabsTrigger } from "@mrmeg/expo-ui/components/Tabs";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { StatRowBlock } from "@/client/blocks/stat-row/Block";
 
 /** A row of previews that should wrap rather than overflow a narrow card. */
 export function Row({ children, gap = spacing.sm }: { children: React.ReactNode; gap?: number }) {
@@ -111,9 +109,4 @@ export interface ExplorePreviewProps {
 export function ExplorePreview({ id, missing = null }: ExplorePreviewProps) {
   const factory = EXPLORE_PREVIEWS[id];
   return factory ? factory() : <>{missing}</>;
-}
-
-/** The block Explore spotlights (`EXPLORE_BLOCK_SPOTLIGHT_ID`). */
-export function ExploreSpotlight({ style }: { style?: StyleProp<ViewStyle> }) {
-  return <StatRowBlock style={style} />;
 }

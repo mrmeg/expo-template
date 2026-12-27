@@ -5,25 +5,18 @@ import { goBackOr } from "@/client/features/navigation/backBehavior";
 import { OnboardingFlow, type OnboardingPage } from "@/client/features/onboarding/OnboardingFlow";
 import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
 import { routeMetadata } from "@/client/lib/pageSeo";
+import { LanesToday, PoolPrices } from "@/client/showcase/samplePool";
 
 const PAGES: OnboardingPage[] = [
   {
-    icon: "layers",
-    title: "A component library",
-    description:
-      "Buttons, forms, lists, dialogs and navigation, built on one set of design tokens, with light and dark themes.",
+    visual: <LanesToday sessions={3} />,
+    title: "Free lanes, hour by hour",
+    description: "Pick a session to book a lane. Dark lanes are free, pale ones are taken.",
   },
   {
-    icon: "panels-top-left",
-    title: "Screens to start from",
-    description:
-      "Templates for sign-in, settings, pricing, dashboards and lists. Copy one into your app and change its content.",
-  },
-  {
-    icon: "server",
-    title: "Auth, billing and media wired in",
-    description:
-      "Sign-in, Stripe checkout and file uploads work once you add your keys. Without keys, each one stays off.",
+    visual: <PoolPrices />,
+    title: "Pay at the desk",
+    description: "Booking is free. If you can't come, let the lane go up to an hour before.",
   },
 ];
 

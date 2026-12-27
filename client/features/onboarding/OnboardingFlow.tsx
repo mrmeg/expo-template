@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import { SansSerifBoldText, SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
-import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { useTheme, useDimensions, useReducedMotion } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -34,8 +33,12 @@ const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
 export interface OnboardingPage {
   /** Stable identifier for list rendering */
   id?: string;
-  /** Icon name to display */
-  icon: IconName;
+  /**
+   * One real piece of the product: a row it lists, a photo, a working control.
+   * A page with only an icon and a sentence is worth skipping, so leave the
+   * page out until there is something to show.
+   */
+  visual: React.ReactNode;
   /** Page title */
   title: string;
   /** Page description */
@@ -54,7 +57,7 @@ const cellStyles = StyleSheet.create({
 });
 
 function getOnboardingPageKey(page: OnboardingPage): string {
-  return page.id ?? `${page.icon}:${page.title}:${page.description}`;
+  return page.id ?? `${page.title}:${page.description}`;
 }
 
 export interface OnboardingFlowProps {
@@ -86,9 +89,8 @@ export interface OnboardingFlowProps {
  * ```tsx
  * <OnboardingFlow
  *   pages={[
- *     { icon: "compass", title: "Find your way around", description: "Browse the app's main sections" },
- *     { icon: "layers", title: "Components", description: "Buttons, forms and lists" },
- *     { icon: "check", title: "You're set", description: "Start with a first task" },
+ *     { visual: <LanesToday />, title: "Free lanes, hour by hour", description: "Pick a session to book a lane." },
+ *     { visual: <PoolPrices />, title: "Pay at the desk", description: "Booking is free." },
  *   ]}
  *   onComplete={() => router.back()}
  *   onSkip={() => router.back()}
@@ -199,8 +201,8 @@ export function OnboardingFlow({
         contentContainerStyle={styles.pageContent}
         showsVerticalScrollIndicator={false}
       >
-        <View testID="onboarding-icon" style={styles.iconContainer}>
-          <Icon name={item.icon} size={80} color={theme.colors.accent} />
+        <View testID="onboarding-visual" style={styles.visual}>
+          {item.visual}
         </View>
         <SansSerifBoldText semantic="title" testID="onboarding-title" style={styles.pageTitle}>{item.title}</SansSerifBoldText>
         <SansSerifText testID="onboarding-description" style={styles.pageDescription}>{item.description}</SansSerifText>
@@ -345,23 +347,22 @@ const createStyles = (theme: Theme) =>
     },
     pageContent: {
       flexGrow: 1,
-      alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: spacing.xl,
-      paddingVertical: spacing.xl,
+      width: "100%",
+      maxWidth: MAX_CONTROLS_WIDTH + spacing.screenPadding * 2,
+      alignSelf: "center",
+      paddingHorizontal: spacing.screenPadding,
+      paddingVertical: spacing.lg,
     },
-    iconContainer: {
+    visual: {
       marginBottom: spacing.xl,
     },
     pageTitle: {
       color: theme.colors.foreground,
-      textAlign: "center",
-      marginBottom: spacing.sm,
+      marginBottom: spacing.xs,
     },
     pageDescription: {
       color: theme.colors.mutedForeground,
-      textAlign: "center",
-      maxWidth: 300,
     },
     bottomControls: {
       alignItems: "center",

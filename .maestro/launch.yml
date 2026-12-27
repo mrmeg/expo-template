@@ -3,12 +3,12 @@
 # Proves the native startup gate resolves: `RootLayout` returns `null` until
 # `useAppStartup` finishes fonts + i18n + onboarding persistence + auth
 # bootstrap, then hides the splash screen. If any provider throws or the gate
-# never resolves, this flow times out on the first assertion — which is the
+# never resolves, this flow times out on the first assertion, which is the
 # whole point of having it.
 #
-# `clearState: true` wipes AsyncStorage, including the `has-seen-onboarding`
-# key, so a fresh install always lands on the onboarding gate. That makes this
-# flow idempotent: run it twice in a row and run 2 sees onboarding again.
+# The template has no first-run pages (`FIRST_RUN_PAGES` in
+# client/features/app/firstRun.tsx), so a fresh install lands on the first tab.
+# An app that adds pages asserts `onboarding-gate` here instead.
 appId: ${APP_ID}
 env:
   APP_ID: com.mrmeg.template
@@ -16,13 +16,6 @@ env:
 - launchApp:
     clearState: true
 
-# Startup gate resolved and the onboarding branch of the shell rendered.
+# The template's gallery home, or the first tab of an app made with `init --tabs`.
 - assertVisible:
-    id: "onboarding-gate"
-- assertVisible:
-    id: "onboarding-flow"
-
-# First page of the three-page pager.
-- assertVisible: "A component library"
-- assertVisible:
-    id: "onboarding-next-button"
+    id: "(explore|first-tab)-screen"
