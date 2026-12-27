@@ -35,6 +35,12 @@ jest.mock("@/client/features/auth/provider", () => {
   };
 });
 
+// Wide enough for the sidebar, where a tab and a page alike title themselves.
+jest.mock("@/client/features/navigation/navRail", () => ({
+  ...jest.requireActual("@/client/features/navigation/navRail"),
+  useNavRailDocks: () => true,
+}));
+
 // The gate lazily imports the auth screen only when signed out; the sheet lazily
 // imports the reset form only when opened. Neither happens here.
 jest.mock("@/client/features/auth/components", () => ({

@@ -9,6 +9,14 @@ import {
   useAppStyleStore,
 } from "../appStyleStore";
 
+// The app may have colors of its own; the looks are checked over the kit's.
+jest.mock("@/client/config/brandColors", () => ({ brandColors: {} }));
+// The template's own app: one with its own tabs starts on Refined.
+jest.mock("@/client/features/navigation/navDestinations", () => ({
+  ...jest.requireActual("@/client/features/navigation/navDestinations"),
+  IS_GALLERY_APP: true,
+}));
+
 beforeEach(async () => {
   await AsyncStorage.clear();
   useThemeStore.getState().setTreatments({});

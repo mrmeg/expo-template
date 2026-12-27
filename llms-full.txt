@@ -168,7 +168,7 @@ Pick the largest scale that fits before dropping to the one below.
 | 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: hero, feature grid, stat row |
 | 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (rows → a page per template with its folder, usage and commands, and the live screen) | A complete screen you adapt rather than compose |
 
-The Explore tab (`app/(main)/(tabs)/index.tsx`) is the entry point: a search field
+The Explore tab (`client/showcase/ExploreScreen.tsx`) is the entry point: a search field
 filtering all three registries at once, then one section per scale.
 The gallery route files under
 `app/(main)/(demos)` are one-line lazy shells; their bodies live in
@@ -630,6 +630,37 @@ it, more than its record plus 5%).
   column; wide screens cap and centre it. A card is one item in a collection
   or one tappable object, never a layout box.
 
+## Tabs
+
+An app opens on its tabs, so they are the first thing that says whether it was
+made for something. `bun run init --tabs "Tools:wrench,Loans"` writes them, and
+`client/features/navigation/navDestinations.ts` holds them after that.
+
+- **Two to four**, each a noun for what the app holds: Tools, Loans, Members.
+  Not a part any app has: Home, Dashboard, Activity, More. Test a label by
+  putting it in another app; if it fits there just as well, find the real word.
+- **No house icon.** The first tab shows something real (today's date, a count,
+  the shop's logo) or only a word. A word alone is a complete tab.
+- **An icon has to be the thing**, not a stand-in for "content": a wrench for
+  tools works, a grid or a sparkle does not. If only some tabs have an icon
+  that fits, leave it off all of them.
+- **Profile and Settings are rarely a tab.** People open them once a month. The
+  template links them from the end of the last tab, and from the sidebar on web.
+- **The first tab leads with the app's content**, not a greeting, a row of
+  numbers or shortcuts to the other tabs.
+
+## Side by side
+
+Before you call a screen done, put a picture of it next to the same screen in
+two other apps: one that does the same job, and one made from this template.
+
+1. Cover the names. Can you still tell which app is which?
+2. Say what each of the others shows that yours does not, and whether yours
+   needs it.
+3. Name the one thing on your screen that could only be in this app. If there is
+   none, the screen is still the template: put in something the app really has (a
+   photo, a real row, its own words) before changing any styling.
+
 ## Copy and motion
 
 - **Case:** sentence case for titles, buttons, tabs, and row labels ("Edit
@@ -681,7 +712,8 @@ named value. The package default is Refined (`refinedLook`, everything on this
 page). `lumenLook` is Refined with the `chrome: "glass"` treatment, which the
 app's navigation reads to draw its tab bar, top bar and headers as glass over a
 soft ambient glow; it is this template's default style, chosen under Settings →
-Style (`client/features/app/appStyleStore.ts`). `classicLook` is
+Style (`client/features/app/appStyleStore.ts`). An app with its own tabs starts on
+Refined and shows no Style setting. `classicLook` is
 the pre-0.35 look: Inter, zinc neutrals, teal selection, radius 10 controls,
 uppercase eyebrow, offset focus ring, layered shadows. `applyLook(look)`
 applies one through `setColors`, `setFonts`, `setShape`, and `setTreatments`;
@@ -704,17 +736,19 @@ Package details are in
 2. Mark: edit or replace the SVGs in `assets/brand/`, keep the file names, run
    `bun run brand:assets`, commit both. Keep the dark/tinted/monochrome
    variants, since iOS and Android render them without asking.
-3. Palette: `setColors({ light, dark })` once at startup with the brand's
-   `primary`/`accent`/`link` (and any other tokens); re-run the contrast test.
-   To start from another look, `applyLook(look)` instead (or after, to layer
-   brand colors on a look), and pass the same colors to
-   `getThemeCssVariables` in `app/+html.tsx`.
+3. Palette: `client/config/brandColors.ts`, which the looks, the first render and
+   the server's HTML all read. `bun run init --primary "#8A3B12"` writes the main
+   button, the accent and the link color for both themes, darkened or lightened
+   only as far as the contrast floors above need. Add other tokens by hand and
+   re-run the contrast test. Take the color from the product's own world, not
+   from another app: a shop's sign, a logo, the thing it sells.
 4. Type: a look's `sans`/`serif` preset, or `setFonts` with the brand's own faces:
    `expo-font` on iOS and Android, packed files on web
    ([Your own typeface](#your-own-typeface)).
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
-6. Wordmark: `client/features/navigation/WebNavShell.tsx` (`Wordmark`).
+6. Wordmark: `client/features/navigation/Wordmark.tsx` shows the app's name once
+   `.env` has one. Put the logo there.
 7. Email: the brand in `server/email/brand.ts` reads `.env`, so set
    `EXPO_PUBLIC_APP_URL` (the public https origin that serves
    `public/email/logo.png`), `SES_FROM_EMAIL`, `SUPPORT_EMAIL`,
@@ -723,6 +757,8 @@ Package details are in
    rasters. Check every template with `bun run email:preview`, then store the
    Cognito emails with `bun run auth:emails`. The colours follow the kit's
    defaults; pass `colors` in `server/email/brand.ts` when the palette changes.
+8. Tabs: [Tabs](#tabs). The component gallery then moves to `/library`, which
+   development builds link to and a release does not.
 
 ---
 

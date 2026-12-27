@@ -206,7 +206,7 @@ export default function ComponentsGalleryScreen() {
     <>
       {/* The ScrollView `Screen scroll` renders as its root stays the screen's
           first native child so the stack header's scroll-edge effect finds it
-          (see (tabs)/index.tsx). */}
+          (see ExploreScreen.tsx). */}
       <Screen
         edges={[]}
         padded={false}

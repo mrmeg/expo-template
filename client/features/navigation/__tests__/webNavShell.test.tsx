@@ -47,7 +47,7 @@ import {
   getWebNavShellCss,
   webStackScreenLayout,
 } from "../WebNavShell";
-import { NAV_DESTINATIONS } from "../navDestinations";
+import { GALLERY_HOME, NAV_DESTINATIONS } from "../navDestinations";
 import {
   COMPONENT_CATEGORIES,
   COMPONENT_CATEGORY_LABELS,
@@ -422,6 +422,7 @@ describe("DrawerNavContent", () => {
   });
 
   it("marks Explore active only on the Explore index", async () => {
+    route.pathname = GALLERY_HOME;
     await render(<DrawerNavContent />);
 
     expect(
@@ -437,12 +438,12 @@ describe("DrawerNavContent", () => {
     route.pathname = "/components";
     const elsewhere = await render(<DrawerNavContent onNavigate={onNavigate} />);
     await fireEvent.press(screen.getByTestId("drawer-search"));
-    expect(mockNavigate).toHaveBeenCalledWith("/(main)/(tabs)");
+    expect(mockNavigate).toHaveBeenCalledWith(GALLERY_HOME);
     expect(onNavigate).toHaveBeenCalledTimes(1);
     await elsewhere.unmount();
 
     mockNavigate.mockClear();
-    route.pathname = "/";
+    route.pathname = GALLERY_HOME;
     await render(<DrawerNavContent onNavigate={onNavigate} />);
     await fireEvent.press(screen.getByTestId("drawer-search"));
     expect(mockNavigate).not.toHaveBeenCalled();
