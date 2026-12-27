@@ -125,7 +125,7 @@ Pick the largest scale that fits before dropping to the one below.
 | 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: the sign-in form beside a piece of the product |
 | 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (rows → a page per template with its folder, usage and commands, and the live screen) | A complete screen you adapt rather than compose |
 
-The Explore tab (`app/(main)/(tabs)/index.tsx`) is the entry point: a search field
+The Explore tab (`client/showcase/ExploreScreen.tsx`) is the entry point: a search field
 filtering all three registries at once, then one section per scale.
 The gallery route files under
 `app/(main)/(demos)` are one-line lazy shells; their bodies live in

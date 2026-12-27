@@ -697,6 +697,15 @@ describe("parseArgs", () => {
     expect(parseArgs(["--keep-auth-sdks"]).unknownFlags).toEqual([]);
   });
 
+  it("reads --tabs and --primary, and leaves them undefined when omitted", () => {
+    expect(parseArgs(["--tabs", "Tools,Loans", "--primary=#8A3B12"])).toMatchObject({
+      tabs: "Tools,Loans",
+      primary: "#8A3B12",
+    });
+    expect(parseArgs([]).tabs).toBeUndefined();
+    expect(parseArgs([]).primary).toBeUndefined();
+  });
+
   it("collects unknown flags instead of ignoring them", () => {
     expect(parseArgs(["--nope", "--name", "Acme"]).unknownFlags).toEqual(["--nope"]);
   });

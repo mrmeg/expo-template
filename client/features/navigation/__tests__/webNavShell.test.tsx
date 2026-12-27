@@ -47,7 +47,7 @@ import {
   getWebNavShellCss,
   webStackScreenLayout,
 } from "../WebNavShell";
-import { NAV_DESTINATIONS } from "../navDestinations";
+import { GALLERY_HOME, NAV_DESTINATIONS } from "../navDestinations";
 import {
   COMPONENT_CATEGORIES,
   COMPONENT_CATEGORY_LABELS,
@@ -374,9 +374,9 @@ describe("DrawerNavContent", () => {
       expect(screen.getByTestId("drawer-theme-toggle")).toBeTruthy();
 
       // Counts come from the registries, never hardcoded copy.
-      expect(screen.getByText(String(getComponentCount()))).toBeTruthy();
-      expect(screen.getByText(String(getBlockCount()))).toBeTruthy();
-      expect(screen.getByText(String(SCREEN_TEMPLATES.length))).toBeTruthy();
+      expect(screen.getAllByText(String(getComponentCount())).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(String(getBlockCount())).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(String(SCREEN_TEMPLATES.length)).length).toBeGreaterThan(0);
 
       // App destinations (Explore is in Library, so it isn't repeated).
       for (const destination of NAV_DESTINATIONS) {
@@ -422,6 +422,7 @@ describe("DrawerNavContent", () => {
   });
 
   it("marks Explore active only on the Explore index", async () => {
+    route.pathname = GALLERY_HOME;
     await render(<DrawerNavContent />);
 
     expect(
@@ -437,12 +438,12 @@ describe("DrawerNavContent", () => {
     route.pathname = "/components";
     const elsewhere = await render(<DrawerNavContent onNavigate={onNavigate} />);
     await fireEvent.press(screen.getByTestId("drawer-search"));
-    expect(mockNavigate).toHaveBeenCalledWith("/(main)/(tabs)");
+    expect(mockNavigate).toHaveBeenCalledWith(GALLERY_HOME);
     expect(onNavigate).toHaveBeenCalledTimes(1);
     await elsewhere.unmount();
 
     mockNavigate.mockClear();
-    route.pathname = "/";
+    route.pathname = GALLERY_HOME;
     await render(<DrawerNavContent onNavigate={onNavigate} />);
     await fireEvent.press(screen.getByTestId("drawer-search"));
     expect(mockNavigate).not.toHaveBeenCalled();

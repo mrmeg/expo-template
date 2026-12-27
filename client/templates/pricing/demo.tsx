@@ -101,7 +101,7 @@ export default function ScreenPricingDemo() {
         messages: ["Sign in to choose a plan."],
         duration: 2500,
       });
-      router.push("/(main)/(tabs)/profile");
+      router.push("/profile");
       return;
     }
 

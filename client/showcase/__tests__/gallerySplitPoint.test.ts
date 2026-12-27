@@ -163,7 +163,7 @@ describe("showcase gallery split point", () => {
   );
 
   it("the Explore tab reaches previews only through lazyGallery", () => {
-    const specifiers = staticImportSpecifiers(read("app/(main)/(tabs)/index.tsx"));
+    const specifiers = staticImportSpecifiers(read("client/showcase/ExploreScreen.tsx"));
 
     expect(specifiers).toContain("@/client/showcase/lazyGallery");
     expect(specifiers.filter(touchesCluster)).toEqual([]);

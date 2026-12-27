@@ -72,7 +72,7 @@ Package manager: **bun** (lockfile `bun.lock`, version pinned in `.bun-version`)
 git clone https://github.com/mrmeg/expo-template.git my-app
 cd my-app
 bun install
-bun run init    # Optional: name the app, pick an auth provider, prune screen templates
+bun run init    # Optional: the app's name, tabs, main color and auth provider
 bun run web     # Expo dev server for web, on http://localhost:8081
 ```
 
@@ -110,13 +110,27 @@ as `/screen-pricing`. Every doc is listed under [Template docs](#template-docs).
 
 `bun run init` writes `.env` from `.env.example` with the five
 `EXPO_PUBLIC_APP_*` identity vars filled in (validated before it writes), sets
-`EXPO_PUBLIC_AUTH_PROVIDER` for the provider you pick, optionally deletes the
-screen templates you don't want, and offers to re-run
-`bunx expo prebuild --clean`. Non-interactive form:
+`EXPO_PUBLIC_AUTH_PROVIDER` for the provider you pick, gives the app its own tabs
+and main color, optionally deletes the screen templates you don't want, and offers
+to re-run `bunx expo prebuild --clean`. Non-interactive form:
 
 ```bash
-bun run init --name "Acme" --auth clerk --templates list,pricing --yes
+bun run init --name "Acme" --tabs "Orders,Stock:package" --primary "#8A3B12" \
+  --auth clerk --templates list,pricing --yes
 ```
+
+- **`--tabs`** takes two to four labels, each with a [Lucide](https://lucide.dev/icons)
+  icon after a colon if one fits. It writes a bare screen and a route per tab
+  (`client/features/<tab>/`), makes the first one `/`, and moves the template's
+  Profile, Settings and Media out of the tab bar, at the same addresses. The
+  component gallery moves to `/library`, linked in development only. Name a tab
+  Settings, Profile or Media to keep that screen as one. How to choose them:
+  [`docs/brand.md`](docs/brand.md#tabs).
+- **`--primary`** is the main button's color. The dark theme's, the button's label
+  and the link color are worked out from it so text stays readable, and written to
+  `client/config/brandColors.ts`.
+
+Without `--tabs` the app stays the component gallery, and `init` says so.
 
 It refuses to overwrite an existing `.env` without `--force`, and keeps (with a
 warning) any template that app code still imports, so pruning can't leave the
@@ -300,7 +314,7 @@ rules (`bun run lint:layers`) and the request path are in
 
 | Script | Description |
 |--------|-------------|
-| `bun run init` | Name the project, pick an auth provider (removes the other provider's SDKs), prune screen templates |
+| `bun run init` | Name the project, set its tabs and main color, pick an auth provider (removes the other provider's SDKs), prune screen templates |
 | `npx expo start` | Expo dev server (interactive) |
 | `bun run web` | Expo web dev server |
 | `bun run ios` / `bun run android` | Build + run on simulator / emulator |
@@ -336,7 +350,7 @@ rules (`bun run lint:layers`) and the request path are in
 ```
 /app                          # Expo Router routes (file-based)
   ├── _layout.tsx             # Root layout: providers, splash, error boundary
-  ├── (main)/(tabs)/          # Tabs: Explore, Media, Profile, Settings
+  ├── (main)/(tabs)/          # Tabs: Explore, Media, Profile, Settings until `init --tabs`
   ├── (main)/(demos)/         # Component / block / template galleries + demo routes
   └── api/                    # API routes: ops, media, billing, template demos
 

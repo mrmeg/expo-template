@@ -15,7 +15,10 @@
 import "@/test/mockTheme";
 
 import React from "react";
+import { StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+
+import { colors } from "@mrmeg/expo-ui/constants";
 
 import { SignInForm } from "../SignInForm";
 
@@ -164,5 +167,13 @@ describe("SignInForm", () => {
 
     expect(screen.getByText("Finishing up...")).toBeTruthy();
     expect(screen.queryByText("auth.signInWithCodeDescription")).toBeNull();
+  });
+
+  it("draws its text links in the link color, which a brand color keeps readable", async () => {
+    await render(<SignInForm embedded onEmailCodeSignIn={() => {}} />);
+
+    const { color } = StyleSheet.flatten(screen.getByText("auth.usePasswordInstead").props.style);
+    expect(color).toBe(colors.light.colors.link);
+    expect(color).not.toBe(colors.light.colors.primary);
   });
 });

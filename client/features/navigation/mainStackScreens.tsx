@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { Platform } from "react-native";
 import { Stack } from "expo-router";
 import { WebBackButton } from "@/client/features/navigation/WebBackButton";
+import { APP_PAGES, IS_GALLERY_APP, NAV_DESTINATIONS, stackScreenOf } from "@/client/features/navigation/navDestinations";
 import { getDemoLook } from "@/client/showcase/lookReference";
 import { BLOCKS, SCREEN_TEMPLATES } from "@/client/showcase/registry";
 
@@ -34,10 +35,15 @@ export interface MainStackScreen {
  */
 export const MAIN_STACK_SCREENS: readonly MainStackScreen[] = [
   /* The `(tabs)` group uses a native tab bar (see (tabs)/_layout.tsx), so the
-     stack header is the only top chrome and shows at every width. "Explore" is
-     the tab the app opens on; each tab screen retitles the header on focus
+     stack header is the only top chrome and shows at every width. It opens
+     on the first tab; each tab screen retitles the header on focus
      through `useTabHeaderTitle`. */
-  { name: "(tabs)", options: { headerShown: true, title: "Explore", headerBackTitle: " " } },
+  { name: "(tabs)", options: { headerShown: true, title: NAV_DESTINATIONS[0].label, headerBackTitle: " " } },
+  /* App pages that are not tabs, and the gallery's first page once it is not the first tab. */
+  ...APP_PAGES.map(({ name, label }) => ({ name: stackScreenOf(name), options: { title: label, ...webHeaderLeft } })),
+  ...(IS_GALLERY_APP
+    ? []
+    : [{ name: "(demos)/library", options: { title: "Explore", ...webHeaderLeft } }]),
   /* Three-scale galleries. `components/[id]` titles itself from the URL here:
      its screen body loads in a lazy chunk, and until then nothing else has set
      a title, so the header would show the route name. The screen still sets its
@@ -134,6 +140,8 @@ const WEB_SHELL_RAIL_HEADERLESS = new Set<string>([
   "(demos)/blocks/index",
   "(demos)/templates/index",
   "(demos)/looks/index",
+  "(demos)/library",
+  ...APP_PAGES.map(({ name }) => stackScreenOf(name)),
 ]);
 
 const WEB_SHELL_ALWAYS_HEADERLESS = new Set<string>(["(tabs)"]);

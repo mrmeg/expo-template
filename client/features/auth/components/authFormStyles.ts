@@ -77,7 +77,7 @@ const createStyles = (theme: Theme) =>
     },
     /** Tappable text: "Forgot password?", "Sign up", "Back to sign in". */
     linkText: {
-      color: theme.colors.primary,
+      color: theme.colors.link,
     },
     /** Body-sized secondary copy that sits next to a `linkText`. */
     mutedText: {

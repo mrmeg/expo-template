@@ -26,7 +26,7 @@ jest.mock("expo-router", () => {
 
 jest.mock("@/client/showcase/lazyGallery", () => ({ LazyExplorePreview: () => null }));
 
-import ExploreScreen from "@/app/(main)/(tabs)/index";
+import ExploreScreen from "@/client/showcase/ExploreScreen";
 import { requestExploreSearch } from "../exploreSearch";
 
 afterEach(() => {

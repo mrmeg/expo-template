@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from "react";
 import { alloWebFonts, getAlloFontFaceCss, getThemeCssVariables, sansStylesheetIds } from "@mrmeg/expo-ui/constants";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
+import { brandColors } from "@/client/config/brandColors";
 import { prepareHeadNodes } from "@/client/features/app/documentHead";
 import { seoForPath } from "@/client/lib/pageSeo";
 import { detectColorSchemeFromRequestScope } from "@/shared/ssrColorScheme";
@@ -25,7 +26,7 @@ function getRootCssStyles() {
    * per-theme rules here.
    */
   return `
-    ${getThemeCssVariables()}
+    ${getThemeCssVariables(brandColors)}
 
     html,
     body,

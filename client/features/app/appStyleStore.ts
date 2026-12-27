@@ -2,7 +2,9 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { create } from "zustand";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { applyLook, lumenLook, refinedLook, type Look } from "@mrmeg/expo-ui/state";
+import { applyLook, lumenLook, refinedLook, useThemeStore, type Look } from "@mrmeg/expo-ui/state";
+import { IS_GALLERY_APP } from "@/client/features/navigation/navDestinations";
+import { brandColors } from "@/client/config/brandColors";
 
 /** The storage key, on both backends. */
 export const APP_STYLE_STORAGE_KEY = "app-style";
@@ -29,7 +31,8 @@ export const lumenLitLook: Look = {
  */
 export type AppStyle = "refined" | "lumen" | "lumen-lit";
 
-export const DEFAULT_APP_STYLE: AppStyle = "lumen";
+/** An app with tabs of its own starts on the plain look: glass and a glow are a choice to make for it. */
+export const DEFAULT_APP_STYLE: AppStyle = IS_GALLERY_APP ? "lumen" : "refined";
 
 export const APP_STYLES: readonly { value: AppStyle; look: Look }[] = [
   { value: "refined", look: refinedLook },
@@ -37,9 +40,24 @@ export const APP_STYLES: readonly { value: AppStyle; look: Look }[] = [
   { value: "lumen-lit", look: lumenLitLook },
 ];
 
+const hasBrandColors = Boolean(brandColors.light ?? brandColors.dark);
+
+/** A base look with the app's own colors on it: applying a look replaces every color set before. */
 export function lookForAppStyle(style: AppStyle): Look {
-  return APP_STYLES.find((option) => option.value === style)?.look ?? refinedLook;
+  const look = APP_STYLES.find((option) => option.value === style)?.look ?? refinedLook;
+  if (!hasBrandColors) return look;
+  return {
+    ...look,
+    colors: {
+      light: { ...look.colors?.light, ...brandColors.light },
+      dark: { ...look.colors?.dark, ...brandColors.dark },
+    },
+  };
 }
+
+// The first render, on the server and the client alike, happens before any
+// look is applied, so the colors go on the store as it loads.
+if (hasBrandColors) useThemeStore.getState().setColors(brandColors);
 
 function parseStored(raw: string | null): AppStyle | null {
   return APP_STYLES.find((option) => option.value === raw)?.value ?? null;

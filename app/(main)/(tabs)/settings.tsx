@@ -25,7 +25,8 @@ import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { PageHeading } from "@/client/features/navigation/PageHeading";
-import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { IS_GALLERY_APP, stackScreenOf } from "@/client/features/navigation/navDestinations";
+import { tabScreenEdges, tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { routeMetadata } from "@/client/lib/pageSeo";
 
 // Each language is labelled in its own language, so it stays findable whatever
@@ -35,6 +36,9 @@ const LANGUAGES = [
   { value: "es", label: "Español" },
 ] as const;
 
+/** The environment and the API address are for the developer, so an app's own release leaves them out. */
+const SHOW_DEVELOPER_ROWS = IS_GALLERY_APP || __DEV__;
+
 export const generateMetadata = routeMetadata;
 
 /**
@@ -42,7 +46,7 @@ export const generateMetadata = routeMetadata;
  */
 export default function SettingsRoute() {
   useTabHeaderTitle("settings", { scrollsUnderHeader: true });
-  const tabScrollProps = useTabScrollProps();
+  const tabScrollProps = useTabScrollProps("settings");
   const { theme, scheme, contrast, setContrast } = useTheme();
   const userTheme = useThemeStore((state) => state.userTheme);
   const userContrast = useThemeStore((state) => state.userContrast);
@@ -71,7 +75,7 @@ export default function SettingsRoute() {
           minimizeBehavior and scroll edge effects on iOS 26. `Screen scroll`
           renders its ScrollView as its root; on web the document scrolls. */}
       <Screen
-        edges={[]}
+        edges={tabScreenEdges("settings")}
         padded={false}
         scroll
         scrollComponent={NativeHeaderScrollView}
@@ -83,7 +87,7 @@ export default function SettingsRoute() {
             neither the scroll view nor the groups add horizontal padding.
             Each preference is one row with its control trailing. */}
         <View style={styles.column}>
-          <PageHeading screen="(tabs)" title={tabTitleFor("settings")} style={styles.pageHeading} />
+          <PageHeading screen={stackScreenOf("settings")} title={tabTitleFor("settings")} style={styles.pageHeading} />
           <ItemGroup title={t("settings.preferences")}>
             <Item>
               <ItemContent>
@@ -119,25 +123,28 @@ export default function SettingsRoute() {
                 />
               </ItemActions>
             </Item>
-            <Item>
-              <ItemContent>
-                <ItemTitle>{t("settings.styleTitle")}</ItemTitle>
-                {appStyle === "lumen" && <ItemDescription>{t("settings.styleLumen")}</ItemDescription>}
-                {appStyle === "lumen-lit" && <ItemDescription>{t("settings.styleLumenLit")}</ItemDescription>}
-                {/* Look names, not translated: Refined, Lumen and Lumen lit are names.
-                    Three of them need the row's full width, so the control sits
-                    under the title rather than beside it. */}
-                <SegmentedControl
-                  style={styles.styleControl}
-                  values={APP_STYLES.map((option) => option.look.name)}
-                  value={appStyleName}
-                  onValueChange={(name) => {
-                    const next = APP_STYLES.find((option) => option.look.name === name);
-                    if (next) setAppStyle(next.value);
-                  }}
-                />
-              </ItemContent>
-            </Item>
+            {/* The template's looks to compare: not a choice an app's own user gets. */}
+            {IS_GALLERY_APP ? (
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{t("settings.styleTitle")}</ItemTitle>
+                  {appStyle === "lumen" && <ItemDescription>{t("settings.styleLumen")}</ItemDescription>}
+                  {appStyle === "lumen-lit" && <ItemDescription>{t("settings.styleLumenLit")}</ItemDescription>}
+                  {/* Look names, not translated: Refined, Lumen and Lumen lit are names.
+                      Three of them need the row's full width, so the control sits
+                      under the title rather than beside it. */}
+                  <SegmentedControl
+                    style={styles.styleControl}
+                    values={APP_STYLES.map((option) => option.look.name)}
+                    value={appStyleName}
+                    onValueChange={(name) => {
+                      const next = APP_STYLES.find((option) => option.look.name === name);
+                      if (next) setAppStyle(next.value);
+                    }}
+                  />
+                </ItemContent>
+              </Item>
+            ) : null}
             <Item>
               <ItemContent>
                 <ItemTitle>{t("settings.language")}</ItemTitle>
@@ -170,27 +177,31 @@ export default function SettingsRoute() {
                 <SansSerifText size="base" style={styles.settingValue}>1.0.0</SansSerifText>
               </ItemActions>
             </Item>
-            <Item>
-              <ItemContent>
-                <ItemTitle>{t("settings.environment")}</ItemTitle>
-              </ItemContent>
-              <ItemActions>
-                <SansSerifText size="base" style={styles.settingValue}>
-                  {__DEV__ ? "Development" : "Production"}
-                </SansSerifText>
-              </ItemActions>
-            </Item>
-            <Item>
-              <ItemContent>
-                <ItemTitle>{t("settings.apiUrl")}</ItemTitle>
-              </ItemContent>
-              <ItemActions style={styles.urlActions}>
-                <MonoText size="sm" style={styles.url}>
-                  {/* "" means a native release build without EXPO_PUBLIC_API_URL. */}
-                  {Config.apiUrl || "—"}
-                </MonoText>
-              </ItemActions>
-            </Item>
+            {SHOW_DEVELOPER_ROWS ? (
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{t("settings.environment")}</ItemTitle>
+                </ItemContent>
+                <ItemActions>
+                  <SansSerifText size="base" style={styles.settingValue}>
+                    {__DEV__ ? "Development" : "Production"}
+                  </SansSerifText>
+                </ItemActions>
+              </Item>
+            ) : null}
+            {SHOW_DEVELOPER_ROWS ? (
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{t("settings.apiUrl")}</ItemTitle>
+                </ItemContent>
+                <ItemActions style={styles.urlActions}>
+                  <MonoText size="sm" style={styles.url}>
+                    {/* "" means a native release build without EXPO_PUBLIC_API_URL. */}
+                    {Config.apiUrl || "—"}
+                  </MonoText>
+                </ItemActions>
+              </Item>
+            ) : null}
           </ItemGroup>
         </View>
       </Screen>

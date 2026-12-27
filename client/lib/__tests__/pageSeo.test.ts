@@ -9,6 +9,7 @@
 import fs from "fs";
 import path from "path";
 
+import { APP_PAGES, destinationHref, IS_GALLERY_APP, NAV_DESTINATIONS } from "@/client/features/navigation/navDestinations";
 import { routeMetadata, seoForPath, SITE_NAME } from "../pageSeo";
 
 const APP = path.resolve(__dirname, "../../../app");
@@ -46,10 +47,15 @@ describe("page files", () => {
 
   const addresses = pageFiles.filter((file) => file !== "+not-found.tsx").map(addressOf);
 
+  // A new app's tabs hold nothing to describe yet; `init` leaves that to the app.
+  const undescribed = new Set(
+    IS_GALLERY_APP ? [] : [...NAV_DESTINATIONS, ...APP_PAGES].map(({ name }) => destinationHref(name)),
+  );
+
   it.each(addresses)("%s has a title and a description", (address) => {
     const { title, description } = seoForPath(address);
     expect(title).not.toMatch(/not found/);
-    expect(description).toBeTruthy();
+    if (!undescribed.has(address)) expect(description).toBeTruthy();
   });
 
   it("gives no two pages the same title", () => {
