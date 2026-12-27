@@ -189,7 +189,7 @@ const createStyles = (theme: Theme) =>
     },
     /** Inherits the 13px size from the surrounding hint text. */
     changeEmailLink: {
-      color: theme.colors.primary,
+      color: theme.colors.link,
     },
   });
 
