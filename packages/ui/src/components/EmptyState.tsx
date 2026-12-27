@@ -10,6 +10,13 @@ import { createThemedStyles } from "../lib/themedStyles";
 import type { Theme } from "../constants/colors";
 
 export interface EmptyStateProps {
+  /**
+   * Where the state starts. `leading` sits on the 16 pt gutter, in line with the
+   * rows it stands in for, with the glyph at its own size. `center` is for a
+   * screen that has nothing else on it.
+   * @default "center"
+   */
+  align?: "leading" | "center";
   /** Icon name to display */
   icon?: IconName;
   /** Icon size in pixels */
@@ -48,21 +55,23 @@ export interface EmptyStateProps {
 /**
  * EmptyState Component
  *
- * Displays a centered placeholder for empty lists, search results,
- * or blank screens. Works well as FlatList's ListEmptyComponent.
+ * What a list, a search or a screen shows while it has nothing. In place of a
+ * list, use `align="leading"`: the words start where the rows would. Works well
+ * as FlatList's ListEmptyComponent.
  *
  * @example
  * ```tsx
  * <EmptyState
- *   icon="inbox"
- *   title="No messages"
- *   description="You don't have any messages yet."
- *   actionLabel="Compose"
- *   onAction={() => router.push("/compose")}
+ *   align="leading"
+ *   title="No loans yet"
+ *   description="A tool you borrow shows here with the day it is due back."
+ *   actionLabel="Browse tools"
+ *   onAction={() => router.push("/tools")}
  * />
  * ```
  */
 export function EmptyState({
+  align = "center",
   icon,
   iconSize = spacing.iconMd,
   tile = false,
@@ -80,19 +89,20 @@ export function EmptyState({
   const styles = themedStyles(theme);
   // Host-app `setShape({ card })` shapes the bordered frame like a Card.
   const cardRadius = shapeRadius(useShape("card"));
+  const leading = align === "leading";
 
   return (
-    <View testID={testID} style={[styles.container, bordered && styles.bordered, bordered && cardRadius, style]}>
+    <View testID={testID} style={[styles.container, leading && styles.containerLeading, bordered && styles.bordered, bordered && cardRadius, style]}>
       {!!icon && (
-        <View style={[styles.iconWrapper, tile && styles.iconTile]}>
+        <View style={[styles.iconWrapper, leading && !tile && styles.iconLeading, tile && styles.iconTile]}>
           <Icon name={icon} size={iconSize} color={theme.colors.mutedForeground} />
         </View>
       )}
 
-      <SansSerifBoldText selectable={false} size="lg" style={styles.title}>{title}</SansSerifBoldText>
+      <SansSerifBoldText selectable={false} size="lg" style={[styles.title, leading && styles.textLeading]}>{title}</SansSerifBoldText>
 
       {!!description && (
-        <SansSerifText selectable={false} size="base" style={styles.description}>{description}</SansSerifText>
+        <SansSerifText selectable={false} size="base" style={[styles.description, leading && styles.textLeading, leading && styles.descriptionLeading]}>{description}</SansSerifText>
       )}
 
       {children}
@@ -102,7 +112,7 @@ export function EmptyState({
           preset={actionPreset}
           onPress={onAction}
           text={actionLabel}
-          style={styles.action}
+          style={[styles.action, leading && styles.actionLeading]}
         />
       )}
     </View>
@@ -118,6 +128,25 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
       paddingVertical: spacing.xl,
       paddingHorizontal: spacing.lg,
+    },
+    containerLeading: {
+      alignItems: "flex-start",
+      justifyContent: "flex-start",
+      paddingHorizontal: spacing.screenPadding,
+    },
+    // The glyph starts on the same edge as the words, so no slot around it.
+    iconLeading: {
+      width: "auto",
+      height: "auto",
+    },
+    textLeading: {
+      textAlign: "left",
+    },
+    descriptionLeading: {
+      maxWidth: 480,
+    },
+    actionLeading: {
+      alignSelf: "flex-start",
     },
     bordered: {
       borderWidth: 1,

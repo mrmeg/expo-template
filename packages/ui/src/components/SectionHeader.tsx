@@ -28,7 +28,9 @@ export interface SectionHeaderProps {
 /**
  * SectionHeader
  *
- * Title -> description block that introduces a section of an app screen.
+ * The title of a section of an app screen, with an optional line under it.
+ * Leave the line out unless it says something the title and the content below
+ * do not: a gray sentence under every heading is filler.
  * Leading-aligned by default; `center` is for the rare single-message screen,
  * and centered descriptions are width-constrained so long copy doesn't stretch
  * edge to edge. It has no label slot above the title: a small label belongs on
@@ -37,10 +39,7 @@ export interface SectionHeaderProps {
  *
  * @example
  * ```tsx
- * <SectionHeader
- *   title="Recent orders"
- *   description="Orders from the last 30 days."
- * />
+ * <SectionHeader title="Due this week" />
  * ```
  */
 export function SectionHeader({

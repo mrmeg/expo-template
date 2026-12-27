@@ -204,7 +204,7 @@ export const COMPONENT_PURPOSE: Record<string, ComponentPurpose> = {
     "doc": "packages/ui/docs/components/Screen.md"
   },
   "SectionHeader": {
-    "useFor": "Title and description that introduce a section",
+    "useFor": "The title of a section",
     "insteadOf": "Stacked ad hoc heading text",
     "doc": "packages/ui/docs/components/SectionHeader.md"
   },

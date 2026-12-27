@@ -1464,7 +1464,7 @@ table before building a new primitive.
 | `Popover` | Anchored contextual content | Inline help, quick previews, small forms |
 | `Progress` | Determinate or indeterminate progress | Upload progress, onboarding completion |
 | `RadioGroup` | Mutually exclusive choices | Plan interval, visibility choice, survey answer |
-| `SectionHeader` | Title and description that introduce a section | Report headers, an account or orders section, empty-screen intros |
+| `SectionHeader` | The title of a section, with an optional line under it | Report headers, an account or orders section |
 | `SegmentedControl` | Segmented picker: native `@expo/ui` control at `md` on iOS/Android; the kit draws it on web and at `size="lg"` (`spacing.touchTarget` tall: 44 pt, 48 dp on Android); a `value` not in `values` selects none | View switchers, filters; `size="lg"` where segments need full-size targets |
 | `Select` | Option menus | Country, category, status pickers; `label` drives default item text |
 | `Separator` | Horizontal or vertical dividers | Section, menu, and toolbar dividers |
@@ -1956,7 +1956,7 @@ import { notify } from "@mrmeg/expo-ui/state";
 
 {isLoading ? <SkeletonCard /> : null}
 <Progress value={65} variant="accent" />
-<EmptyState icon="info" title="No messages" description="New messages will appear here." />
+<EmptyState align="leading" title="No loans yet" description="A tool you borrow shows here with the day it is due back." />
 
 notify.success("Saved", {
   messages: ["Your changes were saved."],

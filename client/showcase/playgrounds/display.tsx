@@ -109,32 +109,35 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
   EmptyState: definePlayground({
     layout: "fill",
     controls: {
-      icon: choice("Icon", ["inbox", "search", "folder"]),
-      title: text("Title", "No results yet"),
-      actionLabel: text("Action", "Clear search"),
+      align: choice("Align", ["leading", "center"]),
+      icon: choice("Icon", ["none", "inbox", "search", "folder"]),
+      title: text("Title", "No loans yet"),
+      actionLabel: text("Action", "Browse tools"),
       tile: toggle("Tile"),
       bordered: toggle("Bordered"),
     },
-    render: ({ icon, title, actionLabel, tile, bordered }) => (
+    render: ({ align, icon, title, actionLabel, tile, bordered }) => (
       <EmptyState
-        icon={icon}
+        align={align}
+        icon={icon === "none" ? undefined : icon}
         title={title}
-        description="Try a different search."
+        description="A tool you borrow shows here."
         actionLabel={actionLabel || undefined}
         onAction={actionLabel ? pressed(actionLabel) : undefined}
         tile={tile}
         bordered={bordered}
       />
     ),
-    code: ({ icon, title, actionLabel, tile, bordered }) =>
+    code: ({ align, icon, title, actionLabel, tile, bordered }) =>
       jsx(
         "EmptyState",
         {
-          icon,
+          align,
+          icon: icon === "none" ? undefined : icon,
           title,
-          description: "Try a different search.",
+          description: "A tool you borrow shows here.",
           actionLabel: actionLabel || undefined,
-          onAction: actionLabel ? raw("clearSearch") : undefined,
+          onAction: actionLabel ? raw("openTools") : undefined,
           tile,
           bordered,
         },
@@ -366,8 +369,8 @@ export const DISPLAY_PLAYGROUNDS: Record<string, AnyPlayground> = {
     layout: "fill",
     controls: {
       align: choice("Align", ["leading", "center"]),
-      title: text("Title", "Recent activity"),
-      description: text("Description", "The last seven days."),
+      title: text("Title", "Due this week"),
+      description: text("Description", ""),
     },
     render: ({ align, title, description }) => (
       <SectionHeader align={align} title={title} description={description || undefined} />

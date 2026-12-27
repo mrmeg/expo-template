@@ -167,9 +167,10 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   container or on its children. `Item` rows and `ItemGroup` titles and footers
   carry the 16 themselves, so a screen of `ItemGroup`s sets `padded={false}`,
   and text, forms and buttons between the groups pad their own wrapper.
-- Separate sections with a header (an `ItemGroup` title, `SectionHeader`),
-  `spacing.sectionSpacing`, or a `Separator`, not a bordered, shadowed or
-  tinted panel or a `Card`. A box around a section costs the inset above and
+- Separate sections with a plain title (an `ItemGroup` title, `SectionHeader`)
+  and `spacing.sectionSpacing`, not a bordered, shadowed or tinted panel or a
+  `Card`. A line belongs only between the rows of one list. No gray sentence
+  under a title unless it says something the title and the content do not. A box around a section costs the inset above and
   adds a second edge to every row in it. A small label belongs on the data it
   names (`StatCard`'s `label`, `ItemGroup`'s `title`, a form `Label`), not
   above a section title: a label stacked over a heading repeats it, and it is
@@ -193,6 +194,9 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   carousel slide) or a single tappable object, padded by `spacing.cardPadding`.
   A Card inside a Card or a padded panel stacks the insets again. `StatCard`
   follows the same rule; a summary of numbers is flat text on the gutter.
+- Where a list would be, an empty state starts from the left:
+  `<EmptyState align="leading" … />`, in the app's words, with an icon only if
+  it tells two states apart. Centered is for a screen with nothing else on it.
 - Dialog, sheet and popover chrome keep their own surfaces; these rules are for
   screen content.
 
@@ -216,6 +220,28 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 // styles: column = { width: "100%", maxWidth: 640, alignSelf: "center", gap: spacing.sectionSpacing },
 //         gutter = { paddingHorizontal: spacing.screenPadding }
 ```
+
+## Tabs And The First Screen
+
+- Two to four tabs, each a noun for what the app holds (Tools, Loans, Members),
+  not a part any app has (Home, Dashboard, Activity, More). Try a label in
+  another app: if it fits there just as well, find the real word.
+- No house icon. The first tab shows something real (the date, a count, the
+  shop's logo) or only a word. A word alone is a complete tab. An icon has to be
+  the thing itself, and if only some tabs have one that fits, use none.
+- Settings and the account are rarely a tab: link them from a screen.
+- The first screen opens on the app's content, not a greeting, a row of numbers
+  or shortcuts to the other tabs.
+- A first run and a sign-in screen show one real piece of the product (today's
+  list, a photo of the place) or nothing. No icon over a heading and a gray
+  sentence, and no page that has nothing to show.
+
+## Before You Call A Screen Done
+
+Put a picture of it next to the same screen in two other apps, one of them
+built with this kit. Cover the names. If you cannot tell which app is which, or
+cannot name one thing on the screen that could only be in this app, put in
+something the app really has before changing any styling.
 
 ## Component Use-Case Index
 
@@ -262,7 +288,7 @@ Check this before writing an app-local primitive. Everything comes from
 | [Progress](docs/components/Progress.md) | Determinate or indeterminate progress |
 | [RadioGroup](docs/components/RadioGroup.md) | Mutually exclusive choices |
 | [Screen](docs/components/Screen.md) | Page container with required safe-area `edges`, one horizontal inset, optional scroll |
-| [SectionHeader](docs/components/SectionHeader.md) | Title and description that introduce a section |
+| [SectionHeader](docs/components/SectionHeader.md) | The title of a section |
 | [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`) |
 | [Select](docs/components/Select.md) | Option menus |
 | [Separator](docs/components/Separator.md) | Horizontal or vertical dividers |

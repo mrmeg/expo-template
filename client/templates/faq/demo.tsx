@@ -33,7 +33,6 @@ export default function ScreenFaqDemo() {
   return (
     <FaqScreen
       title="Frequently asked questions"
-      description="Everything you need to know before you get started."
       items={ITEMS}
       footerTitle="Still need help?"
       footerDescription="Send us your question and we'll reply by email."

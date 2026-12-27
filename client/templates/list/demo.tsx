@@ -97,7 +97,6 @@ export default function ScreenListDemo() {
       onSearch={handleSearch}
       onRefresh={handleRefresh}
       refreshing={refreshing}
-      emptyIcon="users"
       emptyTitle="No contacts found"
       emptyDescription="Try a different name or role."
     />

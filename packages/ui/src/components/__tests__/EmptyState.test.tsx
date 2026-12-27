@@ -125,6 +125,40 @@ describe("EmptyState", () => {
     });
   });
 
+  it("stays centered unless told otherwise, so an app that upgrades keeps its look", async () => {
+    await render(<EmptyState title="No loans yet" description="Nothing out." testID="empty" />);
+    expect(StyleSheet.flatten(screen.getByTestId("empty").props.style)).toMatchObject({
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: spacing.lg,
+    });
+    expect(StyleSheet.flatten(screen.getByText("No loans yet").props.style)).toMatchObject({ textAlign: "center" });
+    expect(StyleSheet.flatten(screen.getByText("Nothing out.").props.style)).toMatchObject({ textAlign: "center", maxWidth: 280 });
+  });
+
+  it("starts every part on the gutter with align=\"leading\"", async () => {
+    await render(
+      <EmptyState
+        align="leading"
+        icon="info"
+        title="No loans yet"
+        description="Nothing out."
+        actionLabel="Browse tools"
+        onAction={() => {}}
+        testID="empty"
+      />,
+    );
+    expect(StyleSheet.flatten(screen.getByTestId("empty").props.style)).toMatchObject({
+      alignItems: "flex-start",
+      paddingHorizontal: spacing.screenPadding,
+    });
+    expect(StyleSheet.flatten(screen.getByText("No loans yet").props.style)).toMatchObject({ textAlign: "left" });
+    expect(StyleSheet.flatten(screen.getByText("Nothing out.").props.style)).toMatchObject({ textAlign: "left" });
+    expect(screen.getByRole("button").props.style).toMatchObject({ alignSelf: "flex-start" });
+    const icon = screen.getByTestId("icon-info", { includeHiddenElements: true });
+    expect(StyleSheet.flatten(icon.parent?.props.style)).toMatchObject({ width: "auto", height: "auto" });
+  });
+
   it("puts testID on the root view", async () => {
     await render(<EmptyState title="No inbox" testID="inbox-empty" />);
     expect(screen.getByTestId("inbox-empty")).toBeTruthy();

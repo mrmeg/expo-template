@@ -80,7 +80,7 @@ function TasksState({ view, onRetry }: { view: TasksView; onRetry: () => void })
   case "not_configured":
     return (
       <EmptyState
-        icon="server"
+        align="leading"
         title={t("tasks.notConfiguredTitle")}
         description={t("tasks.notConfiguredDescription")}
       />
@@ -88,7 +88,7 @@ function TasksState({ view, onRetry }: { view: TasksView; onRetry: () => void })
   case "sign_in_unavailable":
     return (
       <EmptyState
-        icon="lock"
+        align="leading"
         title={t("tasks.signInUnavailableTitle")}
         description={t("tasks.signInUnavailableDescription")}
       />
@@ -96,7 +96,7 @@ function TasksState({ view, onRetry }: { view: TasksView; onRetry: () => void })
   case "signed_out":
     return (
       <EmptyState
-        icon="log-in"
+        align="leading"
         title={t("tasks.signedOutTitle")}
         description={t("tasks.signedOutDescription")}
         actionLabel={t("tasks.signIn")}
@@ -106,7 +106,7 @@ function TasksState({ view, onRetry }: { view: TasksView; onRetry: () => void })
   case "error":
     return (
       <EmptyState
-        icon="circle-exclamation-point"
+        align="leading"
         title={t("tasks.errorTitle")}
         description={view.message}
         actionLabel={t("tasks.retry")}
@@ -248,7 +248,7 @@ function Board({ board }: { board: TasksBoard }) {
 
       {empty ? (
         <EmptyState
-          icon="inbox"
+          align="leading"
           title={t("tasks.emptyTitle")}
           description={t("tasks.emptyDescription")}
           actionLabel={t("tasks.addSamples")}

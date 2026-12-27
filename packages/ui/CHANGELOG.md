@@ -3,6 +3,25 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.0]
+
+No app code has to change, and nothing looks different until an app asks for it.
+
+### Added
+
+- **`EmptyState` takes `align="leading"`.** The icon, title, description and button
+  start on the 16 pt gutter, in line with the rows the state stands in for. The
+  default stays `center`. In a container that already has the inset, pass
+  `style={{ paddingHorizontal: 0 }}`.
+
+### Changed
+
+- **Docs: the examples show the plain form.** `SectionHeader` is shown as a title
+  without a sentence under it, and `EmptyState` from the left without an icon. Both
+  components render as before.
+- **`LLM_USAGE.md` says how to choose tabs, what a first screen shows, and to compare a
+  screen side by side** with the same screen in two other apps before calling it done.
+
 ## [0.49.1]
 
 No app code has to change.
