@@ -25,11 +25,17 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 ## 2. `@mrmeg/expo-ui`
 
 1. Set the range to `^0.49.1` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.47.0` never picks up 0.49.0.
+   so `^0.47.0` never picks up 0.49.0. Then read the lockfile's diff: the install can also
+   move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
+   caret). That changes the native fingerprint, so put the old version back, or plan a
+   build instead of an over-the-air update.
 2. Coming from below 0.48.0, read [Older versions](#older-versions) from your version up.
 3. If the app has a `client/icons.json`, run `bunx expo-ui-icons`, and `bunx expo-ui-icons tabs`
-   if that file lists `tabIcons`. It rejects a renamed icon and gives the new name. Without
-   that file the command fails and there is nothing to do.
+   if that file lists `tabIcons`, and commit what they write. It rejects a renamed icon and
+   gives the new name. Coming from below 0.48.0, Lucide also redrew about 480 of its icons
+   under the same names, so `expo-ui-icons --check` (often `icons:check` in CI) fails until
+   you have done this, and some icons look slightly different after. Without that file the
+   command fails and there is nothing to do.
 4. For an app with menus, popovers, selects or tooltips: close open ones when the screen
    changes. Skip this if the app already closes all of them when the path changes. Render
    this before the navigator in the root layout, inside the providers:
@@ -73,12 +79,13 @@ Look for these, which can change a test or a screen:
 - The app's own `event.preventDefault()` in `onOpenAutoFocus`, on a popover whose trigger
   holds a search field: drop it. The kit now leaves the focus in the field, and while that
   line is there Tab does not go from the field into the results.
-- The kit's `KeyboardAvoidingView` on Android, also the one inside `UIProvider`: the default
-  `behavior` went from `height` to `padding`, as on iOS. Check a screen with a text field near
-  the bottom on Android. A bottom padding in the `style` of one that sets no `behavior`, or in
-  `keyboardAvoidingProps`, is now replaced by the keyboard's, so put it on a child. Change
-  nothing on a `KeyboardAvoidingView` from `react-native` or
-  `react-native-keyboard-controller`: without a `behavior` those do nothing.
+- The kit's own `KeyboardAvoidingView` on Android (from `@mrmeg/expo-ui`, and the one inside
+  `UIProvider`), and no other: the default `behavior` went from `height` to `padding`, as on
+  iOS. Check a screen with a text field near the bottom on Android. A bottom padding in the `style` of one that sets no `behavior`, or in
+  `keyboardAvoidingProps`, is now replaced by the keyboard's, so put it on a child.
+  Look at where each one is imported from: this does not apply to a `KeyboardAvoidingView`
+  from `react-native` or `react-native-keyboard-controller`. Leave those as they are; without
+  a `behavior` they do nothing.
 - A `size` or `style` on `SelectValue`: web used to drop both and now applies them.
 - `disabled` on `Select` itself: it had no effect and now works.
 - A check in `onValueChange` for a disabled tab: web no longer opens one, so drop it.
