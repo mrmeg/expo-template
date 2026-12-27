@@ -1,6 +1,7 @@
-import React, { Suspense } from "react";
+import React, { Suspense, useState } from "react";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { useAuthStore } from "@/client/features/auth/stores/authStore";
+import { looksSignedOut } from "@/client/features/auth/stores/sessionHint";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
@@ -15,6 +16,12 @@ import { isAuthEnabled } from "./isAuthEnabled";
  * is a no-op so the template stays explorable in development. When auth *is*
  * configured, unauthenticated users see the shared AuthScreen; loading states
  * show a spinner so there's no flash between tabs.
+ *
+ * On web a visitor who was not signed in last time gets the sign-in screen in
+ * the server's HTML, before the session is read: its words are there at once on
+ * a slow phone, where the spinner used to stand for seconds. Once shown, the
+ * screen stays through "loading", so a session read never takes away what
+ * someone is typing.
  *
  * This is intentionally thinner than client/features/auth/AuthWrapper because
  * startup-level auth initialization is owned by useAppStartup. AuthGate only
@@ -42,6 +49,10 @@ export function AuthGate({ children }: AuthGateProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   const state = useAuthStore((s) => s.state);
+  const [showsSignIn, setShowsSignIn] = useState(() => state !== "authenticated" && looksSignedOut());
+  if (state !== "loading" && showsSignIn !== (state === "unauthenticated")) {
+    setShowsSignIn(state === "unauthenticated");
+  }
 
   if (!isAuthEnabled()) {
     return <>{children}</>;
@@ -53,7 +64,7 @@ export function AuthGate({ children }: AuthGateProps) {
     </View>
   );
 
-  if (state === "loading") {
+  if (state === "loading" && !showsSignIn) {
     return loading;
   }
 

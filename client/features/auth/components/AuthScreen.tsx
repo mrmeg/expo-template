@@ -24,6 +24,7 @@ import {
   type SocialAuthProviderName,
 } from "../provider";
 import { useAuthStore } from "../stores/authStore";
+import { rememberSignedIn } from "../stores/sessionHint";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { useScreenChrome } from "@mrmeg/expo-ui/state";
@@ -370,8 +371,10 @@ export function AuthScreen({
     update({ socialPending: true, error: "" });
 
     try {
+      rememberSignedIn(true);
       await signInWithProvider(provider as SocialAuthProviderName);
     } catch (err: any) {
+      rememberSignedIn(false);
       update({
         socialPending: false,
         error: err.message || t("auth.socialSignInFailed"),

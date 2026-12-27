@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { getAuthClient } from "../provider";
+import { rememberSignedIn } from "./sessionHint";
 import { logDev } from "@/client/lib/devtools";
 
 export interface User {
@@ -187,6 +188,11 @@ let authListenerInitialized = false;
 export async function initAuth() {
   if (authListenerInitialized) return;
   authListenerInitialized = true;
+
+  // What the next page load may draw before it has read the session.
+  useAuthStore.subscribe(({ state }, previous) => {
+    if (state !== previous.state && state !== "loading") rememberSignedIn(state === "authenticated");
+  });
 
   const client = await getAuthClient();
   if (!client) return;
