@@ -900,7 +900,7 @@ function SourceKinds({
         </ItemActions>
       </Item>
       <Item
-        onPress={() => router.push("/(main)/(tabs)/media")}
+        onPress={() => router.push("/media")}
         testID="source-kind-signed"
         accessibilityLabel="Signed URLs in the media tab"
       >

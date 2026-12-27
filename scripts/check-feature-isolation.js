@@ -54,6 +54,13 @@ const ALLOWED_DEPENDENCIES = {
   },
 };
 
+/**
+ * Any feature may import these. `navigation` holds what a screen needs from the
+ * app's shell: its title, its heading and the rows to the other pages. It
+ * imports no feature itself.
+ */
+const SHARED_FEATURES = ["navigation"];
+
 const FEATURES_ROOT = path.join(__dirname, "..", "client", "features");
 const IMPORT_RE = /from\s+["']@\/client\/features\/([a-z][a-z0-9-]*)/g;
 
@@ -100,7 +107,7 @@ function scan() {
     for (const file of files) {
       const targets = findCrossFeatureImports(file);
       for (const target of targets) {
-        if (target === feature) continue;
+        if (target === feature || SHARED_FEATURES.includes(target)) continue;
         if (policy.allowed.includes(target)) continue;
         violations.push({
           from: feature,

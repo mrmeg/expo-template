@@ -26,6 +26,11 @@ export function getAppName(): string {
   return pick(process.env.EXPO_PUBLIC_APP_NAME, APP_IDENTITY_DEFAULTS.name);
 }
 
+/** Whether the app has a name of its own (`bun run init`), not the template's. */
+export function isNamedApp(): boolean {
+  return getAppName() !== APP_IDENTITY_DEFAULTS.name;
+}
+
 /**
  * Build a deep-link URL for the active scheme. Path may start with `/`
  * or not — both produce `scheme://path`.

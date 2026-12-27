@@ -167,7 +167,7 @@ jest.mock("@/client/showcase/lazyGallery", () => {
   };
 });
 
-import ExploreScreen from "@/app/(main)/(tabs)/index";
+import ExploreScreen from "@/client/showcase/ExploreScreen";
 import TemplateDetailScreen from "@/client/showcase/TemplateDetailScreen";
 import TemplatesGalleryScreen from "@/app/(main)/(demos)/templates/index";
 import {
@@ -1049,7 +1049,7 @@ describe("Link asChild style flattening", () => {
     const root = join(__dirname, "..", "..", "..");
 
     for (const file of [
-      "app/(main)/(tabs)/index.tsx",
+      "client/showcase/ExploreScreen.tsx",
       "client/showcase/ComponentsGalleryScreen.tsx",
       "client/showcase/ComponentDetailScreen.tsx",
       "client/showcase/BlocksGalleryScreen.tsx",
