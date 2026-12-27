@@ -215,4 +215,45 @@ describe("AuthGate", () => {
     expect(screen.queryByText("PROTECTED")).toBeNull();
     expect(screen.queryByText("MOCK_AUTH_SCREEN")).toBeNull();
   });
+
+  describe("on web, before the session is read", () => {
+    const { Platform } = require("react-native") as typeof import("react-native");
+    const os = Platform.OS;
+    const cookies = globalThis as { document?: { cookie: string } };
+    const before = cookies.document;
+    const open = async (cookie: string) => {
+      process.env.EXPO_PUBLIC_USER_POOL_ID = "us-east-1_test";
+      process.env.EXPO_PUBLIC_USER_POOL_CLIENT_ID = "client";
+      Platform.OS = "web";
+      cookies.document = { cookie };
+      await act(() => setAuth("loading"));
+      await render(
+        <AuthGate>
+          <Text>SECRET</Text>
+        </AuthGate>,
+      );
+    };
+    afterEach(() => {
+      Platform.OS = os;
+      cookies.document = before;
+    });
+
+    it("shows a new visitor the sign-in screen, and keeps it through later reads", async () => {
+      await open("");
+      expect(screen.getByText("MOCK_AUTH_SCREEN")).toBeTruthy();
+      await act(() => setAuth("unauthenticated"));
+      await act(() => setAuth("loading"));
+      expect(screen.getByText("MOCK_AUTH_SCREEN")).toBeTruthy();
+      await act(() => setAuth("authenticated"));
+      expect(screen.getByText("SECRET")).toBeTruthy();
+      await act(() => setAuth("loading"));
+      expect(screen.queryByText("MOCK_AUTH_SCREEN")).toBeNull();
+    });
+
+    it("shows neither to someone who was signed in last time", async () => {
+      await open("color-scheme=dark; signed-in=1");
+      expect(screen.queryByText("MOCK_AUTH_SCREEN")).toBeNull();
+      expect(screen.queryByText("SECRET")).toBeNull();
+    });
+  });
 });

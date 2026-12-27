@@ -125,6 +125,8 @@ On an old phone with a slow connection (1.6 Mbps, processor slowed 4x) the serve
 - **A link works at once**, because the browser follows an `<a href>` itself. So navigate with `<Link>`, not with `router.push` in an `onPress`.
 - **A button looks switched off until it works.** `client/lib/earlyTaps.ts` fades it after 0.4 s, or at the first tap that comes too early. That tap is not carried out later: in HTML "Pay", "Delete" and "Open menu" are the same `<button>`, so no general rule could tell which ones are safe to press seconds later.
 - **A control that only opens something or navigates** can keep its early tap: `<Button {...keepsEarlyTap} onPress={openFilters} />`. It is carried out once, when the button works, unless the person did anything else in between or the button moved, changed or was switched off. The menu button and the web back button do this. Never put it on a control that pays, deletes, sends or saves.
+- **A field takes no tap until it works.** React may draw it again as the page starts, and text typed before that would vanish.
+- **A page behind sign-in sends the form's words too.** `AuthGate` reads the `signed-in` cookie (`shared/ssrSession.ts`), which holds one bit about the last visit. Without it the server draws the sign-in screen; with it, a spinner until the session is read. `entry.web.js` loads the form's chunk before the app starts on such a page, or the form would flash to a spinner and lose a typed email. The cookie is a hint for drawing only: never use it to allow a request or to send private data.
 
 ## Web Document Scrolling
 

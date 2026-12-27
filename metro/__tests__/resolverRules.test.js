@@ -563,10 +563,10 @@ describe("the web entry", () => {
     expect(entry).toContain('require("expo-router/entry")');
   });
 
-  it("reaches layouts that exist, and nothing else", () => {
+  it("reaches layouts that exist and the small sign-in loader, and nothing else", () => {
     expect(reached.length).toBeGreaterThan(0);
     for (const request of reached) {
-      expect(request).toMatch(/\/_layout(\.web)?$/);
+      expect(request).toMatch(/\/_layout(\.web)?$|^\.\/client\/features\/app\/signInScreen$/);
       const base = path.join(REPO_ROOT, request);
       expect([`${base}.tsx`, `${base}.ts`].some((file) => fs.existsSync(file))).toBe(true);
     }

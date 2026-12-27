@@ -24,6 +24,7 @@ import {
   type SocialAuthProviderName,
 } from "../provider";
 import { useAuthStore } from "../stores/authStore";
+import { rememberSignedIn } from "../stores/sessionHint";
 import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { useScreenChrome } from "@mrmeg/expo-ui/state";
@@ -103,6 +104,17 @@ async function resendVerificationCode(
   } catch (resendErr: any) {
     logDev("Resend verification code error:", resendErr.name, resendErr.message);
   }
+}
+
+/**
+ * `AuthGate` can show this form before the session has been read. Someone who
+ * turns out to be signed in must not start a sign-up or a new sign-in with it.
+ */
+async function isSignedInAfterAll(): Promise<boolean> {
+  const { state, initialize } = useAuthStore.getState();
+  if (state !== "loading") return false;
+  await initialize();
+  return useAuthStore.getState().state === "authenticated";
 }
 
 /** Copy for a failed sign-in code request, shared by every path that asks for one. */
@@ -201,6 +213,7 @@ export function AuthScreen({
     update({ loading: true, error: "" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signIn(data);
 
       if (result.status === "complete") {
@@ -279,6 +292,7 @@ export function AuthScreen({
     update({ loading: true, error: "", passwordlessSignUp: true, verifyOrigin: "sign-in" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signUp({ email });
       await finishSignUp(result, email, true);
     } catch (err: any) {
@@ -370,8 +384,11 @@ export function AuthScreen({
     update({ socialPending: true, error: "" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
+      rememberSignedIn(true);
       await signInWithProvider(provider as SocialAuthProviderName);
     } catch (err: any) {
+      rememberSignedIn(false);
       update({
         socialPending: false,
         error: err.message || t("auth.socialSignInFailed"),
@@ -422,6 +439,7 @@ export function AuthScreen({
     });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signUp({ email: data.email, password: data.password });
       await finishSignUp(result, data.email, passwordless);
     } catch (err: any) {

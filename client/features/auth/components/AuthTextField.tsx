@@ -1,6 +1,8 @@
 import React, {
   memo,
   useCallback,
+  useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -110,6 +112,14 @@ function AuthTextFieldComponent({
     },
     [handle, normalize, onValueChange, setNativeText, validateValue],
   );
+
+  // On web the form is in the server's HTML, so text may be typed or filled in
+  // before this mounts. The field keeps it; no change event ever told us.
+  const adoptText = useEffectEvent(() => {
+    const text = (inputRef.current as { value?: unknown } | null)?.value;
+    if (typeof text === "string" && text !== valueRef.current) handleChangeText(text);
+  });
+  useEffect(() => adoptText(), []);
 
   return (
     <TextInput

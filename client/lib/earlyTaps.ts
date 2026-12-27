@@ -12,6 +12,8 @@
  *   could tell which ones are safe to press seconds after the finger left.
  * - **A control that only opens or navigates** can say so with
  *   `keepsEarlyTap`. Its tap is kept and carried out once, when it works.
+ * - **A field** fades too and takes no tap until it works. React may draw it
+ *   again as the page starts, and text typed before that would vanish.
  *
  * A page that starts quickly never shows the fade: it waits `FADE_AFTER_MS`.
  *
@@ -43,21 +45,26 @@ const PRESSABLE = ["button", ...["button", "tab", "switch", "checkbox", "radio",
 /** Not a link or a form's own submit, which the browser answers itself, and not a field. One `:not` each, for old browsers. */
 const controls = (also = "", within = "") =>
   PRESSABLE.map((one) => `${within}${one}:not([href]):not(input):not([type=submit]):not([type=reset])${also}`).join(",");
-const waitingOn = (page: string) => controls(":not([data-live]):not(:disabled):not([aria-disabled=true])", `html[data-starting${page}] `);
+const fields = (within = "") => ["input:not([type=hidden])", "textarea", "select"].map((one) => `${within}${one}:not([data-live])`).join(",");
+const waitingOn = (page: string) => {
+  const within = `html[data-starting${page}] `;
+  return `${controls(":not([data-live]):not(:disabled):not([aria-disabled=true])", within)},${fields(within)}`;
+};
 
 export const EARLY_TAP_CSS = `
 @keyframes app-starting{to{opacity:${interaction.disabledOpacity}}}
 ${waitingOn("")}{cursor:progress;animation:app-starting 200ms ease-out ${FADE_AFTER_MS}ms forwards}
-${waitingOn("=tapped")}{animation-delay:0s}`;
+${waitingOn("=tapped")}{animation-delay:0s}
+${fields("html[data-starting] ")}{pointer-events:none}`;
 
 export const EARLY_TAP_SCRIPT = `(function(){
-var root=document.documentElement,CONTROLS="${controls()}",WAITING="${controls(":not([data-live])")}",began=Date.now(),kept=null,done=false,
+var root=document.documentElement,CONTROLS="${controls()}",WAITING="${controls(":not([data-live])")},${fields()}",began=Date.now(),kept=null,drops=0,done=false,
 ENDS=["pointerdown","keydown","wheel","scroll","popstate"];
 function has(node,key){return Object.keys(node).some(function(name){return name.indexOf(key)===0})}
 function live(el){return has(el,"__reactProps$")}
 function off(el){return el.disabled||el.getAttribute("aria-disabled")==="true"}
 function name(el){return (el.getAttribute("aria-label")||"")+"|"+el.textContent}
-function drop(){kept=null}
+function drop(){kept=null;drops++}
 function same(tap){
 var el=tap.el,box=el.getBoundingClientRect(),top=document.elementFromPoint(tap.x,tap.y);
 return el.isConnected&&!off(el)&&name(el)===tap.name&&location.href===tap.href&&!document.hidden
@@ -79,7 +86,8 @@ drop();if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
 var el=event.target.closest&&event.target.closest(CONTROLS+",a[href]");
 if(!el||!el.matches(CONTROLS)||off(el)||live(el))return;
 var box=el.getBoundingClientRect(),tap={el:el,name:name(el),href:location.href,at:Date.now(),x:event.detail?event.clientX:box.left+box.width/2,y:event.detail?event.clientY:box.top+box.height/2,left:box.left,top:box.top};
-function early(){if(done||!el.isConnected)return;root.setAttribute("data-starting","tapped");if(el.getAttribute("data-early-tap")==="keep")kept=tap}
+var mine=drops;
+function early(){if(done||!el.isConnected)return;root.setAttribute("data-starting","tapped");if(el.getAttribute("data-early-tap")==="keep"&&mine===drops)kept=tap}
 if(has(document,"_reactListening"))setTimeout(function(){if(!live(el))early()},0);else early()}
 root.setAttribute("data-starting","");
 ENDS.forEach(function(type){addEventListener(type,drop,true)});
