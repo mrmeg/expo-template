@@ -12,6 +12,8 @@
  *   could tell which ones are safe to press seconds after the finger left.
  * - **A control that only opens or navigates** can say so with
  *   `keepsEarlyTap`. Its tap is kept and carried out once, when it works.
+ * - **A field** fades too and takes no tap until it works. React may draw it
+ *   again as the page starts, and text typed before that would vanish.
  *
  * A page that starts quickly never shows the fade: it waits `FADE_AFTER_MS`.
  *
@@ -43,15 +45,20 @@ const PRESSABLE = ["button", ...["button", "tab", "switch", "checkbox", "radio",
 /** Not a link or a form's own submit, which the browser answers itself, and not a field. One `:not` each, for old browsers. */
 const controls = (also = "", within = "") =>
   PRESSABLE.map((one) => `${within}${one}:not([href]):not(input):not([type=submit]):not([type=reset])${also}`).join(",");
-const waitingOn = (page: string) => controls(":not([data-live]):not(:disabled):not([aria-disabled=true])", `html[data-starting${page}] `);
+const fields = (within = "") => ["input:not([type=hidden])", "textarea", "select"].map((one) => `${within}${one}:not([data-live])`).join(",");
+const waitingOn = (page: string) => {
+  const within = `html[data-starting${page}] `;
+  return `${controls(":not([data-live]):not(:disabled):not([aria-disabled=true])", within)},${fields(within)}`;
+};
 
 export const EARLY_TAP_CSS = `
 @keyframes app-starting{to{opacity:${interaction.disabledOpacity}}}
 ${waitingOn("")}{cursor:progress;animation:app-starting 200ms ease-out ${FADE_AFTER_MS}ms forwards}
-${waitingOn("=tapped")}{animation-delay:0s}`;
+${waitingOn("=tapped")}{animation-delay:0s}
+${fields("html[data-starting] ")}{pointer-events:none}`;
 
 export const EARLY_TAP_SCRIPT = `(function(){
-var root=document.documentElement,CONTROLS="${controls()}",WAITING="${controls(":not([data-live])")}",began=Date.now(),kept=null,done=false,
+var root=document.documentElement,CONTROLS="${controls()}",WAITING="${controls(":not([data-live])")},${fields()}",began=Date.now(),kept=null,done=false,
 ENDS=["pointerdown","keydown","wheel","scroll","popstate"];
 function has(node,key){return Object.keys(node).some(function(name){return name.indexOf(key)===0})}
 function live(el){return has(el,"__reactProps$")}

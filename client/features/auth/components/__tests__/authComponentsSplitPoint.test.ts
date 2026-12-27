@@ -26,7 +26,7 @@ const SOURCE_TREES = ["app", "client", "server", "shared"];
 
 /** Files that reach the auth component graph and must do so lazily. */
 const LAZY_CONSUMERS = [
-  "client/features/app/AuthGate.tsx",
+  "client/features/app/signInScreen.ts",
   "app/(main)/(demos)/auth-demo.tsx",
 ];
 

@@ -27,7 +27,7 @@ const { act } = require("react") as typeof import("react");
 const { hydrateRoot } = require("react-dom/client") as typeof import("react-dom/client");
 const { renderToString } = require("react-dom/server") as typeof import("react-dom/server");
 const { Button } = require("@mrmeg/expo-ui/components/Button") as typeof import("@mrmeg/expo-ui/components/Button");
-const { EARLY_TAP_SCRIPT, keepsEarlyTap } = require("../earlyTaps") as typeof import("../earlyTaps");
+const { EARLY_TAP_CSS, EARLY_TAP_SCRIPT, keepsEarlyTap } = require("../earlyTaps") as typeof import("../earlyTaps");
 
 const log: string[] = [];
 let offAtStart = false;
@@ -40,6 +40,7 @@ function Page() {
       <Button {...keepsEarlyTap} testID="menu" text="Open menu" disabled={off} onPress={() => log.push("menu")} />
       <Button testID="pay" text="Pay" onPress={() => log.push("pay")} />
       <a href="#there" id="link">There</a>
+      <input data-testid="email" defaultValue="" />
     </>
   );
 }
@@ -96,6 +97,19 @@ describe("while the page starts", () => {
     wait(200);
     expect(root.hasAttribute("data-starting")).toBe(false);
     expect(document.querySelectorAll("[data-live]")).toHaveLength(0);
+  });
+
+  it("lets nobody type in a field that React may still draw again", () => {
+    const style = document.createElement("style");
+    style.textContent = EARLY_TAP_CSS;
+    document.head.append(style);
+    const takesTaps = () => window.getComputedStyle(at("email")).pointerEvents !== "none";
+    wait(200);
+    expect(takesTaps()).toBe(false);
+    hydrate();
+    wait(200);
+    expect(takesTaps()).toBe(true);
+    style.remove();
   });
 
   it("gives up on a page whose script never comes", () => {

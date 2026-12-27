@@ -13,8 +13,28 @@
  * exported because an unreferenced function is dropped before Metro reads it. List
  * only layouts every page renders: anything here is in every visitor's download.
  * See docs/bundle-analysis.md, Layouts in the entry.
+ *
+ * A page that arrives with the sign-in form on it (`AuthGate`) starts once the
+ * form's own chunk is here; `client/features/app/signInScreen.ts` says why. No other
+ * page loads that chunk or waits.
  */
-require("expo-router/entry");
+const start = () => require("expo-router/entry");
+
+async function startWithSignIn() {
+  // In the order `expo-router/entry` has them; `expo` installs the loader that `import()` needs.
+  require("@expo/metro-runtime");
+  require("expo");
+  try {
+    await require("./client/features/app/signInScreen").loadSignInScreen();
+  } catch (error) {
+    // Start anyway: the gate asks for the chunk again, and shows its own error.
+    console.warn("The sign-in form did not load before the app started:", error);
+  }
+  start();
+}
+
+if (document.querySelector('[data-testid="sign-in-email-input"]')) startWithSignIn();
+else start();
 
 exports.reachLayouts = function reachLayouts() {
   require("./app/_layout");
