@@ -75,6 +75,7 @@ describe("missingWords", () => {
 
   it("names a page with only its title, whatever the screen under it says", () => {
     const spinner = `${underneath}<h1>Profile</h1><div role="progressbar"><svg><title>Loading</title></svg></div><script>var words = "Not words"</script>`;
+    expect(missingWords(page("", "<h1>Stock</h1><p>&#x1F4A1;</p>"))).toMatch(/^sends no words but its title/);
     expect(missingWords(page("", spinner))).toBe(
       'sends no words but its title "Profile", so a slow phone shows a blank page until the app\'s script has run',
     );

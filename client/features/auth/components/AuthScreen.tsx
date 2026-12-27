@@ -106,6 +106,17 @@ async function resendVerificationCode(
   }
 }
 
+/**
+ * `AuthGate` can show this form before the session has been read. Someone who
+ * turns out to be signed in must not start a sign-up or a new sign-in with it.
+ */
+async function isSignedInAfterAll(): Promise<boolean> {
+  const { state, initialize } = useAuthStore.getState();
+  if (state !== "loading") return false;
+  await initialize();
+  return useAuthStore.getState().state === "authenticated";
+}
+
 /** Copy for a failed sign-in code request, shared by every path that asks for one. */
 function signInCodeRequestError(err: any): string {
   const code = isAuthError(err) ? err.code : "unknown";
@@ -202,6 +213,7 @@ export function AuthScreen({
     update({ loading: true, error: "" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signIn(data);
 
       if (result.status === "complete") {
@@ -280,6 +292,7 @@ export function AuthScreen({
     update({ loading: true, error: "", passwordlessSignUp: true, verifyOrigin: "sign-in" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signUp({ email });
       await finishSignUp(result, email, true);
     } catch (err: any) {
@@ -371,6 +384,7 @@ export function AuthScreen({
     update({ socialPending: true, error: "" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       rememberSignedIn(true);
       await signInWithProvider(provider as SocialAuthProviderName);
     } catch (err: any) {
@@ -425,6 +439,7 @@ export function AuthScreen({
     });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signUp({ email: data.email, password: data.password });
       await finishSignUp(result, data.email, passwordless);
     } catch (err: any) {

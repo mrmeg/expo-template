@@ -97,7 +97,7 @@ export function missingWords(html: string): string | undefined {
   const [title, rest = ""] = body.slice(at).split(/<\/h1>/, 2);
   // Counted one by one: inline tags and scripts without spaces both split words.
   const says = (text: string) => (text.match(/\p{L}/gu)?.length ?? 0) > 1;
-  const words = (part: string) => decode(part.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  const words = (part: string) => decode(part.replace(/<[^>]*>|&#\w+;/g, " ")).replace(/\s+/g, " ").trim();
   if (says(words(title)) && says(words(rest))) return undefined;
   return `sends no words but its title "${words(title)}", so a slow phone shows a blank page until the app's script has run`;
 }

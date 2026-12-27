@@ -58,13 +58,13 @@ ${waitingOn("=tapped")}{animation-delay:0s}
 ${fields("html[data-starting] ")}{pointer-events:none}`;
 
 export const EARLY_TAP_SCRIPT = `(function(){
-var root=document.documentElement,CONTROLS="${controls()}",WAITING="${controls(":not([data-live])")},${fields()}",began=Date.now(),kept=null,done=false,
+var root=document.documentElement,CONTROLS="${controls()}",WAITING="${controls(":not([data-live])")},${fields()}",began=Date.now(),kept=null,drops=0,done=false,
 ENDS=["pointerdown","keydown","wheel","scroll","popstate"];
 function has(node,key){return Object.keys(node).some(function(name){return name.indexOf(key)===0})}
 function live(el){return has(el,"__reactProps$")}
 function off(el){return el.disabled||el.getAttribute("aria-disabled")==="true"}
 function name(el){return (el.getAttribute("aria-label")||"")+"|"+el.textContent}
-function drop(){kept=null}
+function drop(){kept=null;drops++}
 function same(tap){
 var el=tap.el,box=el.getBoundingClientRect(),top=document.elementFromPoint(tap.x,tap.y);
 return el.isConnected&&!off(el)&&name(el)===tap.name&&location.href===tap.href&&!document.hidden
@@ -86,7 +86,8 @@ drop();if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
 var el=event.target.closest&&event.target.closest(CONTROLS+",a[href]");
 if(!el||!el.matches(CONTROLS)||off(el)||live(el))return;
 var box=el.getBoundingClientRect(),tap={el:el,name:name(el),href:location.href,at:Date.now(),x:event.detail?event.clientX:box.left+box.width/2,y:event.detail?event.clientY:box.top+box.height/2,left:box.left,top:box.top};
-function early(){if(done||!el.isConnected)return;root.setAttribute("data-starting","tapped");if(el.getAttribute("data-early-tap")==="keep")kept=tap}
+var mine=drops;
+function early(){if(done||!el.isConnected)return;root.setAttribute("data-starting","tapped");if(el.getAttribute("data-early-tap")==="keep"&&mine===drops)kept=tap}
 if(has(document,"_reactListening"))setTimeout(function(){if(!live(el))early()},0);else early()}
 root.setAttribute("data-starting","");
 ENDS.forEach(function(type){addEventListener(type,drop,true)});

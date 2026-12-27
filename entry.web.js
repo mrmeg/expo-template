@@ -25,7 +25,11 @@ async function startWithSignIn() {
   require("@expo/metro-runtime");
   require("expo");
   try {
-    await require("./client/features/app/signInScreen").loadSignInScreen();
+    // Three seconds at most: a stalled request may not hold up the whole app.
+    await Promise.race([
+      require("./client/features/app/signInScreen").loadSignInScreen(),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
   } catch (error) {
     // Start anyway: the gate asks for the chunk again, and shows its own error.
     console.warn("The sign-in form did not load before the app started:", error);

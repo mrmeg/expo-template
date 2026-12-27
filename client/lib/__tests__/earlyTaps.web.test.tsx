@@ -193,6 +193,16 @@ describe("a control that keeps its early tap", () => {
     expect(log).toEqual([]);
   });
 
+  it("is not pressed when the person went back in the moment React starts to listen", () => {
+    (document as unknown as Record<string, unknown>)._reactListeningTest = true;
+    tap(at("menu"));
+    window.dispatchEvent(new window.Event("popstate"));
+    wait(100);
+    hydrate();
+    wait(1000);
+    expect(log).toEqual([]);
+  });
+
   const drops: [string, () => void][] = [
     ["another button was pressed since", () => tap(at("pay"))],
     ["the page was scrolled since", () => void document.dispatchEvent(new window.Event("scroll"))],
