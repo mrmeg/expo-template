@@ -97,7 +97,7 @@ const createStyles = (theme: Theme) =>
     },
     time: { fontVariant: ["tabular-nums"] },
     detail: { flex: 1, gap: spacing.xs },
-    names: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: spacing.sm },
+    names: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: spacing.sm },
     lanes: { flexDirection: "row", gap: spacing.xxs },
     lane: { flex: 1, height: 10 },
     free: { backgroundColor: theme.colors.primary },

@@ -77,12 +77,13 @@ describe("SignInForm", () => {
   it("tells a screen reader the email field is required, in the app's language", async () => {
     await render(<SignInForm embedded onEmailCodeSignIn={jest.fn()} />);
 
-    // `t` is the identity under test/setup.ts, so the hint is the key itself. The
-    // visible " *" is hidden with the label on native, so the hint is the cue.
+    // `t` is the identity under test/setup.ts, so the hint is the key itself.
     expect(screen.getByTestId("sign-in-email-input").props.modifiers).toContainEqual({
       name: "accessibilityHint",
       value: "common.required",
     });
+    // Every field is required, so the form draws no asterisk.
+    expect(screen.queryByText(/\*/, { includeHiddenElements: true })).toBeNull();
   });
 
   it("toggles to the password layout and back", async () => {

@@ -65,7 +65,6 @@ const createStyles = (theme: Theme) =>
       // screen together: the link moves to its own line instead of running
       // off the edge.
       flexWrap: "wrap",
-      justifyContent: "center",
       // The link owns a 44 pt row; centre the sentence beside it on that row.
       alignItems: "center",
       marginTop: spacing.md,

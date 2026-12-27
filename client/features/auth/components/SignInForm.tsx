@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   methodToggle: {
-    alignSelf: "center",
+    alignSelf: "flex-start",
     paddingVertical: spacing.xs,
   },
 });

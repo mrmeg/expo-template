@@ -11,7 +11,7 @@ const PAGES: OnboardingPage[] = [
   {
     visual: <LanesToday sessions={3} />,
     title: "Free lanes, hour by hour",
-    description: "Pick a session to book a lane. Dark lanes are free, pale ones are taken.",
+    description: "Pick a session to book a lane. Solid lanes are free, faint ones are taken.",
   },
   {
     visual: <PoolPrices />,
