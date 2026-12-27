@@ -8,6 +8,7 @@ import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { useThemeStore } from "@mrmeg/expo-ui/state";
 
+import { APP_STYLES, DEFAULT_APP_STYLE } from "@/client/features/app/appStyleStore";
 import { DEMO_LOOKS } from "../looks";
 
 const mockRoute: { id?: string } = {};
@@ -119,7 +120,7 @@ describe("LookDetailScreen", () => {
     await view.unmount();
     expect(store().colorOverrides).toEqual({});
     expect(store().shapeOverrides).toEqual({});
-    expect(store().treatmentOverrides).toEqual({ chrome: "glass" });
+    expect(store().treatmentOverrides).toEqual(APP_STYLES.find(({ value }) => value === DEFAULT_APP_STYLE)?.look.treatments ?? {});
   });
 
   it("shows Refined's reference values although it applies no overrides", async () => {

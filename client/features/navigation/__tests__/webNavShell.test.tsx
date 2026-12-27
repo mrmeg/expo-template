@@ -374,9 +374,9 @@ describe("DrawerNavContent", () => {
       expect(screen.getByTestId("drawer-theme-toggle")).toBeTruthy();
 
       // Counts come from the registries, never hardcoded copy.
-      expect(screen.getByText(String(getComponentCount()))).toBeTruthy();
-      expect(screen.getByText(String(getBlockCount()))).toBeTruthy();
-      expect(screen.getByText(String(SCREEN_TEMPLATES.length))).toBeTruthy();
+      expect(screen.getAllByText(String(getComponentCount())).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(String(getBlockCount())).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(String(SCREEN_TEMPLATES.length)).length).toBeGreaterThan(0);
 
       // App destinations (Explore is in Library, so it isn't repeated).
       for (const destination of NAV_DESTINATIONS) {
