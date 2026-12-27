@@ -26,7 +26,7 @@ import * as React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Pressable as SlotPressable, View as SlotView } from "@rn-primitives/slot";
 import { composeRefs } from "../../lib/composeRefs";
-import { useFloatingOverlay } from "../../lib/floatingOverlays";
+import { useFloatingOverlay } from "../../lib/floatingOverlayRegistry";
 import { captureFieldFocus, hasTextField, restoreFieldFocus, type FieldFocus } from "../../lib/typingFocus";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
 import { preloadWhenIdle } from "./idlePreload";
@@ -70,8 +70,8 @@ const noop = () => {};
 /** Whether a ref holds a DOM element; a renderer without a DOM has no `Element`. */
 const isElement = (node: unknown): node is Element => typeof Element !== "undefined" && node instanceof Element;
 
-/** The popups `closeFloatingOverlays` closes, and whose queued open it drops. */
-const FLOATING = new Set(["dropdownMenu", "popover", "select", "tooltip"]);
+/** What `closeFloatingOverlays` closes only when asked for `dialogs`; the rest are popups. */
+const DIALOGS = new Set(["dialog", "alertDialog"]);
 
 /** What opens a list field besides Enter, which `Pressable` answers itself. */
 const LIST_OPEN_KEYS = [" ", "ArrowDown", "ArrowUp"];
@@ -411,10 +411,18 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
         pendingOpenRef.current = false;
       }, []);
 
-      // A press waits for the chunk here. If the screen changes first, the popup
-      // must not open over the next one. Registered after the chunk arrives too:
-      // the real trigger takes the press only later in that commit.
-      useFloatingOverlay(FLOATING.has(String(primitive)), cancelPendingOpen);
+      // A press, or an `open` of `true`, waits for the chunk here. If the screen
+      // changes first, the overlay must not open over the next one. Registered after
+      // the chunk arrives too: the real trigger takes the press only later in that
+      // commit.
+      useFloatingOverlay(
+        true,
+        () => {
+          cancelPendingOpen();
+          if (!engine && props.open === true && typeof props.onOpenChange === "function") props.onOpenChange(false);
+        },
+        DIALOGS.has(String(primitive)) ? "dialog" : "popup",
+      );
 
       const keepTriggerFocus = React.useCallback(() => {
         triggerFocusRef.current = true;

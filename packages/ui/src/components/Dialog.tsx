@@ -5,6 +5,7 @@ import * as AlertDialogPrimitive from "./overlayPrimitives/alertDialog";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
+import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
 import { durations, easings } from "../constants/motion";
 import { KeyboardAvoidingView } from "./KeyboardAvoidingView";
 import { useWindowInsets } from "../hooks/useWindowInsets";
@@ -272,6 +273,7 @@ function DialogContent({
   const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
   const safeAreaPadding = useDialogSafeAreaPadding();
   const { open, onOpenChange } = DialogPrimitive.useRootContext();
+  useFloatingOverlay(open, () => onOpenChange(false), "dialog");
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary(true);
   const textColor = getContrastingColor(
     theme.colors.popover,
@@ -488,6 +490,7 @@ function AlertDialogContent({
   const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
   const safeAreaPadding = useDialogSafeAreaPadding();
   const { open, onOpenChange } = AlertDialogPrimitive.useRootContext();
+  useFloatingOverlay(open, () => onOpenChange(false), "dialog");
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary();
   const textColor = getContrastingColor(
     theme.colors.popover,

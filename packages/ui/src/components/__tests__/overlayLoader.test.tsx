@@ -437,6 +437,50 @@ describe("lazy web overlay primitives resilience", () => {
     expect(screen.getByTestId("popover-body")).toBeTruthy();
   });
 
+  it("a dialog press waiting for the chunk is dropped by `dialogs`, not by the plain call", async () => {
+    for (const dialogs of [false, true]) {
+      const mockEngine = createMockEngine();
+      let arrive!: (engine: typeof mockEngine) => void;
+      const loader = createOverlayLoader(() => new Promise<typeof mockEngine>((resolve) => (arrive = resolve)));
+      const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+      const DialogRoot = lazyRoot("dialog", "Root");
+      const DialogTrigger = lazyPart("dialog", "Trigger");
+      const DialogContent = lazyPart("dialog", "Content");
+      const view = await render(
+        <DialogRoot>
+          <DialogTrigger>
+            <Text>Open</Text>
+          </DialogTrigger>
+          <DialogContent>
+            <Text testID="waiting-body">Body</Text>
+          </DialogContent>
+        </DialogRoot>,
+      );
+      await fireEvent.press(screen.getByRole("button"));
+      closeFloatingOverlays({ dialogs });
+      await act(async () => arrive(mockEngine));
+      await flushMicrotasks();
+      expect(screen.queryByTestId("waiting-body") === null).toBe(dialogs);
+      await view.unmount();
+    }
+  });
+
+  it("a dialog the app opened with `open` hears that it closed while it waits for the chunk", async () => {
+    const loader = createOverlayLoader(() => new Promise<ReturnType<typeof createMockEngine>>(() => {}));
+    const { lazyRoot } = createLazyOverlayHelpers(loader);
+    const DialogRoot = lazyRoot("dialog", "Root");
+    const onOpenChange = jest.fn();
+    const view = await render(<DialogRoot open onOpenChange={onOpenChange} />);
+    closeFloatingOverlays();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    closeFloatingOverlays({ dialogs: true });
+    expect(onOpenChange.mock.calls).toEqual([[false]]);
+
+    await view.rerender(<DialogRoot open={false} onOpenChange={onOpenChange} />);
+    closeFloatingOverlays({ dialogs: true });
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps Select.Value readable while the chunk is unavailable and opens once recovered", async () => {
     const mockEngine = createMockEngine();
     const loadModule = jest

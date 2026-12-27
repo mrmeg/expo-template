@@ -18,7 +18,7 @@ import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
-import { useFloatingOverlay } from "../lib/floatingOverlays";
+import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
 import { keepMovedFocus } from "../lib/typingFocus";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useMenuItemHighlight } from "../lib/menuItemHighlight";

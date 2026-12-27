@@ -1,0 +1,41 @@
+/**
+ * The label colors of a control that is drawn in the app's `primary`, which can
+ * be any color. Internal (the exports map blocks it).
+ */
+import { resolveRawColor, type ResolvedContrast, type Theme } from "../constants/colors";
+import { blackOrWhite, contrastRatio, MIN_TEXT_CONTRAST, mix, parseRgb, textInk, toHex } from "./colorContrast";
+
+interface InkTheme {
+  theme: Theme;
+  scheme: "light" | "dark";
+  contrast: ResolvedContrast;
+}
+
+/**
+ * `primary` as a label on the page, a card or a popover, each under `tint` of
+ * `primary` itself. The token as it is when it reads at 4.5:1 on all three,
+ * else a shade of it that does.
+ */
+export function primaryLabel({ theme, scheme, contrast }: InkTheme, tint = 0): string {
+  const { primary, foreground, background, card, popover } = theme.colors;
+  const raw = (color: string) => parseRgb(resolveRawColor(color, scheme, contrast));
+  const brand = raw(primary);
+  const toward = raw(foreground);
+  if (!brand || !toward) return primary;
+  const surfaces = [background, card, popover]
+    .map(raw)
+    .filter((surface) => surface !== null)
+    .map((surface) => mix(surface, brand, tint));
+  const ink = textInk(brand, toward, surfaces);
+  // The token itself, so on web it stays the CSS variable.
+  return toHex(ink) === toHex(brand) ? primary : toHex(ink);
+}
+
+/** `ink`, or black or white when `ink` does not read at 4.5:1 on a `primary` fill. */
+export function onPrimaryLabel({ theme, scheme, contrast }: InkTheme, ink: string): string {
+  const raw = (color: string) => parseRgb(resolveRawColor(color, scheme, contrast));
+  const fill = raw(theme.colors.primary);
+  const label = raw(ink);
+  if (!fill || !label || contrastRatio(label, fill) >= MIN_TEXT_CONTRAST) return ink;
+  return toHex(blackOrWhite(fill));
+}
