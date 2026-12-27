@@ -1,8 +1,8 @@
 # End-to-End Smoke Tests (Maestro)
 
 `.maestro/` holds a [Maestro](https://maestro.dev) suite covering what only a real
-native build exercises: the startup gate, the native tab bar, the onboarding shell
-branch, and the generated screen-template registry.
+native build exercises: the startup gate, the native tab bar, and the generated
+screen-template registry.
 
 The suite targets the **blank-env path** — no auth, no billing, no media storage.
 That is the state a fresh clone boots in, and the template must stay fully
@@ -12,14 +12,19 @@ explorable there (see `AGENTS.md`), so the flows need zero secrets.
 
 | Flow | What it proves |
 |------|----------------|
-| [`.maestro/launch.yml`](../.maestro/launch.yml) | Cold launch resolves `useAppStartup` (fonts, i18n, onboarding persistence, auth bootstrap), the splash hides, the onboarding gate renders. A provider crash or an unresolved gate fails here. |
-| [`.maestro/onboarding.yml`](../.maestro/onboarding.yml) | Both exits from the gate — paging all three pages, and Skip from page 1 — flip the persisted flag and swap the shell to the `(main)` Stack. |
+| [`.maestro/launch.yml`](../.maestro/launch.yml) | Cold launch resolves `useAppStartup` (fonts, i18n, onboarding persistence, auth bootstrap), the splash hides, the first tab renders. A provider crash or an unresolved gate fails here. |
 | [`.maestro/tabs.yml`](../.maestro/tabs.yml) | All four `NAV_DESTINATIONS` tabs (`client/features/navigation/navDestinations.ts`) mount and render: Explore, Media (fails closed), Profile, Settings. |
 | [`.maestro/templates.yml`](../.maestro/templates.yml) | Tapping the Pricing card on Explore reaches the rendered template, validating `client/templates/registry.generated` end to end. Also walks Explore → components gallery → the Button detail. |
 
 Every flow is independent and launches with `clearState: true`, wiping
 AsyncStorage including `has-seen-onboarding`, so the suite is idempotent and
 order-free.
+
+No flow covers the first run, because the template has no first-run pages
+(`FIRST_RUN_PAGES` in `client/features/app/firstRun.tsx`). An app that adds some
+asserts `onboarding-gate` in `launch.yml` and adds a flow for both ways out: the
+last page's button, and `onboarding-skip-button`. The other flows already step
+past the gate when it shows.
 
 ## Setup
 

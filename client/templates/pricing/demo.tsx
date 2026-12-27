@@ -32,34 +32,21 @@ const DEMO_CATALOG: readonly PlanDefinition[] = [
     label: "Free",
     stripePriceIdMonth: null,
     stripePriceIdYear: null,
-    features: ["Up to 3 projects", "Basic analytics", "Community support"],
+    features: ["3 projects", "1 person", "1 GB of files"],
   },
   {
     id: "pro",
     label: "Pro",
     stripePriceIdMonth: "price_demo_pro_month",
     stripePriceIdYear: "price_demo_pro_year",
-    features: [
-      "Unlimited projects",
-      "Advanced analytics",
-      "Priority support",
-      "Custom domains",
-      "Team collaboration",
-    ],
+    features: ["Unlimited projects", "10 people", "100 GB of files", "Your own domain"],
   },
   {
     id: "enterprise",
     label: "Enterprise",
     stripePriceIdMonth: "price_demo_enterprise_month",
     stripePriceIdYear: "price_demo_enterprise_year",
-    features: [
-      "Unlimited projects",
-      "Advanced analytics",
-      "Dedicated support",
-      "Custom domains",
-      "Team collaboration",
-      "White-label branding",
-    ],
+    features: ["Unlimited projects and people", "1 TB of files", "Your own domain", "Invoices with a purchase order number"],
   },
 ];
 
@@ -187,7 +174,7 @@ export default function ScreenPricingDemo() {
       subtitle={
         billingDisabled
           ? "Sample plans and prices. Billing is off in this build, so you can't buy one."
-          : "Start free, upgrade when you need more."
+          : "Sample plans and prices."
       }
       plans={plans}
       periodToggle={{
@@ -203,7 +190,6 @@ export default function ScreenPricingDemo() {
           size="sm"
           style={{
             color: theme.colors.mutedForeground,
-            textAlign: "center",
           }}
         >
           Subscriptions are processed by Stripe. You can cancel any time from

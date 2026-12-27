@@ -15,7 +15,7 @@ const APP = path.resolve(__dirname, "../../../app");
 
 const EXAMPLES: Record<string, string> = {
   "/components/[id]": "/components/Button",
-  "/blocks/[id]": "/blocks/hero",
+  "/blocks/[id]": "/blocks/sign-in-form",
   "/templates/[id]": "/templates/pricing",
   "/looks/[id]": "/looks/glass",
   "/server-alpha/[example]": "/server-alpha/anything",

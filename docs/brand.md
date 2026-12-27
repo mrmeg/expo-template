@@ -227,9 +227,17 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
-The showcase's sample avatar and the auth screen's logo `require` `icon.png`,
+The showcase's sample avatar and the small mark on the auth screen `require` `icon.png`,
 so they follow the mark automatically. `__tests__/brandAssets.test.ts` pins the
 sizes and the config wiring.
+
+## First run and sign-in
+
+Both show a real piece of the product or nothing. They start empty in
+`client/features/app/firstRun.tsx`: `FIRST_RUN_PAGES` (iOS and Android) and
+`SIGN_IN_VISUAL`. Fill them with something the app has, such as today's list or
+a photo of the place. Leave out a page that has nothing to show: an icon over a
+heading and a gray sentence is the first screen of every generated app.
 
 ## Looks
 

@@ -73,14 +73,8 @@ export const COMPONENT_CATEGORY_DESCRIPTIONS: Record<ComponentCategory, string> 
   typography: "Text and iconography, themed and font-overridable per host app.",
 };
 
-/** Chip order for block categories, matching mockups/03-blocks.html. */
-export const BLOCK_CATEGORIES: BlockCategory[] = [
-  "marketing",
-  "data",
-  "social-proof",
-  "auth",
-  "content",
-];
+/** Chip order for block categories. Add one here with its first block. */
+export const BLOCK_CATEGORIES: BlockCategory[] = ["auth"];
 
 export const BLOCK_CATEGORY_LABELS: Record<BlockCategory, string> = {
   marketing: "Marketing",
@@ -276,12 +270,8 @@ export const EXPLORE_RAIL_IDS = [
   "Skeleton",
 ] as const;
 
-/**
- * The block Explore spotlights. `stat-row` per mockups/05-mobile.html frame 1 —
- * it's the block that reads clearly at a glance and shows the recipe idea
- * (StatCard + SectionHeader) in one line.
- */
-export const EXPLORE_BLOCK_SPOTLIGHT_ID = "stat-row";
+/** The block Explore spotlights. */
+export const EXPLORE_BLOCK_SPOTLIGHT_ID = "sign-in-form";
 
 /**
  * The spotlight block's height in its Explore card, at 360 pt and wider (its

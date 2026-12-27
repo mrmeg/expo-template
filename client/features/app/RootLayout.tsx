@@ -27,6 +27,7 @@ import { ensureI18nInitialized, initI18n } from "@/client/features/i18n";
 import { validateClientEnv } from "@/client/lib/validateEnv";
 import { setupSentry } from "@/client/lib/sentry";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
+import { FIRST_RUN_PAGES } from "@/client/features/app/firstRun";
 import { useSafariThemeColorSync } from "@/client/features/app/safariThemeColor";
 import { useAppStyle } from "@/client/features/app/appStyleStore";
 import { SsrStyleFlush } from "@/client/features/app/SsrStyleFlush";
@@ -184,7 +185,7 @@ function RootLayoutContent() {
                     {/* First launch of the iOS or Android app. Never on web, where
                         an address opens its own page for a visitor, a shared
                         link and a crawler alike. */}
-                    {Platform.OS !== "web" && !hasSeenOnboarding ? (
+                    {Platform.OS !== "web" && FIRST_RUN_PAGES.length > 0 && !hasSeenOnboarding ? (
                       <OnboardingGate />
                     ) : (
                       <Stack

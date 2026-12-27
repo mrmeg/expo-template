@@ -7,8 +7,8 @@ import { OnboardingFlow, type OnboardingPage } from "../OnboardingFlow";
 // Its own file: the kit shares the Reduce Motion setting across mounts in a
 // module-level store, so turning it on here must not leak into the other suite.
 const pages: OnboardingPage[] = [
-  { id: "welcome", icon: "compass", title: "Welcome", description: "Start here" },
-  { id: "finish", icon: "check", title: "Finish", description: "You are ready" },
+  { id: "welcome", visual: null, title: "Welcome", description: "Start here" },
+  { id: "finish", visual: null, title: "Finish", description: "You are ready" },
 ];
 
 describe("OnboardingFlow under Reduce Motion", () => {

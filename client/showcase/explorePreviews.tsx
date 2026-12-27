@@ -25,7 +25,8 @@ import { Slider } from "@mrmeg/expo-ui/components/Slider";
 import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { Tabs, TabsList, TabsTrigger } from "@mrmeg/expo-ui/components/Tabs";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { StatRowBlock } from "@/client/blocks/stat-row/Block";
+import { SignInFormBlock } from "@/client/blocks/sign-in-form/Block";
+import { LanesToday } from "@/client/showcase/samplePool";
 
 /** A row of previews that should wrap rather than overflow a narrow card. */
 export function Row({ children, gap = spacing.sm }: { children: React.ReactNode; gap?: number }) {
@@ -115,5 +116,5 @@ export function ExplorePreview({ id, missing = null }: ExplorePreviewProps) {
 
 /** The block Explore spotlights (`EXPLORE_BLOCK_SPOTLIGHT_ID`). */
 export function ExploreSpotlight({ style }: { style?: StyleProp<ViewStyle> }) {
-  return <StatRowBlock style={style} />;
+  return <SignInFormBlock visual={<LanesToday sessions={2} />} title="Sign in to book a lane" style={style} />;
 }

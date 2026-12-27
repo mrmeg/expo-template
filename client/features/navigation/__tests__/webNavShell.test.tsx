@@ -494,14 +494,14 @@ describe("DrawerNavContent", () => {
   });
 
   it("lists every block on a block's page, and marks the open one", async () => {
-    route.pathname = `/blocks/${BLOCKS[1].id}`;
+    route.pathname = `/blocks/${BLOCKS[0].id}`;
     await render(<DrawerNavContent />);
 
     const nav = within(screen.getByTestId("drawer-block-nav"));
     for (const block of BLOCKS) {
       expect(nav.getByText(block.label)).toBeTruthy();
       expect(screen.getByTestId(`drawer-block-${block.id}`).props.accessibilityState?.selected).toBe(
-        block.id === BLOCKS[1].id,
+        block.id === BLOCKS[0].id,
       );
     }
     expect(screen.getByTestId("drawer-nav-blocks").props.accessibilityState?.selected).toBe(true);

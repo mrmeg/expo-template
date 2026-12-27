@@ -63,7 +63,7 @@ const PAGES = new Map<string, PageSeo>([
     "/blocks",
     page(
       "Blocks",
-      "Composed sections between a component and a full screen: hero, feature grid, stat row, CTA banner, FAQ, and sign-in form.",
+      "Composed sections between a component and a full screen, starting with a sign-in form that shows the product beside it.",
     ),
   ],
   [

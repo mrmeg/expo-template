@@ -5,9 +5,9 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { OnboardingFlow, type OnboardingPage } from "../OnboardingFlow";
 
 const pages: OnboardingPage[] = [
-  { id: "welcome", icon: "compass", title: "Welcome", description: "Start here" },
-  { id: "explore", icon: "compass", title: "Explore", description: "See what is available" },
-  { id: "finish", icon: "check", title: "Finish", description: "You are ready" },
+  { id: "welcome", visual: null, title: "Welcome", description: "Start here" },
+  { id: "explore", visual: null, title: "Explore", description: "See what is available" },
+  { id: "finish", visual: null, title: "Finish", description: "You are ready" },
 ];
 
 describe("OnboardingFlow", () => {

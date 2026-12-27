@@ -16,12 +16,8 @@ import React from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { notify } from "@mrmeg/expo-ui/state";
 
-import { CtaBannerBlock } from "@/client/blocks/cta-banner/Block";
-import { FaqSectionBlock } from "@/client/blocks/faq-section/Block";
-import { FeatureGridBlock } from "@/client/blocks/feature-grid/Block";
-import { HeroBlock } from "@/client/blocks/hero/Block";
 import { SignInFormBlock } from "@/client/blocks/sign-in-form/Block";
-import { StatRowBlock } from "@/client/blocks/stat-row/Block";
+import { LanesToday } from "@/client/showcase/samplePool";
 
 /**
  * The one prop every block shares. Blocks own their outer padding (they're
@@ -32,26 +28,12 @@ export interface BlockStageProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** The names behind the sign-in block's default provider ids. */
-const SOCIAL_NAMES: Record<string, string> = { apple: "Apple", google: "Google" };
-
 export const BLOCK_STAGES: Record<string, (props: BlockStageProps) => React.ReactElement> = {
-  hero: (props) => (
-    <HeroBlock
-      primaryAction={{ label: "Get started", onPress: () => notify.info("You pressed Get started") }}
-      {...props}
-    />
-  ),
-  "feature-grid": (props) => <FeatureGridBlock {...props} />,
-  "stat-row": (props) => <StatRowBlock {...props} />,
-  "cta-banner": (props) => (
-    <CtaBannerBlock onAction={() => notify.info("You pressed Create a screen")} {...props} />
-  ),
-  "faq-section": (props) => <FaqSectionBlock {...props} />,
   "sign-in-form": (props) => (
     <SignInFormBlock
+      visual={<LanesToday sessions={2} />}
+      title="Sign in to book a lane"
       onSubmit={() => notify.info("You pressed Sign in")}
-      onSocialPress={(id) => notify.info(`You pressed Continue with ${SOCIAL_NAMES[id] ?? id}`)}
       {...props}
     />
   ),

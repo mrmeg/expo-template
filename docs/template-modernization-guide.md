@@ -122,7 +122,7 @@ Pick the largest scale that fits before dropping to the one below.
 | Scale | Lives in | Browse at | Use for |
 |-------|----------|-----------|---------|
 | 01 Components | `packages/ui/src/components/` | `app/(main)/(demos)/components/` (card grid + per-component detail) | A single primitive: a button, an input, a sheet |
-| 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: hero, feature grid, stat row |
+| 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: the sign-in form beside a piece of the product |
 | 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (rows → a page per template with its folder, usage and commands, and the live screen) | A complete screen you adapt rather than compose |
 
 The Explore tab (`app/(main)/(tabs)/index.tsx`) is the entry point: a search field
@@ -256,12 +256,11 @@ block composes — which the gallery renders as links into the component detail.
 
 | Block | Category | Use for |
 |-------|----------|---------|
-| Hero | marketing | Landing headline, subcopy, primary/secondary actions |
-| Feature grid | marketing | Three-up capability grid with icons |
-| Stat row | data | A row of metrics with change indicators |
-| CTA banner | marketing | A single mid-page conversion prompt |
-| FAQ section | content | Accordion of common questions |
-| Sign-in form | auth | Email/password entry with social options |
+| Sign-in form | auth | Email and password entry beside a real piece of the product |
+
+There is no hero, feature grid, stat row, banner or testimonial to copy. Those
+parts say nothing about a product and make two apps look alike. Write a landing
+page as one page that shows the thing: the Product page template.
 
 Reach for a block before hand-composing a section out of primitives, and before
 copying a whole screen template you only need one band of.
@@ -276,12 +275,10 @@ those metas into `client/templates/registry.generated.ts`; navigate by an entry'
 
 | Template | Category | Use for |
 |----------|----------|---------|
-| Welcome | marketing | First-run welcome and authentication entry |
-| Hero | marketing | Landing page: centered and full-bleed variants |
+| Welcome | marketing | First run: a real piece of the product, then the way in |
+| Product page | marketing | What it is, the thing itself, and the facts people ask for |
 | Pricing | marketing | Plans, billing intervals, comparison states |
-| Testimonials | marketing | Snap-scrolling social proof |
 | Dashboard | data | Metrics, charts, activity feeds |
-| Stats | data | Metric grid with change indicators |
 | List | content | Searchable lists, refresh, loading and empty states |
 | Card Grid | content | Filterable card collections |
 | Detail / Hero | content | Object detail pages with prominent media |

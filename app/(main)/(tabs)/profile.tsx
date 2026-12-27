@@ -382,7 +382,6 @@ function ProfileScreen() {
             <ItemGroup title="Danger zone">
               {isAuthenticated && (
                 <Item onPress={handleSignOut}>
-                  <Icon name="log-out" size={20} color={theme.colors.destructive} />
                   <ItemContent>
                     <ItemTitle style={styles.destructiveLabel}>Sign out</ItemTitle>
                   </ItemContent>
@@ -390,7 +389,6 @@ function ProfileScreen() {
               )}
               {capabilities.canDeleteAccount && (
                 <Item onPress={handleDeleteAccount}>
-                  <Icon name="trash" size={20} color={theme.colors.destructive} />
                   <ItemContent>
                     <ItemTitle style={styles.destructiveLabel}>Delete account</ItemTitle>
                   </ItemContent>

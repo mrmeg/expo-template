@@ -112,9 +112,7 @@ export const MAIN_STACK_SCREENS: readonly MainStackScreen[] = [
   { name: "(demos)/screen-search", options: { title: "Search results screen", ...webHeaderLeft } },
   { name: "(demos)/screen-error", options: { title: "Error screen", ...webHeaderLeft } },
   { name: "(demos)/screen-faq", options: { title: "FAQ screen", ...webHeaderLeft } },
-  { name: "(demos)/screen-hero", options: { title: "Hero screen", ...webHeaderLeft } },
-  { name: "(demos)/screen-stats", options: { title: "Stats screen", ...webHeaderLeft } },
-  { name: "(demos)/screen-testimonials", options: { title: "Testimonials screen", ...webHeaderLeft } },
+  { name: "(demos)/screen-product", options: { title: "Product page", ...webHeaderLeft } },
 ] as const;
 
 /**

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View, StyleSheet, Platform, type ViewStyle } from "react-native";
+import { View, StyleSheet, Platform } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useIsFocused } from "expo-router";
 import { Image } from "expo-image";
@@ -16,7 +16,7 @@ import { VerifyEmailForm } from "./VerifyEmailForm";
 const EMAIL_OTP_CODE_LENGTH = 8;
 import { ResetPasswordForm } from "./ResetPasswordForm";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
-import { SerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { useAuth } from "../hooks/useAuth";
 import {
   getSocialAuthProviders,
@@ -25,7 +25,7 @@ import {
   type SocialAuthProviderName,
 } from "../provider";
 import { useAuthStore } from "../stores/authStore";
-import { useTheme, useTreatment, useWindowInsets, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { useScreenChrome } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -91,6 +91,8 @@ interface AuthScreenProps {
   onAuthenticated?: () => void;
   /** The form title's heading level on web: 2 under a page that shows its own title. @default 1 */
   titleLevel?: 1 | 2;
+  /** One real piece of the product, above the form. `AuthGate` passes the app's (`client/features/app/firstRun.tsx`). */
+  visual?: React.ReactNode;
 }
 
 async function resendVerificationCode(
@@ -117,6 +119,7 @@ export function AuthScreen({
   initialView = "sign-in",
   onAuthenticated,
   titleLevel = 1,
+  visual,
 }: AuthScreenProps) {
   // Screens under the top one stay in the document on web, and only the top
   // one's title is the page's `<h1>`.
@@ -627,7 +630,7 @@ export function AuthScreen({
     });
 
   return (
-    <AuthScreenFrame styles={styles} theme={theme} appName={appName}>
+    <AuthScreenFrame styles={styles} appName={appName} visual={visual}>
       <AuthTitleLevelContext value={focused ? titleLevel : 2}>
         <AuthViewFields
           view={view}
@@ -665,16 +668,15 @@ type AuthScreenStyles = ReturnType<typeof createStyles>;
 
 function AuthScreenFrame({
   styles,
-  theme,
   appName,
+  visual,
   children,
 }: {
   styles: AuthScreenStyles;
-  theme: Theme;
   appName: string;
+  visual?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const glassChrome = useTreatment("chrome") === "glass";
   // Under the app's transparent header (the Profile tab, the auth demo) the
   // header's full height, status bar included, clears the top; without one
   // the safe area does. The content centres in what is left and scrolls when
@@ -705,27 +707,19 @@ function AuthScreenFrame({
         style={styles.content}
         contentContainerStyle={isTabRoute ? undefined : { paddingBottom: insets.bottom }}
       >
-        <View style={styles.logoContainer}>
-          <View
-            style={[
-              styles.logoFrame,
-              glassChrome
-                ? ({ boxShadow: `0px 14px 110px -18px ${withAlpha(theme.colors.accent, 0.16)}` } as ViewStyle)
-                : null,
-            ]}
-          >
+        <View style={styles.top}>
+          <View style={styles.name}>
             <Image
               source={require("@/assets/images/icon.png")}
-              // Decorative: the app's name is the text below it.
+              // Decorative: the app's name is the text beside it.
               alt=""
               accessible={false}
               style={styles.logo}
               contentFit="contain"
             />
+            <SansSerifBoldText>{appName}</SansSerifBoldText>
           </View>
-          <SerifText size="xl" style={{ color: theme.colors.link }}>
-            {appName}
-          </SerifText>
+          {visual}
         </View>
 
         {children}
@@ -919,19 +913,26 @@ const createStyles = (theme: Theme) =>
     tabBarSpace: {
       height: TAB_BAR_HEIGHT,
     },
-    logoContainer: {
-      alignItems: "center",
-      paddingTop: spacing.xl,
-      marginBottom: spacing.sm,
+    // The forms' own column (`authFormStyles.formWrapper`), so the name, the
+    // product and the fields share one left edge.
+    top: {
+      width: "100%",
+      maxWidth: 400 + spacing.screenPadding * 2,
+      alignSelf: "center",
+      paddingHorizontal: spacing.screenPadding,
+      paddingTop: spacing.lg,
+      paddingBottom: spacing.lg,
+      gap: spacing.lg,
     },
-    logoFrame: {
-      borderRadius: spacing.radiusLg,
-      marginBottom: spacing.sm,
+    name: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
     },
     logo: {
-      width: 72,
-      height: 72,
-      borderRadius: spacing.radiusLg,
+      width: 28,
+      height: 28,
+      borderRadius: spacing.radiusSm,
     },
   });
 
