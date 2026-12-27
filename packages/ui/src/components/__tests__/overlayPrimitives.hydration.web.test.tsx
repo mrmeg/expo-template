@@ -227,6 +227,68 @@ describe("web overlay SSR and hydration parity", () => {
     });
   });
 
+  describe("a dialog the app opened, whose chunk failed to load", () => {
+    async function openWhileUnreachable() {
+      const engine = { dialog: { ...createSimpleEngine().dialog, Content: () => <Text>Discard changes?</Text> } };
+      let reachable = false;
+      const loadModule = jest.fn(async () => {
+        if (!reachable) throw new Error("offline");
+        return engine;
+      });
+      const { lazyRoot, lazyPart } = createLazyOverlayHelpers(createOverlayLoader(loadModule));
+      const Root = lazyRoot("dialog", "Root") as React.ElementType;
+      const Content = lazyPart("dialog", "Content") as React.ElementType;
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
+      const root = createRoot(host);
+      const show = (open: boolean) =>
+        act(async () => {
+          root.render(
+            <View>
+              <button onClick={(event) => event.stopPropagation()}>Cancel</button>
+              <Root open={open}>
+                <Content />
+              </Root>
+            </View>,
+          );
+        });
+      await show(true);
+      expect(loadModule).toHaveBeenCalledTimes(1);
+      return {
+        loadModule,
+        show,
+        reconnect: () => (reachable = true),
+        press: () => act(async () => host.querySelector("button")?.click()),
+        comeOnline: () => act(async () => void dom.window.dispatchEvent(new dom.window.Event("online"))),
+        text: () => host.textContent,
+        unmount: () => act(async () => root.unmount()),
+      };
+    }
+
+    it.each(["press", "comeOnline"] as const)("shows it after the next %s once the chunk can be reached", async (again) => {
+      const dialog = await openWhileUnreachable();
+      await dialog[again]();
+      expect(dialog.loadModule).toHaveBeenCalledTimes(2);
+      expect(dialog.text()).not.toContain("Discard changes?");
+      dialog.reconnect();
+      await dialog[again]();
+      expect(dialog.text()).toContain("Discard changes?");
+      await dialog.press();
+      expect(dialog.loadModule).toHaveBeenCalledTimes(3);
+      await dialog.unmount();
+    });
+
+    it("stops asking once the app closes it", async () => {
+      const dialog = await openWhileUnreachable();
+      await dialog.show(false);
+      await dialog.press();
+      await dialog.comeOnline();
+      expect(dialog.loadModule).toHaveBeenCalledTimes(1);
+      await dialog.unmount();
+    });
+  });
+
   describe("a chunk that arrives while the user is in a text field", () => {
     async function mountSearch(place: "inside the trigger" | "beside the trigger") {
       const engine = { popover: requireWebPrimitive("popover") } as unknown as Record<"popover", Record<string, React.ElementType>>;
