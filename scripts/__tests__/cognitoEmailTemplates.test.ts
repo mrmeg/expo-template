@@ -334,7 +334,7 @@ describe("CLI helpers", () => {
   });
 
   it("derives the region from the pool id", () => {
-    expect(regionFromPoolId("us-east-1_MdMJDKWUx")).toBe("us-east-1");
+    expect(regionFromPoolId("us-east-1_TestPool1")).toBe("us-east-1");
     expect(regionFromPoolId("eu-west-2_abc")).toBe("eu-west-2");
     expect(regionFromPoolId("nonsense")).toBeUndefined();
   });

@@ -1,3 +1,6 @@
+# the real deploy config: account, bucket, zone and namespace ids (copy wrangler.example.jsonc)
+wrangler.jsonc
+
 # wrangler local state (dev sessions, build cache)
 .wrangler/
 
