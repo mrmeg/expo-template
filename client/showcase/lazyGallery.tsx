@@ -19,7 +19,7 @@
  */
 
 import React, { Suspense } from "react";
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Hydrated } from "@mrmeg/expo-ui/components/Hydrated";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
@@ -76,7 +76,7 @@ export function LazyBlockStage({ fallback, ...props }: BlockStageProps & ClientO
 }
 
 /**
- * The Explore tab's own split point: its rail and spotlight, without the cluster
+ * The Explore tab's own split point: its rail, without the cluster
  * (see `explorePreviews.tsx`). A different module from `gallery.tsx`, so this is
  * not a second way into the cluster.
  */
@@ -86,24 +86,11 @@ const ExplorePreviewLazy = React.lazy(async () => ({
   default: (await loadExplorePreviews()).ExplorePreview,
 }));
 
-const ExploreSpotlightLazy = React.lazy(async () => ({
-  default: (await loadExplorePreviews()).ExploreSpotlight,
-}));
-
 /** A rail preview for the Explore tab, loaded on demand (client-only). */
 export function LazyExplorePreview({ fallback, ...props }: ExplorePreviewProps & ClientOnlyProps) {
   return (
     <ClientOnly fallback={fallback}>
       <ExplorePreviewLazy {...props} />
-    </ClientOnly>
-  );
-}
-
-/** The Explore tab's block spotlight, loaded on demand (client-only). */
-export function LazyExploreSpotlight({ fallback, style }: { style?: StyleProp<ViewStyle> } & ClientOnlyProps) {
-  return (
-    <ClientOnly fallback={fallback}>
-      <ExploreSpotlightLazy style={style} />
     </ClientOnly>
   );
 }

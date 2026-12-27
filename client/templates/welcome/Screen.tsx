@@ -1,17 +1,14 @@
-import React, { ReactNode, useState } from "react";
+import React, { ReactNode } from "react";
 import {
   View,
   StyleSheet,
-  Platform,
   StyleProp,
   ViewStyle,
 } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
-import { SectionHeader } from "@mrmeg/expo-ui/components/SectionHeader";
+import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
-import { Icon, type IconName } from "@mrmeg/expo-ui/components/Icon";
 import { Separator } from "@mrmeg/expo-ui/components/Separator";
 import { Screen, type ScreenEdges } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
@@ -39,10 +36,15 @@ export interface WelcomeSocialProvider {
 }
 
 export interface WelcomeScreenProps {
+  /**
+   * One real piece of the product: today's list, a photo of the place, the
+   * thing it makes. Not a logo, an icon or a drawing of an idea. Without it
+   * this screen could belong to any app, so it is required.
+   */
+  visual: ReactNode;
+  /** What the person gets, in the product's own words. "Welcome" says nothing. */
   title: string;
   subtitle?: string;
-  logo?: ReactNode;
-  logoIcon?: IconName;
   primaryAction: WelcomeAction;
   secondaryAction?: WelcomeAction;
   socialProviders?: WelcomeSocialProvider[];
@@ -56,11 +58,14 @@ export interface WelcomeScreenProps {
 // Component
 // ---------------------------------------------------------------------------
 
+/**
+ * The product on top and the way in below it; side by side where both fit.
+ * Plain flex wrap does that, so the server's HTML is right at any width.
+ */
 export function WelcomeScreen({
+  visual,
   title,
   subtitle,
-  logo,
-  logoIcon,
   primaryAction,
   secondaryAction,
   socialProviders,
@@ -70,11 +75,6 @@ export function WelcomeScreen({
 }: WelcomeScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
-  // The hero takes two thirds of the free height and centres in it. Its
-  // content's own height is its floor, so when the screen is too short for
-  // it (a large text size) the page scrolls instead of the heading being
-  // pushed off the top.
-  const [heroContentHeight, setHeroContentHeight] = useState(0);
 
   return (
     <Screen
@@ -86,31 +86,16 @@ export function WelcomeScreen({
       scrollProps={{ showsVerticalScrollIndicator: false }}
       testID="welcome-screen"
     >
-      {/* Top spacer */}
-      <View style={styles.spacer} />
-
-      {/* Logo + Title */}
-      <View style={[styles.hero, { minHeight: heroContentHeight }]}>
-        <View
-          style={styles.heroContent}
-          onLayout={(event) => setHeroContentHeight(Math.ceil(event.nativeEvent.layout.height))}
-        >
-          {logo ? (
-            <View>{logo}</View>
-          ) : (
-            logoIcon && (
-              <View style={styles.logoContainer}>
-                <Icon name={logoIcon} size={48} color={theme.colors.primaryForeground} decorative />
-              </View>
-            )
-          )}
-
-          <SectionHeader align="center" title={title} description={subtitle} />
-        </View>
+      <View style={styles.half} testID="welcome-visual">
+        {visual}
       </View>
 
-      {/* Bottom actions */}
-      <View style={styles.actions}>
+      <View style={[styles.half, styles.actions]}>
+        <View style={styles.words}>
+          <StyledText semantic="title">{title}</StyledText>
+          {!!subtitle && <SansSerifText style={styles.subtitle}>{subtitle}</SansSerifText>}
+        </View>
+
         {/* Social providers */}
         {socialProviders && socialProviders.length > 0 && (
           <>
@@ -184,44 +169,36 @@ export function WelcomeScreen({
 // Styles
 // ---------------------------------------------------------------------------
 
-/** The actions column's width on a wide window. */
-const MAX_ACTIONS_WIDTH = 400;
-
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    // On a phone the two halves wrap onto two lines and take the top and the
+    // bottom of the screen; on a wide window they share one line.
     content: {
       flexGrow: 1,
-    },
-    spacer: {
-      flex: 1,
-    },
-    hero: {
-      alignItems: "center",
-      flex: 2,
-      justifyContent: "center",
-    },
-    heroContent: {
-      alignSelf: "stretch",
-      alignItems: "center",
-    },
-    logoContainer: {
-      width: 80,
-      height: 80,
-      borderRadius: spacing.radiusXl,
-      // `primary`, not the accent: the white glyph needs a fill it reads on.
-      backgroundColor: theme.colors.primary,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: spacing.lg,
-    },
-    // Capped and centred: full-width buttons on a desktop window are a
-    // thousand pixels wide.
-    actions: {
-      alignSelf: "center",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignContent: "space-between",
+      columnGap: spacing.xxl,
+      rowGap: spacing.xl,
       width: "100%",
-      maxWidth: MAX_ACTIONS_WIDTH,
+      maxWidth: 960,
+      alignSelf: "center",
+      paddingVertical: spacing.lg,
+    },
+    half: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 320,
+    },
+    words: {
+      gap: spacing.xs,
+      paddingBottom: spacing.sm,
+    },
+    subtitle: {
+      color: theme.colors.mutedForeground,
+    },
+    actions: {
       gap: spacing.sm,
-      paddingBottom: spacing.lg,
     },
     socialContainer: {
       gap: spacing.sm,
@@ -244,7 +221,6 @@ const createStyles = (theme: Theme) =>
     },
     footerText: {
       color: theme.colors.mutedForeground,
-      textAlign: "center",
       marginTop: spacing.sm,
     },
   });

@@ -19,7 +19,7 @@ tree and stay off until their env is set, so a fresh clone runs with no `.env`.
   style) and Classic. [`docs/brand.md`](docs/brand.md) has the palette, the
   type roles and what a fork replaces.
 - **A gallery in the app.** Components with live previews and a detail page
-  each, 6 blocks (composed sections of a screen), 17 screen templates to copy,
+  each, 1 block (a composed section of a screen), 15 screen templates to copy,
   and five reference looks (Refined, Classic, Meridian, Glass, Editorial) that
   restyle the whole app while their page is open.
 - **Server-rendered web.** Every web route renders per request on a Bun
@@ -76,8 +76,9 @@ bun run init    # Optional: the app's name, tabs, main color and auth provider
 bun run web     # Expo dev server for web, on http://localhost:8081
 ```
 
-The app opens on Explore, the home screen that links every gallery; the iOS and
-Android apps show a three-page onboarding flow first, once. No `.env` is needed:
+The app opens on Explore, the home screen that links every gallery. There is no
+first run until you add pages that show your product
+(`client/features/app/firstRun.tsx`). No `.env` is needed:
 auth, billing, media, Sentry and the database are off until configured.
 
 - **iOS and Android:** `bun run ios` or `bun run android` compiles a

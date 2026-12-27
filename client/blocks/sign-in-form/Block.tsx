@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { ReactNode, useState } from "react";
 import { View, StyleSheet, StyleProp, ViewStyle } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -22,26 +22,26 @@ export interface SignInFormSocialProvider {
 }
 
 export interface SignInFormBlockProps {
+  /**
+   * One real piece of the product beside or under the form: what is behind the
+   * sign-in. A form on its own is the same in every app, so it is required.
+   */
+  visual: ReactNode;
   /** Form heading. */
   title?: string;
-  /** Supporting copy below the heading. */
+  /** Supporting copy below the heading. None by default: the heading says it. */
   description?: string;
   /** Submit button label. */
   submitLabel?: string;
   /** Called with the current field values when the submit button is pressed. */
   onSubmit?: (values: { email: string; password: string }) => void;
-  /** Social buttons below the separator — pass `[]` to hide the whole group. */
+  /** Social buttons below the separator, for the providers you really offer. None by default. */
   socialProviders?: SignInFormSocialProvider[];
   /** Called with the provider id when a social button is pressed. */
   onSocialPress?: (providerId: string) => void;
   /** Container style override. */
   style?: StyleProp<ViewStyle>;
 }
-
-const DEFAULT_SOCIAL_PROVIDERS: SignInFormSocialProvider[] = [
-  { id: "apple", label: "Continue with Apple" },
-  { id: "google", label: "Continue with Google" },
-];
 
 // ---------------------------------------------------------------------------
 // Component
@@ -52,8 +52,8 @@ const DEFAULT_SOCIAL_PROVIDERS: SignInFormSocialProvider[] = [
  *
  * The credential-form *section*: `Label` + `TextInput` pairs, a submit
  * `Button`, a `Separator` divider, and one outline button per social provider,
- * laid flat on the container's gutter in a column capped at 400pt and centred
- * on wide screens. Deliberately presentational — it owns only the two field
+ * laid flat on the container's gutter, under one real piece of the product or
+ * beside it where both fit. Deliberately presentational — it owns only the two field
  * values and hands them to `onSubmit`.
  *
  * For a production sign-in with validation, i18n, error states, and keyboard
@@ -63,18 +63,20 @@ const DEFAULT_SOCIAL_PROVIDERS: SignInFormSocialProvider[] = [
  * @example
  * ```tsx
  * <SignInFormBlock
- *   title="Welcome back"
+ *   visual={<LanesToday />}
+ *   title="Sign in to book a lane"
  *   onSubmit={({ email, password }) => signIn(email, password)}
  *   onSocialPress={(id) => startOAuth(id)}
  * />
  * ```
  */
 export function SignInFormBlock({
-  title = "Welcome back",
-  description = "Sign in to continue to your workspace.",
+  visual,
+  title = "Sign in",
+  description,
   submitLabel = "Sign in",
   onSubmit,
-  socialProviders = DEFAULT_SOCIAL_PROVIDERS,
+  socialProviders = [],
   onSocialPress,
   style: styleOverride,
 }: SignInFormBlockProps) {
@@ -86,9 +88,9 @@ export function SignInFormBlock({
 
   return (
     <View style={[styles.container, styleOverride]}>
-      <View style={styles.form}>
+      <View style={[styles.half, styles.form]}>
         <View style={styles.heading}>
-          <SansSerifBoldText size="lg" style={styles.title}>
+          <SansSerifBoldText size="lg">
             {title}
           </SansSerifBoldText>
           {!!description && (
@@ -156,6 +158,9 @@ export function SignInFormBlock({
           </>
         )}
       </View>
+      <View style={styles.half} testID="block-sign-in-visual">
+        {visual}
+      </View>
     </View>
   );
 }
@@ -173,23 +178,28 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.background,
       paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.xl,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: spacing.xxl,
+      rowGap: spacing.xl,
+      width: "100%",
+      maxWidth: 960,
+      alignSelf: "center",
+    },
+    // Side by side where both fit, one above the other where they do not.
+    half: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 280,
     },
     form: {
-      width: "100%",
-      maxWidth: 400,
-      alignSelf: "center",
       gap: spacing.md,
     },
     heading: {
-      alignItems: "center",
       gap: spacing.xxs,
-    },
-    title: {
-      textAlign: "center",
     },
     description: {
       color: theme.colors.mutedForeground,
-      textAlign: "center",
     },
     field: {
       gap: spacing.xs,

@@ -163,7 +163,6 @@ jest.mock("@/client/showcase/lazyGallery", () => {
     LazyPreview: gallery.Preview,
     LazyBlockStage: gallery.BlockStage,
     LazyExplorePreview: explore.ExplorePreview,
-    LazyExploreSpotlight: explore.ExploreSpotlight,
   };
 });
 
@@ -372,14 +371,16 @@ describe("Explore", () => {
     expect(screen.queryByTestId("explore-search-results")).toBeNull();
   });
 
-  it("finds hits across all three tiers from one query", async () => {
+  it("finds hits in all three tiers", async () => {
     await render(<ExploreScreen />);
 
-    await fireEvent.changeText(screen.getByTestId("explore-search"), "hero");
-
-    // `hero` is a block id and a template id; the badge is what tells them apart.
-    expect(screen.getByTestId("explore-hit-block-hero")).toBeTruthy();
-    expect(screen.getByTestId("explore-hit-template-hero")).toBeTruthy();
+    for (const [kind, entries] of [["component", COMPONENTS], ["block", BLOCKS], ["template", SCREEN_TEMPLATES]] as const) {
+      // `init` can prune every template, so a tier may be empty.
+      for (const entry of entries.slice(0, 1)) {
+        await fireEvent.changeText(screen.getByTestId("explore-search"), entry.id);
+        expect(screen.getByTestId(`explore-hit-${kind}-${entry.id}`)).toBeTruthy();
+      }
+    }
   });
 });
 
@@ -491,22 +492,18 @@ describe("blocks gallery", () => {
     await render(<BlocksGalleryScreen />);
 
     // Strings owned by the block components themselves.
-    expect(screen.getByText("A starting point for your app")).toBeTruthy();
-    expect(screen.getByText("Common questions")).toBeTruthy();
-    expect(screen.getByText("Welcome back")).toBeTruthy();
+    expect(screen.getByText("Sign in to book a lane")).toBeTruthy();
   });
 
   it("lists each block's recipe as links into the component detail", async () => {
     await render(<BlocksGalleryScreen />);
 
-    const statRow = BLOCKS.find((block) => block.id === "stat-row");
-    expect(statRow).toBeTruthy();
-
-    // Scoped to the card: recipes overlap (several blocks use SectionHeader), so
-    // the chip testIDs are only unique within a block.
-    const card = within(screen.getByTestId("block-card-stat-row"));
-    for (const componentId of statRow!.recipe) {
-      expect(card.getByTestId(`recipe-chip-${componentId}`)).toBeTruthy();
+    for (const block of BLOCKS) {
+      // Scoped to the card: recipes overlap, so the chip testIDs are only unique within a block.
+      const card = within(screen.getByTestId(`block-card-${block.id}`));
+      for (const componentId of block.recipe) {
+        expect(card.getByTestId(`recipe-chip-${componentId}`)).toBeTruthy();
+      }
     }
   });
 
@@ -522,8 +519,9 @@ describe("blocks gallery", () => {
 
     await fireEvent.press(screen.getByTestId("blocks-chips-auth"));
 
-    expect(screen.getByTestId("block-card-sign-in-form")).toBeTruthy();
-    expect(screen.queryByTestId("block-card-hero")).toBeNull();
+    for (const block of BLOCKS) {
+      expect(screen.queryByTestId(`block-card-${block.id}`) !== null).toBe(block.category === "auth");
+    }
   });
 
   // "Social proof 0" shipped as a tappable chip whose only effect was to empty
@@ -534,7 +532,6 @@ describe("blocks gallery", () => {
 
     const counts = countByCategory(BLOCKS, BLOCK_CATEGORIES);
     const empty = BLOCK_CATEGORIES.filter((category) => counts[category] === 0);
-    expect(empty).toContain("social-proof");
 
     for (const category of empty) {
       expect(screen.queryByTestId(`blocks-chips-${category}`)).toBeNull();
@@ -621,7 +618,7 @@ describe("templates gallery", () => {
 
   it("shows the registry id on each card so a folder is findable", async () => {
     await render(<TemplatesGalleryScreen />);
-    expect(screen.getByText("detail-hero")).toBeTruthy();
+    for (const entry of SCREEN_TEMPLATES) expect(screen.getByText(entry.id)).toBeTruthy();
   });
 });
 
@@ -880,17 +877,23 @@ describe("block detail", () => {
   });
 
   it("says what each recipe component is for", async () => {
-    routeParams.id = "hero";
+    routeParams.id = "sign-in-form";
     await render(<BlockDetailScreen />);
     const recipe = within(screen.getByTestId("block-detail-recipe"));
     expect(recipe.getByText(COMPONENT_PURPOSE.Button.useFor)).toBeTruthy();
   });
 
   it("pages to the blocks either side", async () => {
-    routeParams.id = BLOCKS[1].id;
-    await render(<BlockDetailScreen />);
-    expect(within(screen.getByTestId("block-detail-pager-previous")).getByText(BLOCKS[0].label)).toBeTruthy();
-    expect(within(screen.getByTestId("block-detail-pager-next")).getByText(BLOCKS[2].label)).toBeTruthy();
+    for (const [index, block] of BLOCKS.entries()) {
+      routeParams.id = block.id;
+      const view = await render(<BlockDetailScreen />);
+      for (const [side, neighbour] of [["previous", BLOCKS[index - 1]], ["next", BLOCKS[index + 1]]] as const) {
+        const link = screen.queryByTestId(`block-detail-pager-${side}`);
+        if (neighbour) expect(within(link!).getByText(neighbour.label)).toBeTruthy();
+        else expect(link).toBeNull();
+      }
+      await view.unmount();
+    }
   });
 
   it("renders an empty state for an id that isn't in the registry", async () => {
@@ -985,12 +988,12 @@ describe("Link asChild style flattening", () => {
     await render(<ExploreScreen />);
     linkAsChildStyles.length = 0;
 
-    await fireEvent.changeText(screen.getByTestId("explore-search"), "hero");
+    await fireEvent.changeText(screen.getByTestId("explore-search"), "sign-in");
 
     // The rows are `Item`s that navigate with the router, so they pass no style
     // through a Slot; any `Link asChild` still rendered must stay flat.
     expect(screen.getByTestId("explore-search-results")).toBeTruthy();
-    expect(screen.getByTestId("explore-hit-block-hero")).toBeTruthy();
+    expect(screen.getByTestId("explore-hit-block-sign-in-form")).toBeTruthy();
     for (const entry of linkAsChildStyles) {
       expect(Array.isArray(entry.style)).toBe(false);
     }
@@ -1001,8 +1004,8 @@ describe("Link asChild style flattening", () => {
   it.each([
     ["explore-rail-Button", () => <ExploreScreen />, undefined],
     ["component-card-Button", () => <ComponentsGalleryScreen />, undefined],
-    // Recipes overlap (Button is in three blocks), so this one needs a card scope.
-    ["recipe-chip-Button", () => <BlocksGalleryScreen />, "block-card-hero"],
+    // Recipes can overlap, so this one needs a card scope.
+    ["recipe-chip-Button", () => <BlocksGalleryScreen />, "block-card-sign-in-form"],
   ] as [string, () => React.ReactElement, string | undefined][])(
     "%s renders with no index-keyed style properties",
     async (testID, mount, scopeTestID) => {

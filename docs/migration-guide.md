@@ -216,7 +216,7 @@ await notify.promise(saveProfile(), {
 
 ## Phase 5 — Screen Templates
 
-17 self-contained screen templates live under `client/templates/<id>/`: `Screen.tsx` (the reusable screen, a named `<Name>Screen` export), `demo.tsx` (worked example with sample data), `meta.ts` (registry entry), `README.md`. `client/templates/registry.generated.ts` is produced by `bun run gen:templates` (verified by `gen:templates:check`) — rerun after adding or changing a folder. Demo routes at `app/(main)/(demos)/screen-<id>.tsx` re-export `demo.tsx` (`detail-hero.tsx` for `detail-hero`). Smaller composable sections follow the same pattern in `client/blocks/` with `bun run gen:blocks`.
+15 self-contained screen templates live under `client/templates/<id>/`: `Screen.tsx` (the reusable screen, a named `<Name>Screen` export), `demo.tsx` (worked example with sample data), `meta.ts` (registry entry), `README.md`. `client/templates/registry.generated.ts` is produced by `bun run gen:templates` (verified by `gen:templates:check`) — rerun after adding or changing a folder. Demo routes at `app/(main)/(demos)/screen-<id>.tsx` re-export `demo.tsx` (`detail-hero.tsx` for `detail-hero`). Smaller composable sections follow the same pattern in `client/blocks/` with `bun run gen:blocks`.
 
 Copy the folders you need (raw path `client/templates/<id>/Screen.tsx`), then refactor your screens to compose them. Templates are **starting points, not containers**: domain logic stays in `client/features/<feature>/` and passes data and callbacks in.
 
@@ -229,16 +229,14 @@ Copy the folders you need (raw path `client/templates/<id>/Screen.tsx`), then re
 | `error` | Error states (`not-found`, `offline`, `maintenance`, `permission-denied`, `generic`) |
 | `faq` | Accordion of questions and answers |
 | `form` | Multi-step wizard with validation |
-| `hero` | Landing hero, centered and full-bleed |
 | `list` | Search and pull to refresh |
 | `notifications` | Grouped notification list |
 | `pricing` | Plans and comparison |
+| `product` | One page that shows the product and the facts about it |
 | `profile` | Avatar, stats, sections |
 | `search` | Filtered search results |
 | `settings` | Grouped lists and toggles |
-| `stats` | Metric grid with change indicators |
-| `testimonials` | Snap-scrolling quote cards |
-| `welcome` | Landing and social login |
+| `welcome` | First run: a real piece of the product, then the way in |
 
 ## Phase 6 — App Conventions
 
