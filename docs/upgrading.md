@@ -5,13 +5,15 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.49.1** and `@mrmeg/expo-metro` **0.3.0**. Check that npm
-has them (`npm view @mrmeg/expo-metro version`). Each half below works without the other,
-so if one version is not there yet, do the other half.
+Current: `@mrmeg/expo-ui` **0.49.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
+`npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
+version, use that. Each half below works without the other: if npm does not have
+`expo-metro` 0.3.0 yet, do only the `expo-ui` half and come back for the rest.
 
 Upgrade in a branch of its own. The gains are on web; on iOS and Android this is a
-JavaScript change. `expo-ui` alone may not make the first visit any smaller (one app stayed
-at about 660 kB); expect that from `expo-metro` and the optional steps.
+JavaScript change. `expo-ui` alone does not make the first visit smaller: six apps came out
+0 to 8 kB larger and no slower. Expect the saving from `expo-metro` and the optional steps.
 
 ## 1. Before you start
 
@@ -25,9 +27,12 @@ at about 660 kB); expect that from `expo-metro` and the optional steps.
 1. Set the range to `^0.49.1` and install. Below 1.0 a caret stops at the minor version,
    so `^0.47.0` never picks up 0.49.0.
 2. Coming from below 0.48.0, read [Older versions](#older-versions) from your version up.
-3. Run `bunx expo-ui-icons`. It rejects a renamed icon and gives the new name.
-4. Close open menus when the screen changes. Render this before the navigator in the
-   root layout, inside the providers:
+3. If the app has a `client/icons.json`, run `bunx expo-ui-icons`, and `bunx expo-ui-icons tabs`
+   if that file lists `tabIcons`. It rejects a renamed icon and gives the new name. Without
+   that file the command fails and there is nothing to do.
+4. For an app with menus, popovers, selects or tooltips: close open ones when the screen
+   changes. Skip this if the app already closes all of them when the path changes. Render
+   this before the navigator in the root layout, inside the providers:
 
    ```tsx
    import { useEffect } from "react";
@@ -41,20 +46,25 @@ at about 660 kB); expect that from `expo-metro` and the optional steps.
    }
    ```
 
-   Then drop any `key` the app put on a menu to close it.
+   An app that closed single menus by giving them a new `key` drops that.
 5. Give each `SelectTrigger` an `accessibilityLabel` that names its field. It warns in
    development without one.
-6. An app that must open its first dialog offline on web calls `preloadOverlays()` from
+6. An app that must open its first menu or dialog offline on web calls `preloadOverlays()` from
    `@mrmeg/expo-ui/lib` once the app has started. The code for menus and dialogs now loads
    when the page is idle, or on first use for a visitor who saves data, not as the page
    renders.
-7. Run `bunx expo-ui-agents`, so the app's `AGENTS.md` names the installed versions.
+7. Run `bunx expo-ui-agents` in the folder of the app's `package.json`, so its `AGENTS.md`
+   names the installed versions. It creates that file if there is none. In a monorepo that
+   keeps one `AGENTS.md` at the root, skip this step: the command would add a second file, it
+   finds only packages in the app's own `node_modules`, and with `--file` pointed at the root
+   the doc paths it writes do not work from there.
 
 Look for these, which can change a test or a screen:
 
 - A test that finds a labeled web `Select` as a `button`: it is a `combobox`.
 - A test that spies on `announceForAccessibility`.
-- The app's own Space key handler on a radio or toggle: the kit now has one.
+- The app's own Space key handler on or around a radio or a toggle group item, on web: the
+  kit now answers Space itself, so the control is pressed twice. Remove the app's.
 - An app that translates the kit's strings: new since 0.47.0 are `alert.ok`,
   `errorBoundary.title`, `errorBoundary.description` and `errorBoundary.retry`. Compare the
   app's list with [all the keys](../packages/ui/README.md#translation-keys) too: a missing
@@ -63,8 +73,12 @@ Look for these, which can change a test or a screen:
 - The app's own `event.preventDefault()` in `onOpenAutoFocus`, on a popover whose trigger
   holds a search field: drop it. The kit now leaves the focus in the field, and while that
   line is there Tab does not go from the field into the results.
-- A bottom padding on a `KeyboardAvoidingView` that sets no `behavior`: on Android the
-  keyboard's padding now replaces it, as on iOS. Put it on a child.
+- The kit's `KeyboardAvoidingView` on Android, also the one inside `UIProvider`: the default
+  `behavior` went from `height` to `padding`, as on iOS. Check a screen with a text field near
+  the bottom on Android. A bottom padding in the `style` of one that sets no `behavior`, or in
+  `keyboardAvoidingProps`, is now replaced by the keyboard's, so put it on a child. Change
+  nothing on a `KeyboardAvoidingView` from `react-native` or
+  `react-native-keyboard-controller`: without a `behavior` those do nothing.
 - A `size` or `style` on `SelectValue`: web used to drop both and now applies them.
 - `disabled` on `Select` itself: it had no effect and now works.
 - A check in `onValueChange` for a disabled tab: web no longer opens one, so drop it.
@@ -148,7 +162,7 @@ follow the "Consumer migration" sections of the
 
 - **0.48.0** needs no code change unless the app uses one of the 12 icon names Lucide 1.93 renamed (`link-2` is `link-horizontal`, `bike` is `person-cycling`; the 0.48.0 changelog lists them, and `expo-ui-icons` rejects an old name and gives the new one), so run `bunx expo-ui-icons` after upgrading: on a server-rendered web route `Tabs`, `Accordion` and `Collapsible` link each trigger to its panel and can come out of a `Hydrated` gate (a trigger's `aria-controls` is now written once the panel it names has mounted, so a test that read it in server-rendered HTML, on a closed trigger or on an unselected tab finds none; an `id`, `aria-controls` or `aria-labelledby` you pass is kept), an `Icon` straight inside `Glass` is painted over the tint on web, and the gap under a `CardHeader` no longer depends on what the server rendered first, so drop a `View` wrapper or a `paddingBottom` an app added for either, and unselected `Toggle` / `ToggleGroup` edges, a loading `Button`'s spinner, a `TextInput`'s focus ring corners, the soft focus halo and the toast's warning glyph now hold their contrast, so drop an edge color, spinner, ring, `focusRing: "offset"` or darker `warning` an app added only for that.
 - **0.47.0** needs no code change: on web, menus, selects, popovers, dialogs and toasts opened from a `BottomSheet` now show on top of it and Escape closes a sheet before the `Drawer` under it (drop any workaround an app has for either), and a `Badge` or compact `ThemeSelector` under a centered parent is now centered, so look at the ones that were meant to sit at the start.
-- **0.46.0** needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered.
+- **0.46.0** needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered. `Button` has one more `View` around it, so a test that reads the style of the button's parent finds that one.
 - **0.45.0** removes `SectionHeader`'s `eyebrow` prop (move a label that carried information into `title` or `description`, or onto the data it names) and changes how screens look in the places its changelog entry lists: 48 dp touch targets on Android, a focus ring that is dark in light mode on web, no hairline border on light-mode overlays, headings that stop growing at 58 pt, and a default `ErrorBoundary` fallback.
 - **0.44.0** was never published and ships inside 0.45.0: native `TextInput` now applies `style`, `focusedStyle`, `leftElement`, `rightElement`, `clearable` and the underlined and filled variants, which iOS and Android used to drop, so look at every native field that passes them (an app that draws its own leading icon and also passes `leftElement` shows two), and an iPhone field in a bundled Allo preset renders in Allo.
 - **0.43.0** drops the muted tile behind `ItemMedia` and `EmptyState` icons (pass `tile` to keep it) and makes `useStaggeredEntrance` fade without sliding unless it gets `type: "fadeSlideUp"`.

@@ -9,6 +9,11 @@ No app code has to change.
 
 ### Fixed
 
+- **Web: a dialog the app opens with `open` shows once its code can be loaded.** If the
+  overlay chunk failed to load, it never asked again: `open` stayed `true`, so pressing
+  the app's button once more did nothing until a reload. It now asks again when the
+  network returns and on each click, until it shows or the app closes it. An app that
+  calls `preloadOverlays()` on `online` or on a press for this can drop that.
 - **Web: a text field keeps the focus and the caret when the overlay chunk arrives.**
   The arrival replaces what is inside a `Popover` or another overlay, and only the
   trigger itself got its focus back. Someone typing in a search field in or beside a

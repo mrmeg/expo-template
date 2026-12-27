@@ -4,7 +4,7 @@ Before building UI, read `LLM_USAGE.md` (app setup, theme, screen layout, the co
 
 Compose this package's components instead of writing app-local buttons, fields, rows or sheets. The kit already carries the accessibility, platform differences and theme wiring that a copy misses.
 
-Mount `UIProvider` once near the root, with react-native-keyboard-controller's `KeyboardProvider` above it, and call `useResources()` once. UIProvider hosts the portal, toasts and keyboard avoidance, so Dialog, AlertDialog, BottomSheet, Drawer, DropdownMenu, Popover, SelectContent, Tooltip and `notify` do not work without it.
+Mount `UIProvider` once near the root, with react-native-keyboard-controller's `KeyboardProvider` above it, and call `useResources()` once. An app with no text field can leave `KeyboardProvider` out and pass `keyboardAvoiding={false}`: the package stays installed, and an open Dialog logs a keyboard-controller warning in development. UIProvider hosts the portal, toasts and keyboard avoidance, so Dialog, AlertDialog, BottomSheet, Drawer, DropdownMenu, Popover, SelectContent, Tooltip and `notify` do not work without it.
 
 Take colors from `useTheme()` tokens and text from `StyledText`. On web every theme color is a CSS variable, so a raw hex skips the theme and hex-suffix alpha (`color + "15"`) is an invalid color; use `withAlpha(color, alpha)`. The theme store owns the OS color-scheme and contrast subscription, and an app-level Appearance or matchMedia listener races it. The design-system lint plugin is not on npm yet, so unless the app installed it another way, nothing checks these rules.
 

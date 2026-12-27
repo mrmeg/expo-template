@@ -11,7 +11,7 @@
  * loads once the page is idle (`idlePreload.ts`), or sooner on intent. Hovering or
  * focusing a trigger starts the download; pressing it (or a controlled or default
  * `open` of `true`) also opens the overlay as soon as the chunk arrives, and
- * retries a failed load. The arrival waits for a press in progress (`pressHold.ts`).
+ * retries a failed load (for an `open` of `true`, see `loadUntilArrived.ts`). The arrival waits for a press in progress (`pressHold.ts`).
  *
  * An overlay around a text field (a search field as a Popover's trigger) loads the
  * chunk as it renders. The chunk's arrival replaces the elements inside, and if focus
@@ -30,6 +30,7 @@ import { useFloatingOverlay } from "../../lib/floatingOverlays";
 import { captureFieldFocus, hasTextField, restoreFieldFocus, type FieldFocus } from "../../lib/typingFocus";
 import { createOverlayLoader, type OverlayLoader } from "./overlayLoader";
 import { preloadWhenIdle } from "./idlePreload";
+import { loadUntilArrived } from "./loadUntilArrived";
 
 type Engine = typeof import("./engine");
 
@@ -357,8 +358,7 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
       const parentPending = React.useContext(PendingOpenContext);
       const pendingOpenRef = React.useRef(false);
       const triggerFocusRef = React.useRef(false);
-      // An overlay that is open needs the chunk now. This also retries when a
-      // controlled overlay goes to `open={true}` after an earlier failed load. A
+      // An overlay that is open needs the chunk now, and keeps asking for it. A
       // closed one waits for intent on its trigger, or for an idle page: see the top
       // of this file.
       const wantsOpen = props.open === true || props.defaultOpen === true;
@@ -368,8 +368,9 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
         if (engine) return;
         const container = containerRef.current;
         const holdsTextField = isElement(container) && hasTextField(container);
-        if (!wantsOpen && !holdsTextField) return preloadWhenIdle(preloadOnIntent);
-        void loader.load();
+        if (wantsOpen) return loadUntilArrived(preloadOnIntent);
+        if (!holdsTextField) return preloadWhenIdle(preloadOnIntent);
+        preloadOnIntent();
       }, [engine, wantsOpen]);
 
       const fieldFocusRef = React.useRef<FieldFocus | null>(null);
