@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { View, StyleSheet, Platform } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useIsFocused } from "expo-router";
-import { Image } from "expo-image";
 // eslint-disable-next-line expo-ui/no-raw-primitives -- DismissKeyboard inside owns the scrolling and the bottom inset, so `Screen` would add a second scroller
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { AuthTitleLevelContext } from "./AuthFormCard";
@@ -679,9 +678,8 @@ function AuthScreenFrame({
 }) {
   // Under the app's transparent header (the Profile tab, the auth demo) the
   // header's full height, status bar included, clears the top; without one
-  // the safe area does. The content centres in what is left and scrolls when
-  // it does not fit, so at a large text size it starts below the header
-  // instead of under it.
+  // the safe area does. The content starts there and scrolls when it does not
+  // fit.
   const { headerInset } = useScreenChrome();
   // On a tab (the Profile tab) the native tab bar overlays the bottom of the
   // screen, so the scroll area stops above it and the last row clears it.
@@ -705,24 +703,22 @@ function AuthScreenFrame({
       <ScreenGlow />
       <DismissKeyboard
         style={styles.content}
-        contentContainerStyle={isTabRoute ? undefined : { paddingBottom: insets.bottom }}
+        contentContainerStyle={[styles.scroll, isTabRoute ? null : { paddingBottom: insets.bottom }]}
       >
-        <View style={styles.top}>
-          <View style={styles.name}>
-            <Image
-              source={require("@/assets/images/icon.png")}
-              // Decorative: the app's name is the text beside it.
-              alt=""
-              accessible={false}
-              style={styles.logo}
-              contentFit="contain"
-            />
-            <SansSerifBoldText>{appName}</SansSerifBoldText>
+        <View style={styles.halves}>
+          <View style={styles.half}>
+            {/* On web the shell around the page already names the app. */}
+            {Platform.OS === "web" ? null : (
+              <SansSerifBoldText style={styles.name}>{appName}</SansSerifBoldText>
+            )}
+            {children}
           </View>
-          {visual}
+          {visual ? (
+            <View style={[styles.half, styles.visual]} testID="auth-visual">
+              {visual}
+            </View>
+          ) : null}
         </View>
-
-        {children}
       </DismissKeyboard>
       {isTabRoute ? <View style={styles.tabBarSpace} /> : null}
     </SafeAreaView>
@@ -901,6 +897,9 @@ function AuthViewFields({
  */
 const TAB_BAR_HEIGHT = Platform.select({ ios: 49, android: 56, default: 0 });
 
+/** The forms' own column (`authFormStyles.formWrapper`), gutters included. */
+const FORM_COLUMN = 400 + spacing.screenPadding * 2;
+
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {
@@ -910,29 +909,37 @@ const createStyles = (theme: Theme) =>
     content: {
       flex: 1,
     },
+    scroll: {
+      justifyContent: "flex-start",
+    },
     tabBarSpace: {
       height: TAB_BAR_HEIGHT,
     },
-    // The forms' own column (`authFormStyles.formWrapper`), so the name, the
-    // product and the fields share one left edge.
-    top: {
+    // The form first, so its field is near the top of a phone; the product beside
+    // it where both fit, under it where they do not.
+    halves: {
       width: "100%",
-      maxWidth: 400 + spacing.screenPadding * 2,
+      maxWidth: 960,
       alignSelf: "center",
-      paddingHorizontal: spacing.screenPadding,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
       paddingTop: spacing.lg,
-      paddingBottom: spacing.lg,
-      gap: spacing.lg,
+      rowGap: spacing.lg,
+    },
+    half: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 320,
+      maxWidth: FORM_COLUMN,
     },
     name: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.sm,
+      paddingHorizontal: spacing.screenPadding,
+      paddingBottom: spacing.md,
     },
-    logo: {
-      width: 28,
-      height: 28,
-      borderRadius: spacing.radiusSm,
+    visual: {
+      paddingHorizontal: spacing.screenPadding,
+      paddingBottom: spacing.lg,
     },
   });
 

@@ -298,7 +298,7 @@ export interface BlockUsage {
 
 export const BLOCK_USAGE: Record<string, BlockUsage> = {
   "sign-in-form": {
-    "summary": "One real piece of the product, and the form that opens it: label + input pairs, a submit button, and one outline button per social provider you pass. The two sit side by side where both fit. visual is required: today's list, a photo of the place, the last thing the person made.",
+    "summary": "One real piece of the product, and the form that opens it: label + input pairs, a submit button, and one outline button per social provider you pass. The two sit side by side where both fit, the form first on a phone. Give the piece a heading that says what it is. visual is required: today's list, a photo of the place, the last thing the person made.",
     "code": "import { SignInFormBlock } from \"@/client/blocks/sign-in-form/Block\";\n\n<SignInFormBlock\n  visual={<LanesToday />}\n  title=\"Sign in to book a lane\"\n  onSubmit={({ email, password }) => signIn(email, password)}\n  onSocialPress={(providerId) => startOAuth(providerId)}\n/>"
   }
 };

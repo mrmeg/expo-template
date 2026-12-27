@@ -283,8 +283,8 @@ export const EXPLORE_BLOCK_SPOTLIGHT_ID = "sign-in-form";
  */
 export const EXPLORE_BLOCK_SPOTLIGHT_HEIGHT = 263;
 
-/** The heights of the sample picture and the form in the spotlight block. */
-export const EXPLORE_BLOCK_SPOTLIGHT_HALVES = [142, 231] as const;
+/** The heights of the form and the sample picture in the spotlight block. */
+export const EXPLORE_BLOCK_SPOTLIGHT_HALVES = [231, 142] as const;
 
 /**
  * How many templates Explore previews before deferring to the gallery.

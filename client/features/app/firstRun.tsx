@@ -15,5 +15,9 @@ import type { OnboardingPage } from "@/client/features/onboarding/OnboardingFlow
  */
 export const FIRST_RUN_PAGES: OnboardingPage[] = [];
 
-/** Shown above the sign-in and sign-up forms, on every platform. */
+/**
+ * Shown beside the sign-in and sign-up forms, or under them on a phone, on
+ * every platform. Give it a heading that says what it is ("Free lanes today"):
+ * rows with no heading look pasted in.
+ */
 export const SIGN_IN_VISUAL: ReactNode = null;

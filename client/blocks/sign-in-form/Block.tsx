@@ -23,7 +23,7 @@ export interface SignInFormSocialProvider {
 
 export interface SignInFormBlockProps {
   /**
-   * One real piece of the product beside or above the form: what is behind the
+   * One real piece of the product beside or under the form: what is behind the
    * sign-in. A form on its own is the same in every app, so it is required.
    */
   visual: ReactNode;
@@ -88,9 +88,6 @@ export function SignInFormBlock({
 
   return (
     <View style={[styles.container, styleOverride]}>
-      <View style={styles.half} testID="block-sign-in-visual">
-        {visual}
-      </View>
       <View style={[styles.half, styles.form]}>
         <View style={styles.heading}>
           <SansSerifBoldText size="lg">
@@ -160,6 +157,9 @@ export function SignInFormBlock({
             </View>
           </>
         )}
+      </View>
+      <View style={styles.half} testID="block-sign-in-visual">
+        {visual}
       </View>
     </View>
   );
