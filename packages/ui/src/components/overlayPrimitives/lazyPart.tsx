@@ -411,18 +411,10 @@ export function createLazyOverlayHelpers<E extends Record<string, Record<string,
         pendingOpenRef.current = false;
       }, []);
 
-      // A press, or an `open` of `true`, waits for the chunk here. If the screen
-      // changes first, the overlay must not open over the next one. Registered after
-      // the chunk arrives too: the real trigger takes the press only later in that
-      // commit.
-      useFloatingOverlay(
-        true,
-        () => {
-          cancelPendingOpen();
-          if (!engine && props.open === true && typeof props.onOpenChange === "function") props.onOpenChange(false);
-        },
-        DIALOGS.has(String(primitive)) ? "dialog" : "popup",
-      );
+      // A press waits for the chunk here. If the screen changes first, the overlay
+      // must not open over the next one. Registered after the chunk arrives too:
+      // the real trigger takes the press only later in that commit.
+      useFloatingOverlay(true, cancelPendingOpen, DIALOGS.has(String(primitive)) ? "dialog" : "popup");
 
       const keepTriggerFocus = React.useCallback(() => {
         triggerFocusRef.current = true;

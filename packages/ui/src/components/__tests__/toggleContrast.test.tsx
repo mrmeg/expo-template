@@ -115,3 +115,11 @@ it("a brand color that reads is the label, and one that does not keeps its hue",
   // The edge keeps the brand's own color.
   expect(StyleSheet.flatten(screen.getByTestId("toggle").props.style).borderColor).toBe("#FF6B35");
 });
+
+it("reads on a white page and a black card at once, where black and white each fail on one", async () => {
+  useThemeStore.getState().setColors({ light: { primary: "#222222", foreground: "#000000", card: "#000000" } });
+  await toggle({ variant: "outline" });
+  const label = parseRgb(ink())!;
+  expect(contrastRatio(label, [0, 0, 0])).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(label, [255, 255, 255])).toBeGreaterThanOrEqual(4.5);
+});

@@ -196,6 +196,25 @@ describe("a dialog open as the screen changes", () => {
     expect(document.body.textContent).toContain("Second screen");
   });
 
+  it("tells the handler of the new screen's render, not the one before", async () => {
+    const before = jest.fn();
+    const after = jest.fn();
+    const page = (path: string, onOpenChange: () => void) => (
+      <>
+        <Closer path={path} dialogs />
+        <Dialog open onOpenChange={onOpenChange}>
+          <Dialog.Content aria-describedby={undefined}>
+            <Dialog.Title>Rename</Dialog.Title>
+          </Dialog.Content>
+        </Dialog>
+      </>
+    );
+    await show(page("/a", before));
+    await show(page("/b", after));
+    expect(before).not.toHaveBeenCalled();
+    expect(after.mock.calls).toEqual([[false]]);
+  });
+
   it("an alert dialog closes too", async () => {
     await show(<App dialogs path="/a" onOpenChange={() => {}} opens />);
     await act(async () => closeFloatingOverlays({ dialogs: true }));

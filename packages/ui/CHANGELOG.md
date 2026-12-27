@@ -34,7 +34,7 @@ first entry under Fixed). Nothing else looks different until an app asks for it.
 
 ### Fixed
 
-- **Toggle and chip labels hold 4.5:1 with any `primary`.** The label of an `outline`
+- **Toggle and chip labels hold 4.5:1 with any opaque hex or `rgb()` `primary`.** The label of an `outline`
   `Toggle` that is off, and of a default `Toggle` that is on, was `primary` whatever its
   contrast: an orange brand gave 2.8:1 on white. It is now the nearest shade that reads
   on the page, a card and a popover. On a selected `outline` or `chip` item of a

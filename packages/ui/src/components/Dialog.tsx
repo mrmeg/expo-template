@@ -250,12 +250,36 @@ function useDialogMotion(open: boolean, overlayColor: string) {
 const DialogTrigger: typeof DialogPrimitive.Trigger = DialogPrimitive.Trigger;
 const DialogClose: typeof DialogPrimitive.Close = DialogPrimitive.Close;
 
+/**
+ * Whether a dialog is open, held here and not by the primitive, so that
+ * `closeFloatingOverlays({ dialogs: true })` can close one in any state: also a
+ * dialog that still waits for its code on web, which has no content yet. It is
+ * registered from the commit after it opened, so a dialog that opens together with
+ * the change of screen that calls it stays.
+ */
+function useDialogOpen({ open: controlled, defaultOpen = false, onOpenChange }: DialogPrimitive.RootProps) {
+  const [uncontrolled, setUncontrolled] = React.useState(defaultOpen);
+  const open = controlled ?? uncontrolled;
+  const change = (next: boolean) => {
+    if (next === open) return;
+    if (controlled === undefined) setUncontrolled(next);
+    onOpenChange?.(next);
+  };
+  useFloatingOverlay(open, () => change(false), "dialog");
+  return { open, onOpenChange: change };
+}
+
 interface DialogProps extends DialogPrimitive.RootProps {
   children: React.ReactNode;
 }
 
-function DialogRoot({ children, ...props }: DialogProps) {
-  return <DialogPrimitive.Root {...props}>{children}</DialogPrimitive.Root>;
+function DialogRoot({ children, open, defaultOpen, onOpenChange, ...props }: DialogProps) {
+  const state = useDialogOpen({ open, defaultOpen, onOpenChange });
+  return (
+    <DialogPrimitive.Root {...props} {...state}>
+      {children}
+    </DialogPrimitive.Root>
+  );
 }
 
 interface DialogContentProps extends DialogPrimitive.ContentProps {
@@ -273,7 +297,6 @@ function DialogContent({
   const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
   const safeAreaPadding = useDialogSafeAreaPadding();
   const { open, onOpenChange } = DialogPrimitive.useRootContext();
-  useFloatingOverlay(open, () => onOpenChange(false), "dialog");
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary(true);
   const textColor = getContrastingColor(
     theme.colors.popover,
@@ -471,8 +494,13 @@ interface AlertDialogProps extends AlertDialogPrimitive.RootProps {
   children: React.ReactNode;
 }
 
-function AlertDialogRoot({ children, ...props }: AlertDialogProps) {
-  return <AlertDialogPrimitive.Root {...props}>{children}</AlertDialogPrimitive.Root>;
+function AlertDialogRoot({ children, open, defaultOpen, onOpenChange, ...props }: AlertDialogProps) {
+  const state = useDialogOpen({ open, defaultOpen, onOpenChange });
+  return (
+    <AlertDialogPrimitive.Root {...props} {...state}>
+      {children}
+    </AlertDialogPrimitive.Root>
+  );
 }
 
 interface AlertDialogContentProps extends AlertDialogPrimitive.ContentProps {
@@ -490,7 +518,6 @@ function AlertDialogContent({
   const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
   const safeAreaPadding = useDialogSafeAreaPadding();
   const { open, onOpenChange } = AlertDialogPrimitive.useRootContext();
-  useFloatingOverlay(open, () => onOpenChange(false), "dialog");
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary();
   const textColor = getContrastingColor(
     theme.colors.popover,

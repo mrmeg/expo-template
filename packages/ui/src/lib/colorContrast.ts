@@ -78,7 +78,8 @@ export function blackOrWhite(surface: Rgb): Rgb {
 
 /**
  * `color` as text that reads on every one of `surfaces`: itself when it does,
- * else moved toward `toward` as little as that takes, else black or white.
+ * else moved toward `toward` as little as that takes, else black, white or, for
+ * surfaces that need both, the grey that reads best on all of them.
  */
 export function textInk(color: Rgb, toward: Rgb, surfaces: Rgb[]): Rgb {
   const lowest = (ink: Rgb) => Math.min(...surfaces.map((surface) => contrastRatio(ink, surface)));
@@ -86,5 +87,8 @@ export function textInk(color: Rgb, toward: Rgb, surfaces: Rgb[]): Rgb {
     const ink = mix(color, toward, step / 20);
     if (lowest(ink) >= MIN_TEXT_CONTRAST) return ink;
   }
-  return lowest(BLACK) >= lowest(WHITE) ? BLACK : WHITE;
+  const best = lowest(BLACK) >= lowest(WHITE) ? BLACK : WHITE;
+  if (lowest(best) >= MIN_TEXT_CONTRAST) return best;
+  // Surfaces so far apart that one needs dark ink and another light: a grey between.
+  return Array.from({ length: 256 }, (_, v): Rgb => [v, v, v]).reduce((a, b) => (lowest(b) > lowest(a) ? b : a), best);
 }

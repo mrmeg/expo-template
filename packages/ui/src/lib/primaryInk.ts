@@ -1,6 +1,11 @@
 /**
  * The label colors of a control that is drawn in the app's `primary`, which can
- * be any color. Internal (the exports map blocks it).
+ * be any opaque hex or `rgb()` color: another kind is returned as it is, and an
+ * alpha is not taken into account. Internal (the exports map blocks it).
+ *
+ * On web an app's own color is a literal for one scheme (`setColors`), and so is a
+ * shade of it: server HTML made without a scheme hint shows the light one until
+ * hydration, as a filled button does.
  */
 import { resolveRawColor, type ResolvedContrast, type Theme } from "../constants/colors";
 import { blackOrWhite, contrastRatio, MIN_TEXT_CONTRAST, mix, parseRgb, textInk, toHex } from "./colorContrast";

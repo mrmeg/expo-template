@@ -465,22 +465,6 @@ describe("lazy web overlay primitives resilience", () => {
     }
   });
 
-  it("a dialog the app opened with `open` hears that it closed while it waits for the chunk", async () => {
-    const loader = createOverlayLoader(() => new Promise<ReturnType<typeof createMockEngine>>(() => {}));
-    const { lazyRoot } = createLazyOverlayHelpers(loader);
-    const DialogRoot = lazyRoot("dialog", "Root");
-    const onOpenChange = jest.fn();
-    const view = await render(<DialogRoot open onOpenChange={onOpenChange} />);
-    closeFloatingOverlays();
-    expect(onOpenChange).not.toHaveBeenCalled();
-    closeFloatingOverlays({ dialogs: true });
-    expect(onOpenChange.mock.calls).toEqual([[false]]);
-
-    await view.rerender(<DialogRoot open={false} onOpenChange={onOpenChange} />);
-    closeFloatingOverlays({ dialogs: true });
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-  });
-
   it("keeps Select.Value readable while the chunk is unavailable and opens once recovered", async () => {
     const mockEngine = createMockEngine();
     const loadModule = jest
