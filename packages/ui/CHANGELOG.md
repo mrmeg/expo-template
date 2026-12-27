@@ -18,7 +18,6 @@ first entry under Fixed). Nothing else looks different until an app asks for it.
   text that must survive a change of screen. `Drawer` and `BottomSheet` are not affected.
 - **`@mrmeg/expo-ui/lib/floatingOverlays` can be imported on its own**, without the rest
   of `@mrmeg/expo-ui/lib`. The exports map refused it.
-
 - **`EmptyState` takes `align="leading"`.** The icon, title, description and button
   start on the 16 pt gutter, in line with the rows the state stands in for. The
   default stays `center`. In a container that already has the inset, pass
@@ -40,7 +39,8 @@ first entry under Fixed). Nothing else looks different until an app asks for it.
   on the page, a card and a popover. On a selected `outline` or `chip` item of a
   `ToggleGroup`, a mid-tone `primary` left the better theme color just under (4.2:1 at
   worst), and the label is then black or white. A color that already read is unchanged,
-  and so are edges and fills.
+  and so are edges and fills. A theme with a near-white page and a near-black card gets
+  the grey that reads best on both.
 - **Web: `aria-describedby` on `Dialog.Content` reaches the dialog.** It landed on a view
   inside, so `aria-describedby={undefined}`, which says a dialog has no description, still
   logged a warning in development, and an id of the app's own described nothing.

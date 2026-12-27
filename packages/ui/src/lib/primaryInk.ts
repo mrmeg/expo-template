@@ -19,7 +19,9 @@ interface InkTheme {
 /**
  * `primary` as a label on the page, a card or a popover, each under `tint` of
  * `primary` itself. The token as it is when it reads at 4.5:1 on all three,
- * else a shade of it that does.
+ * else a shade of it that does. A theme whose page is near white and whose card is
+ * near black may have no such color: it gets the grey that reads best (4.49:1 at
+ * `#FBFBFB` and black).
  */
 export function primaryLabel({ theme, scheme, contrast }: InkTheme, tint = 0): string {
   const { primary, foreground, background, card, popover } = theme.colors;

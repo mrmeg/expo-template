@@ -261,10 +261,18 @@ function useDialogOpen({ open: controlled, defaultOpen = false, onOpenChange }: 
   const [uncontrolled, setUncontrolled] = React.useState(defaultOpen);
   const open = controlled ?? uncontrolled;
   const change = (next: boolean) => {
-    if (next === open) return;
     if (controlled === undefined) setUncontrolled(next);
-    onOpenChange?.(next);
+    else if (next !== open) onOpenChange?.(next);
   };
+  // An uncontrolled dialog reports what was committed, as the primitive does: two
+  // requests to close in one batch (an action that also closes the overlays) are
+  // one change.
+  const reported = React.useRef(uncontrolled);
+  React.useEffect(() => {
+    if (reported.current === uncontrolled) return;
+    reported.current = uncontrolled;
+    if (controlled === undefined) onOpenChange?.(uncontrolled);
+  }, [uncontrolled, controlled, onOpenChange]);
   useFloatingOverlay(open, () => change(false), "dialog");
   return { open, onOpenChange: change };
 }

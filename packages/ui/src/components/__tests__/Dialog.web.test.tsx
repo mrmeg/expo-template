@@ -196,6 +196,16 @@ describe("a dialog open as the screen changes", () => {
     expect(document.body.textContent).toContain("Second screen");
   });
 
+  it("tells an uncontrolled dialog's owner once when two things close it together", async () => {
+    const onOpenChange = jest.fn();
+    await show(<App path="/a" onOpenChange={onOpenChange} />);
+    await act(async () => {
+      closeFloatingOverlays({ dialogs: true });
+      closeFloatingOverlays({ dialogs: true });
+    });
+    expect(onOpenChange.mock.calls).toEqual([[false]]);
+  });
+
   it("tells the handler of the new screen's render, not the one before", async () => {
     const before = jest.fn();
     const after = jest.fn();
