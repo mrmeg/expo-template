@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { targetSlopFor, WebHitTarget } from "@mrmeg/expo-ui/lib";
+import { keepsEarlyTap } from "@/client/lib/earlyTaps";
 import { canGoBack } from "./backBehavior";
 import { blurActiveElementOnWeb } from "./blurActiveElementOnWeb";
 
@@ -34,6 +35,7 @@ export function WebBackButton({ tintColor }: { tintColor?: string }) {
   return (
     // Web only, so the hit area is the web extender around the chevron.
     <Pressable
+      {...keepsEarlyTap}
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel="Go back"

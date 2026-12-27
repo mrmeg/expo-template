@@ -143,6 +143,21 @@ Worth it when a web first visit matters:
   ([why](bundle-analysis.md#layouts-in-the-entry)).
 - **A small brand font on web**, preloaded and cut to the characters in use:
   [Your own typeface](brand.md#your-own-typeface).
+- **Words and buttons on a slow phone.** For a server-rendered app
+  (`unstable_useServerRendering`). See in one minute whether the app needs it: open the
+  production site in Chrome DevTools as a phone, set Network to "Slow 4G" and CPU to "4x
+  slowdown", and reload. Is the page blank, or a spinner, for more than a second? Tap a
+  button as soon as you see it: does nothing happen, then or later?
+  - *Blank page:* the first screen is drawn only in the browser. Draw its heading and first
+    sentence in the first pass
+    ([what causes it](server-guide.md#first-words-and-early-taps)), and copy
+    `scripts/check-server-html.ts` into CI so it stays that way.
+  - *Lost tap:* copy [`client/lib/earlyTaps.ts`](../client/lib/earlyTaps.ts) and its test. In
+    `app/+html.tsx` add `EARLY_TAP_CSS` to the global `<style>` and
+    `<script>{EARLY_TAP_SCRIPT}</script>` at the end of `<head>`. Buttons now look switched off
+    until they work, and links need nothing. Spread `keepsEarlyTap` on the controls that only
+    open or navigate, such as the menu button, so their early tap counts. Leave it off any that
+    pay, delete, send or save. Remove an early-tap script the app already has: two would press twice.
 
 ## 5. Check it
 

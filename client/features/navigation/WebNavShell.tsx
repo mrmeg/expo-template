@@ -11,6 +11,7 @@ import { DrawerNavContent } from "@/client/features/navigation/DrawerNavContent"
 import { useNavRailDocks, WEB_NAV_RAIL_WIDTH } from "@/client/features/navigation/navRail";
 import { useWebGlassChromeStyle } from "@/client/features/navigation/webGlassChrome";
 import { Wordmark } from "@/client/features/navigation/Wordmark";
+import { keepsEarlyTap } from "@/client/lib/earlyTaps";
 import {
   useWebPageScroll,
   WEB_TOP_BAR_HIDDEN_ATTRIBUTE,
@@ -198,6 +199,7 @@ function TopBar({
   return (
     <View style={[styles.topbar, glass]} testID={WEB_NAV_TEST_IDS.topBar}>
       <Pressable
+        {...keepsEarlyTap}
         onPress={onOpen}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
