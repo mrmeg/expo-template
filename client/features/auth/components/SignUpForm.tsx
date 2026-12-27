@@ -320,7 +320,7 @@ export function SignUpForm({
 /** Theme-independent, so a plain module-scope sheet is enough. */
 const styles = StyleSheet.create({
   methodToggle: {
-    alignSelf: "center",
+    alignSelf: "flex-start",
     paddingVertical: spacing.xs,
   },
 });

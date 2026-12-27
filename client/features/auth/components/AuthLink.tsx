@@ -18,6 +18,7 @@ export interface AuthLinkProps {
  * a `spacing.touchTarget` row and centres its text in it. Callers keep their
  * `StyledText` children and `linkText` colour; a row that mixes muted copy
  * with a link centres its items so the taller link does not lift the sentence.
+ * The words have no side padding, so a link that starts a row starts on the gutter.
  */
 export function AuthLink({ onPress, disabled = false, testID, style, children }: AuthLinkProps) {
   return (
@@ -26,6 +27,7 @@ export function AuthLink({ onPress, disabled = false, testID, style, children }:
       onPress={onPress}
       disabled={disabled}
       testID={testID}
+      hitSlop={HIT_SLOP}
       style={({ pressed }) => [styles.link, pressed && styles.pressed, style]}
     >
       {children}
@@ -33,11 +35,12 @@ export function AuthLink({ onPress, disabled = false, testID, style, children }:
   );
 }
 
+const HIT_SLOP = { left: spacing.xs, right: spacing.xs };
+
 const styles = StyleSheet.create({
   link: {
     minHeight: spacing.touchTarget,
     justifyContent: "center",
-    paddingHorizontal: spacing.xs,
     ...(Platform.OS === "web" && { cursor: "pointer" as ViewStyle["cursor"] }),
   },
   pressed: {
