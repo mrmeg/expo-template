@@ -3,10 +3,10 @@
  *
  * Structure follows mockups/01-home.html and mockups/05-mobile.html frame 1: a
  * search field over the registries and the looks, then one section per scale
- * (component rail → block spotlight → template rows → look rail), each with its
+ * (component rail → block rows → template rows → look rail), each with its
  * count and a link to its gallery. The component and look rails show live
- * previews and palettes, so they stay cards; templates have no thumbnail, so
- * they are plain `Item` rows. "Demos & tools" stays at the bottom as a plain
+ * previews and palettes, so they stay cards; blocks and templates have no
+ * thumbnail, so they are plain `Item` rows. "Demos & tools" stays at the bottom as a plain
  * `ItemGroup`: it's app plumbing, not part of the library story.
  *
  * The search field is plain client-side filtering over the registries, not a
@@ -28,7 +28,7 @@ import { KeyboardAwareScrollView } from "@/client/features/keyboard/platform";
 import { Link, useRouter } from "expo-router";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
-import { SansSerifText, SansSerifBoldText, MonoText } from "@mrmeg/expo-ui/components/StyledText";
+import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { Button, ButtonIcon, ButtonText } from "@mrmeg/expo-ui/components/Button";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
 import { Icon } from "@mrmeg/expo-ui/components/Icon";
@@ -42,8 +42,6 @@ import { linkPressableStyle } from "@/client/features/navigation/linkPressableSt
 import { PageHeading } from "@/client/features/navigation/PageHeading";
 import { headingProps } from "@/client/lib/headingProps";
 import {
-  EXPLORE_BLOCK_SPOTLIGHT_HEIGHT,
-  EXPLORE_BLOCK_SPOTLIGHT_ID,
   EXPLORE_RAIL_IDS,
   EXPLORE_TEMPLATE_PREVIEW_COUNT,
   SHOWCASE_ROUTES,
@@ -51,13 +49,12 @@ import {
   componentDetailRoute,
   lookRoute,
   pickComponents,
-  pickSpotlightBlock,
   searchRegistries,
   type SearchHit,
 } from "@/client/showcase/filters";
 import { decorativePreviewProps } from "@/client/showcase/decorativePreview";
 import { GALLERY_COLUMN_MAX_WIDTH } from "@/client/showcase/layout";
-import { LazyExplorePreview, LazyExploreSpotlight } from "@/client/showcase/lazyGallery";
+import { LazyExplorePreview } from "@/client/showcase/lazyGallery";
 import { LookSwatchStrip } from "@/client/showcase/LookSwatches";
 import { DEMO_LOOKS, type DemoLook } from "@/client/showcase/looks";
 import {
@@ -90,7 +87,6 @@ export default function ExploreScreen() {
   const searching = query.trim().length > 0;
 
   const rail = useMemo(() => pickComponents(EXPLORE_RAIL_IDS), []);
-  const spotlight = useMemo(() => pickSpotlightBlock(EXPLORE_BLOCK_SPOTLIGHT_ID), []);
   const templates = useMemo(
     () => SCREEN_TEMPLATES.slice(0, EXPLORE_TEMPLATE_PREVIEW_COUNT),
     [],
@@ -171,7 +167,7 @@ export default function ExploreScreen() {
             </View>
 
             {/* ── Scale 02 · Blocks ───────────────────────────────── */}
-            {spotlight && (
+            {BLOCKS.length > 0 && (
               <View style={[styles.section, styles.column]}>
                 <SectionHead
                   title="Blocks"
@@ -180,28 +176,23 @@ export default function ExploreScreen() {
                   styles={styles}
                   testID="explore-blocks-link"
                 />
-                <Link href={blockDetailRoute(spotlight.id) as never} asChild>
-                  <Pressable
-                    onPressIn={blurActiveElementOnWeb}
-                    accessibilityRole="link"
-                    accessibilityLabel={`${spotlight.label} block, ${spotlight.description}`}
-                    testID={`explore-block-${spotlight.id}`}
-                    style={linkPressableStyle(styles.spotlight)}
-                  >
-                    {/* The block owns its own screen-section padding; the
-                        spotlight card supplies its own, so override it. */}
-                    <View style={[styles.passThrough, styles.spotlightWell]} {...decorativePreviewProps()}>
-                      <LazyExploreSpotlight
-                        style={styles.spotlightStage}
-                        fallback={<View style={styles.spotlightStage} />}
-                      />
-                    </View>
-                    {/* `.recipe` — the block doubles as a recipe. */}
-                    <MonoText size="xs" style={styles.spotlightRecipe}>
-                      {spotlight.recipe.join(" + ")}
-                    </MonoText>
-                  </Pressable>
-                </Link>
+                <ItemGroup testID="explore-block-rows">
+                  {BLOCKS.map((block) => (
+                    <Item
+                      key={block.id}
+                      onPress={() => openRoute(blockDetailRoute(block.id))}
+                      testID={`explore-block-${block.id}`}
+                    >
+                      <ItemContent>
+                        <ItemTitle>{block.label}</ItemTitle>
+                        <ItemDescription>{block.description}</ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        <Icon name="chevron-right" size={18} color="mutedForeground" />
+                      </ItemActions>
+                    </Item>
+                  ))}
+                </ItemGroup>
               </View>
             )}
 
@@ -637,32 +628,6 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surfaceSunken,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border,
-    },
-
-    // ── Block spotlight (mockup 05 `.m-block`) ──────────────
-    spotlight: {
-      marginHorizontal: spacing.screenPadding,
-      backgroundColor: theme.colors.card,
-      borderRadius: spacing.radiusLg,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      overflow: "hidden",
-      paddingBottom: spacing.sm + 2,
-    },
-    // Holds the block's height while it loads, so the page below stays put.
-    spotlightWell: {
-      minHeight: EXPLORE_BLOCK_SPOTLIGHT_HEIGHT,
-    },
-    // Overrides the block's own screen-section padding: inside a card it needs
-    // card padding, and its `background` fill would fight the card surface.
-    spotlightStage: {
-      backgroundColor: "transparent",
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.md,
-    },
-    spotlightRecipe: {
-      color: theme.colors.mutedForeground,
-      marginHorizontal: spacing.md,
     },
   });
 

@@ -19,14 +19,12 @@
  */
 
 import React, { Suspense } from "react";
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { Hydrated } from "@mrmeg/expo-ui/components/Hydrated";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
-import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 
-import { EXPLORE_BLOCK_SPOTLIGHT_HALVES } from "./filters";
 import type { ExplorePreviewProps } from "./explorePreviews";
 import type { BlockStageProps, PreviewProps } from "./gallery";
 
@@ -78,7 +76,7 @@ export function LazyBlockStage({ fallback, ...props }: BlockStageProps & ClientO
 }
 
 /**
- * The Explore tab's own split point: its rail and spotlight, without the cluster
+ * The Explore tab's own split point: its rail, without the cluster
  * (see `explorePreviews.tsx`). A different module from `gallery.tsx`, so this is
  * not a second way into the cluster.
  */
@@ -86,10 +84,6 @@ const loadExplorePreviews = () => import("@/client/showcase/explorePreviews");
 
 const ExplorePreviewLazy = React.lazy(async () => ({
   default: (await loadExplorePreviews()).ExplorePreview,
-}));
-
-const ExploreSpotlightLazy = React.lazy(async () => ({
-  default: (await loadExplorePreviews()).ExploreSpotlight,
 }));
 
 /** A rail preview for the Explore tab, loaded on demand (client-only). */
@@ -100,42 +94,6 @@ export function LazyExplorePreview({ fallback, ...props }: ExplorePreviewProps &
     </ClientOnly>
   );
 }
-
-/**
- * The Explore tab's block spotlight, loaded on demand (client-only). Until then
- * two empty halves hold its place. They wrap by the block's own rule, so the
- * page below stays put whether the block will stack or not; a `fallback` from
- * the caller could not know that and is not used.
- */
-export function LazyExploreSpotlight({ style }: { style?: StyleProp<ViewStyle> } & ClientOnlyProps) {
-  const space = (
-    <View style={[spotlightSpace.row, style]}>
-      {EXPLORE_BLOCK_SPOTLIGHT_HALVES.map((height) => (
-        <View key={height} style={[spotlightSpace.half, { height }]} />
-      ))}
-    </View>
-  );
-  return (
-    <ClientOnly fallback={space}>
-      <ExploreSpotlightLazy style={style} />
-    </ClientOnly>
-  );
-}
-
-// The layout of `client/blocks/sign-in-form`'s `container` and `half`.
-const spotlightSpace = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: spacing.xxl,
-    rowGap: spacing.xl,
-  },
-  half: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 280,
-  },
-});
 
 export type { BlockStageProps, PreviewProps };
 

@@ -118,7 +118,7 @@ describe("showcase gallery split point", () => {
     expect(dynamicImportSpecifiers(read(EXPLORE_PREVIEWS))).toEqual([]);
   });
 
-  it("every rail id and the spotlight have a preview in Explore's chunk", () => {
+  it("every rail id has a preview in Explore's chunk", () => {
     const filters = read("client/showcase/filters.ts");
     const railIds = [...(/EXPLORE_RAIL_IDS = \[([^\]]*)\]/.exec(filters)?.[1] ?? "").matchAll(/"(\w+)"/g)].map(
       (match) => match[1],
@@ -127,8 +127,6 @@ describe("showcase gallery split point", () => {
 
     expect(railIds.length).toBeGreaterThan(0);
     for (const id of railIds) expect(previews).toMatch(new RegExp(`^  ${id}: \\(\\) =>`, "m"));
-    expect(filters).toContain('EXPLORE_BLOCK_SPOTLIGHT_ID = "sign-in-form"');
-    expect(previews).toContain("<SignInFormBlock");
   });
 
   it("nothing outside client/showcase imports the cluster statically", () => {

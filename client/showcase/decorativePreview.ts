@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 
 /**
  * Props for the well that shows a live preview as a thumbnail inside a link
- * card (the Explore rail and spotlight, the components gallery).
+ * card (the Explore rail, the components gallery).
  *
  * The well's style already passes presses through to the card
  * (`pointerEvents: "none"`). On web that does not keep Tab or a screen reader

@@ -270,22 +270,6 @@ export const EXPLORE_RAIL_IDS = [
   "Skeleton",
 ] as const;
 
-/** The block Explore spotlights. */
-export const EXPLORE_BLOCK_SPOTLIGHT_ID = "sign-in-form";
-
-/**
- * The spotlight block's height in its Explore card while its two halves sit side
- * by side. Explore reserves it while the gallery chunk loads: on web the block
- * mounts after hydration, and without the reserve the rest of the page moves
- * down. Where the halves stack, `LazyExploreSpotlight` reserves the rest from
- * `EXPLORE_BLOCK_SPOTLIGHT_HALVES`. Measure both again (in a production web
- * build) when the block, the spotlight id or the stage's padding changes.
- */
-export const EXPLORE_BLOCK_SPOTLIGHT_HEIGHT = 263;
-
-/** The heights of the form and the sample picture in the spotlight block. */
-export const EXPLORE_BLOCK_SPOTLIGHT_HALVES = [231, 142] as const;
-
 /**
  * How many templates Explore previews before deferring to the gallery.
  *
@@ -308,18 +292,6 @@ export function pickComponents(
   return ids
     .map((id) => entries.find((entry) => entry.id === id))
     .filter((entry): entry is ComponentEntry => entry !== undefined);
-}
-
-/**
- * The spotlight block, falling back to the first registered block if the
- * spotlight id ever leaves the registry — Explore renders a block section
- * either way rather than dropping a tier out of the three-scale story.
- */
-export function pickSpotlightBlock(
-  id: string = EXPLORE_BLOCK_SPOTLIGHT_ID,
-  entries: BlockEntry[] = BLOCKS,
-): BlockEntry | undefined {
-  return entries.find((entry) => entry.id === id) ?? entries[0];
 }
 
 // ---------------------------------------------------------------------------

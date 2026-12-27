@@ -163,7 +163,6 @@ jest.mock("@/client/showcase/lazyGallery", () => {
     LazyPreview: gallery.Preview,
     LazyBlockStage: gallery.BlockStage,
     LazyExplorePreview: explore.ExplorePreview,
-    LazyExploreSpotlight: explore.ExploreSpotlight,
   };
 });
 
