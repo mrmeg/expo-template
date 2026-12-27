@@ -7,6 +7,9 @@
  * from the server's HTML, and a screen that covers the app on a first visit
  * covers every page for a crawler, because each of its requests is a first visit.
  *
+ * It fails when `/` or a tab sends a phone no words of its own: on a slow
+ * connection that page stays blank until the app's script has run.
+ *
  * It also fails when a route declares a data loader the build left out: such a
  * page still answers 200 with a title, but its data never loads.
  *
@@ -17,6 +20,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const CRAWLER = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+
+/** The server draws the phone layout for this one, as the page's own words are where it matters. */
+const PHONE = "Mozilla/5.0 (Linux; Android 11; Pixel 4a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36";
 
 /** An address for each route with a parameter, and one that no page answers. */
 const EXAMPLES: Record<string, string> = {
@@ -74,6 +80,28 @@ export function problemsWith({ address, status, html }: Page): string[] {
   return problems;
 }
 
+/** Whether a route is one a visit usually starts on: `/`, or a tab. */
+export function isFirstPage(page: string): boolean {
+  return addressOf(page) === "/" || page.includes("/(tabs)/");
+}
+
+/**
+ * What is wrong when the HTML has none of the page's own words, which start at
+ * its `<h1>`. The words around it do not count: a stack page's HTML also holds
+ * the screen under it, and a sidebar is there on every page.
+ */
+export function missingWords(html: string): string | undefined {
+  const body = html.slice(html.indexOf("<body")).replace(/<(script|style|template|svg)\b[^>]*>[\s\S]*?<\/\1>/g, " ");
+  const at = body.lastIndexOf("<h1");
+  if (at === -1) return "sends no <h1>, so a slow phone shows no words of this page until the app's script has run";
+  const [title, rest = ""] = body.slice(at).split(/<\/h1>/, 2);
+  // Counted one by one: inline tags and scripts without spaces both split words.
+  const says = (text: string) => (text.match(/\p{L}/gu)?.length ?? 0) > 1;
+  const words = (part: string) => decode(part.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  if (says(words(title)) && says(words(rest))) return undefined;
+  return `sends no words but its title "${words(title)}", so a slow phone shows a blank page until the app's script has run`;
+}
+
 /** Titles that more than one address carries. */
 export function repeatedTitles(pages: Page[]): string[] {
   const byTitle = new Map<string, string[]>();
@@ -124,12 +152,29 @@ async function main() {
 
   const { createRequestHandler } = await import("expo-server/adapter/bun");
   const handler = createRequestHandler({ build: path.join(root, "dist/server") });
+  const get = (address: string, userAgent: string) =>
+    handler(new Request(`http://localhost${address}`, { headers: { accept: "text/html", "user-agent": userAgent } }));
   const pages: Page[] = [];
   for (const address of [...new Set(addresses), NO_SUCH_PAGE]) {
-    const response = await handler(
-      new Request(`http://localhost${address}`, { headers: { accept: "text/html", "user-agent": CRAWLER } }),
-    );
+    const response = await get(address, CRAWLER);
     pages.push({ address, status: response.status, html: await response.text() });
+  }
+
+  const wordless: string[] = [];
+  const firstPages = new Set(htmlRoutes.filter(({ page }) => isFirstPage(page)).map(({ page }) => addressOf(page)));
+  for (const address of firstPages) {
+    if (address.includes("[")) continue;
+    const problem = missingWords(await (await get(address, PHONE)).text());
+    if (problem) wordless.push(`${address} ${problem}.`);
+  }
+  if (wordless.length > 0) {
+    console.error(wordless.join("\n"));
+    console.error(
+      "\nSomething draws the page in the browser only: a `Hydrated` or `Suspense` around all of it, a spinner while data or" +
+        "\nthe session loads, or `useEffect` filling it. Render its heading and first sentence on the server" +
+        "\n(docs/server-guide.md, First Words and Early Taps).",
+    );
+    process.exit(1);
   }
 
   const problems = [
@@ -141,7 +186,7 @@ async function main() {
     console.error("\nEach page's title and description are in client/lib/pageSeo.ts (docs/server-guide.md).");
     process.exit(1);
   }
-  console.log(`Read ${pages.length} pages without cookies or JavaScript: each has its own title and description.`);
+  console.log(`Read ${pages.length} pages without cookies or JavaScript: each has its own title and description, and ${firstPages.size} first pages have their words.`);
   process.exit(0);
 }
 

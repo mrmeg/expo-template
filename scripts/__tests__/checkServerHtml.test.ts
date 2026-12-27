@@ -1,4 +1,4 @@
-import { addressOf, declaresLoader, missingLoaders, problemsWith, repeatedTitles, titleOf } from "../check-server-html";
+import { addressOf, declaresLoader, isFirstPage, missingLoaders, missingWords, problemsWith, repeatedTitles, titleOf } from "../check-server-html";
 
 const page = (head: string, body = "") => `<html><head>${head}</head><body>${body}</body></html>`;
 
@@ -52,6 +52,36 @@ describe("problemsWith", () => {
     const html = page('<title>Page not found</title><meta property="og:title" content="Page not found"/>');
     expect(check(html, 404, "/no-such-page")).toEqual([]);
     expect(check(html, 200, "/no-such-page")).toEqual(["answered 200, not 404"]);
+  });
+});
+
+describe("isFirstPage", () => {
+  it("is the home page and every tab", () => {
+    expect(isFirstPage("/(main)/(tabs)/index")).toBe(true);
+    expect(isFirstPage("/(main)/(tabs)/stock")).toBe(true);
+    expect(isFirstPage("/index")).toBe(true);
+    expect(isFirstPage("/(main)/(demos)/looks/index")).toBe(false);
+  });
+});
+
+describe("missingWords", () => {
+  const underneath = "<div>Orders</div><div>Nothing here yet.</div>";
+
+  it("passes a page with its title and a sentence", () => {
+    expect(missingWords(page("", '<h1 class="t">Stock</h1><div><span>Nothing here yet.</span></div>'))).toBeUndefined();
+    expect(missingWords(page("", "<h1>Аренда</h1><p>Свободные дорожки</p>"))).toBeUndefined();
+    expect(missingWords(page("", "<h1>首页</h1><p><span>我</span><span>们</span></p>"))).toBeUndefined();
+  });
+
+  it("names a page with only its title, whatever the screen under it says", () => {
+    const spinner = `${underneath}<h1>Profile</h1><div role="progressbar"><svg><title>Loading</title></svg></div><script>var words = "Not words"</script>`;
+    expect(missingWords(page("", spinner))).toBe(
+      'sends no words but its title "Profile", so a slow phone shows a blank page until the app\'s script has run',
+    );
+  });
+
+  it("names a page without a heading", () => {
+    expect(missingWords(page("", underneath))).toMatch(/^sends no <h1>/);
   });
 });
 
