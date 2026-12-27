@@ -76,7 +76,7 @@ bun run init    # Optional: the app's name, tabs, main color and auth provider
 bun run web     # Expo dev server for web, on http://localhost:8081
 ```
 
-Until you give the app its own tabs, it opens on Explore, which links every gallery; the iOS and
+The app opens on Explore, the home screen that links every gallery; the iOS and
 Android apps show a three-page onboarding flow first, once. No `.env` is needed:
 auth, billing, media, Sentry and the database are off until configured.
 

@@ -14,7 +14,7 @@ explorable there (see `AGENTS.md`), so the flows need zero secrets.
 |------|----------------|
 | [`.maestro/launch.yml`](../.maestro/launch.yml) | Cold launch resolves `useAppStartup` (fonts, i18n, onboarding persistence, auth bootstrap), the splash hides, the onboarding gate renders. A provider crash or an unresolved gate fails here. |
 | [`.maestro/onboarding.yml`](../.maestro/onboarding.yml) | Both exits from the gate — paging all three pages, and Skip from page 1 — flip the persisted flag and swap the shell to the `(main)` Stack. |
-| [`.maestro/tabs.yml`](../.maestro/tabs.yml) | All four `NAV_DESTINATIONS` tabs (`client/features/navigation/navDestinations.ts`) mount and render: Explore, Media (fails closed), Profile, Settings. `bun run init --tabs` rewrites this flow for the app's own tabs. |
+| [`.maestro/tabs.yml`](../.maestro/tabs.yml) | All four `NAV_DESTINATIONS` tabs (`client/features/navigation/navDestinations.ts`) mount and render: Explore, Media (fails closed), Profile, Settings. |
 | [`.maestro/templates.yml`](../.maestro/templates.yml) | Tapping the Pricing card on Explore reaches the rendered template, validating `client/templates/registry.generated` end to end. Also walks Explore → components gallery → the Button detail. |
 
 Every flow is independent and launches with `clearState: true`, wiping
@@ -67,7 +67,8 @@ maestro test .maestro/launch.yml               # single flow
 maestro test -e APP_ID=com.your.app .maestro   # renamed app
 ```
 
-`APP_ID` defaults to `com.mrmeg.template`, matching `app.identity.js`. The suite
+`bun run init --tabs` rewrites `tabs.yml` for the app's own tabs. `APP_ID` defaults
+to `com.mrmeg.template`, matching `app.identity.js`. The suite
 takes a few minutes: every flow cold-launches with cleared state, several more
 than once.
 
