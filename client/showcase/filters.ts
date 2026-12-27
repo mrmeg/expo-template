@@ -274,14 +274,17 @@ export const EXPLORE_RAIL_IDS = [
 export const EXPLORE_BLOCK_SPOTLIGHT_ID = "sign-in-form";
 
 /**
- * The spotlight block's height in its Explore card, at 360 pt and wider (its
- * figures sit two to a row at every such width). Explore reserves it while the
- * gallery chunk loads: on web the block mounts after hydration, and without
- * the reserve the card grew by 214 px and pushed the rest of the page down.
- * Measure again (the stage's height in a production web build) when the block,
- * the spotlight id or the stage's padding changes.
+ * The spotlight block's height in its Explore card while its two halves sit side
+ * by side. Explore reserves it while the gallery chunk loads: on web the block
+ * mounts after hydration, and without the reserve the rest of the page moves
+ * down. Where the halves stack, `LazyExploreSpotlight` reserves the rest from
+ * `EXPLORE_BLOCK_SPOTLIGHT_HALVES`. Measure both again (in a production web
+ * build) when the block, the spotlight id or the stage's padding changes.
  */
-export const EXPLORE_BLOCK_SPOTLIGHT_HEIGHT = 246;
+export const EXPLORE_BLOCK_SPOTLIGHT_HEIGHT = 263;
+
+/** The heights of the sample picture and the form in the spotlight block. */
+export const EXPLORE_BLOCK_SPOTLIGHT_HALVES = [142, 231] as const;
 
 /**
  * How many templates Explore previews before deferring to the gallery.
