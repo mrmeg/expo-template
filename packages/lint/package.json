@@ -10,7 +10,6 @@
     "react-native",
     "design-system"
   ],
-  "author": "Matt Megenhardt",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,5 +1,5 @@
 /**
- * Cloudflare Worker serving the shared media API at `cdn.mrmeg.com/api/media/*`.
+ * Cloudflare Worker serving the shared media API at `<your media host>/api/media/*` (the route in `wrangler.jsonc`).
  *
  * The routing, error contract, and handler behavior all come from
  * `@mrmeg/expo-media/worker`, so this file is only deployment wiring: R2

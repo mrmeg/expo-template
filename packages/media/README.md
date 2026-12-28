@@ -1082,6 +1082,6 @@ the release script above, publishes the smoked tarball with
 `npm publish <tarball> --provenance --access public`, and tags
 `expo-media-v<version>`.
 
-Configure npm trusted publishing for owner `mrmeg`, repository `expo-template`,
+Configure npm trusted publishing for this repository's owner and name,
 workflow filename `publish-packages.yml`. A repository secret `NPM_TOKEN` with
 publish access to the `@mrmeg` scope, when set, is used instead.

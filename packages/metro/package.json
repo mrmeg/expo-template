@@ -10,7 +10,6 @@
     "tree-shaking",
     "react-native"
   ],
-  "author": "Matt Megenhardt",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -18,7 +18,7 @@
 # assertion accepts any of the three branches.
 appId: ${APP_ID}
 env:
-  APP_ID: com.mrmeg.template
+  APP_ID: com.example.template
 ---
 - launchApp:
     clearState: true

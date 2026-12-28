@@ -16,8 +16,8 @@ name: Publish Packages
 # `<name-without-scope>-v<version>` tag, e.g. expo-ui-v0.28.0.
 #
 # Auth is npm trusted publishing (OIDC). Each package's npm settings must name
-# this file: Trusted publisher -> GitHub Actions, owner mrmeg, repository
-# expo-template, workflow filename publish-packages.yml. A repository secret
+# this file: Trusted publisher -> GitHub Actions, this repository's
+# owner and name, workflow filename publish-packages.yml. A repository secret
 # NPM_TOKEN, when set, is used instead. It is also the only way to make a
 # package's first publish, which runs from a manual run only: npm has no trusted
 # publisher settings for a package that does not exist yet.

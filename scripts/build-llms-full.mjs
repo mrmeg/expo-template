@@ -1,13 +1,14 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import identity from "../app.identity.js";
 import { renderDocForBundle } from "./lib/uiComponentDocs.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fullOutputPath = join(root, "llms-full.txt");
 const examplesOutputPath = join(root, "llms-examples.txt");
-const repoUrl = "https://github.com/mrmeg/expo-template";
-const rawBase = "https://raw.githubusercontent.com/mrmeg/expo-template/main";
+const repoUrl = identity.TEMPLATE_REPOSITORY_URL;
+const rawBase = `${repoUrl.replace("//github.com/", "//raw.githubusercontent.com/")}/main`;
 
 const sources = [
   {

@@ -112,8 +112,9 @@ project guidance with no `CLAUDE.md` shim.
 
 `--probe` proves it: one run through the same flags whose `system/init` event must list
 no MCP server or tool, skill, or non-built-in plugin, and whose answer must quote the
-fixture's `AGENTS.md` canary and no user-level instruction file. Rerun it after a
-Claude Code upgrade.
+fixture's `AGENTS.md` canary and no user-level instruction file. List words only your own
+instruction files use in `EVAL_LEAK_WORDS` (comma-separated), and the probe fails on those
+too. Rerun it after a Claude Code upgrade.
 
 ## Tests
 

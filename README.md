@@ -642,8 +642,8 @@ the only change it needs):
 Each release runs the same script as the local command, publishes the smoked
 tarball with `npm publish <tarball> --provenance --access public`, and pushes a
 `<name-without-scope>-v<version>` tag (`expo-ui-v0.28.0`). Auth is npm trusted
-publishing: each package's npm settings name owner `mrmeg`, repository
-`expo-template`, workflow filename `publish-packages.yml`. A repository secret
+publishing: each package's npm settings name this repository's owner and name,
+and the workflow filename `publish-packages.yml`. A repository secret
 `NPM_TOKEN`, when set, is used instead. A package npm does not have yet cannot be
 set up for trusted publishing, so its first publish is a manual run with
 `NPM_TOKEN` set; a push never makes a first publish.

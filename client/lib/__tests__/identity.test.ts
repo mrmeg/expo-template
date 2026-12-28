@@ -6,6 +6,7 @@
 const ENV_KEYS = [
   "EXPO_PUBLIC_APP_SCHEME",
   "EXPO_PUBLIC_APP_NAME",
+  "EXPO_PUBLIC_TEMPLATE_REPOSITORY_URL",
 ] as const;
 
 describe("client/lib/identity", () => {
@@ -40,6 +41,15 @@ describe("client/lib/identity", () => {
   it("treats a whitespace-only scheme override as missing and falls back to the default", () => {
     process.env.EXPO_PUBLIC_APP_SCHEME = "   ";
     expect(load().getAppScheme()).toBe("myapp");
+  });
+
+  it("takes the docs repository from env, else the template's", () => {
+    const { TEMPLATE_REPOSITORY_URL } = require("@/app.identity");
+    expect(load().getTemplateRepositoryUrl()).toBe(TEMPLATE_REPOSITORY_URL);
+
+    process.env.EXPO_PUBLIC_TEMPLATE_REPOSITORY_URL = "https://github.com/acme/app/";
+    expect(load().getTemplateRepositoryUrl()).toBe("https://github.com/acme/app");
+    expect(load().getTemplateRawUrl()).toBe("https://raw.githubusercontent.com/acme/app/main");
   });
 
   it("returns the template-default name when EXPO_PUBLIC_APP_NAME is unset", () => {

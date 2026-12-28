@@ -2,7 +2,7 @@
   "name": "@mrmeg/expo-media",
   "version": "0.8.0",
   "private": false,
-  "description": "Reusable Expo media contracts, storage handlers, client hooks, and processing helpers for MrMeg projects.",
+  "description": "Reusable Expo media contracts, storage handlers, client hooks, and processing helpers.",
   "keywords": [
     "expo",
     "react-native",
@@ -12,7 +12,6 @@
     "presigned-url",
     "cloudflare-workers"
   ],
-  "author": "Matt Megenhardt",
   "license": "MIT",
   "repository": {
     "type": "git",

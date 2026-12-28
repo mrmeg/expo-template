@@ -1577,7 +1577,7 @@ If npm login email is unavailable, publish through GitHub Actions trusted
 publishing:
 
 1. In npm package settings for `@mrmeg/expo-ui`, add a trusted publisher:
-   GitHub Actions, owner `mrmeg`, repository `expo-template`, workflow filename
+   GitHub Actions, this repository's owner and name, workflow filename
    `publish-packages.yml`.
 2. Bump `packages/ui/package.json` in a commit and push it to `main`.
 
@@ -1593,8 +1593,8 @@ Manual runs take `package=ui`, `version` (`patch`, `minor`, `major`, or exact
 landed, rerun it with the exact current version (e.g. `version=0.1.3`) — the
 committed version does not bump again.
 
-Keep `repository.url` in `package.json` as
-`git+https://github.com/mrmeg/expo-template.git`: npm trusted publishing checks
+Keep `repository.url` in `package.json` equal to the GitHub repository that
+publishes, as `git+https://github.com/<owner>/<repo>.git`: npm trusted publishing checks
 that metadata, and publish-time URL normalization can block OIDC auth.
 
 If package settings block trusted publishing, add an npm automation or granular

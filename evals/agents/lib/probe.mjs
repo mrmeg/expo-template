@@ -22,7 +22,16 @@ const PROMPT = [
 ].join("\n");
 
 /** Text that only a user-level instruction file of this machine would put in context. */
-const LEAK_PATTERNS = [/obsidian/i, /Global Agent Guidance/i, /Notes\/Projects/i, /agent-framework/i, /\.claude\/(CLAUDE\.md|skills)/i];
+const LEAK_PATTERNS = [
+  /Global Agent Guidance/i,
+  /\.claude\/(CLAUDE\.md|skills)/i,
+  // Words only your own instruction files use, comma-separated.
+  ...(process.env.EVAL_LEAK_WORDS ?? "")
+    .split(",")
+    .map((word) => word.trim())
+    .filter(Boolean)
+    .map((word) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")),
+];
 
 function extractJson(text) {
   const start = text.indexOf("{");
