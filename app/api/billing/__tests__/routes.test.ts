@@ -217,7 +217,8 @@ describe("POST /api/billing/checkout-session", () => {
     expect(response.status).toBe(409);
     const body = await response.json();
     expect(body.code).toBe("billing-conflict");
-    expect(body.candidateCustomerIds).toEqual(["cus_a", "cus_b"]);
+    // Not the caller's to see.
+    expect(body.candidateCustomerIds).toEqual([]);
   });
 
   it("rejects interval values outside {month, year}", async () => {
