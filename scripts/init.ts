@@ -1141,6 +1141,9 @@ async function main() {
     }
 
     log("\nDone. Next: bun install && npx expo start", "green");
+    if (tabs.length > 0) {
+      log("Then say what each page holds, for search results: OWN_DESCRIPTIONS in client/lib/pageSeo.ts.", "gray");
+    }
     if (authPrune.length > 0) {
       log("Run `bun install` to drop the removed auth packages from node_modules and bun.lock.", "gray");
     }
