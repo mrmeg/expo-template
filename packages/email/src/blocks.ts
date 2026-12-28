@@ -76,6 +76,18 @@ export interface DetailsBlock {
   total?: { label: string; value: string };
 }
 
+/** One cell of a `ruled` block: a small label over its value, with an optional note under it. */
+export interface RuledCell {
+  label: string;
+  value: string;
+  note?: string;
+}
+
+export interface RuledBlock {
+  kind: "ruled";
+  rows: RuledCell[][];
+}
+
 export interface QuoteBlock {
   kind: "quote";
   text: string;
@@ -112,6 +124,7 @@ export type Block =
   | ButtonBlock
   | CodeBlock
   | DetailsBlock
+  | RuledBlock
   | QuoteBlock
   | ImageBlock
   | SignatureBlock
@@ -167,7 +180,7 @@ export function button(label: string, url: string): ButtonBlock {
 }
 
 /**
- * The one-time-code box: the value stays one unbroken text node (letter-spacing
+ * The one-time code, in the look the brand's `codeLook` names: the value stays one unbroken text node (letter-spacing
  * draws the gaps) and selects whole on tap. Any string passes, so Cognito's
  * `{####}` does too.
  */
@@ -180,6 +193,14 @@ export function details(rows: readonly DetailRow[], total?: { label: string; val
   const block: DetailsBlock = { kind: "details", rows: rows.map((row) => ({ ...row })) };
   if (total) block.total = { ...total };
   return block;
+}
+
+/**
+ * A form's cells between firm lines, like a job ticket or an invoice head: each
+ * row holds one cell, or two side by side.
+ */
+export function ruled(rows: ReadonlyArray<readonly RuledCell[]>): RuledBlock {
+  return { kind: "ruled", rows: rows.map((row) => row.map((cell) => ({ ...cell }))) };
 }
 
 /** Text someone else wrote, such as a contact-form message. Line breaks are kept. */

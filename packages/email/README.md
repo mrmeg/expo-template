@@ -93,16 +93,63 @@ It validates and fills defaults, and throws with the field named:
   here).
 - `name`, `legalName`, `address` and `from.name` are single lines; addresses
   are addresses.
-- Font names are family names only. Nothing is loaded: the name goes first in
-  the stack and a system stack follows, so a reader without the font sees the
-  system face.
+- A font is one family name, which goes first in the stack with the system stack
+  behind it, or a list that is the whole stack and ends in `serif`, `sans-serif`
+  or `monospace`. Nothing is loaded: most readers will not have your app's font,
+  so list the faces they do have.
 
 `EmailColors` has `page`, `card`, `border`, `heading`, `text`, `muted`,
-`accent`, `accentText`, `link`, `inset` and `insetBorder`. The defaults
+`accent`, `accentText`, `link`, `inset` and `insetBorder`. Four more follow
+another colour until you set them: `buttonBorder` (`accent`), `highlight`
+(`inset`), `highlightText` (`heading`) and `rule` (`insetBorder`). The defaults
 (`DEFAULT_EMAIL_COLORS`) are the `@mrmeg/expo-ui` kit's default light and dark
 colours, so an email reads like the app's own sign-in screen. Callout tints are
 derived from the brand for each scheme and stepped until their text and links
 read at 4.5:1.
+
+### Making it look like your app
+
+Two apps with the same card in two colours still look like one template. These
+change the shape, and every default template follows them:
+
+| Brand field | What it does |
+|---|---|
+| `layout: "open"` | no card: the name or logo, the words and the footer all start at the start of the line, on the page; `details` loses its panel. `text`, `heading` and `link` must then read on `page` too |
+| `codeLook` | `box` (default), `line` (the code large, with nothing around it) or `highlight` (large, on `colors.highlight`) |
+| `fonts.heading: ["Georgia", "Times New Roman", "serif"]` | a serif, condensed or rounded heading from faces readers have |
+| `radius: { card: 0, inset: 0, button: 26 }` | each corner by itself; a number scales all three |
+| `colors.*.buttonBorder` | a 2 px edge around the button |
+| `scheme: "dark"` | sends `colors.dark` to every reader, for a product that is only ever dark. `colors.light` is refused; the logo's `darkUrl` is used |
+
+```ts
+defineEmailBrand({
+  name: "Acme Field",
+  url: "https://field.acme.com",
+  layout: "open",
+  radius: 0,
+  codeLook: "highlight",
+  fonts: { heading: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"] },
+  colors: {
+    light: { page: "#FFFFFF", highlight: "#FFD100", highlightText: "#111111", rule: "#111111" },
+    dark: { highlight: "#FFD100", highlightText: "#111111" },
+  },
+});
+```
+
+A product that sends for other businesses passes `sender` (to `renderEmail`, or
+in a template's options). The business's name leads on a band in its own colour,
+the button takes that colour, and your product stays in the footer:
+
+```ts
+receipt(brand, data, { sender: { name: "Marsh Lane Flowers", color: "#2F6B4F" } });
+```
+
+Any colour is safe: the ink on it is black or white, whichever reads at 4.5:1,
+and a colour that would vanish into the page gives way to the brand's button
+colours. `sender` changes the picture, not the words: the default copy still says
+"contact Acme support" and "bought something from Acme", so override `copy` and
+`footerCopy` where the reader should turn to the business. Set From ("Marsh Lane Flowers via
+Acme") and Reply-To where you send.
 
 ## Default templates
 
@@ -198,8 +245,9 @@ const email = renderEmail({
 | `finePrint(...inline)` | small, muted text |
 | `callout(tone, ...inline)` | a tinted box for the one thing the reader must not miss; `tone` is `info`, `success`, `warning` or `danger` |
 | `button(label, url)` | one filled button, a table cell Outlook fills too; a text link in letter mode |
-| `code(value)` | the one-time-code box: one unbroken text node, `letter-spacing` for the gaps, `user-select: all`; any string, so `{####}` passes |
+| `code(value)` | the one-time code, in the brand's `codeLook`: one unbroken text node, `letter-spacing` for the gaps, `user-select: all`; any string, so `{####}` passes |
 | `details(rows, total?)` | label and value rows in an inset panel; a row's `quantity` adds a column, so an order reads item, quantity, amount |
+| `ruled(rows)` | a form's cells between 2 px lines in `colors.rule`, like a job ticket: each row holds one or two `{ label, value, note? }` cells |
 | `quote(text, cite?)` | someone else's words, line breaks kept |
 | `image({ url, alt, width, height })` | an https image at a fixed size |
 | `signature({ name, role? })` | a name and role |

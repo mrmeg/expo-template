@@ -36,6 +36,7 @@ export function magicLink(brand: EmailBrand, data: MagicLinkData, options: Templ
     lang: options.lang,
     dir: options.dir,
     footerCopy: options.footerCopy,
+    sender: options.sender,
     allowInsecureUrls: options.allowInsecureUrls,
     blocks: [heading(t("heading")), paragraph(t("body")), button(t("button"), url), finePrint(t("ignore"))],
   });

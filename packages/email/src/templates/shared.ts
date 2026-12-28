@@ -5,7 +5,7 @@
  */
 import { paragraph, type Block } from "../blocks";
 import type { EmailBrand } from "../brand";
-import type { FooterCopy } from "../render";
+import type { EmailSender, FooterCopy } from "../render";
 
 /** Options every default template takes. */
 export interface TemplateOptions<Copy> {
@@ -17,6 +17,8 @@ export interface TemplateOptions<Copy> {
   lang?: string;
   /** Text direction; default `rtl` when `lang` is Arabic, Hebrew, Persian or Urdu, else `ltr`. */
   dir?: "ltr" | "rtl";
+  /** Lead with a business the product sends for (its name and colour) instead of the brand. Not for `letter`. */
+  sender?: EmailSender;
   /** Permit `http://localhost` links, for local development only. */
   allowInsecureUrls?: boolean;
 }

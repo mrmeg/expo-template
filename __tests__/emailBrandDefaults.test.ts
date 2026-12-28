@@ -21,6 +21,10 @@ const KIT_TOKEN: Record<keyof EmailColors, keyof (typeof rawThemeColors)["light"
   link: "link",
   inset: "muted",
   insetBorder: "borderStrong",
+  buttonBorder: "primary",
+  highlight: "muted",
+  highlightText: "foreground",
+  rule: "borderStrong",
 };
 
 describe.each(["light", "dark"] as const)("the %s email colours", (scheme) => {
