@@ -1,6 +1,6 @@
 # Media Worker: Contract and Migration
 
-The shared media Worker is live at `https://cdn.mrmeg.com/api/media/*` and fronts
+The shared media Worker serves `https://<your media host>/api/media/*` and fronts
 a shared R2 bucket. Auth is a static per-app bearer token in the `MEDIA_AUTH`
 Workers KV namespace. Deployment and token provisioning:
 [`workers/media/README.md`](../workers/media/README.md).
@@ -14,7 +14,7 @@ Worker.
 
 ## The contract
 
-Base URL: `https://cdn.mrmeg.com/api/media`
+Base URL: `https://<your media host>/api/media`, the route in the Worker's `wrangler.jsonc`
 
 | Route | Method | Request | Response |
 |---|---|---|---|
@@ -40,7 +40,8 @@ Worked example — runs as written against the live Worker with your app's token
 
 ```sh
 TOKEN="<your app token>"
-BASE="https://cdn.mrmeg.com/api/media"
+MEDIA_HOST="cdn.example.com" # your media host
+BASE="https://$MEDIA_HOST/api/media"
 
 # 1. Sign an upload
 curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -70,7 +71,7 @@ auth through a custom `fetcher`:
 import { createMediaClient } from "@mrmeg/expo-media/client";
 
 const media = createMediaClient({
-  basePath: "https://cdn.mrmeg.com/api/media",
+  basePath: `https://${process.env.EXPO_PUBLIC_MEDIA_HOST}/api/media`,
   fetcher: (url, init) =>
     fetch(url, {
       ...init,

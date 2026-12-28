@@ -82,9 +82,9 @@ describe("StyledText i18n adapter", () => {
   it("uses the configured translator for tx props", async () => {
     configureExpoUiI18n((key, options) => `${key}:${(options as any)?.name}`);
 
-    await render(<StyledText tx="common.greeting" txOptions={{ name: "Matt" }} />);
+    await render(<StyledText tx="common.greeting" txOptions={{ name: "Alex" }} />);
 
-    expect(screen.getByText("common.greeting:Matt")).toBeTruthy();
+    expect(screen.getByText("common.greeting:Alex")).toBeTruthy();
   });
 
   it("uses the configured translator before tx fallback text", async () => {

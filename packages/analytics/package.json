@@ -13,7 +13,6 @@
     "funnels",
     "metrics"
   ],
-  "author": "Matt Megenhardt",
   "license": "MIT",
   "repository": {
     "type": "git",

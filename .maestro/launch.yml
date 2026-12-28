@@ -11,7 +11,7 @@
 # An app that adds pages asserts `onboarding-gate` here instead.
 appId: ${APP_ID}
 env:
-  APP_ID: com.mrmeg.template
+  APP_ID: com.example.template
 ---
 - launchApp:
     clearState: true

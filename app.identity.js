@@ -24,8 +24,8 @@ const DEFAULT_IDENTITY = {
   name: "template",
   slug: "template",
   scheme: "myapp",
-  iosBundleIdentifier: "com.mrmeg.template",
-  androidPackage: "com.mrmeg.template",
+  iosBundleIdentifier: "com.example.template",
+  androidPackage: "com.example.template",
 };
 
 const SCHEME_RE = /^[a-z][a-z0-9+\-.]*$/;
@@ -88,6 +88,13 @@ function getAppIdentity(env = process.env) {
   return merged;
 }
 
+/**
+ * The GitHub repository the docs live in: the one place code names it. The
+ * showcase's doc links read `EXPO_PUBLIC_TEMPLATE_REPOSITORY_URL` first
+ * (client/lib/identity.ts); `bun run docs:llms` writes this one into the LLM docs.
+ */
+const TEMPLATE_REPOSITORY_URL = "https://github.com/mrmeg/expo-template";
+
 const APP_IDENTITY_DEFAULTS = { ...DEFAULT_IDENTITY };
 
 function buildDeepLink(scheme, path) {
@@ -97,6 +104,7 @@ function buildDeepLink(scheme, path) {
 
 module.exports = {
   APP_IDENTITY_DEFAULTS,
+  TEMPLATE_REPOSITORY_URL,
   buildDeepLink,
   getAppIdentity,
 };

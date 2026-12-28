@@ -17,6 +17,9 @@ export interface AppIdentity {
  */
 export function getAppIdentity(env?: Record<string, string | undefined>): AppIdentity;
 
+/** The GitHub repository the docs live in, without a trailing slash. */
+export const TEMPLATE_REPOSITORY_URL: string;
+
 /** Defaults exposed for tests + docs. */
 export const APP_IDENTITY_DEFAULTS: AppIdentity;
 

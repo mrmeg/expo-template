@@ -1933,7 +1933,7 @@ const PACKAGES = {
       {
         // zod, the one required peer, is the only runtime dependency
         // installed: no driver, no React, no ESLint, no Node or Bun types.
-        prefix: "mrmeg-ops-consumer-",
+        prefix: "ops-consumer-",
         install: ["install"],
         files: ({ tarball, rootPackage, peerDependencies }) => {
           // The optional ESLint peer gets its own fixture below.
@@ -1948,7 +1948,7 @@ const PACKAGES = {
           };
           return {
             "package.json": json({
-              name: "mrmeg-ops-consumer-smoke",
+              name: "ops-consumer-smoke",
               private: true,
               type: "module",
               dependencies: {
@@ -2021,11 +2021,11 @@ const PACKAGES = {
       },
       {
         // The optional peer: `./eslint` with ESLint and a TypeScript parser installed.
-        prefix: "mrmeg-ops-eslint-consumer-",
+        prefix: "ops-eslint-consumer-",
         install: ["install"],
         files: ({ tarball, rootPackage, manifest, peerDependencies }) => ({
           "package.json": json({
-            name: "mrmeg-ops-eslint-consumer-smoke",
+            name: "ops-eslint-consumer-smoke",
             private: true,
             type: "module",
             dependencies: {
@@ -2072,11 +2072,11 @@ const PACKAGES = {
     fixtures: [
       {
         // A bare Node project: the package has no dependencies and no peers.
-        prefix: "mrmeg-email-consumer-",
+        prefix: "email-consumer-",
         install: ["install"],
         files: ({ tarball, rootPackage }) => ({
           "package.json": json({
-            name: "mrmeg-email-consumer-smoke",
+            name: "email-consumer-smoke",
             private: true,
             type: "module",
             dependencies: { "@mrmeg/email": tarball },

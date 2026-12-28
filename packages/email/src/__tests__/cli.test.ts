@@ -13,7 +13,7 @@ import { DEFAULT_TEMPLATES, PREVIEW_VARIANTS } from "../templates/registry";
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "mrmeg-email-"));
+  dir = mkdtempSync(join(tmpdir(), "email-cli-"));
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });

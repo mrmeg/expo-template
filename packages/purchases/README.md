@@ -503,6 +503,6 @@ trusted publishing until the package exists. First publish: add a repository
 secret `NPM_TOKEN` with publish access to the `@mrmeg` scope, run the workflow
 manually with `package=purchases`, `version=0.1.0`, and `ref=main` (or
 `bun run pkg purchases release -- 0.1.0 --publish` locally after `npm login`).
-Then configure npm trusted publishing for owner `mrmeg`, repository
-`expo-template`, workflow filename `publish-packages.yml`; later version bumps
+Then configure npm trusted publishing for this repository's
+owner and name, workflow filename `publish-packages.yml`; later version bumps
 on `main` publish automatically.
