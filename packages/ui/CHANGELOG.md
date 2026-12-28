@@ -3,6 +3,29 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.1]
+
+No app code has to change.
+
+### Fixed
+
+- **A malformed `rgb()` color no longer overflows the stack.** `getContrastRatio`,
+  `getContrastingColor`, `getTextColorForBackground` and `withAlpha` crashed on a color
+  such as `"rgb( 1,2,3)"` or `"rgb(1 2 3)"`. It now counts as an invalid color, as any
+  other color they cannot read.
+
+### Changed
+
+- **Smaller, with less repeated code.** `Dialog` and `AlertDialog`; `DropdownMenu`,
+  `Select` and `Popover`; `Video` and `MediaViewer`; and the web and native `TextInput`
+  each share what they used to repeat. Importing the whole package costs about 6 kB less
+  before compression, under 1 kB after. Props, exports and what is drawn are the same.
+- **`TextInput` builds three sets of styles per theme, not nine.** They never differed by
+  size.
+- **Docs: the README is a quarter shorter and starts with a table of contents.** Rules
+  for one component are in `docs/components/<Family>.md`, and a few that only the README
+  had moved there.
+
 ## [0.50.0]
 
 No app code has to change. In an app with its own `primary`, a toggle's or chip's

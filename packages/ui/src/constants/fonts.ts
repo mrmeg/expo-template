@@ -214,6 +214,11 @@ function nativeWeights(prefix: string): Record<FontFamilyWeight, string> {
   };
 }
 
+/** One family for every weight slot: a multi-weight web stack. */
+function everyWeight(family: string): Record<FontFamilyWeight, string> {
+  return { light: family, regular: family, medium: family, semibold: family, bold: family };
+}
+
 function postScriptWeights(prefix: string): Record<FontFamilyWeight, string> {
   return {
     light: `${prefix}-Regular`,
@@ -395,13 +400,9 @@ export function resolveFontStyle(
       ? sansPresetFamilies[sansPreset]
       : undefined;
   const defaults: Record<FontFamilyWeight, string> = preset
-    ? isWeb
-      ? { light: newsreaderFamilies.web, regular: newsreaderFamilies.web, medium: newsreaderFamilies.web, semibold: newsreaderFamilies.web, bold: newsreaderFamilies.web }
-      : newsreaderFamilies.native
+    ? isWeb ? everyWeight(newsreaderFamilies.web) : newsreaderFamilies.native
     : sansFamilies
-      ? isWeb
-        ? { light: sansFamilies.web, regular: sansFamilies.web, medium: sansFamilies.web, semibold: sansFamilies.web, bold: sansFamilies.web }
-        : sansFamilies.native
+      ? isWeb ? everyWeight(sansFamilies.web) : sansFamilies.native
       : fontFamilies[variant];
 
   const upright = hasWeightOverride && overrideGroup
@@ -473,7 +474,6 @@ export function resolvePostScriptFont(
   return resolveFontStyle(overrides, variant, weight, { serifPreset, sansPreset }).fontFamily;
 }
 
-// Navigation theme fonts configuration
 /** Keys of the `typography` size table. */
 export type TypographySize = "xs" | "sm" | "base" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
 
@@ -501,70 +501,19 @@ export const typography: Record<TypographySize, { fontSize: number; lineHeight: 
 //
 // Web: single "Allo Sharp" family per weight slot, numeric fontWeight picks the
 // right @font-face variant from the multi-weight stylesheet (see useResources).
-const webNavigationFonts: NavigationFonts = {
-  regular: {
-    fontFamily: fontFamilies.sansSerif.regular || WEB_FONT_STACK,
-    fontWeight: "400",
-  },
-  medium: {
-    fontFamily: fontFamilies.sansSerif.medium || WEB_FONT_STACK,
-    fontWeight: "500",
-  },
-  bold: {
-    fontFamily: fontFamilies.sansSerif.semibold || WEB_FONT_STACK,
-    fontWeight: "600",
-  },
-  heavy: {
-    fontFamily: fontFamilies.sansSerif.bold || WEB_FONT_STACK,
-    fontWeight: "700",
-  },
-};
-
 // Native: each slot points at its own real Allo static file, so the family
-// name alone carries the weight. No numeric fontWeight here — pairing one
+// name alone carries the weight. No numeric fontWeight there — pairing one
 // with an already-weighted static file triggers faux-bold on top of a real
 // weight file (same rule as StyledText's getFontFamilyWeight).
-const nativeNavigationFonts: NavigationFonts = {
-  regular: {
-    fontFamily: fontFamilies.sansSerif.regular || "System",
-    fontWeight: "normal",
-  },
-  medium: {
-    fontFamily: fontFamilies.sansSerif.medium || "System",
-    fontWeight: "normal",
-  },
-  bold: {
-    fontFamily: fontFamilies.sansSerif.semibold || "System",
-    fontWeight: "normal",
-  },
-  heavy: {
-    fontFamily: fontFamilies.sansSerif.bold || "System",
-    fontWeight: "normal",
-  },
-};
+function navigationFont(weight: FontFamilyWeight, webWeight: NavigationFontWeight): FontStyle {
+  return isWebRuntime
+    ? { fontFamily: fontFamilies.sansSerif[weight] || WEB_FONT_STACK, fontWeight: webWeight }
+    : { fontFamily: fontFamilies.sansSerif[weight] || "System", fontWeight: "normal" };
+}
 
-const defaultNavigationFonts: NavigationFonts = {
-  regular: {
-    fontFamily: fontFamilies.sansSerif.regular || "sans-serif",
-    fontWeight: "normal",
-  },
-  medium: {
-    fontFamily: fontFamilies.sansSerif.regular || "sans-serif-medium",
-    fontWeight: "normal",
-  },
-  bold: {
-    fontFamily: fontFamilies.sansSerif.bold || "sans-serif",
-    fontWeight: "600",
-  },
-  heavy: {
-    fontFamily: fontFamilies.sansSerif.bold || "sans-serif",
-    fontWeight: "700",
-  },
+export const navigationFonts: NavigationFonts = {
+  regular: /*#__PURE__*/ navigationFont("regular", "400"),
+  medium: /*#__PURE__*/ navigationFont("medium", "500"),
+  bold: /*#__PURE__*/ navigationFont("semibold", "600"),
+  heavy: /*#__PURE__*/ navigationFont("bold", "700"),
 };
-
-// Navigation theme fonts configuration
-export const navigationFonts: NavigationFonts = isWebRuntime
-  ? webNavigationFonts
-  : isReactNativeRuntime
-    ? nativeNavigationFonts
-    : defaultNavigationFonts;

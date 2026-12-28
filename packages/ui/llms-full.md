@@ -141,7 +141,7 @@ is plain CSS and the web bundle carries no animation library. Jest needs
   SkeletonCard and the toasts; `sheet` is the BottomSheet's top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
   `style` still win.
 - An extra color token is declared by augmenting `ThemeColorExtensions`, with
-  every key in both schemes (README "Extending the palette").
+  every key in both schemes ([README](README.md#extending-the-palette)).
 - The defaults are the Refined look; `applyLook(classicLook)` restores the older one.
 
 ## Screen Layout
@@ -316,7 +316,7 @@ Check this before writing an app-local primitive. Everything comes from
 
 - On Android, a plain `View` whose `opacity` or `pointerEvents` follows state
   needs `collapsable={false}`: Fabric re-parents its children on the flip, and
-  a flip that races a navigation pop crashes. Spread `stateSurfaceProps()`
+  a flip that races a navigation pop crashes (`addViewAt: … View already has a parent`). Spread `stateSurfaceProps()`
   (`lib`) on app-owned surfaces; the kit's own surfaces and `Pressable` are
   already pinned.
 - `Glass` and the media components (`Image`, `Video`, `AudioPlayer`,
@@ -404,7 +404,7 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
 - Use for: Profile images with initials/icon fallback
 - Instead of: Circles with a nested `Image` plus initials `Text`
 
-Pass both `source` and `name` when you have both: `name` gives the initials shown while the image loads or after it fails, and the default accessibility label. In an `AvatarGroup`, set `size` and `shape` on the group; members inherit them. Each member stays its own screen-reader stop, so the group needs no `accessible` wrapper.
+Pass both `source` and `name` when you have both: `name` gives the initials shown while the image loads or after it fails, and the default accessibility label. `SkeletonAvatar` is the loading placeholder. In an `AvatarGroup`, set `size` and `shape` on the group; members inherit them. The group announces its count as a hidden summary (`avatar.groupSummary`) and each member stays its own screen-reader stop, so the group needs no `accessible` wrapper.
 
 ---
 
@@ -416,7 +416,7 @@ Pass both `source` and `name` when you have both: `name` gives the initials show
 - Use for: Short status labels
 - Instead of: Custom pill `View` + `Text`
 
-Use `variant="tinted"` with a `tone` for status that sits in content, such as an order's state in a row. It is a soft fill with text darkened or lightened to 4.5:1 on that fill in every look, scheme and contrast level, brand colors from `setColors` included when they are hex or `rgb()`. Keep the solid variants for the loud cases.
+Use `variant="tinted"` with a `tone` (`success`, `warning`, `info`, `destructive`, `neutral`) for status that sits in content, such as an order's state in a row. It is a soft fill with text darkened or lightened to 4.5:1 on that fill in every look, scheme and contrast level, brand colors from `setColors` included when they are hex or `rgb()`. Keep the solid variants for the loud cases.
 
 ```tsx
 <Badge variant="tinted" tone="success">Paid</Badge>
@@ -438,9 +438,10 @@ Use `variant="tinted"` with a `tone` for status that sits in content, such as an
 The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material 3 `ModalBottomSheet` on Android, HTML `<dialog>` on web). The platform owns gestures and keyboard avoidance, so `swipeEnabled`, `avoidKeyboard` and `dismissKeyboardOnDrag` are accepted and ignored.
 
 - Keyboard: the sheet lifts or shrinks its content so `Footer` ends at the keyboard. Do not nest a `KeyboardAvoidingView` inside. On Android this needs the app built against `expo-modules-core` 57.0.4 or later (expo/expo#47778); below that `Footer` sits under the keyboard and the sheet warns once in dev. The fix is `npx expo install --fix` and a rebuild, not padding in app code, which would be wrong once the app is rebuilt.
-- Taps: `BottomSheet.Content` owns tap-away dismissal and `Body` sets `keyboardShouldPersistTaps="always"` for it, so do not pass `"never"`. Sheet content stays in the screen's React tree although it draws in another window, so a `ScrollView` around the `BottomSheet` with the default `"never"` takes the first tap on any sheet control while a sheet field is focused and blurs the field. With `"handled"` the control fires, but the first tap on the screen is lost after a Back swipe hid the keyboard and the sheet closed. Give such scroll views `"always"`, or use `Screen scroll` or `DismissKeyboard`.
+- Taps: `BottomSheet.Content` owns tap-away dismissal and `Body` sets `keyboardShouldPersistTaps="always"` for it, so do not pass `"never"`. Sheet content stays in the screen's React tree although it draws in another window, so a `ScrollView` around the `BottomSheet` with the default `"never"` takes the first tap on any sheet control while a sheet field is focused and blurs the field. With `"handled"` the control fires, but the first tap on the screen is lost after a Back swipe hid the keyboard and the sheet closed. Give such scroll views `"always"`, or use `Screen scroll` or `DismissKeyboard`. On Android the sheet warns once in dev when it sees such a swallowed tap.
 - Opening the next modal: do it from `onDismissed`, which fires once the sheet is fully gone on every platform. On iOS the sheet is still dismissing when `onOpenChange(false)` fires, and a `Modal` presented then is rejected; a timer only guesses.
-- Custom chrome: `BottomSheet.Content` paints the native surface with the card color. For a glass backdrop or other chrome to show through, pass `backgroundStyle={{ backgroundColor: "transparent" }}` and a `style` that clears the content column's fill.
+- Custom chrome: `BottomSheet.Content`'s `backgroundStyle` merges over the card-colored native surface (the web panel, Android `containerColor`, iOS `presentationBackground`). That surface is the sheet's only fill, since the content column paints none, so `backgroundStyle={{ backgroundColor: "transparent" }}` alone lets a glass backdrop or other chrome show through.
+- Snap points: Android has two states (partial, expanded) and maps extra snap points to the nearest. Material ignores percentage snap points, so the Android body fills the sheet's height instead of a percentage cap.
 - Close & Handle: `BottomSheet.Close` gives its default `Pressable` `accessibilityRole="button"` and a translated `"Close"` label (`sheet.close`), so an icon-only close is announced by screen readers without extra props; pass `accessibilityLabel` to name it yourself. With `asChild`, the child keeps any role or label it sets itself (and a `Button` keeps its visible `text`/`tx` label) and gets the button role and label only when it has none. `BottomSheet.Handle` uses `sheet.changeHeight` and `sheet.changeHeightHint` and accepts `accessibilityLabel` / `accessibilityHint` overrides. The X the sheet adds itself (when the body scrolls or `closeOnBackdropPress` is `false`) is named by `sheet.close` too; pass `closeLabel` to `BottomSheet` to name it yourself.
 - Stacked sheets on web: with a sheet open over another sheet, `@expo/ui` before 58.0.30 closes both on one Escape or one drag down; 58.0.30 and later close only the top one. The fix is `npx expo install --fix`.
 
@@ -454,9 +455,10 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Use for: Commands and CTAs
 - Instead of: Pressable plus custom text styling
 
+- Emphasis is `preset`, not `variant`: `default` is the neutral primary action, `secondary` a neutral secondary surface, `outline` lower emphasis, `ghost` compact toolbars, `link` text-like commands, `destructive` dangerous actions. Nested `StyledText` inherits the button's `size`, so use `size="sm"` for popover, tooltip and toolbar triggers.
 - `disabled` removes the press entirely, including from the web tab order. When a press should still explain why it cannot proceed, use `aria-disabled` (or `accessibilityState={{ disabled: true }}`): the button is announced and dimmed as disabled but stays focusable and pressable. An opacity style of your own announces nothing.
-- A loading button is disabled, and its spinner is drawn in the label's color. Give a `disabledStyle` fill its ink with `disabledTextStyle={{ color }}` and both follow it, a composed (`Button.Text`) button's spinner included.
-- Short buttons reach 44 pt through vertical `hitSlop` on native. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
+- A loading button is disabled and keeps its resting width, and its spinner is drawn in the label's color. Give a `disabledStyle` fill its ink with `disabledTextStyle={{ color }}` and both follow it, a composed (`Button.Text`) button's spinner included.
+- Short buttons reach 44 pt (48 dp on Android) through vertical-only `hitSlop` on native, so neighbors in a row never overlap sideways, and through a transparent hit extender inside the drawn box on web; a `hitSlop` you pass replaces both. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it and turns off the default slop and extender so they do not stack (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
 - A button is as wide as its content and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `fullWidth` to stretch it, or `style={{ alignSelf }}` to place it whatever the parent says.
 - A button whose `style` is measured against its parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`) does not follow the parent's `alignItems`; it sits at the start unless you also pass `alignSelf`. `style` lands on the drawn surface, so `flex: 1` does not share a row between two buttons: each stays as wide as its label. For equal halves, put each `fullWidth` button in a `View` with `flex: 1`.
 
@@ -470,7 +472,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Use for: One item in a collection (feed entry, grid tile, carousel slide) or a single tappable object
 - Instead of: Hand-rolled bordered tiles; never a box around a section, form, or row group
 
-Not a layout box. Around a section, a form or a row group, and nested in another card, it spends the screen's width on borders and insets; see Screen layout in `LLM_USAGE.md`.
+Not a layout box. It takes `testID` and the accessibility props, pressable or not. Around a section, a form or a row group, and nested in another card, it spends the screen's width on borders and insets; see Screen layout in `LLM_USAGE.md`.
 
 The `surface: "lit"` treatment (`useThemeStore.getState().setTreatments`) lights the `default` variant with a soft `accent` wash from its top, plus a 1px top highlight in dark. An app's own tile matches it with `useLitSurface("card")` from `hooks`; never put an `AmbientGlow` behind a card.
 
@@ -527,8 +529,9 @@ For a small, known set of slides. It renders every child (no virtualization), so
 
 - On iOS both dialogs present through React Native's `Modal`, so they stack above any screen, native modal or sheet that contains them; `portalHost` applies on Android and web only. The `Modal` stays presented, and blocks touches to the screen, until the exit fade ends.
 - On iOS, `Drawer`, `Popover`, `Select`, `DropdownMenu` and `Tooltip` draw in react-native-screens' `FullWindowOverlay`, which has no view controller. There, `@expo/ui` controls (`TextInput`, `Slider`, `SegmentedControl`) render as empty, unfocusable boxes, and a `Dialog` has nothing to present from. Keep those controls out of the overlays, and render the `Dialog` at screen level, opened from the item's `onPress`.
-- The dialog owns keyboard avoidance and tap-away dismissal on iOS and Android: its content sits outside the root avoidance, so it brings its own. Another `KeyboardAvoidingView` inside pads twice, and `DismissKeyboard` inside adds nothing.
-- On web, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip` load their shared engine lazily. A failed fetch logs once to `console.error`, keeps the trigger and page intact, and retries on the next press or state open; call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when idle to fetch the chunk early.
+- The dialog owns keyboard avoidance and tap-away dismissal on iOS and Android: its content sits outside the root avoidance, so it brings its own. Another `KeyboardAvoidingView` inside pads twice, and `DismissKeyboard` inside adds nothing. `useKeyboardAvoidance()` is `true` inside dialog content (`false` on web, which has no software keyboard). A tap on the card's dead space hides the keyboard on release, a `Dialog` backdrop tap closes the dialog and the keyboard, and buttons and fields still fire on the first tap.
+- Hardware back (and the TV menu key) calls the root's `onOpenChange(false)`. On Android and web the content renders inline into the portal host.
+- On web, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip` load their shared engine in one chunk, once the page is idle or sooner when a visitor hovers, focuses or presses a trigger or `open` turns true (with Save-Data, only then). A failed fetch logs once to `console.error`, keeps the trigger and page intact, and retries on the next press or state open; call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when idle to fetch the chunk early; it never leaves an unhandled rejection, and resolves at once on native.
 - An open dialog stays open when the screen changes, unless the app calls `closeFloatingOverlays({ dialogs: true })` on a pathname change (`@mrmeg/expo-ui/lib/floatingOverlays`). It then closes as if the user had, so one whose app keeps `open` true stays.
 - A `Dialog` with nothing to add under its title takes `aria-describedby={undefined}` on `Dialog.Content`. Without that or a `Dialog.Description` it warns on web in development. An `AlertDialog` always needs its description.
 
@@ -542,7 +545,7 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - Use for: Tap-away keyboard dismissal
 - Instead of: Screen-level keyboard handling
 
-It owns tap-away dismissal: a tap on dead space hides the keyboard on release, and a drag or a second finger cancels. A `ScrollView` of your own inside it needs `keyboardShouldPersistTaps="always"`, or React Native blurs a focused field on its own after a drag that does not scroll. Scrolling keeps the platform's dismissal, and a submit handler calls `dismissKeyboard()` itself.
+It owns tap-away dismissal: a tap on dead space hides the keyboard on release, and a drag past 10 points or a second finger cancels. A `ScrollView` of your own inside it (with `scrollable={false}`), or inside an app-level `useKeyboardDismissResponder` boundary, needs `keyboardShouldPersistTaps="always"`, or React Native blurs a focused field on its own after a drag that does not scroll. Scrolling keeps the platform's dismissal (interactive on iOS, on scroll begin on Android), and a submit handler calls `dismissKeyboard()` itself.
 
 Its scroll view centres the content and scrolls when the content is taller than the screen. On a full-screen form, leave the bottom safe-area edge off the frame around it and pass the inset as `contentContainerStyle={{ paddingBottom: insets.bottom }}` (`useWindowInsets()`), so a tall form scrolls under the home indicator. A bottom edge on the frame cuts it off above the indicator.
 
@@ -557,6 +560,16 @@ Its scroll view centres the content and scrolls when the content is taller than 
 - Instead of: Custom sliding panels
 
 `Drawer.Content` owns the safe-area padding at the top and bottom; padding the children for it too doubles the gap.
+
+`Drawer.Header` takes `icon`, `title` (a string gets the kit's type) and `action` slots for a compact app-brand row; `Drawer.ToggleCollapse` in `action` is the rail's trailing control:
+
+```tsx
+<Drawer.Header
+  icon={<Image source={appLogo} alt="" style={{ width: 24, height: 24 }} />}
+  title={appName}
+  action={<Drawer.ToggleCollapse><Icon name="panel-left" decorative /></Drawer.ToggleCollapse>}
+/>
+```
 
 An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. A modal opened over it (a `BottomSheet`, a `MediaViewer`, a React Native `Modal` or another drawer) takes Escape first. On web, opening an overlay drawer moves keyboard focus inside the panel, traps `Tab` and `Shift+Tab` inside it, hides the page behind it from screen readers (`aria-hidden="true"`), and restores focus to the element that opened it on close if it is still on the page. The `rail` variant is docked, not modal, so none of these apply to it.
 
@@ -695,6 +708,8 @@ The Radix-backed overlays (`Select`, `DropdownMenu`, `Popover`) log a `useId` hy
 - Use for: Icon-only command
 - Instead of: `Button` with only an `Icon` child, or a raw `Pressable` + `Icon`
 
+`accessibilityLabel` is required. It takes `Button`'s presets and states, `shape="square"` (default) or `"circle"`, and a `spacing.touchTarget` hit area on every platform; `minTouchTarget` works as on [Button](Button.md).
+
 Its hit area reaches past every edge, so adjacent buttons need a gap of twice the slop or their targets overlap: 16 pt for `sm`, 12 for `md`.
 
 ---
@@ -749,6 +764,7 @@ Cells draw their edge in `input`, like `TextInput`. `cellStyle` styles every cel
 
 - Rows carry the screen's 16 pt inset themselves, and `ItemGroup` draws only inset hairlines, with no border, fill or horizontal padding. So the screen holding them takes `padded={false}`; padding it too indents every row twice.
 - Give a row an icon (`ItemMedia`) only when it adds information, such as a file type, a status or a brand. Rows that differ by their text need none, and an icon on every row is noise.
+- A `Switch`, `Checkbox` or `Toggle` in `ItemActions` takes the row's `ItemTitle` as its name; `useItemControlLabel` does the same for a custom control.
 - A pressable row (`onPress`) is one button. `accessibilityHint` and `accessibilityActions` work on native only; a static row ignores the accessibility props.
 
 ## Minimal Examples
@@ -919,6 +935,7 @@ const selection = useKeySelection(files.map((file) => file.key));
 ```
 
 - `MediaTile` is memoized, so pass callbacks with a stable identity; an inline arrow redraws every tile on every render. `useKeySelection`'s functions are already stable.
+- `mediaGridLayout(width, options)` and `useMediaGridLayout` give the same columns and tile size to a grid of your own.
 - `MediaGrid` is a `FlatList`, so it redraws tiles only when `extraData` changes: pass the selection there. It remounts when the column count changes, because `numColumns` cannot change on a mounted list, so scroll position resets on a resize across a column boundary.
 - The delete chip and `MediaSelectionBar`'s Delete only report the press. Confirm in your own dialog before deleting.
 - Call `useKeySelection`'s `remove(keys)` once a delete succeeds. It prunes keys only when they leave the visible list, and the list may still show the deleted items until it refetches.
@@ -963,9 +980,9 @@ const [open, setOpen] = useState<number | null>(null);
 - Use for: Global toast surface
 - Instead of: Screen-local toast state
 
-Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws it.
+Show one with `notify` from `@mrmeg/expo-ui/state` (`success`, `error`, `warning`, `info`, `loading`, `hide`, `promise`); the root `UIProvider` draws it. A toast dismisses after 4 s (`DEFAULT_NOTIFICATION_DURATION`) unless given a `duration`, and `duration: 0` keeps it up until dismissed. `position` is `"top"` (default) or `"bottom"`.
 
-- Placement is the global stack's job, so do not position a toast yourself. Bottom toasts still need to clear a tab bar: the layout that owns the bar calls `useNotificationOffset({ bottom })` (`@mrmeg/expo-ui/hooks`) with the bar's distance from the window edge, inset included (`useBottomTabBarHeight()` for a JS `<Tabs>` layout, the bar height plus `useWindowInsets().bottom` for `NativeTabs`), and `null` while the bar is hidden.
+- Placement is the global stack's job, so do not position a toast yourself. Bottom toasts still need to clear a tab bar: the layout that owns the bar calls `useNotificationOffset({ bottom })` (`@mrmeg/expo-ui/hooks`) with the bar's distance from the window edge, inset included (`useBottomTabBarHeight()` for a JS `<Tabs>` layout, the bar height plus `useWindowInsets().bottom` for `NativeTabs`), and `null` while the bar is hidden. The toast then sits 8 pt past the larger of the safe-area inset and the offset. Call the hook inside the navigator (a descendant of `<Tabs>` for `useBottomTabBarHeight()`).
 - The status glyph takes `destructive`, `success` or `warning`, darkened (lightened in dark) only as far as it needs to read at 3:1 on the toast, so a bright amber `warning` works there as it is.
 - To read the store in a component, use zustand's `useStore(globalUIStore, selector)`, not `globalUIStore()`. The React Compiler treats only `use*` calls as hooks, caches the bare call, and the next render crashes with React error #311.
 - `notify.loading` never dismisses itself: it stays until another toast replaces it or `notify.hide()` runs, so pair it with one of those on every path, failure included (`notify.promise` does this for you).
@@ -974,7 +991,7 @@ Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws 
 ```tsx
 import { notify } from "@mrmeg/expo-ui/state";
 
-notify.success("Profile updated");
+notify.success("Profile updated", { messages: ["Your changes were saved."], action: { label: "View", onPress: openProfile } });
 notify({ type: "error", title: "Upload failed", action: { label: "Try again", onPress: retryUpload } });
 
 await notify.promise(saveProfile(), {
@@ -994,7 +1011,9 @@ await notify.promise(saveProfile(), {
 - Use for: Anchored contextual content
 - Instead of: Custom anchored views
 
-- On iOS and Android, `side` is a preference: when the content does not fit and the other side has more room, it opens there. Either way its height is capped to the room and the children scroll. Content with its own `FlatList` takes `scrollable={false}`, since a `FlatList` inside a vertical `ScrollView` warns; it then stays on `side`.
+- On iOS and Android, `side` is a preference: when the content does not fit and the other side has more room, it opens there. Either way its height is capped to the room and the children scroll. Content with its own `FlatList` takes `scrollable={false}`, since a `FlatList` inside a vertical `ScrollView` warns; it then stays on `side`. `insets` default to the safe area, and a `style` merges over the themed surface instead of replacing it.
+- On web Radix flips and caps it but gets no collision padding, so a card wider than the room beside its trigger can sit flush against the viewport edge. It takes focus as it opens unless the user is typing in a field inside its trigger (Tab then moves into the popover); for a field outside the trigger, call `event.preventDefault()` in `onOpenAutoFocus`.
+- A `PopoverTrigger` ref (`PopoverTriggerRef`) has `open()` and `close()`.
 - A tap away and a trigger press close it with an exit animation. Android back, accessibility escape and a trigger ref's `close()` close it at once, because they go through the primitive, which clears the position the native portal needs.
 - `@expo/ui` controls inside it render empty on iOS, and a `Dialog` cannot open from inside it; see [Dialog](Dialog.md).
 - On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
@@ -1255,13 +1274,17 @@ A `disabled` `TabsTrigger` cannot be opened. On web the arrow keys still stop on
 - Use for: Text entry with label, helper/error text, clear, password reveal
 - Instead of: Raw `TextInput` plus repeated label/error code
 
+Inline slots (`leftElement`, `rightElement`, `clearable`, `showSecureEntryToggle`) sit beside the text inside the field on every platform, so text never runs under them; the automatic error icon is web-only. On web, `inputMode="numeric"` drops any change that is not all digits.
+
 On web the focus ring follows the field's corners: a `borderRadius` or a single corner in `style` or `focusedStyle` shapes both.
 
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
-- `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours. The field's edge moves to `ring` while it has focus, as on web, with no change of width; your `style` or `focusedStyle` `borderColor` replaces it, so an app that passed one for focus keeps its look and can drop it.
+- `style` and `focusedStyle`: only keys that map to the native field apply: `color`, `fontSize`, `fontFamily`, `fontWeight`, `lineHeight`, `letterSpacing`, `textAlign`; width, height, margin, `alignSelf` and flex keys; numeric padding; background, border and `opacity`. The rest are ignored without a warning, such as `fontStyle`, `textTransform`, `textDecoration*`, `fontVariant`, `textShadow*`, `textAlignVertical`, `writingDirection`, `includeFontPadding`, `transform` and shadows. Error border color and disabled opacity win over yours. On a multiline field `rows` / `numberOfLines` win over `style.minHeight` and `style.height`, and the `textAlign` prop over `style.textAlign`; iOS ignores `textAlign: "justify"`. The field's edge moves to `ring` while it has focus, as on web, with no change of width; your `style` or `focusedStyle` `borderColor` replaces it, so an app that passed one for focus keeps its look and can drop it.
 - Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
 - Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`). A field's own `clearLabel`, `showPasswordLabel`, `hidePasswordLabel`, `errorLabel` (the web error icon) or `requiredHint` wins over the key, for a name that fits the field, such as `clearLabel="Clear search"`.
+- Announcements: a `required` field adds `requiredHint` (default `input.required`, read as ", required") to the hint. When a submit fails several fields, their errors are read one after another; `InputOTP` announces its `errorText` the same way. Web names the field with `aria-label`, describes it with `aria-describedby` and marks it `aria-required`; `editable={false}` is `aria-disabled` and `readonly`, so the field keeps its Tab stop and its text can be copied.
+- Passwords: iOS uses SwiftUI's `SecureField`. On Android (a package field on `@expo/ui/jetpack-compose`'s `BasicTextField`) `secureTextEntry` declares a password keyboard (`textPassword`, or `numberPassword` for numeric keyboards) masked and revealed, with autocorrect off by default; the placeholder takes the field's font but keeps `placeholderTextColor`.
 - `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
 
 ```tsx

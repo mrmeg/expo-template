@@ -137,7 +137,7 @@ is plain CSS and the web bundle carries no animation library. Jest needs
   SkeletonCard and the toasts; `sheet` is the BottomSheet's top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
   `style` still win.
 - An extra color token is declared by augmenting `ThemeColorExtensions`, with
-  every key in both schemes (README "Extending the palette").
+  every key in both schemes ([README](README.md#extending-the-palette)).
 - The defaults are the Refined look; `applyLook(classicLook)` restores the older one.
 
 ## Screen Layout
@@ -312,7 +312,7 @@ Check this before writing an app-local primitive. Everything comes from
 
 - On Android, a plain `View` whose `opacity` or `pointerEvents` follows state
   needs `collapsable={false}`: Fabric re-parents its children on the flip, and
-  a flip that races a navigation pop crashes. Spread `stateSurfaceProps()`
+  a flip that races a navigation pop crashes (`addViewAt: … View already has a parent`). Spread `stateSurfaceProps()`
   (`lib`) on app-owned surfaces; the kit's own surfaces and `Pressable` are
   already pinned.
 - `Glass` and the media components (`Image`, `Video`, `AudioPlayer`,

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Animated, Platform, StyleSheet, View } from "react-native";
+import { Animated, Platform, View } from "react-native";
 import { TextClassContext, TextSelectabilityContext } from "./StyledText.context";
 import { spacing } from "../constants/spacing";
 import { useTheme } from "../hooks/useTheme";
@@ -17,6 +17,7 @@ import {
 } from "../hooks/useLinkedId";
 import { durations } from "../constants/motion";
 import { MotionView } from "../lib/MotionView";
+import { flatStyle } from "../lib/flatStyle";
 import * as CollapsiblePrimitive from "@rn-primitives/collapsible";
 
 /**
@@ -183,9 +184,7 @@ function CollapsibleTrigger({ style: styleOverride, disabled, ...props }: Collap
                 outlineStyle: "none" as any,
                 userSelect: "none" as any,
               }),
-              ...(styleOverride && typeof styleOverride !== "function"
-                ? StyleSheet.flatten(styleOverride)
-                : {}),
+              ...flatStyle(styleOverride),
               // Last, so a caller's `boxShadow` cannot take the ring away.
               ...(focus.focused && !disabled ? getFocusRingStyle() : null),
             }}
@@ -260,9 +259,7 @@ function CollapsibleContent({
             onLayout={collapse.onContentLayout}
             style={[
               collapse.contentStyle,
-              styleOverride && typeof styleOverride !== "function"
-                ? StyleSheet.flatten(styleOverride)
-                : null,
+              flatStyle(styleOverride),
             ]}
           >
             {children}

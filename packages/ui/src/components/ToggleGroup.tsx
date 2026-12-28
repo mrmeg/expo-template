@@ -297,6 +297,16 @@ function ToggleGroupItem({
     />
   );
 
+  const body = (content: React.ReactNode) => (
+    <>
+      <TextSelectabilityContext.Provider value={false}>
+        {content}
+        {countLabel}
+      </TextSelectabilityContext.Provider>
+      {hitTarget}
+    </>
+  );
+
   return (
     <TextColorContext.Provider value={textColor}>
       <TextClassContext.Provider value="">
@@ -374,25 +384,7 @@ function ToggleGroupItem({
           }}
           hitSlop={props.hitSlop ?? { top: slop, bottom: slop }}
         >
-          {typeof children === "function" ? (
-            (state: any) => (
-              <>
-                <TextSelectabilityContext.Provider value={false}>
-                  {children(state)}
-                  {countLabel}
-                </TextSelectabilityContext.Provider>
-                {hitTarget}
-              </>
-            )
-          ) : (
-            <>
-              <TextSelectabilityContext.Provider value={false}>
-                {children}
-                {countLabel}
-              </TextSelectabilityContext.Provider>
-              {hitTarget}
-            </>
-          )}
+          {typeof children === "function" ? (state: any) => body(children(state)) : body(children)}
         </ToggleGroupPrimitive.Item>
         </Animated.View>
       </TextClassContext.Provider>

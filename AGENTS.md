@@ -32,6 +32,7 @@ unless the user asks for a plan.
 | Media Worker | [`workers/media/README.md`](workers/media/README.md) | The Cloudflare Worker behind the shared media API: deploy and token provisioning; outside the Bun workspace |
 | Blocks | [`client/blocks/README.md`](client/blocks/README.md) | What a block is, its rules, adding one |
 | UI Package | [`packages/ui/README.md`](packages/ui/README.md) | `@mrmeg/expo-ui` install, setup, components, theming, publishing |
+| UI Source Map | [`packages/ui/src/README.md`](packages/ui/src/README.md) | For changing the kit: which file holds what, near copies that change together, and traps the tests do not catch |
 | Media Package | [`packages/media/README.md`](packages/media/README.md) | `@mrmeg/expo-media` install, setup, processing, server handlers |
 | Purchases Package | [`packages/purchases/README.md`](packages/purchases/README.md) | `@mrmeg/expo-purchases` RevenueCat client, entitlement store, gating, pure webhook/ledger helpers, setup and store-review checklists |
 | Analytics Package | [`packages/analytics/README.md`](packages/analytics/README.md) | `@mrmeg/expo-analytics` web and native trackers, ingest server, installable Postgres tables, metric definitions, privacy, dashboard and query API, CLI |

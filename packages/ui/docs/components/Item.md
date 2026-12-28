@@ -9,6 +9,7 @@ instead-of: "Hand-rolled row `View`s; `ItemGroup`: Bordered or shadowed boxes ar
 
 - Rows carry the screen's 16 pt inset themselves, and `ItemGroup` draws only inset hairlines, with no border, fill or horizontal padding. So the screen holding them takes `padded={false}`; padding it too indents every row twice.
 - Give a row an icon (`ItemMedia`) only when it adds information, such as a file type, a status or a brand. Rows that differ by their text need none, and an icon on every row is noise.
+- A `Switch`, `Checkbox` or `Toggle` in `ItemActions` takes the row's `ItemTitle` as its name; `useItemControlLabel` does the same for a custom control.
 - A pressable row (`onPress`) is one button. `accessibilityHint` and `accessibilityActions` work on native only; a static row ignores the accessibility props.
 
 ## Minimal Examples

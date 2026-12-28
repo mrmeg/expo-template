@@ -22,7 +22,7 @@ import {
 } from "../state/themeStore";
 import { useThemeColorScope } from "../state/themeColorScope";
 import { LookScopeContext } from "../lib/scopeContexts";
-import { contrastRatio, MIN_GRAPHIC_CONTRAST, mix, parseRgb } from "../lib/colorContrast";
+import { contrastRatio, luminance, MIN_GRAPHIC_CONTRAST, mix, parseRgb, type Rgb } from "../lib/colorContrast";
 import { useInitialScheme } from "../state/initialScheme";
 import { spacing as spacingConstants } from "../constants/spacing";
 
@@ -44,9 +44,8 @@ const contrastCache = new Map<string, string>();
 const MAX_CACHE_SIZE = 500;
 
 function getCachedOrCompute(key: string, compute: () => string): string {
-  if (contrastCache.has(key)) {
-    return contrastCache.get(key)!;
-  }
+  const cached = contrastCache.get(key);
+  if (cached !== undefined) return cached;
   // Prevent unbounded growth
   if (contrastCache.size >= MAX_CACHE_SIZE) {
     const firstKey = contrastCache.keys().next().value;
@@ -406,15 +405,9 @@ export function useTheme(): ExtendedColorScheme & {
   // Starts the app-wide sync on the first mount; a no-op in every later one.
   useEffect(startDocumentThemeSync, []);
 
-  // Toggle between light, dark, and system themes
+  // Cycle light → dark → system → light
   const toggleTheme = useCallback(() => {
-    if (userTheme === "light") {
-      setTheme("dark");
-    } else if (userTheme === "dark") {
-      setTheme("system");
-    } else {
-      setTheme("light");
-    }
+    setTheme(userTheme === "light" ? "dark" : userTheme === "dark" ? "system" : "light");
   }, [setTheme, userTheme]);
 
   /**
@@ -456,9 +449,7 @@ export function useTheme(): ExtendedColorScheme & {
       parts.unshift(`inset 0px 1px 0px ${withAlpha(palette.white, config.highlight)}`);
     }
 
-    return {
-      boxShadow: parts.join(", "),
-    } as ViewStyle;
+    return { boxShadow: parts.join(", ") } as ViewStyle;
   }, [theme, elevation]);
 
   // `focusRing: "soft"` (default) is a 3px `ring` halo, flush against the
@@ -470,9 +461,7 @@ export function useTheme(): ExtendedColorScheme & {
   // draw a second ring, and forced-colors mode, which drops `boxShadow`, paints
   // it in a system color.
   const getFocusRingStyle = useCallback((offset = 2): ViewStyle => {
-    if (Platform.OS !== "web") {
-      return {};
-    }
+    if (Platform.OS !== "web") return {};
 
     if (focusRing === "soft") {
       return {
@@ -490,22 +479,16 @@ export function useTheme(): ExtendedColorScheme & {
     } as ViewStyle;
   }, [focusRing, theme.colors.background, theme.colors.ring, effectiveScheme, contrast]);
 
-  // Helper to calculate contrast ratio between two colors.
   // On web theme colors are `var(--c-*)` strings, which cannot be parsed —
   // resolve them to the active scheme's literal value first.
   const getContrastRatio = useCallback((color1: string, color2: string): number => {
     const rgb1 = parseColor(resolveRawColor(color1, effectiveScheme, contrast));
     const rgb2 = parseColor(resolveRawColor(color2, effectiveScheme, contrast));
-
     if (!rgb1 || !rgb2) {
       console.error("Invalid colors for contrast ratio:", color1, color2);
       return 1; // Default to minimum contrast
     }
-
-    const lum1 = calculateLuminance(rgb1[0], rgb1[1], rgb1[2]);
-    const lum2 = calculateLuminance(rgb2[0], rgb2[1], rgb2[2]);
-
-    return calculateContrastRatio(lum1, lum2);
+    return contrastRatio(rgb1, rgb2);
   }, [effectiveScheme, contrast]);
 
   // Cached version of getContrastingColor for performance
@@ -521,10 +504,7 @@ export function useTheme(): ExtendedColorScheme & {
     const bg = resolveRawColor(backgroundColor, effectiveScheme, contrast);
     const c1 = color1 === undefined ? undefined : resolveRawColor(color1, effectiveScheme, contrast);
     const c2 = color2 === undefined ? undefined : resolveRawColor(color2, effectiveScheme, contrast);
-    const cacheKey = `${bg}-${c1}-${c2}`;
-    const winner = getCachedOrCompute(cacheKey, () =>
-      getBetterContrast(bg, c1, c2)
-    );
+    const winner = getCachedOrCompute(`${bg}-${c1}-${c2}`, () => getBetterContrast(bg, c1, c2));
     if (color1 !== undefined && winner === c1) return color1;
     if (color2 !== undefined && winner === c2) return color2;
     return winner;
@@ -567,159 +547,37 @@ export function useTheme(): ExtendedColorScheme & {
   ]);
 }
 
-
-
-
 /**
- * Parses a color string (hex or rgba) and returns RGB values.
- * @param color - The color string (hex or rgba format)
- * @returns An array of [red, green, blue, alpha] values (RGB 0-255, alpha 0-1) or null if invalid.
+ * Hex (`#RGB` / `#RRGGBB`) or `rgb()` / `rgba()` (alpha dropped) as RGB;
+ * `null` for anything else. Unlike `parseRgb`, the `rgb()` match is unanchored.
  */
-function parseColor(color: string): [number, number, number, number] | null {
-  // Check if it's an rgba string
-  const rgbaMatch = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-  if (rgbaMatch) {
-    return [
-      parseInt(rgbaMatch[1], 10),
-      parseInt(rgbaMatch[2], 10),
-      parseInt(rgbaMatch[3], 10),
-      rgbaMatch[4] ? parseFloat(rgbaMatch[4]) : 1
-    ];
-  }
-
-  // Otherwise, try to parse as hex
-  const rgb = hexToRgb(color);
-  return rgb ? [...rgb, 1] : null; // Add alpha=1 for hex colors
+function parseColor(color: string): Rgb | null {
+  const rgba = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/.exec(color);
+  if (rgba) return [Number(rgba[1]), Number(rgba[2]), Number(rgba[3])];
+  let hex = color.replace(/^#/, "");
+  if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+  const match = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return match ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] : null;
 }
 
-
-
-
-/**
- * Converts a hexadecimal color code to RGB values.
- * @param hex - The hexadecimal color code (e.g., "#RRGGBB" or "#RGB").
- * @returns An array of [red, green, blue] values (0-255) or null if invalid.
- */
-function hexToRgb(hex: string): [number, number, number] | null {
-  // Check if already in rgba format
-  if (hex.startsWith("rgba") || hex.startsWith("rgb")) {
-    const rgbValues = parseColor(hex);
-    return rgbValues ? [rgbValues[0], rgbValues[1], rgbValues[2]] : null;
-  }
-
-  // Remove the hash if it exists
-  hex = hex.replace(/^#/, "");
-
-  // Handle shorthand hex (#RGB)
-  if (hex.length === 3) {
-    hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
-  }
-
-  // Handle standard hex (#RRGGBB)
-  const result = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result
-    ? [
-      parseInt(result[1], 16),
-      parseInt(result[2], 16),
-      parseInt(result[3], 16)
-    ]
-    : null;
+/** Whichever of `color1` (white by default) and `color2` (black) contrasts more with the background; black if any is invalid. */
+function getBetterContrast(backgroundColor: string, color1 = "#FFFFFF", color2 = "#000000"): string {
+  const bg = parseColor(backgroundColor);
+  const rgb1 = parseColor(color1);
+  const rgb2 = parseColor(color2);
+  if (!bg || !rgb1 || !rgb2) return "#000000";
+  return contrastRatio(bg, rgb1) > contrastRatio(bg, rgb2) ? color1 : color2;
 }
 
-
-
-
-/**
- * Calculates the relative luminance of a color according to WCAG guidelines.
- * @param r - Red component (0-255).
- * @param g - Green component (0-255).
- * @param b - Blue component (0-255).
- * @returns The relative luminance value (0-1).
- */
-function calculateLuminance(r: number, g: number, b: number): number {
-  // Convert RGB to sRGB
-  const sRGB = [r, g, b].map(v => {
-    v /= 255;
-    return v <= 0.03928
-      ? v / 12.92
-      : Math.pow((v + 0.055) / 1.055, 2.4);
-  });
-
-  // Calculate luminance using WCAG formula
-  return sRGB[0] * 0.2126 + sRGB[1] * 0.7152 + sRGB[2] * 0.0722;
-}
-
-
-
-
-/**
- * Calculates the contrast ratio between two colors according to WCAG guidelines.
- * @param lum1 - First color's luminance.
- * @param lum2 - Second color's luminance.
- * @returns The contrast ratio (1-21).
- */
-function calculateContrastRatio(lum1: number, lum2: number): number {
-  const lighterLum = Math.max(lum1, lum2);
-  const darkerLum = Math.min(lum1, lum2);
-  return (lighterLum + 0.05) / (darkerLum + 0.05);
-}
-
-
-
-
-/**
- * Determines the color with better contrast against the background.
- * @param backgroundColor - The background color in hex or rgba format.
- * @param color1 - First color option in hex format (default: "#FFFFFF").
- * @param color2 - Second color option in hex format (default: "#000000").
- * @returns The hex color code of the color with better contrast.
- */
-function getBetterContrast(
-  backgroundColor: string,
-  color1: string = "#FFFFFF",
-  color2: string = "#000000"
-): string {
-  const bgColor = parseColor(backgroundColor);
-  const color1Rgb = parseColor(color1);
-  const color2Rgb = parseColor(color2);
-
-  if (!bgColor || !color1Rgb || !color2Rgb) {
-    return "#000000"; // Default to black if any color is invalid
-  }
-
-  // For semi-transparent backgrounds, we'll consider their luminance directly
-  const bgLuminance = calculateLuminance(bgColor[0], bgColor[1], bgColor[2]);
-  const color1Luminance = calculateLuminance(color1Rgb[0], color1Rgb[1], color1Rgb[2]);
-  const color2Luminance = calculateLuminance(color2Rgb[0], color2Rgb[1], color2Rgb[2]);
-
-  const contrast1 = calculateContrastRatio(bgLuminance, color1Luminance);
-  const contrast2 = calculateContrastRatio(bgLuminance, color2Luminance);
-
-  return contrast1 > contrast2 ? color1 : color2;
-}
-
-
-
-
-/**
- * Determines whether to use light or dark text based on background color.
- * @param backgroundColor - The background color in hex or rgba format.
- * @returns "light" or "dark" indicating the recommended text color.
- */
+/** "dark" text on a background with luminance over 0.5, else "light" (also for an invalid color). */
 function getTextColorForBackground(backgroundColor: string): "light" | "dark" {
   const rgb = parseColor(backgroundColor);
   if (!rgb) {
     console.error("Invalid color:", backgroundColor);
-    return "light"; // default to light if invalid color
+    return "light";
   }
-
-  // Using threshold of 0.5 for better light/dark text discrimination
-  const luminance = calculateLuminance(rgb[0], rgb[1], rgb[2]);
-  return luminance > 0.5 ? "dark" : "light";
+  return luminance(rgb) > 0.5 ? "dark" : "light";
 }
-
-
-
 
 /**
  * Generates an alpha-modified version of a color
@@ -749,8 +607,7 @@ export function withAlpha(color: string, alpha: number): string {
     console.error("Invalid color for alpha:", color);
     return `rgba(0, 0, 0, ${alpha})`;
   }
-
-  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+  return `rgba(${rgb.join(", ")}, ${alpha})`;
 }
 
 
@@ -828,22 +685,5 @@ export function useStyles<T extends NamedStyles<T>>(
     [factory, themeContext.theme, themeContext.withAlpha]
   );
 
-  return useMemo(() => ({
-    styles,
-    theme: themeContext.theme,
-    spacing: spacingConstants,
-    scheme: themeContext.scheme,
-    contrast: themeContext.contrast,
-    getShadowStyle: themeContext.getShadowStyle,
-    getFocusRingStyle: themeContext.getFocusRingStyle,
-    getContrastingColor: themeContext.getContrastingColor,
-    getTextColorForBackground: themeContext.getTextColorForBackground,
-    withAlpha: themeContext.withAlpha,
-    getContrastRatio: themeContext.getContrastRatio,
-    toggleTheme: themeContext.toggleTheme,
-    setTheme: themeContext.setTheme,
-    currentTheme: themeContext.currentTheme,
-    currentContrast: themeContext.currentContrast,
-    setContrast: themeContext.setContrast,
-  }), [styles, themeContext]);
+  return useMemo(() => ({ ...themeContext, styles, spacing: spacingConstants }), [styles, themeContext]);
 }

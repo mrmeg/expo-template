@@ -30,18 +30,8 @@ import { webCollectionItem } from "../lib/webCollectionItem";
 // ============================================================================
 
 const SIZE_CONFIGS = {
-  sm: {
-    height: 32,
-    paddingHorizontal: spacing.sm,
-    fontSize: 12,
-    iconSize: spacing.iconSm,
-  },
-  md: {
-    height: 36,
-    paddingHorizontal: spacing.md,
-    fontSize: 13,
-    iconSize: spacing.iconMd,
-  },
+  sm: { height: 32, paddingHorizontal: spacing.sm, fontSize: 12, iconSize: spacing.iconSm },
+  md: { height: 36, paddingHorizontal: spacing.md, fontSize: 13, iconSize: spacing.iconMd },
 };
 
 // ============================================================================
@@ -149,20 +139,16 @@ function TabsList({ style, children, ...props }: TabsListProps) {
   const { theme } = useTheme();
   const { variant } = useTabsContext();
 
-  const listStyle = variant === "pill"
+  const listStyle: ViewStyle = variant === "pill"
     ? {
-      flexDirection: "row" as const,
+      flexDirection: "row",
       backgroundColor: theme.colors.muted,
       borderRadius: spacing.radiusMd,
       padding: 2,
       borderWidth: 1,
       borderColor: theme.colors.border,
     }
-    : {
-      flexDirection: "row" as const,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
-    };
+    : { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: theme.colors.border };
 
   return (
     <TabsPrimitive.List
@@ -183,7 +169,7 @@ export interface TabsTriggerProps extends TabsPrimitive.TriggerProps {
   style?: StyleProp<ViewStyle>;
 }
 
-function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTriggerProps) {
+function TabsTrigger({ icon, style, children, value, ...props }: TabsTriggerProps) {
   const { theme, getShadowStyle, getFocusRingStyle } = useTheme();
   const { variant, size, linkedId, links, disabledValues } = useTabsContext();
   const sizeConfig = SIZE_CONFIGS[size];
@@ -215,11 +201,7 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
     }).start();
   }, [isSelected, reduceMotion, activeOpacity]);
 
-  const textColor = isDisabled
-    ? theme.colors.mutedForeground
-    : isSelected
-      ? theme.colors.foreground
-      : theme.colors.mutedForeground;
+  const textColor = isSelected && !isDisabled ? theme.colors.foreground : theme.colors.mutedForeground;
 
   const focusRingStyle = getFocusRingStyle();
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
@@ -324,8 +306,6 @@ function TabsTriggerInner({ icon, style, children, value, ...props }: TabsTrigge
     </TextColorContext.Provider>
   );
 }
-
-const TabsTrigger = TabsTriggerInner;
 
 /**
  * TabsTrigger.Text

@@ -44,24 +44,9 @@ type Presets = "default" | "outline" | "ghost" | "link" | "destructive" | "secon
 export type ButtonSize = "sm" | "md" | "lg";
 
 const SIZE_CONFIGS: Record<ButtonSize, { paddingVertical: number; paddingHorizontal: number; fontSize: number; height: number }> = {
-  sm: {
-    paddingVertical: spacing.xxs,
-    paddingHorizontal: 10,
-    fontSize: 12,
-    height: 28,
-  },
-  md: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: 12,
-    fontSize: 14,
-    height: 32,
-  },
-  lg: {
-    paddingVertical: 6,
-    paddingHorizontal: spacing.md,
-    fontSize: 15,
-    height: 40,
-  },
+  sm: { paddingVertical: spacing.xxs, paddingHorizontal: 10, fontSize: 12, height: 28 },
+  md: { paddingVertical: spacing.xs, paddingHorizontal: 12, fontSize: 14, height: 32 },
+  lg: { paddingVertical: 6, paddingHorizontal: spacing.md, fontSize: 15, height: 40 },
 };
 
 /** Visible height of each `ButtonSize`, in points (`IconButton` draws its square from it). */
@@ -70,6 +55,15 @@ export const buttonHeights: Record<ButtonSize, number> = {
   md: SIZE_CONFIGS.md.height,
   lg: SIZE_CONFIGS.lg.height,
 };
+
+const PRESET_STYLES = {
+  default: "buttonDefault",
+  outline: "buttonOutline",
+  ghost: "buttonGhost",
+  link: "buttonLink",
+  destructive: "buttonDestructive",
+  secondary: "buttonSecondary",
+} as const satisfies Record<Presets, string>;
 
 /** `outline` border. The web hit extender adds it back (see `WebHitTarget`). */
 const OUTLINE_BORDER_WIDTH = 1;
@@ -337,40 +331,28 @@ function ButtonRoot(props: ButtonProps) {
     [styles.text, labelFontStyle.fontFamily, labelFontStyle.fontWeight],
   );
 
-  // Pre-compute background color for contrast calculation
   // Always flatten to handle both array styles (from Slot) and RegisteredStyle
   const flattenedStyle = styleOverride ? StyleSheet.flatten(styleOverride) : undefined;
   const customBgColor = flattenedStyle?.backgroundColor;
 
-  // Calculate background color for each preset
-  let backgroundColor: string;
-  if (customBgColor && typeof customBgColor === "string") {
-    backgroundColor = customBgColor;
-  } else if (preset === "default") {
-    backgroundColor = theme.colors.primary;
-  } else if (preset === "secondary") {
-    backgroundColor = theme.colors.secondary;
-  } else if (preset === "destructive") {
-    backgroundColor = theme.colors.destructive;
-  } else if (preset === "outline" || preset === "ghost" || preset === "link") {
-    backgroundColor = "transparent";
-  } else {
-    backgroundColor = theme.colors.primary;
-  }
-
-  // Determine text color per preset for readable contrast
+  // Text color per preset. Only `destructive` (and an unknown preset) reads its
+  // label color off the fill, a caller's `backgroundColor` included.
+  const presetTextColors: Partial<Record<Presets, string>> = {
+    outline: theme.colors.foreground,
+    ghost: theme.colors.text,
+    link: theme.colors.link,
+    default: theme.colors.primaryForeground,
+    secondary: theme.colors.secondaryForeground,
+  };
   const textColor =
-    preset === "outline"
-      ? theme.colors.foreground
-      : preset === "ghost"
-        ? theme.colors.text
-        : preset === "link"
-          ? theme.colors.link
-          : preset === "default"
-            ? theme.colors.primaryForeground
-            : preset === "secondary"
-              ? theme.colors.secondaryForeground
-              : getContrastingColor(backgroundColor, palette.white, palette.black);
+    presetTextColors[preset] ??
+    getContrastingColor(
+      customBgColor && typeof customBgColor === "string"
+        ? customBgColor
+        : preset === "destructive" ? theme.colors.destructive : theme.colors.primary,
+      palette.white,
+      palette.black,
+    );
 
   const [restingWidth, setRestingWidth] = useState<number>();
   // Two kinds of disabled. `pressBlocked` (the `disabled` prop, or loading)
@@ -480,10 +462,10 @@ function ButtonRoot(props: ButtonProps) {
   }, [fullWidth, loading]);
 
   // The label's style and, while loading, the color of the spinner that stands
-  // in for it: one source, so the two cannot differ.
+  // in for it: one source, so the two cannot differ. No pressed label style of
+  // its own: the surface's pressed opacity already dims it.
   const getLabelStyle = (pressed: boolean): StyleProp<TextStyle> => [
     labelTextStyle,
-    pressed && styles.pressedText,
     pressed && pressedTextStyleOverride,
     isDisabled && disabledTextStyleOverride,
     textStyleOverride,
@@ -528,16 +510,10 @@ function ButtonRoot(props: ButtonProps) {
                       // after the static radius so presets, state styles, and —
                       // critically — the caller `style` spread below still win.
                       buttonShape?.borderRadius !== undefined && { borderRadius: buttonShape.borderRadius },
-                      preset === "default" && styles.buttonDefault,
-                      preset === "outline" && styles.buttonOutline,
-                      preset === "ghost" && styles.buttonGhost,
-                      preset === "link" && styles.buttonLink,
-                      preset === "destructive" && styles.buttonDestructive,
-                      preset === "secondary" && styles.buttonSecondary,
+                      styles[PRESET_STYLES[preset]],
                       fullWidth && styles.fullWidth,
                       withShadow && !isDisabled && shadowStyle,
-                      state.pressed && preset === "outline" && styles.pressedMuted,
-                      state.pressed && preset === "ghost" && styles.pressedMuted,
+                      state.pressed && (preset === "outline" || preset === "ghost") && styles.pressedMuted,
                       state.pressed && styles.pressed,
                       state.pressed && pressedStyleOverride,
                       isDisabled && styles.disabled,
@@ -708,9 +684,6 @@ const createStyles = (theme: Theme, size: ButtonSize) => {
     pressedMuted: {
       backgroundColor: theme.colors.muted,
     } as ViewStyle,
-    // The container's pressed opacity already dims the label; a second layer
-    // here would compound it.
-    pressedText: {} as TextStyle,
     // Web: Chrome draws a half-transparent button's label through its own
     // layer, which left a faint darker band behind the label of a filled
     // button. Promoting the disabled surface to a layer of its own draws the
