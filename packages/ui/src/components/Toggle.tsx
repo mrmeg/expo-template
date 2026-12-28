@@ -8,6 +8,7 @@ import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTar
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
 import { busyState, webBusy } from "../lib/busyState";
+import { primaryLabel } from "../lib/primaryInk";
 import { useScalePress } from "../hooks/useScalePress";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useItemControlLabel } from "./Item";
@@ -40,6 +41,9 @@ const TOGGLE_SIZES = {
     iconSize: spacing.iconMd,
   },
 };
+
+/** How much `primary` a pressed default toggle is filled with. */
+const PRESSED_TINT = 0.1;
 
 export type ToggleVariant = "default" | "outline";
 export type ToggleSize = "sm" | "default" | "lg";
@@ -141,7 +145,8 @@ function Toggle({
   onPressedChange,
   ...props
 }: ToggleProps) {
-  const { theme, getContrastingColor, getFocusRingStyle, withAlpha } = useTheme();
+  const themed = useTheme();
+  const { theme, getContrastingColor, getFocusRingStyle, withAlpha } = themed;
   const sizeConfig = TOGGLE_SIZES[size];
   const focusRingStyle = getFocusRingStyle();
 
@@ -156,11 +161,11 @@ function Toggle({
           palette.black
         );
       }
-      // When pressed with default variant, use primary color
-      return theme.colors.primary;
+      // When pressed with default variant, use primary color over its own tint
+      return primaryLabel(themed, PRESSED_TINT);
     }
     // When not pressed, use base content or primary for outline
-    return variant === "outline" ? theme.colors.primary : theme.colors.text;
+    return variant === "outline" ? primaryLabel(themed) : theme.colors.text;
   };
 
   const textColor = getTextColor();
@@ -253,7 +258,7 @@ function Toggle({
               borderColor: theme.colors.input,
             }),
             ...(variant === "default" && props.pressed && {
-              backgroundColor: withAlpha(theme.colors.primary, 0.1),
+              backgroundColor: withAlpha(theme.colors.primary, PRESSED_TINT),
               borderColor: theme.colors.primary,
             }),
             // Outline variant styles

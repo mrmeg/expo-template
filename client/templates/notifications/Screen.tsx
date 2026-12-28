@@ -67,6 +67,7 @@ export interface NotificationListScreenProps {
   onMarkAllRead?: () => void;
   loading?: boolean;
   skeletonCount?: number;
+  /** Only when it tells this state from another. None by default. */
   emptyIcon?: IconName;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -165,7 +166,7 @@ export function NotificationListScreen({
   onMarkAllRead,
   loading = false,
   skeletonCount = 5,
-  emptyIcon = "bell-off",
+  emptyIcon,
   emptyTitle = "All caught up",
   emptyDescription,
   onRefresh,
@@ -264,8 +265,8 @@ export function NotificationListScreen({
   const renderEmpty = () => (
     <EmptyState
       style={styles.emptyContainer}
+      align="leading"
       icon={emptyIcon}
-      iconSize={48}
       title={emptyTitle}
       description={emptyDescription}
     />

@@ -7,7 +7,7 @@ import { recordPathname } from "@/client/lib/clientNavigation";
  * Feeds the current pathname to `client/lib/clientNavigation.ts`, which lets a
  * screen tell "the visitor arrived here" (must render exactly what the exported
  * HTML shell did) from "the visitor navigated here" (free to defer expensive
- * work), and closes the menus and popovers the last screen left open.
+ * work), and closes the menus, popovers and dialogs the last screen left open.
  *
  * Its own component, rendering nothing, for one reason: `usePathname()`
  * subscribes to expo-router's route store, so calling it in `RootLayoutContent`
@@ -30,10 +30,10 @@ export function RouteIdentityObserver() {
 
   useEffect(() => {
     recordPathname(pathname);
-    // An open menu or popover is drawn above every screen: it goes with the
-    // screen that opened it. Query changes keep it open, so a filter menu can
+    // An open menu, popover or dialog is drawn above every screen: it goes with
+    // the screen that opened it. Query changes keep it open, so a filter menu can
     // write to the address.
-    closeFloatingOverlays();
+    closeFloatingOverlays({ dialogs: true });
   }, [pathname]);
 
   return null;

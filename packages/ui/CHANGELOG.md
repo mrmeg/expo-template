@@ -3,6 +3,73 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.0]
+
+No app code has to change. In an app with its own `primary`, a toggle's or chip's
+label can come out a shade darker or lighter, where it was hard to read before (the
+first entry under Fixed). On a `Screen` with `scroll`, a button answers the first tap
+while the keyboard is up. A `Drawer` or `BottomSheet` without `open` now calls the
+`onOpenChange` it was given. Nothing else changes until an app asks for it. Run
+`bunx expo-ui-agents` again: its section has one new line.
+
+### Added
+
+- **`closeFloatingOverlays({ dialogs: true })` also closes `Dialog` and `AlertDialog`.**
+  Without it they stay open when the screen changes, as before, and float over the next
+  one. It drops a dialog still waiting for its code too. Leave it out if a dialog holds
+  text that must survive a change of screen. `Drawer` and `BottomSheet` are not affected.
+- **`@mrmeg/expo-ui/lib/floatingOverlays` can be imported on its own**, without the rest
+  of `@mrmeg/expo-ui/lib`. The exports map refused it.
+- **`EmptyState` takes `align="leading"`.** The icon, title, description and button
+  start on the 16 pt gutter, in line with the rows the state stands in for. The
+  default stays `center`. In a container that already has the inset, pass
+  `style={{ paddingHorizontal: 0 }}`.
+
+### Changed
+
+- **Docs: the examples show the plain form.** `SectionHeader` is shown as a title
+  without a sentence under it, and `EmptyState` from the left without an icon. Both
+  components render as before.
+- **iOS and Android: on a `Screen` with `scroll`, a button works on the first tap while
+  the keyboard is up.** The first tap only closed the keyboard, React Native's default.
+  A tap beside a control still closes the keyboard. An app that sets
+  `keyboardShouldPersistTaps` in `scrollProps` keeps its own.
+- **`LLM_USAGE.md` says how to choose tabs, what a first screen shows, and to compare a
+  screen side by side** with the same screen in two other apps before calling it done.
+
+### Fixed
+
+- **Toggle and chip labels hold 4.5:1 with any opaque hex or `rgb()` `primary`.** The label of an `outline`
+  `Toggle` that is off, and of a default `Toggle` that is on, was `primary` whatever its
+  contrast: an orange brand gave 2.8:1 on white. It is now the nearest shade that reads
+  on the page, a card and a popover. On a selected `outline` or `chip` item of a
+  `ToggleGroup`, a mid-tone `primary` left the better theme color just under (4.2:1 at
+  worst), and the label is then black or white. A color that already read is unchanged,
+  and so are edges and fills. A theme with a near-white page and a near-black card gets
+  the grey that reads best on both.
+- **Menus, select lists, popovers and tooltips keep 8 pt from the window's edge.** One
+  opened near the side of a phone was moved inward to fit and ended up touching the
+  edge, where the safe area is 0. On web this applies to `DropdownMenu`; the others
+  place themselves there. Pass `insets` to `PopoverContent` to set your own.
+- **Android: the first tap after a `BottomSheet` is no longer lost on a `Screen` with
+  `scroll`.** It was when a Back swipe had hidden the keyboard inside the sheet. A
+  `ScrollView` of the app's own around a sheet needs `keyboardShouldPersistTaps="always"`
+  for this; `"handled"` is not enough, in `scrollProps` either.
+- **Android: Back closes a dialog that opened as another one closed.** It did nothing: Back
+  still went to the dialog that had gone. This includes a dialog on the next screen, and
+  an `AlertDialog` that follows a `Dialog`.
+- **A `BottomSheet` with `open` asks to close once.** `onOpenChange(false)` was called twice
+  for one swipe, tap outside or Back.
+- **`Drawer` and `BottomSheet` call `onOpenChange` without `open`.** One that keeps its own
+  state (`defaultOpen`, or neither prop) never called it, and neither did a rail
+  `Drawer` its `onExpandedChange`. Each opening and closing is now reported once.
+- **Web: `aria-describedby` on `Dialog.Content` reaches the dialog.** It landed on a view
+  inside, so `aria-describedby={undefined}`, which says a dialog has no description, still
+  logged a warning in development, and an id of the app's own described nothing.
+- **`expo-ui-agents` says the app's own rules win.** The section it writes gave the
+  packages' defaults for layout, copy and components as rules, next to an app's own that
+  said otherwise.
+
 ## [0.49.1]
 
 No app code has to change.

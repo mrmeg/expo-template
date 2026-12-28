@@ -5,7 +5,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.49.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.50.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -24,8 +24,8 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.49.1` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.47.0` never picks up 0.49.0. Then read the lockfile's diff: the install can also
+1. Set the range to `^0.50.0` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.49.0` never picks up 0.50.0. Then read the lockfile's diff: the install can also
    move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
    caret). That changes the native fingerprint, so put the old version back, or plan a
    build instead of an over-the-air update.
@@ -36,23 +36,26 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
    under the same names, so `expo-ui-icons --check` (often `icons:check` in CI) fails until
    you have done this, and some icons look slightly different after. Without that file the
    command fails and there is nothing to do.
-4. For an app with menus, popovers, selects or tooltips: close open ones when the screen
-   changes. Skip this if the app already closes all of them when the path changes. Render
-   this before the navigator in the root layout, inside the providers:
+4. For an app with menus, popovers, selects, tooltips or dialogs: close open ones when the
+   screen changes. Skip this if the app already closes all of them when the path changes.
+   Render this before the navigator in the root layout, inside the providers:
 
    ```tsx
    import { useEffect } from "react";
    import { usePathname } from "expo-router";
-   import { closeFloatingOverlays } from "@mrmeg/expo-ui/lib";
+   import { closeFloatingOverlays } from "@mrmeg/expo-ui/lib/floatingOverlays";
 
    function CloseOverlaysOnNavigate() {
      const pathname = usePathname();
-     useEffect(() => closeFloatingOverlays(), [pathname]);
+     useEffect(() => closeFloatingOverlays({ dialogs: true }), [pathname]);
      return null;
    }
    ```
 
-   An app that closed single menus by giving them a new `key` drops that.
+   `dialogs` is new in 0.50.0. Leave it out if a dialog in the app holds text that must
+   survive a change of screen, or keeps a dialog up on purpose while the path changes: without
+   it, dialogs stay open as before. An app that closed single menus by giving them a new `key`
+   drops that.
 5. Give each `SelectTrigger` an `accessibilityLabel` that names its field. It warns in
    development without one.
 6. An app that must open its first menu or dialog offline on web calls `preloadOverlays()` from
@@ -60,13 +63,28 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
    when the page is idle, or on first use for a visitor who saves data, not as the page
    renders.
 7. Run `bunx expo-ui-agents` in the folder of the app's `package.json`, so its `AGENTS.md`
-   names the installed versions. It creates that file if there is none. In a monorepo that
+   names the installed versions and says that the app's own rules win. It creates that file if there is none. In a monorepo that
    keeps one `AGENTS.md` at the root, skip this step: the command would add a second file, it
    finds only packages in the app's own `node_modules`, and with `--file` pointed at the root
    the doc paths it writes do not work from there.
 
+Optional, and only when you touch the screen anyway: 0.50.0 adds
+`<EmptyState align="leading" />` for a state in place of a list. Nothing moves by itself.
+
 Look for these, which can change a test or a screen:
 
+- `Toggle`, and `outline` or `chip` items of a `ToggleGroup`, in an app with its own
+  `primary`: a label that was hard to read is a shade darker or lighter. Drop a label color
+  the app set only for that.
+- `Screen` with `scroll`, on iOS and Android: a button now works on the first tap while the
+  keyboard is up. Drop a `keyboardShouldPersistTaps: "handled"` the app passes for that: with it,
+  Android still loses the first tap after a Back swipe hid the keyboard in a sheet.
+- A `ScrollView` of the app's own around a `BottomSheet`: give it
+  `keyboardShouldPersistTaps="always"`. `"handled"` loses the same tap.
+- An `onOpenChange` on a `Drawer` or `BottomSheet` that has no `open`: it was never called and
+  now is. Look at what it does.
+- A `Dialog` without a description that warns on web: `aria-describedby={undefined}` on
+  `Dialog.Content` now silences it.
 - A test that finds a labeled web `Select` as a `button`: it is a `combobox`.
 - A test that spies on `announceForAccessibility`.
 - The app's own Space key handler on or around a radio or a toggle group item, on web: the

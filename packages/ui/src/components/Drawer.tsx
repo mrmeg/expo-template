@@ -33,6 +33,7 @@ import { TextColorContext, TextClassContext } from "./StyledText.context";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SansSerifBoldText } from "./StyledText";
 import { translateText } from "../lib/i18n";
+import { useReportUncontrolled } from "../lib/reportUncontrolled";
 
 /**
  * Drawer Component with Sub-components
@@ -282,11 +283,13 @@ function DrawerRoot({
 
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
+  useReportUncontrolled(internalOpen, isControlled, controlledOnOpenChange);
 
   // Rail expand/collapse state (mirrors the open machinery: controlled or uncontrolled)
   const [internalExpanded, expandedDispatch] = useReducer(drawerReducer, defaultExpanded);
   const isExpandedControlled = controlledExpanded !== undefined;
   const expanded = isExpandedControlled ? controlledExpanded : internalExpanded;
+  useReportUncontrolled(internalExpanded, isExpandedControlled, controlledOnExpandedChange);
 
   const setExpanded = (newExpanded: boolean) => {
     if (isExpandedControlled) {

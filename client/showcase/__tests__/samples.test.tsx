@@ -23,7 +23,7 @@ beforeEach(() => globalUIStore.getState().hide());
 
 it.each([
   ["Button", {}, "Save changes"],
-  ["EmptyState", {}, "Clear search"],
+  ["EmptyState", {}, "Browse tools"],
   ["Card", { pressable: true }, "Weekly report"],
   ["Item", { pressable: true }, "Notifications"],
 ])("%s says it was pressed", async (id, values, label) => {

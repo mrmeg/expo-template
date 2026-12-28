@@ -130,6 +130,45 @@ function findRenderedStyle(node: any, predicate: (style: any) => boolean): any {
   return findRenderedStyle(node.children, predicate);
 }
 
+describe("a drawer that keeps its own state", () => {
+  it("reports each opening and closing once, and nothing on mount", async () => {
+    const onOpenChange = jest.fn();
+    await render(
+      <Drawer onOpenChange={onOpenChange}>
+        <Drawer.Trigger>
+          <Text>Open</Text>
+        </Drawer.Trigger>
+        <Drawer.Content>
+          <Drawer.Close>
+            <Text>Done</Text>
+          </Drawer.Close>
+        </Drawer.Content>
+      </Drawer>
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText("Open"));
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+    await fireEvent.press(screen.getByText("Done"));
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("reports a rail's width", async () => {
+    const onExpandedChange = jest.fn();
+    await render(
+      <Drawer variant="rail" onExpandedChange={onExpandedChange}>
+        <Drawer.Content>
+          <Drawer.ToggleCollapse>
+            <Text>Widen</Text>
+          </Drawer.ToggleCollapse>
+        </Drawer.Content>
+      </Drawer>
+    );
+    expect(onExpandedChange).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button"));
+    expect(onExpandedChange.mock.calls).toEqual([[true]]);
+  });
+});
+
 describe("Drawer overlay variant", () => {
   it("opens via the trigger", async () => {
     const onOpenChange = jest.fn();

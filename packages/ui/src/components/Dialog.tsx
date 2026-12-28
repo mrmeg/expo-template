@@ -5,6 +5,7 @@ import * as AlertDialogPrimitive from "./overlayPrimitives/alertDialog";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
+import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
 import { durations, easings } from "../constants/motion";
 import { KeyboardAvoidingView } from "./KeyboardAvoidingView";
 import { useWindowInsets } from "../hooks/useWindowInsets";
@@ -17,6 +18,7 @@ import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
+import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { webFixedFill } from "../lib/webDocumentScroll";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
@@ -86,6 +88,7 @@ function DialogPresentation({
   children,
 }: DialogPresentationProps) {
   const sheetContainer = useBottomSheetPortalContainer();
+  const id = React.useId();
   if (!mounted) {
     return null;
   }
@@ -96,7 +99,10 @@ function DialogPresentation({
         hostName={portalHost}
         {...(Platform.OS === "web" && sheetContainer ? { container: sheetContainer } : null)}
       >
-        {children}
+        {/* The portal host lists its overlays without keys. When one dialog leaves
+            while another is open, React would hand the first one's instance to the
+            second, with its Back handler, which only closes the first. */}
+        <React.Fragment key={id}>{children}</React.Fragment>
       </Portal>
     );
   }
@@ -249,12 +255,37 @@ function useDialogMotion(open: boolean, overlayColor: string) {
 const DialogTrigger: typeof DialogPrimitive.Trigger = DialogPrimitive.Trigger;
 const DialogClose: typeof DialogPrimitive.Close = DialogPrimitive.Close;
 
+/**
+ * Whether a dialog is open, held here and not by the primitive, so that
+ * `closeFloatingOverlays({ dialogs: true })` can close one in any state: also a
+ * dialog that still waits for its code on web, which has no content yet. It is
+ * registered from the commit after it opened, so a dialog that opens together with
+ * the change of screen that calls it stays.
+ */
+function useDialogOpen({ open: controlled, defaultOpen = false, onOpenChange }: DialogPrimitive.RootProps) {
+  const [uncontrolled, setUncontrolled] = React.useState(defaultOpen);
+  const open = controlled ?? uncontrolled;
+  const change = (next: boolean) => {
+    if (controlled === undefined) setUncontrolled(next);
+    else if (next !== open) onOpenChange?.(next);
+  };
+  // As the primitive does: an action that also closes the overlays is one change.
+  useReportUncontrolled(uncontrolled, controlled !== undefined, onOpenChange);
+  useFloatingOverlay(open, () => change(false), "dialog");
+  return { open, onOpenChange: change };
+}
+
 interface DialogProps extends DialogPrimitive.RootProps {
   children: React.ReactNode;
 }
 
-function DialogRoot({ children, ...props }: DialogProps) {
-  return <DialogPrimitive.Root {...props}>{children}</DialogPrimitive.Root>;
+function DialogRoot({ children, open, defaultOpen, onOpenChange, ...props }: DialogProps) {
+  const state = useDialogOpen({ open, defaultOpen, onOpenChange });
+  return (
+    <DialogPrimitive.Root {...props} {...state}>
+      {children}
+    </DialogPrimitive.Root>
+  );
 }
 
 interface DialogContentProps extends DialogPrimitive.ContentProps {
@@ -469,8 +500,13 @@ interface AlertDialogProps extends AlertDialogPrimitive.RootProps {
   children: React.ReactNode;
 }
 
-function AlertDialogRoot({ children, ...props }: AlertDialogProps) {
-  return <AlertDialogPrimitive.Root {...props}>{children}</AlertDialogPrimitive.Root>;
+function AlertDialogRoot({ children, open, defaultOpen, onOpenChange, ...props }: AlertDialogProps) {
+  const state = useDialogOpen({ open, defaultOpen, onOpenChange });
+  return (
+    <AlertDialogPrimitive.Root {...props} {...state}>
+      {children}
+    </AlertDialogPrimitive.Root>
+  );
 }
 
 interface AlertDialogContentProps extends AlertDialogPrimitive.ContentProps {

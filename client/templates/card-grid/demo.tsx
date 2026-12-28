@@ -76,7 +76,6 @@ export default function ScreenCardGridDemo() {
       selectedCategory={selectedCategory}
       onCategoryChange={handleCategoryChange}
       columns={2}
-      emptyIcon="package"
       emptyTitle="No products"
       emptyDescription="No products found in this category."
     />

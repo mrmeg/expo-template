@@ -54,10 +54,11 @@ export function RootLayout() {
 }
 ```
 
-`DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole app,
-so close them when the screen changes: in a component of its own in the root
-layout, before the navigator, `useEffect(() => closeFloatingOverlays(), [pathname])` (`lib`, with
-`usePathname()` from the router).
+Menus, popovers, selects, tooltips and dialogs are drawn above the whole app, so
+close them when the screen changes: in a component of its own in the root layout,
+before the navigator, `useEffect(() => closeFloatingOverlays({ dialogs: true }), [pathname])`
+(`lib/floatingOverlays`, with `usePathname()` from the router). Without `dialogs`,
+dialogs stay open.
 
 UIProvider already mounts a `KeyboardAvoidingView` at the root; use one directly
 only for a subtree that needs different behavior. Haptics are one app setting,
@@ -171,9 +172,10 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   container or on its children. `Item` rows and `ItemGroup` titles and footers
   carry the 16 themselves, so a screen of `ItemGroup`s sets `padded={false}`,
   and text, forms and buttons between the groups pad their own wrapper.
-- Separate sections with a header (an `ItemGroup` title, `SectionHeader`),
-  `spacing.sectionSpacing`, or a `Separator`, not a bordered, shadowed or
-  tinted panel or a `Card`. A box around a section costs the inset above and
+- Separate sections with a plain title (an `ItemGroup` title, `SectionHeader`)
+  and `spacing.sectionSpacing`, not a bordered, shadowed or tinted panel or a
+  `Card`. A line belongs only between the rows of one list. No gray sentence
+  under a title unless it says something the title and the content do not. A box around a section costs the inset above and
   adds a second edge to every row in it. A small label belongs on the data it
   names (`StatCard`'s `label`, `ItemGroup`'s `title`, a form `Label`), not
   above a section title: a label stacked over a heading repeats it, and it is
@@ -197,6 +199,9 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   carousel slide) or a single tappable object, padded by `spacing.cardPadding`.
   A Card inside a Card or a padded panel stacks the insets again. `StatCard`
   follows the same rule; a summary of numbers is flat text on the gutter.
+- Where a list would be, an empty state starts from the left:
+  `<EmptyState align="leading" … />`, in the app's words, with an icon only if
+  it tells two states apart. Centered is for a screen with nothing else on it.
 - Dialog, sheet and popover chrome keep their own surfaces; these rules are for
   screen content.
 
@@ -220,6 +225,28 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 // styles: column = { width: "100%", maxWidth: 640, alignSelf: "center", gap: spacing.sectionSpacing },
 //         gutter = { paddingHorizontal: spacing.screenPadding }
 ```
+
+## Tabs And The First Screen
+
+- Two to four tabs, each a noun for what the app holds (Tools, Loans, Members),
+  not a part any app has (Home, Dashboard, Activity, More). Try a label in
+  another app: if it fits there just as well, find the real word.
+- No house icon. The first tab shows something real (the date, a count, the
+  shop's logo) or only a word. A word alone is a complete tab. An icon has to be
+  the thing itself, and if only some tabs have one that fits, use none.
+- Settings and the account are rarely a tab: link them from a screen.
+- The first screen opens on the app's content, not a greeting, a row of numbers
+  or shortcuts to the other tabs.
+- A first run and a sign-in screen show one real piece of the product (today's
+  list, a photo of the place) or nothing. No icon over a heading and a gray
+  sentence, and no page that has nothing to show.
+
+## Before You Call A Screen Done
+
+Put a picture of it next to the same screen in two other apps, one of them
+built with this kit. Cover the names. If you cannot tell which app is which, or
+cannot name one thing on the screen that could only be in this app, put in
+something the app really has before changing any styling.
 
 ## Component Use-Case Index
 
@@ -266,7 +293,7 @@ Check this before writing an app-local primitive. Everything comes from
 | [Progress](docs/components/Progress.md) | Determinate or indeterminate progress |
 | [RadioGroup](docs/components/RadioGroup.md) | Mutually exclusive choices |
 | [Screen](docs/components/Screen.md) | Page container with required safe-area `edges`, one horizontal inset, optional scroll |
-| [SectionHeader](docs/components/SectionHeader.md) | Title and description that introduce a section |
+| [SectionHeader](docs/components/SectionHeader.md) | The title of a section |
 | [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`) |
 | [Select](docs/components/Select.md) | Option menus |
 | [Separator](docs/components/Separator.md) | Horizontal or vertical dividers |
@@ -411,7 +438,7 @@ Use `variant="tinted"` with a `tone` for status that sits in content, such as an
 The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material 3 `ModalBottomSheet` on Android, HTML `<dialog>` on web). The platform owns gestures and keyboard avoidance, so `swipeEnabled`, `avoidKeyboard` and `dismissKeyboardOnDrag` are accepted and ignored.
 
 - Keyboard: the sheet lifts or shrinks its content so `Footer` ends at the keyboard. Do not nest a `KeyboardAvoidingView` inside. On Android this needs the app built against `expo-modules-core` 57.0.4 or later (expo/expo#47778); below that `Footer` sits under the keyboard and the sheet warns once in dev. The fix is `npx expo install --fix` and a rebuild, not padding in app code, which would be wrong once the app is rebuilt.
-- Taps: `BottomSheet.Content` owns tap-away dismissal and `Body` sets `keyboardShouldPersistTaps="always"` for it, so do not pass `"never"`. Sheet content stays in the screen's React tree although it draws in another window, so a `ScrollView` around the `BottomSheet` with the default `"never"` takes the first tap on any sheet control while a sheet field is focused and blurs the field. Give such scroll views `"always"` or `"handled"`, or use `DismissKeyboard`.
+- Taps: `BottomSheet.Content` owns tap-away dismissal and `Body` sets `keyboardShouldPersistTaps="always"` for it, so do not pass `"never"`. Sheet content stays in the screen's React tree although it draws in another window, so a `ScrollView` around the `BottomSheet` with the default `"never"` takes the first tap on any sheet control while a sheet field is focused and blurs the field. With `"handled"` the control fires, but the first tap on the screen is lost after a Back swipe hid the keyboard and the sheet closed. Give such scroll views `"always"`, or use `Screen scroll` or `DismissKeyboard`.
 - Opening the next modal: do it from `onDismissed`, which fires once the sheet is fully gone on every platform. On iOS the sheet is still dismissing when `onOpenChange(false)` fires, and a `Modal` presented then is rejected; a timer only guesses.
 - Custom chrome: `BottomSheet.Content` paints the native surface with the card color. For a glass backdrop or other chrome to show through, pass `backgroundStyle={{ backgroundColor: "transparent" }}` and a `style` that clears the content column's fill.
 - Close & Handle: `BottomSheet.Close` gives its default `Pressable` `accessibilityRole="button"` and a translated `"Close"` label (`sheet.close`), so an icon-only close is announced by screen readers without extra props; pass `accessibilityLabel` to name it yourself. With `asChild`, the child keeps any role or label it sets itself (and a `Button` keeps its visible `text`/`tx` label) and gets the button role and label only when it has none. `BottomSheet.Handle` uses `sheet.changeHeight` and `sheet.changeHeightHint` and accepts `accessibilityLabel` / `accessibilityHint` overrides. The X the sheet adds itself (when the body scrolls or `closeOnBackdropPress` is `false`) is named by `sheet.close` too; pass `closeLabel` to `BottomSheet` to name it yourself.
@@ -502,6 +529,8 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - On iOS, `Drawer`, `Popover`, `Select`, `DropdownMenu` and `Tooltip` draw in react-native-screens' `FullWindowOverlay`, which has no view controller. There, `@expo/ui` controls (`TextInput`, `Slider`, `SegmentedControl`) render as empty, unfocusable boxes, and a `Dialog` has nothing to present from. Keep those controls out of the overlays, and render the `Dialog` at screen level, opened from the item's `onPress`.
 - The dialog owns keyboard avoidance and tap-away dismissal on iOS and Android: its content sits outside the root avoidance, so it brings its own. Another `KeyboardAvoidingView` inside pads twice, and `DismissKeyboard` inside adds nothing.
 - On web, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip` load their shared engine lazily. A failed fetch logs once to `console.error`, keeps the trigger and page intact, and retries on the next press or state open; call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when idle to fetch the chunk early.
+- An open dialog stays open when the screen changes, unless the app calls `closeFloatingOverlays({ dialogs: true })` on a pathname change (`@mrmeg/expo-ui/lib/floatingOverlays`). It then closes as if the user had, so one whose app keeps `open` true stays.
+- A `Dialog` with nothing to add under its title takes `aria-describedby={undefined}` on `Dialog.Content`. Without that or a `Dialog.Description` it warns on web in development. An `AlertDialog` always needs its description.
 
 ---
 
@@ -561,14 +590,21 @@ Under the `surface: "lit"` treatment both variants get a band of `accent` light 
 - Use for: No-data or recoverable error regions
 - Instead of: One-off empty placeholders
 
+- In place of a list, pass `align="leading"`: the words start on the 16 pt gutter, where the rows would. In a container that already has that inset, pass `style={{ paddingHorizontal: 0 }}`. The default is `center`, which is for a screen with nothing else on it.
 - Add an icon only when it tells the states apart (a failed load reads differently from no results). `tile` sets it on a muted square, for a state that needs a stronger focal point.
 - `bordered` draws a dashed empty-slot frame for a page's content region. Inside a `Card` or `ItemGroup` it is a box in a box.
-- Copy: a sentence-case title with no period, and a description that says what happens next.
+- Copy: a sentence-case title with no period, and a description that says what will be here, in the app's words ("A tool you borrow shows here with the day it is due back"), not "Nothing to see yet".
 
 ```tsx
 import { EmptyState } from "@mrmeg/expo-ui/components";
 
-<EmptyState icon="inbox" title="No messages" description="New messages will appear here." />
+<EmptyState
+  align="leading"
+  title="No loans yet"
+  description="A tool you borrow shows here with the day it is due back."
+  actionLabel="Browse tools"
+  onAction={openTools}
+/>
 ```
 
 ---
@@ -1000,6 +1036,7 @@ For a long option list, `Select` takes less room.
 Every screen root is a `Screen`; the rules for `edges`, `scroll`, `padded` and the one 16 pt inset are under Screen layout in `LLM_USAGE.md`, and a complete screen is the example in [`Item.md`](Item.md#minimal-examples).
 
 - Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse. `scrollProps` and `scrollComponent` then apply on native only; listen on `window` for web scroll. Inside `WebDocumentScrollOff` (every kit overlay's content) it stays a `ScrollView`.
+- With `scroll`, a button works on the first tap while the keyboard is up, and a tap beside one closes the keyboard (`keyboardShouldPersistTaps="handled"`). Pass another value in `scrollProps` to change it.
 - A screen with its own scroller (a `FlatList`, a scroll view inside a keyboard-avoiding view) leaves `"bottom"` out of `edges` and adds `useWindowInsets().bottom` to the scroller's `contentContainerStyle`. With `"bottom"` on the non-scrolling frame the list stops 34 pt above the screen edge and its rows are cut off there instead of passing under the home indicator.
 - Under a navigator with a transparent header (through `ScreenChromeContext`), `Screen` adds the header's height to its top padding when `"top"` is not in `edges`. Pass `headerInset="none"` when an inner `FlatList` applies that inset to its own content, so rows scroll under the header instead of starting below it.
 
@@ -1010,19 +1047,21 @@ Every screen root is a `Screen`; the rules for `edges`, `scroll`, `padded` and t
 # SectionHeader
 
 - Components: `SectionHeader`
-- Use for: Title and description that introduce a section
+- Use for: The title of a section
 - Instead of: Stacked ad hoc heading text
 
-Introduces a section of an app screen: `title` is required, `description` is optional. It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section.
+The title of a section. The plain title is the normal use. Pass a `description` only when it says something the title and the content do not, such as a rule or a deadline; a gray sentence under every heading is filler ("Your recent activity" over a list of recent activity). It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section.
 
 There is no label slot above the title. A small label above a heading (a kicker) repeats or decorates the title, and it is the first thing that makes a screen read as generated. Put a small label on the data it names instead: `StatCard`'s `label`, `ItemGroup`'s `title`, or a form `Label`.
+
+A header takes no line above or below it. Space separates sections; a line belongs only between the rows of one list, where `ItemGroup` draws it.
 
 ## Minimal Examples
 
 ```tsx
 import { SectionHeader } from "@mrmeg/expo-ui/components";
 
-<SectionHeader title="Recent orders" description="Orders from the last 30 days." />
+<SectionHeader title="Due this week" />
 ```
 
 ---
@@ -1274,6 +1313,8 @@ The compact (icon-only) track is as wide as its segments and follows its parent'
 
 `Button` is for commands and `Switch` for a setting.
 
+The label and `ToggleIcon` take their color from the toggle. A `primary` too light or too dark for a label is drawn as the nearest shade that reads at 4.5:1; the edge and the fill keep the app's color.
+
 ---
 
 <!-- Source: docs/components/ToggleGroup.md -->
@@ -1286,6 +1327,7 @@ The compact (icon-only) track is as wide as its segments and follows its parent'
 
 - Give an item's label as `StyledText`, never a bare string: a bare string is not inside a text component on native, and it would not take the selected text color.
 - `variant="chip"` is a wrapping row of separate chips with the look's control radius (the `button` shape slot), for filters.
+- A selected `chip` or `outline` item's label is the theme color that reads better on `primary`, or black or white when neither reaches 4.5:1.
 - `count` draws a number after the label in tabular figures, so a changing count does not shift the label.
 
 ```tsx
