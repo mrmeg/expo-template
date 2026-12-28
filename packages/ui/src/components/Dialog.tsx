@@ -259,8 +259,9 @@ function useDialogSurface(open: boolean, overlayZIndex: number, style: StyleProp
   // Read here, not in `DialogLayers`: that renders inside the Android portal.
   const safeAreaPadding = useDialogSafeAreaPadding();
   return {
-    ...motion,
-    layerFill,
+    mounted: motion.mounted,
+    cardStyle: motion.cardStyle,
+    backdrop: { style: [layerFill, motion.backdropStyle], onTransitionEnd: motion.onTransitionEnd },
     safeAreaPadding,
     textColor: getContrastingColor(theme.colors.popover, palette.white, palette.black),
     overlayStyle: StyleSheet.flatten([
@@ -284,7 +285,12 @@ function useDialogSurface(open: boolean, overlayZIndex: number, style: StyleProp
   };
 }
 
-/** The backdrop, keyboard avoidance, centered container and card around a dialog's primitive `Content`. */
+/**
+ * Keyboard avoidance, the centered container and the card around a dialog's
+ * primitive `Content`. The backdrop stays with each dialog, as the overlay's
+ * direct child: web's `asChild` overlay gives that child its style and state,
+ * which a component in between would drop.
+ */
 function DialogLayers({
   surface,
   containerProps,
@@ -295,20 +301,18 @@ function DialogLayers({
   children: React.ReactNode;
 }) {
   return (
-    <MotionView style={[surface.layerFill, surface.backdropStyle]} onTransitionEnd={surface.onTransitionEnd}>
-      <DialogKeyboardAvoidance>
-        <View style={[overlayStyles.centeredContainer, surface.safeAreaPadding]} {...containerProps}>
-          <MotionView style={[overlayStyles.sizer, surface.cardStyle]}>
-            <TextColorContext.Provider value={surface.textColor}>
-              <TextClassContext.Provider value="">
-                {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
-                <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
-              </TextClassContext.Provider>
-            </TextColorContext.Provider>
-          </MotionView>
-        </View>
-      </DialogKeyboardAvoidance>
-    </MotionView>
+    <DialogKeyboardAvoidance>
+      <View style={[overlayStyles.centeredContainer, surface.safeAreaPadding]} {...containerProps}>
+        <MotionView style={[overlayStyles.sizer, surface.cardStyle]}>
+          <TextColorContext.Provider value={surface.textColor}>
+            <TextClassContext.Provider value="">
+              {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
+              <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+            </TextClassContext.Provider>
+          </TextColorContext.Provider>
+        </MotionView>
+      </View>
+    </DialogKeyboardAvoidance>
   );
 }
 
@@ -426,16 +430,18 @@ function DialogContent({
           : { closeOnPress: false, onPress: () => onOpenChange(false) })}
         style={surface.overlayStyle}
       >
-        <DialogLayers surface={surface} containerProps={{ testID: "dialog-safe-area" }}>
-          <DialogPrimitive.Content
-            forceMount
-            style={surface.contentStyle}
-            {...dismissBoundaryProps}
-            {...props}
-          >
-            {children}
-          </DialogPrimitive.Content>
-        </DialogLayers>
+        <MotionView {...surface.backdrop}>
+          <DialogLayers surface={surface} containerProps={{ testID: "dialog-safe-area" }}>
+            <DialogPrimitive.Content
+              forceMount
+              style={surface.contentStyle}
+              {...dismissBoundaryProps}
+              {...props}
+            >
+              {children}
+            </DialogPrimitive.Content>
+          </DialogLayers>
+        </MotionView>
       </DialogPrimitive.Overlay>
     </DialogPresentation>
   );
@@ -552,11 +558,13 @@ function AlertDialogContent({
         // underneath take touches.
         style={surface.overlayStyle}
       >
-        <DialogLayers surface={surface} containerProps={dismissBoundaryProps}>
-          <AlertDialogPrimitive.Content forceMount style={surface.contentStyle} {...props}>
-            {children}
-          </AlertDialogPrimitive.Content>
-        </DialogLayers>
+        <MotionView {...surface.backdrop}>
+          <DialogLayers surface={surface} containerProps={dismissBoundaryProps}>
+            <AlertDialogPrimitive.Content forceMount style={surface.contentStyle} {...props}>
+              {children}
+            </AlertDialogPrimitive.Content>
+          </DialogLayers>
+        </MotionView>
       </AlertDialogPrimitive.Overlay>
     </DialogPresentation>
   );

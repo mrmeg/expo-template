@@ -95,6 +95,28 @@ const dialog = () => document.querySelector("[role=dialog]")!;
 const show = (element: React.ReactNode) => act(async () => root.render(element));
 const missing = () => warn.mock.calls.filter(([message]) => String(message).includes("Description"));
 
+describe("a dialog's layer", () => {
+  // `Dialog`'s overlay is `asChild` on web: its props land on its direct child,
+  // so a wrapper there that ignores them loses the layer order.
+  it.each([
+    ["Dialog", Dialog, "50"],
+    ["AlertDialog", AlertDialog, "52"],
+  ] as const)("%s keeps the overlay's z-index and state", async (_name, Kind, zIndex) => {
+    await show(
+      <Kind open>
+        <Kind.Content aria-describedby={undefined}>
+          <Kind.Title>Rename</Kind.Title>
+        </Kind.Content>
+      </Kind>,
+    );
+    const layers: HTMLElement[] = [];
+    for (let el = document.querySelector<HTMLElement>("[role=dialog],[role=alertdialog]"); el; el = el.parentElement) {
+      layers.push(el);
+    }
+    expect(layers.map((el) => el.style.zIndex)).toContain(zIndex);
+  });
+});
+
 describe("a dialog's description", () => {
   it("warns when it is neither there nor ruled out", async () => {
     await show(

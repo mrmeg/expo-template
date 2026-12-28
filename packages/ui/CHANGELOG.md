@@ -18,7 +18,7 @@ No app code has to change.
 
 - **Smaller, with less repeated code.** `Dialog` and `AlertDialog`; `DropdownMenu`,
   `Select` and `Popover`; `Video` and `MediaViewer`; and the web and native `TextInput`
-  each share what they used to repeat. Importing the whole package costs about 7 kB less
+  each share what they used to repeat. Importing the whole package costs about 6 kB less
   before compression, under 1 kB after. Props, exports and what is drawn are the same.
 - **`TextInput` builds three sets of styles per theme, not nine.** They never differed by
   size.
