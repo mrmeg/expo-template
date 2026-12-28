@@ -51,7 +51,7 @@ function publicPath(route: string): string {
 
 /** The page the component gallery starts on. */
 const GALLERY_SEO: PageSeo = {
-  title: IS_GALLERY_APP ? SITE_NAME : page("Explore").title,
+  title: IS_GALLERY_APP ? SITE_NAME : page("Component gallery").title,
   description:
     "A starting point for an app on iOS, Android and the web from one Expo codebase, with the design system, the server and the release checks in place.",
 };

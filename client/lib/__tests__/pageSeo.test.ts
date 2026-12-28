@@ -70,18 +70,23 @@ describe("an app with its own tabs", () => {
     jest.resetModules();
     jest.doMock(NAV, () => ({
       ...jest.requireActual(NAV),
-      NAV_DESTINATIONS: [{ name: "index", label: "Orders" }, { name: "stock", label: "Stock" }],
-      APP_PAGES: [{ name: "settings", label: "Settings" }],
+      // Addresses no app has, so a description written for a real one changes nothing here.
+      NAV_DESTINATIONS: [
+        { name: "index", label: "Orders" },
+        { name: "test-stock", label: "Stock" },
+        { name: "explore", label: "Explore" },
+      ],
+      APP_PAGES: [{ name: "test-help", label: "Help" }],
       GALLERY_HOME: "/library",
       IS_GALLERY_APP: false,
     }));
     const app = require("../pageSeo") as typeof import("../pageSeo");
-    expect(app.seoForPath("/")).toEqual({
-      title: app.SITE_NAME,
-      description: `${app.SITE_NAME} for iOS, Android and the web.`,
-    });
-    expect(app.seoForPath("/stock").description).toBe(`Stock in ${app.SITE_NAME}.`);
-    expect(app.seoForPath("/settings").description).toBe(`Settings in ${app.SITE_NAME}.`);
+    expect(app.seoForPath("/").title).toBe(app.SITE_NAME);
+    expect(app.seoForPath("/").description).toBeTruthy();
+    expect(app.seoForPath("/test-stock").description).toBe(`Stock in ${app.SITE_NAME}.`);
+    expect(app.seoForPath("/test-help").description).toBe(`Help in ${app.SITE_NAME}.`);
+    // A tab may be called Explore, as the gallery was while it was the first page.
+    expect(app.seoForPath("/library").title).not.toBe(app.seoForPath("/explore").title);
   });
 });
 
