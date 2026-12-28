@@ -1,5 +1,5 @@
 import * as React from "react";
-import { GestureResponderEvent, Modal, Platform, StyleSheet, View, ViewProps, type ViewStyle } from "react-native";
+import { GestureResponderEvent, Modal, Platform, StyleSheet, View, ViewProps, type StyleProp, type ViewStyle } from "react-native";
 import * as DialogPrimitive from "./overlayPrimitives/dialog";
 import * as AlertDialogPrimitive from "./overlayPrimitives/alertDialog";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
@@ -121,6 +121,23 @@ function DialogPresentation({
 }
 
 /**
+ * On native the overlay (an iOS `Modal`, the Android portal) covers the whole
+ * window, so the centered container pads the safe-area insets: `sizer`'s 85 %
+ * is then 85 % of the area between the Dynamic Island and the home indicator,
+ * not of the screen. Web's overlay is the viewport; nothing to pad.
+ */
+function useDialogSafeAreaPadding(): ViewStyle | null {
+  const insets = useWindowInsets();
+  if (Platform.OS === "web") return null;
+  return {
+    paddingTop: insets.top,
+    paddingBottom: insets.bottom,
+    paddingLeft: insets.left,
+    paddingRight: insets.right,
+  };
+}
+
+/**
  * Keyboard avoidance owner for dialog content.
  *
  * Dialog content sits outside `UIProvider`'s root `KeyboardAvoidingView` on
@@ -138,23 +155,6 @@ function DialogPresentation({
  *
  * Web has no software keyboard and keeps the portal-host tree unchanged.
  */
-/**
- * On native the overlay (an iOS `Modal`, the Android portal) covers the whole
- * window, so the centered container pads the safe-area insets: `sizer`'s 85 %
- * is then 85 % of the area between the Dynamic Island and the home indicator,
- * not of the screen. Web's overlay is the viewport; nothing to pad.
- */
-function useDialogSafeAreaPadding(): ViewStyle | null {
-  const insets = useWindowInsets();
-  if (Platform.OS === "web") return null;
-  return {
-    paddingTop: insets.top,
-    paddingBottom: insets.bottom,
-    paddingLeft: insets.left,
-    paddingRight: insets.right,
-  };
-}
-
 function DialogKeyboardAvoidance({ children }: { children: React.ReactNode }) {
   if (Platform.OS === "web") {
     return <>{children}</>;
@@ -243,6 +243,103 @@ function useDialogMotion(open: boolean, overlayColor: string) {
   return { mounted, onTransitionEnd, backdropStyle, cardStyle };
 }
 
+/**
+ * Everything `DialogContent` and `AlertDialogContent` share besides their
+ * primitive: the motion above, the layer fill, the overlay style (its web
+ * `zIndex` differs per kind) and the card's style and text color.
+ */
+function useDialogSurface(open: boolean, overlayZIndex: number, style: StyleProp<ViewStyle>) {
+  const { theme, getContrastingColor } = useTheme();
+  const overlayEdge = useOverlayEdge();
+  const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
+  // Under web document scrolling the page outgrows the window, and the
+  // portal sits in <body>: pin the layer to the viewport instead.
+  const layerFill = useWebDocumentScroll() ? webFixedFill : StyleSheet.absoluteFill;
+  const motion = useDialogMotion(open, theme.colors.overlay);
+  // Read here, not in `DialogLayers`: that renders inside the Android portal.
+  const safeAreaPadding = useDialogSafeAreaPadding();
+  return {
+    ...motion,
+    layerFill,
+    safeAreaPadding,
+    textColor: getContrastingColor(theme.colors.popover, palette.white, palette.black),
+    overlayStyle: StyleSheet.flatten([
+      layerFill,
+      Platform.OS === "web" && { zIndex: overlayZIndex },
+      !open && { pointerEvents: "none" as const },
+    ]),
+    contentStyle: StyleSheet.flatten([
+      {
+        backgroundColor: theme.colors.popover,
+        borderWidth: 1,
+        borderRadius: dialogRadius,
+        padding: spacing.dialogPadding,
+        gap: spacing.md,
+        width: "100%",
+        // Shadow in light, border in dark and more contrast.
+        ...overlayEdge("soft"),
+      },
+      style,
+    ]),
+  };
+}
+
+/** The backdrop, keyboard avoidance, centered container and card around a dialog's primitive `Content`. */
+function DialogLayers({
+  surface,
+  containerProps,
+  children,
+}: {
+  surface: ReturnType<typeof useDialogSurface>;
+  containerProps: ViewProps;
+  children: React.ReactNode;
+}) {
+  return (
+    <MotionView style={[surface.layerFill, surface.backdropStyle]} onTransitionEnd={surface.onTransitionEnd}>
+      <DialogKeyboardAvoidance>
+        <View style={[overlayStyles.centeredContainer, surface.safeAreaPadding]} {...containerProps}>
+          <MotionView style={[overlayStyles.sizer, surface.cardStyle]}>
+            <TextColorContext.Provider value={surface.textColor}>
+              <TextClassContext.Provider value="">
+                {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
+                <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+              </TextClassContext.Provider>
+            </TextColorContext.Provider>
+          </MotionView>
+        </View>
+      </DialogKeyboardAvoidance>
+    </MotionView>
+  );
+}
+
+type DialogTextProps = React.ComponentProps<typeof StyledText>;
+
+/** The text behind both dialogs' `Title`, slotted into the primitive's. */
+function DialogTitleText({ style, ...props }: DialogTextProps) {
+  const { theme } = useTheme();
+  return (
+    <StyledText
+      fontWeight="semibold"
+      style={StyleSheet.flatten([
+        { fontSize: 18, lineHeight: 24, letterSpacing: 0, color: theme.colors.text },
+        style,
+      ])}
+      {...props}
+    />
+  );
+}
+
+/** The text behind both dialogs' `Description`, slotted into the primitive's. */
+function DialogDescriptionText({ style, ...props }: DialogTextProps) {
+  const { theme } = useTheme();
+  return (
+    <StyledText
+      style={StyleSheet.flatten([{ fontSize: 14, lineHeight: 20, color: theme.colors.textDim }, style])}
+      {...props}
+    />
+  );
+}
+
 // ============================================================================
 // Dialog
 // ============================================================================
@@ -298,29 +395,14 @@ function DialogContent({
   children,
   ...props
 }: DialogContentProps) {
-  const { theme, getContrastingColor } = useTheme();
-  const overlayEdge = useOverlayEdge();
-  const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
-  const safeAreaPadding = useDialogSafeAreaPadding();
   const { open, onOpenChange } = DialogPrimitive.useRootContext();
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary(true);
-  const textColor = getContrastingColor(
-    theme.colors.popover,
-    palette.white,
-    palette.black,
-  );
-  // Under web document scrolling the page outgrows the window, and the
-  // portal sits in <body>: pin the layer to the viewport instead.
-  const layerFill = useWebDocumentScroll() ? webFixedFill : StyleSheet.absoluteFill;
-  const { mounted, onTransitionEnd, backdropStyle, cardStyle } = useDialogMotion(
-    open,
-    theme.colors.overlay,
-  );
+  const surface = useDialogSurface(open, 50, style);
 
   return (
     <DialogPresentation
       Portal={DialogPrimitive.Portal}
-      mounted={mounted}
+      mounted={surface.mounted}
       portalHost={portalHost}
       onRequestClose={() => onOpenChange(false)}
     >
@@ -342,47 +424,18 @@ function DialogContent({
         {...(Platform.OS === "web"
           ? null
           : { closeOnPress: false, onPress: () => onOpenChange(false) })}
-        style={StyleSheet.flatten([
-          layerFill,
-          Platform.OS === "web" && { zIndex: 50 },
-          !open && { pointerEvents: "none" as const },
-        ])}
+        style={surface.overlayStyle}
       >
-        <MotionView style={[layerFill, backdropStyle]} onTransitionEnd={onTransitionEnd}>
-          <DialogKeyboardAvoidance>
-            <View style={[overlayStyles.centeredContainer, safeAreaPadding]} testID="dialog-safe-area">
-              <MotionView style={[overlayStyles.sizer, cardStyle]}>
-                <TextColorContext.Provider value={textColor}>
-                  <TextClassContext.Provider value="">
-                    {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
-                    <WebDocumentScrollOff>
-                      <DialogPrimitive.Content
-                        forceMount
-                        style={StyleSheet.flatten([
-                          {
-                            backgroundColor: theme.colors.popover,
-                            borderWidth: 1,
-                            borderRadius: dialogRadius,
-                            padding: spacing.dialogPadding,
-                            gap: spacing.md,
-                            width: "100%",
-                            // Shadow in light, border in dark and more contrast.
-                            ...overlayEdge("soft"),
-                          },
-                          style,
-                        ])}
-                        {...dismissBoundaryProps}
-                        {...props}
-                      >
-                        {children}
-                      </DialogPrimitive.Content>
-                    </WebDocumentScrollOff>
-                  </TextClassContext.Provider>
-                </TextColorContext.Provider>
-              </MotionView>
-            </View>
-          </DialogKeyboardAvoidance>
-        </MotionView>
+        <DialogLayers surface={surface} containerProps={{ testID: "dialog-safe-area" }}>
+          <DialogPrimitive.Content
+            forceMount
+            style={surface.contentStyle}
+            {...dismissBoundaryProps}
+            {...props}
+          >
+            {children}
+          </DialogPrimitive.Content>
+        </DialogLayers>
       </DialogPrimitive.Overlay>
     </DialogPresentation>
   );
@@ -414,56 +467,18 @@ function DialogFooter({ children, style, ...props }: ViewProps) {
   );
 }
 
-function DialogTitle({
-  children,
-  style,
-  ...props
-}: DialogPrimitive.TitleProps & { children: React.ReactNode }) {
-  const { theme } = useTheme();
-
+function DialogTitle(props: DialogPrimitive.TitleProps & { children: React.ReactNode }) {
   return (
     <DialogPrimitive.Title asChild>
-      <StyledText
-        fontWeight="semibold"
-        style={StyleSheet.flatten([
-          {
-            fontSize: 18,
-            lineHeight: 24,
-            letterSpacing: 0,
-            color: theme.colors.text,
-          },
-          style,
-        ])}
-        {...props}
-      >
-        {children}
-      </StyledText>
+      <DialogTitleText {...props} />
     </DialogPrimitive.Title>
   );
 }
 
-function DialogDescription({
-  children,
-  style,
-  ...props
-}: DialogPrimitive.DescriptionProps & { children: React.ReactNode }) {
-  const { theme } = useTheme();
-
+function DialogDescription(props: DialogPrimitive.DescriptionProps & { children: React.ReactNode }) {
   return (
     <DialogPrimitive.Description asChild>
-      <StyledText
-        style={StyleSheet.flatten([
-          {
-            fontSize: 14,
-            lineHeight: 20,
-            color: theme.colors.textDim,
-          },
-          style,
-        ])}
-        {...props}
-      >
-        {children}
-      </StyledText>
+      <DialogDescriptionText {...props} />
     </DialogPrimitive.Description>
   );
 }
@@ -519,29 +534,14 @@ function AlertDialogContent({
   children,
   ...props
 }: AlertDialogContentProps) {
-  const { theme, getContrastingColor } = useTheme();
-  const overlayEdge = useOverlayEdge();
-  const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
-  const safeAreaPadding = useDialogSafeAreaPadding();
   const { open, onOpenChange } = AlertDialogPrimitive.useRootContext();
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary();
-  const textColor = getContrastingColor(
-    theme.colors.popover,
-    palette.white,
-    palette.black,
-  );
-  // Under web document scrolling the page outgrows the window, and the
-  // portal sits in <body>: pin the layer to the viewport instead.
-  const layerFill = useWebDocumentScroll() ? webFixedFill : StyleSheet.absoluteFill;
-  const { mounted, onTransitionEnd, backdropStyle, cardStyle } = useDialogMotion(
-    open,
-    theme.colors.overlay,
-  );
+  const surface = useDialogSurface(open, 52, style);
 
   return (
     <DialogPresentation
       Portal={AlertDialogPrimitive.Portal}
-      mounted={mounted}
+      mounted={surface.mounted}
       portalHost={portalHost}
       onRequestClose={() => onOpenChange(false)}
     >
@@ -550,101 +550,30 @@ function AlertDialogContent({
         // The alert overlay takes no presses, but on Android it covers the
         // window from the portal host: while closing it must let the screen
         // underneath take touches.
-        style={StyleSheet.flatten([
-          layerFill,
-          Platform.OS === "web" && { zIndex: 52 },
-          !open && { pointerEvents: "none" as const },
-        ])}
+        style={surface.overlayStyle}
       >
-        <MotionView style={[layerFill, backdropStyle]} onTransitionEnd={onTransitionEnd}>
-          <DialogKeyboardAvoidance>
-            <View style={[overlayStyles.centeredContainer, safeAreaPadding]} {...dismissBoundaryProps}>
-              <MotionView style={[overlayStyles.sizer, cardStyle]}>
-                <TextColorContext.Provider value={textColor}>
-                  <TextClassContext.Provider value="">
-                    {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
-                    <WebDocumentScrollOff>
-                      <AlertDialogPrimitive.Content
-                        forceMount
-                        style={StyleSheet.flatten([
-                          {
-                            backgroundColor: theme.colors.popover,
-                            borderWidth: 1,
-                            borderRadius: dialogRadius,
-                            padding: spacing.dialogPadding,
-                            gap: spacing.md,
-                            width: "100%",
-                            // Shadow in light, border in dark and more contrast.
-                            ...overlayEdge("soft"),
-                          },
-                          style,
-                        ])}
-                        {...props}
-                      >
-                        {children}
-                      </AlertDialogPrimitive.Content>
-                    </WebDocumentScrollOff>
-                  </TextClassContext.Provider>
-                </TextColorContext.Provider>
-              </MotionView>
-            </View>
-          </DialogKeyboardAvoidance>
-        </MotionView>
+        <DialogLayers surface={surface} containerProps={dismissBoundaryProps}>
+          <AlertDialogPrimitive.Content forceMount style={surface.contentStyle} {...props}>
+            {children}
+          </AlertDialogPrimitive.Content>
+        </DialogLayers>
       </AlertDialogPrimitive.Overlay>
     </DialogPresentation>
   );
 }
 
-function AlertDialogTitle({
-  children,
-  style,
-  ...props
-}: AlertDialogPrimitive.TitleProps & { children: React.ReactNode }) {
-  const { theme } = useTheme();
-
+function AlertDialogTitle(props: AlertDialogPrimitive.TitleProps & { children: React.ReactNode }) {
   return (
     <AlertDialogPrimitive.Title asChild>
-      <StyledText
-        fontWeight="semibold"
-        style={StyleSheet.flatten([
-          {
-            fontSize: 18,
-            lineHeight: 24,
-            letterSpacing: 0,
-            color: theme.colors.text,
-          },
-          style,
-        ])}
-        {...props}
-      >
-        {children}
-      </StyledText>
+      <DialogTitleText {...props} />
     </AlertDialogPrimitive.Title>
   );
 }
 
-function AlertDialogDescription({
-  children,
-  style,
-  ...props
-}: AlertDialogPrimitive.DescriptionProps & { children: React.ReactNode }) {
-  const { theme } = useTheme();
-
+function AlertDialogDescription(props: AlertDialogPrimitive.DescriptionProps & { children: React.ReactNode }) {
   return (
     <AlertDialogPrimitive.Description asChild>
-      <StyledText
-        style={StyleSheet.flatten([
-          {
-            fontSize: 14,
-            lineHeight: 20,
-            color: theme.colors.textDim,
-          },
-          style,
-        ])}
-        {...props}
-      >
-        {children}
-      </StyledText>
+      <DialogDescriptionText {...props} />
     </AlertDialogPrimitive.Description>
   );
 }
