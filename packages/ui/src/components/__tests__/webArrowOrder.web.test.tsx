@@ -69,6 +69,7 @@ jest.mock("../Icon", () => ({ Icon: () => null, registerIcons: () => {} }));
 jest.mock("../../lib/MotionView", () => jest.requireActual("../../lib/MotionView.tsx"));
 jest.mock("../../hooks/useReduceMotion", () => ({ useReducedMotion: () => true }));
 jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaInsetsContext: require("react").createContext(null),
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("react-native-screens", () => ({

@@ -54,7 +54,12 @@ while the keyboard is up. A `Drawer` or `BottomSheet` without `open` now calls t
 - **Android: the first tap after a `BottomSheet` is no longer lost on a `Screen` with
   `scroll`.** It was when a Back swipe had hidden the keyboard inside the sheet. A
   `ScrollView` of the app's own around a sheet needs `keyboardShouldPersistTaps="always"`
-  for this; `"handled"` is not enough.
+  for this; `"handled"` is not enough, in `scrollProps` either.
+- **Android: Back closes a dialog that opened as another one closed.** It did nothing: Back
+  still went to the dialog that had gone. This includes a dialog on the next screen, and
+  an `AlertDialog` that follows a `Dialog`.
+- **A `BottomSheet` with `open` asks to close once.** `onOpenChange(false)` was called twice
+  for one swipe, tap outside or Back.
 - **`Drawer` and `BottomSheet` call `onOpenChange` without `open`.** One that keeps its own
   state (`defaultOpen`, or neither prop) never called it, and neither did a rail
   `Drawer` its `onExpandedChange`. Each opening and closing is now reported once.

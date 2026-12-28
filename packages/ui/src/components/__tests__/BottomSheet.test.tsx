@@ -834,6 +834,15 @@ describe("BottomSheet onDismissed", () => {
     expect(onOpenChange.mock.calls).toEqual([[false]]);
   });
 
+  it("tells onOpenChange once when a sheet the app holds open is closed", async () => {
+    const onOpenChange = jest.fn();
+    await render(sheet({ open: true, onOpenChange }));
+
+    await fireNativeClose();
+
+    expect(onOpenChange.mock.calls).toEqual([[false]]);
+  });
+
   it("fires once after the native sheet reports its dismissal, not when open flips to false", async () => {
     const onDismissed = jest.fn();
     const onOpenChange = jest.fn();
@@ -1249,27 +1258,32 @@ describe("BottomSheet i18n accessibility labels", () => {
 
 describe("the Screen a sheet is written in", () => {
   const taps = () => screen.getByTestId("page", { includeHiddenElements: true }).props.keyboardShouldPersistTaps;
-  const page = (open: boolean) => (
-    <Screen edges={[]} scroll testID="page">
-      <BottomSheet open={open} onOpenChange={() => {}}>
-        <BottomSheet.Content>
-          <Text>Body</Text>
-        </BottomSheet.Content>
-      </BottomSheet>
-    </Screen>
+  const page = (open: boolean, content = true) => (
+    <>
+      <Screen edges={[]} scroll testID="page">
+        <BottomSheet open={open} onOpenChange={() => {}}>
+          {content ? (
+            <BottomSheet.Content>
+              <Text>Body</Text>
+            </BottomSheet.Content>
+          ) : null}
+        </BottomSheet>
+      </Screen>
+      <Screen edges={[]} scroll testID="other" />
+    </>
   );
 
   it("takes no touch while the sheet is open on Android, and does again once it closes", async () => {
     await withPlatform("android", async () => {
-      const { rerender, unmount } = await render(page(false));
+      const { rerender } = await render(page(false));
       expect(taps()).toBe("handled");
       await rerender(page(true));
       expect(taps()).toBe("always");
+      expect(screen.getByTestId("other", { includeHiddenElements: true }).props.keyboardShouldPersistTaps).toBe("handled");
       await rerender(page(false));
       expect(taps()).toBe("handled");
       await rerender(page(true));
-      await unmount();
-      await render(page(false));
+      await rerender(page(true, false));
       expect(taps()).toBe("handled");
     });
   });

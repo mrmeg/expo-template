@@ -14,7 +14,7 @@ import { spacing } from "../constants/spacing";
 import { useScreenBackdrop } from "../state/screenBackdrop";
 import { useScreenChrome, useScreenScrollHandler } from "../state/screenChrome";
 import { useWebDocumentScrollPage } from "../state/webDocumentScroll";
-import { useSheetIsOpen } from "../lib/openSheets";
+import { SheetHostContext, useSheetHost } from "../lib/sheetHost";
 import { webDocumentScrollPageDataSet } from "../lib/webDocumentScroll";
 
 export type ScreenEdge = "top" | "bottom" | "left" | "right";
@@ -136,7 +136,7 @@ export function Screen({
   const documentScroll = useWebDocumentScrollPage();
   const inheritedBackdrop = useScreenBackdrop();
   const chrome = useScreenChrome();
-  const sheetIsOpen = useSheetIsOpen();
+  const { sheetIsOpen, countSheet } = useSheetHost();
   const handleScroll = useScreenScrollHandler(scrollProps?.onScroll);
   const resolvedBackdrop = backdrop === undefined ? inheritedBackdrop : backdrop;
   const has = (edge: ScreenEdge) => edges.includes(edge);
@@ -212,12 +212,12 @@ export function Screen({
         // React Native's default, `never`, gives the first tap to the keyboard: a
         // button does nothing until the second. After a sheet closes with one of
         // its fields focused that happens with no keyboard on screen. Under an
-        // open sheet the scroll view must not take a touch at all (openSheets.ts).
+        // open sheet the scroll view must not take a touch at all (sheetHost.ts).
         keyboardShouldPersistTaps={sheetIsOpen ? "always" : "handled"}
         {...resolvedScrollProps}
       >
         {resolvedBackdrop}
-        {children}
+        <SheetHostContext.Provider value={countSheet}>{children}</SheetHostContext.Provider>
       </ScrollComponent>
     );
   }

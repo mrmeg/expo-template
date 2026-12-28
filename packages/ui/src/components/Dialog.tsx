@@ -88,6 +88,7 @@ function DialogPresentation({
   children,
 }: DialogPresentationProps) {
   const sheetContainer = useBottomSheetPortalContainer();
+  const id = React.useId();
   if (!mounted) {
     return null;
   }
@@ -98,7 +99,10 @@ function DialogPresentation({
         hostName={portalHost}
         {...(Platform.OS === "web" && sheetContainer ? { container: sheetContainer } : null)}
       >
-        {children}
+        {/* The portal host lists its overlays without keys. When one dialog leaves
+            while another is open, React would hand the first one's instance to the
+            second, with its Back handler, which only closes the first. */}
+        <React.Fragment key={id}>{children}</React.Fragment>
       </Portal>
     );
   }

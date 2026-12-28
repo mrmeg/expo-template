@@ -32,7 +32,7 @@ jest.mock("react-native-screens", () => ({
 }));
 
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 47, right: 0, bottom: 34, left: 0 }),
+  SafeAreaInsetsContext: jest.requireActual("react").createContext({ top: 47, right: 0, bottom: 34, left: 0 }),
 }));
 
 let mockRootContext: {
