@@ -27,7 +27,7 @@
 #      is slower but deterministic.
 appId: ${APP_ID}
 env:
-  APP_ID: com.mrmeg.template
+  APP_ID: com.example.template
 ---
 # ── Screen template: Pricing (meta.label "Pricing", order 40) ───────────
 - launchApp:

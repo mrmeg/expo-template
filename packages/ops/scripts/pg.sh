@@ -11,12 +11,12 @@
 #   packages/ops/scripts/pg.sh down
 #
 # The data directory lives outside the repo (Jest and tsc walk the tree), in
-# OPS_PG_DIR, default "$TMPDIR/mrmeg-ops-pg-<port>". PG_BIN picks the
+# OPS_PG_DIR, default "$TMPDIR/ops-pg-<port>". PG_BIN picks the
 # binaries (default: `pg_config --bindir` on PATH, else Homebrew's
 # postgresql@18, @17 or postgresql); OPS_PG_PORT the port (default 54471).
 set -euo pipefail
 PORT="${OPS_PG_PORT:-54471}"
-DIR="${OPS_PG_DIR:-${TMPDIR:-/tmp}/mrmeg-ops-pg-${PORT}}"
+DIR="${OPS_PG_DIR:-${TMPDIR:-/tmp}/ops-pg-${PORT}}"
 DIR="${DIR%/}"
 DATA="$DIR/data"
 LOG="$DIR/server.log"

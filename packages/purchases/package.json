@@ -12,7 +12,6 @@
     "subscriptions",
     "webhook"
   ],
-  "author": "Matt Megenhardt",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -73,7 +73,7 @@ maestro test -e APP_ID=com.your.app .maestro   # renamed app
 ```
 
 `bun run init --tabs` rewrites `tabs.yml` for the app's own tabs. `APP_ID` defaults
-to `com.mrmeg.template`, matching `app.identity.js`. The suite
+to `com.example.template`, matching `app.identity.js`. The suite
 takes a few minutes: every flow cold-launches with cleared state, several more
 than once.
 

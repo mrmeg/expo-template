@@ -287,7 +287,7 @@ export function maestroTabsFlow(tabs: AppTab[]): string {
     "# their label, since the native tab bar's items carry no testID.",
     "appId: ${APP_ID}",
     "env:",
-    "  APP_ID: com.mrmeg.template",
+    "  APP_ID: com.example.template",
     "---",
     "- launchApp:",
     "    clearState: true",

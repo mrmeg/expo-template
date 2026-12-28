@@ -81,7 +81,7 @@ const MERIDIAN_WEB_FONTS: NonNullable<Look["fonts"]> = {
 };
 
 const MERIDIAN_STYLESHEET = {
-  id: "mrmeg-demo-looks-meridian",
+  id: "demo-looks-meridian",
   href: "https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..600&display=swap",
 };
 

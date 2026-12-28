@@ -1,7 +1,7 @@
 # @mrmeg/media-worker
 
 Cloudflare Worker that serves the shared media API at
-`cdn.mrmeg.com/api/media/*` so consumer apps call one
+`<your media host>/api/media/*` (the route in `wrangler.jsonc`) so consumer apps call one
 endpoint instead of each bundling their own Expo API routes.
 
 Private package — never published to npm — and deliberately **not** in the root
@@ -103,18 +103,20 @@ deploy.
 6. Smoke the live route:
 
    ```sh
+   MEDIA_HOST="cdn.example.com" # the host in wrangler.jsonc
+
    # no token -> 401 {"code":"unauthorized",...}
-   curl -i "https://cdn.mrmeg.com/api/media/list?mediaType=avatars"
+   curl -i "https://$MEDIA_HOST/api/media/list?mediaType=avatars"
 
    # valid token -> 200 {"items":[...],"totalCount":n}
    curl -i -H "Authorization: Bearer $TOKEN" \
-     "https://cdn.mrmeg.com/api/media/list?mediaType=avatars"
+     "https://$MEDIA_HOST/api/media/list?mediaType=avatars"
 
    # unknown action -> 404 {"code":"not-found",...}
-   curl -i -H "Authorization: Bearer $TOKEN" "https://cdn.mrmeg.com/api/media/nope"
+   curl -i -H "Authorization: Bearer $TOKEN" "https://$MEDIA_HOST/api/media/nope"
    ```
 
-The route is path-scoped to `cdn.mrmeg.com/api/media/*`, so anything else
+The route is path-scoped to `/api/media/*` on that host, so anything else
 already serving that hostname keeps working.
 
 ## Token Operations

@@ -90,10 +90,10 @@ unless the user asks for a plan.
 
 Use this workflow only for planned work; normal coding requests proceed directly. `grill` or `wayfinder` → `write-spec` → `shift` → `review-shift`, with `review-spec` optional; the skills carry the spec and PR lifecycle.
 
-- Specs and decision maps live in the Obsidian vault (`mrmeg/obsidian-vault`), in `Notes/Specs/<Project>/`, and change only by `vault commit`; `~/Documents/obsidian_vault/vault specs` lists this repo's queue. Never add them to this repo.
+- Specs and decision maps live in the maintainers' notes vault, never in this repo. `VAULT_ROOT` is its folder and `VAULT_REPO` its git remote; your own agent instructions or environment set them. `vault specs` lists this repo's queue, and changes go in only by `vault commit`.
 - Specs, `agent/*` branches, and their worktrees hold only live work; nothing outlives its PR.
 - Create no report, plan, summary, or handoff files; that content belongs in the reply or the PR description.
-- Project memory is this repo's note in the vault (`Notes/Projects/`, matched by `repo`); follow its `Notes/System.md` → Agents rules.
-- In a cloud session or on another machine, use the vault clone in the environment, or clone `mrmeg/obsidian-vault` to `~/Documents/obsidian_vault`. Its `vault` script finds this repo's note by its GitHub name. If you can't reach the vault, say so; don't keep notes or specs anywhere else.
+- Project memory is this repo's note in the vault; follow the vault's own rules for agents.
+- In a cloud session or on another machine, use the vault clone in the environment, or clone `$VAULT_REPO` to `$VAULT_ROOT`. With neither set, or if you can't reach the vault, say so; don't keep notes or specs anywhere else.
 - Local credentials and private test data live in the ignored `/.secrets/` folder, never in the vault.
 - Keep target branches clean and synchronized. Verify with fresh command output.

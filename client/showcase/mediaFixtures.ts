@@ -22,6 +22,7 @@
 import Constants from "expo-constants";
 
 import { resolveApiOrigin } from "@/client/lib/api/apiOrigin";
+import { getTemplateRawUrl } from "@/client/lib/identity";
 
 import { OBSERVED } from "./mediaObserved";
 
@@ -508,7 +509,7 @@ const DECLARED_FIXTURES: MediaFixture[] = [
     "image",
     "source",
     "Remote HTTPS PNG",
-    "https://raw.githubusercontent.com/mrmeg/expo-template/main/assets/images/icon.png",
+    `${getTemplateRawUrl()}/assets/images/icon.png`,
     "the template's app icon from GitHub raw (verified 200 image/png, 2026-10-23)",
   ),
   {

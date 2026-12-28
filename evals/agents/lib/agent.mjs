@@ -152,7 +152,7 @@ const PACKAGE_MARKER = "node_modules/@mrmeg/";
 const DOC_FILE = /\.(md|txt)$/i;
 
 /** The `node_modules/@mrmeg/...` path a tool use names, from its path, pattern or command; null when it names none. */
-function mrmegReferences(toolUse) {
+function packageReferences(toolUse) {
   const { name, input } = toolUse;
   const fields =
     name === "Bash" ? [input.command] : [input.file_path, input.path, input.pattern, input.glob].filter((value) => typeof value === "string");
@@ -175,7 +175,7 @@ export function packageDocAccess(toolUses) {
   const docs = new Set();
   let packageFiles = 0;
   for (const toolUse of toolUses) {
-    const references = mrmegReferences(toolUse);
+    const references = packageReferences(toolUse);
     if (references.length === 0) continue;
     const reads = toolUse.name === "Read" || toolUse.name === "Bash" || toolUse.name === "Grep";
     let counted = false;
