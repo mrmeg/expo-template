@@ -1,6 +1,6 @@
 import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentRef } from "react";
-import { Animated, Platform, Pressable, View, ViewStyle } from "react-native";
+import { Animated, Platform, Pressable, View, type StyleProp, ViewStyle } from "react-native";
 import { Icon } from "./Icon";
 import { TextClassContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
@@ -24,6 +24,15 @@ import { durations } from "../constants/motion";
 import { spacing } from "../constants/spacing";
 import { shouldUseNativeDriver } from "../lib/animations";
 import * as AccordionPrimitive from "@rn-primitives/accordion";
+
+/**
+ * A primitive's `style` as array entries, spread so web never receives a
+ * nested array; a style function is dropped.
+ */
+function styleList(style: unknown): StyleProp<ViewStyle>[] {
+  if (!style || typeof style === "function") return [];
+  return Array.isArray(style) ? style : [style as StyleProp<ViewStyle>];
+}
 
 type BaseAccordionRootProps = Omit<React.ComponentProps<typeof View>, "style"> &
   React.RefAttributes<AccordionPrimitive.RootRef> & {
@@ -254,11 +263,7 @@ function AccordionItem({
             borderBottomColor: theme.colors.border,
             overflow: "hidden",
           },
-          // Spread array styles from primitives to prevent nested arrays on web
-          ...(styleOverride && typeof styleOverride !== "function"
-            ? (Array.isArray(styleOverride) ? styleOverride : [styleOverride])
-            : []
-          ),
+          ...styleList(styleOverride),
         ]}>
         <AccordionItemIdsContext.Provider value={ids}>
           {children}
@@ -372,11 +377,7 @@ function AccordionTrigger({
                       outlineStyle: "none" as any,
                     }),
                   },
-                  // Spread array styles from primitives to prevent nested arrays on web
-                  ...(styleOverride && typeof styleOverride !== "function"
-                    ? (Array.isArray(styleOverride) ? styleOverride : [styleOverride])
-                    : []
-                  ),
+                  ...styleList(styleOverride),
                   // Last, so a caller's `boxShadow` cannot take the ring away.
                   focus.focused && !disabled && getFocusRingStyle(),
                 ]}>
@@ -453,11 +454,7 @@ function AccordionContent({
               {
                 paddingBottom: spacing.sm,
               },
-              // Spread array styles from primitives to prevent nested arrays on web
-              ...(styleOverride && typeof styleOverride !== "function"
-                ? (Array.isArray(styleOverride) ? styleOverride : [styleOverride])
-                : []
-              ),
+              ...styleList(styleOverride),
             ]}>
             {children}
           </View>

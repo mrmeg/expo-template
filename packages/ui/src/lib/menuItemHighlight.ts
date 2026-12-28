@@ -17,6 +17,10 @@
  * detached fragment, where an item focused at close can miss its blur.
  */
 import { useState } from "react";
+import { type GestureResponderEvent, Platform, StyleSheet, type ViewStyle } from "react-native";
+import { interaction } from "../constants/interaction";
+import { spacing } from "../constants/spacing";
+import { flatStyle } from "./flatStyle";
 
 type Handler<E> = ((event: E) => void) | null | undefined;
 
@@ -80,3 +84,89 @@ export function useMenuItemHighlight<F = unknown, P = unknown>({
     handlers: { ...focusHandlers, ...pressHandlers },
   };
 }
+
+/**
+ * Native: an item closes its menu or select through `onOpenChange` alone. The
+ * primitive's own `closeOnPress` clears the trigger position and content
+ * layout first, and its Portal renders nothing without a trigger position, so
+ * the list vanished instead of animating out. The position stays until the
+ * next open measures the trigger again; the Content's unmount clears the
+ * layout. Web closes through Radix, unchanged.
+ */
+export function nativeItemClose<P extends ((event: GestureResponderEvent) => void) | undefined>(
+  onOpenChange: (open: boolean) => void,
+  closeOnPress: boolean | undefined,
+  onPress: P,
+): { closeOnPress: boolean | undefined; onPress: P | ((event: GestureResponderEvent) => void) } {
+  if (Platform.OS === "web") return { closeOnPress, onPress };
+  return {
+    closeOnPress: false,
+    onPress: (event: GestureResponderEvent) => {
+      if (closeOnPress !== false) onOpenChange(false);
+      onPress?.(event);
+    },
+  };
+}
+
+/**
+ * An item's style: its base, the highlighted fill, web pointer and focus
+ * styles (the fill replaces the browser outline), the disabled fade, the
+ * `inset` indent, then the caller's own style.
+ */
+export function menuItemStyle(
+  base: ViewStyle,
+  options: { highlighted: boolean; fill: string; disabled?: boolean | null; inset?: boolean; style?: unknown },
+): ViewStyle {
+  const { highlighted, fill, disabled, inset, style } = options;
+  return {
+    ...base,
+    ...(highlighted && { backgroundColor: fill }),
+    ...(Platform.OS === "web" && {
+      cursor: disabled ? "not-allowed" : ("pointer" as any),
+      outlineStyle: "none" as any,
+      userSelect: "none" as any,
+    }),
+    ...(disabled && { opacity: interaction.disabledOpacity }),
+    ...(inset && { paddingLeft: spacing.xl }),
+    ...flatStyle<ViewStyle>(style as ViewStyle),
+  };
+}
+
+export const menuItemStyles = /*#__PURE__*/ StyleSheet.create({
+  // Native rows reach the touch target (44 pt iOS, 48 dp Android); web keeps
+  // its compact pointer rows.
+  item: {
+    position: "relative",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderRadius: spacing.radiusSm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
+    ...Platform.select({ web: null, default: { minHeight: spacing.touchTarget } }),
+    backgroundColor: "transparent",
+  },
+  /** An item with a check or radio indicator in its left gutter. */
+  indicatorItem: {
+    position: "relative",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderRadius: spacing.radiusSm,
+    paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
+    paddingLeft: spacing.xl,
+    paddingRight: spacing.sm,
+    ...Platform.select({ web: null, default: { minHeight: spacing.touchTarget } }),
+    backgroundColor: "transparent",
+  },
+});
+
+/** The left gutter that holds a check or radio indicator. */
+export const menuIndicatorSlot: ViewStyle = {
+  position: "absolute",
+  left: spacing.sm,
+  height: 14,
+  width: 14,
+  alignItems: "center",
+  justifyContent: "center",
+};

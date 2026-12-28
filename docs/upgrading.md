@@ -5,7 +5,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.50.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.50.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -24,8 +24,8 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.50.0` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.49.0` never picks up 0.50.0. Then read the lockfile's diff: the install can also
+1. Set the range to `^0.50.1` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.49.0` never picks up 0.50. Then read the lockfile's diff: the install can also
    move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
    caret). That changes the native fingerprint, so put the old version back, or plan a
    build instead of an over-the-air update.

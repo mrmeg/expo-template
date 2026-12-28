@@ -59,7 +59,8 @@ jest.mock("@rn-primitives/alert-dialog", () => {
 });
 jest.mock("../Icon", () => ({ Icon: () => null, registerIcons: () => {} }));
 jest.mock("../../lib/MotionView", () => jest.requireActual("../../lib/MotionView.tsx"));
-jest.mock("../../hooks/useReduceMotion", () => ({ useReducedMotion: () => true }));
+let mockReducedMotion = true;
+jest.mock("../../hooks/useReduceMotion", () => ({ useReducedMotion: () => mockReducedMotion }));
 jest.mock("../../hooks/useWindowInsets", () => ({ useWindowInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("react-native-screens", () => ({
   FullWindowOverlay: ({ children }: { children: React.ReactNode }) => children,
@@ -89,11 +90,42 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   warn.mockRestore();
+  mockReducedMotion = true;
 });
 
 const dialog = () => document.querySelector("[role=dialog]")!;
 const show = (element: React.ReactNode) => act(async () => root.render(element));
 const missing = () => warn.mock.calls.filter(([message]) => String(message).includes("Description"));
+
+describe("a dialog's layer", () => {
+  // `Dialog`'s overlay is `asChild` on web: its props land on its direct child,
+  // so a wrapper there that ignores them loses the layer order.
+  it.each([
+    ["Dialog", Dialog, "50"],
+    ["AlertDialog", AlertDialog, "52"],
+  ] as const)("%s keeps its z-index, and lets presses through while it closes", async (_name, Kind, zIndex) => {
+    const at = (open: boolean) => (
+      <Kind open={open}>
+        <Kind.Content aria-describedby={undefined}>
+          <Kind.Title>Rename</Kind.Title>
+        </Kind.Content>
+      </Kind>
+    );
+    const layer = () => {
+      let el = document.querySelector<HTMLElement>("[role=dialog],[role=alertdialog]");
+      while (el && el.style.zIndex !== zIndex) el = el.parentElement;
+      return el;
+    };
+    // Reduced motion closes at once: there is no closing state to look at.
+    mockReducedMotion = false;
+    await show(at(true));
+    expect(layer()).not.toBeNull();
+    // A close before the enter has started unmounts at once.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 150)));
+    await show(at(false));
+    expect(layer()!.style.pointerEvents || getComputedStyle(layer()!).pointerEvents).toBe("none");
+  });
+});
 
 describe("a dialog's description", () => {
   it("warns when it is neither there nor ruled out", async () => {

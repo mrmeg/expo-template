@@ -1,11 +1,14 @@
 /**
  * Playback state for `Video`: one subscription to a player's events, read as
  * plain React state, plus the seek and retry commands that must stay in step
- * with it. Internal to `Video`; it imports `expo-video` types only, and the
- * barrel never reaches this file.
+ * with it. Also the chrome helpers `Video` and `MediaViewer` share. Internal;
+ * it imports `expo-video` types only, and the barrel never reaches this file.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, Platform } from "react-native";
 import type { SubtitleTrack, VideoPlayer, VideoPlayerStatus, VideoSource } from "expo-video";
+import { durations } from "../constants/motion";
+import { shouldUseNativeDriver } from "../lib/animations";
 
 /** Seconds between `timeUpdate` events, for the scrubber and the time readout. */
 export const TIME_UPDATE_INTERVAL = 0.25;
@@ -67,6 +70,42 @@ export function ignoreReleased(action: () => void): void {
   } catch {
     // The player was released; there is nothing left to undo.
   }
+}
+
+/**
+ * Whether a screen reader is on, on native while `enabled`. react-native-web
+ * reports one as always on, which would pin overlay chrome open, so on web
+ * this is always `false`; focus and hover are the signals there.
+ */
+export function useNativeScreenReader(enabled = true): boolean {
+  const [screenReader, setScreenReader] = useState(false);
+  useEffect(() => {
+    if (!enabled || Platform.OS === "web") return;
+    let cancelled = false;
+    void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
+      if (!cancelled) setScreenReader(on);
+    });
+    const subscription = AccessibilityInfo.addEventListener("screenReaderChanged", setScreenReader);
+    return () => {
+      cancelled = true;
+      subscription?.remove?.();
+    };
+  }, [enabled]);
+  return screenReader;
+}
+
+/** Fade `opacity` to 1 or 0 with `shown`, at once under reduced motion. */
+export function useChromeFade(opacity: Animated.Value, shown: boolean, reducedMotion: boolean): void {
+  useEffect(() => {
+    const toValue = shown ? 1 : 0;
+    if (reducedMotion) {
+      opacity.setValue(toValue);
+      return;
+    }
+    const animation = Animated.timing(opacity, { toValue, duration: durations.fast, useNativeDriver: shouldUseNativeDriver });
+    animation.start();
+    return () => animation.stop();
+  }, [shown, reducedMotion, opacity]);
 }
 
 const finiteOr = (value: unknown, fallback: number) =>

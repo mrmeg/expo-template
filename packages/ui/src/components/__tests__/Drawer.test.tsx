@@ -10,7 +10,7 @@ import React from "react";
 import { Animated, BackHandler, PanResponder, Platform, StyleSheet, Text } from "react-native";
 import type { GestureResponderEvent, PanResponderCallbacks, PanResponderGestureState } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
-import { Drawer } from "../Drawer";
+import { Drawer, useDrawerClose } from "../Drawer";
 import { configureExpoUiI18n } from "../../lib/i18n";
 
 let mockReduceMotion = false;
@@ -896,5 +896,27 @@ describe("Drawer i18n accessibility labels", () => {
 
     expect(screen.queryByLabelText("Close menu", { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId("rail").props.backdropLabel).toBeUndefined();
+  });
+
+  // An effect that ends in `return close()` would hand React the app's value as its cleanup.
+  it("does not hand the app's own onOpenChange result back from useDrawerClose", async () => {
+    let returned: unknown = "not called";
+    function CloseButton() {
+      const close = useDrawerClose();
+      return <Text onPress={() => { returned = close(); }}>Close it</Text>;
+    }
+    const onOpenChange = jest.fn(() => "the app's value") as unknown as (open: boolean) => void;
+    await render(
+      <Drawer open onOpenChange={onOpenChange}>
+        <Drawer.Content>
+          <CloseButton />
+        </Drawer.Content>
+      </Drawer>
+    );
+
+    await fireEvent.press(screen.getByText("Close it", { includeHiddenElements: true }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(returned).toBeUndefined();
   });
 });

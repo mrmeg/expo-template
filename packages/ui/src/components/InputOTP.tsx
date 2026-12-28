@@ -173,43 +173,12 @@ function InputOTP({
     input.focus();
   }, [disabled]);
 
-  const handleChangeText = useCallback(
-    (text: string) => {
-      // Filter non-digits when numeric mode
-      let filtered = text;
-      if (inputMode === "numeric") {
-        filtered = text.replace(/[^0-9]/g, "");
-      }
-
-      // Truncate to length
-      const truncated = filtered.slice(0, length);
-
-      onChangeText?.(truncated);
-
-      if (truncated.length === length) {
-        onComplete?.(truncated);
-      }
-    },
-    [inputMode, length, onChangeText, onComplete],
-  );
-
-  const handleKeyPress = useCallback(
-    (e: { nativeEvent: { key: string } }) => {
-      if (e.nativeEvent.key === "Backspace" && value.length === 0) {
-        // Already empty, nothing to do
-        return;
-      }
-    },
-    [value],
-  );
-
-  const markOtpFocused = useCallback(() => {
-    setFocused(true);
-  }, []);
-
-  const markOtpBlurred = useCallback(() => {
-    setFocused(false);
-  }, []);
+  const handleChangeText = (text: string) => {
+    // Digits only in numeric mode, truncated to `length`.
+    const next = (inputMode === "numeric" ? text.replace(/[^0-9]/g, "") : text).slice(0, length);
+    onChangeText?.(next);
+    if (next.length === length) onComplete?.(next);
+  };
 
   return (
     <View style={StyleSheet.flatten([styles.container, styleOverride])}>
@@ -218,9 +187,8 @@ function InputOTP({
         ref={inputRef}
         value={value}
         onChangeText={handleChangeText}
-        onKeyPress={handleKeyPress}
-        onFocus={markOtpFocused}
-        onBlur={markOtpBlurred}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         maxLength={length}
         autoFocus={autoFocus}
         editable={!disabled}
@@ -232,9 +200,7 @@ function InputOTP({
         caretHidden
         style={styles.hiddenInput}
         accessibilityLabel={
-          accessibilityLabel ??
-          translateText("otp.input", "Verification code input") ??
-          "Verification code input"
+          accessibilityLabel ?? translateText("otp.input", "Verification code input") ?? "Verification code input"
         }
         aria-invalid={hasError}
         importantForAccessibility="yes"
@@ -245,11 +211,7 @@ function InputOTP({
         {Array.from({ length }, (_, index) => {
           const char = value[index] ?? "";
           const isActive = focused && index === activeIndex;
-          const displayChar = char
-            ? secureTextEntry
-              ? BULLET
-              : char
-            : "";
+          const displayChar = char && secureTextEntry ? BULLET : char;
 
           return (
             <OTPCell
@@ -270,21 +232,14 @@ function InputOTP({
         })}
       </View>
 
-      {/* Error text */}
       <FieldErrorRegion>
-        {!!errorText && (
-          <StyledText style={styles.errorText}>
-            {errorText}
-          </StyledText>
-        )}
+        {!!errorText && <StyledText style={styles.errorText}>{errorText}</StyledText>}
       </FieldErrorRegion>
     </View>
   );
 }
 
-/**
- * Individual OTP cell with animated border.
- */
+/** One OTP cell. Its border changes at once, without an animation. */
 interface OTPCellProps {
   index: number;
   total: number;
