@@ -4,7 +4,7 @@
  * as the body of a signed `POST /v2/email/outbound-emails`. Nothing is sent here.
  */
 import { formatAddress, type RenderedEmail } from "./render";
-import { assertEmailAddress, assertPlainLine } from "./validate";
+import { assertEmailAddress, assertPlainLine, isSafeAddress, shown } from "./validate";
 
 interface SesContent {
   Data: string;
@@ -32,6 +32,11 @@ export interface ToSesV2Options {
    * `List-Unsubscribe` takes exactly one.
    */
   to: string | readonly string[];
+  /**
+   * Required for more than one `to`. Without it, a recipient taken from a request
+   * body could be an array, and send someone's code or reset link to a second person.
+   */
+  multipleRecipients?: boolean;
   /** Overrides `rendered.from`; an address, `Name <address>` or `"Name" <address>`. A name outside ASCII is encoded. */
   from?: string;
   /** Overrides `rendered.replyTo`. */
@@ -39,6 +44,10 @@ export interface ToSesV2Options {
   /** SES configuration set, for event publishing and suppression. */
   configurationSet?: string;
 }
+
+/** SES v2's own limits. */
+const MAX_RECIPIENTS = 50;
+const MAX_HEADER_VALUE_LENGTH = 995;
 
 const utf8 = (data: string): SesContent => ({ Data: data, Charset: "UTF-8" });
 
@@ -51,7 +60,10 @@ function asciiAddress(value: unknown, context: string): string {
   const address = assertEmailAddress(value, context);
   // eslint-disable-next-line no-control-regex -- ASCII test
   if (/[^\x00-\x7F]/.test(address)) {
-    throw new Error(`${context} must be ASCII: write the domain in punycode (xn--…) and use an ASCII local part, got ${JSON.stringify(value)}`);
+    throw new Error(`${context} must be ASCII: write the domain in punycode (xn--…) and use an ASCII local part, got ${shown(value)}`);
+  }
+  if (!isSafeAddress(address)) {
+    throw new Error(`${context} must be a plain email address that every mail parser reads alike (dot-atom, no encoded words), got ${shown(value)}`);
   }
   return address;
 }
@@ -59,22 +71,27 @@ function asciiAddress(value: unknown, context: string): string {
 // `Name <address>`: a quoted name (escapes allowed), or an unquoted one without the
 // characters that would make it a list or a second address. RFC 2047 encoded
 // words, which `formatAddress` writes, are unquoted names.
-const NAMED_ADDRESS = /^(?:"((?:[^"\\]|\\.)*)"|([^"<>@,;:\\()[\]]*?))\s*<([^<>]*)>$/;
+// The unquoted name takes its trailing spaces, so no two parts compete for one (quadratic).
+const NAMED_ADDRESS = /^(?:"((?:[^"\\]|\\.)*)"\s*|([^"<>@,;:\\()[\]]*))<([^<>]*)>$/;
+const MAX_FROM_LENGTH = 2000;
+/** An RFC 5322 field name: printable ASCII, no space, no colon. */
+const HEADER_NAME = /^[!-9;-~]+$/;
 
 /**
  * A From that is an address or `Name <address>`, ready for the header: as it was
  * given, unless the name is outside ASCII, which a header holds only encoded.
  * Throws on any other shape.
  */
-function fromHeader(from: string): string {
+function fromHeader(from: string, rendered: string | undefined): string {
+  if (from.length > MAX_FROM_LENGTH) throw new Error(`toSesV2Input: from is ${from.length} characters; keep it to ${MAX_FROM_LENGTH}`);
   const value = from.trim();
   if (!/[\s<>"]/.test(value)) return asciiAddress(value, "toSesV2Input: from");
   const named = NAMED_ADDRESS.exec(value);
-  if (!named) throw new Error(`toSesV2Input: from must be an address or Name <address>, got ${JSON.stringify(from)}`);
+  if (!named) throw new Error(`toSesV2Input: from must be an address or Name <address>, got ${shown(from)}`);
   const address = asciiAddress(named[3], "toSesV2Input: from");
-  const name = named[1] === undefined ? (named[2] ?? "") : named[1].replace(/\\(.)/g, "$1");
+  const name = named[1] === undefined ? (named[2] ?? "").trimEnd() : named[1].replace(/\\(.)/g, "$1");
   // eslint-disable-next-line no-control-regex -- ASCII test
-  return /[^\x00-\x7F]/.test(name) ? formatAddress(name, address) : value;
+  return /[^\x00-\x7F]/.test(name) || (name.includes("=?") && from !== rendered) ? formatAddress(name, address) : value;
 }
 
 /** Builds the SES v2 `SendEmail` input. Throws when no From is available or an address is malformed. */
@@ -84,10 +101,18 @@ export function toSesV2Input(rendered: RenderedEmail, options: ToSesV2Options): 
     throw new Error("toSesV2Input: no From address; set brand.from in defineEmailBrand or pass options.from");
   }
   assertPlainLine(from, "toSesV2Input: from");
-  const fromEmailAddress = fromHeader(from);
+  const fromEmailAddress = fromHeader(from, rendered.from);
 
   const toList = typeof options.to === "string" ? [options.to] : [...(options.to ?? [])];
   if (toList.length === 0) throw new Error("toSesV2Input: options.to needs at least one address");
+  if (toList.length > 1 && options.multipleRecipients !== true) {
+    throw new Error(
+      `toSesV2Input: options.to has ${toList.length} addresses; each would see the others and get the same code or link. Pass multipleRecipients: true if that is intended`,
+    );
+  }
+  if (toList.length > MAX_RECIPIENTS) {
+    throw new Error(`toSesV2Input: options.to has ${toList.length} addresses; SES takes at most ${MAX_RECIPIENTS} per send`);
+  }
   const to = toList.map((address, index) => asciiAddress(address, `toSesV2Input: options.to[${index}]`));
   if (to.length > 1 && Object.keys(rendered.headers).some((name) => name.toLowerCase() === "list-unsubscribe")) {
     throw new Error(
@@ -104,7 +129,16 @@ export function toSesV2Input(rendered: RenderedEmail, options: ToSesV2Options): 
         );
 
   const headers = Object.entries(rendered.headers).map(([Name, Value]) => {
+    if (!HEADER_NAME.test(Name)) {
+      throw new Error(`toSesV2Input: header name ${shown(Name)} must be printable ASCII with no spaces or colons`);
+    }
     assertPlainLine(Value, `toSesV2Input: header ${Name}`);
+    if (!/^[ -~]*$/.test(Value)) {
+      throw new Error(`toSesV2Input: header ${Name} must be printable ASCII: percent-encode the URL's path and query, and write its domain in punycode`);
+    }
+    if (Value.length > MAX_HEADER_VALUE_LENGTH) {
+      throw new Error(`toSesV2Input: header ${Name} is ${Value.length} characters; SES allows ${MAX_HEADER_VALUE_LENGTH}`);
+    }
     return { Name, Value };
   });
 

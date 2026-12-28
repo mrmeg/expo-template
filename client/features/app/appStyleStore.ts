@@ -4,7 +4,7 @@ import { create } from "zustand";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { applyLook, lumenLook, refinedLook, useThemeStore, type Look } from "@mrmeg/expo-ui/state";
 import { IS_GALLERY_APP } from "@/client/features/navigation/navDestinations";
-import { brandColors } from "@/client/config/brandColors";
+import { brandColors, brandShape } from "@/shared/config/brandTheme";
 
 /** The storage key, on both backends. */
 export const APP_STYLE_STORAGE_KEY = "app-style";
@@ -41,23 +41,28 @@ export const APP_STYLES: readonly { value: AppStyle; look: Look }[] = [
 ];
 
 const hasBrandColors = Boolean(brandColors.light ?? brandColors.dark);
+const hasBrandShape = Object.keys(brandShape ?? {}).length > 0;
 
-/** A base look with the app's own colors on it: applying a look replaces every color set before. */
+/** A base look with the app's own colors and corners on it: applying a look replaces both. */
 export function lookForAppStyle(style: AppStyle): Look {
   const look = APP_STYLES.find((option) => option.value === style)?.look ?? refinedLook;
-  if (!hasBrandColors) return look;
+  if (!hasBrandColors && !hasBrandShape) return look;
   return {
     ...look,
-    colors: {
-      light: { ...look.colors?.light, ...brandColors.light },
-      dark: { ...look.colors?.dark, ...brandColors.dark },
-    },
+    ...(hasBrandColors && {
+      colors: {
+        light: { ...look.colors?.light, ...brandColors.light },
+        dark: { ...look.colors?.dark, ...brandColors.dark },
+      },
+    }),
+    ...(hasBrandShape && { shape: { ...look.shape, ...brandShape } }),
   };
 }
 
 // The first render, on the server and the client alike, happens before any
 // look is applied, so the colors go on the store as it loads.
 if (hasBrandColors) useThemeStore.getState().setColors(brandColors);
+if (hasBrandShape) useThemeStore.getState().setShape(brandShape);
 
 function parseStored(raw: string | null): AppStyle | null {
   return APP_STYLES.find((option) => option.value === raw)?.value ?? null;

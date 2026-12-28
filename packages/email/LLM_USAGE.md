@@ -6,17 +6,32 @@ Everything is on the root entry, `@mrmeg/email`:
 
 | Group | Names |
 |---|---|
-| Brand | `defineEmailBrand`, `DEFAULT_EMAIL_COLORS`, `contrastRatio`, `readableInk`, `CALLOUT_TONES`; types `EmailBrand`, `EmailBrandInput`, `EmailColors` |
+| Brand | `defineEmailBrand`, `emailThemeFromKit` (design tokens to brand fields), `DEFAULT_EMAIL_COLORS`, `contrastRatio`, `readableInk`, `CALLOUT_TONES`; types `EmailBrand`, `EmailBrandInput`, `EmailColors` |
 | Blocks | `heading`, `paragraph`, `list`, `divider`, `finePrint`, `callout`, `button`, `code`, `details`, `ruled`, `quote`, `image`, `signature`, `trustedHtml`; inline `bold`, `link` |
 | Render | `renderEmail`, `footerCopy`, `MAX_SUBJECT_LENGTH`, `MAX_HTML_BYTES`; types `RenderEmailInput`, `RenderedEmail`, `EmailSender`, `EmailUnsubscribe` |
 | Templates | `verificationCode`, `magicLink`, `passwordReset`, `invite`, `welcome`, `receipt`, `subscriptionNotice`, `accountDeletion`, `notification`, `contactFormRelay`, `contactFormReceipt`, `opsAlert`, `letter`; each with `*Copy` (its words) and `*Sample` (preview data) |
-| Cognito | `cognitoTemplates`, `assertCognitoTemplates`, `COGNITO_CODE_PLACEHOLDER` (`{####}`), `COGNITO_USERNAME_PLACEHOLDER` (`{username}`) |
+| Cognito | `cognitoTemplates`, `cognitoMessage` (CustomMessage trigger), `assertCognitoTemplates`, `COGNITO_CODE_PLACEHOLDER` (`{####}`), `COGNITO_USERNAME_PLACEHOLDER` (`{username}`) |
 | Sending | `toSesV2Input` |
+| Copying and user text | `copyCodeUrl`, `codeDetectionWarnings`, `unlinkUserText` |
 | Sample | `sampleBrand` (Acme) |
 | Bin | `mrmeg-email preview\|cognito [--brand <module>] --out <dir>` |
 
 No dependencies, no peers. The root entry uses no Node built-in, no DOM and no
 React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
+
+## Where things are
+
+| To change | Edit in `packages/email/src` |
+|---|---|
+| A template's words or blocks | `templates/<name>.ts` (its `*Copy` is at the top) |
+| A new template | `templates/<name>.ts`, then `templates/index.ts`, `templates/registry.ts`, `scripts/design-system/emailCards.ts`, and a row in the README; tests fail until each is done |
+| A new block | `blocks.ts`, then `render/check.ts`, `render/blocksHtml.ts`, `render/plainText.ts` |
+| Padding, gaps, type | `render/layout.ts` and `render/blocksHtml.ts`; values come from the brand's tokens, never literals |
+| Header, card, dark mode, phone rules | `render/document.ts` |
+| The footer | `render/footer.ts` |
+| What user text may hold | `text.ts`; template data rules in `renderTemplate.ts` |
+| Which URLs and addresses pass | `validate.ts` |
+| The app's design in email | not here: `shared/config/brandTheme.ts` |
 
 ## Setup
 
@@ -60,6 +75,30 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
 - Change words with `options.copy` (per field, `{placeholders}` filled) and
   translate with `copy`, `footerCopy` and `lang`; an unknown field or an
   unfilled `{placeholder}` throws.
+- Template data is never refused for its words or length: `{{` is text and
+  long text is cut. Pass what users typed as it is, without trimming it to fit
+  or splitting braces. Prefer a template or `quote()` for users' text:
+  `renderEmail` itself still throws on `{{` and on size.
+- `invite`, and the `welcome` and `letter` names, remove links from what users
+  typed. No other field does: filter it when another user wrote it.
+- Cognito sign-in codes (email OTP) do not use the verification template. Never
+  add `EmailMfaConfiguration` to brand them (it enables a second factor); use
+  `cognitoMessage` in a CustomMessage trigger. Never pass `{####}` to
+  `verificationCode`.
+- Build links from a configured origin, never a request header. Look `to` up on
+  the server. Never put user text in `options.copy` or `trustedHtml`.
+- In `renderEmail`, pass `literalText: true` when blocks hold user text and
+  `noTracking: true` when a link carries a token.
+- Build every block and link with its function and every brand with
+  `defineEmailBrand`; object literals and parsed JSON are refused.
+- A string in a `body` is one paragraph; pass an array for more. Put each value
+  someone typed in its own `bold()` span or details row, not inside your
+  sentence: padding in it could push the sentence out.
+- Do not write colours, spacing or radii into a brand: spread
+  `emailThemeFromKit(tokens)`.
+- Something to copy: `code()` for a sign-in code, `copyable: true` on a details
+  row, `copyCodeUrl` for a coupon or join code. There are no buttons with
+  scripts in email.
 - Contact forms: relay the visitor's message to the owner with
   `contactFormRelay` (Reply-To is the visitor) and acknowledge with
   `contactFormReceipt`, which takes no data. Never mail a visitor a copy of

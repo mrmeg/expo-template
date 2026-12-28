@@ -4,7 +4,7 @@
  * with the starter's brand (`server/email/brand.ts`) into `.email-preview/`.
  * Open `.email-preview/index.html`.
  *
- * An app on the published package runs `bunx mrmeg-email preview …` itself. In
+ * An app on the published package runs `bun run mrmeg-email preview …` itself. In
  * this repo the bin would load `@mrmeg/email` from `dist`, which is never built
  * here, so this runs the package's source CLI under the `@mrmeg/source` condition.
  *

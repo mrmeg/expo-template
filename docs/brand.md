@@ -304,7 +304,7 @@ Package details are in
 2. Mark: edit or replace the SVGs in `assets/brand/`, keep the file names, run
    `bun run brand:assets`, commit both. Keep the dark/tinted/monochrome
    variants, since iOS and Android render them without asking.
-3. Palette: `client/config/brandColors.ts`, which the looks, the first render and
+3. Palette: `shared/config/brandTheme.ts`, which the looks, the first render and
    the server's HTML all read. `bun run init --primary "#8A3B12"` writes the main
    button, the accent and the link color for both themes, darkened or lightened
    only as far as the contrast floors above need. Add other tokens by hand and
@@ -323,7 +323,7 @@ Package details are in
    `EMAIL_REPLY_TO`, `EMAIL_LEGAL_NAME` and `EMAIL_POSTAL_ADDRESS`. The email
    logo comes from the mark: `bun run brand:assets` writes it with the other
    rasters. Check every template with `bun run email:preview`, then store the
-   Cognito emails with `bun run auth:emails`. The colours follow the kit's
-   defaults; pass `colors` in `server/email/brand.ts` when the palette changes.
+   Cognito emails with `bun run auth:emails`. Colours, corners and
+   fonts follow `shared/config/brandTheme.ts`, spacing the kit's scale.
 8. Tabs: [Tabs](#tabs). The component gallery then moves to `/library`, which
    development builds link to and a release does not.

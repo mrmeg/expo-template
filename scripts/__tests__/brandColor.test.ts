@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { contrastRatio, deriveBrandColors, parseHexColor, writeBrandColors } from "../lib/brandColor";
 
 const PAGE = { light: "#FFFFFF", dark: "#0A0A0A" } as const;
+const CARD = { light: "#FFFFFF", dark: "#171717" } as const;
 
 describe("parseHexColor", () => {
   it("reads short, bare and lower-case hex, and nothing else", () => {
@@ -35,13 +36,14 @@ describe("deriveBrandColors", () => {
         expect(contrastRatio(accent, accentForeground)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(primary, PAGE[name])).toBeGreaterThanOrEqual(3);
         expect(contrastRatio(link, PAGE[name])).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(link, CARD[name])).toBeGreaterThanOrEqual(4.5);
       }
     },
   );
 });
 
 describe("writeBrandColors", () => {
-  const source = fs.readFileSync(path.resolve(__dirname, "../../client/config/brandColors.ts"), "utf8");
+  const source = fs.readFileSync(path.resolve(__dirname, "../../shared/config/brandTheme.ts"), "utf8");
 
   it("fills the file in, and again over an earlier color", () => {
     const once = writeBrandColors(source, "#8A3B12");

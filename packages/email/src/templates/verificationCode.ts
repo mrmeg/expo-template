@@ -1,6 +1,7 @@
 import { code, finePrint, heading, paragraph } from "../blocks";
 import type { EmailBrand } from "../brand";
-import { renderEmail, type RenderedEmail } from "../render";
+import type { RenderedEmail } from "../render";
+import { renderTemplate } from "../renderTemplate";
 import { baseValues, copyReader, requireText, type TemplateOptions } from "./shared";
 
 /** What the code is for; picks the subject, heading and the sentence after the code. */
@@ -35,7 +36,7 @@ export const verificationCodeCopy = {
   nextSignIn: "Enter it in {product} to sign in.",
   nextEmailChange: "Enter it in {product} to confirm this address. Until you do, your account keeps your current email.",
   nextPasswordReset: "Enter it in {product} to choose a new password.",
-  ignore: "This code works once and expires shortly. If you didn't ask for it, you can ignore this email; nothing changes without the code.",
+  ignore: "This code works once and expires shortly. Don't share it with anyone. If you didn't ask for it, you can ignore this email; nothing changes without the code.",
   preheader: "Your {product} verification code is {code}",
   footerNote: "You're getting this because this address was entered in {product}.",
 };
@@ -66,18 +67,12 @@ export function verificationCode(
   const suffix = data.purpose ? SUFFIX[data.purpose] : "";
   const pick = (base: "subject" | "heading" | "next") => t(`${base}${suffix}` as keyof VerificationCodeCopy);
 
-  return renderEmail({
-    brand,
-    mode: "product",
-    kind: "transactional",
+  return renderTemplate(brand, options, {
+    // Its links carry tokens or codes.
+    noTracking: true,
     subject: pick("subject"),
     preheader: t("preheader"),
     footerNote: t("footerNote"),
-    lang: options.lang,
-    dir: options.dir,
-    footerCopy: options.footerCopy,
-    sender: options.sender,
-    allowInsecureUrls: options.allowInsecureUrls,
     blocks: [heading(pick("heading")), paragraph(t("lead")), code(value), paragraph(pick("next")), finePrint(t("ignore"))],
   });
 }

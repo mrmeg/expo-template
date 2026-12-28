@@ -1,6 +1,7 @@
 import { button, finePrint, heading, paragraph } from "../blocks";
 import type { EmailBrand } from "../brand";
-import { renderEmail, type RenderedEmail } from "../render";
+import type { RenderedEmail } from "../render";
+import { renderTemplate } from "../renderTemplate";
 import { baseValues, copyReader, requireText, type TemplateOptions } from "./shared";
 
 export interface MagicLinkData {
@@ -26,18 +27,12 @@ export const magicLinkSample: MagicLinkData = { url: "https://acme.example.com/a
 export function magicLink(brand: EmailBrand, data: MagicLinkData, options: TemplateOptions<MagicLinkCopy> = {}): RenderedEmail {
   const url = requireText("magicLink", data?.url, "url");
   const t = copyReader("magicLink", magicLinkCopy, options.copy, baseValues(brand));
-  return renderEmail({
-    brand,
-    mode: "product",
-    kind: "transactional",
+  return renderTemplate(brand, options, {
+    // Its links carry tokens or codes.
+    noTracking: true,
     subject: t("subject"),
     preheader: t("preheader"),
     footerNote: t("footerNote"),
-    lang: options.lang,
-    dir: options.dir,
-    footerCopy: options.footerCopy,
-    sender: options.sender,
-    allowInsecureUrls: options.allowInsecureUrls,
     blocks: [heading(t("heading")), paragraph(t("body")), button(t("button"), url), finePrint(t("ignore"))],
   });
 }

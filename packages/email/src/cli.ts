@@ -9,15 +9,16 @@
  * `defineEmailBrand`, or a function that returns either); without it the sample brand, Acme, is used. The only file
  * in the package that touches the file system.
  */
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { defineEmailBrand, type EmailBrand, type EmailBrandInput } from "./brand";
-import { cognitoTemplates } from "./cognito";
-import { MAX_HTML_BYTES, utf8Length, type RenderedEmail } from "./render";
+import { defineEmailBrand, isDefinedBrand, type EmailBrand, type EmailBrandInput } from "./brand";
+import { codeDetectionWarnings } from "./codeDetection";
+import { cognitoTemplates, type CognitoTemplates } from "./cognito";
+import { MAX_HTML_BYTES, utf8Length } from "./render";
 import { sampleBrand } from "./sample";
-import { DEFAULT_TEMPLATES } from "./templates/registry";
+import { DEFAULT_TEMPLATES, PREVIEW_VARIANTS } from "./templates/registry";
 import { escapeHtml } from "./validate";
 
 export interface CliIo {
@@ -32,7 +33,8 @@ export interface CliIo {
 const USAGE = `Usage: mrmeg-email <preview|cognito> [--brand <module>] --out <dir>
 
 Commands:
-  preview   Write <template>.html and <template>.txt for every default template, and index.html
+  preview   Write .html and .txt for every default template and its variants, the Cognito
+            templates, and index.html with Copy buttons for each subject, HTML and text
   cognito   Write verification-code.html, verification-code.subject.txt, invite.html and
             invite.subject.txt, for a user pool set by Terraform or by hand
 
@@ -40,6 +42,12 @@ Options:
   --brand <module>  A module whose default export is an EmailBrand (default: the sample brand, Acme)
   --out <dir>       The directory to write
   -h, --help        Show this help`;
+
+/** Writes a file, never through a link someone left in the output directory. */
+function write(file: string, contents: string): void {
+  if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${file} is a symbolic link; not writing through it`);
+  writeFileSync(file, contents);
+}
 
 class UsageError extends Error {}
 
@@ -75,11 +83,6 @@ function parseArgs(argv: readonly string[]): ParsedArgs | "help" {
   return brand === undefined ? { command, out } : { command, brand, out };
 }
 
-function isDefinedBrand(value: unknown): value is EmailBrand {
-  const brand = value as EmailBrand | undefined;
-  return !!brand && typeof brand === "object" && typeof brand.fonts?.sans === "string" && !!brand.colors?.light && !!brand.callouts?.light;
-}
-
 async function loadBrand(path: string | undefined, io: CliIo): Promise<EmailBrand> {
   if (path === undefined) return sampleBrand;
   const absolute = resolve(io.cwd ?? process.cwd(), path);
@@ -88,19 +91,63 @@ async function loadBrand(path: string | undefined, io: CliIo): Promise<EmailBran
   // A function: a brand built on use, so importing its module never throws.
   const exported: unknown = typeof loaded.default === "function" ? await (loaded.default as () => unknown)() : loaded.default;
   if (isDefinedBrand(exported)) return exported;
+  if (exported && typeof exported === "object" && "callouts" in exported) {
+    throw new Error(`${path} exports an EmailBrand that did not come from defineEmailBrand; store its input, never its result`);
+  }
   if (exported && typeof exported === "object" && "name" in exported && "url" in exported) {
     return defineEmailBrand(exported as EmailBrandInput);
   }
   throw new Error(`${path} has no default export that is an EmailBrand; export default defineEmailBrand({ ... })`);
 }
 
-function indexHtml(brand: EmailBrand, rendered: { name: string; email: RenderedEmail; bytes: number }[]): string {
-  const rows = rendered
-    .map(
-      ({ name, email, bytes }) =>
-        `<li><a href="${name}.html">${escapeHtml(name)}</a> <a class="txt" href="${name}.txt">text</a><br><span>${escapeHtml(email.subject)}</span><small>${Math.round(bytes / 100) / 10} KB</small></li>`,
-    )
+interface Preview {
+  name: string;
+  subject: string;
+  html: string;
+  /** Absent for Cognito's templates, which have no text part. */
+  text?: string;
+}
+
+/** JSON that cannot close the `<script>` it sits in. */
+function scriptJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[<>&]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+// The clipboard API needs a secure context; the textarea covers a preview opened over plain http.
+const COPY_SCRIPT = `document.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-part]");
+  if (!button) return;
+  const value = PREVIEWS[button.dataset.index][button.dataset.part];
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = value;
+    document.body.appendChild(area);
+    area.select();
+    ok = document.execCommand("copy");
+    area.remove();
+    button.focus();
+  }
+  document.getElementById("status").textContent = ok ? "Copied " + button.getAttribute("aria-label").replace(/^Copy /, "") : "Could not copy; open the file and copy it there";
+});`;
+
+function indexHtml(brand: EmailBrand, previews: readonly Preview[], warnings: readonly string[]): string {
+  const rows = previews
+    .map(({ name, subject, html, text }, index) => {
+      const copy = (part: string, label: string) =>
+        `<button type="button" data-index="${index}" data-part="${part}" aria-label="Copy ${label} of ${escapeHtml(name)}">Copy ${label}</button>`;
+      return [
+        `<li><a href="${name}.html">${escapeHtml(name)}</a>`,
+        text === undefined ? "" : ` <a class="txt" href="${name}.txt">text</a>`,
+        `<small>${Math.round(utf8Length(html) / 100) / 10} KB</small><br><span>${escapeHtml(subject)}</span>`,
+        `<div class="copy">${copy("subject", "subject")}${copy("html", "HTML")}${text === undefined ? "" : copy("text", "text")}</div></li>`,
+      ].join("");
+    })
     .join("\n");
+  const data = previews.map(({ subject, html, text }) => ({ subject, html, text }));
+  const { light, dark } = brand.colors;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -109,27 +156,35 @@ function indexHtml(brand: EmailBrand, rendered: { name: string; email: RenderedE
 <meta name="color-scheme" content="light dark">
 <title>${escapeHtml(brand.name)} email previews</title>
 <style>
-body{margin:0;padding:32px 16px;font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#FAFAFA;color:#0A0A0A}
+body{margin:0;padding:32px 16px;font:15px/1.5 ${brand.fonts.sans};background:${light.page};color:${light.heading}}
 main{max-width:640px;margin:0 auto}
 h1{font-size:22px;margin:0 0 4px}
-p{margin:0 0 24px;color:#525252}
+p{margin:0 0 24px}
+p,span,small{color:${light.muted}}
 ul{list-style:none;margin:0;padding:0}
-li{padding:12px 0;border-top:1px solid #E5E5E5}
-a{color:#0F766E;font-weight:600}
+li{padding:12px 0;border-top:1px solid ${light.border}}
+a{color:inherit;font-weight:600}
 a.txt{font-weight:400;margin-left:8px;font-size:13px}
-span{color:#525252}
-small{float:right;color:#525252}
-@media (prefers-color-scheme: dark){body{background:#0A0A0A;color:#FAFAFA}p,span,small{color:#A4A4A4}li{border-color:#262626}a{color:#5EEAD4}}
+small{float:right}
+.copy{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+button{font:inherit;font-size:13px;min-height:32px;padding:4px 12px;color:${light.heading};background:${light.card};border:1px solid ${light.insetBorder};border-radius:${brand.radius.button}px;cursor:pointer}
+#status{position:sticky;top:0;min-height:24px;margin:0;background:${light.page}}
+@media (prefers-color-scheme: dark){body,#status{background:${dark.page};color:${dark.heading}}p,span,small{color:${dark.muted}}li{border-color:${dark.border}}button{color:${dark.heading};background:${dark.card};border-color:${dark.insetBorder}}}
 </style>
 </head>
 <body>
 <main>
 <h1>${escapeHtml(brand.name)} email previews</h1>
-<p>${rendered.length} default templates rendered with sample data. Each has an HTML part and a plain-text part.</p>
+<p>${previews.length} previews with sample data: every template, the forms of those that have several, and Cognito's stored templates, whose placeholders Cognito fills.</p>
+${warnings.map((warning) => `<p>Warning: ${escapeHtml(warning)}.</p>`).join("\n")}
+<p id="status" role="status"></p>
 <ul>
 ${rows}
 </ul>
 </main>
+<script>const PREVIEWS = ${scriptJson(data)};
+${COPY_SCRIPT}
+</script>
 </body>
 </html>
 `;
@@ -157,31 +212,50 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     const brand = await loadBrand(args.brand, io);
     const out = resolve(io.cwd ?? process.cwd(), args.out);
     mkdirSync(out, { recursive: true });
+    const warnings = codeDetectionWarnings(brand);
+    for (const warning of warnings) io.stderr(`mrmeg-email: warning: ${warning}`);
 
     if (args.command === "cognito") {
       const templates = cognitoTemplates(brand);
-      writeFileSync(join(out, "verification-code.html"), templates.verification.html);
-      writeFileSync(join(out, "verification-code.subject.txt"), `${templates.verification.subject}\n`);
-      writeFileSync(join(out, "invite.html"), templates.invite.html);
-      writeFileSync(join(out, "invite.subject.txt"), `${templates.invite.subject}\n`);
+      write(join(out, "verification-code.html"), templates.verification.html);
+      write(join(out, "verification-code.subject.txt"), `${templates.verification.subject}\n`);
+      write(join(out, "invite.html"), templates.invite.html);
+      write(join(out, "invite.subject.txt"), `${templates.invite.subject}\n`);
       io.stdout(
         `mrmeg-email: wrote the Cognito templates for ${brand.name} to ${args.out} (verification ${templates.verification.html.length} characters, invite ${templates.invite.html.length})`,
       );
       return 0;
     }
 
-    const rendered = DEFAULT_TEMPLATES.map((template) => {
+    const rendered = [...DEFAULT_TEMPLATES, ...PREVIEW_VARIANTS].map((template) => {
       const email = template.sample(brand);
       return { name: template.name, email, bytes: utf8Length(email.html) };
     });
-    for (const { name, email } of rendered) {
-      writeFileSync(join(out, `${name}.html`), email.html);
-      writeFileSync(join(out, `${name}.txt`), `Subject: ${email.subject}\n\n${email.text}`);
+    let stored: CognitoTemplates | undefined;
+    try {
+      stored = cognitoTemplates(brand);
+    } catch (error) {
+      // Cognito refuses some names every other email takes (`<`, a joiner).
+      const warning = `no Cognito previews: ${error instanceof Error ? error.message : String(error)}`;
+      warnings.push(warning);
+      io.stderr(`mrmeg-email: warning: ${warning}`);
     }
-    writeFileSync(join(out, "index.html"), indexHtml(brand, rendered));
+    const previews: Preview[] = [
+      ...rendered.map(({ name, email }) => ({ name, subject: email.subject, html: email.html, text: email.text })),
+    ];
+    if (stored) {
+      previews.push({ name: "cognito-verification", ...stored.verification }, { name: "cognito-invite", ...stored.invite });
+      write(join(out, "cognito-verification.html"), stored.verification.html);
+      write(join(out, "cognito-invite.html"), stored.invite.html);
+    }
+    for (const { name, email } of rendered) {
+      write(join(out, `${name}.html`), email.html);
+      write(join(out, `${name}.txt`), `Subject: ${email.subject}\n\n${email.text}`);
+    }
+    write(join(out, "index.html"), indexHtml(brand, previews, warnings));
     const largest = rendered.reduce((max, entry) => (entry.bytes > max.bytes ? entry : max));
     io.stdout(
-      `mrmeg-email: wrote ${rendered.length} templates for ${brand.name} to ${args.out} (largest HTML: ${largest.name}, ${largest.bytes} bytes of ${MAX_HTML_BYTES})`,
+      `mrmeg-email: wrote ${previews.length} previews of ${DEFAULT_TEMPLATES.length} templates for ${brand.name} to ${args.out} (largest HTML: ${largest.name}, ${largest.bytes} bytes of ${MAX_HTML_BYTES})`,
     );
     return 0;
   } catch (error) {

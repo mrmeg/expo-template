@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from "react";
 import { alloWebFonts, getAlloFontFaceCss, getThemeCssVariables, sansStylesheetIds } from "@mrmeg/expo-ui/constants";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
-import { brandColors } from "@/client/config/brandColors";
+import { brandColors } from "@/shared/config/brandTheme";
 import { prepareHeadNodes } from "@/client/features/app/documentHead";
 import { EARLY_TAP_CSS, EARLY_TAP_SCRIPT } from "@/client/lib/earlyTaps";
 import { seoForPath } from "@/client/lib/pageSeo";

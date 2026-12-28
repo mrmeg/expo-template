@@ -1,7 +1,9 @@
 import { button, paragraph, signature, type Block } from "../blocks";
 import type { EmailBrand } from "../brand";
-import { renderEmail, type EmailKind, type EmailUnsubscribe, type RenderedEmail } from "../render";
-import { baseValues, bodyBlocks, breakPlaceholders, copyReader, firstText, optionalText, requireText, truncate, type TemplateOptions } from "./shared";
+import type { EmailKind, EmailUnsubscribe, RenderedEmail } from "../render";
+import { renderTemplate } from "../renderTemplate";
+import { truncate, unlinked } from "../text";
+import { baseValues, bodyBlocks, copyReader, firstText, optionalText, MAX_NAME_LENGTH, outsideLine, requireText, type TemplateOptions } from "./shared";
 
 export interface LetterData {
   subject: string;
@@ -46,30 +48,24 @@ export function letter(brand: EmailBrand, data: LetterData, options: TemplateOpt
   const body = bodyBlocks("letter", data.body, "body");
   const signer = requireText("letter", data.signature?.name, "signature.name");
   const role = optionalText("letter", data.signature?.role, "signature.role");
-  // The reader's own name: a "{{" in it is kept as text.
+  // The reader's own name, as they typed it at sign-up.
   const greetingName = optionalText("letter", data.greetingName, "greetingName");
-  const name = greetingName === undefined ? undefined : breakPlaceholders(greetingName);
+  const name = (greetingName === undefined ? "" : outsideLine(unlinked(greetingName, MAX_NAME_LENGTH))) || undefined;
   const t = copyReader("letter", letterCopy, options.copy, { ...baseValues(brand), name });
 
   const blocks: Block[] = [];
   if (name) blocks.push(paragraph(t("greeting")));
-  blocks.push(...body);
+  for (const block of body) blocks.push(block);
   if (data.action) blocks.push(button(requireText("letter", data.action.label, "action.label"), requireText("letter", data.action.url, "action.url")));
   blocks.push(paragraph(t("signOff")), signature(role ? { name: signer, role } : { name: signer }));
 
-  return renderEmail({
-    brand,
+  return renderTemplate(brand, options, {
     mode: "letter",
     kind: data.kind ?? "transactional",
     subject,
     preheader: optionalText("letter", data.preheader, "preheader") ?? truncate(firstText(body) ?? subject, 140),
     footerNote: optionalText("letter", data.footerNote, "footerNote"),
     unsubscribe: data.unsubscribe,
-    lang: options.lang,
-    dir: options.dir,
-    footerCopy: options.footerCopy,
-    sender: options.sender,
-    allowInsecureUrls: options.allowInsecureUrls,
     blocks,
   });
 }

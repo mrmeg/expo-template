@@ -23,11 +23,16 @@
  * and `--app-url https://…` gives it the public origin while `.env` keeps
  * localhost for development.
  *
- * Colours are the package defaults, which equal the kit's default light and dark
- * colours (`__tests__/emailBrandDefaults.test.ts` fails when they drift).
+ * The design is the app's: colours, corners and fonts from
+ * `shared/config/brandTheme.ts`, spacing from the kit's scale, and the kit's
+ * type sizes, which are the package's defaults (a root test holds them equal).
+ * Nothing here needs editing when the design changes.
  */
-import { defineEmailBrand, type EmailBrand, type EmailBrandInput } from "@mrmeg/email";
+import { defineEmailBrand, emailThemeFromKit, type EmailBrand, type EmailBrandInput } from "@mrmeg/email";
 
+import { spacing } from "@mrmeg/expo-ui/constants/spacing";
+
+import { brandColors, brandFonts, brandShape } from "@/shared/config/brandTheme";
 import { getAppIdentity } from "@/app.identity";
 
 type Env = Record<string, string | undefined>;
@@ -51,7 +56,11 @@ export function emailBrandInput(env: Env = process.env): EmailBrandInput {
   };
   const appUrl = read("EXPO_PUBLIC_APP_URL")?.replace(/\/+$/, "");
 
-  const input: EmailBrandInput = { name: getAppIdentity(env).name, url: appUrl ?? FALLBACK_EMAIL_URL };
+  const input: EmailBrandInput = {
+    name: getAppIdentity(env).name,
+    url: appUrl ?? FALLBACK_EMAIL_URL,
+    ...emailThemeFromKit({ colors: brandColors, shape: brandShape, fonts: brandFonts, spacing }),
+  };
   if (appUrl && appUrl !== FALLBACK_EMAIL_URL) {
     input.logo = { url: `${appUrl}/email/logo.png`, darkUrl: `${appUrl}/email/logo-dark.png`, width: 48, height: 48 };
   }

@@ -128,7 +128,7 @@ bun run init --name "Acme" --tabs "Orders,Stock:package" --primary "#8A3B12" \
   [`docs/brand.md`](docs/brand.md#tabs).
 - **`--primary`** is the main button's color. The dark theme's, the button's label
   and the link color are worked out from it so text stays readable, and written to
-  `client/config/brandColors.ts`.
+  `shared/config/brandTheme.ts`.
 
 Without `--tabs` the app stays the component gallery, and `init` says so.
 
