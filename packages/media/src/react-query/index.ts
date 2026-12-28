@@ -356,12 +356,18 @@ export function createMediaQueryHooks({
     // waited for, so a video is never shown as missing one it has.
     const thumbnailItems = thumbnails.data?.items ?? (thumbnailsFailed ? NO_ITEMS : undefined);
     const { thumbnailPrefix, extension } = pairing;
+    // By content, so a pairing written inline does not re-pair every render.
+    const sources = pairing.sourcePrefixes?.join("\n");
     const data = useMemo(
       () =>
         videoItems && thumbnailItems
-          ? pairVideoThumbnails(videoItems, thumbnailItems, { thumbnailPrefix, extension })
+          ? pairVideoThumbnails(videoItems, thumbnailItems, {
+              thumbnailPrefix,
+              extension,
+              sourcePrefixes: sources?.split("\n"),
+            })
           : undefined,
-      [videoItems, thumbnailItems, thumbnailPrefix, extension],
+      [videoItems, thumbnailItems, thumbnailPrefix, extension, sources],
     );
 
     const refetchVideos = videos.refetch;

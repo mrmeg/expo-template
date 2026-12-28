@@ -29,6 +29,7 @@ import { setupSentry } from "@/client/lib/sentry";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
 import { FIRST_RUN_PAGES } from "@/client/features/app/firstRun";
 import { useSafariThemeColorSync } from "@/client/features/app/safariThemeColor";
+import { useClearCacheOnUserChange } from "@/client/features/app/useClearCacheOnUserChange";
 import { useAppStyle } from "@/client/features/app/appStyleStore";
 import { SsrStyleFlush } from "@/client/features/app/SsrStyleFlush";
 import {
@@ -93,6 +94,7 @@ function RootLayoutContent() {
   ensureI18nInitialized();
 
   const [queryClient] = useState(createQueryClient);
+  useClearCacheOnUserChange(queryClient);
   const { scheme } = useTheme();
   // The kit's serif preset: Newsreader instead of single-face Georgia. Native
   // registers the five files from client/lib/fonts; web gets the stylesheet

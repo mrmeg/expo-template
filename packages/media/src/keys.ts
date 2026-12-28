@@ -60,6 +60,19 @@ export function buildMediaKey(
   return joinMediaKey(mediaTypeConfig.prefix, `${base}.${extension}`);
 }
 
+/**
+ * A string usable as one owner directory. It has no dot, so it can never be
+ * confused with a file name, and no slash, so it is always exactly one segment.
+ */
+export function isValidMediaOwner(owner: unknown): owner is string {
+  return typeof owner === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(owner);
+}
+
+/** The directory that holds one owner's objects of one media type. */
+export function ownerMediaPrefix(mediaTypeConfig: MediaTypeConfig, owner: string): string {
+  return joinMediaKey(mediaTypeConfig.prefix, owner);
+}
+
 export function mediaTypeForKey(
   config: MediaConfig,
   key: string,

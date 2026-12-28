@@ -2,7 +2,8 @@
  * The video / thumbnail pairing convention, as pure functions.
  *
  * A video stored as `videos/<ID>.mov` keeps its thumbnail at
- * `thumbnails/<ID>.jpg`: the same ID under another prefix. Nothing links the two
+ * `thumbnails/<ID>.jpg`: the same ID under another prefix (and, with
+ * `sourcePrefixes`, the same directory below it). Nothing links the two
  * objects in storage, so every place that lists, uploads, or deletes them has to
  * agree on this mapping; this module is that agreement. It has no React Native,
  * Expo, or storage imports, so it runs in Node, in a Worker, and in the app.
@@ -20,6 +21,13 @@ export interface VideoThumbnailPairing {
   thumbnailPrefix: string;
   /** Thumbnail file extension. @default "jpg" */
   extension?: string;
+  /**
+   * Prefixes videos are stored under. The directories below one are repeated
+   * under the thumbnail prefix, which handlers with an `owner` need:
+   * `videos/<owner>/ID.mov` pairs with `thumbnails/<owner>/ID.jpg`. List every
+   * type that can hold a video. Without it thumbnails are flat.
+   */
+  sourcePrefixes?: readonly string[];
 }
 
 export const DEFAULT_VIDEO_THUMBNAIL_EXTENSION = "jpg";
@@ -34,22 +42,34 @@ function thumbnailExtension(pairing: VideoThumbnailPairing): string {
   return (pairing.extension ?? DEFAULT_VIDEO_THUMBNAIL_EXTENSION).replace(/^\.+/, "");
 }
 
-/** "videos/01ABC.mov" -> "thumbnails/01ABC.jpg". */
+/** The directories between a video's source prefix and its file name. */
+function sourceDirectory(videoKey: string, pairing: VideoThumbnailPairing): string {
+  const prefix = (pairing.sourcePrefixes ?? [])
+    .map(normalizeMediaPrefix)
+    .filter((candidate) => videoKey.startsWith(`${candidate}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  return prefix === undefined ? "" : videoKey.slice(prefix.length + 1).split("/").slice(0, -1).join("/");
+}
+
+/** "videos/01ABC.mov" -> "thumbnails/01ABC.jpg"; see `sourcePrefixes` for nested keys. */
 export function videoThumbnailKey(videoKey: string, pairing: VideoThumbnailPairing): string {
+  const directory = sourceDirectory(videoKey, pairing);
   return joinMediaKey(
-    pairing.thumbnailPrefix,
+    directory ? joinMediaKey(pairing.thumbnailPrefix, directory) : pairing.thumbnailPrefix,
     `${mediaKeyId(videoKey)}.${thumbnailExtension(pairing)}`,
   );
 }
 
-/** True when `key` sits directly under the pairing's thumbnail prefix with its extension. */
+/** True when `key` is under the thumbnail prefix (directly, unless `sourcePrefixes` nests it) with its extension. */
 export function isVideoThumbnailKey(key: string, pairing: VideoThumbnailPairing): boolean {
   const prefix = `${normalizeMediaPrefix(pairing.thumbnailPrefix)}/`;
   if (!key.startsWith(prefix)) return false;
 
-  const name = key.slice(prefix.length);
+  const path = key.slice(prefix.length);
+  if (path.includes("/") && !pairing.sourcePrefixes?.length) return false;
+  const name = path.split("/").pop()!;
   const suffix = `.${thumbnailExtension(pairing)}`;
-  return name.length > suffix.length && !name.includes("/") && name.endsWith(suffix);
+  return name.length > suffix.length && name.endsWith(suffix);
 }
 
 export interface PairedVideo<T extends { key: string }> {

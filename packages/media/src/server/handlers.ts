@@ -12,7 +12,9 @@ import {
 import {
   buildMediaKey,
   isSafeObjectKey,
+  isValidMediaOwner,
   mediaTypeForKey,
+  ownerMediaPrefix,
   resolveRequestedKey,
 } from "../keys";
 import {
@@ -95,6 +97,17 @@ export interface CreateMediaHandlersOptions<TAuth = unknown> {
   cors?: MediaCorsCallbacks;
   idFactory?: () => string;
   /**
+   * Who owns what the caller uploads, and so all the caller can reach: usually
+   * `(auth) => auth.userId`. With it set, keys are `<type prefix>/<owner>/<file>`.
+   * Uploads are written there, a read, list or delete outside it is 403, and
+   * `policy` runs afterward, so it can narrow access but never widen it. An id
+   * that is not 1 to 128 of `A-Za-z0-9_-` (or null) is refused.
+   *
+   * Without it every caller `policy` allows reaches every key under the
+   * configured prefixes, which is only right for media that all of them share.
+   */
+  owner?: (auth: TAuth) => MaybePromise<string | null | undefined>;
+  /**
    * Objects to delete along with a requested key, e.g. a video's thumbnail
    * (`videoThumbnailDeleteCompanions`). Called once per requested key on
    * `deleteOne` and `deleteMany`.
@@ -102,7 +115,8 @@ export interface CreateMediaHandlersOptions<TAuth = unknown> {
    * Companions are held to the same rules as requested keys: they must be safe
    * object keys that resolve to a configured media type, and `policy.canDelete`
    * sees them in `keys` and `mediaTypes` next to the requested ones. One that
-   * does not resolve (or whose callback throws) is dropped silently.
+   * does not resolve, is outside the caller's `owner` directory, or whose
+   * callback throws is dropped silently.
    *
    * They are best effort. A companion is only deleted once the key that named it
    * was, a missing one counts as deleted, and a failure never fails the request:
@@ -218,6 +232,9 @@ export function createMediaHandlers<TAuth = unknown>(
       });
     }
 
+    const owner = await resolveOwner(request, auth, options);
+    if (owner instanceof Response) return owner;
+
     const customFilename =
       typeof body.customFilename === "string" && body.customFilename.trim() !== ""
         ? body.customFilename
@@ -241,7 +258,10 @@ export function createMediaHandlers<TAuth = unknown>(
       return problem(request, options.cors, 403, "custom-filename-forbidden", "Custom filenames are not allowed by policy.");
     }
 
-    const key = buildMediaKey(mediaTypeConfig, {
+    const keyConfig = owner
+      ? { ...mediaTypeConfig, prefix: ownerMediaPrefix(mediaTypeConfig, owner) }
+      : mediaTypeConfig;
+    const key = buildMediaKey(keyConfig, {
       mediaType: body.mediaType,
       contentType: body.contentType,
       id: idFactory(),
@@ -310,6 +330,12 @@ export function createMediaHandlers<TAuth = unknown>(
       return problem(request, options.cors, 400, "bad-key", "One or more keys are outside configured media prefixes.");
     }
 
+    const owner = await resolveOwner(request, auth, options);
+    if (owner instanceof Response) return owner;
+    if (owner && !ownsEveryKey(config, owner, resolved)) {
+      return notOwner(request, options.cors);
+    }
+
     const policy = normalizePolicyDecision(
       await options.policy?.canRead?.({
         request,
@@ -361,8 +387,13 @@ export function createMediaHandlers<TAuth = unknown>(
     const limit = Number.isFinite(requestedLimit) ? Math.min(requestedLimit, 1000) : 100;
     const mediaType = url.searchParams.get("mediaType") || undefined;
 
-    const scope = resolveListScope(config, mediaType, requestedPrefix, request, options.cors);
-    if (scope instanceof Response) return scope;
+    const requestedScope = resolveListScope(config, mediaType, requestedPrefix, request, options.cors);
+    if (requestedScope instanceof Response) return requestedScope;
+
+    const owner = await resolveOwner(request, auth, options);
+    if (owner instanceof Response) return owner;
+    const scope = owner ? ownerListScope(config, owner, requestedScope) : requestedScope;
+    if (!scope) return notOwner(request, options.cors);
 
     const policy = normalizePolicyDecision(
       await options.policy?.canList?.({
@@ -382,13 +413,15 @@ export function createMediaHandlers<TAuth = unknown>(
     try {
       const result = await listObjects({
         bucket,
-        prefix: scope.prefix,
+        // S3 prefixes are plain strings: without the slash, owner user_1 would list user_12's files.
+        prefix: owner ? `${scope.prefix}/` : scope.prefix,
         maxKeys: limit,
         continuationToken: cursor,
       });
+      const items = owner ? result.items.filter((item) => ownsKey(config, owner, item.key)) : result.items;
       return json(request, options.cors, 200, {
-        items: result.items,
-        totalCount: result.items.length,
+        items,
+        totalCount: items.length,
         nextCursor: result.nextContinuationToken,
       });
     } catch (error) {
@@ -437,7 +470,16 @@ export function createMediaHandlers<TAuth = unknown>(
     if (!resolved) {
       return problem(request, options.cors, 400, "bad-key", "One or more keys are outside configured media prefixes.");
     }
-    const companions = resolveDeleteCompanions(config, resolved.keys, options.deleteCompanions);
+
+    const owner = await resolveOwner(request, auth, options);
+    if (owner instanceof Response) return owner;
+    if (owner && !ownsEveryKey(config, owner, resolved)) {
+      return notOwner(request, options.cors);
+    }
+
+    const companions = resolveDeleteCompanions(config, resolved.keys, options.deleteCompanions).filter(
+      (companion) => !owner || ownsKey(config, owner, companion.key),
+    );
     const policy = normalizePolicyDecision(
       await options.policy?.canDelete?.({
         request,
@@ -707,6 +749,44 @@ async function authorize<TAuth>(
     return problem(request, options.cors, 401, "unauthorized", "Missing or invalid credentials.");
   }
   return auth;
+}
+
+/** The caller's owner directory name, null when ownership is off, or the refusal. */
+async function resolveOwner<TAuth>(
+  request: Request,
+  auth: TAuth,
+  options: CreateMediaHandlersOptions<TAuth>,
+): Promise<string | null | Response> {
+  if (!options.owner) return null;
+  // `authorize` is optional, so `auth` can be null here.
+  const owner = auth ? await options.owner(auth) : null;
+  return isValidMediaOwner(owner) ? owner : notOwner(request, options.cors);
+}
+
+function notOwner(request: Request, cors: MediaCorsCallbacks | undefined): Response {
+  return problem(request, cors, 403, "forbidden", "That media belongs to someone else.");
+}
+
+function ownsKey(config: MediaConfig, owner: string, key: string): boolean {
+  const mediaType = mediaTypeForKey(config, key);
+  const mediaTypeConfig = mediaType ? getMediaTypeConfig(config, mediaType) : null;
+  return Boolean(mediaTypeConfig && key.startsWith(`${ownerMediaPrefix(mediaTypeConfig, owner)}/`));
+}
+
+function ownsEveryKey(config: MediaConfig, owner: string, resolved: { keys: string[] }): boolean {
+  return resolved.keys.every((key) => ownsKey(config, owner, key));
+}
+
+/** A type's root means the caller's directory in it; any other prefix must already be inside that. */
+function ownerListScope(
+  config: MediaConfig,
+  owner: string,
+  scope: { mediaType: string; prefix: string },
+): { mediaType: string; prefix: string } | null {
+  const mediaTypeConfig = getMediaTypeConfig(config, scope.mediaType)!;
+  const own = ownerMediaPrefix(mediaTypeConfig, owner);
+  if (scope.prefix === normalizeMediaPrefix(mediaTypeConfig.prefix)) return { ...scope, prefix: own };
+  return isPrefixInside(scope.prefix, own) ? scope : null;
 }
 
 function normalizePolicyDecision(result: MediaPolicyResult): MediaPolicyDecision {

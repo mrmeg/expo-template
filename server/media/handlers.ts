@@ -29,6 +29,11 @@ export const mediaHandlers = createMediaHandlers<TemplateMediaAuth>({
     getHeaders: getCorsHeaders,
     getPreflightHeaders,
   },
+  // Media is private to the user who uploaded it: every key is
+  // `<type>/<userId>/<file>`. An app that shares files widens this on the
+  // server, on purpose (packages/media/README.md, "Ownership"), never by
+  // removing it.
+  owner: (auth) => auth.userId,
   policy: {
     canUpload: async ({ auth, mediaType, customFilename }) => ({
       allowed: Boolean(auth),
