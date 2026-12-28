@@ -55,7 +55,7 @@ unless the user asks for a plan.
 | Purchases | `@mrmeg/expo-purchases` | RevenueCat client, entitlement store, gating, webhook helpers; not used by the template app; not on npm |
 | Analytics | `@mrmeg/expo-analytics` | First-party trackers, ingest and reports on the host's own Postgres, admin dashboard; not used by the template app; on npm; database suites need `ANALYTICS_TEST_DATABASE_URL` |
 | Operations | `@mrmeg/ops` | Each server function declared once and served to the app, web loaders, widgets, Siri and assistants; runs the template's own server functions (`/api/ops`, the Tasks demo); database suites need `OPS_TEST_DATABASE_URL` (`packages/ops/scripts/pg.sh up`); not on npm |
-| Email | `@mrmeg/email` | Branded HTML and text email as pure functions; sends nothing (`toSesV2Input` shapes SES input); `bun run email:preview`, `bun run auth:emails`; not on npm |
+| Email | `@mrmeg/email` | Branded HTML and text email as pure functions; sends nothing (`toSesV2Input` shapes SES input); `bun run email:preview`, `bun run auth:emails`; on npm |
 | Lint | `@mrmeg/eslint-plugin-expo-ui` | Design-system rules; not on npm, so no consuming app runs them yet |
 | Metro | `@mrmeg/expo-metro` | `withBundleOptimizations` for `metro.config.js`, `barrel-imports` for `babel.config.js`, and `expo-export-check` over the web export (`export-checks.json`, `bun run export-check`); Node only, never bundled; on npm |
 | State/data | Zustand 5, TanStack React Query 5 | Persisted client stores; query defaults in app providers |

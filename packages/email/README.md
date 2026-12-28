@@ -10,10 +10,7 @@ styles, one dark-mode layer, no web fonts, no scripts.
 It sends nothing. Hand the result to SES (`toSesV2Input` builds the `SendEmail`
 input), Resend, Postmark or any other transport.
 
-**Status:** not on npm yet. Its first release is pending, so the command below
-does not resolve today. This repo uses it as a workspace package
-(`"@mrmeg/email": "workspace:*"`) for its Cognito emails (`bun run auth:emails`)
-and its previews (`bun run email:preview`).
+**Status:** on npm.
 
 ```bash
 bun add @mrmeg/email

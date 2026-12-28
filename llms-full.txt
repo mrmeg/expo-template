@@ -108,9 +108,9 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
 - `@mrmeg/eslint-plugin-expo-ui` from `packages/lint`: the design-system rules
   as ESLint diagnostics (`bun lint:ui`).
 
-`@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-analytics` and
-`@mrmeg/expo-metro` are on npm; the other four are not yet, so another project
-cannot install them until their first release.
+`@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-analytics`,
+`@mrmeg/expo-metro` and `@mrmeg/email` are on npm; the other three are not yet,
+so another project cannot install them until their first release.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
