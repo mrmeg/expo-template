@@ -21,6 +21,7 @@ import {
   Platform,
   View,
   Pressable,
+  type ViewProps,
 } from "react-native";
 import {
   Host,
@@ -88,17 +89,7 @@ function writeNativeText(
 type NativeFontWeight = NonNullable<NonNullable<NativeTextFieldProps["textStyle"]>["fontWeight"]>;
 
 const NATIVE_FONT_WEIGHTS: ReadonlySet<string> = new Set([
-  "normal",
-  "bold",
-  "100",
-  "200",
-  "300",
-  "400",
-  "500",
-  "600",
-  "700",
-  "800",
-  "900",
+  "normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900",
 ]);
 
 function normalizeNativeFontWeight(weight: TextStyle["fontWeight"]): NativeFontWeight | undefined {
@@ -119,55 +110,113 @@ function numericPadding(value: unknown): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
-const NATIVE_SURFACE_APPEARANCE_KEYS = [
-  "backgroundColor",
-  "borderColor",
-  "borderTopColor",
-  "borderBottomColor",
-  "borderLeftColor",
-  "borderRightColor",
-  "borderStartColor",
-  "borderEndColor",
-  "borderWidth",
-  "borderTopWidth",
-  "borderBottomWidth",
-  "borderLeftWidth",
-  "borderRightWidth",
-  "borderStartWidth",
-  "borderEndWidth",
-  "borderRadius",
-  "borderTopLeftRadius",
-  "borderTopRightRadius",
-  "borderBottomLeftRadius",
-  "borderBottomRightRadius",
-  "borderTopStartRadius",
-  "borderTopEndRadius",
-  "borderBottomStartRadius",
-  "borderBottomEndRadius",
-  "borderStyle",
-  "opacity",
-] as const;
+/** The `style` keys a native field's RN surface takes: its appearance, then its layout. */
+const NATIVE_SURFACE_KEYS = [
+  "backgroundColor", "borderColor", "borderTopColor", "borderBottomColor", "borderLeftColor",
+  "borderRightColor", "borderStartColor", "borderEndColor",
+  "borderWidth", "borderTopWidth", "borderBottomWidth", "borderLeftWidth", "borderRightWidth",
+  "borderStartWidth", "borderEndWidth",
+  "borderRadius", "borderTopLeftRadius", "borderTopRightRadius", "borderBottomLeftRadius",
+  "borderBottomRightRadius", "borderTopStartRadius", "borderTopEndRadius", "borderBottomStartRadius",
+  "borderBottomEndRadius", "borderStyle", "opacity",
+  "maxHeight", "width", "minWidth", "maxWidth",
+  "margin", "marginHorizontal", "marginVertical", "marginTop", "marginBottom", "marginLeft",
+  "marginRight", "marginStart", "marginEnd",
+  "alignSelf", "flex", "flexGrow", "flexShrink", "flexBasis",
+];
 
-const NATIVE_SURFACE_LAYOUT_KEYS = [
-  "maxHeight",
-  "width",
-  "minWidth",
-  "maxWidth",
-  "margin",
-  "marginHorizontal",
-  "marginVertical",
-  "marginTop",
-  "marginBottom",
-  "marginLeft",
-  "marginRight",
-  "marginStart",
-  "marginEnd",
-  "alignSelf",
-  "flex",
-  "flexGrow",
-  "flexShrink",
-  "flexBasis",
-] as const;
+/** The entries of `source` under `keys` that are set, in `keys` order. */
+function pickDefined(source: object, keys: readonly string[]): Record<string, unknown> {
+  const record = source as Record<string, unknown>;
+  return Object.fromEntries(keys.filter((key) => record[key] !== undefined).map((key) => [key, record[key]]));
+}
+
+/** The app's translation of `key`, else the English `fallback`. */
+function copy(key: string, fallback: string): string {
+  return translateText(key, fallback) ?? fallback;
+}
+
+type TextInputLabelProps = Pick<
+  TextInputCustomProps,
+  "clearLabel" | "showPasswordLabel" | "hidePasswordLabel"
+>;
+
+/**
+ * Names for the clear button and the password toggle. Each is looked up only
+ * for a control that is drawn: a field with neither asks the app's translator
+ * for nothing on every keystroke.
+ */
+function inlineControlLabels(
+  props: TextInputLabelProps,
+  showClearButton: boolean,
+  hasSecureToggle: boolean,
+  passwordVisible: boolean,
+) {
+  return {
+    clearButtonLabel: showClearButton ? props.clearLabel ?? copy("input.clear", "Clear input") : undefined,
+    passwordToggleLabel: !hasSecureToggle
+      ? undefined
+      : passwordVisible
+        ? props.hidePasswordLabel ?? copy("input.hidePassword", "Hide password")
+        : props.showPasswordLabel ?? copy("input.showPassword", "Show password"),
+  };
+}
+
+/** Fill, edge and text colors shared by the web and native fields. */
+function fieldColors(
+  theme: Theme,
+  getContrastingColor: (backgroundColor: string, color1?: string, color2?: string) => string,
+  { variant, forceLight, focused, hasError }: {
+    variant: TextInputVariant;
+    forceLight?: boolean;
+    focused: boolean;
+    hasError?: boolean;
+  },
+) {
+  const backgroundColor = forceLight
+    ? palette.white
+    : variant === "filled"
+      ? theme.colors.card
+      : "transparent";
+  const borderColor = hasError
+    ? theme.colors.destructive
+    : focused
+      // A forced-light field stays white in dark mode, where `ring` is pale.
+      ? forceLight ? "#1f2937" : theme.colors.ring
+      : forceLight
+        ? "#d1d5db"
+        : theme.colors.input;
+  const textColor = forceLight
+    ? "#1f2937"
+    : getContrastingColor(
+      backgroundColor === "transparent" ? theme.colors.background : backgroundColor,
+      theme.colors.text,
+      palette.white
+    );
+  return { backgroundColor, borderColor, textColor };
+}
+
+const passwordToggleIcon = (visible: boolean) => (
+  <Icon name={visible ? "eye-off" : "eye"} size={spacing.iconSm + 4} color="textDim" decorative />
+);
+const clearIcon = () => <Icon name="x" size={spacing.iconSm} color="textDim" decorative />;
+
+/** The visible label with its required " *". */
+function FieldLabel({
+  label,
+  required,
+  styles,
+  ...viewProps
+}: ViewProps & { label: string; required?: boolean; styles: TextInputStyles }) {
+  return (
+    <View style={styles.labelContainer} {...viewProps}>
+      <StyledText selectable={false} size="base" fontWeight="medium" style={styles.label}>
+        {label}
+        {required && <StyledText selectable={false} fontWeight="bold" style={styles.required}> *</StyledText>}
+      </StyledText>
+    </View>
+  );
+}
 
 const RADIUS_KEY = /^border\w*Radius$/;
 
@@ -427,9 +476,8 @@ export function TextInput(props: TextInputCustomProps) {
 }
 
 /**
- * Web / fallback implementation — the original React Native TextInput with the
- * complete chrome (variants, sizes, overlays, password toggle, clear button,
- * error icon). Unchanged from the pre-native version.
+ * Web / fallback implementation — the React Native TextInput with the complete
+ * chrome (variants, sizes, overlays, password toggle, clear button, error icon).
  */
 function WebTextInput({
   variant = "outline",
@@ -473,7 +521,7 @@ function WebTextInput({
   // changed to or from "underlined" changed the hook order and threw.
   const inputShape = useShape("input");
   const inputRadius = variant === "underlined" ? undefined : shapeRadius(inputShape);
-  const styles = themedStyles(theme)[variant][size];
+  const styles = themedStyles(theme)[variant];
   const inputFont = useFontStyle("regular");
   const [focused, setFocused] = useState(false);
   const [contentHeight, setContentHeight] = useState(0);
@@ -526,35 +574,20 @@ function WebTextInput({
     return () => node?.removeAttribute?.("aria-disabled");
   }, [statesDisabled]);
 
-  // Determine background color
-  const backgroundColor = forceLight
-    ? palette.white
-    : variant === "filled"
-      ? theme.colors.card
-      : "transparent";
+  const { backgroundColor, borderColor, textColor } = fieldColors(theme, getContrastingColor, {
+    variant, forceLight, focused, hasError,
+  });
 
-  // Handle numeric input validation
-  const handleNumericChange = (input: string) => {
-    if (NUMERIC_REGEX.test(input)) {
-      onChangeText?.(input);
-    }
+  // `inputMode="numeric"` drops any change that is not all digits.
+  const handleChangeText = (input: string) => {
+    if (inputMode !== "numeric" || NUMERIC_REGEX.test(input)) onChangeText?.(input);
   };
-
-  const handleTextChange = (input: string) => {
-    onChangeText?.(input);
+  const handleClear = () => {
+    hapticSelection();
+    onChangeText?.("");
   };
 
   const sizeConfig = SIZE_CONFIGS[size];
-
-  // Pre-calculate all values to avoid expensive recalculations on every keystroke
-  const borderColor = hasError
-    ? theme.colors.destructive
-    : focused
-      // A forced-light field stays white in dark mode, where `ring` is pale.
-      ? forceLight ? "#1f2937" : theme.colors.ring
-      : forceLight
-        ? "#d1d5db"
-        : theme.colors.input;
 
   const inputPaddingLeft = leftElement
     ? sizeConfig.paddingHorizontal + spacing.xl
@@ -562,16 +595,12 @@ function WebTextInput({
 
   const hasSecureToggle = !!(secureTextEntry && showSecureEntryToggle);
   const showClearButton = clearable && !hasSecureToggle && !multiline && !isDisabled && !!value;
-  // Each name is looked up only for a control that is drawn: a field with
-  // neither asks the app's translator for nothing on every keystroke.
-  const clearButtonLabel = showClearButton
-    ? (clearLabel ?? translateText("input.clear", "Clear input") ?? "Clear input")
-    : undefined;
-  const passwordToggleLabel = !hasSecureToggle
-    ? undefined
-    : passwordVisible
-      ? (hidePasswordLabel ?? translateText("input.hidePassword", "Hide password") ?? "Hide password")
-      : (showPasswordLabel ?? translateText("input.showPassword", "Show password") ?? "Show password");
+  const { clearButtonLabel, passwordToggleLabel } = inlineControlLabels(
+    { clearLabel, showPasswordLabel, hidePasswordLabel },
+    showClearButton,
+    hasSecureToggle,
+    passwordVisible,
+  );
   const hasRightSlot = !!rightElement || hasSecureToggle || showClearButton;
   const showErrorIcon = hasError && !hasRightSlot && !multiline;
 
@@ -579,48 +608,26 @@ function WebTextInput({
     ? sizeConfig.paddingHorizontal + spacing.xl
     : sizeConfig.paddingHorizontal;
 
-  const textColor = forceLight
-    ? "#1f2937"
-    : getContrastingColor(
-      backgroundColor === "transparent" ? theme.colors.background : backgroundColor,
-      theme.colors.text,
-      palette.white
-    );
-
   const shouldScroll = multiline && rest.scrollEnabled !== false && contentHeight > 100;
 
-  const showInputFocusRing = (e: any) => {
-    setFocused(true);
-    onFocus?.(e);
-  };
-
-  const hideInputFocusRing = (e: any) => {
-    setFocused(false);
-    onBlur?.(e);
-  };
-
-  const togglePasswordVisible = () => {
-    setPasswordVisible(v => !v);
-  };
+  const clearButton = (buttonStyle?: StyleProp<ViewStyle>) => (
+    <Pressable
+      style={buttonStyle}
+      onPress={handleClear}
+      accessibilityLabel={clearButtonLabel}
+      accessibilityRole="button"
+    >
+      {clearIcon()}
+    </Pressable>
+  );
 
   return (
     <View style={wrapperStyle}>
-      {/* Label */}
-      {!!label && (
-        <View style={styles.labelContainer}>
-          <StyledText selectable={false} size="base" fontWeight="medium" style={styles.label}>
-            {label}
-            {required && <StyledText selectable={false} fontWeight="bold" style={styles.required}> *</StyledText>}
-          </StyledText>
-        </View>
-      )}
+      {!!label && <FieldLabel label={label} required={required} styles={styles} />}
 
-      {/* Input Container */}
       <View style={[styles.wrapper, inputRadius, focused && [cornerRadii([style, focusedStyle]), getFocusRingStyle()]]}>
-        {/* Left Element */}
         {leftElement && <View style={styles.leftElement}>{leftElement}</View>}
 
-        {/* Text Input */}
         <RNTextInput
           ref={composedRef}
           {...rest}
@@ -633,11 +640,15 @@ function WebTextInput({
           multiline={multiline}
           numberOfLines={rows}
           secureTextEntry={secureTextEntry && !passwordVisible}
-          onChangeText={
-            inputMode === "numeric" ? handleNumericChange : handleTextChange
-          }
-          onFocus={showInputFocusRing}
-          onBlur={hideInputFocusRing}
+          onChangeText={handleChangeText}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           onContentSizeChange={(e) =>
             setContentHeight(e.nativeEvent.contentSize.height)
           }
@@ -679,61 +690,36 @@ function WebTextInput({
           aria-required={required ?? ariaRequired}
         />
 
-        {/* Right Element, Clear Button, or Password Toggle */}
-        {showClearButton && !rightElement && (
-          <Pressable
-            style={styles.clearButton}
-            onPress={() => {
-              hapticSelection();
-              onChangeText?.("");
-            }}
-            accessibilityLabel={clearButtonLabel}
-            accessibilityRole="button"
-          >
-            <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
-          </Pressable>
-        )}
-
-        {showClearButton && rightElement && !hasSecureToggle && (
-          <View style={styles.rightElements}>
-            <Pressable
-              onPress={() => {
-                hapticSelection();
-                onChangeText?.("");
-              }}
-              accessibilityLabel={clearButtonLabel}
-              accessibilityRole="button"
-            >
-              <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
-            </Pressable>
-            {rightElement}
-          </View>
-        )}
+        {/* Right element, clear button or password toggle (`showClearButton` excludes the toggle). */}
+        {showClearButton &&
+          (rightElement ? (
+            <View style={styles.rightElements}>
+              {clearButton()}
+              {rightElement}
+            </View>
+          ) : (
+            clearButton(styles.inlineButton)
+          ))}
 
         {!showClearButton && rightElement && !hasSecureToggle && (
           <View style={styles.rightElement}>{rightElement}</View>
         )}
 
-        {secureTextEntry && showSecureEntryToggle && (
+        {hasSecureToggle && (
           <Pressable
-            style={styles.passwordToggle}
-            onPress={togglePasswordVisible}
+            style={styles.inlineButton}
+            onPress={() => setPasswordVisible((v) => !v)}
             accessibilityLabel={passwordToggleLabel}
             accessibilityRole="button"
           >
-            <Icon
-              name={passwordVisible ? "eye-off" : "eye"}
-              size={spacing.iconSm + 4}
-              color="textDim"
-              decorative
-            />
+            {passwordToggleIcon(passwordVisible)}
           </Pressable>
         )}
 
         {showErrorIcon && (
           <View
-            style={[styles.errorIcon, { pointerEvents: "none" }]}
-            accessibilityLabel={errorLabel ?? translateText("input.error", "Error") ?? "Error"}
+            style={[styles.rightElement, { pointerEvents: "none" }]}
+            accessibilityLabel={errorLabel ?? copy("input.error", "Error")}
           >
             <Icon
               name="circle-exclamation-point"
@@ -846,7 +832,7 @@ function NativeTextInput({
 }: TextInputCustomProps) {
   const { theme, getContrastingColor } = useTheme();
   const inputShape = useShape("input");
-  const styles = themedStyles(theme)[variant][size];
+  const styles = themedStyles(theme)[variant];
   const { fontOverrides, serifPreset, sansPreset } = useFontSettings();
   const defaultNativeFontFamily =
     Platform.OS === "ios"
@@ -891,8 +877,7 @@ function NativeTextInput({
   // SwiftUI view that gains or loses a modifier is a new view, so dropping the
   // hint took the focus, and the keyboard, on the key that brought or cleared
   // the error.
-  const resolvedRequiredHint =
-    requiredHint ?? translateText("input.required", DEFAULT_REQUIRED_HINT) ?? DEFAULT_REQUIRED_HINT;
+  const resolvedRequiredHint = requiredHint ?? copy("input.required", DEFAULT_REQUIRED_HINT);
   const derivedHint = [helperText, required ? resolvedRequiredHint : undefined]
     .filter(Boolean)
     .join(", ");
@@ -918,16 +903,12 @@ function NativeTextInput({
   const showRightElement = !!(rightElement && !hasSecureToggle);
   const hasInlineRow = !!leftElement || showRightElement || showClearButton || hasSecureToggle;
   const effectiveSecureTextEntry = !!secureTextEntry && !passwordVisible;
-  // Each name is looked up only for a control that is drawn: a field with
-  // neither asks the app's translator for nothing on every keystroke.
-  const clearButtonLabel = showClearButton
-    ? (clearLabel ?? translateText("input.clear", "Clear input") ?? "Clear input")
-    : undefined;
-  const passwordToggleLabel = !hasSecureToggle
-    ? undefined
-    : passwordVisible
-      ? (hidePasswordLabel ?? translateText("input.hidePassword", "Hide password") ?? "Hide password")
-      : (showPasswordLabel ?? translateText("input.showPassword", "Show password") ?? "Show password");
+  const { clearButtonLabel, passwordToggleLabel } = inlineControlLabels(
+    { clearLabel, showPasswordLabel, hidePasswordLabel },
+    showClearButton,
+    hasSecureToggle,
+    passwordVisible,
+  );
   const [handoff, setHandoff] = useState<{ outgoingSecure: boolean } | null>(null);
   const handoffRef = useRef<{ outgoingSecure: boolean; timer: ReturnType<typeof setTimeout> } | null>(
     null
@@ -1161,31 +1142,12 @@ function NativeTextInput({
     },
   }) as unknown as ComponentRef<typeof RNTextInput>, [activeInput, blurAll, state]);
 
-  const backgroundColor = forceLight
-    ? palette.white
-    : variant === "filled"
-      ? theme.colors.card
-      : "transparent";
-
   // The edge moves to `ring` while the field has focus, as on web, and only its
   // color changes (the width stays), so the field does not jump. A caller's own
   // `style` / `focusedStyle` `borderColor` still wins over it, below.
-  const borderColor = hasError
-    ? theme.colors.destructive
-    : focused
-      // A forced-light field stays white in dark mode, where `ring` is pale.
-      ? forceLight ? "#1f2937" : theme.colors.ring
-      : forceLight
-        ? "#d1d5db"
-        : theme.colors.input;
-
-  const textColor = forceLight
-    ? "#1f2937"
-    : getContrastingColor(
-      backgroundColor === "transparent" ? theme.colors.background : backgroundColor,
-      theme.colors.text,
-      palette.white
-    );
+  const { backgroundColor, borderColor, textColor } = fieldColors(theme, getContrastingColor, {
+    variant, forceLight, focused, hasError,
+  });
 
   const flatStyle = (
     style || (focused && focusedStyle)
@@ -1203,20 +1165,9 @@ function NativeTextInput({
   // on top, so a fill handed to the host leaks square corners past the stroke.
   // Letting the RN View own the surface (with `overflow: "hidden"`) keeps the
   // fill clipped to `borderRadius`; the native host sits transparent inside it.
-  const surfaceOverrides: Record<string, unknown> = {};
-  if (flatStyle) {
-    const styleRecord = flatStyle as Record<string, unknown>;
-    for (const key of NATIVE_SURFACE_APPEARANCE_KEYS) {
-      if (styleRecord[key] !== undefined) surfaceOverrides[key] = styleRecord[key];
-    }
-    for (const key of NATIVE_SURFACE_LAYOUT_KEYS) {
-      if (styleRecord[key] !== undefined) surfaceOverrides[key] = styleRecord[key];
-    }
-    if (!hasExplicitRows) {
-      if (flatStyle.minHeight !== undefined) surfaceOverrides.minHeight = flatStyle.minHeight;
-      if (flatStyle.height !== undefined) surfaceOverrides.height = flatStyle.height;
-    }
-  }
+  const surfaceOverrides = flatStyle
+    ? pickDefined(flatStyle, hasExplicitRows ? NATIVE_SURFACE_KEYS : [...NATIVE_SURFACE_KEYS, "minHeight", "height"])
+    : {};
 
   const hasExplicitVerticalSize =
     surfaceOverrides.minHeight !== undefined || surfaceOverrides.height !== undefined;
@@ -1250,12 +1201,15 @@ function NativeTextInput({
   // the text vertically centered on both platforms while matching the previous
   // visual size (≈ `sizeConfig.height`). Multiline is left to grow naturally.
   const callerPadding = numericPadding(flatStyle?.padding);
-  const callerPaddingHorizontal = numericPadding(flatStyle?.paddingHorizontal);
-  const callerPaddingVertical = numericPadding(flatStyle?.paddingVertical);
-  const callerPaddingTop = numericPadding(flatStyle?.paddingTop);
-  const callerPaddingBottom = numericPadding(flatStyle?.paddingBottom);
-  const callerPaddingLeft = numericPadding(flatStyle?.paddingLeft ?? flatStyle?.paddingStart);
-  const callerPaddingRight = numericPadding(flatStyle?.paddingRight ?? flatStyle?.paddingEnd);
+  // Each side the caller sets, over `padding` or the size's defaults.
+  const callerSides = {
+    paddingHorizontal: numericPadding(flatStyle?.paddingHorizontal),
+    paddingVertical: numericPadding(flatStyle?.paddingVertical),
+    paddingTop: numericPadding(flatStyle?.paddingTop),
+    paddingBottom: numericPadding(flatStyle?.paddingBottom),
+    paddingLeft: numericPadding(flatStyle?.paddingLeft ?? flatStyle?.paddingStart),
+    paddingRight: numericPadding(flatStyle?.paddingRight ?? flatStyle?.paddingEnd),
+  };
 
   const boxStyle: NativeTextFieldProps["style"] = {
     backgroundColor: "transparent",
@@ -1267,12 +1221,7 @@ function NativeTextInput({
             ? sizeConfig.paddingVertical
             : sizeConfig.nativePaddingVertical,
         }),
-    ...(callerPaddingHorizontal !== undefined ? { paddingHorizontal: callerPaddingHorizontal } : null),
-    ...(callerPaddingVertical !== undefined ? { paddingVertical: callerPaddingVertical } : null),
-    ...(callerPaddingTop !== undefined ? { paddingTop: callerPaddingTop } : null),
-    ...(callerPaddingBottom !== undefined ? { paddingBottom: callerPaddingBottom } : null),
-    ...(callerPaddingLeft !== undefined ? { paddingLeft: callerPaddingLeft } : null),
-    ...(callerPaddingRight !== undefined ? { paddingRight: callerPaddingRight } : null),
+    ...pickDefined(callerSides, Object.keys(callerSides)),
   };
 
   // The clear and reveal buttons draw a 16-20pt glyph in a `minTarget` box.
@@ -1283,7 +1232,7 @@ function NativeTextInput({
   // past its right edge, so the box itself widens by what the slop cannot
   // cover.
   const fieldPaddingRight =
-    callerPaddingRight ?? callerPaddingHorizontal ?? callerPadding ?? sizeConfig.paddingHorizontal;
+    callerSides.paddingRight ?? callerSides.paddingHorizontal ?? callerPadding ?? sizeConfig.paddingHorizontal;
   const inlineButtonLeftSlop = Math.max(
     0,
     Math.min(verticalSlopFor(spacing.minTarget), spacing.xs + fieldPaddingRight),
@@ -1320,22 +1269,25 @@ function NativeTextInput({
     ...(typeof flatStyle?.letterSpacing === "number" ? { letterSpacing: flatStyle.letterSpacing } : null),
   };
 
+  const helper = !!(errorText || helperText) && (
+    <StyledText selectable={false} size="sm" style={[styles.helperText, hasError && styles.errorText]}>
+      {errorText || helperText}
+    </StyledText>
+  );
+
   return (
     <View style={wrapperStyle}>
       {!!label && (
-        <View
-          style={styles.labelContainer}
+        <FieldLabel
+          label={label}
+          required={required}
+          styles={styles}
           // The field itself carries the label (`fieldLabel`); read it once. On
           // Android below @expo/ui 57.0.21 / 58.0.8 the native field cannot
           // carry it (`contentDescription` is dropped), so this stays readable.
           accessibilityElementsHidden={labelHiddenFromAT}
           importantForAccessibility={labelHiddenFromAT ? "no-hide-descendants" : "auto"}
-        >
-          <StyledText selectable={false} size="base" fontWeight="medium" style={styles.label}>
-            {label}
-            {required && <StyledText selectable={false} fontWeight="bold" style={styles.required}> *</StyledText>}
-          </StyledText>
-        </View>
+        />
       )}
 
       {/*
@@ -1347,10 +1299,7 @@ function NativeTextInput({
       */}
       <View
         {...stateSurfaceProps()}
-        style={[
-          surfaceStyle,
-          hasInlineRow && (multiline ? styles.nativeRowMultiline : styles.nativeRow),
-        ]}
+        style={[surfaceStyle, hasInlineRow && [styles.nativeRow, multiline && styles.nativeRowTop]]}
         hitSlop={{ top: surfaceHitSlop, bottom: surfaceHitSlop }}
         // Never claims the responder (the native field keeps every touch phase);
         // tags the touch as "on a text input" so an enclosing tap-away boundary
@@ -1435,7 +1384,7 @@ function NativeTextInput({
         {showClearButton && (
           <Pressable
             style={[
-              styles.nativeClearButton,
+              styles.nativeInlineButton,
               showRightElement && styles.nativeClearButtonCompact,
               inlineButtonTarget.style,
             ]}
@@ -1444,7 +1393,7 @@ function NativeTextInput({
             accessibilityLabel={clearButtonLabel}
             accessibilityRole="button"
           >
-            <Icon name="x" size={spacing.iconSm} color="textDim" decorative />
+            {clearIcon()}
           </Pressable>
         )}
 
@@ -1461,44 +1410,37 @@ function NativeTextInput({
 
         {hasSecureToggle && (
           <Pressable
-            style={[styles.nativePasswordToggle, inlineButtonTarget.style]}
+            style={[styles.nativeInlineButton, inlineButtonTarget.style]}
             hitSlop={inlineButtonTarget.hitSlop}
             onPress={togglePasswordVisible}
             accessibilityLabel={passwordToggleLabel}
             accessibilityRole="button"
           >
-            <Icon
-              name={passwordVisible ? "eye-off" : "eye"}
-              size={spacing.iconSm + 4}
-              color="textDim"
-              decorative
-            />
+            {passwordToggleIcon(passwordVisible)}
           </Pressable>
         )}
       </View>
 
-      {!!(errorText || helperText) &&
-        (helperHiddenFromAT ? (
-          <View
-            // Already read as the field's hint (`fieldHint`); see `helperHiddenFromAT`.
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <StyledText selectable={false} size="sm" style={[styles.helperText, hasError && styles.errorText]}>
-              {helperText}
-            </StyledText>
-          </View>
-        ) : (
-          // The error is its own element, never hidden (see `useFieldErrorAnnouncement`).
-          <StyledText selectable={false} size="sm" style={[styles.helperText, hasError && styles.errorText]}>
-            {errorText || helperText}
-          </StyledText>
-        ))}
+      {helperHiddenFromAT ? (
+        <View
+          // Already read as the field's hint (`fieldHint`); see `helperHiddenFromAT`.
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {helper}
+        </View>
+      ) : (
+        // The error is its own element, never hidden (see `useFieldErrorAnnouncement`).
+        helper
+      )}
     </View>
   );
 }
 
-const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSize) =>
+/** A web slot pinned inside the field's edge, vertically centered. */
+const webSlot = { position: "absolute", top: "50%", transform: [{ translateY: -10 }], zIndex: 1 } as const;
+
+const createStyles = (theme: Theme, variant: TextInputVariant) =>
   StyleSheet.create({
     nativeHost: {
       width: "100%",
@@ -1508,10 +1450,8 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
       alignItems: "center",
       gap: spacing.xs,
     },
-    nativeRowMultiline: {
-      flexDirection: "row",
+    nativeRowTop: {
       alignItems: "flex-start",
-      gap: spacing.xs,
     },
     nativeHostFlex: {
       flex: 1,
@@ -1527,7 +1467,8 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
       alignItems: "center",
       justifyContent: "center",
     },
-    nativeClearButton: {
+    // The native clear button and password toggle.
+    nativeInlineButton: {
       paddingHorizontal: spacing.xs,
       minWidth: spacing.minTarget,
       minHeight: spacing.minTarget,
@@ -1545,13 +1486,6 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
       left: 0,
       right: 0,
       opacity: 0,
-    },
-    nativePasswordToggle: {
-      paddingHorizontal: spacing.xs,
-      minWidth: spacing.minTarget,
-      minHeight: spacing.minTarget,
-      alignItems: "center",
-      justifyContent: "center",
     },
     wrapper: {
       width: "100%",
@@ -1585,18 +1519,15 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
       flexDirection: "row",
       marginBottom: spacing.xs,
     },
+    // Font family, size and weight for the label and texts below come from
+    // StyledText's `size` / `fontWeight` props.
     label: {
-      // fontFamily/fontSize/fontWeight now come from StyledText's
-      // size="base" fontWeight="medium" props (see JSX below), which resolve
-      // the platform-correct family + weight instead of a hardcoded pair.
       color: theme.colors.text,
     },
     required: {
-      // fontFamily/fontWeight now come from StyledText's fontWeight="bold" prop.
       color: theme.colors.destructive,
     },
     helperText: {
-      // fontFamily/fontSize now come from StyledText's size="sm" prop (see JSX below).
       color: theme.colors.textDim,
       marginTop: spacing.xs,
     },
@@ -1604,41 +1535,18 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
       color: theme.colors.destructive,
     },
     leftElement: {
-      position: "absolute",
+      ...webSlot,
       left: spacing.sm,
-      top: "50%",
-      transform: [{ translateY: -10 }],
-      zIndex: 1,
     },
+    // Also the error icon's slot.
     rightElement: {
-      position: "absolute",
+      ...webSlot,
       right: spacing.sm,
-      top: "50%",
-      transform: [{ translateY: -10 }],
-      zIndex: 1,
     },
-    // The eye/clear buttons draw a 16-20px glyph; the pressable itself is at
-    // least `spacing.minTarget` square (WCAG 2.5.8 — `hitSlop` is inert on web).
-    passwordToggle: {
-      position: "absolute",
-      right: spacing.sm - (spacing.minTarget - 20) / 2,
-      top: "50%",
-      minWidth: spacing.minTarget,
-      minHeight: spacing.minTarget,
-      alignItems: "center",
-      justifyContent: "center",
-      transform: [{ translateY: -spacing.minTarget / 2 }],
-      zIndex: 1,
-      ...(Platform.OS === "web" && { cursor: "pointer" as any }),
-    },
-    errorIcon: {
-      position: "absolute",
-      right: spacing.sm,
-      top: "50%",
-      transform: [{ translateY: -10 }],
-      zIndex: 1,
-    },
-    clearButton: {
+    // The web clear button and password toggle draw a 16-20px glyph; the
+    // pressable itself is at least `spacing.minTarget` square (WCAG 2.5.8 —
+    // `hitSlop` is inert on web).
+    inlineButton: {
       position: "absolute",
       right: spacing.sm - (spacing.minTarget - 20) / 2,
       top: "50%",
@@ -1662,14 +1570,14 @@ const createStyles = (theme: Theme, variant: TextInputVariant, size: TextInputSi
     },
   });
 
-const VARIANT_KEYS: TextInputVariant[] = ["outline", "filled", "underlined"];
-const SIZE_KEYS: TextInputSize[] = ["sm", "md", "lg"];
+type TextInputStyles = ReturnType<typeof createStyles>;
 
+const VARIANT_KEYS: TextInputVariant[] = ["outline", "filled", "underlined"];
+
+// The styles vary by variant only; sizes are applied inline from `SIZE_CONFIGS`.
 const themedStyles = /*#__PURE__*/ createThemedStyles((theme: Theme) =>
-  Object.fromEntries(
-    VARIANT_KEYS.map((variant) => [
-      variant,
-      Object.fromEntries(SIZE_KEYS.map((size) => [size, createStyles(theme, variant, size)])),
-    ])
-  ) as Record<TextInputVariant, Record<TextInputSize, ReturnType<typeof createStyles>>>
+  Object.fromEntries(VARIANT_KEYS.map((variant) => [variant, createStyles(theme, variant)])) as Record<
+    TextInputVariant,
+    TextInputStyles
+  >
 );
