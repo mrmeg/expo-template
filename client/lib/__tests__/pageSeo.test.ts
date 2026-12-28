@@ -9,7 +9,6 @@
 import fs from "fs";
 import path from "path";
 
-import { APP_PAGES, destinationHref, IS_GALLERY_APP, NAV_DESTINATIONS } from "@/client/features/navigation/navDestinations";
 import { routeMetadata, seoForPath, SITE_NAME } from "../pageSeo";
 
 const APP = path.resolve(__dirname, "../../../app");
@@ -47,20 +46,47 @@ describe("page files", () => {
 
   const addresses = pageFiles.filter((file) => file !== "+not-found.tsx").map(addressOf);
 
-  // A new app's tabs hold nothing to describe yet; `init` leaves that to the app.
-  const undescribed = new Set(
-    IS_GALLERY_APP ? [] : [...NAV_DESTINATIONS, ...APP_PAGES].map(({ name }) => destinationHref(name)),
-  );
-
   it.each(addresses)("%s has a title and a description", (address) => {
     const { title, description } = seoForPath(address);
     expect(title).not.toMatch(/not found/);
-    if (!undescribed.has(address)) expect(description).toBeTruthy();
+    expect(description).toBeTruthy();
   });
 
   it("gives no two pages the same title", () => {
     const titles = addresses.map((address) => seoForPath(address).title);
     expect(titles.filter((title, index) => titles.indexOf(title) !== index)).toEqual([]);
+  });
+});
+
+describe("an app with its own tabs", () => {
+  const NAV = "@/client/features/navigation/navDestinations";
+
+  afterEach(() => {
+    jest.dontMock(NAV);
+    jest.resetModules();
+  });
+
+  it("starts each tab and page with a description made from the app's name", () => {
+    jest.resetModules();
+    jest.doMock(NAV, () => ({
+      ...jest.requireActual(NAV),
+      // Addresses no app has, so a description written for a real one changes nothing here.
+      NAV_DESTINATIONS: [
+        { name: "index", label: "Orders" },
+        { name: "test-stock", label: "Stock" },
+        { name: "explore", label: "Explore" },
+      ],
+      APP_PAGES: [{ name: "test-help", label: "Help" }],
+      GALLERY_HOME: "/library",
+      IS_GALLERY_APP: false,
+    }));
+    const app = require("../pageSeo") as typeof import("../pageSeo");
+    expect(app.seoForPath("/").title).toBe(app.SITE_NAME);
+    expect(app.seoForPath("/").description).toBeTruthy();
+    expect(app.seoForPath("/test-stock").description).toBe(`Stock in ${app.SITE_NAME}.`);
+    expect(app.seoForPath("/test-help").description).toBe(`Help in ${app.SITE_NAME}.`);
+    // A tab may be called Explore, as the gallery was while it was the first page.
+    expect(app.seoForPath("/library").title).not.toBe(app.seoForPath("/explore").title);
   });
 });
 
