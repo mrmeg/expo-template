@@ -230,6 +230,13 @@ function Toggle({
     />
   );
 
+  const body = (content: React.ReactNode) => (
+    <>
+      <TextSelectabilityContext.Provider value={false}>{content}</TextSelectabilityContext.Provider>
+      {hitTarget}
+    </>
+  );
+
   return (
     <TextColorContext.Provider value={textColor}>
       <TextClassContext.Provider value="">
@@ -291,30 +298,11 @@ function Toggle({
             busy: busyState(loading, props.accessibilityLabel ?? props["aria-label"] ?? rowLabel.accessibilityLabel),
           }}
         >
-          {loading ? (
-            <>
-              <TextSelectabilityContext.Provider value={false}>
-                <ActivityIndicator size="small" color={textColor} />
-              </TextSelectabilityContext.Provider>
-              {hitTarget}
-            </>
-          ) : typeof children === "function" ? (
-            (state: any) => (
-              <>
-                <TextSelectabilityContext.Provider value={false}>
-                  {children(state)}
-                </TextSelectabilityContext.Provider>
-                {hitTarget}
-              </>
-            )
-          ) : (
-            <>
-              <TextSelectabilityContext.Provider value={false}>
-                {children}
-              </TextSelectabilityContext.Provider>
-              {hitTarget}
-            </>
-          )}
+          {loading
+            ? body(<ActivityIndicator size="small" color={textColor} />)
+            : typeof children === "function"
+              ? (state: any) => body(children(state))
+              : body(children)}
         </TogglePrimitive.Root>
         </Animated.View>
       </TextClassContext.Provider>

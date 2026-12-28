@@ -21,10 +21,10 @@ import { useItemControlLabel } from "./Item";
  */
 export type CheckboxSize = "sm" | "md" | "lg";
 
-const SIZE_CONFIGS: Record<CheckboxSize, { size: number; iconSize: number; strokeWidth: number }> = {
-  sm: { size: 16, iconSize: 12, strokeWidth: 2.5 },
-  md: { size: 20, iconSize: 16, strokeWidth: 3 },
-  lg: { size: 24, iconSize: 20, strokeWidth: 3.5 },
+const SIZE_CONFIGS: Record<CheckboxSize, { size: number; iconSize: number }> = {
+  sm: { size: 16, iconSize: 12 },
+  md: { size: 20, iconSize: 16 },
+  lg: { size: 24, iconSize: 20 },
 };
 
 export interface CheckboxProps extends Omit<CheckboxPrimitive.RootProps, "style"> {
@@ -195,25 +195,14 @@ function Checkbox({
               indeterminate box is unchecked but still draws its dash. */}
           <CheckboxPrimitive.Indicator
             forceMount={indeterminate || undefined}
-            style={{
-              justifyContent: "center",
-              alignItems: "center",
-            }}
+            style={{ justifyContent: "center", alignItems: "center" }}
           >
             <Animated.View style={{ opacity: checkOpacity }}>
-              {indeterminate ? (
-                <Icon
-                  name="minus"
-                  size={sizeConfig.iconSize}
-                  color={theme.colors.primaryForeground}
-                />
-              ) : (
-                <Icon
-                  name="check"
-                  size={sizeConfig.iconSize}
-                  color={theme.colors.primaryForeground}
-                />
-              )}
+              <Icon
+                name={indeterminate ? "minus" : "check"}
+                size={sizeConfig.iconSize}
+                color={theme.colors.primaryForeground}
+              />
             </Animated.View>
           </CheckboxPrimitive.Indicator>
         </View>
