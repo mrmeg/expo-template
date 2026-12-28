@@ -8,7 +8,7 @@ import { button, details, finePrint, heading, paragraph } from "./blocks";
 import type { EmailBrand } from "./brand";
 import { renderEmail, type FooterCopy } from "./render";
 import { copyReader } from "./templates/shared";
-import { verificationCode, type VerificationCodeCopy } from "./templates/verificationCode";
+import { verificationCode, type VerificationCodeCopy, type VerificationPurpose } from "./templates/verificationCode";
 
 /** Cognito replaces this with the code, or the temporary password in the invite. */
 export const COGNITO_CODE_PLACEHOLDER = "{####}";
@@ -92,50 +92,78 @@ function occurrences(value: string, placeholder: string): number {
   return value.split(placeholder).length - 1;
 }
 
+/** Every rule of Cognito's that one template breaks. */
+function templateProblems(name: string, template: CognitoTemplate, needsUsername: boolean): string[] {
+  const problems: string[] = [];
+  if (!needsUsername && template.html.includes(COGNITO_USERNAME_PLACEHOLDER)) {
+    problems.push(`${name}: body contains ${COGNITO_USERNAME_PLACEHOLDER}, which only the invite takes`);
+  }
+  const placeholders = needsUsername ? [COGNITO_CODE_PLACEHOLDER, COGNITO_USERNAME_PLACEHOLDER] : [COGNITO_CODE_PLACEHOLDER];
+  for (const placeholder of placeholders) {
+    const count = occurrences(template.html, placeholder);
+    if (count === 0) problems.push(`${name}: body must contain ${placeholder}`);
+    if (count > 1) problems.push(`${name}: body contains ${placeholder} ${count} times; Cognito fills it once, so it must appear exactly once`);
+  }
+  for (const [part, value] of [["subject", template.subject], ["body", template.html]] as const) {
+    const char = outsidePattern(value);
+    if (char !== undefined) {
+      problems.push(`${name}: ${part} contains ${codePoint(char)}, which Cognito's message pattern does not allow (letters, marks, symbols, numbers, punctuation, ASCII spaces and line breaks only)`);
+    }
+  }
+  if (template.html.length > COGNITO_MAX_BODY_LENGTH) {
+    problems.push(`${name}: body is ${template.html.length} characters; Cognito allows ${COGNITO_MAX_BODY_LENGTH}`);
+  }
+  if (template.subject.length === 0) problems.push(`${name}: subject is empty`);
+  if (template.subject.length > COGNITO_MAX_SUBJECT_LENGTH) {
+    problems.push(`${name}: subject is ${template.subject.length} characters; Cognito allows ${COGNITO_MAX_SUBJECT_LENGTH}`);
+  }
+  if (/[<>]/.test(template.subject)) problems.push(`${name}: subject must be plain text`);
+  return problems;
+}
+
 /** Throws, naming the template and the rule, when a rendered template breaks one of Cognito's. */
 export function assertCognitoTemplates(templates: CognitoTemplates): void {
-  const problems: string[] = [];
-  const check = (name: string, template: CognitoTemplate, needsUsername: boolean) => {
-    const placeholders = needsUsername ? [COGNITO_CODE_PLACEHOLDER, COGNITO_USERNAME_PLACEHOLDER] : [COGNITO_CODE_PLACEHOLDER];
-    for (const placeholder of placeholders) {
-      const count = occurrences(template.html, placeholder);
-      if (count === 0) problems.push(`${name}: body must contain ${placeholder}`);
-      if (count > 1) problems.push(`${name}: body contains ${placeholder} ${count} times; Cognito fills it once, so it must appear exactly once`);
-    }
-    for (const [part, value] of [["subject", template.subject], ["body", template.html]] as const) {
-      const char = outsidePattern(value);
-      if (char !== undefined) {
-        problems.push(`${name}: ${part} contains ${codePoint(char)}, which Cognito's message pattern does not allow (letters, marks, symbols, numbers, punctuation, ASCII spaces and line breaks only)`);
-      }
-    }
-    if (template.html.length > COGNITO_MAX_BODY_LENGTH) {
-      problems.push(`${name}: body is ${template.html.length} characters; Cognito allows ${COGNITO_MAX_BODY_LENGTH}`);
-    }
-    if (template.subject.length === 0) problems.push(`${name}: subject is empty`);
-    if (template.subject.length > COGNITO_MAX_SUBJECT_LENGTH) {
-      problems.push(`${name}: subject is ${template.subject.length} characters; Cognito allows ${COGNITO_MAX_SUBJECT_LENGTH}`);
-    }
-    if (/[<>]/.test(template.subject)) problems.push(`${name}: subject must be plain text`);
-  };
-  check("verification", templates.verification, false);
-  check("invite", templates.invite, true);
+  const problems = [...templateProblems("verification", templates.verification, false), ...templateProblems("invite", templates.invite, true)];
   if (problems.length > 0) throw new Error(`cognitoTemplates: ${problems.join("; ")}`);
+}
+
+export interface CognitoMessageOptions {
+  /** `copy.preheader` must not use `{code}`: Cognito fills `{####}` once. */
+  copy?: Partial<VerificationCodeCopy>;
+  footerCopy?: Partial<FooterCopy>;
+  lang?: string;
+  /** Text direction; default from `lang`, as in `renderEmail`. */
+  dir?: "ltr" | "rtl";
+}
+
+/** A code email with `{####}` in the code box and nowhere else, unchecked. */
+function codeTemplate(brand: EmailBrand, purpose: VerificationPurpose | undefined, options: CognitoMessageOptions): CognitoTemplate {
+  const copy: Partial<VerificationCodeCopy> = { ...options.copy };
+  if (copy.preheader === undefined) copy.preheader = COGNITO_VERIFICATION_PREHEADER;
+  const { subject, html } = verificationCode(
+    brand,
+    { code: COGNITO_CODE_PLACEHOLDER, purpose },
+    { copy, footerCopy: options.footerCopy, lang: options.lang, dir: options.dir },
+  );
+  return { subject, html: encodeWideSpaces(html) };
+}
+
+/** The `emailSubject` and `emailMessage` for a CustomMessage Lambda trigger, worded for `purpose` and checked. */
+export function cognitoMessage(brand: EmailBrand, purpose?: VerificationPurpose, options: CognitoMessageOptions = {}): CognitoTemplate {
+  const message = codeTemplate(brand, purpose, options);
+  const problems = templateProblems("message", message, false);
+  if (problems.length > 0) throw new Error(`cognitoMessage: ${problems.join("; ")}`);
+  return message;
 }
 
 /** The verification and invite templates for a Cognito user pool. */
 export function cognitoTemplates(brand: EmailBrand, options: CognitoTemplatesOptions = {}): CognitoTemplates {
-  const verificationCopy: Partial<VerificationCodeCopy> = { ...options.copy?.verification };
-  if (verificationCopy.preheader === undefined) verificationCopy.preheader = COGNITO_VERIFICATION_PREHEADER;
-  const verification = verificationCode(
-    brand,
-    { code: COGNITO_CODE_PLACEHOLDER },
-    {
-      copy: verificationCopy,
-      footerCopy: options.footerCopy,
-      lang: options.lang,
-      dir: options.dir,
-    },
-  );
+  const verification = codeTemplate(brand, undefined, {
+    copy: options.copy?.verification,
+    footerCopy: options.footerCopy,
+    lang: options.lang,
+    dir: options.dir,
+  });
 
   const t = copyReader("cognitoTemplates", cognitoInviteCopy, options.copy?.invite, { product: brand.name });
   const invite = renderEmail({
@@ -152,8 +180,8 @@ export function cognitoTemplates(brand: EmailBrand, options: CognitoTemplatesOpt
       heading(t("heading")),
       paragraph(t("body")),
       details([
-        { label: t("usernameLabel"), value: COGNITO_USERNAME_PLACEHOLDER },
-        { label: t("passwordLabel"), value: COGNITO_CODE_PLACEHOLDER },
+        { label: t("usernameLabel"), value: COGNITO_USERNAME_PLACEHOLDER, copyable: true },
+        { label: t("passwordLabel"), value: COGNITO_CODE_PLACEHOLDER, copyable: true },
       ]),
       button(t("button"), brand.url),
       finePrint(t("ignore")),
@@ -161,7 +189,7 @@ export function cognitoTemplates(brand: EmailBrand, options: CognitoTemplatesOpt
   });
 
   const templates: CognitoTemplates = {
-    verification: { subject: verification.subject, html: encodeWideSpaces(verification.html) },
+    verification,
     invite: { subject: invite.subject, html: encodeWideSpaces(invite.html) },
   };
   assertCognitoTemplates(templates);

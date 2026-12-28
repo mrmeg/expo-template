@@ -87,7 +87,8 @@ describe("bun run gen", () => {
       .map((line) => line.split("\t")[0]);
 
     // `docs:ui` writes the ui LLM_USAGE.md and component docs that `docs:llms`
-    // concatenates into the root bundle, so it has to run first. `gen:showcase`
+    // concatenates into the root bundle, so it has to run first; `docs:email`
+    // reads its package's README the same way. `gen:showcase`
     // reads only hand-written sources (the component docs' frontmatter and the
     // block READMEs), so its place in the order does not matter.
     expect(generators).toEqual([
@@ -98,6 +99,7 @@ describe("bun run gen", () => {
       "gen:blocks",
       "gen:showcase",
       "docs:ui",
+      "docs:email",
       "docs:llms",
     ]);
     for (const name of generators) {

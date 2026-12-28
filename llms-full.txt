@@ -108,9 +108,9 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
 - `@mrmeg/eslint-plugin-expo-ui` from `packages/lint`: the design-system rules
   as ESLint diagnostics (`bun lint:ui`).
 
-`@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-analytics` and
-`@mrmeg/expo-metro` are on npm; the other four are not yet, so another project
-cannot install them until their first release.
+`@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-analytics`,
+`@mrmeg/expo-metro` and `@mrmeg/email` are on npm; the other three are not yet,
+so another project cannot install them until their first release.
 
 App-specific integration belongs in `app/`, `client/`, `server/`, or `shared/`.
 Reusable UI belongs in `packages/ui`; reusable media contracts and processing in
@@ -743,7 +743,7 @@ Package details are in
 2. Mark: edit or replace the SVGs in `assets/brand/`, keep the file names, run
    `bun run brand:assets`, commit both. Keep the dark/tinted/monochrome
    variants, since iOS and Android render them without asking.
-3. Palette: `client/config/brandColors.ts`, which the looks, the first render and
+3. Palette: `shared/config/brandTheme.ts`, which the looks, the first render and
    the server's HTML all read. `bun run init --primary "#8A3B12"` writes the main
    button, the accent and the link color for both themes, darkened or lightened
    only as far as the contrast floors above need. Add other tokens by hand and
@@ -762,8 +762,8 @@ Package details are in
    `EMAIL_REPLY_TO`, `EMAIL_LEGAL_NAME` and `EMAIL_POSTAL_ADDRESS`. The email
    logo comes from the mark: `bun run brand:assets` writes it with the other
    rasters. Check every template with `bun run email:preview`, then store the
-   Cognito emails with `bun run auth:emails`. The colours follow the kit's
-   defaults; pass `colors` in `server/email/brand.ts` when the palette changes.
+   Cognito emails with `bun run auth:emails`. Colours, corners and
+   fonts follow `shared/config/brandTheme.ts`, spacing the kit's scale.
 8. Tabs: [Tabs](#tabs). The component gallery then moves to `/library`, which
    development builds link to and a release does not.
 
@@ -1503,6 +1503,17 @@ follow the "Consumer migration" sections of the
 - **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
 
 ## Template changes to carry into an existing app
+
+### Emails that follow the app's design (`@mrmeg/email` 0.2.0)
+
+`client/config/brandColors.ts` is now `shared/config/brandTheme.ts`, with corners and font
+names beside the colors, and `server/email/brand.ts` builds the email brand from it.
+
+1. Move your colors into `brandColors` in the new file, and change the import in
+   `app/+html.tsx`, `client/features/app/appStyleStore.ts`, `scripts/init.ts` and the tests.
+2. Take `emailThemeFromKit({ … })` in `server/email/brand.ts`, keeping your own edits.
+3. Follow the package's [changelog](../packages/email/CHANGELOG.md), look at
+   `bun run email:preview`, then store the Cognito emails again with `bun run auth:emails`.
 
 ### Media ownership (`@mrmeg/expo-media` 0.8.0)
 
@@ -3622,17 +3633,32 @@ Everything is on the root entry, `@mrmeg/email`:
 
 | Group | Names |
 |---|---|
-| Brand | `defineEmailBrand`, `DEFAULT_EMAIL_COLORS`, `contrastRatio`, `CALLOUT_TONES`; types `EmailBrand`, `EmailBrandInput`, `EmailColors` |
-| Blocks | `heading`, `paragraph`, `list`, `divider`, `finePrint`, `callout`, `button`, `code`, `details`, `quote`, `image`, `signature`, `trustedHtml`; inline `bold`, `link` |
-| Render | `renderEmail`, `footerCopy`, `MAX_SUBJECT_LENGTH`, `MAX_HTML_BYTES`; types `RenderEmailInput`, `RenderedEmail`, `EmailUnsubscribe` |
+| Brand | `defineEmailBrand`, `emailThemeFromKit` (design tokens to brand fields), `DEFAULT_EMAIL_COLORS`, `contrastRatio`, `readableInk`, `CALLOUT_TONES`; types `EmailBrand`, `EmailBrandInput`, `EmailColors` |
+| Blocks | `heading`, `paragraph`, `list`, `divider`, `finePrint`, `callout`, `button`, `code`, `details`, `ruled`, `quote`, `image`, `signature`, `trustedHtml`; inline `bold`, `link` |
+| Render | `renderEmail`, `footerCopy`, `MAX_SUBJECT_LENGTH`, `MAX_HTML_BYTES`; types `RenderEmailInput`, `RenderedEmail`, `EmailSender`, `EmailUnsubscribe` |
 | Templates | `verificationCode`, `magicLink`, `passwordReset`, `invite`, `welcome`, `receipt`, `subscriptionNotice`, `accountDeletion`, `notification`, `contactFormRelay`, `contactFormReceipt`, `opsAlert`, `letter`; each with `*Copy` (its words) and `*Sample` (preview data) |
-| Cognito | `cognitoTemplates`, `assertCognitoTemplates`, `COGNITO_CODE_PLACEHOLDER` (`{####}`), `COGNITO_USERNAME_PLACEHOLDER` (`{username}`) |
+| Cognito | `cognitoTemplates`, `cognitoMessage` (CustomMessage trigger), `assertCognitoTemplates`, `COGNITO_CODE_PLACEHOLDER` (`{####}`), `COGNITO_USERNAME_PLACEHOLDER` (`{username}`) |
 | Sending | `toSesV2Input` |
+| Copying and user text | `copyCodeUrl`, `codeDetectionWarnings`, `unlinkUserText` |
 | Sample | `sampleBrand` (Acme) |
 | Bin | `mrmeg-email preview\|cognito [--brand <module>] --out <dir>` |
 
 No dependencies, no peers. The root entry uses no Node built-in, no DOM and no
 React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
+
+## Where things are
+
+| To change | Edit in `packages/email/src` |
+|---|---|
+| A template's words or blocks | `templates/<name>.ts` (its `*Copy` is at the top) |
+| A new template | `templates/<name>.ts`, then `templates/index.ts`, `templates/registry.ts`, `scripts/design-system/emailCards.ts`, and a row in the README; tests fail until each is done |
+| A new block | `blocks.ts`, then `render/check.ts`, `render/blocksHtml.ts`, `render/plainText.ts` |
+| Padding, gaps, type | `render/layout.ts` and `render/blocksHtml.ts`; values come from the brand's tokens, never literals |
+| Header, card, dark mode, phone rules | `render/document.ts` |
+| The footer | `render/footer.ts` |
+| What user text may hold | `text.ts`; template data rules in `renderTemplate.ts` |
+| Which URLs and addresses pass | `validate.ts` |
+| The app's design in email | not here: `shared/config/brandTheme.ts` |
 
 ## Setup
 
@@ -3640,6 +3666,9 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
    `export const emailBrand = defineEmailBrand({ name, url, logo?, from, replyTo?, support?, legalName?, address? })`.
    `url` is the public https origin; the logo is an https PNG served at twice
    its display size.
+   Give it the app's own shape, not only its colours: `layout: "open"` (no
+   card), `codeLook` (`box`, `line`, `highlight`), a `fonts.heading` list of
+   faces readers have, `radius: { card, inset, button }`, `scheme: "dark"`.
 2. Render: a default template (`receipt(emailBrand, data)`) or
    `renderEmail({ brand, mode, kind, subject, preheader, blocks, footerNote? })`.
 3. Send what comes back: `toSesV2Input(email, { to })` for SES v2
@@ -3659,6 +3688,11 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
 - Bulk mail (`kind: "bulk"`, a newsletter or digest) needs
   `unsubscribe: { url }` (a POST-able one-click endpoint) and `brand.address`;
   the render throws without them and adds the List-Unsubscribe headers with them.
+- An email sent for another business (a shop, a contractor) passes
+  `sender: { name, color }`, so that business leads and the product stays in the
+  footer. The default words still name the product, so override `copy` (such as
+  `ignore` and `footerNote` in `receipt`) and `footerCopy`. Set From and
+  Reply-To for the business where you send.
 - One action per email: at most one `button`. Say what happens if the reader
   does nothing. Sentence case, no exclamation marks, no "click here", no
   "Success"/"Error" as a message. Subjects name the product and the thing.
@@ -3668,6 +3702,30 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
 - Change words with `options.copy` (per field, `{placeholders}` filled) and
   translate with `copy`, `footerCopy` and `lang`; an unknown field or an
   unfilled `{placeholder}` throws.
+- Template data is never refused for its words or length: `{{` is text and
+  long text is cut. Pass what users typed as it is, without trimming it to fit
+  or splitting braces. Prefer a template or `quote()` for users' text:
+  `renderEmail` itself still throws on `{{` and on size.
+- `invite`, and the `welcome` and `letter` names, remove links from what users
+  typed. No other field does: filter it when another user wrote it.
+- Cognito sign-in codes (email OTP) do not use the verification template. Never
+  add `EmailMfaConfiguration` to brand them (it enables a second factor); use
+  `cognitoMessage` in a CustomMessage trigger. Never pass `{####}` to
+  `verificationCode`.
+- Build links from a configured origin, never a request header. Look `to` up on
+  the server. Never put user text in `options.copy` or `trustedHtml`.
+- In `renderEmail`, pass `literalText: true` when blocks hold user text and
+  `noTracking: true` when a link carries a token.
+- Build every block and link with its function and every brand with
+  `defineEmailBrand`; object literals and parsed JSON are refused.
+- A string in a `body` is one paragraph; pass an array for more. Put each value
+  someone typed in its own `bold()` span or details row, not inside your
+  sentence: padding in it could push the sentence out.
+- Do not write colours, spacing or radii into a brand: spread
+  `emailThemeFromKit(tokens)`.
+- Something to copy: `code()` for a sign-in code, `copyable: true` on a details
+  row, `copyCodeUrl` for a coupon or join code. There are no buttons with
+  scripts in email.
 - Contact forms: relay the visitor's message to the owner with
   `contactFormRelay` (Reply-To is the visitor) and acknowledge with
   `contactFormReceipt`, which takes no data. Never mail a visitor a copy of

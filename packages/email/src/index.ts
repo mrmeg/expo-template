@@ -8,16 +8,26 @@
 export {
   CALLOUT_TONES,
   DEFAULT_EMAIL_COLORS,
+  DEFAULT_EMAIL_FONT_SIZES,
+  DEFAULT_EMAIL_SPACING,
   MIN_CONTRAST,
   contrastRatio,
   defineEmailBrand,
+  readableInk,
   relativeLuminance,
   type CalloutColors,
   type CalloutTone,
   type EmailBrand,
   type EmailBrandInput,
+  type EmailCodeLook,
   type EmailColors,
+  type EmailFontInput,
+  type EmailFontSizes,
+  type EmailLayout,
   type EmailLogoInput,
+  type EmailRadius,
+  type EmailSpacing,
+  type EmailTones,
   type EmailScheme,
 } from "./brand";
 export {
@@ -34,6 +44,7 @@ export {
   list,
   paragraph,
   quote,
+  ruled,
   signature,
   trustedHtml,
   type Block,
@@ -52,6 +63,8 @@ export {
   type ListBlock,
   type ParagraphBlock,
   type QuoteBlock,
+  type RuledBlock,
+  type RuledCell,
   type SignatureBlock,
   type TrustedHtmlBlock,
 } from "./blocks";
@@ -62,6 +75,7 @@ export {
   renderEmail,
   type EmailKind,
   type EmailMode,
+  type EmailSender,
   type EmailUnsubscribe,
   type FooterCopy,
   type RenderEmailInput,
@@ -75,11 +89,17 @@ export {
   COGNITO_USERNAME_PLACEHOLDER,
   assertCognitoTemplates,
   cognitoInviteCopy,
+  cognitoMessage,
   cognitoTemplates,
   type CognitoInviteCopy,
+  type CognitoMessageOptions,
   type CognitoTemplate,
   type CognitoTemplates,
   type CognitoTemplatesOptions,
 } from "./cognito";
+export { KIT_COLOR_TOKENS, emailThemeFromKit, type KitTokens } from "./kitTheme";
+export { codeDetectionWarnings } from "./codeDetection";
+export { unlinked as unlinkUserText } from "./text";
+export { copyCodeUrl } from "./copy";
 export { toSesV2Input, type SesV2SendEmailInput, type ToSesV2Options } from "./ses";
 export { sampleBrand } from "./sample";

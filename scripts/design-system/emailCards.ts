@@ -20,7 +20,7 @@ export const EMAIL_CARDS: Readonly<Record<string, EmailCard>> = {
     notes: [
       "\"verification code is\" sits directly before the code, in the body and the preheader, and the code is the only run of digits in the email, so phones offer to fill it in.",
       "It says \"expires shortly\", never a number of minutes, and leaves the postal address out of the footer, for the same reason.",
-      "Cognito sends this one itself: `bun run auth:emails` installs the same layout as the pool's verification template.",
+      "Cognito sends its own: `bun run auth:emails` installs the same layout as the pool's verification template, which covers sign-up, reset and email changes but not email-OTP sign-in.",
     ],
   },
   magicLink: {
@@ -44,7 +44,7 @@ export const EMAIL_CARDS: Readonly<Record<string, EmailCard>> = {
     summary: "Someone invited the reader to a household, team or workspace.",
     supplies: "`inviterName`, `groupName`, `groupKind?`, `url?` and/or `joinCode?`, `note?`",
     notes: [
-      "The inviter's note is quoted exactly as typed and escaped.",
+      "The inviter's name, the group and the note are escaped, capped and cannot carry a link.",
       "Works with a link, a join code, or both.",
     ],
   },
@@ -117,7 +117,7 @@ export const EMAIL_CARDS: Readonly<Record<string, EmailCard>> = {
     supplies: "`service`, `summary`, `details?`, `url?`, `at?`, `environment?`",
     notes: [
       "For the operator, not for customers.",
-      "Details are shown in a fixed-width block and escaped.",
+      "Detail values are fixed-width, select whole on tap, and escaped.",
     ],
   },
   letter: {

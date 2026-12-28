@@ -96,6 +96,8 @@
     "generate": "bun scripts/generate.ts",
     "init": "bun scripts/init.ts",
     "auth:emails": "bun scripts/apply-cognito-email-templates.ts",
+    "docs:email": "node scripts/build-email-docs.mjs",
+    "docs:email:check": "node scripts/build-email-docs.mjs --check",
     "email:preview": "bun scripts/email-preview.ts"
   },
   "dependencies": {

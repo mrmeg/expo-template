@@ -18,7 +18,7 @@
  *   3. Gives the app its own tabs (`--tabs`), so it opens on a screen of its own
  *      and not on the component gallery. See `scripts/lib/appTabs.ts`.
  *   4. Writes the main button's color for both themes (`--primary`) into
- *      `client/config/brandColors.ts`. See `scripts/lib/brandColor.ts`.
+ *      `shared/config/brandTheme.ts`. See `scripts/lib/brandColor.ts`.
  *   5. Optionally prunes unused screen templates: deletes
  *      `client/templates/<id>/`, its route re-export (resolved from
  *      `meta.route`, not the id), drops the matching import + `describe` block
@@ -1102,9 +1102,9 @@ async function main() {
     if (authPrune.length > 0) reportAuthPrune(applyAuthPrune(projectRoot, authPrune));
 
     if (primary) {
-      const brandColorsPath = path.join(projectRoot, "client", "config", "brandColors.ts");
-      fs.writeFileSync(brandColorsPath, writeBrandColors(fs.readFileSync(brandColorsPath, "utf8"), primary));
-      log("Wrote: client/config/brandColors.ts", "green");
+      const brandThemePath = path.join(projectRoot, "shared", "config", "brandTheme.ts");
+      fs.writeFileSync(brandThemePath, writeBrandColors(fs.readFileSync(brandThemePath, "utf8"), primary));
+      log("Wrote: shared/config/brandTheme.ts", "green");
     }
 
     const stale: string[] = [];

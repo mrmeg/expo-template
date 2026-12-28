@@ -5,7 +5,7 @@ renderEmail, what it refuses, sending with SES v2 and fetch, Cognito and code
 detection, previews and the CLI, writing email words, translations),
 LLM_USAGE.md (setup and rules), llms-full.md (expanded reference).
 
-Entrypoint — `@mrmeg/email` (brand, blocks, render, thirteen default
+Entrypoint — `@mrmeg/email` (brand, blocks, render, default
 templates, Cognito templates, SES v2 input; pure functions, every runtime);
 bin `mrmeg-email` (`preview`, `cognito`).
 
@@ -23,5 +23,12 @@ Rules:
 - A code email keeps the code the only run of digits, after "verification code
   is".
 - Words change through `options.copy`, `footerCopy` and `lang`.
+- Links come from a configured origin, `to` from the server's own lookup; never
+  user text in `copy` or `trustedHtml`.
+- Design comes from `emailThemeFromKit(tokens)`, never retyped values.
+- Template data is cut or kept, never refused for its words or length; invite
+  words and greeting names lose their links.
+- In a Cognito CustomMessage trigger use `cognitoMessage`, never
+  `verificationCode("{####}")`.
 - `contactFormReceipt` repeats nothing the visitor typed.
 - The package sends nothing: `toSesV2Input` builds the SES v2 `SendEmail` input.

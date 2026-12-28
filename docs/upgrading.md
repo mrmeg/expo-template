@@ -219,6 +219,17 @@ follow the "Consumer migration" sections of the
 
 ## Template changes to carry into an existing app
 
+### Emails that follow the app's design (`@mrmeg/email` 0.2.0)
+
+`client/config/brandColors.ts` is now `shared/config/brandTheme.ts`, with corners and font
+names beside the colors, and `server/email/brand.ts` builds the email brand from it.
+
+1. Move your colors into `brandColors` in the new file, and change the import in
+   `app/+html.tsx`, `client/features/app/appStyleStore.ts`, `scripts/init.ts` and the tests.
+2. Take `emailThemeFromKit({ … })` in `server/email/brand.ts`, keeping your own edits.
+3. Follow the package's [changelog](../packages/email/CHANGELOG.md), look at
+   `bun run email:preview`, then store the Cognito emails again with `bun run auth:emails`.
+
 ### Media ownership (`@mrmeg/expo-media` 0.8.0)
 
 Before this change, any signed-in user could read, list and delete every user's media:
