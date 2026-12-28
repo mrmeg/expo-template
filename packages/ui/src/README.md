@@ -70,7 +70,8 @@ They differ in ways the test suite does not check:
 - A callback handed to apps keeps a block body. `() => close()` returns what
   the app's handler returned, and inside their `useEffect` React calls that.
 - An `asChild` primitive clones its direct child, so markup placed there
-  cannot become a wrapper component.
+  cannot become a wrapper component: `Dialog`'s web overlay once lost its
+  `z-index` that way.
 - Importing a module registers its `StyleSheet.create` styles on web, and a
   plain object stays an inline style. Moving a style can change either.
 - An exported type in `components/` must not name a type from `internal/`: a
