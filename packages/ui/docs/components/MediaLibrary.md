@@ -32,6 +32,7 @@ const selection = useKeySelection(files.map((file) => file.key));
 ```
 
 - `MediaTile` is memoized, so pass callbacks with a stable identity; an inline arrow redraws every tile on every render. `useKeySelection`'s functions are already stable.
+- `mediaGridLayout(width, options)` and `useMediaGridLayout` give the same columns and tile size to a grid of your own.
 - `MediaGrid` is a `FlatList`, so it redraws tiles only when `extraData` changes: pass the selection there. It remounts when the column count changes, because `numColumns` cannot change on a mounted list, so scroll position resets on a resize across a column boundary.
 - The delete chip and `MediaSelectionBar`'s Delete only report the press. Confirm in your own dialog before deleting.
 - Call `useKeySelection`'s `remove(keys)` once a delete succeeds. It prunes keys only when they leave the visible list, and the list may still show the deleted items until it refetches.
