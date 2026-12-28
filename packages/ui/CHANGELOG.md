@@ -7,7 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 No app code has to change. In an app with its own `primary`, a toggle's or chip's
 label can come out a shade darker or lighter, where it was hard to read before (the
-first entry under Fixed). Nothing else looks different until an app asks for it. Run
+first entry under Fixed). On a `Screen` with `scroll`, a button answers the first tap
+while the keyboard is up. A `Drawer` or `BottomSheet` without `open` now calls the
+`onOpenChange` it was given. Nothing else changes until an app asks for it. Run
 `bunx expo-ui-agents` again: its section has one new line.
 
 ### Added
@@ -28,6 +30,10 @@ first entry under Fixed). Nothing else looks different until an app asks for it.
 - **Docs: the examples show the plain form.** `SectionHeader` is shown as a title
   without a sentence under it, and `EmptyState` from the left without an icon. Both
   components render as before.
+- **iOS and Android: on a `Screen` with `scroll`, a button works on the first tap while
+  the keyboard is up.** The first tap only closed the keyboard, React Native's default.
+  A tap beside a control still closes the keyboard. An app that sets
+  `keyboardShouldPersistTaps` in `scrollProps` keeps its own.
 - **`LLM_USAGE.md` says how to choose tabs, what a first screen shows, and to compare a
   screen side by side** with the same screen in two other apps before calling it done.
 
@@ -41,6 +47,17 @@ first entry under Fixed). Nothing else looks different until an app asks for it.
   worst), and the label is then black or white. A color that already read is unchanged,
   and so are edges and fills. A theme with a near-white page and a near-black card gets
   the grey that reads best on both.
+- **Menus, select lists, popovers and tooltips keep 8 pt from the window's edge.** One
+  opened near the side of a phone was moved inward to fit and ended up touching the
+  edge, where the safe area is 0. On web this applies to `DropdownMenu`; the others
+  place themselves there. Pass `insets` to `PopoverContent` to set your own.
+- **Android: the first tap after a `BottomSheet` is no longer lost on a `Screen` with
+  `scroll`.** It was when a Back swipe had hidden the keyboard inside the sheet. A
+  `ScrollView` of the app's own around a sheet needs `keyboardShouldPersistTaps="always"`
+  for this; `"handled"` is not enough.
+- **`Drawer` and `BottomSheet` call `onOpenChange` without `open`.** One that keeps its own
+  state (`defaultOpen`, or neither prop) never called it, and neither did a rail
+  `Drawer` its `onExpandedChange`. Each opening and closing is now reported once.
 - **Web: `aria-describedby` on `Dialog.Content` reaches the dialog.** It landed on a view
   inside, so `aria-describedby={undefined}`, which says a dialog has no description, still
   logged a warning in development, and an id of the app's own described nothing.

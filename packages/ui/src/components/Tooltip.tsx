@@ -4,6 +4,7 @@ import { Slot } from "@rn-primitives/slot";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
+import { useOverlayInsets } from "../hooks/useOverlayInsets";
 import { spacing } from "../constants/spacing";
 import { durations, easings } from "../constants/motion";
 import { usePresence } from "../hooks/usePresence";
@@ -123,6 +124,7 @@ function TooltipContent({
 }: TooltipContentProps) {
   const { theme, getContrastingColor } = useTheme();
   const overlayEdge = useOverlayEdge();
+  const insets = useOverlayInsets();
   const open = React.useContext(TooltipOpenContext);
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.instant);
@@ -224,6 +226,7 @@ function TooltipContent({
                     side={side}
                     align={align}
                     sideOffset={sideOffset}
+                    insets={insets}
                     style={contentStyle}
                     {...props}
                   />

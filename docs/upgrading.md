@@ -76,6 +76,13 @@ Look for these, which can change a test or a screen:
 - `Toggle`, and `outline` or `chip` items of a `ToggleGroup`, in an app with its own
   `primary`: a label that was hard to read is a shade darker or lighter. Drop a label color
   the app set only for that.
+- `Screen` with `scroll`, on iOS and Android: a button now works on the first tap while the
+  keyboard is up. Drop a `keyboardShouldPersistTaps: "handled"` the app passes for that.
+- A `ScrollView` of the app's own around a `BottomSheet`: give it
+  `keyboardShouldPersistTaps="always"`. With `"handled"`, Android loses the first tap after
+  a Back swipe hid the keyboard in the sheet.
+- An `onOpenChange` on a `Drawer` or `BottomSheet` that has no `open`: it was never called and
+  now is. Look at what it does.
 - A `Dialog` without a description that warns on web: `aria-describedby={undefined}` on
   `Dialog.Content` now silences it.
 - A test that finds a labeled web `Select` as a `button`: it is a `combobox`.

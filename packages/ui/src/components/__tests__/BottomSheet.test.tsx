@@ -15,6 +15,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { BottomSheet, bottomSheetAncestorClaimWarning } from "../BottomSheet";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
+import { Screen } from "../Screen";
 import { spacing } from "../../constants/spacing";
 import { configureExpoUiI18n } from "../../lib/i18n";
 import { resetAncestorClaimWarningForTests } from "../keyboardDismiss";
@@ -823,6 +824,16 @@ describe("BottomSheet onDismissed", () => {
     );
   }
 
+  it("tells onOpenChange once when a sheet that keeps its own state closes", async () => {
+    const onOpenChange = jest.fn();
+    await render(sheet({ defaultOpen: true, onOpenChange }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await fireNativeClose();
+
+    expect(onOpenChange.mock.calls).toEqual([[false]]);
+  });
+
   it("fires once after the native sheet reports its dismissal, not when open flips to false", async () => {
     const onDismissed = jest.fn();
     const onOpenChange = jest.fn();
@@ -1233,5 +1244,40 @@ describe("BottomSheet i18n accessibility labels", () => {
     );
     expect(screen.getAllByLabelText("Close filters")).toHaveLength(1);
     expect(screen.queryByLabelText("Cerrar")).toBeNull();
+  });
+});
+
+describe("the Screen a sheet is written in", () => {
+  const taps = () => screen.getByTestId("page", { includeHiddenElements: true }).props.keyboardShouldPersistTaps;
+  const page = (open: boolean) => (
+    <Screen edges={[]} scroll testID="page">
+      <BottomSheet open={open} onOpenChange={() => {}}>
+        <BottomSheet.Content>
+          <Text>Body</Text>
+        </BottomSheet.Content>
+      </BottomSheet>
+    </Screen>
+  );
+
+  it("takes no touch while the sheet is open on Android, and does again once it closes", async () => {
+    await withPlatform("android", async () => {
+      const { rerender, unmount } = await render(page(false));
+      expect(taps()).toBe("handled");
+      await rerender(page(true));
+      expect(taps()).toBe("always");
+      await rerender(page(false));
+      expect(taps()).toBe("handled");
+      await rerender(page(true));
+      await unmount();
+      await render(page(false));
+      expect(taps()).toBe("handled");
+    });
+  });
+
+  it("is left alone on iOS, where the touch's end arrives", async () => {
+    await withPlatform("ios", async () => {
+      await render(page(true));
+      expect(taps()).toBe("handled");
+    });
   });
 });

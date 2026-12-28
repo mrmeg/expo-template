@@ -12,6 +12,7 @@ import { Icon } from "./Icon";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
+import { useOverlayInsets } from "../hooks/useOverlayInsets";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
 import { durations, easings } from "../constants/motion";
@@ -27,7 +28,6 @@ import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as DropdownMenuPrimitive from "./overlayPrimitives/dropdownMenu";
 import type { IconName } from "./Icon";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 // Re-export primitives that don't need styling. Annotated with `typeof` for
 // portable declaration emit — see the note in Dialog.tsx (TS2883).
 const DropdownMenu: typeof DropdownMenuPrimitive.Root = DropdownMenuPrimitive.Root;
@@ -295,7 +295,7 @@ function DropdownMenuContent({
 }: DropdownMenuContentProps) {
   const { theme } = useTheme();
   const overlayEdge = useOverlayEdge();
-  const insets = useSafeAreaInsets();
+  const insets = useOverlayInsets();
   const { open, onOpenChange } = DropdownMenuPrimitive.useRootContext();
   const { mounted, shown, onTransitionEnd, transition } = useMenuPresence(open);
   useFloatingOverlay(open, () => onOpenChange(false));

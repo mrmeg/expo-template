@@ -18,6 +18,7 @@ import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
+import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { webFixedFill } from "../lib/webDocumentScroll";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
@@ -264,15 +265,8 @@ function useDialogOpen({ open: controlled, defaultOpen = false, onOpenChange }: 
     if (controlled === undefined) setUncontrolled(next);
     else if (next !== open) onOpenChange?.(next);
   };
-  // An uncontrolled dialog reports what was committed, as the primitive does: two
-  // requests to close in one batch (an action that also closes the overlays) are
-  // one change.
-  const reported = React.useRef(uncontrolled);
-  React.useEffect(() => {
-    if (reported.current === uncontrolled) return;
-    reported.current = uncontrolled;
-    if (controlled === undefined) onOpenChange?.(uncontrolled);
-  }, [uncontrolled, controlled, onOpenChange]);
+  // As the primitive does: an action that also closes the overlays is one change.
+  useReportUncontrolled(uncontrolled, controlled !== undefined, onOpenChange);
   useFloatingOverlay(open, () => change(false), "dialog");
   return { open, onOpenChange: change };
 }

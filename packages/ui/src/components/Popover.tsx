@@ -1,6 +1,7 @@
 import { TextClassContext, TextColorContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
+import { useOverlayInsets } from "../hooks/useOverlayInsets";
 import { spacing } from "../constants/spacing";
 import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
@@ -25,7 +26,6 @@ import {
   ViewProps,
   type ViewStyle,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { palette } from "../constants/colors";
 
@@ -129,7 +129,7 @@ function moveTab(
  * The content that appears in the popover overlay. `side` is a preference: on
  * native the popover opens on the other side when the content does not fit
  * and there is more room there, caps its height to the room, and scrolls.
- * A `style` merges over the themed surface; `insets` default to the safe area.
+ * A `style` merges over the themed surface; `insets` default to the safe area, at least 8 pt a side.
  *
  * Fades in and out (and the card scales from 0.98): the portal, overlay and
  * content are force-mounted and rendered while `usePresence` keeps them, and
@@ -148,7 +148,7 @@ function PopoverContent({
   ...props
 }: PopoverContentProps) {
   const { theme, getContrastingColor } = useTheme();
-  const safeAreaInsets = useSafeAreaInsets();
+  const overlayInsets = useOverlayInsets();
   const { open, onOpenChange } = PopoverPrimitive.useRootContext();
   const reduceMotion = useReducedMotion();
   const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
@@ -275,7 +275,7 @@ function PopoverContent({
         <TextClassContext.Provider value="">
           {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
           <WebDocumentScrollOff>
-            <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} {...webFocus} />
+            <PopoverCard insets={insets ?? overlayInsets} motionStyle={cardMotion} {...props} {...webFocus} />
           </WebDocumentScrollOff>
         </TextClassContext.Provider>
       </TextColorContext.Provider>

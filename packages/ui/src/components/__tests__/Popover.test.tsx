@@ -95,9 +95,9 @@ describe("PopoverContent surface", () => {
     });
   });
 
-  it("defaults insets to the safe area and lets a caller's insets win", async () => {
+  it("defaults insets to the safe area, at least 8 a side, and lets a caller's insets win", async () => {
     await renderContent();
-    expect(screen.getByTestId("content").props.insets).toEqual(SAFE_AREA);
+    expect(screen.getByTestId("content").props.insets).toEqual({ ...SAFE_AREA, left: 8, right: 8 });
 
     await renderContent({ insets: { top: 5, bottom: 6 } });
     expect(screen.getByTestId("content").props.insets).toEqual({ top: 5, bottom: 6 });
