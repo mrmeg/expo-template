@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { runCli, type CliIo } from "../cli";
 import { defineEmailBrand } from "../index";
-import { DEFAULT_TEMPLATES } from "../templates/registry";
+import { DEFAULT_TEMPLATES, PREVIEW_VARIANTS } from "../templates/registry";
 
 let dir: string;
 beforeEach(() => {
@@ -29,12 +29,16 @@ test("preview writes .html and .txt for every template, and an index", async () 
   const { out, io: cli } = io();
   expect(await runCli(["preview", "--out", "previews"], cli)).toBe(0);
   const files = readdirSync(join(dir, "previews")).sort();
-  const expected = DEFAULT_TEMPLATES.flatMap((template) => [`${template.name}.html`, `${template.name}.txt`]).concat("index.html").sort();
+  const all = [...DEFAULT_TEMPLATES, ...PREVIEW_VARIANTS];
+  const expected = all
+    .flatMap((template) => [`${template.name}.html`, `${template.name}.txt`])
+    .concat("index.html", "cognito-verification.html", "cognito-invite.html")
+    .sort();
   expect(files).toEqual(expected);
   expect(readFileSync(join(dir, "previews", "receipt.txt"), "utf8")).toMatch(/^Subject: Your Acme receipt\n\n/);
   const index = readFileSync(join(dir, "previews", "index.html"), "utf8");
   for (const template of DEFAULT_TEMPLATES) expect(index).toContain(`href="${template.name}.html"`);
-  expect(out.join("\n")).toMatch(/wrote 13 templates for Acme to previews \(largest HTML: \w+, \d+ bytes of 100000\)/);
+  expect(out.join("\n")).toMatch(/wrote \d+ previews of \d+ templates for Acme to previews \(largest HTML: \w+, \d+ bytes of 100000\)/);
 });
 
 test("cognito writes the two templates and their subjects", async () => {

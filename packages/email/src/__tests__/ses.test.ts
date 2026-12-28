@@ -36,10 +36,10 @@ test("carries the unsubscribe headers as SES header objects", () => {
 
 test("an email with List-Unsubscribe goes to one recipient per send", () => {
   const email = notification(sampleBrand, { title: "Weekly summary", body: "Here's your week.", kind: "bulk", unsubscribe: { url: "https://acme.example.com/u/abc" } });
-  expect(() => toSesV2Input(email, { to: ["a@example.org", "b@example.org"] })).toThrow(
+  expect(() => toSesV2Input(email, { to: ["a@example.org", "b@example.org"], multipleRecipients: true })).toThrow(
     /toSesV2Input: this email carries List-Unsubscribe, so it goes to one recipient per send; options\.to has 2/,
   );
-  expect(() => toSesV2Input(verificationCode(sampleBrand, { code: "1" }), { to: ["a@example.org", "b@example.org"] })).not.toThrow();
+  expect(() => toSesV2Input(verificationCode(sampleBrand, { code: "1" }), { to: ["a@example.org", "b@example.org"], multipleRecipients: true })).not.toThrow();
 });
 
 describe("From", () => {

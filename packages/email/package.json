@@ -1,6 +1,6 @@
 {
   "name": "@mrmeg/email",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "description": "Branded, client-safe transactional and bulk email from one brand object: escaped blocks, a table layout that holds up in Gmail, Apple Mail and Outlook, plain-text parts, default templates for the mail every app sends, Cognito templates and SES v2 input. Pure functions over strings; sends nothing itself.",
   "keywords": [

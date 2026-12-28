@@ -2,12 +2,14 @@
  * The color of the main button, worked out for both themes.
  *
  * `bun run init --primary "#8A3B12"` writes the result into
- * `client/config/brandColors.ts`. It runs here and not in the app, so no color
+ * `shared/config/brandTheme.ts`. It runs here and not in the app, so no color
  * math ships to a visitor.
  */
 
 /** The page behind the button in each theme (`background` in the kit's palette). */
 const PAGE = { light: "#FFFFFF", dark: "#0A0A0A" } as const;
+/** Where a link is hardest to read: a card, which in dark is lighter than the page. */
+const CARD = { light: "#FFFFFF", dark: "#171717" } as const;
 const INK = { onDark: "#FFFFFF", onLight: "#171717" } as const;
 /** WCAG AA: text, and the edge of a control. */
 const TEXT_CONTRAST = 4.5;
@@ -71,7 +73,7 @@ function inkOn(fill: string): string {
 }
 
 export function deriveBrandColors(primary: string): { light: BrandScheme; dark: BrandScheme } {
-  const scheme = (page: string, away: string): BrandScheme => {
+  const scheme = (page: string, card: string, away: string): BrandScheme => {
     // The fill keeps the color as given unless the button would melt into the page.
     const fill = until(primary, away, page, EDGE_CONTRAST);
     const ink = inkOn(fill);
@@ -80,16 +82,16 @@ export function deriveBrandColors(primary: string): { light: BrandScheme; dark: 
       primaryForeground: ink,
       accent: fill,
       accentForeground: ink,
-      link: until(primary, away, page, TEXT_CONTRAST),
+      link: until(primary, away, card, TEXT_CONTRAST),
     };
   };
-  return { light: scheme(PAGE.light, "#000000"), dark: scheme(PAGE.dark, "#FFFFFF") };
+  return { light: scheme(PAGE.light, CARD.light, "#000000"), dark: scheme(PAGE.dark, CARD.dark, "#FFFFFF") };
 }
 
-/** `client/config/brandColors.ts` with the colors in place of the empty default. */
+/** `shared/config/brandTheme.ts` with the colors in place of the empty default. */
 export function writeBrandColors(source: string, primary: string): string {
   const declaration = /export const brandColors: ColorOverrides = \{[\s\S]*?\n?\};/;
-  if (!declaration.test(source)) throw new Error("client/config/brandColors.ts has no `brandColors` to fill in.");
+  if (!declaration.test(source)) throw new Error("shared/config/brandTheme.ts has no `brandColors` to fill in.");
   const { light, dark } = deriveBrandColors(primary);
   const block = (name: string, scheme: BrandScheme) =>
     [

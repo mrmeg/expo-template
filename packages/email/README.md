@@ -2,7 +2,7 @@
 
 Branded HTML and plain-text email, as pure functions over strings. Define the
 brand once (name, origin, logo, colours, footer), build an email from a handful
-of blocks or take one of thirteen default templates, and get back the subject,
+of blocks or take one of the default templates, and get back the subject,
 the HTML, the text part, the From and Reply-To, and the unsubscribe headers. The
 HTML is the kind every client renders: nested presentation tables, inline light
 styles, one dark-mode layer, no web fonts, no scripts.
@@ -10,10 +10,7 @@ styles, one dark-mode layer, no web fonts, no scripts.
 It sends nothing. Hand the result to SES (`toSesV2Input` builds the `SendEmail`
 input), Resend, Postmark or any other transport.
 
-**Status:** not on npm yet. Its first release is pending, so the command below
-does not resolve today. This repo uses it as a workspace package
-(`"@mrmeg/email": "workspace:*"`) for its Cognito emails (`bun run auth:emails`)
-and its previews (`bun run email:preview`).
+**Status:** on npm.
 
 ```bash
 bun add @mrmeg/email
@@ -72,7 +69,11 @@ defineEmailBrand({
   },
   colors: { light: { accent: "#0F766E" }, dark: { accent: "#5EEAD4", accentText: "#042F2E" } },
   fonts: { sans: "Inter", heading: "Inter", mono: "JetBrains Mono" },
-  radius: 14,                                 // card; inset 12, button 10
+  radius: 14,                                 // card; inset 12, button 10. Or { card, inset, button }
+  spacing: { xl: 40 },                        // any space step; the layout follows
+  fontSizes: { body: 16 },                    // any type step; line heights follow
+  tones: { light: { success: "#166534" } },   // callout hues
+  copyPage: "https://acme.com/copy",          // optional; see Copying
   from: { email: "hello@acme.com" },          // name defaults to the brand name
   replyTo: "support@acme.com",                // default: support.email
   support: { email: "support@acme.com", url: "https://acme.com/help" },
@@ -151,6 +152,43 @@ colours. `sender` changes the picture, not the words: the default copy still say
 `footerCopy` where the reader should turn to the business. Set From ("Marsh Lane Flowers via
 Acme") and Reply-To where you send.
 
+### Following the app's design
+
+`emailThemeFromKit` turns design tokens into brand fields, so the brand never
+repeats them:
+
+```ts
+import { defineEmailBrand, emailThemeFromKit } from "@mrmeg/email";
+import { spacing } from "@mrmeg/expo-ui/constants/spacing";
+
+const brand = defineEmailBrand({
+  name: "Acme",
+  url: "https://acme.com",
+  ...emailThemeFromKit({ colors: brandColors, shape: brandShape, fonts: brandFonts, spacing }),
+});
+```
+
+| Token | In the email |
+|---|---|
+| `surfaceSunken`, `card`, `muted` | page, card, code box and details panel |
+| `foreground`, `textDim`, `mutedForeground` | headings, body, footer and labels |
+| `primary`, `primaryForeground`, `link` | button, its label, links |
+| `border`, `borderStrong` | card and rules, panel edges |
+| `success`, `warning`, `destructive` | callout tints |
+| `shape.card`, `shape.button` | corners (up to 40 px) |
+| `spacing` `xxs` to `xl`, `rowPaddingY` | every padding and gap; a button stays at least 44 px tall |
+| `fontSizes` `xl`, `lg`, `body`, `base` | title, section heading, body, details and footer |
+| `fonts` | asked for first; nothing is loaded |
+
+It never throws. A colour that is not hex keeps the default, and a text colour
+under 4.5:1 is nudged until it reads, so a theme change cannot stop sign-in mail.
+
+For the open layout or a dark-only product, name it here so the colours are
+fitted to it: `emailThemeFromKit(tokens, { layout: "open", scheme: "dark" })`.
+
+In the Expo template this is done: edit `shared/config/brandTheme.ts`, or run
+`bun run init --primary "#7C3AED"`, and the app and its emails both follow.
+
 ## Default templates
 
 Each is `(brand, data, options?) => RenderedEmail`, built only from the blocks
@@ -205,10 +243,22 @@ Notes on a few of them:
   form that mails the sender a copy of their own message is an open relay:
   anyone can type someone else's address and a spam message, and your domain
   delivers it. The receipt only says the message arrived.
-- Text from outside the app that looks like a template (`{{name}}` in an error,
-  a visitor's name or topic) is split with a zero-width space in `opsAlert`,
-  `contactFormRelay` and `invite`, so it reads the same and is not taken for an
-  unfilled placeholder. A quoted message or note is kept exactly as typed.
+- What a template is given is someone's words, so it never stops the email. A
+  `{{` in it is text, shown as typed (never feed a rendered email through a
+  template engine such as an SES stored template, which would evaluate it).
+  Text that is too long is cut with "…", a subject at 140 characters, and a
+  receipt shows 50 items and "And N more".
+- Words a user picks that reach another inbox under your brand cannot carry a
+  link: in `invite` (inviter, group, note) and in the `welcome` and `letter`
+  names, URLs are dropped, a dot that would make a link becomes a space
+  (`evil.test` reads `evil test`, and so `Node.js` reads `Node js`), and
+  invisible formatting goes. Names stop at 40 characters, groups at 60, notes
+  at 500. Anything else you pass, such as a notification's body, is shown as
+  given: filter it yourself when another user wrote it.
+- `contactFormRelay` shows an address that cannot be a Reply-To (not an
+  address, or outside ASCII) and leaves Reply-To off, saying so in the email.
+- `opsAlert` always renders: an empty summary gets stand-in words and a `url`
+  no button can carry (an internal host) is shown as text.
 
 ## Blocks and `renderEmail`
 
@@ -246,12 +296,12 @@ const email = renderEmail({
 | `callout(tone, ...inline)` | a tinted box for the one thing the reader must not miss; `tone` is `info`, `success`, `warning` or `danger` |
 | `button(label, url)` | one filled button, a table cell Outlook fills too; a text link in letter mode |
 | `code(value)` | the one-time code, in the brand's `codeLook`: one unbroken text node, `letter-spacing` for the gaps, `user-select: all`; any string, so `{####}` passes |
-| `details(rows, total?)` | label and value rows in an inset panel; a row's `quantity` adds a column, so an order reads item, quantity, amount |
+| `details(rows, total?)` | label and value rows in an inset panel, labels as row headers; a row's `quantity` adds a column; `copyable: true` makes a value fixed-width and selects it whole on tap |
 | `ruled(rows)` | a form's cells between 2 px lines in `colors.rule`, like a job ticket: each row holds one or two `{ label, value, note? }` cells |
 | `quote(text, cite?)` | someone else's words, line breaks kept |
 | `image({ url, alt, width, height })` | an https image at a fixed size |
 | `signature({ name, role? })` | a name and role |
-| `trustedHtml(html, text)` | the one escape hatch: HTML inserted as written (no `<script>`, `<style>`, `<link>`, `<iframe>`, `<object>`, `<embed>`, `<form>`), and its text for the text part. Named so a reviewer can find every use |
+| `trustedHtml(html, text)` | the one escape hatch: HTML inserted as written and **not sanitised**, so never anything a user typed. It refuses a few tags (`<script>`, `<style>`, `<iframe>`…) to catch a mistake; handlers, `javascript:` links and broken markup all pass. Named so a reviewer can find every use |
 
 `product` mode is the product's own voice: the page background, the logo (or
 the name), one card up to 520 px, the footer under it. `letter` mode is mail
@@ -273,13 +323,73 @@ The footer always names the sender ("Sent by Acme", linked to the origin) and,
 when set, the legal name, the address, a support line, and "Unsubscribe" and
 "Email preferences".
 
+## Security
+
+What the package enforces:
+
+- Every string is escaped. A block, a link or a brand counts only when this
+  package's functions built it, so parsed JSON cannot forge one. Store or queue
+  the data and the brand's input, and build from them. A copy of a `trustedHtml`
+  block is refused too.
+- A brand is frozen, and every render checks each of its fields that reaches a
+  style, an attribute or a header, so a changed copy cannot carry markup.
+- Subjects and sender names cannot hold encoded words; addresses and `mailto:`
+  links cannot smuggle recipients; more than one `to` needs
+  `multipleRecipients: true`.
+- Errors never echo a URL's path or query, or the text around a bad placeholder.
+- The templates with token links opt out of SES click tracking
+  (`ses:no-track`). With your own, pass `noTracking: true`.
+
+What stays with the app:
+
+- **Build links from a configured origin, never the request's Host or
+  `X-Forwarded-Host`.** A forged header otherwise puts a working reset token in
+  a link to the attacker's site, signed by your brand.
+- **Look the recipient up on the server.** Never pass `to` from a request body.
+- **`copy` is code, not data.** Its placeholders are filled, so user text in it
+  could pull the code into a subject.
+- **Filter one user's words before they reach another** with
+  `unlinkUserText(value, max)`, wherever a template does not already.
+- **Pass `literalText: true` to `renderEmail`** when blocks hold what someone
+  typed. Otherwise typing `{{` stops that email, a security notice included.
+- **Keep each typed value in its own span or row**:
+  `paragraph("New sign-in from ", bold(device), ". If this wasn't you, reset your password.")`.
+  Inside one string, padding in the value could push your warning out.
+- **`welcome` step URLs are links under your brand**: take them from your code,
+  never from a request. Receipt labels, plan names and notification titles are
+  shown as given, and a mail client may link a domain in them.
+- **Pass `noTracking: true`** to `notification` or `letter` when the action's
+  link carries a token.
+- **Rate-limit every send** by recipient, sender and network. The package keeps
+  no state, so it cannot.
+- `opsAlert` sends error text as given: strip secrets first.
+
+## Copying
+
+Email runs no scripts, so:
+
+| To copy | What to use |
+|---|---|
+| A sign-in code | `code(value)`: one tap selects it whole; iOS offers it on the keyboard. |
+| A password, id or reference | `details([{ label, value, copyable: true }])` |
+| A coupon or join code | `copyCodeUrl(brand, value)`: `paragraph(link("Copy code", url))` opens `brand.copyPage`, a page you build that reads `#code=` and has a Copy button. `invite` adds it by itself |
+| An email's HTML, text or subject | the buttons in `index.html` from `mrmeg-email preview` |
+
+`copyCodeUrl` takes only capitals, digits and hyphens with at least one
+capital and at most 8 digits, 4 to 32 characters. Hold the page to the same rule,
+so no one can link to a sentence or a command shown on your domain, and never put
+a sign-in code in a URL.
+`codeDetectionWarnings(brand)` names brand fields whose digits compete with a
+code for iOS one-tap fill; the preview prints them.
+
 ## What it refuses
 
 `renderEmail`, and so every template, throws with the block and field named
 (`renderEmail: blocks[3] (button).url must be an absolute https URL, got
 "http://…"`) when:
 
-- a link, button or image is not absolute `https` on a public host, or names a
+- a link, button or image is not absolute `https` on a public host (private,
+  loopback and link-local addresses and `*.localhost` are not), or names a
   user before the host (`https://acme.com@evil.example/`); `mailto:` is fine in a
   `link`. `allowInsecureUrls: true` lets loopback hosts through for local
   development; nothing else ever passes. The trimmed URL that passed is the one
@@ -290,8 +400,11 @@ when set, the legal name, the address, a support line, and "Unsubscribe" and
   exempt, since they are someone else's words;
 - the HTML passes 100 KB (Gmail clips a message at about 102 KB).
 
-Templates also refuse their own missing data, and a `copy` override that names
-a word the template does not have or a `{placeholder}` it cannot fill.
+Templates cut or keep their data where `renderEmail` would refuse its subject,
+text or size (see [Default templates](#default-templates)); URLs and codes are
+checked all the same. They refuse their own missing data, and a `copy` override
+that names a word the template does not have, holds a `{{` or has a
+`{placeholder}` it cannot fill.
 
 ## Sending
 
@@ -332,18 +445,27 @@ and `ConfigurationSetName`. It throws when there is no From (neither
 transports take `subject`, `html`, `text`, `from`, `replyTo` and `headers` as
 they are.
 
+`to` is one address unless `multipleRecipients: true` is passed.
 Every address in `to` is shown to every recipient. To keep recipients from
 seeing each other, send one email per address. An email with `List-Unsubscribe`
 (bulk mail) must go one recipient per send, each with their own unsubscribe
-URL, so `toSesV2Input` refuses a `to` list for it.
+URL, so `toSesV2Input` refuses a `to` list for it. It also refuses what SES
+would: over 50 recipients, and a header outside printable ASCII or over 995
+characters.
 
 ## Cognito
 
 A Cognito user pool sends its own code emails from two stored templates:
-`VerificationMessageTemplate` (every code email: sign-up confirmation,
-email-code sign-in, password reset, attribute verification) and
+`VerificationMessageTemplate` (sign-up confirmation, password reset and
+attribute verification) and
 `AdminCreateUserConfig.InviteMessageTemplate` (the invitation for admin-created
-users). `cognitoTemplates(brand)` renders both through the same layout:
+users). `cognitoTemplates(brand)` renders both through the same layout. Both
+need the pool to send through SES.
+
+Email-code sign-in and email MFA do not use either: their template is
+`EmailMfaConfiguration` in `SetUserPoolMfaConfig`. Cognito refuses it while MFA
+is off, and setting it where it is absent turns on email as a second factor, so
+set it only where it already exists; otherwise use `cognitoMessage` below.
 
 ```ts
 import { cognitoTemplates } from "@mrmeg/email";
@@ -369,20 +491,49 @@ Cognito's rules, which `cognitoTemplates` checks (`assertCognitoTemplates`):
   (a zero-width joiner in a brand name, `U+200D`, is one). Only ASCII spaces
   count as whitespace, so `cognitoTemplates` writes a no-break space as `&#160;`.
 - Cognito sends the HTML as it is, so it is the same table layout with inline
-  light styles and the two `<style>` blocks. Images must be absolute `https`
+  light styles and the three `<style>` blocks. Images must be absolute `https`
   URLs.
 
-Cognito sends one verification template for every kind of code, so its words
-stay generic ("Your Acme verification code"). It does not fill `{####}` in a
+One verification template serves several kinds of code, so its words stay
+generic ("Your Acme verification code"). Cognito does not fill `{####}` in a
 subject, so the code cannot go there. To vary the words per event or language,
-use Cognito's CustomMessage Lambda trigger with `verificationCode` and its
-`purpose`.
+and to brand sign-in codes, use Cognito's CustomMessage Lambda trigger with
+`cognitoMessage(brand, purpose?, options?)`. Do not call `verificationCode`
+with the placeholder there: its preheader repeats the code, and Cognito fills
+`{####}` once.
+
+```ts
+import { cognitoMessage, type VerificationPurpose } from "@mrmeg/email";
+
+const PURPOSES: Record<string, VerificationPurpose> = {
+  CustomMessage_SignUp: "signUp",
+  CustomMessage_ResendCode: "signUp",
+  CustomMessage_Authentication: "signIn",
+  CustomMessage_ForgotPassword: "passwordReset",
+  CustomMessage_UpdateUserAttribute: "emailChange",
+  CustomMessage_VerifyUserAttribute: "emailChange",
+};
+
+export const handler = async (event: { triggerSource: string; response: { emailSubject?: string | null; emailMessage?: string | null } }) => {
+  const purpose = PURPOSES[event.triggerSource];
+  if (purpose) {
+    const { subject, html } = cognitoMessage(brand, purpose);
+    event.response.emailSubject = subject;
+    event.response.emailMessage = html;
+  }
+  return event; // anything else (the admin invite) keeps the pool's template
+};
+```
 
 Store the templates with Terraform or by hand from files:
 
 ```bash
-bunx mrmeg-email cognito --brand ./email-brand.mjs --out cognito-email
+bun run mrmeg-email cognito --brand ./email-brand.mjs --out cognito-email
 ```
+
+Use `bun run`, never a downloading runner: the bin's name is not the package's,
+so where the package is not installed those download and run whatever anyone
+published as `mrmeg-email`, with your AWS credentials in its environment.
 
 In the Expo template, `bun run auth:emails` renders them with the starter's
 brand and updates the pool (`--dry-run` to only render and check).
@@ -410,6 +561,10 @@ shaping the message so the phone recognises the code:
 mrmeg-email preview [--brand <module>] --out <dir>   # <template>.html and .txt for every template, and index.html
 mrmeg-email cognito [--brand <module>] --out <dir>   # verification-code.html, verification-code.subject.txt, invite.html, invite.subject.txt
 ```
+
+`preview` writes every template, the other forms of those that have several,
+Cognito's two, and an `index.html` with Copy buttons for each subject, HTML and
+text.
 
 `--brand` is a module whose default export is an `EmailBrand`, the input to
 `defineEmailBrand`, or a function that returns either; without it the sample brand, Acme, is used. Where the
@@ -452,6 +607,7 @@ contactFormReceipt(brand, {}, {
 ## Developing this package
 
 ```bash
+bun run docs:email                 # llms-full.md, from LLM_USAGE.md and this file
 bun run pkg email typecheck        # src and tests, then the main entry again with no Node, Bun or DOM types
 bun run pkg email test
 bun run pkg email build

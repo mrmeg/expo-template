@@ -127,7 +127,7 @@
     },
     "packages/email": {
       "name": "@mrmeg/email",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "mrmeg-email": "./dist/cli.js",
       },

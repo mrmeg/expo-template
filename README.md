@@ -55,7 +55,7 @@ The reusable parts are eight workspace packages under `packages/`:
 | [`@mrmeg/expo-metro`](packages/metro/README.md) | `withBundleOptimizations` for `metro.config.js`: tree shaking on every build, a zod locale stub; `expo-export-check` fails CI when an export lost code the app needs | Yes | Yes |
 | [`@mrmeg/expo-analytics`](packages/analytics/README.md) | First-party analytics on your own Postgres: trackers, ingest, reports, a dashboard | Yes | No |
 | [`@mrmeg/ops`](packages/ops/README.md) | Operation definitions and their transactional runtime | Not yet | Yes |
-| [`@mrmeg/email`](packages/email/README.md) | Branded HTML and plain-text email as pure functions; it sends nothing | Not yet | Yes |
+| [`@mrmeg/email`](packages/email/README.md) | Branded HTML and plain-text email as pure functions; it sends nothing | Yes | Yes |
 | [`@mrmeg/expo-purchases`](packages/purchases/README.md) | RevenueCat client, entitlement state, paywall gating, webhook helpers | Not yet | No |
 | [`@mrmeg/eslint-plugin-expo-ui`](packages/lint/README.md) | The design-system rules as ESLint diagnostics | Not yet | Yes |
 
@@ -128,7 +128,7 @@ bun run init --name "Acme" --tabs "Orders,Stock:package" --primary "#8A3B12" \
   [`docs/brand.md`](docs/brand.md#tabs).
 - **`--primary`** is the main button's color. The dark theme's, the button's label
   and the link color are worked out from it so text stays readable, and written to
-  `client/config/brandColors.ts`.
+  `shared/config/brandTheme.ts`.
 
 Without `--tabs` the app stays the component gallery, and `init` says so.
 

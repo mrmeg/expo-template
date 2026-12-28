@@ -76,7 +76,7 @@ describe("the code's look", () => {
     const { html } = render({ codeLook: "highlight", colors: { light: marked, dark: marked } }, [code("482916")]);
     expect(cellWith(html, "em-hl")).toContain("background-color:#FFD84A");
     expect(cellWith(html, "em-hl")).toContain("color:#1B2340");
-    expect(html).toContain(".em-hl{background-color:#FFD84A!important;color:#1B2340!important}");
+    expect(html).toContain(".em-hl{background-color:#FFD84A!important}\n.em-hl{color:#1B2340!important}");
     expect(() => defineEmailBrand({ ...base, colors: { dark: { highlight: "#FFD84A" } } })).toThrow(/colors\.dark\.highlightText/);
   });
 });

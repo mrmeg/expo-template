@@ -1,7 +1,10 @@
 import { button, details, finePrint, heading, paragraph, type Block, type DetailRow } from "../blocks";
 import type { EmailBrand } from "../brand";
-import { renderEmail, type RenderedEmail } from "../render";
-import { baseValues, breakPlaceholders, copyReader, optionalText, outsideLine, requireText, truncate, type TemplateOptions } from "./shared";
+import type { RenderedEmail } from "../render";
+import { renderTemplate } from "../renderTemplate";
+import { truncate } from "../text";
+import { assertHttpsUrl } from "../validate";
+import { anyText, baseValues, copyReader, outsideLine, type TemplateOptions } from "./shared";
 
 export interface OpsAlertData {
   /** The service, job or function that failed. */
@@ -21,6 +24,10 @@ export interface OpsAlertData {
 export const opsAlertCopy = {
   subject: "{product} alert: {service} failed",
   heading: "{service} failed",
+  serviceMissing: "A service",
+  detailLabel: "Detail",
+  summaryMissing: "No error message was given.",
+  linkLabel: "Link",
   atLabel: "When",
   environmentLabel: "Environment",
   button: "View details",
@@ -43,42 +50,53 @@ export const opsAlertSample: OpsAlertData = {
   url: "https://acme.example.com/admin/logs?service=billing-webhook",
 };
 
-/** An internal failure alert. Its text comes from errors, so `{{` in it is kept as text. */
+function canBeButton(url: string, allowInsecureUrls: boolean): boolean {
+  try {
+    assertHttpsUrl(url, "opsAlert: data.url", { allowInsecureUrls });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An internal failure alert. It must arrive whatever the failure looks like, so a long
+ * error is cut, an empty one gets stand-in words and a link no button can carry is shown as text.
+ */
 export function opsAlert(brand: EmailBrand, data: OpsAlertData, options: TemplateOptions<OpsAlertCopy> = {}): RenderedEmail {
-  const service = outsideLine(requireText("opsAlert", data?.service, "service"));
-  const summary = outsideLine(requireText("opsAlert", data.summary, "summary"));
-  const url = optionalText("opsAlert", data.url, "url");
-  const at = optionalText("opsAlert", data.at, "at");
-  const environment = optionalText("opsAlert", data.environment, "environment");
+  const named = outsideLine(anyText(data?.service));
+  const service = named || copyReader("opsAlert", opsAlertCopy, options.copy, baseValues(brand))("serviceMissing");
+  const reported = outsideLine(anyText(data?.summary));
+  const url = anyText(data?.url).trim() || undefined;
+  const at = anyText(data?.at).trim() || undefined;
+  const environment = anyText(data?.environment).trim() || undefined;
   const t = copyReader("opsAlert", opsAlertCopy, options.copy, { ...baseValues(brand), service: truncate(service, 60) });
+  const summary = reported || t("summaryMissing");
 
   const rows: DetailRow[] = [];
   if (environment) rows.push({ label: t("environmentLabel"), value: outsideLine(environment) });
   if (at) rows.push({ label: t("atLabel"), value: outsideLine(at) });
-  for (const [index, row] of (data.details ?? []).entries()) {
+  for (const row of Array.isArray(data?.details) ? data.details.slice(0, 501) : []) {
     rows.push({
-      label: outsideLine(requireText("opsAlert", row?.label, `details[${index}].label`)),
-      value: breakPlaceholders(String(row.value ?? "")),
+      label: outsideLine(anyText(row?.label)) || t("detailLabel"),
+      value: anyText(row?.value),
+      // Ids and errors get pasted into a search.
+      copyable: true,
     });
   }
 
+  const opens = url !== undefined && canBeButton(url, options.allowInsecureUrls === true);
+  if (url && !opens) rows.push({ label: t("linkLabel"), value: outsideLine(url) });
+
   const blocks: Block[] = [heading(t("heading")), paragraph(summary)];
   if (rows.length > 0) blocks.push(details(rows));
-  if (url) blocks.push(button(t("button"), url));
+  if (url && opens) blocks.push(button(t("button"), url));
   blocks.push(finePrint(t("ignore")));
 
-  return renderEmail({
-    brand,
-    mode: "product",
-    kind: "transactional",
+  return renderTemplate(brand, options, {
     subject: t("subject"),
     preheader: truncate(summary, 140),
     footerNote: t("footerNote"),
-    lang: options.lang,
-    dir: options.dir,
-    footerCopy: options.footerCopy,
-    sender: options.sender,
-    allowInsecureUrls: options.allowInsecureUrls,
     blocks,
   });
 }

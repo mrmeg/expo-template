@@ -38,6 +38,7 @@ const GENERATORS = [
     artifacts:
       "packages/ui/LLM_USAGE.md (index table), packages/ui/docs/components/index.md, packages/ui/llms-full.md",
   },
+  { script: "docs:email", artifacts: "packages/email/llms-full.md" },
   { script: "docs:llms", artifacts: "llms-full.txt, llms-examples.txt" },
 ];
 

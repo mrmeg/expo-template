@@ -1,6 +1,7 @@
 import { button, callout, finePrint, heading, paragraph, type Block } from "../blocks";
 import type { EmailBrand } from "../brand";
-import { renderEmail, type RenderedEmail } from "../render";
+import type { RenderedEmail } from "../render";
+import { renderTemplate } from "../renderTemplate";
 import { baseValues, copyReader, optionalText, type TemplateOptions } from "./shared";
 
 export type AccountDeletionStage = "scheduled" | "finalized";
@@ -59,18 +60,12 @@ export function accountDeletion(
         ]
       : [heading(t("finalizedHeading")), paragraph(t("finalizedBody")), finePrint(t("finalizedIgnore"))];
 
-  return renderEmail({
-    brand,
-    mode: "product",
-    kind: "transactional",
+  return renderTemplate(brand, options, {
+    // Its links carry tokens or codes.
+    noTracking: true,
     subject: stage === "scheduled" ? t("scheduledSubject") : t("finalizedSubject"),
     preheader: stage === "scheduled" ? t("scheduledWarning") : t("finalizedBody"),
     footerNote: t("footerNote"),
-    lang: options.lang,
-    dir: options.dir,
-    footerCopy: options.footerCopy,
-    sender: options.sender,
-    allowInsecureUrls: options.allowInsecureUrls,
     blocks,
   });
 }

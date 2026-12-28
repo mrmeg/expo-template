@@ -8,7 +8,7 @@
  * Everything here is plain data, so a brand can be defined at module scope in
  * any runtime.
  */
-import { assertEmailAddress, assertPlainLine, assertHttpsUrl } from "./validate";
+import { assertEmailAddress, assertHttpsUrl, assertPlainLine, shown } from "./validate";
 
 /** The colours one scheme of an email uses. */
 export interface EmailColors {
@@ -67,6 +67,41 @@ export interface CalloutColors {
   text: string;
 }
 
+/** The space steps an email is laid out on: the kit's names and, by default, its values. */
+export interface EmailSpacing {
+  xxs: number;
+  xs: number;
+  sm: number;
+  smd: number;
+  md: number;
+  mdl: number;
+  lg: number;
+  xl: number;
+  /** Above and below a `details` row. */
+  rowPaddingY: number;
+}
+
+/** The type steps an email uses: title `xl`, section heading `lg`, `body`; details, fine print and the footer `base`. */
+export interface EmailFontSizes {
+  xl: number;
+  lg: number;
+  body: number;
+  base: number;
+}
+
+/** The hues callouts tint from; `info` uses `link`. */
+export interface EmailTones {
+  success: string;
+  warning: string;
+  danger: string;
+}
+
+export interface EmailRadius {
+  card: number;
+  inset: number;
+  button: number;
+}
+
 export interface EmailLogoInput {
   /** Absolute https URL of the logo for light backgrounds. */
   url: string;
@@ -94,8 +129,16 @@ export interface EmailBrandInput {
   scheme?: "auto" | "dark";
   /** Family names; safe fallbacks are appended. A list is the whole stack, as written. Nothing is loaded. */
   fonts?: { sans?: EmailFontInput; heading?: EmailFontInput; mono?: EmailFontInput };
-  /** Card corner in px; the button and insets follow in proportion. Default 14 (button 10). An object sets each. */
-  radius?: number | { card?: number; inset?: number; button?: number };
+  /**
+   * Card corner in px; the button and insets follow in proportion. Or each by
+   * name; one left out follows the card. Default 14 (inset 12, button 10).
+   */
+  radius?: number | Partial<EmailRadius>;
+  /** Any of the space steps; the layout follows. */
+  spacing?: Partial<EmailSpacing>;
+  /** Any of the type steps; line heights follow. */
+  fontSizes?: Partial<EmailFontSizes>;
+  tones?: { light?: Partial<EmailTones>; dark?: Partial<EmailTones> };
   /** Default `card`. */
   layout?: EmailLayout;
   /** Default `box`. */
@@ -109,6 +152,20 @@ export interface EmailBrandInput {
   legalName?: string;
   /** Postal address on one line; required for bulk mail. */
   address?: string;
+  /**
+   * Your app's page with a Copy button for coupons and join codes, which reads the
+   * code from its `#` fragment. `copyCodeUrl` and `invite` link to it; unset, there is no link.
+   */
+  copyPage?: string;
+}
+
+// Set by `defineEmailBrand` alone, so a brand rebuilt from JSON, which skipped the
+// checks, is refused. A spread keeps it: `assertRenderableBrand` checks those.
+const DEFINED = Symbol.for("@mrmeg/email.brand");
+
+/** True for what `defineEmailBrand` returned, or a copy of it. */
+export function isDefinedBrand(value: unknown): value is EmailBrand {
+  return typeof value === "object" && value !== null && (value as { [DEFINED]?: unknown })[DEFINED] === true;
 }
 
 /** A validated brand with every default filled. Build it with `defineEmailBrand`. */
@@ -125,12 +182,15 @@ export interface EmailBrand {
   /** Complete CSS font stacks. */
   fonts: { sans: string; heading: string; mono: string };
   /** Corners in px. */
-  radius: { card: number; inset: number; button: number };
+  radius: EmailRadius;
+  spacing: EmailSpacing;
+  fontSizes: EmailFontSizes;
   from?: { name: string; email: string };
   replyTo?: string;
   support?: { email?: string; url?: string };
   legalName?: string;
   address?: string;
+  copyPage?: string;
 }
 
 /**
@@ -177,8 +237,12 @@ export const DEFAULT_EMAIL_COLORS: { light: EmailColors; dark: EmailColors } = {
   },
 };
 
+/** The kit's scales (`constants/spacing`, `constants/fontSizes`); a root test fails when they drift. */
+export const DEFAULT_EMAIL_SPACING: EmailSpacing = { xxs: 2, xs: 4, sm: 8, smd: 12, md: 16, mdl: 20, lg: 24, xl: 32, rowPaddingY: 10 };
+export const DEFAULT_EMAIL_FONT_SIZES: EmailFontSizes = { xl: 22, lg: 18, body: 15, base: 14 };
+
 /** Status hues the callouts tint from (the kit's `success`, readable `warning`, `destructive`). `info` uses the brand's `link`. */
-const TONE_BASES: Record<EmailScheme, Record<Exclude<CalloutTone, "info">, string>> = {
+const TONE_BASES: Record<EmailScheme, EmailTones> = {
   light: { success: "#15803D", warning: "#B45309", danger: "#DC2626" },
   dark: { success: "#4ADE80", warning: "#FBBF24", danger: "#F87171" },
 };
@@ -198,7 +262,7 @@ const MAX_LOGO_WIDTH = 520;
  * footer) on the card and on the page, links on the card, and what the code box
  * and the details panel hold (the code and values, labels, quantities).
  */
-const CONTRAST_PAIRS: readonly (readonly [keyof EmailColors, keyof EmailColors])[] = [
+export const CONTRAST_PAIRS: readonly (readonly [keyof EmailColors, keyof EmailColors])[] = [
   ["accentText", "accent"],
   ["text", "card"],
   ["heading", "card"],
@@ -212,7 +276,7 @@ const CONTRAST_PAIRS: readonly (readonly [keyof EmailColors, keyof EmailColors])
 ];
 
 /** Pairs that only an open layout draws: with no card, body text sits on the page. */
-const OPEN_CONTRAST_PAIRS: typeof CONTRAST_PAIRS = [
+export const OPEN_CONTRAST_PAIRS: typeof CONTRAST_PAIRS = [
   ["text", "page"],
   ["heading", "page"],
   ["link", "page"],
@@ -282,7 +346,7 @@ export function readableInk(color: string): string {
 }
 
 /** `amount` of `top` over `bottom`, mixed per channel in sRGB. */
-function mix(top: string, bottom: string, amount: number): string {
+export function mix(top: string, bottom: string, amount: number): string {
   const a = channels(top);
   const b = channels(bottom);
   const out = a.map((channel, index) => Math.round(channel * amount + (b[index] as number) * (1 - amount)));
@@ -294,8 +358,8 @@ function mix(top: string, bottom: string, amount: number): string {
  * tone (16% in dark) over the card and steps back toward the card until `heading`
  * and `link` on it read at 4.5:1, which always ends because both are checked on `card`.
  */
-function deriveCallouts(scheme: EmailScheme, colors: EmailColors): Record<CalloutTone, CalloutColors> {
-  const bases: Record<CalloutTone, string> = { info: colors.link, ...TONE_BASES[scheme] };
+function deriveCallouts(scheme: EmailScheme, colors: EmailColors, tones: EmailTones): Record<CalloutTone, CalloutColors> {
+  const bases: Record<CalloutTone, string> = { info: colors.link, ...tones };
   const start = scheme === "light" ? 0.1 : 0.16;
   const out = {} as Record<CalloutTone, CalloutColors>;
   for (const tone of CALLOUT_TONES) {
@@ -311,7 +375,7 @@ function deriveCallouts(scheme: EmailScheme, colors: EmailColors): Record<Callou
   return out;
 }
 
-const FONT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/;
+export const FONT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/;
 
 const GENERIC_FAMILIES = ["serif", "sans-serif", "monospace"];
 /** A list may also name the system faces that start with a hyphen (`-apple-system`). */
@@ -365,6 +429,20 @@ function positiveInteger(value: number, field: string, max: number, why = ""): n
   return value;
 }
 
+/** A scale with its overrides; every step a whole number of px from `min` to `max`. */
+function scale<T extends object>(defaults: T, overrides: Partial<T> | undefined, field: string, min: number, max: number): T {
+  const out = { ...defaults };
+  for (const [key, value] of Object.entries(overrides ?? {})) {
+    if (!Object.hasOwn(defaults, key)) throw new Error(`defineEmailBrand: ${field}.${key} is not a step of it (${Object.keys(defaults).join(", ")})`);
+    if (value === undefined) continue;
+    if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+      throw new Error(`defineEmailBrand: ${field}.${key} must be a whole number of px from ${min} to ${max}, got ${JSON.stringify(value)}`);
+    }
+    (out as Record<string, number>)[key] = value;
+  }
+  return out;
+}
+
 function optionalLine(value: string | undefined, field: string): string | undefined {
   if (value === undefined) return undefined;
   const trimmed = value.trim();
@@ -381,7 +459,8 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
   if (!name) throw new Error("defineEmailBrand: name is empty");
   assertPlainLine(name, "defineEmailBrand: name");
 
-  const url = assertHttpsUrl(input.url, "defineEmailBrand: url").replace(/\/+$/, "");
+  let url = assertHttpsUrl(input.url, "defineEmailBrand: url");
+  while (url.endsWith("/")) url = url.slice(0, -1);
 
   const scheme = oneOf(input.scheme, ["auto", "dark"], "scheme");
   const layout = oneOf<EmailLayout>(input.layout, ["card", "open"], "layout");
@@ -438,11 +517,22 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
     button: corners.button === undefined ? Math.round((card * 5) / 7) : corner(corners.button, "radius.button"),
   };
 
+  const tones = { light: { ...TONE_BASES.light }, dark: { ...TONE_BASES.dark } };
+  for (const side of ["light", "dark"] as const) {
+    for (const [key, value] of Object.entries(input.tones?.[side] ?? {})) {
+      if (!Object.hasOwn(TONE_BASES[side], key)) throw new Error(`defineEmailBrand: tones.${side}.${key} is not a tone (success, warning, danger)`);
+      if (value !== undefined) tones[side][key as keyof EmailTones] = normalizeHex(value, `tones.${side}.${key}`);
+    }
+  }
+  if (scheme === "dark") tones.light = { ...tones.dark };
+
   let support: EmailBrand["support"];
   if (input.support) {
     support = {};
     if (input.support.email !== undefined && input.support.email.trim() !== "") {
       support.email = assertEmailAddress(input.support.email, "defineEmailBrand: support.email");
+      // It becomes a mailto: link, where these add recipients or a hidden Bcc.
+      if (/[?%&#/]/.test(support.email)) throw new Error("defineEmailBrand: support.email cannot contain ? % & # or /");
     }
     if (input.support.url !== undefined && input.support.url.trim() !== "") {
       support.url = assertHttpsUrl(input.support.url, "defineEmailBrand: support.url");
@@ -470,13 +560,18 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
     scheme,
     layout,
     codeLook,
-    callouts: { light: deriveCallouts(scheme === "dark" ? "dark" : "light", colors.light), dark: deriveCallouts("dark", colors.dark) },
+    callouts: {
+      light: deriveCallouts(scheme === "dark" ? "dark" : "light", colors.light, tones.light),
+      dark: deriveCallouts("dark", colors.dark, tones.dark),
+    },
     fonts: {
       sans: fontStack(input.fonts?.sans, SANS_FALLBACK, "sans"),
       heading: fontStack(input.fonts?.heading ?? input.fonts?.sans, SANS_FALLBACK, "heading"),
       mono: fontStack(input.fonts?.mono, MONO_FALLBACK, "mono"),
     },
     radius,
+    spacing: scale(DEFAULT_EMAIL_SPACING, input.spacing, "spacing", 0, 64),
+    fontSizes: scale(DEFAULT_EMAIL_FONT_SIZES, input.fontSizes, "fontSizes", 11, 40),
   };
   if (logo) brand.logo = logo;
   if (from) brand.from = from;
@@ -486,5 +581,94 @@ export function defineEmailBrand(input: EmailBrandInput): EmailBrand {
   if (legalName) brand.legalName = legalName;
   const address = optionalLine(input.address, "address");
   if (address) brand.address = address;
-  return brand;
+  if (input.copyPage !== undefined) {
+    const copyPage = assertHttpsUrl(input.copyPage, "defineEmailBrand: copyPage");
+    if (/[?#]/.test(copyPage)) throw new Error("defineEmailBrand: copyPage must be a page's URL, with no ? or #");
+    brand.copyPage = copyPage;
+  }
+  Object.assign(brand, { [DEFINED]: true });
+  return deepFreeze(brand);
+}
+
+/** Freezes `value` and everything it holds, so a brand cannot change after it was checked. */
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const entry of Object.values(value)) deepFreeze(entry);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+const STORED_HEX = /^#[0-9A-F]{6}$/;
+/** A font stack as `defineEmailBrand` writes it: family names, quotes, commas. Nothing that ends a CSS value or an attribute. */
+const FONT_STACK = /^[A-Za-z0-9 _,'-]+$/;
+
+/**
+ * Throws unless every brand field that lands in a style, an attribute or a header
+ * is what `defineEmailBrand` would have written. Every render runs it, so a copy
+ * of a brand with fields put over it (`{ ...brand, colors }`) cannot carry markup
+ * or CSS into an email.
+ */
+export function assertRenderableBrand(brand: EmailBrand, context: string): void {
+  const fail = (field: string, value: unknown): never => {
+    throw new Error(`${context}: brand.${field} is not what defineEmailBrand writes, got ${shown(value)}; change the input and call defineEmailBrand() again`);
+  };
+  const hex = (field: string, value: unknown) => {
+    if (typeof value !== "string" || !STORED_HEX.test(value)) fail(field, value);
+  };
+  const whole = (field: string, value: unknown, min: number, max: number) => {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) fail(field, value);
+  };
+  const choice = (field: string, value: unknown, allowed: readonly string[]) => {
+    if (typeof value !== "string" || !allowed.includes(value)) fail(field, value);
+  };
+  const passes = (field: string, value: unknown, check: () => unknown) => {
+    try {
+      check();
+    } catch {
+      fail(field, value);
+    }
+  };
+  const https = (field: string, value: unknown) => passes(field, value, () => assertHttpsUrl(value, field));
+  const email = (field: string, value: unknown) => passes(field, value, () => assertEmailAddress(value, field));
+  const line = (field: string, value: unknown) => {
+    if (typeof value !== "string" || value.trim() === "") return void fail(field, value);
+    passes(field, value, () => assertPlainLine(value, field));
+  };
+
+  for (const side of ["light", "dark"] as const) {
+    for (const key of COLOR_KEYS) hex(`colors.${side}.${key}`, brand.colors?.[side]?.[key]);
+    for (const tone of CALLOUT_TONES) {
+      for (const part of ["background", "border", "text"] as const) hex(`callouts.${side}.${tone}.${part}`, brand.callouts?.[side]?.[tone]?.[part]);
+    }
+  }
+  for (const key of ["sans", "heading", "mono"] as const) {
+    const stack = brand.fonts?.[key];
+    if (typeof stack !== "string" || !FONT_STACK.test(stack)) fail(`fonts.${key}`, stack);
+  }
+  choice("scheme", brand.scheme, ["auto", "dark"]);
+  choice("layout", brand.layout, ["card", "open"]);
+  choice("codeLook", brand.codeLook, ["box", "line", "highlight"]);
+  for (const key of ["card", "inset", "button"] as const) whole(`radius.${key}`, brand.radius?.[key], 0, 40);
+  for (const key of Object.keys(DEFAULT_EMAIL_SPACING) as (keyof EmailSpacing)[]) whole(`spacing.${key}`, brand.spacing?.[key], 0, 64);
+  for (const key of Object.keys(DEFAULT_EMAIL_FONT_SIZES) as (keyof EmailFontSizes)[]) whole(`fontSizes.${key}`, brand.fontSizes?.[key], 11, 40);
+  line("name", brand.name);
+  https("url", brand.url);
+  if (brand.logo) {
+    https("logo.url", brand.logo.url);
+    if (brand.logo.darkUrl !== undefined) https("logo.darkUrl", brand.logo.darkUrl);
+    whole("logo.width", brand.logo.width, 1, MAX_LOGO_WIDTH);
+    whole("logo.height", brand.logo.height, 1, 600);
+    line("logo.alt", brand.logo.alt);
+  }
+  if (brand.support?.url !== undefined) https("support.url", brand.support.url);
+  if (brand.support?.email !== undefined) email("support.email", brand.support.email);
+  if (brand.from) {
+    email("from.email", brand.from.email);
+    line("from.name", brand.from.name);
+  }
+  if (brand.replyTo !== undefined) email("replyTo", brand.replyTo);
+  if (brand.legalName !== undefined) line("legalName", brand.legalName);
+  if (brand.address !== undefined) line("address", brand.address);
+  if (brand.copyPage !== undefined) https("copyPage", brand.copyPage);
 }

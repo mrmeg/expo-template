@@ -53,7 +53,11 @@ export function followPageTheme(css: string): string {
 
 /** One email as a card: its styles and its body, without the document around them. */
 export function emailCard({ html, subject }: Pick<RenderedEmail, "html" | "subject">): string {
-  const css = [...html.matchAll(/<style>\n([\s\S]*?)<\/style>/g)].map((match) => match[1]).join("");
+  const css = [...html.matchAll(/<style>\n([\s\S]*?)<\/style>/g)]
+    .map((match) => match[1] as string)
+    // Outlook's copy of the dark layer: a card is never shown there.
+    .filter((block) => !block.startsWith("[data-og"))
+    .join("");
   const body = /<body([^>]*)>([\s\S]*)<\/body>/.exec(html);
   const style = body && /style="([^"]*)"/.exec(body[1] as string)?.[1];
   if (!body || !style || !(body[1] as string).includes("class=\"em-body\"")) throw new Error("the email's <body> is not the one this reads");

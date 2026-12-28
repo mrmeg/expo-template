@@ -46,6 +46,21 @@ function asBrand<T>(data: T, brand: EmailBrand): T {
   return swap(data) as T;
 }
 
+/** The other forms of the templates that have several, for the preview alone. */
+export const PREVIEW_VARIANTS: readonly Pick<DefaultTemplate, "name" | "sample">[] = [
+  ...(["signUp", "emailChange", "passwordReset"] as const).map((purpose) => ({
+    name: `verificationCode-${purpose}`,
+    sample: (b: EmailBrand) => verificationCode(b, { ...verificationCodeSample, purpose }),
+  })),
+  { name: "verificationCode-generic", sample: (b) => verificationCode(b, { code: verificationCodeSample.code }) },
+  { name: "invite-joinCode", sample: (b) => invite(b, { ...asBrand(inviteSample, b), url: undefined, joinCode: "RIVERA-2026" }) },
+  ...(["trialEnding", "renewed", "canceled"] as const).map((kind) => ({
+    name: `subscriptionNotice-${kind}`,
+    sample: (b: EmailBrand) => subscriptionNotice(b, { ...asBrand(subscriptionNoticeSample, b), kind }),
+  })),
+  { name: "accountDeletion-finalized", sample: (b) => accountDeletion(b, { stage: "finalized" }) },
+];
+
 /** Every default template, in the order the preview index lists them. */
 export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
   { name: "verificationCode", sample: (b) => verificationCode(b, asBrand(verificationCodeSample, b)), minimal: (b) => verificationCode(b, { code: "123456" }) },

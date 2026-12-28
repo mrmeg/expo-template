@@ -23,7 +23,9 @@ describe("design-system:email", () => {
 
   it.each(cards)("%s is a card that follows the page's theme", (_file, html) => {
     expect(html.split("\n", 1)[0]).toMatch(/^<!-- @dsCard group="Email" height=640 width=640 subtitle="[^"]+" -->$/);
-    expect(html).toContain("html[data-theme^=\"dark\"] .em-body,html[data-theme^=\"dark\"] .em-bg{");
+    expect(html).toContain("html[data-theme^=\"dark\"] .em-body{");
+    expect(html).toContain("html[data-theme^=\"dark\"] .em-bg{");
+    expect(html).not.toContain("[data-og");
     expect(html).not.toContain("prefers-color-scheme");
     // Both of the email's style blocks: dark colors, and the narrow layout.
     expect(html).toContain("@media only screen and (max-width: 600px)");

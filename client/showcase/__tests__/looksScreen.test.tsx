@@ -28,7 +28,7 @@ jest.mock("expo-router", () => {
 });
 
 // The app may have colors of its own; the looks are checked over the kit's.
-jest.mock("@/client/config/brandColors", () => ({ brandColors: {} }));
+jest.mock("@/shared/config/brandTheme", () => ({ brandColors: {}, brandShape: {} }));
 jest.mock("../looks/loadLookFonts", () => ({ loadLookFonts: jest.fn(() => Promise.resolve()) }));
 
 jest.mock("expo-clipboard", () => ({

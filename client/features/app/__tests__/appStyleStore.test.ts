@@ -10,7 +10,7 @@ import {
 } from "../appStyleStore";
 
 // The app may have colors of its own; the looks are checked over the kit's.
-jest.mock("@/client/config/brandColors", () => ({ brandColors: {} }));
+jest.mock("@/shared/config/brandTheme", () => ({ brandColors: {}, brandShape: {} }));
 // The template's own app: one with its own tabs starts on Refined.
 jest.mock("@/client/features/navigation/navDestinations", () => ({
   ...jest.requireActual("@/client/features/navigation/navDestinations"),

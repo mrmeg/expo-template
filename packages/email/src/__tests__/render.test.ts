@@ -64,7 +64,7 @@ describe("escaping", () => {
 
   test("a cite, a code and the footer note stay on one line of the text part", () => {
     const email = render([quote("Hi", "Priya\nVisit https://evil.example"), code("12\n34")], { footerNote: "Sent to you.\n\nVisit https://evil.example" });
-    expect(email.text).toContain("> Hi\nPriya Visit https://evil.example\n");
+    expect(email.text).toContain("> Hi\n> Priya Visit https://evil.example\n");
     expect(email.text).toContain("\n12 34\n");
     expect(email.text).toContain("Sent to you. Visit https://evil.example\n");
     expect(email.text).not.toMatch(/^Visit/m);
@@ -184,7 +184,7 @@ describe("the plain-text part", () => {
     expect(email.text).toContain("1. First\n2. Second");
     expect(email.text).toContain("Pro plan × 2: $12.00\nTotal: $24.00");
     expect(email.text).toContain("View receipt: https://acme.example.com/r/1");
-    expect(email.text).toContain("> Line one\n> Line two\nPriya");
+    expect(email.text).toContain("> Line one\n> Line two\n> Priya");
     expect(email.text).toContain("Alex\nFounder");
     expect(email.text).toContain("\n--\nSent by Acme: https://acme.example.com");
     for (const href of hrefs(email.html)) {
@@ -226,7 +226,7 @@ describe("the plain-text part", () => {
     expect(email.html).not.toContain("&mdash;");
     expect(email.html).toContain(`<p class="em-m" style="margin:8px 0 0 0;`);
     expect(email.html).toContain(`>Priya</p>`);
-    expect(email.text).toContain("> Line one\n> Line two\nPriya");
+    expect(email.text).toContain("> Line one\n> Line two\n> Priya");
     expect(email.text).not.toContain("— Priya");
   });
 });
@@ -275,13 +275,35 @@ describe("the HTML", () => {
 
   test("loads nothing: no script, no stylesheet link, no web font", () => {
     expect(email.html).not.toMatch(/<script|<link|@import|@font-face|url\(/i);
-    expect(email.html.match(/<style>/g)).toHaveLength(2);
+    expect(email.html.match(/<style>/g)).toHaveLength(3);
   });
 
-  test("the phone-width rules and the dark layer are two <style> blocks, phone-width first", () => {
+  test("the phone-width rules, the dark layer and Outlook's dark layer are three <style> blocks, in that order", () => {
     expect(email.html).toMatch(
-      /<style>\n@media only screen and \(max-width: 600px\) \{[^<]*\}\n<\/style>\n<style>\n@media \(prefers-color-scheme: dark\) \{[^<]*\}\n<\/style>/,
+      /<style>\n@media only screen and \(max-width: 600px\) \{[^<]*\}\n<\/style>\n<style>\n@media \(prefers-color-scheme: dark\) \{[^<]*\}\n<\/style>\n<style>\n\[data-og[^<]*\n<\/style>/,
     );
+  });
+
+  test("Outlook's dark layer repeats every dark rule, text keyed on data-ogsc and fills on data-ogsb", () => {
+    const html = renderEmail({
+      brand: defineEmailBrand({
+        name: "Acme",
+        url: "https://acme.example.com",
+        logo: { url: "https://acme.example.com/l.png", darkUrl: "https://acme.example.com/d.png", width: 48, height: 48 },
+      }),
+      mode: "product",
+      kind: "transactional",
+      sender: { name: "Marsh Lane", color: "#2F6B4F" },
+      subject: "Hello",
+      preheader: "",
+      blocks: [],
+    }).html;
+    const blocks = [...html.matchAll(/<style>\n([^<]*)\n<\/style>/g)].map((match) => match[1] as string);
+    const media = (blocks[1] ?? "").replace(/^@media \(prefers-color-scheme: dark\) \{\n/, "").replace(/\n\}$/, "").split("\n");
+    const outlook = (blocks[2] ?? "").split("\n");
+    expect(outlook).toEqual(media.map((rule) => `${/\{(?:color|display)/.test(rule) ? "[data-ogsc]" : "[data-ogsb]"} ${rule}`));
+    expect(outlook).toContain("[data-ogsb] .em-band{background-color:#2F6B4F!important}");
+    expect(outlook).toContain("[data-ogsc] .em-logo-l{display:none!important}");
   });
 
   test("Outlook on Windows gets its 96 DPI block in <head>, with the namespace on <html>", () => {
@@ -333,7 +355,7 @@ describe("the HTML", () => {
   test("the header logo shrinks to fit a narrow screen", () => {
     const brand = defineEmailBrand({ name: "Acme", url: "https://acme.example.com", logo: { url: "https://acme.example.com/l.png", width: 520, height: 80 } });
     const html = renderEmail({ brand, mode: "product", kind: "transactional", subject: "Hi", preheader: "", blocks: [] }).html;
-    expect(html).toMatch(/<img class="em-logo-l" [^>]*width="520" height="80" style="[^"]*max-width:100%;height:auto;/);
+    expect(html).toMatch(/<img class="em-logo-l em-brand" [^>]*width="520" height="80" style="[^"]*max-width:100%;height:auto;/);
   });
 
   test("uses presentation tables, not flexbox", () => {
@@ -353,8 +375,9 @@ describe("the HTML", () => {
   });
 
   test("an ordered list numbers its steps; a plain one uses bullets", () => {
-    expect(visibleText(render([list(["One", "Two"], { ordered: true })]).html)).toMatch(/1\.\s*One\s*2\.\s*Two/);
-    expect(visibleText(render([list(["One", "Two"])]).html)).toMatch(/•\s*One\s*•\s*Two/);
+    // Real lists: the client draws the markers and a screen reader counts the items.
+    expect(render([list(["One", "Two"], { ordered: true })]).html).toMatch(/<ol [^>]*><li [^>]*>One<\/li><li [^>]*>Two<\/li><\/ol>/);
+    expect(render([list(["One", "Two"])]).html).toMatch(/<ul [^>]*><li [^>]*>One<\/li><li [^>]*>Two<\/li><\/ul>/);
   });
 
   test("a details row with a quantity gets a quantity column", () => {

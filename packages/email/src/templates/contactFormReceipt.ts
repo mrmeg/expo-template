@@ -1,6 +1,7 @@
 import { finePrint, heading, paragraph } from "../blocks";
 import type { EmailBrand } from "../brand";
-import { renderEmail, type RenderedEmail } from "../render";
+import type { RenderedEmail } from "../render";
+import { renderTemplate } from "../renderTemplate";
 import { baseValues, copyReader, type TemplateOptions } from "./shared";
 
 /**
@@ -30,18 +31,10 @@ export function contactFormReceipt(
   options: TemplateOptions<ContactFormReceiptCopy> = {},
 ): RenderedEmail {
   const t = copyReader("contactFormReceipt", contactFormReceiptCopy, options.copy, baseValues(brand));
-  return renderEmail({
-    brand,
-    mode: "product",
-    kind: "transactional",
+  return renderTemplate(brand, options, {
     subject: t("subject"),
     preheader: t("preheader"),
     footerNote: t("footerNote"),
-    lang: options.lang,
-    dir: options.dir,
-    footerCopy: options.footerCopy,
-    sender: options.sender,
-    allowInsecureUrls: options.allowInsecureUrls,
     blocks: [heading(t("heading")), paragraph(t("body")), finePrint(t("ignore"))],
   });
 }

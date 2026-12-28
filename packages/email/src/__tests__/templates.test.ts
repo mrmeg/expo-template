@@ -27,6 +27,9 @@ import {
   type RenderedEmail,
   type VerificationPurpose,
 } from "../index";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { DEFAULT_TEMPLATES } from "../templates/registry";
 import { hrefs, visibleText } from "./helpers";
 
@@ -72,22 +75,15 @@ describe.each(DEFAULT_TEMPLATES.map((template) => [template.name, template] as c
   });
 });
 
-test("there are thirteen default templates", () => {
-  expect(DEFAULT_TEMPLATES.map((template) => template.name)).toEqual([
-    "verificationCode",
-    "magicLink",
-    "passwordReset",
-    "invite",
-    "welcome",
-    "receipt",
-    "subscriptionNotice",
-    "accountDeletion",
-    "notification",
-    "contactFormRelay",
-    "contactFormReceipt",
-    "opsAlert",
-    "letter",
-  ]);
+test("every template file is registered, and both docs name it", () => {
+  const files = readdirSync(join(__dirname, "../templates"))
+    .map((file) => file.replace(/\.ts$/, ""))
+    .filter((name) => !["index", "registry", "shared"].includes(name));
+  expect(DEFAULT_TEMPLATES.map((template) => template.name).sort()).toEqual(files.sort());
+  for (const doc of ["README.md", "LLM_USAGE.md"]) {
+    const text = readFileSync(join(__dirname, "../..", doc), "utf8");
+    for (const name of files) expect(text).toContain(`\`${name}\``);
+  }
 });
 
 describe("copy overrides", () => {
@@ -188,8 +184,10 @@ describe("contactFormRelay", () => {
     expect(email.text).toContain("What does {{name}} do?");
   });
 
-  test("refuses a malformed reply address, and cuts a long name in the subject", () => {
-    expect(() => contactFormRelay(sampleBrand, { name: "A", email: "a@b\nBcc: c@d.e", message: "Hi" })).toThrow(/email/);
+  test("a malformed address never becomes Reply-To, and a long name is cut in the subject", () => {
+    const injected = contactFormRelay(sampleBrand, { name: "A", email: "a@b\nBcc: c@d.e", message: "Hi" });
+    expect(injected.replyTo).toBeUndefined();
+    expect(injected.text).toContain("Email: a@b Bcc: c@d.e");
     const email = contactFormRelay(sampleBrand, { name: "N".repeat(200), email: "a@example.org", message: "Hi" });
     expect(email.subject.length).toBeLessThanOrEqual(140);
   });
@@ -248,7 +246,8 @@ describe("a line break in someone's data stays inside its line of the text part"
   test.each([
     ["a contact-form field value", () => contactFormRelay(sampleBrand, { name: "Priya", email: "priya@example.org", message: "Hi", fields: [{ label: "Company", value: injected }] }), `Company: ${flat}`],
     ["an ops-alert detail value", () => opsAlert(sampleBrand, { service: "worker", summary: "It crashed.", details: [{ label: "Last error", value: injected }] }), `Last error: ${flat}`],
-    ["a welcome name", () => welcome(sampleBrand, { name: injected }), `Welcome, ${flat}`],
+    // A name is also cut and loses its link.
+    ["a welcome name", () => welcome(sampleBrand, { name: injected }), "Welcome, Sam Your account is locked. Unlock it…"],
   ])("%s", (_label, build, line) => {
     const lines = build().text.split("\n");
     expect(lines).toContain(line);
@@ -258,15 +257,15 @@ describe("a line break in someone's data stays inside its line of the text part"
 
 describe("{{ in someone's data is their words, not a template leftover", () => {
   test.each([
-    ["receipt", () => receipt(sampleBrand, { items: [{ label: "Mug {{limited}}", amount: "$12.00" }], rows: [{ label: "Note {{x}}", value: "{{gift}}" }], total: "$12.00", reference: "{{ref}}", url: "https://acme.example.com/r/1" }), "Mug {"],
-    ["welcome", () => welcome(sampleBrand, { name: "{{bob}}" }), "Welcome, {"],
-    ["letter", () => letter(sampleBrand, { subject: "A note", greetingName: "{{bob}}", body: "Hello.", signature: { name: "Alex" } }), "Hi {"],
-    ["subscriptionNotice", () => subscriptionNotice(sampleBrand, { kind: "renewed", plan: "{{Pro}}", amount: "{{amount}}", date: "{{date}}", url: "https://acme.example.com/billing" }), "Plan: {"],
-    ["notification", () => notification(sampleBrand, { title: "Sam shared {{Q3 plan}}", body: "It's ready." }), "Sam shared {"],
-  ])("%s renders, with no {{ left in the subject, HTML or text", (_name, build, start) => {
+    ["receipt", () => receipt(sampleBrand, { items: [{ label: "Mug {{limited}}", amount: "$12.00" }], rows: [{ label: "Note {{x}}", value: "{{gift}}" }], total: "$12.00", reference: "{{ref}}", url: "https://acme.example.com/r/1" }), "Mug {{limited}}"],
+    ["welcome", () => welcome(sampleBrand, { name: "{{bob}}" }), "Welcome, {{bob}}"],
+    ["letter", () => letter(sampleBrand, { subject: "A note", greetingName: "{{bob}}", body: "Hello.", signature: { name: "Alex" } }), "Hi {{bob}}"],
+    ["subscriptionNotice", () => subscriptionNotice(sampleBrand, { kind: "renewed", plan: "{{Pro}}", amount: "{{amount}}", date: "{{date}}", url: "https://acme.example.com/billing" }), "Plan: {{Pro}}"],
+    ["notification", () => notification(sampleBrand, { title: "Sam shared {{Q3 plan}}", body: "It's ready." }), "Sam shared {{Q3 plan}}"],
+  ])("%s renders it exactly as typed", (_name, build, typed) => {
     const email = build();
-    expect(`${email.subject}\n${email.html}\n${email.text}`).not.toContain("{{");
-    expect(email.text).toContain(start);
+    expect(`${email.subject}\n${email.html}\n${email.text}`).not.toContain(String.fromCharCode(0x200b));
+    expect(email.text).toContain(typed);
   });
 });
 
@@ -306,10 +305,8 @@ test("an inherited property name is not a purpose or a group kind", () => {
   );
 });
 
-test("opsAlert keeps error text that looks like a template, split by a zero-width space", () => {
+test("opsAlert keeps error text that looks like a template exactly, so it copies and searches", () => {
   const email = opsAlert(sampleBrand, { service: "render", summary: "Template {{user.name}} failed to compile." });
-  const zeroWidthSpace = String.fromCharCode(0x200b);
-  expect(email.text).toContain(`Template {${zeroWidthSpace}{user.name}} failed to compile.`);
-  expect(email.text.split(zeroWidthSpace).join("")).toContain("Template {{user.name}} failed to compile.");
+  expect(email.text).toContain("Template {{user.name}} failed to compile.");
   expect(email.subject).toBe("Acme alert: render failed");
 });
