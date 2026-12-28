@@ -70,6 +70,7 @@ import { Image } from "./Image";
 import { MediaControlButton } from "./MediaControlButton";
 import { StyledText } from "./StyledText";
 import { Video } from "./Video";
+import { useChromeFade, useNativeScreenReader } from "./videoPlayback";
 import { stateSurfaceProps } from "../lib/stateSurface";
 
 /** One thing the viewer shows. `key` must be unique and stable: it identifies the item across re-renders and deletions. */
@@ -1140,20 +1141,7 @@ function ViewerBody({
   // --- Chrome -----------------------------------------------------------------
   const [chromeVisible, setChromeVisible] = useState(true);
   const toggleChrome = useCallback(() => setChromeVisible((visible) => !visible), []);
-  const [screenReader, setScreenReader] = useState(false);
-  useEffect(() => {
-    // react-native-web reports a screen reader as always on, which would pin the chrome open.
-    if (isWeb()) return;
-    let cancelled = false;
-    void AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
-      if (!cancelled) setScreenReader(enabled);
-    });
-    const subscription = AccessibilityInfo.addEventListener("screenReaderChanged", setScreenReader);
-    return () => {
-      cancelled = true;
-      subscription?.remove?.();
-    };
-  }, []);
+  const screenReader = useNativeScreenReader();
 
   // A video page's top bar follows the video's own controls: both fade while it plays and a tap toggles
   // both. The platform's controls report nothing, so with those the bar stays. Keyed by item, so a page
@@ -1165,16 +1153,7 @@ function ViewerBody({
   // A screen reader keeps everything.
   const chromeShown = (activeItem.type === "video" ? videoChromeShown : chromeVisible) || screenReader;
   const chromeOpacity = useAnimatedValue(1);
-  useEffect(() => {
-    const toValue = chromeShown ? 1 : 0;
-    if (reducedMotion) {
-      chromeOpacity.setValue(toValue);
-      return;
-    }
-    const animation = Animated.timing(chromeOpacity, { toValue, duration: durations.fast, useNativeDriver: shouldUseNativeDriver });
-    animation.start();
-    return () => animation.stop();
-  }, [chromeShown, reducedMotion, chromeOpacity]);
+  useChromeFade(chromeOpacity, chromeShown, reducedMotion);
 
   // --- Closing ----------------------------------------------------------------
   // react-native-web's `Modal` closes on the document's Esc `keyup`, so Esc has exactly one path on web:

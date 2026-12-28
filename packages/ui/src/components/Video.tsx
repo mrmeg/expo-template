@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
-  AccessibilityInfo,
   ActivityIndicator,
   Animated,
   Modal,
@@ -18,13 +17,11 @@ import {
 import { VideoView, useVideoPlayer, type VideoPlayer, type VideoPlayerStatus, type VideoSource } from "expo-video";
 import type { ImageSource } from "expo-image";
 import { palette } from "../constants/colors";
-import { durations } from "../constants/motion";
 import { spacing } from "../constants/spacing";
 import { useMediaKeyboard } from "../hooks/useMediaKeyboard";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { withAlpha } from "../hooks/useTheme";
 import { useWindowInsets } from "../hooks/useWindowInsets";
-import { shouldUseNativeDriver } from "../lib/animations";
 import { translateText } from "../lib/i18n";
 import { mediaFrameStyle, useMediaAspectRatio, type MediaAspectRatio } from "../lib/mediaFrame";
 import { formatMediaTime, mediaTimeA11y } from "../lib/mediaTime";
@@ -40,7 +37,15 @@ import { Image, type ImageRadius } from "./Image";
 import { MediaControlButton } from "./MediaControlButton";
 import { MediaScrubber } from "./MediaScrubber";
 import { StyledText } from "./StyledText";
-import { TIME_UPDATE_INTERVAL, ignoreReleased, pickCaptionTrack, usePlayback, type Playback } from "./videoPlayback";
+import {
+  TIME_UPDATE_INTERVAL,
+  ignoreReleased,
+  pickCaptionTrack,
+  useChromeFade,
+  useNativeScreenReader,
+  usePlayback,
+  type Playback,
+} from "./videoPlayback";
 
 /** How the picture fills its frame. `expo-video`'s `contentFit`: `contain` (default), `cover`, `fill`. */
 export type VideoFit = "contain" | "cover" | "fill";
@@ -191,8 +196,6 @@ function copy(key: string, fallback: string): string {
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const finite = (value: unknown, fallback: number) =>
-  typeof value === "number" && Number.isFinite(value) ? value : fallback;
 
 /** What `VideoSurface` draws and calls: all state lives in `VideoStage`, so the inline frame and the fullscreen `Modal` share it. */
 interface Stage {
@@ -394,7 +397,8 @@ function VideoStage({
   const [visible, setVisible] = useState(true);
   const [hovered, setHovered] = useState(false);
   const [bumps, setBumps] = useState(0);
-  const [screenReader, setScreenReader] = useState(false);
+  // On web focus and hover are the signals instead.
+  const screenReader = useNativeScreenReader(custom);
   const chromeOpacity = useAnimatedValue(1);
 
   const bump = useCallback(() => {
@@ -418,21 +422,6 @@ function VideoStage({
     else setVisible(false);
   }, [bump, hovered, visible]);
 
-  useEffect(() => {
-    // react-native-web reports a screen reader as always on, which would pin the
-    // chrome open; on web focus and hover are the signals instead.
-    if (!custom || Platform.OS === "web") return;
-    let cancelled = false;
-    void AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
-      if (!cancelled) setScreenReader(enabled);
-    });
-    const subscription = AccessibilityInfo.addEventListener("screenReaderChanged", setScreenReader);
-    return () => {
-      cancelled = true;
-      subscription?.remove?.();
-    };
-  }, [custom]);
-
   const playing = playback.playing;
   // A pause or the end brings the controls back, so the way to resume is always
   // on screen when playback stops by itself. A tap can still hide them after.
@@ -454,16 +443,7 @@ function VideoStage({
   useEffect(() => {
     if (custom) reportChrome(chromeShown);
   }, [custom, chromeShown]);
-  useEffect(() => {
-    const toValue = chromeShown ? 1 : 0;
-    if (reducedMotion) {
-      chromeOpacity.setValue(toValue);
-      return;
-    }
-    const animation = Animated.timing(chromeOpacity, { toValue, duration: durations.fast, useNativeDriver: shouldUseNativeDriver });
-    animation.start();
-    return () => animation.stop();
-  }, [chromeShown, reducedMotion, chromeOpacity]);
+  useChromeFade(chromeOpacity, chromeShown, reducedMotion);
 
   // --- Commands ---------------------------------------------------------------
   const duration = playback.duration;
@@ -521,7 +501,7 @@ function VideoStage({
   const changeVolume = useCallback(
     (delta: number) => {
       bump();
-      player.volume = clamp(finite(player.volume, 1) + delta, 0, 1);
+      player.volume = clamp((Number.isFinite(player.volume) ? player.volume : 1) + delta, 0, 1);
       if (delta > 0 && player.muted) player.muted = false;
     },
     [bump, player],
@@ -567,11 +547,10 @@ function VideoStage({
   const hasPoster = poster !== undefined && poster !== null && poster !== "" && !posterFailed;
   const posterVisible = hasPoster && (!playback.everPlayed || playback.noVideo);
   const label = title ?? accessibilityLabel ?? copy("media.video", "Video");
-  const retrySource = source;
-
+  const canRetry = source !== undefined && source !== null;
   const retryNow = useCallback(() => {
-    if (retrySource !== undefined && retrySource !== null) retry(retrySource);
-  }, [retry, retrySource]);
+    if (source !== undefined && source !== null) retry(source);
+  }, [retry, source]);
 
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
@@ -595,7 +574,7 @@ function VideoStage({
     waiting,
     failed,
     errorLabel: title ? `${title}. ${errorFallback}` : errorFallback,
-    canRetry: retrySource !== undefined && retrySource !== null,
+    canRetry,
     retry: retryNow,
     chromeShown,
     chromeOpacity,
@@ -962,8 +941,9 @@ function Chrome({ stage, insets }: ChromeProps) {
       <View
         style={[
           geometry.bar,
-          insets && { paddingBottom: insets.bottom + spacing.xs, paddingLeft: insets.left + spacing.sm, paddingRight: insets.right + spacing.sm },
-          !insets && { paddingBottom: spacing.xs },
+          insets
+            ? { paddingBottom: insets.bottom + spacing.xs, paddingLeft: insets.left + spacing.sm, paddingRight: insets.right + spacing.sm }
+            : { paddingBottom: spacing.xs },
         ]}
         testID={`${id}-bar`}
       >
