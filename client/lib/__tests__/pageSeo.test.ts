@@ -70,21 +70,21 @@ describe("an app with its own tabs", () => {
     jest.resetModules();
     jest.doMock(NAV, () => ({
       ...jest.requireActual(NAV),
-      // Addresses no app has, so a description written for a real one changes nothing here.
+      // Addresses `init` cannot make (it writes hyphens), so a description written for a real one changes nothing here.
       NAV_DESTINATIONS: [
         { name: "index", label: "Orders" },
-        { name: "test-stock", label: "Stock" },
+        { name: "test_stock", label: "Stock" },
         { name: "explore", label: "Explore" },
       ],
-      APP_PAGES: [{ name: "test-help", label: "Help" }],
+      APP_PAGES: [{ name: "test_help", label: "Help" }],
       GALLERY_HOME: "/library",
       IS_GALLERY_APP: false,
     }));
     const app = require("../pageSeo") as typeof import("../pageSeo");
     expect(app.seoForPath("/").title).toBe(app.SITE_NAME);
     expect(app.seoForPath("/").description).toBeTruthy();
-    expect(app.seoForPath("/test-stock").description).toBe(`Stock in ${app.SITE_NAME}.`);
-    expect(app.seoForPath("/test-help").description).toBe(`Help in ${app.SITE_NAME}.`);
+    expect(app.seoForPath("/test_stock").description).toBe(`Stock in ${app.SITE_NAME}.`);
+    expect(app.seoForPath("/test_help").description).toBe(`Help in ${app.SITE_NAME}.`);
     // A tab may be called Explore, as the gallery was while it was the first page.
     expect(app.seoForPath("/library").title).not.toBe(app.seoForPath("/explore").title);
   });
