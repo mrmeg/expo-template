@@ -21,6 +21,8 @@ import type { BillingSummary, PlanDefinition } from "@/shared/billing";
 export interface AuthenticatedUser {
   userId: string;
   email: string | null;
+  /** The verified token's claims. Backfill by email needs its `email_verified`. */
+  claims?: Record<string, unknown>;
 }
 
 /**
@@ -37,8 +39,9 @@ export interface BillingAccountResolver {
    * Linking rules (the default resolver is `createStripeBillingAccountResolver`
    * in `./account.ts`):
    *   1. Exact-match on `metadata.appUserId === user.userId`.
-   *   2. If no metadata match, look up customers by email. If exactly
-   *      one matches, backfill `metadata.appUserId` and return it.
+   *   2. If no metadata match and the token says the email is verified,
+   *      look up customers by email. If exactly one matches, backfill
+   *      `metadata.appUserId` and return it.
    *   3. If multiple candidate customers match by email, throw
    *      `CustomerConflictError` rather than auto-linking.
    *   4. Otherwise create a new customer with

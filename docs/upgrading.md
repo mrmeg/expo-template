@@ -216,3 +216,54 @@ follow the "Consumer migration" sections of the
 - **0.37.0** moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`.
 - **0.36.0** adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast).
 - **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
+
+## Template changes to carry into an existing app
+
+### Media ownership (`@mrmeg/expo-media` 0.8.0)
+
+Before this change, any signed-in user could read, list and delete every user's media:
+the template's handlers checked only that someone was signed in. They now pass
+`owner: (auth) => auth.userId`, so files live at `<type>/<userId>/<file>` and each user
+reaches only their own. An app that shares files between users must choose a wider owner on
+the server first ([Ownership](../packages/media/README.md#ownership)).
+
+It changes live data, so the order matters. Try it on a staging bucket first. The script
+only prints until it is given `--apply` or `--delete-originals`.
+
+1. Take `@mrmeg/expo-media` 0.8.0, `owner` in `server/media/handlers.ts`, `sourcePrefixes` in
+   `shared/media.ts`, `client/features/app/useClearCacheOnUserChange.ts` and its call in
+   `RootLayout.tsx`, and `scripts/migrate-media-owners.ts` with its `media:migrate` script.
+2. Export `key,userId` from the app's database to a CSV, run
+   `bun run media:migrate --owners owners.csv`, read the plan, and run it again with
+   `--apply`. It copies. `bun run media:migrate` alone lists the files with no known owner,
+   which nobody will be able to reach.
+3. Deploy, and run `--apply` again for what was uploaded in between. It prints
+   `oldKey,newKey`: update the keys the database stores right away, since old keys answer
+   403 from this deploy on.
+4. App builds from before this change cannot delete videos (they also name a thumbnail key
+   that is now refused) or show video thumbnails, so raise the minimum version with it.
+5. When the app works on the new keys, run `--delete-originals`. Signed URLs handed out
+   before stay valid until they expire. The copies are recorded under `.media-owners/` in the
+   bucket, which can go once the originals have.
+
+### Billing links by verified email
+
+A Stripe customer found by email is linked only when the sign-in provider says the address is
+verified. Before, someone could sign up with another person's address and reach their
+billing. Take `server/api/billing/` and the auth verifiers together.
+
+- **Clerk:** the token does not say whether an address is verified until you add it. In the
+  Clerk dashboard, under Sessions, Customize session token, add
+  `"email": "{{user.primary_email_address}}"` and `"email_verified": "{{user.email_verified}}"`.
+  The second says the user has a verified address, not which one, so keep email verification
+  on at sign-up. Without these claims, an existing customer who is not linked yet gets a
+  new Stripe customer.
+- **Cognito:** the app sends the access token, which holds no email, so nobody was linked by
+  email and nothing changes. An app that sends ID tokens gets the check.
+
+### Clerk accepts session tokens only
+
+The API refuses every Clerk token that is not a session token, JWT templates included. If the
+app calls `getToken({ template: "…" })`, move that template's claims to the session token
+(the same dashboard page) and call `getToken()`. Set `CLERK_AUTHORIZED_PARTIES` to your web
+origins so a token issued for another site is refused.

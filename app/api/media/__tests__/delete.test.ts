@@ -134,20 +134,20 @@ describe("media delete route", () => {
   it("DELETE with a key sends a signed DELETE for the object and echoes the origin", async () => {
     const { DELETE } = mediaRoute("delete");
     const res: Response = await DELETE(
-      makeRequest("http://localhost/api/media/delete?key=uploads/u_1/photo.jpg", {
+      makeRequest("http://localhost/api/media/delete?key=uploads/public-media-demo/photo.jpg", {
         method: "DELETE",
       })
     );
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toEqual({ success: true, key: "uploads/u_1/photo.jpg" });
+    expect(body).toEqual({ success: true, key: "uploads/public-media-demo/photo.jpg" });
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe(ORIGIN);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const signed = fetchedRequest(0);
     expect(signed.method).toBe("DELETE");
-    expect(signed.url).toBe(`${BUCKET_URL}/uploads/u_1/photo.jpg`);
+    expect(signed.url).toBe(`${BUCKET_URL}/uploads/public-media-demo/photo.jpg`);
     expect(signed.headers.get("authorization")).toContain(
       "AWS4-HMAC-SHA256 Credential=test-access-key/"
     );
@@ -158,7 +158,7 @@ describe("media delete route", () => {
     fetchMock.mockRejectedValueOnce(new Error("access denied"));
     const { DELETE } = mediaRoute("delete");
     const res: Response = await DELETE(
-      makeRequest("http://localhost/api/media/delete?key=uploads/u_1/photo.jpg", {
+      makeRequest("http://localhost/api/media/delete?key=uploads/public-media-demo/photo.jpg", {
         method: "DELETE",
       })
     );
@@ -207,7 +207,7 @@ describe("media delete route", () => {
     // Batch delete is one signed DELETE per key, so a single missing object
     // fails only its own request instead of the whole batch.
     fetchMock.mockImplementation(async (input) => {
-      if (requestOf(input).url.endsWith("/uploads/c")) {
+      if (requestOf(input).url.endsWith("/uploads/public-media-demo/c")) {
         return new Response("<Error><Code>NoSuchKey</Code></Error>", { status: 404 });
       }
       return new Response(null, { status: 204 });
@@ -217,16 +217,16 @@ describe("media delete route", () => {
       makeRequest("http://localhost/api/media/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keys: ["uploads/a", "uploads/b", "uploads/c"] }),
+        body: JSON.stringify({ keys: ["uploads/public-media-demo/a", "uploads/public-media-demo/b", "uploads/public-media-demo/c"] }),
       })
     );
 
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(false);
-    expect(body.deleted).toEqual(["uploads/a", "uploads/b"]);
+    expect(body.deleted).toEqual(["uploads/public-media-demo/a", "uploads/public-media-demo/b"]);
     expect(body.errors).toHaveLength(1);
-    expect(body.errors[0].key).toBe("uploads/c");
+    expect(body.errors[0].key).toBe("uploads/public-media-demo/c");
     expect(body.errors[0].message).toContain("404");
     expect(body.errors[0].message).toContain("NoSuchKey");
 
@@ -234,9 +234,9 @@ describe("media delete route", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchedRequest(0).method).toBe("DELETE");
     expect(fetchedUrls().sort()).toEqual([
-      `${BUCKET_URL}/uploads/a`,
-      `${BUCKET_URL}/uploads/b`,
-      `${BUCKET_URL}/uploads/c`,
+      `${BUCKET_URL}/uploads/public-media-demo/a`,
+      `${BUCKET_URL}/uploads/public-media-demo/b`,
+      `${BUCKET_URL}/uploads/public-media-demo/c`,
     ]);
   });
 });
