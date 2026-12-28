@@ -2,12 +2,13 @@ import React from "react";
 import { FlatList, Platform, StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { colors } from "@mrmeg/expo-ui/constants";
 import { OnboardingFlow, type OnboardingPage } from "../OnboardingFlow";
 
 const pages: OnboardingPage[] = [
-  { id: "welcome", icon: "compass", title: "Welcome", description: "Start here" },
-  { id: "explore", icon: "compass", title: "Explore", description: "See what is available" },
-  { id: "finish", icon: "check", title: "Finish", description: "You are ready" },
+  { id: "welcome", visual: null, title: "Welcome", description: "Start here" },
+  { id: "explore", visual: null, title: "Explore", description: "See what is available" },
+  { id: "finish", visual: null, title: "Finish", description: "You are ready" },
 ];
 
 describe("OnboardingFlow", () => {
@@ -29,6 +30,24 @@ describe("OnboardingFlow", () => {
     expect(screen.getByLabelText("Go to step 2 of 3: Explore")).toHaveProp("accessibilityState", {
       selected: false,
     });
+  });
+
+  it("draws the other steps at 3:1 or more, in light and dark", async () => {
+    await render(<OnboardingFlow pages={pages} onComplete={jest.fn()} />);
+    const dot = StyleSheet.flatten(screen.getAllByTestId("onboarding-dot")[1].props.style);
+    expect(dot.backgroundColor).toBe(colors.light.colors.input);
+
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const { colors: scheme } of [colors.light, colors.dark]) {
+      const [high, low] = [luminance(scheme.input), luminance(scheme.background)].sort((a, b) => b - a);
+      expect((high + 0.05) / (low + 0.05)).toBeGreaterThanOrEqual(3);
+    }
   });
 });
 

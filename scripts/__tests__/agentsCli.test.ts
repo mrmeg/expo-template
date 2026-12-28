@@ -380,6 +380,15 @@ describe("expo-ui-agents section content", () => {
     expect(section.endsWith(`\n${END}`)).toBe(true);
   });
 
+  it("puts the app's own rules first, before any package's text", () => {
+    agents();
+
+    const section = sectionOf(read("AGENTS.md"));
+    const precedence = section.indexOf("follow the app's.");
+    expect(precedence).toBeGreaterThan(-1);
+    expect(precedence).toBeLessThan(section.indexOf(`### ${UI}`));
+  });
+
   it("lists a package that ships no llms.txt, with its docs and no body", () => {
     writeManifest([UI], [LINT]);
     install(LINT, { version: "0.1.0", llms: null, docs: ["README.md", "CHANGELOG.md"] });

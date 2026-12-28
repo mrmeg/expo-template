@@ -40,6 +40,8 @@ import {
 } from "./bottomSheetPortal";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import { translateText } from "../lib/i18n";
+import { useReportUncontrolled } from "../lib/reportUncontrolled";
+import { useCountOpenSheet } from "../lib/sheetHost";
 
 /**
  * BottomSheet — a sliding bottom sheet with a compound API, backed by the
@@ -99,8 +101,10 @@ import { translateText } from "../lib/i18n";
  *     inside `always` or a plain View). Nothing inside the tree can preempt a
  *     capture-phase claim, so `Content` warns once in dev on Android when it
  *     observes one (`useAncestorClaimWarning`); the remedy is
- *     `keyboardShouldPersistTaps="always"` / `"handled"` on scroll views that
- *     contain a sheet, or `DismissKeyboard`, which already sets it.
+ *     `keyboardShouldPersistTaps="always"` on scroll views that contain a sheet,
+ *     or `DismissKeyboard`, which already sets it. `"handled"` lets the control
+ *     fire but loses the first tap after a Back swipe hid the keyboard (see
+ *     `lib/sheetHost.ts`); `Screen` sees to both itself.
  *
  * Dismiss completion: `onDismissed` (root prop) fires once per close after the
  * sheet is fully gone, so the next modal (an RN `Modal`-backed `Dialog`, a
@@ -418,8 +422,8 @@ export const bottomSheetAncestorClaimWarning =
   "keyboard was dismissed instead. That is usually a ScrollView around the BottomSheet on React " +
   'Native\'s default keyboardShouldPersistTaps="never" (sheet content stays in the screen\'s ' +
   "React tree even though it is drawn in another window). Set " +
-  'keyboardShouldPersistTaps="always" or "handled" on scroll views that contain the ' +
-  "BottomSheet, or wrap the screen in DismissKeyboard.";
+  'keyboardShouldPersistTaps="always" on scroll views that contain the BottomSheet, use ' +
+  "Screen scroll, or wrap the screen in DismissKeyboard.";
 
 const BottomSheetContext = createContext<BottomSheetContextValue | null>(null);
 
@@ -542,6 +546,7 @@ function BottomSheetRoot({
 
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : state.internalOpen;
+  useReportUncontrolled(state.internalOpen, isControlled, controlledOnOpenChange);
   const snapIndex = clampSnapIndex(state.snapIndex, maxSnapIndex);
 
   const setSnapIndex = useCallback(
@@ -706,6 +711,7 @@ function BottomSheetContent({
   // dead-space tap dismisses on release only, through the registered field's
   // own window-independent blur handle.
   const dismissResponderProps = useKeyboardDismissResponder();
+  useCountOpenSheet(open);
   // Android, dev, once per session: name an ancestor ScrollView that claimed a
   // tap inside the sheet in the capture phase (nothing in here can preempt it).
   const columnResponderProps = useAncestorClaimWarning(
@@ -766,14 +772,10 @@ function BottomSheetContent({
   const showFloatingClose = showClose && !hasHeader;
 
   const handleChange = (newIndex: number) => {
-    // Native fires onChange(-1) on dismiss (swipe / backdrop / back button).
-    // The same close also reaches `handleNativeClose`, which owns `onDismissed`.
-    if (newIndex < 0) {
-      if (open) onOpenChange(false);
-      return;
-    }
-
-    setSnapIndex(newIndex);
+    // `@expo/ui` raises `onClose` and then `onChange(-1)` for one close (swipe,
+    // backdrop, Back). `handleNativeClose` asks to close; asking here too called
+    // a controlled sheet's `onOpenChange(false)` twice.
+    if (newIndex >= 0) setSnapIndex(newIndex);
   };
 
   // `onDismissed`: once per close. `@expo/ui` fires `onClose` once per close

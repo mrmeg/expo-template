@@ -135,7 +135,6 @@ export default function ScreenSearchDemo() {
       onViewModeChange={setViewMode}
       resultCount={filteredItems.length}
       resultLabel="results"
-      emptyIcon="search"
       emptyTitle="No results found"
       emptyDescription="Try a different search term or adjust your filters."
       emptySuggestions={["React Native", "Keyboard", "Charger"]}

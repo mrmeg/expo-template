@@ -2,7 +2,7 @@
  * What is inside an open dialog or popover can be reached with VoiceOver.
  *
  * iOS reads an accessible view as one element and hides everything in it, so a
- * backdrop or card that is one hides the buttons (Relata's own dialog did).
+ * backdrop or card that is one hides the buttons (one app's own dialog did).
  * Real primitives, whose props decide this.
  */
 import "@/test/mockTheme";

@@ -42,7 +42,7 @@ the cross-cutting rules (app setup, theme, screen layout) are in
 - [Progress](Progress.md): Determinate or indeterminate progress. Instead of: Layout-shifting spinners.
 - [RadioGroup](RadioGroup.md): Mutually exclusive choices. Instead of: Custom radio rows.
 - [Screen](Screen.md): Page container with required safe-area `edges`, one horizontal inset, optional scroll. Instead of: Hand-rolled `useSafeAreaInsets` padding, `SafeAreaView` per screen.
-- [SectionHeader](SectionHeader.md): Title and description that introduce a section. Instead of: Stacked ad hoc heading text.
+- [SectionHeader](SectionHeader.md): The title of a section. Instead of: Stacked ad hoc heading text.
 - [SegmentedControl](SegmentedControl.md): Native segmented picker (`@expo/ui`). Instead of: Custom segmented views.
 - [Select](Select.md): Option menus. Instead of: Custom dropdowns.
 - [Separator](Separator.md): Horizontal or vertical dividers. Instead of: Border-only spacer views.

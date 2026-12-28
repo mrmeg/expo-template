@@ -72,6 +72,7 @@ export interface SearchResultsScreenProps<T> {
   resultLabelSingular?: string;
   loading?: boolean;
   skeletonCount?: number;
+  /** Only when it tells this state from another. None by default. */
   emptyIcon?: IconName;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -112,7 +113,7 @@ export function SearchResultsScreen<T>({
   resultLabelSingular = "result",
   loading = false,
   skeletonCount = 6,
-  emptyIcon = "search",
+  emptyIcon,
   emptyTitle = "No results found",
   emptyDescription,
   emptyAction,
@@ -270,8 +271,8 @@ export function SearchResultsScreen<T>({
   const renderEmpty = () => (
     <EmptyState
       style={styles.emptyContainer}
+      align="leading"
       icon={emptyIcon}
-      iconSize={48}
       title={emptyTitle}
       description={emptyDescription}
       actionLabel={emptyAction?.label}
@@ -585,7 +586,6 @@ const createStyles = (theme: Theme) =>
     },
     suggestionsContainer: {
       marginTop: spacing.lg,
-      alignItems: "center",
       gap: spacing.sm,
     },
     suggestionsLabel: {
@@ -594,7 +594,6 @@ const createStyles = (theme: Theme) =>
     suggestionsRow: {
       flexDirection: "row",
       flexWrap: "wrap",
-      justifyContent: "center",
       gap: spacing.xs,
     },
 

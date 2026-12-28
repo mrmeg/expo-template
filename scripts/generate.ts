@@ -614,7 +614,7 @@ export default function ${pascalName}Screen() {
         </View>
       ) : query.isError ? (
         <EmptyState
-          icon="circle-exclamation-point"
+          align="leading"
           title="Couldn't load this"
           description={query.error.message}
           actionLabel="Try again"

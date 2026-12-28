@@ -17,6 +17,12 @@ jest.mock("expo-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+// Wide enough for the sidebar, where a tab and a page alike title themselves.
+jest.mock("@/client/features/navigation/navRail", () => ({
+  ...jest.requireActual("@/client/features/navigation/navRail"),
+  useNavRailDocks: () => true,
+}));
+
 const SWITCH = "settings-contrast-switch";
 
 beforeEach(() => {

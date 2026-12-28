@@ -60,6 +60,7 @@ export interface CardGridScreenProps<T> {
   cardAccessibilityLabel?: (item: T) => string;
   loading?: boolean;
   skeletonCount?: number;
+  /** Only when it tells this state from another. None by default. */
   emptyIcon?: IconName;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -96,7 +97,7 @@ export function CardGridScreen<T>({
   cardAccessibilityLabel,
   loading = false,
   skeletonCount = 6,
-  emptyIcon = "layout-grid",
+  emptyIcon,
   emptyTitle = "No items",
   emptyDescription,
   emptyAction,
@@ -278,8 +279,8 @@ export function CardGridScreen<T>({
   const renderEmpty = () => (
     <EmptyState
       style={styles.emptyContainer}
+      align="leading"
       icon={emptyIcon}
-      iconSize={48}
       title={emptyTitle}
       description={emptyDescription}
       actionLabel={emptyAction?.label}

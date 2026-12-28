@@ -15,6 +15,12 @@ jest.mock("../hooks/usePairedVideoList", () => ({
   usePairedVideoList: () => mockQuery({ videos: [], orphanedThumbnails: [] }),
 }));
 
+// Wide enough for the sidebar, where a tab and a page alike title themselves.
+jest.mock("@/client/features/navigation/navRail", () => ({
+  ...jest.requireActual("@/client/features/navigation/navRail"),
+  useNavRailDocks: () => true,
+}));
+
 import MediaRoute from "@/app/(main)/(tabs)/media";
 
 const realOS = Platform.OS;

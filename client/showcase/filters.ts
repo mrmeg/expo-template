@@ -73,14 +73,8 @@ export const COMPONENT_CATEGORY_DESCRIPTIONS: Record<ComponentCategory, string> 
   typography: "Text and iconography, themed and font-overridable per host app.",
 };
 
-/** Chip order for block categories, matching mockups/03-blocks.html. */
-export const BLOCK_CATEGORIES: BlockCategory[] = [
-  "marketing",
-  "data",
-  "social-proof",
-  "auth",
-  "content",
-];
+/** Chip order for block categories. Add one here with its first block. */
+export const BLOCK_CATEGORIES: BlockCategory[] = ["auth"];
 
 export const BLOCK_CATEGORY_LABELS: Record<BlockCategory, string> = {
   marketing: "Marketing",
@@ -277,23 +271,6 @@ export const EXPLORE_RAIL_IDS = [
 ] as const;
 
 /**
- * The block Explore spotlights. `stat-row` per mockups/05-mobile.html frame 1 —
- * it's the block that reads clearly at a glance and shows the recipe idea
- * (StatCard + SectionHeader) in one line.
- */
-export const EXPLORE_BLOCK_SPOTLIGHT_ID = "stat-row";
-
-/**
- * The spotlight block's height in its Explore card, at 360 pt and wider (its
- * figures sit two to a row at every such width). Explore reserves it while the
- * gallery chunk loads: on web the block mounts after hydration, and without
- * the reserve the card grew by 214 px and pushed the rest of the page down.
- * Measure again (the stage's height in a production web build) when the block,
- * the spotlight id or the stage's padding changes.
- */
-export const EXPLORE_BLOCK_SPOTLIGHT_HEIGHT = 246;
-
-/**
  * How many templates Explore previews before deferring to the gallery.
  *
  * Four, per mockups/01-home.html §Scale 03. Templates are sorted by `order`,
@@ -315,18 +292,6 @@ export function pickComponents(
   return ids
     .map((id) => entries.find((entry) => entry.id === id))
     .filter((entry): entry is ComponentEntry => entry !== undefined);
-}
-
-/**
- * The spotlight block, falling back to the first registered block if the
- * spotlight id ever leaves the registry — Explore renders a block section
- * either way rather than dropping a tier out of the three-scale story.
- */
-export function pickSpotlightBlock(
-  id: string = EXPLORE_BLOCK_SPOTLIGHT_ID,
-  entries: BlockEntry[] = BLOCKS,
-): BlockEntry | undefined {
-  return entries.find((entry) => entry.id === id) ?? entries[0];
 }
 
 // ---------------------------------------------------------------------------

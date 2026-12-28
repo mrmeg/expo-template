@@ -1,6 +1,8 @@
 import React, {
   memo,
   useCallback,
+  useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -16,6 +18,9 @@ import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
  * native buffer) that causes cursor flicker on auth screens while typing. The
  * only state that triggers a re-render is `errorText`. Parents read/write the
  * value through the imperative handle (`getValue`/`setValue`).
+ *
+ * Every field in these forms is required, so a red asterisk on each says
+ * nothing: `required` is told to screen readers and not drawn.
  */
 
 type TextInputProps = React.ComponentProps<typeof TextInput>;
@@ -43,6 +48,8 @@ function AuthTextFieldComponent({
   onValueChange,
   validateValue,
   onBlur,
+  required,
+  requiredHint,
   ref,
   ...props
 }: AuthTextFieldProps) {
@@ -106,9 +113,19 @@ function AuthTextFieldComponent({
     [handle, normalize, onValueChange, setNativeText, validateValue],
   );
 
+  // On web the form is in the server's HTML, so text may be typed or filled in
+  // before this mounts. The field keeps it; no change event ever told us.
+  const adoptText = useEffectEvent(() => {
+    const text = (inputRef.current as { value?: unknown } | null)?.value;
+    if (typeof text === "string" && text !== valueRef.current) handleChangeText(text);
+  });
+  useEffect(() => adoptText(), []);
+
   return (
     <TextInput
       {...props}
+      aria-required={required}
+      accessibilityHint={required ? requiredHint : undefined}
       ref={inputRef}
       defaultValue={initialValue}
       onChangeText={handleChangeText}

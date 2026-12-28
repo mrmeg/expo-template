@@ -25,6 +25,8 @@ describe("AuthLink", () => {
     );
     expect(linkStyle().minHeight).toBeGreaterThanOrEqual(spacing.touchTarget);
     expect(linkStyle().justifyContent).toBe("center");
+    // No side padding: a link that starts a row starts on the gutter.
+    expect(linkStyle().paddingHorizontal).toBeUndefined();
   });
 
   it("fires onPress and honours disabled", async () => {

@@ -23,16 +23,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import React from "react";
+import { Text } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import { useThemeStore } from "@mrmeg/expo-ui/state";
 
-import { CtaBannerBlock } from "../cta-banner/Block";
-import { FaqSectionBlock } from "../faq-section/Block";
-import { FeatureGridBlock } from "../feature-grid/Block";
-import { HeroBlock } from "../hero/Block";
 import { SignInFormBlock } from "../sign-in-form/Block";
-import { StatRowBlock } from "../stat-row/Block";
 import { BLOCKS } from "../registry.generated";
 
 const BLOCKS_DIR = path.resolve(__dirname, "..");
@@ -61,45 +57,13 @@ describe.each(SCHEMES)("blocks render with shipped defaults (%s)", (scheme) => {
     setScheme(scheme);
   });
 
-  it("HeroBlock", async () => {
-    await render(<HeroBlock />);
-    expect(screen.getByText("A starting point for your app")).toBeTruthy();
-    expect(screen.getByText("Get started")).toBeTruthy();
-    // One action by default; a second renders only when passed.
-    expect(screen.queryByText("Read the docs")).toBeNull();
-  });
-
-  it("FeatureGridBlock", async () => {
-    await render(<FeatureGridBlock />);
-    expect(screen.getByText("Themed by default")).toBeTruthy();
-    expect(screen.getByText("Copy, don't import")).toBeTruthy();
-  });
-
-  it("StatRowBlock", async () => {
-    await render(<StatRowBlock />);
-    expect(screen.getByText("Sample figures")).toBeTruthy();
-    expect(screen.getByText("Revenue")).toBeTruthy();
-    expect(screen.getByText("Active users")).toBeTruthy();
-  });
-
-  it("CtaBannerBlock", async () => {
-    await render(<CtaBannerBlock />);
-    expect(screen.getByText("Ready when you are")).toBeTruthy();
-    expect(screen.getByText("Create a screen")).toBeTruthy();
-  });
-
-  it("FaqSectionBlock", async () => {
-    await render(<FaqSectionBlock />);
-    expect(screen.getByText("Common questions")).toBeTruthy();
-    expect(screen.getByText("Do blocks work on web?")).toBeTruthy();
-  });
-
   it("SignInFormBlock", async () => {
-    await render(<SignInFormBlock />);
-    expect(screen.getByText("Welcome back")).toBeTruthy();
-    expect(screen.getByText("Sign in")).toBeTruthy();
-    expect(screen.getByText("Continue with Apple")).toBeTruthy();
-    expect(screen.getByText("Continue with Google")).toBeTruthy();
+    await render(<SignInFormBlock visual={<Text>Lanes</Text>} />);
+    expect(screen.getByText("Lanes")).toBeTruthy();
+    // The heading and the button.
+    expect(screen.getAllByText("Sign in")).toHaveLength(2);
+    // No provider the app has not said it offers.
+    expect(screen.queryByText(/Continue with/)).toBeNull();
   });
 });
 
@@ -107,145 +71,20 @@ describe.each(SCHEMES)("blocks render with shipped defaults (%s)", (scheme) => {
 // Per-block behavior with representative props
 // ---------------------------------------------------------------------------
 
-describe("HeroBlock", () => {
-  it("renders title, description, and both actions", async () => {
-    const onPrimary = jest.fn();
-    const onSecondary = jest.fn();
-    await render(
-      <HeroBlock
-        title="Ship faster"
-        description="Composed sections, ready to copy."
-        primaryAction={{ label: "Start", onPress: onPrimary }}
-        secondaryAction={{ label: "Docs", onPress: onSecondary }}
-      />,
-    );
-
-    expect(screen.getByText("Ship faster")).toBeTruthy();
-    expect(screen.getByText("Composed sections, ready to copy.")).toBeTruthy();
-
-    await fireEvent.press(screen.getByText("Start"));
-    await fireEvent.press(screen.getByText("Docs"));
-    expect(onPrimary).toHaveBeenCalledTimes(1);
-    expect(onSecondary).toHaveBeenCalledTimes(1);
-  });
-
-  it("omits an action passed as null", async () => {
-    await render(<HeroBlock primaryAction={{ label: "Only one" }} secondaryAction={null} />);
-
-    expect(screen.getByText("Only one")).toBeTruthy();
-    expect(screen.queryByText("See the docs")).toBeNull();
-  });
-});
-
-describe("FeatureGridBlock", () => {
-  it("renders each item's title and copy, with or without an icon", async () => {
-    await render(
-      <FeatureGridBlock
-        items={[
-          { title: "Fast", description: "Ships in an afternoon." },
-          { icon: "lock", title: "Safe", description: "Typed end to end." },
-        ]}
-      />,
-    );
-
-    expect(screen.getByText("Fast")).toBeTruthy();
-    expect(screen.getByText("Ships in an afternoon.")).toBeTruthy();
-    expect(screen.getByText("Safe")).toBeTruthy();
-    expect(screen.queryByText("Themed by default")).toBeNull();
-  });
-
-  it("renders nothing but the container for an empty item list", async () => {
-    await render(<FeatureGridBlock items={[]} />);
-    expect(screen.queryByText("Themed by default")).toBeNull();
-  });
-});
-
-describe("StatRowBlock", () => {
-  it("renders each metric's label, value, unit, and change", async () => {
-    await render(
-      <StatRowBlock
-        title="Quarter"
-        description="Rolling 90 days"
-        stats={[
-          { label: "MRR", value: "12.4", unit: "k", change: { value: "+3.1%", direction: "up" } },
-          { label: "Seats", value: 128 },
-        ]}
-      />,
-    );
-
-    expect(screen.getByText("Quarter")).toBeTruthy();
-    expect(screen.getByText("Rolling 90 days")).toBeTruthy();
-    expect(screen.getByText("12.4")).toBeTruthy();
-    expect(screen.getByText("k")).toBeTruthy();
-    expect(screen.getByText("+3.1%")).toBeTruthy();
-    expect(screen.getByText("128")).toBeTruthy();
-  });
-
-  it("drops the header when title is empty, leaving a bare row", async () => {
-    await render(<StatRowBlock title="" stats={[{ label: "Seats", value: 4 }]} />);
-
-    expect(screen.queryByText("This month")).toBeNull();
-    expect(screen.getByText("Seats")).toBeTruthy();
-  });
-});
-
-describe("CtaBannerBlock", () => {
-  it("invokes onAction when the button is pressed", async () => {
-    const onAction = jest.fn();
-    await render(
-      <CtaBannerBlock title="Go" description="Now" actionLabel="Do it" onAction={onAction} />,
-    );
-
-    expect(screen.getByText("Go")).toBeTruthy();
-    expect(screen.getByText("Now")).toBeTruthy();
-
-    await fireEvent.press(screen.getByText("Do it"));
-    expect(onAction).toHaveBeenCalledTimes(1);
-  });
-
-  it("renders copy-only when the action label is cleared", async () => {
-    await render(<CtaBannerBlock actionLabel="" />);
-
-    expect(screen.getByText("Ready when you are")).toBeTruthy();
-    expect(screen.queryByText("Create a screen")).toBeNull();
-  });
-});
-
-describe("FaqSectionBlock", () => {
-  it("renders questions collapsed and expands an answer on press", async () => {
-    await render(
-      <FaqSectionBlock
-        title="Questions"
-        items={[
-          { question: "Is there a free plan?", answer: "Yes — up to 3 projects." },
-          { question: "Can I cancel?", answer: "Any time, from settings." },
-        ]}
-      />,
-    );
-
-    expect(screen.getByText("Questions")).toBeTruthy();
-    expect(screen.getByText("Is there a free plan?")).toBeTruthy();
-    expect(screen.queryByText("Yes — up to 3 projects.")).toBeNull();
-
-    await fireEvent.press(screen.getByText("Is there a free plan?"));
-    expect(screen.getByText("Yes — up to 3 projects.")).toBeTruthy();
-  });
-});
-
 describe("SignInFormBlock", () => {
   it("hands the typed credentials to onSubmit", async () => {
     const onSubmit = jest.fn();
-    await render(<SignInFormBlock onSubmit={onSubmit} />);
+    await render(<SignInFormBlock visual={null} onSubmit={onSubmit} />);
 
     await fireEvent.changeText(screen.getByTestId("block-sign-in-email"), "dev@example.com");
     await fireEvent.changeText(screen.getByTestId("block-sign-in-password"), "hunter2");
-    await fireEvent.press(screen.getByText("Sign in"));
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in" }));
 
     expect(onSubmit).toHaveBeenCalledWith({ email: "dev@example.com", password: "hunter2" });
   });
 
   it("masks the password field", async () => {
-    await render(<SignInFormBlock />);
+    await render(<SignInFormBlock visual={<Text>Lanes</Text>} />);
     expect(screen.getByTestId("block-sign-in-password").props.secureTextEntry).toBe(true);
   });
 
@@ -253,6 +92,7 @@ describe("SignInFormBlock", () => {
     const onSocialPress = jest.fn();
     await render(
       <SignInFormBlock
+        visual={null}
         socialProviders={[{ id: "github", label: "Continue with GitHub" }]}
         onSocialPress={onSocialPress}
       />,
@@ -263,10 +103,10 @@ describe("SignInFormBlock", () => {
   });
 
   it("hides the social group entirely when no providers are supplied", async () => {
-    await render(<SignInFormBlock socialProviders={[]} />);
+    await render(<SignInFormBlock visual={null} />);
 
-    expect(screen.getByText("Sign in")).toBeTruthy();
-    expect(screen.queryByText("Continue with Apple")).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(screen.queryByText(/Continue with/)).toBeNull();
   });
 
   it("gives every label and input its own id, so no two elements collide", async () => {
@@ -274,7 +114,7 @@ describe("SignInFormBlock", () => {
     // the label, `htmlFor` points at the input's `nativeID`. Reusing one value
     // for both — the pattern this block originally shipped — renders two
     // elements with the same id on web and associates nothing.
-    await render(<SignInFormBlock />);
+    await render(<SignInFormBlock visual={<Text>Lanes</Text>} />);
 
     const ids = collectElementIds(screen.root);
     expect(ids.length).toBeGreaterThan(0);
@@ -282,7 +122,7 @@ describe("SignInFormBlock", () => {
   });
 
   it("points each label's htmlFor at its own input, not at itself", async () => {
-    await render(<SignInFormBlock />);
+    await render(<SignInFormBlock visual={<Text>Lanes</Text>} />);
 
     for (const field of ["email", "password"] as const) {
       const input = screen.getByTestId(`block-sign-in-${field}`);

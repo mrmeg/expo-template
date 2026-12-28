@@ -15,7 +15,7 @@ const APP = path.resolve(__dirname, "../../../app");
 
 const EXAMPLES: Record<string, string> = {
   "/components/[id]": "/components/Button",
-  "/blocks/[id]": "/blocks/hero",
+  "/blocks/[id]": "/blocks/sign-in-form",
   "/templates/[id]": "/templates/pricing",
   "/looks/[id]": "/looks/glass",
   "/server-alpha/[example]": "/server-alpha/anything",
@@ -55,6 +55,38 @@ describe("page files", () => {
   it("gives no two pages the same title", () => {
     const titles = addresses.map((address) => seoForPath(address).title);
     expect(titles.filter((title, index) => titles.indexOf(title) !== index)).toEqual([]);
+  });
+});
+
+describe("an app with its own tabs", () => {
+  const NAV = "@/client/features/navigation/navDestinations";
+
+  afterEach(() => {
+    jest.dontMock(NAV);
+    jest.resetModules();
+  });
+
+  it("starts each tab and page with a description made from the app's name", () => {
+    jest.resetModules();
+    jest.doMock(NAV, () => ({
+      ...jest.requireActual(NAV),
+      // Addresses `init` cannot make (it writes hyphens), so a description written for a real one changes nothing here.
+      NAV_DESTINATIONS: [
+        { name: "index", label: "Orders" },
+        { name: "test_stock", label: "Stock" },
+        { name: "explore", label: "Explore" },
+      ],
+      APP_PAGES: [{ name: "test_help", label: "Help" }],
+      GALLERY_HOME: "/library",
+      IS_GALLERY_APP: false,
+    }));
+    const app = require("../pageSeo") as typeof import("../pageSeo");
+    expect(app.seoForPath("/").title).toBe(app.SITE_NAME);
+    expect(app.seoForPath("/").description).toBeTruthy();
+    expect(app.seoForPath("/test_stock").description).toBe(`Stock in ${app.SITE_NAME}.`);
+    expect(app.seoForPath("/test_help").description).toBe(`Help in ${app.SITE_NAME}.`);
+    // A tab may be called Explore, as the gallery was while it was the first page.
+    expect(app.seoForPath("/library").title).not.toBe(app.seoForPath("/explore").title);
   });
 });
 

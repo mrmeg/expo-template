@@ -63,7 +63,8 @@ import { logDev } from "@/client/lib/devtools";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { PageHeading } from "@/client/features/navigation/PageHeading";
-import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { stackScreenOf } from "@/client/features/navigation/navDestinations";
+import { tabScreenEdges, tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { NativeHeaderScrollView, useNativeHeaderScrollRef } from "@/client/lib/navigation/nativeHeaderScroll";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
@@ -189,7 +190,7 @@ function useMediaScreenContent() {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
   const { headerInset } = useScreenChrome();
-  const tabScrollProps = useTabScrollProps();
+  const tabScrollProps = useTabScrollProps("media");
   const handleGridScroll = useScreenScrollHandler();
   const gridScrollRef = useNativeHeaderScrollRef<FlatList<MediaItem>>();
   const [filter, setFilter] = useState<FilterType>("all");
@@ -620,7 +621,7 @@ function useMediaScreenContent() {
 
   const controlsBlock = (
     <>
-      <PageHeading screen="(tabs)" title={tabTitleFor("media")} style={styles.pageHeading} />
+      <PageHeading screen={stackScreenOf("media")} title={tabTitleFor("media")} style={styles.pageHeading} />
       {/* Which folder the grid shows. The kit control carries the touch
           targets, the selected state and the roles. */}
       <View style={styles.filterRow}>
@@ -725,13 +726,13 @@ function useMediaScreenContent() {
     </View>
   ) : null;
 
-  // Every state but the grid: the controls, then the state centred in the
-  // space left under them. It scrolls, so a state that does not fit (at a
+  // Every state but the grid: the controls, then the state under them, where
+  // the grid would start. It scrolls, so a state that does not fit (at a
   // large text size) scrolls instead of drawing over the controls.
   const stateView = mediaDisabled ? (
     <View style={styles.stateContainer} testID="media-disabled">
       <EmptyState
-        icon="cloud-off"
+        align="leading"
         title="Media storage not configured"
         description="Set the R2/S3 env vars in .env to enable uploads, listing, and signed URLs."
       >
@@ -747,15 +748,15 @@ function useMediaScreenContent() {
       {mediaAccessError.problem.kind === "unauthorized" && isAuthEnabled() ? (
         // Signing in is the only way past a 401, so that is the action.
         <EmptyState
-          icon="lock"
+          align="leading"
           title="Sign in to see your media"
           description="Your photos and videos are stored with your account. Sign in to upload, view, and delete them."
           actionLabel="Sign in"
-          onAction={() => router.navigate("/(main)/(tabs)/profile")}
+          onAction={() => router.navigate("/profile")}
         />
       ) : (
         <EmptyState
-          icon="lock"
+          align="leading"
           title="Media access denied"
           description={mediaAccessError.message}
           actionLabel="Try again"
@@ -766,7 +767,7 @@ function useMediaScreenContent() {
   ) : fetchError ? (
     <View style={styles.stateContainer} testID="media-error">
       <EmptyState
-        icon="triangle-exclamation-point"
+        align="leading"
         title="Couldn't load media"
         description={fetchError instanceof Error ? fetchError.message : "Check your connection, then try again."}
         actionLabel="Try again"
@@ -778,7 +779,7 @@ function useMediaScreenContent() {
   ) : (
     <View style={styles.stateContainer} testID="media-empty">
       <EmptyState
-        icon="folder"
+        align="leading"
         title="No files yet"
         description="Upload a photo or video and it will appear here."
         actionLabel="Upload media"
@@ -812,7 +813,7 @@ function useMediaScreenContent() {
         // child (the native tab bar finds it that way) and adds the header
         // inset; its backdrop is the app's screen glow.
         <Screen
-          edges={[]}
+          edges={tabScreenEdges("media")}
           padded={false}
           scroll
           scrollComponent={NativeHeaderScrollView}
@@ -959,12 +960,10 @@ const createStyles = (theme: Theme) =>
     },
     stateContainer: {
       flexGrow: 1,
-      justifyContent: "center",
-      paddingHorizontal: spacing.screenPadding,
     },
     disabledMissing: {
       color: theme.colors.mutedForeground,
-      textAlign: "center",
+      marginTop: spacing.sm,
     },
     list: {
       flex: 1,

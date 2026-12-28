@@ -44,7 +44,8 @@ import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { PageHeading } from "@/client/features/navigation/PageHeading";
-import { tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
+import { stackScreenOf } from "@/client/features/navigation/navDestinations";
+import { tabScreenEdges, tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
 import { isAuthEnabled } from "@/client/features/app/isAuthEnabled";
 import { routeMetadata } from "@/client/lib/pageSeo";
 
@@ -65,7 +66,7 @@ export default function ProfileRoute() {
 }
 
 function ProfileScreen() {
-  const tabScrollProps = useTabScrollProps();
+  const tabScrollProps = useTabScrollProps("profile");
   const { theme, getShadowStyle } = useTheme();
   const glassChrome = useTreatment("chrome") === "glass";
   const styles = themedStyles(theme);
@@ -201,7 +202,7 @@ function ProfileScreen() {
           minimizeBehavior and scroll edge effects on iOS 26. `Screen scroll`
           renders its ScrollView as its root; on web the document scrolls. */}
       <Screen
-        edges={[]}
+        edges={tabScreenEdges("profile")}
         padded={false}
         scroll
         scrollComponent={NativeHeaderScrollView}
@@ -210,7 +211,7 @@ function ProfileScreen() {
         scrollProps={{ showsVerticalScrollIndicator: false, ...tabScrollProps }}
       >
         <View style={styles.column}>
-          <PageHeading screen="(tabs)" title={tabTitleFor("profile")} style={styles.pageHeading} />
+          <PageHeading screen={stackScreenOf("profile")} title={tabTitleFor("profile")} style={styles.pageHeading} />
           {/* Profile Header: free-form, so it pads itself. The grouped rows below
             carry the screen's 16pt inset, so the scroll view adds none. */}
           <View style={styles.headerSection}>
@@ -382,7 +383,6 @@ function ProfileScreen() {
             <ItemGroup title="Danger zone">
               {isAuthenticated && (
                 <Item onPress={handleSignOut}>
-                  <Icon name="log-out" size={20} color={theme.colors.destructive} />
                   <ItemContent>
                     <ItemTitle style={styles.destructiveLabel}>Sign out</ItemTitle>
                   </ItemContent>
@@ -390,7 +390,6 @@ function ProfileScreen() {
               )}
               {capabilities.canDeleteAccount && (
                 <Item onPress={handleDeleteAccount}>
-                  <Icon name="trash" size={20} color={theme.colors.destructive} />
                   <ItemContent>
                     <ItemTitle style={styles.destructiveLabel}>Delete account</ItemTitle>
                   </ItemContent>

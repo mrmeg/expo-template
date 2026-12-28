@@ -1,9 +1,17 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { closeOpenOverlays } from "./floatingOverlayRegistry";
 
-const closers = new Set<() => void>();
+export interface CloseFloatingOverlaysOptions {
+  /**
+   * Also close `Dialog` and `AlertDialog`. Off by default, because a dialog can
+   * hold input the user has not saved.
+   * @default false
+   */
+  dialogs?: boolean;
+}
 
 /**
- * Closes every open `DropdownMenu`, `Popover`, `Select` and `Tooltip`.
+ * Closes every open `DropdownMenu`, `Popover`, `Select` and `Tooltip`, and with
+ * `dialogs` every open `Dialog` and `AlertDialog`.
  *
  * They are drawn above the whole app, not inside the screen that opened them,
  * and a navigator keeps that screen mounted under the next one. So a menu left
@@ -15,32 +23,17 @@ const closers = new Set<() => void>();
  * // Its own component, rendered once in the root layout, before the navigator.
  * function CloseOverlaysOnNavigate() {
  *   const pathname = usePathname();
- *   useEffect(() => closeFloatingOverlays(), [pathname]);
+ *   useEffect(() => closeFloatingOverlays({ dialogs: true }), [pathname]);
  *   return null;
  * }
  * ```
  *
- * Each closes as if the user had: it animates out and calls `onOpenChange`.
- * `Dialog`, `AlertDialog`, `Drawer` and `BottomSheet` stay open, since they can
- * hold input the user has not saved.
+ * Each closes as if the user had: it animates out and calls `onOpenChange`. So a
+ * dialog that must outlive the screen stays if its app keeps `open` true. Leave
+ * `dialogs` out if a dialog's text must survive a change of screen. `Drawer` and
+ * `BottomSheet` always stay open: close those from the screen that owns them.
  */
-export function closeFloatingOverlays(): void {
-  for (const close of [...closers]) close();
-}
-
-/** Registers an overlay with `closeFloatingOverlays` for as long as it is open. */
-export function useFloatingOverlay(open: boolean, close: () => void): void {
-  const latest = useRef(close);
-  // Before any effect runs, so a navigation in the same commit calls this one.
-  useLayoutEffect(() => {
-    latest.current = close;
-  });
-  useEffect(() => {
-    if (!open) return;
-    const run = () => latest.current();
-    closers.add(run);
-    return () => {
-      closers.delete(run);
-    };
-  }, [open]);
+export function closeFloatingOverlays({ dialogs = false }: CloseFloatingOverlaysOptions = {}): void {
+  closeOpenOverlays("popup");
+  if (dialogs) closeOpenOverlays("dialog");
 }

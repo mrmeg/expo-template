@@ -7,6 +7,7 @@ import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTar
 import { webSpacePress } from "../lib/webSpacePress";
 import { interaction } from "../constants/interaction";
 import { hapticSelection } from "../lib/haptics";
+import { onPrimaryLabel } from "../lib/primaryInk";
 import { useTheme } from "../hooks/useTheme";
 import { useShape } from "../hooks/useShape";
 import { useFocusVisible } from "../hooks/useFocusVisible";
@@ -237,7 +238,8 @@ function ToggleGroupItem({
   children,
   ...props
 }: ToggleGroupItemProps) {
-  const { theme, withAlpha, getContrastingColor, getFocusRingStyle } = useTheme();
+  const themed = useTheme();
+  const { theme, withAlpha, getContrastingColor, getFocusRingStyle } = themed;
   const context = useToggleGroupContext();
   const { value: groupValue, type: groupType } = ToggleGroupPrimitive.useRootContext();
   // See ToggleGroup: give the web item the role its aria state is valid on.
@@ -265,16 +267,11 @@ function ToggleGroupItem({
   // Check if this item is selected
   const isSelected = ToggleGroupPrimitive.utils.getIsSelected(groupValue, props.value);
 
-  // Determine the actual background color for this item
-  const itemBgColor = (() => {
-    if ((context.variant === "outline" || isChip) && isSelected) return theme.colors.primary;
-    if (context.variant === "default" && isSelected) return theme.colors.background;
-    return theme.colors.background;
-  })();
-
-  // Calculate text color with contrast against the actual background
-  const textColor = isSelected
-    ? getContrastingColor(itemBgColor, theme.colors.foreground, theme.colors.background)
+  // The label on a `primary` fill: the theme color that reads better there, or
+  // black or white when an app's `primary` is too close to both.
+  const filled = isSelected && context.variant !== "default";
+  const textColor = filled
+    ? onPrimaryLabel(themed, getContrastingColor(theme.colors.primary, theme.colors.foreground, theme.colors.background))
     : theme.colors.foreground;
 
   // The count reads the item's text color (TextColorContext), in tabular

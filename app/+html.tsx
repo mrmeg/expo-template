@@ -1,7 +1,9 @@
 import type { PropsWithChildren } from "react";
 import { alloWebFonts, getAlloFontFaceCss, getThemeCssVariables, sansStylesheetIds } from "@mrmeg/expo-ui/constants";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
+import { brandColors } from "@/client/config/brandColors";
 import { prepareHeadNodes } from "@/client/features/app/documentHead";
+import { EARLY_TAP_CSS, EARLY_TAP_SCRIPT } from "@/client/lib/earlyTaps";
 import { seoForPath } from "@/client/lib/pageSeo";
 import { detectColorSchemeFromRequestScope } from "@/shared/ssrColorScheme";
 
@@ -25,7 +27,7 @@ function getRootCssStyles() {
    * per-theme rules here.
    */
   return `
-    ${getThemeCssVariables()}
+    ${getThemeCssVariables(brandColors)}
 
     html,
     body,
@@ -75,6 +77,9 @@ function getRootCssStyles() {
     html[data-theme="light"] body {
       color-scheme: light;
     }
+
+    /* Buttons fade while the page's script is still on its way. */
+    ${EARLY_TAP_CSS}
   `;
 }
 
@@ -319,6 +324,10 @@ export default function Root({ children }: PropsWithChildren) {
         <style>{cssStyles}</style>
 
         <script>{COLOR_SCHEME_SCRIPT}</script>
+
+        {/* What a button does before the app's script has run
+            (client/lib/earlyTaps.ts). Links need nothing. */}
+        <script>{EARLY_TAP_SCRIPT}</script>
 
         {/* React Scan render highlighting, dev server only. Add ?scan to a local
             web URL to inject the CDN script for that page. */}

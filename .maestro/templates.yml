@@ -32,10 +32,13 @@ env:
 # ── Screen template: Pricing (meta.label "Pricing", order 40) ───────────
 - launchApp:
     clearState: true
-- assertVisible:
-    id: "onboarding-gate"
-- tapOn:
-    id: "onboarding-skip-button"
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-gate"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-button"
 - assertVisible:
     id: "explore-screen"
 
@@ -56,10 +59,13 @@ env:
 # ── Components gallery → detail ──────────────────────────
 - launchApp:
     clearState: true
-- assertVisible:
-    id: "onboarding-gate"
-- tapOn:
-    id: "onboarding-skip-button"
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-gate"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-button"
 - assertVisible:
     id: "explore-screen"
 

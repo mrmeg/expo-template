@@ -1,6 +1,6 @@
 /**
  * Color math for the places that adjust a color until it reads: the ink of a
- * `tinted` Badge, the toast's status glyph, the soft focus halo. Internal (the
+ * `tinted` Badge, a toggle's label, the toast's status glyph, the soft focus halo. Internal (the
  * exports map blocks it). It works on literal colors, so resolve a web
  * `var(--c-*)` with `resolveRawColor` first.
  */
@@ -9,6 +9,12 @@ export type Rgb = [number, number, number];
 
 /** The WCAG floor for a part of the UI that carries meaning (1.4.11). */
 export const MIN_GRAPHIC_CONTRAST = 3;
+
+/** The WCAG floor for text of normal size (1.4.3). */
+export const MIN_TEXT_CONTRAST = 4.5;
+
+const BLACK: Rgb = [0, 0, 0];
+const WHITE: Rgb = [255, 255, 255];
 
 /**
  * Hex or `rgb()` / `rgba()` (alpha dropped); `null` for anything else. That
@@ -63,4 +69,26 @@ export function shiftToContrast(color: Rgb, toward: Rgb, surface: Rgb, min: numb
     if (contrastRatio(shifted, surface) >= min) return shifted;
   }
   return null;
+}
+
+/** Black or white, whichever reads better on `surface`: always 4.5:1 or more. */
+export function blackOrWhite(surface: Rgb): Rgb {
+  return contrastRatio(BLACK, surface) >= contrastRatio(WHITE, surface) ? BLACK : WHITE;
+}
+
+/**
+ * `color` as text that reads on every one of `surfaces`: itself when it does,
+ * else moved toward `toward` as little as that takes, else black, white or, for
+ * surfaces that need both, the grey that reads best on all of them.
+ */
+export function textInk(color: Rgb, toward: Rgb, surfaces: Rgb[]): Rgb {
+  const lowest = (ink: Rgb) => Math.min(...surfaces.map((surface) => contrastRatio(ink, surface)));
+  for (let step = 0; step <= 20; step += 1) {
+    const ink = mix(color, toward, step / 20);
+    if (lowest(ink) >= MIN_TEXT_CONTRAST) return ink;
+  }
+  const best = lowest(BLACK) >= lowest(WHITE) ? BLACK : WHITE;
+  if (lowest(best) >= MIN_TEXT_CONTRAST) return best;
+  // Surfaces so far apart that one needs dark ink and another light: a grey between.
+  return Array.from({ length: 256 }, (_, v): Rgb => [v, v, v]).reduce((a, b) => (lowest(b) > lowest(a) ? b : a), best);
 }

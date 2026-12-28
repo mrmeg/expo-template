@@ -1464,7 +1464,7 @@ table before building a new primitive.
 | `Popover` | Anchored contextual content | Inline help, quick previews, small forms |
 | `Progress` | Determinate or indeterminate progress | Upload progress, onboarding completion |
 | `RadioGroup` | Mutually exclusive choices | Plan interval, visibility choice, survey answer |
-| `SectionHeader` | Title and description that introduce a section | Report headers, an account or orders section, empty-screen intros |
+| `SectionHeader` | The title of a section, with an optional line under it | Report headers, an account or orders section |
 | `SegmentedControl` | Segmented picker: native `@expo/ui` control at `md` on iOS/Android; the kit draws it on web and at `size="lg"` (`spacing.touchTarget` tall: 44 pt, 48 dp on Android); a `value` not in `values` selects none | View switchers, filters; `size="lg"` where segments need full-size targets |
 | `Select` | Option menus | Country, category, status pickers; `label` drives default item text |
 | `Separator` | Horizontal or vertical dividers | Section, menu, and toolbar dividers |
@@ -1770,13 +1770,15 @@ render from) is written once per page view and then once resizing settles.
   body control and blur the field instead. That covers ScrollViews inside the
   sheet only: the sheet's content stays in the screen's React tree even though
   it is drawn in another window, and RN's responder negotiation walks that tree,
-  so a ScrollView *around* the `BottomSheet` left on the default
+  so a ScrollView of your own *around* the `BottomSheet` left on the default
   `keyboardShouldPersistTaps="never"` claims the first tap on any sheet control
   (`Footer` included) while a sheet field is focused and blurs the field instead
-  of firing the control. Set `keyboardShouldPersistTaps="always"` (or
-  `"handled"`) on scroll views that contain a sheet, or use `DismissKeyboard`,
-  which already does; the sheet warns once in development on Android when it
-  observes such a swallowed tap. Android has only two snap states
+  of firing the control. With `"handled"` the control fires, but after a Back
+  swipe hid the keyboard and the sheet closed, the first tap on the screen is
+  lost. Set `keyboardShouldPersistTaps="always"` on scroll views that contain a
+  sheet, or use `Screen scroll` or `DismissKeyboard`, which see to both; the
+  sheet warns once in development on Android when it observes such a swallowed
+  tap. Android has only two snap states
   (partial / expanded) and maps extra snap points to the nearest; because
   Material ignores percentage snap points, the Android body fills the rendered
   sheet height rather than a window-percentage cap. `BottomSheet.Content` also
@@ -1857,15 +1859,17 @@ render from) is written once per page view and then once resizing settles.
   (a search field over its results); Tab then goes from the field into the
   popover. For a field outside the trigger, call
   `event.preventDefault()` in `onOpenAutoFocus`.
-- `DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole
-  app, so an open one outlives the screen it belongs to. Call
-  `closeFloatingOverlays()` from `@mrmeg/expo-ui/lib` when the pathname changes,
-  in a component of its own in the root layout, before the navigator:
+- `DropdownMenu`, `Popover`, `Select`, `Tooltip`, `Dialog` and `AlertDialog` are
+  drawn above the whole app, so an open one outlives the screen it belongs to. Call
+  `closeFloatingOverlays()` from `@mrmeg/expo-ui/lib/floatingOverlays` when the
+  pathname changes, in a component of its own in the root layout, before the
+  navigator. It closes a dialog only with `dialogs: true`: leave that out if a
+  dialog in the app holds text that must survive a change of screen.
 
   ```tsx
   function CloseOverlaysOnNavigate() {
     const pathname = usePathname();
-    useEffect(() => closeFloatingOverlays(), [pathname]);
+    useEffect(() => closeFloatingOverlays({ dialogs: true }), [pathname]);
     return null;
   }
   ```
@@ -1956,7 +1960,7 @@ import { notify } from "@mrmeg/expo-ui/state";
 
 {isLoading ? <SkeletonCard /> : null}
 <Progress value={65} variant="accent" />
-<EmptyState icon="info" title="No messages" description="New messages will appear here." />
+<EmptyState align="leading" title="No loans yet" description="A tool you borrow shows here with the day it is due back." />
 
 notify.success("Saved", {
   messages: ["Your changes were saved."],

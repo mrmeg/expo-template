@@ -36,6 +36,7 @@ export interface ListScreenProps<T> {
   onSearch?: (query: string) => void;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** Only when it tells this state from another. None by default. */
   emptyIcon?: IconName;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -61,7 +62,7 @@ export function ListScreen<T>({
   onSearch,
   onRefresh,
   refreshing = false,
-  emptyIcon = "inbox",
+  emptyIcon,
   emptyTitle = "No items",
   emptyDescription,
   emptyAction,
@@ -147,8 +148,8 @@ export function ListScreen<T>({
   const renderEmpty = () => (
     <EmptyState
       style={styles.emptyContainer}
+      align="leading"
       icon={emptyIcon}
-      iconSize={48}
       title={emptyTitle}
       description={emptyDescription}
       actionLabel={emptyAction?.label}
