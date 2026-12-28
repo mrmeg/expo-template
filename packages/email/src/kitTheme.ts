@@ -136,8 +136,9 @@ export function emailThemeFromKit(
     if (name && FONT_NAME_PATTERN.test(name)) fonts[key] = name;
   }
   return {
-    layout,
-    scheme,
+    // Only when named, so spreading this over a brand never resets its own.
+    ...(options.layout && { layout }),
+    ...(options.scheme && { scheme }),
     colors: {
       ...(scheme === "dark" ? {} : { light: schemeColors("light", tokens.colors?.light, layout) }),
       dark: schemeColors("dark", tokens.colors?.dark, layout),

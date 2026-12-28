@@ -102,6 +102,12 @@ describe("emailThemeFromKit", () => {
     expect(contrastRatio(link, page)).toBeGreaterThanOrEqual(4.5);
   });
 
+  test("a layout the brand already named survives the spread", () => {
+    const brand = defineEmailBrand({ name: "Acme", url: "https://acme.example.com", layout: "open", ...emailThemeFromKit({}) });
+    expect(brand.layout).toBe("open");
+    expect(emailThemeFromKit({})).not.toHaveProperty("scheme");
+  });
+
   test("a dark-only app sends its dark colours to every reader", () => {
     const brand = define({ colors: { light: { primary: "#111111" }, dark: { success: "#22C55E" } } }, { scheme: "dark" });
     expect(brand.colors.light).toEqual(brand.colors.dark);
