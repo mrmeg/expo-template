@@ -105,7 +105,7 @@ export function FaqScreen({
 
         {!!footerTitle && (
           <View style={styles.footer}>
-            <SectionHeader align="center" title={footerTitle} description={footerDescription} />
+            <SectionHeader title={footerTitle} description={footerDescription} />
             {!!footerActionLabel && onFooterAction && (
               <Button preset="outline" onPress={onFooterAction} text={footerActionLabel} style={styles.footerButton} />
             )}
@@ -145,15 +145,9 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.mutedForeground,
     },
     footer: {
-      alignItems: "center",
       marginTop: spacing.xxl,
-      paddingTop: spacing.xl,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border,
     },
-    // A Button sits at the start of its column unless told otherwise.
     footerButton: {
-      alignSelf: "center",
       marginTop: spacing.lg,
     },
   });

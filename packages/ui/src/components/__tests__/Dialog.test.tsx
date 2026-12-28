@@ -25,7 +25,7 @@
  */
 
 import React from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { BackHandler, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
@@ -584,5 +584,53 @@ describe("keyboard dismiss boundary", () => {
 
     expect(screen.getByText("Start trip")).toBeTruthy();
     expect(findBoundaries(result.root!)).toHaveLength(0);
+  });
+});
+
+describe("one dialog after another on Android", () => {
+  const originalOS = Platform.OS;
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", { value: originalOS, configurable: true });
+    jest.restoreAllMocks();
+  });
+
+  it("closes the second with Back once the first has gone", async () => {
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+    jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, handler) => {
+      handlers.push(handler);
+      return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+    });
+    const closeFirst = jest.fn();
+    const closeSecond = jest.fn();
+    const pair = (first: boolean, second: boolean) => (
+      <>
+        <Dialog open={first} onOpenChange={closeFirst}>
+          <DialogContent>
+            <DialogTitle>First</DialogTitle>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={second} onOpenChange={closeSecond}>
+          <DialogContent>
+            <DialogTitle>Second</DialogTitle>
+          </DialogContent>
+        </Dialog>
+        <PortalHost />
+      </>
+    );
+    const { rerender } = await render(pair(true, false));
+    await rerender(pair(false, true));
+    // The first one's exit ends, by its event or by the fallback timer.
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 600));
+    });
+    expect(screen.queryByText("First")).toBeNull();
+    expect(screen.getByText("Second")).toBeTruthy();
+
+    await act(async () => {
+      handlers.at(-1)?.({} as Parameters<(typeof handlers)[number]>[0]);
+    });
+    expect(closeSecond.mock.calls).toEqual([[false]]);
+    expect(closeFirst).not.toHaveBeenCalled();
   });
 });

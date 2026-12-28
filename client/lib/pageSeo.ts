@@ -15,11 +15,20 @@
 
 import type { GenerateMetadataFunction } from "expo-server";
 
+import {
+  APP_PAGES,
+  destinationHref,
+  GALLERY_HOME,
+  IS_GALLERY_APP,
+  NAV_DESTINATIONS,
+} from "@/client/features/navigation/navDestinations";
+import { getAppName, isNamedApp } from "@/client/lib/identity";
 import { LOOK_TOOLS } from "@/client/showcase/filters";
 import { DEMO_LOOKS } from "@/client/showcase/looks";
 import { BLOCKS, COMPONENTS, SCREEN_TEMPLATES } from "@/client/showcase/registry";
 
-export const SITE_NAME = "Expo Template";
+/** The app's own name once it has one (`bun run init`). */
+export const SITE_NAME = isNamedApp() ? getAppName() : "Expo Template";
 
 export interface PageSeo {
   title: string;
@@ -40,18 +49,42 @@ function publicPath(route: string): string {
   return route.replace(/\/\([^/]+\)/g, "").replace(/\/+$/, "") || "/";
 }
 
-const PAGES = new Map<string, PageSeo>([
-  [
-    "/",
-    {
-      title: SITE_NAME,
-      description:
-        "A starting point for an app on iOS, Android and the web from one Expo codebase, with the design system, the server and the release checks in place.",
-    },
-  ],
+/** The page the component gallery starts on. */
+const GALLERY_SEO: PageSeo = {
+  title: IS_GALLERY_APP ? SITE_NAME : page("Component gallery").title,
+  description:
+    "A starting point for an app on iOS, Android and the web from one Expo codebase, with the design system, the server and the release checks in place.",
+};
+
+/** What the template's own tabs say about themselves; an app writes its own. */
+const GALLERY_APP_PAGES: [string, PageSeo][] = [
   ["/media", page("Media", "Upload, compress, and manage photos and videos with cloud storage.")],
   ["/profile", page("Profile", "User profile screen with avatar, stats, and editable sections.")],
   ["/settings", page("Settings", "Settings screen with theme, language, and preferences.")],
+];
+
+/**
+ * A plain first description for each of an app's own tabs and pages, so a new app
+ * passes `bun run server-html`. Search results show it: write your own here, a
+ * sentence about what each page holds, keyed by its address ("/", "/orders").
+ */
+const OWN_DESCRIPTIONS: Record<string, string> = {};
+
+function ownPageSeo(name: string, label: string): PageSeo {
+  const written = OWN_DESCRIPTIONS[destinationHref(name)];
+  if (name === "index") {
+    return { title: SITE_NAME, description: written ?? `${SITE_NAME} for iOS, Android and the web.` };
+  }
+  return page(label, written ?? `${label} in ${SITE_NAME}.`);
+}
+
+const PAGES = new Map<string, PageSeo>([
+  ...[...NAV_DESTINATIONS, ...APP_PAGES].map(({ name, label }): [string, PageSeo] => [
+    destinationHref(name),
+    ownPageSeo(name, label),
+  ]),
+  [GALLERY_HOME, GALLERY_SEO],
+  ...(IS_GALLERY_APP ? GALLERY_APP_PAGES : []),
   [
     "/components",
     page(
@@ -63,7 +96,7 @@ const PAGES = new Map<string, PageSeo>([
     "/blocks",
     page(
       "Blocks",
-      "Composed sections between a component and a full screen: hero, feature grid, stat row, CTA banner, FAQ, and sign-in form.",
+      "Composed sections between a component and a full screen, starting with a sign-in form that shows the product beside it.",
     ),
   ],
   [

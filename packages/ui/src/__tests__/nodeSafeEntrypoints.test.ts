@@ -15,6 +15,7 @@ const NODE_SAFE_ENTRYPOINTS = [
   "state/notify",
   "state/globalUIStore",
   "state/SsrViewportContext",
+  "lib/floatingOverlays",
 ];
 
 describe("entry points that load in plain Node", () => {

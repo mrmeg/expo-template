@@ -149,4 +149,15 @@ describe("Screen", () => {
     expect(callerScroll).toHaveBeenCalledWith(scrollEvent);
     expect(chromeScroll).toHaveBeenCalledWith({ y: 120, maxY: 700 });
   });
+
+  it("lets a button take the first tap while the keyboard is up, unless told otherwise", async () => {
+    await render(
+      <>
+        <Screen edges={[]} scroll testID="s-taps" />
+        <Screen edges={[]} scroll scrollProps={{ keyboardShouldPersistTaps: "always" }} testID="s-always" />
+      </>,
+    );
+    expect(screen.getByTestId("s-taps").props.keyboardShouldPersistTaps).toBe("handled");
+    expect(screen.getByTestId("s-always").props.keyboardShouldPersistTaps).toBe("always");
+  });
 });

@@ -635,7 +635,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
   ),
 
   EmptyState: () => (
-    <EmptyState icon="inbox" title="No results yet" description="Try a different search." />
+    <EmptyState align="leading" title="No loans yet" description="A tool you borrow shows here." />
   ),
 
   // ── Navigation ──────────────────────────────────────────────────────────
@@ -845,7 +845,7 @@ export const PREVIEWS: Record<string, () => React.ReactElement> = {
 
   SectionHeader: () => (
     <View style={{ alignSelf: "stretch" }}>
-      <SectionHeader title="Recent activity" description="The last seven days." />
+      <SectionHeader title="Due this week" />
     </View>
   ),
 

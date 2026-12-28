@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View, StyleSheet, Platform, type ViewStyle } from "react-native";
+import { View, StyleSheet, Platform } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useIsFocused } from "expo-router";
-import { Image } from "expo-image";
 // eslint-disable-next-line expo-ui/no-raw-primitives -- DismissKeyboard inside owns the scrolling and the bottom inset, so `Screen` would add a second scroller
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { AuthTitleLevelContext } from "./AuthFormCard";
@@ -16,7 +15,7 @@ import { VerifyEmailForm } from "./VerifyEmailForm";
 const EMAIL_OTP_CODE_LENGTH = 8;
 import { ResetPasswordForm } from "./ResetPasswordForm";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
-import { SerifText } from "@mrmeg/expo-ui/components/StyledText";
+import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { useAuth } from "../hooks/useAuth";
 import {
   getSocialAuthProviders,
@@ -25,7 +24,8 @@ import {
   type SocialAuthProviderName,
 } from "../provider";
 import { useAuthStore } from "../stores/authStore";
-import { useTheme, useTreatment, useWindowInsets, withAlpha } from "@mrmeg/expo-ui/hooks";
+import { rememberSignedIn } from "../stores/sessionHint";
+import { useTheme, useWindowInsets } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import { useScreenChrome } from "@mrmeg/expo-ui/state";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -91,6 +91,8 @@ interface AuthScreenProps {
   onAuthenticated?: () => void;
   /** The form title's heading level on web: 2 under a page that shows its own title. @default 1 */
   titleLevel?: 1 | 2;
+  /** One real piece of the product, above the form. `AuthGate` passes the app's (`client/features/app/firstRun.tsx`). */
+  visual?: React.ReactNode;
 }
 
 async function resendVerificationCode(
@@ -102,6 +104,17 @@ async function resendVerificationCode(
   } catch (resendErr: any) {
     logDev("Resend verification code error:", resendErr.name, resendErr.message);
   }
+}
+
+/**
+ * `AuthGate` can show this form before the session has been read. Someone who
+ * turns out to be signed in must not start a sign-up or a new sign-in with it.
+ */
+async function isSignedInAfterAll(): Promise<boolean> {
+  const { state, initialize } = useAuthStore.getState();
+  if (state !== "loading") return false;
+  await initialize();
+  return useAuthStore.getState().state === "authenticated";
 }
 
 /** Copy for a failed sign-in code request, shared by every path that asks for one. */
@@ -117,6 +130,7 @@ export function AuthScreen({
   initialView = "sign-in",
   onAuthenticated,
   titleLevel = 1,
+  visual,
 }: AuthScreenProps) {
   // Screens under the top one stay in the document on web, and only the top
   // one's title is the page's `<h1>`.
@@ -199,6 +213,7 @@ export function AuthScreen({
     update({ loading: true, error: "" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signIn(data);
 
       if (result.status === "complete") {
@@ -277,6 +292,7 @@ export function AuthScreen({
     update({ loading: true, error: "", passwordlessSignUp: true, verifyOrigin: "sign-in" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signUp({ email });
       await finishSignUp(result, email, true);
     } catch (err: any) {
@@ -368,8 +384,11 @@ export function AuthScreen({
     update({ socialPending: true, error: "" });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
+      rememberSignedIn(true);
       await signInWithProvider(provider as SocialAuthProviderName);
     } catch (err: any) {
+      rememberSignedIn(false);
       update({
         socialPending: false,
         error: err.message || t("auth.socialSignInFailed"),
@@ -420,6 +439,7 @@ export function AuthScreen({
     });
 
     try {
+      if (await isSignedInAfterAll()) return onAuthenticated?.();
       const result = await signUp({ email: data.email, password: data.password });
       await finishSignUp(result, data.email, passwordless);
     } catch (err: any) {
@@ -627,7 +647,7 @@ export function AuthScreen({
     });
 
   return (
-    <AuthScreenFrame styles={styles} theme={theme} appName={appName}>
+    <AuthScreenFrame styles={styles} appName={appName} visual={visual}>
       <AuthTitleLevelContext value={focused ? titleLevel : 2}>
         <AuthViewFields
           view={view}
@@ -665,21 +685,19 @@ type AuthScreenStyles = ReturnType<typeof createStyles>;
 
 function AuthScreenFrame({
   styles,
-  theme,
   appName,
+  visual,
   children,
 }: {
   styles: AuthScreenStyles;
-  theme: Theme;
   appName: string;
+  visual?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const glassChrome = useTreatment("chrome") === "glass";
   // Under the app's transparent header (the Profile tab, the auth demo) the
   // header's full height, status bar included, clears the top; without one
-  // the safe area does. The content centres in what is left and scrolls when
-  // it does not fit, so at a large text size it starts below the header
-  // instead of under it.
+  // the safe area does. The content starts there and scrolls when it does not
+  // fit.
   const { headerInset } = useScreenChrome();
   // On a tab (the Profile tab) the native tab bar overlays the bottom of the
   // screen, so the scroll area stops above it and the last row clears it.
@@ -703,32 +721,22 @@ function AuthScreenFrame({
       <ScreenGlow />
       <DismissKeyboard
         style={styles.content}
-        contentContainerStyle={isTabRoute ? undefined : { paddingBottom: insets.bottom }}
+        contentContainerStyle={[styles.scroll, isTabRoute ? null : { paddingBottom: insets.bottom }]}
       >
-        <View style={styles.logoContainer}>
-          <View
-            style={[
-              styles.logoFrame,
-              glassChrome
-                ? ({ boxShadow: `0px 14px 110px -18px ${withAlpha(theme.colors.accent, 0.16)}` } as ViewStyle)
-                : null,
-            ]}
-          >
-            <Image
-              source={require("@/assets/images/icon.png")}
-              // Decorative: the app's name is the text below it.
-              alt=""
-              accessible={false}
-              style={styles.logo}
-              contentFit="contain"
-            />
+        <View style={styles.halves}>
+          <View style={styles.half}>
+            {/* On web the shell around the page already names the app. */}
+            {Platform.OS === "web" ? null : (
+              <SansSerifBoldText style={styles.name}>{appName}</SansSerifBoldText>
+            )}
+            {children}
           </View>
-          <SerifText size="xl" style={{ color: theme.colors.link }}>
-            {appName}
-          </SerifText>
+          {visual ? (
+            <View style={[styles.half, styles.visual]} testID="auth-visual">
+              {visual}
+            </View>
+          ) : null}
         </View>
-
-        {children}
       </DismissKeyboard>
       {isTabRoute ? <View style={styles.tabBarSpace} /> : null}
     </SafeAreaView>
@@ -907,6 +915,9 @@ function AuthViewFields({
  */
 const TAB_BAR_HEIGHT = Platform.select({ ios: 49, android: 56, default: 0 });
 
+/** The forms' own column (`authFormStyles.formWrapper`), gutters included. */
+const FORM_COLUMN = 400 + spacing.screenPadding * 2;
+
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {
@@ -916,22 +927,37 @@ const createStyles = (theme: Theme) =>
     content: {
       flex: 1,
     },
+    scroll: {
+      justifyContent: "flex-start",
+    },
     tabBarSpace: {
       height: TAB_BAR_HEIGHT,
     },
-    logoContainer: {
-      alignItems: "center",
-      paddingTop: spacing.xl,
-      marginBottom: spacing.sm,
+    // The form first, so its field is near the top of a phone; the product beside
+    // it where both fit, under it where they do not.
+    halves: {
+      width: "100%",
+      maxWidth: 960,
+      alignSelf: "center",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      paddingTop: spacing.lg,
+      rowGap: spacing.lg,
     },
-    logoFrame: {
-      borderRadius: spacing.radiusLg,
-      marginBottom: spacing.sm,
+    half: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 320,
+      maxWidth: FORM_COLUMN,
     },
-    logo: {
-      width: 72,
-      height: 72,
-      borderRadius: spacing.radiusLg,
+    name: {
+      paddingHorizontal: spacing.screenPadding,
+      paddingBottom: spacing.md,
+    },
+    visual: {
+      paddingHorizontal: spacing.screenPadding,
+      paddingBottom: spacing.lg,
     },
   });
 

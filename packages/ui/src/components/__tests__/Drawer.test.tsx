@@ -10,7 +10,7 @@ import React from "react";
 import { Animated, BackHandler, PanResponder, Platform, StyleSheet, Text } from "react-native";
 import type { GestureResponderEvent, PanResponderCallbacks, PanResponderGestureState } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
-import { Drawer } from "../Drawer";
+import { Drawer, useDrawerClose } from "../Drawer";
 import { configureExpoUiI18n } from "../../lib/i18n";
 
 let mockReduceMotion = false;
@@ -129,6 +129,45 @@ function findRenderedStyle(node: any, predicate: (style: any) => boolean): any {
 
   return findRenderedStyle(node.children, predicate);
 }
+
+describe("a drawer that keeps its own state", () => {
+  it("reports each opening and closing once, and nothing on mount", async () => {
+    const onOpenChange = jest.fn();
+    await render(
+      <Drawer onOpenChange={onOpenChange}>
+        <Drawer.Trigger>
+          <Text>Open</Text>
+        </Drawer.Trigger>
+        <Drawer.Content>
+          <Drawer.Close>
+            <Text>Done</Text>
+          </Drawer.Close>
+        </Drawer.Content>
+      </Drawer>
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText("Open"));
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+    await fireEvent.press(screen.getByText("Done"));
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("reports a rail's width", async () => {
+    const onExpandedChange = jest.fn();
+    await render(
+      <Drawer variant="rail" onExpandedChange={onExpandedChange}>
+        <Drawer.Content>
+          <Drawer.ToggleCollapse>
+            <Text>Widen</Text>
+          </Drawer.ToggleCollapse>
+        </Drawer.Content>
+      </Drawer>
+    );
+    expect(onExpandedChange).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button"));
+    expect(onExpandedChange.mock.calls).toEqual([[true]]);
+  });
+});
 
 describe("Drawer overlay variant", () => {
   it("opens via the trigger", async () => {
@@ -857,5 +896,27 @@ describe("Drawer i18n accessibility labels", () => {
 
     expect(screen.queryByLabelText("Close menu", { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId("rail").props.backdropLabel).toBeUndefined();
+  });
+
+  // An effect that ends in `return close()` would hand React the app's value as its cleanup.
+  it("does not hand the app's own onOpenChange result back from useDrawerClose", async () => {
+    let returned: unknown = "not called";
+    function CloseButton() {
+      const close = useDrawerClose();
+      return <Text onPress={() => { returned = close(); }}>Close it</Text>;
+    }
+    const onOpenChange = jest.fn(() => "the app's value") as unknown as (open: boolean) => void;
+    await render(
+      <Drawer open onOpenChange={onOpenChange}>
+        <Drawer.Content>
+          <CloseButton />
+        </Drawer.Content>
+      </Drawer>
+    );
+
+    await fireEvent.press(screen.getByText("Close it", { includeHiddenElements: true }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(returned).toBeUndefined();
   });
 });

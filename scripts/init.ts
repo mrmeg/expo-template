@@ -6,6 +6,7 @@
  *   bun run init
  *   bun run init --name "Acme" --slug acme --scheme acme \
  *     --bundle-id com.acme.app --android-package com.acme.app \
+ *     --tabs "Orders,Stock:package" --primary "#8A3B12" \
  *     --auth cognito --templates list,pricing --yes
  *   bun run init --name "Acme" --auth clerk --keep-auth-sdks --yes
  *
@@ -14,18 +15,22 @@
  *      identity vars filled in (validated with `getAppIdentity()`'s own rules).
  *   2. Sets `EXPO_PUBLIC_AUTH_PROVIDER` for the chosen provider, leaving the
  *      unused provider's keys blank (blank already means "off").
- *   3. Optionally prunes unused screen templates: deletes
+ *   3. Gives the app its own tabs (`--tabs`), so it opens on a screen of its own
+ *      and not on the component gallery. See `scripts/lib/appTabs.ts`.
+ *   4. Writes the main button's color for both themes (`--primary`) into
+ *      `client/config/brandColors.ts`. See `scripts/lib/brandColor.ts`.
+ *   5. Optionally prunes unused screen templates: deletes
  *      `client/templates/<id>/`, its route re-export (resolved from
  *      `meta.route`, not the id), drops the matching import + `describe` block
  *      from `client/templates/__tests__/screens.test.tsx`, and regenerates the
  *      template registry. Templates that app code still imports (e.g. billing
  *      imports a type from `pricing/Screen`) are kept and reported.
- *   4. Removes the auth SDKs of every provider NOT chosen (`--auth none`
+ *   6. Removes the auth SDKs of every provider NOT chosen (`--auth none`
  *      removes both): drops their packages from `package.json`, replaces their
  *      implementation modules with typed stubs, and deletes their tests, so a
  *      fresh install skips the unused cluster. `--keep-auth-sdks` opts out. See
  *      `scripts/lib/authPrune.ts`.
- *   5. Offers to re-run `bunx expo prebuild --clean` so the committed
+ *   7. Offers to re-run `bunx expo prebuild --clean` so the committed
  *      `ios/`/`android/` projects pick up the new identity.
  *
  * Prompts use `node:readline/promises` — no prompt dependency. Pure helpers
@@ -47,6 +52,17 @@ import {
   providersToPrune,
   type AuthProvider,
 } from "./lib/authPrune";
+
+import {
+  applyAppTabs,
+  canDrawTabIcons,
+  findAddressClashes,
+  findUnknownIcons,
+  hasOwnTabs,
+  parseTabs,
+  type AppTab,
+} from "./lib/appTabs";
+import { deriveBrandColors, parseHexColor, writeBrandColors } from "./lib/brandColor";
 
 export * from "./lib/authPrune";
 
@@ -589,6 +605,10 @@ export interface CliOptions {
   auth?: string;
   /** Raw `--templates` value; `undefined` means "don't prune". */
   templates?: string;
+  /** Raw `--tabs` value; `undefined` leaves the component gallery's tabs. */
+  tabs?: string;
+  /** Raw `--primary` value; `undefined` leaves the kit's near-black button. */
+  primary?: string;
   yes: boolean;
   force: boolean;
   /** Keep both auth SDK clusters installed instead of pruning the unused ones. */
@@ -607,7 +627,9 @@ type StringOptionKey =
   | "iosBundleIdentifier"
   | "androidPackage"
   | "auth"
-  | "templates";
+  | "templates"
+  | "tabs"
+  | "primary";
 
 const VALUE_FLAGS: Record<string, StringOptionKey> = {
   "--name": "name",
@@ -617,6 +639,8 @@ const VALUE_FLAGS: Record<string, StringOptionKey> = {
   "--android-package": "androidPackage",
   "--auth": "auth",
   "--templates": "templates",
+  "--tabs": "tabs",
+  "--primary": "primary",
 };
 
 export function parseArgs(argv: string[]): CliOptions {
@@ -757,6 +781,38 @@ async function promptField(
   }
 }
 
+/** Everything wrong with a `--tabs` value in this project; no errors means it can be applied. */
+function checkTabs(projectRoot: string, input: string): { tabs: AppTab[]; errors: string[] } {
+  const { tabs, errors } = parseTabs(input);
+  return { tabs, errors: [...errors, ...findAddressClashes(projectRoot, tabs), ...findUnknownIcons(projectRoot, tabs)] };
+}
+
+async function promptTabs(rl: Prompter, projectRoot: string): Promise<AppTab[]> {
+  log("\nTabs", "blue");
+  log("  Two to four, named for what the app holds: Tools, Loans, Members. Not Home or Dashboard.", "gray");
+  log("  Add a Lucide icon after a colon if one says it better: Tools:wrench. Words alone are fine.", "gray");
+  log("  Blank leaves the component gallery as the app, to look around first.", "gray");
+  for (;;) {
+    const answer = await ask(rl, "  Tabs");
+    if (answer === "") return [];
+    const { tabs, errors } = checkTabs(projectRoot, answer);
+    if (errors.length === 0) return tabs;
+    for (const message of errors) log(`  ${message}`, "red");
+  }
+}
+
+async function promptPrimary(rl: Prompter): Promise<string | null> {
+  log("\nMain button color", "blue");
+  log("  From the product's own world: a shop's sign, a logo, the thing it sells. Blank keeps near-black.", "gray");
+  for (;;) {
+    const answer = await ask(rl, "  Hex color");
+    if (answer === "") return null;
+    const color = parseHexColor(answer);
+    if (color) return color;
+    log(`  "${answer}" is not a hex color. Write it like #8A3B12.`, "red");
+  }
+}
+
 async function promptAuth(rl: Prompter): Promise<AuthChoice> {
   log("\nAuth provider", "blue");
   log("  1) Cognito", "gray");
@@ -863,13 +919,17 @@ function showHelp() {
   log("                             packages and code; \"none\" removes both");
   log("  --keep-auth-sdks           Keep the unused auth providers' packages and code");
   log("  --templates <ids>          Screen templates to KEEP, or \"none\"/\"all\"");
+  log("  --tabs <labels>            The app's 2 to 4 tabs, each with a Lucide icon if you want one:");
+  log("                             \"Tools:wrench,Loans\" (default: the component gallery's tabs)");
+  log("  --primary <hex>            The main button's color (default: near-black)");
   log("  --prebuild                 Run `bunx expo prebuild --clean` afterwards");
   log("  --no-prebuild              Skip prebuild (prints the command instead)");
   log("  --force                    Overwrite an existing .env");
   log("  --yes, -y                  Non-interactive; accept defaults");
   log("\nExamples:", "yellow");
   log("  bun run init");
-  log("  bun run init --name \"Acme\" --auth cognito --templates list,pricing --yes");
+  log("  bun run init --name \"Acme\" --tabs \"Orders,Stock:package\" --primary \"#8A3B12\" \\");
+  log("    --auth cognito --templates list,pricing --yes");
   log("");
 }
 
@@ -900,12 +960,39 @@ async function main() {
     process.exit(1);
   }
 
+  const navDestinationsPath = path.join(projectRoot, "client", "features", "navigation", "navDestinations.ts");
+  const tabsAlreadySet = hasOwnTabs(fs.readFileSync(navDestinationsPath, "utf8"));
+  if (tabsAlreadySet && options.tabs) {
+    log(`Error: this app already has its own tabs. Edit ${path.relative(projectRoot, navDestinationsPath)}.`, "red");
+    process.exit(1);
+  }
+
   const interactive = !options.yes && Boolean(process.stdin.isTTY);
   const templates = fs.existsSync(templatesDir) ? readTemplates(templatesDir) : [];
 
   let identity: IdentityValues;
   let auth: AuthChoice;
   let keepIds: string[];
+  let tabs: AppTab[] = [];
+  let primary: string | null = null;
+
+  // A flag is checked before the first question, so a typo costs no answers.
+  if (options.tabs) {
+    const checked = checkTabs(projectRoot, options.tabs);
+    if (checked.errors.length > 0) {
+      for (const message of checked.errors) log(`Error: ${message}`, "red");
+      process.exit(1);
+    }
+    tabs = checked.tabs;
+  }
+  if (options.primary) {
+    primary = parseHexColor(options.primary);
+    if (!primary) {
+      log(`Error: --primary "${options.primary}" is not a hex color. Write it like "#8A3B12".`, "red");
+      process.exit(1);
+    }
+  }
+
   const rl = interactive
     ? readline.createInterface({ input: process.stdin, output: process.stdout })
     : null;
@@ -914,6 +1001,8 @@ async function main() {
     if (rl) {
       log("\nExpo template init", "blue");
       identity = await promptIdentity(rl, options);
+      if (options.tabs === undefined && !tabsAlreadySet) tabs = await promptTabs(rl, projectRoot);
+      if (options.primary === undefined) primary = await promptPrimary(rl);
       auth = options.auth ? parseAuthChoice(options.auth) ?? (await promptAuth(rl)) : await promptAuth(rl);
       keepIds =
         options.templates === undefined
@@ -956,6 +1045,22 @@ async function main() {
     for (const field of IDENTITY_FIELDS) {
       log(`  ${IDENTITY_ENV_KEYS[field]}=${identity[field]}`, "gray");
     }
+    if (!canDrawTabIcons(projectRoot, tabs)) {
+      tabs = tabs.map(({ name, label }) => ({ name, label }));
+      log("  Tabs will be words only: drawing their icons needs rsvg-convert (brew install librsvg).", "yellow");
+      log("  Later: add the icons to navDestinations.ts and client/icons.json, then `bun run icons:tabs`.", "gray");
+    }
+    if (tabs.length > 0) {
+      log(`  Tabs: ${tabs.map(({ label, icon }) => (icon ? `${label} (${icon})` : label)).join(", ")}`, "gray");
+    } else if (!tabsAlreadySet) {
+      log("  Tabs: the component gallery's. Before you ship, re-run with --tabs \"Orders,Stock\" --force.", "yellow");
+    }
+    if (primary) {
+      const { light, dark } = deriveBrandColors(primary);
+      log(`  Main button: ${light.primary}, in the dark theme ${dark.primary}`, "gray");
+    } else {
+      log("  Main button: the kit's near-black (--primary \"#8A3B12\" sets a color)", "gray");
+    }
     log(`  Auth provider: ${auth}`, "gray");
     const authPrune = providersToPrune(auth, options.keepAuthSdks);
     log(
@@ -996,10 +1101,28 @@ async function main() {
 
     if (authPrune.length > 0) reportAuthPrune(applyAuthPrune(projectRoot, authPrune));
 
+    if (primary) {
+      const brandColorsPath = path.join(projectRoot, "client", "config", "brandColors.ts");
+      fs.writeFileSync(brandColorsPath, writeBrandColors(fs.readFileSync(brandColorsPath, "utf8"), primary));
+      log("Wrote: client/config/brandColors.ts", "green");
+    }
+
+    const stale: string[] = [];
     if (plan.prune.length > 0) {
       applyPrune(projectRoot, plan);
-      if (!run("bun", ["run", "gen:templates"], projectRoot)) {
-        log("Error: `bun run gen:templates` failed — regenerate the registry manually.", "red");
+      stale.push("gen:templates", "gen:showcase");
+    }
+    if (tabs.length > 0) {
+      const result = applyAppTabs(projectRoot, tabs);
+      for (const file of result.written) log(`Wrote: ${file}`, "green");
+      if (result.moved.length > 0) log(`Moved out of the tabs, same addresses: ${result.moved.join(", ")}`, "yellow");
+      if (result.iconsChanged) stale.push("icons", "icons:tabs");
+    }
+    // Last, since it lists the routes and screens the steps above changed.
+    if (stale.length > 0) stale.push("docs:llms");
+    for (const script of stale) {
+      if (!run("bun", ["run", script], projectRoot)) {
+        log(`Error: \`bun run ${script}\` failed. Fix what it names, then run \`bun run gen\`.`, "red");
         process.exit(1);
       }
     }
@@ -1018,6 +1141,9 @@ async function main() {
     }
 
     log("\nDone. Next: bun install && npx expo start", "green");
+    if (tabs.length > 0) {
+      log("Then say what each page holds, for search results: OWN_DESCRIPTIONS in client/lib/pageSeo.ts.", "gray");
+    }
     if (authPrune.length > 0) {
       log("Run `bun install` to drop the removed auth packages from node_modules and bun.lock.", "gray");
     }

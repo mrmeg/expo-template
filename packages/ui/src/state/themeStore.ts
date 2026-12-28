@@ -310,15 +310,17 @@ function nativeContrastAccessors(): { read: string; event: string } | null {
   return null;
 }
 
+function setSystemContrastEnabled(enabled: boolean): void {
+  useThemeStore.getState().setSystemContrast(enabled ? "more" : "standard");
+}
+
 function readNativeContrast(): void {
   const accessors = nativeContrastAccessors();
   const read = (AccessibilityInfo as unknown as Record<string, unknown> | undefined)?.[accessors?.read ?? ""];
   if (typeof read !== "function") return;
   try {
     Promise.resolve((read as () => Promise<boolean>).call(AccessibilityInfo))
-      .then((enabled) => {
-        useThemeStore.getState().setSystemContrast(enabled ? "more" : "standard");
-      })
+      .then(setSystemContrastEnabled)
       .catch(() => {
         // Keep the current contrast if the OS read fails
       });
@@ -328,7 +330,7 @@ function readNativeContrast(): void {
 }
 
 function getSystemTheme(): ResolvedTheme {
-  if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
+  if (canMatchMedia()) {
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
@@ -340,6 +342,17 @@ function getSystemTheme(): ResolvedTheme {
  * while the app follows the phone.
  */
 let nativeThemeOverride: ResolvedTheme | null = null;
+
+/** Save a preference: `AsyncStorage` on native (failures ignored), `localStorage` on web when present. */
+function persistPreference(key: string, value: string): void {
+  if (Platform.OS !== "web") {
+    AsyncStorage.setItem(key, value).catch(() => {
+      // Silently fail if storage is not available
+    });
+  } else if (typeof window !== "undefined" && window.localStorage) {
+    localStorage.setItem(key, value);
+  }
+}
 
 /**
  * iOS: give the app's windows the chosen scheme. The parts the system draws
@@ -398,29 +411,12 @@ export const useThemeStore = create<ThemeStore>((set) => ({
 
   sansPreset: defaultSansPreset,
 
-  setSansPreset: (preset) => {
-    set({ sansPreset: preset ?? defaultSansPreset });
-  },
-
-  setSerifPreset: (preset) => {
-    set({ serifPreset: preset ?? "georgia" });
-  },
-
-  setColors: (overrides) => {
-    set({ colorOverrides: overrides ?? {} });
-  },
-
-  setFonts: (overrides) => {
-    set({ fontOverrides: overrides ?? {} });
-  },
-
-  setShape: (overrides) => {
-    set({ shapeOverrides: overrides ?? {} });
-  },
-
-  setTreatments: (overrides) => {
-    set({ treatmentOverrides: overrides ?? {} });
-  },
+  setSansPreset: (preset) => set({ sansPreset: preset ?? defaultSansPreset }),
+  setSerifPreset: (preset) => set({ serifPreset: preset ?? "georgia" }),
+  setColors: (overrides) => set({ colorOverrides: overrides ?? {} }),
+  setFonts: (overrides) => set({ fontOverrides: overrides ?? {} }),
+  setShape: (overrides) => set({ shapeOverrides: overrides ?? {} }),
+  setTreatments: (overrides) => set({ treatmentOverrides: overrides ?? {} }),
 
   setTheme: (theme) => {
     // Before `getSystemTheme()` below: with the override gone that read is the
@@ -432,21 +428,10 @@ export const useThemeStore = create<ThemeStore>((set) => ({
       hasLoadedTheme: true,
       ...(theme === "system" ? { systemTheme: getSystemTheme() } : {}),
     });
-    // Save directly when setting theme
-    if (Platform.OS !== "web") {
-      AsyncStorage.setItem(THEME_KEY, theme).catch(() => {
-        // Silently fail if storage is not available
-      });
-      return;
-    }
-    if (typeof window !== "undefined" && window.localStorage) {
-      localStorage.setItem(THEME_KEY, theme);
-    }
+    persistPreference(THEME_KEY, theme);
   },
 
-  setSystemTheme: (theme) => {
-    set({ systemTheme: theme });
-  },
+  setSystemTheme: (theme) => set({ systemTheme: theme }),
 
   setContrast: (contrast) => {
     set({ userContrast: contrast });
@@ -455,20 +440,10 @@ export const useThemeStore = create<ThemeStore>((set) => ({
       if (Platform.OS === "web") set({ systemContrast: getSystemContrast() });
       else readNativeContrast();
     }
-    if (Platform.OS !== "web") {
-      AsyncStorage.setItem(CONTRAST_KEY, contrast).catch(() => {
-        // Silently fail if storage is not available
-      });
-      return;
-    }
-    if (typeof window !== "undefined" && window.localStorage) {
-      localStorage.setItem(CONTRAST_KEY, contrast);
-    }
+    persistPreference(CONTRAST_KEY, contrast);
   },
 
-  setSystemContrast: (contrast) => {
-    set({ systemContrast: contrast });
-  },
+  setSystemContrast: (contrast) => set({ systemContrast: contrast }),
 
   loadTheme: () => {
     if (Platform.OS !== "web") {
@@ -539,9 +514,7 @@ function subscribeToSystemContrast(): { remove: () => void } | null {
   try {
     const subscription = (AccessibilityInfo as unknown as {
       addEventListener?: (event: string, handler: (enabled: boolean) => void) => { remove: () => void } | undefined;
-    }).addEventListener?.(accessors.event, (enabled) => {
-      useThemeStore.getState().setSystemContrast(enabled ? "more" : "standard");
-    });
+    }).addEventListener?.(accessors.event, setSystemContrastEnabled);
     return subscription ?? null;
   } catch {
     return null;
@@ -554,9 +527,7 @@ function subscribeToSystemTheme(): { remove: () => void } {
       subscribeToMediaQuery("(prefers-color-scheme: dark)", (dark) => {
         useThemeStore.getState().setSystemTheme(dark ? "dark" : "light");
       }),
-      subscribeToMediaQuery(MORE_CONTRAST_QUERY, (more) => {
-        useThemeStore.getState().setSystemContrast(more ? "more" : "standard");
-      }),
+      subscribeToMediaQuery(MORE_CONTRAST_QUERY, setSystemContrastEnabled),
     ];
     return { remove: () => subscriptions.forEach((subscription) => subscription.remove()) };
   }

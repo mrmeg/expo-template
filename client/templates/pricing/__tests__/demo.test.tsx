@@ -150,7 +150,7 @@ describe("pricing demo CTA guards", () => {
     expect(mockNotify).toHaveBeenCalledWith(
       expect.objectContaining({ messages: ["Sign in to choose a plan."] }),
     );
-    expect(mockPush).toHaveBeenCalledWith("/(main)/(tabs)/profile");
+    expect(mockPush).toHaveBeenCalledWith("/profile");
     expect(mockStartCheckout).not.toHaveBeenCalled();
   });
 });

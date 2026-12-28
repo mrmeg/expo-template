@@ -14,6 +14,7 @@ Links below are raw URLs on the `main` branch and can be fetched directly.
 - [llms-full.txt](https://raw.githubusercontent.com/mrmeg/expo-template/main/llms-full.txt): the guides, every package's LLM usage doc, every UI component doc, the lint and Metro READMEs and the examples index in one file — fetch this first. The other package READMEs below are separate fetches
 - [llms-examples.txt](https://raw.githubusercontent.com/mrmeg/expo-template/main/llms-examples.txt): fetchable raw URLs for every demo route, screen template, component source file, form wrapper, and server-stack file
 - [Migration guide](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/migration-guide.md): migrating an existing Expo app to this baseline — tier self-assessment, server output config, loaders, ui package, screen templates, verification gates
+- [Upgrading](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/upgrading.md): the steps to take the current `@mrmeg/expo-ui` and `@mrmeg/expo-metro` in an app that has them, what can break, what to check, and what each older version changed
 - [Template modernization guide](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/template-modernization-guide.md): repo map, component selection, screen templates, feature patterns, migration order, anti-patterns
 - [Brand system](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/brand.md): positioning, semantic palette with contrast floors, type, radii, elevation and rhythm, copy and motion rules, looks, what a fork replaces
 - [UI package LLM usage](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/LLM_USAGE.md): `@mrmeg/expo-ui` import paths, required app setup, theme rules, screen layout, component use-case index
@@ -36,8 +37,8 @@ Links below are raw URLs on the `main` branch and can be fetched directly.
 ## Source
 
 - [Component exports](https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/index.ts): canonical list of `@mrmeg/expo-ui` components
-- [Screen templates](https://github.com/mrmeg/expo-template/tree/main/client/templates): 17 reusable screens, one folder each (`Screen.tsx` + `demo.tsx` + `meta.ts`) — Card Grid, Chat, Dashboard, Detail / Hero, Error, FAQ, Form, Hero, List, Notifications, Pricing, Profile, Search, Settings, Stats, Testimonials, Welcome
-- [Blocks](https://github.com/mrmeg/expo-template/tree/main/client/blocks): 6 blocks, composed sections of a screen, one folder each — CTA banner, FAQ section, Feature grid, Hero, Sign-in form, Stat row; rules in `client/blocks/README.md`
+- [Screen templates](https://github.com/mrmeg/expo-template/tree/main/client/templates): 15 reusable screens, one folder each (`Screen.tsx` + `demo.tsx` + `meta.ts`) — Card Grid, Chat, Dashboard, Detail / Hero, Error, FAQ, Form, List, Notifications, Pricing, Product page, Profile, Search, Settings, Welcome
+- [Blocks](https://github.com/mrmeg/expo-template/tree/main/client/blocks): 1 block, a composed section of a screen: Sign-in form; rules in `client/blocks/README.md`
 - [Showcase registry](https://raw.githubusercontent.com/mrmeg/expo-template/main/client/showcase/registry.ts): registry linking every reusable component, block and screen template to its demo route
 - [Demo routes](https://github.com/mrmeg/expo-template/tree/main/app/%28main%29/%28demos%29): concrete usage examples per component and screen template
 

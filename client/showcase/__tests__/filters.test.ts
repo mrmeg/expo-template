@@ -304,10 +304,11 @@ describe("searchRegistries", () => {
   });
 
   it("uses each template's registered route, including the non screen-* one", () => {
-    const hit = searchRegistries("detail-hero").find((h) => h.kind === "template");
-    const entry = SCREEN_TEMPLATES.find((t) => t.id === "detail-hero");
-    expect(hit?.route).toBe(entry?.route);
-    expect(hit?.route).not.toContain("screen-detail-hero");
+    for (const entry of SCREEN_TEMPLATES) {
+      const hit = searchRegistries(entry.id).find((h) => h.kind === "template" && h.id === entry.id);
+      expect(hit?.route).toBe(entry.route);
+      if (entry.id === "detail-hero") expect(hit?.route).not.toContain("screen-detail-hero");
+    }
   });
 
   it("labels each hit's category for the result badge", () => {

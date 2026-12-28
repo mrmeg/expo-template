@@ -1,13 +1,12 @@
 import { TextClassContext, TextColorContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
+import { useOverlayInsets } from "../hooks/useOverlayInsets";
 import { spacing } from "../constants/spacing";
-import { durations, easings } from "../constants/motion";
 import { useScalePress } from "../hooks/useScalePress";
-import { usePresence } from "../hooks/usePresence";
-import { useReducedMotion } from "../hooks/useReduceMotion";
-import { useFloatingOverlay } from "../lib/floatingOverlays";
+import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
+import { floatingLayerStyles, useFloatingMotion } from "../lib/floatingMotion";
 import { isTypingInside, keepMovedFocus } from "../lib/typingFocus";
 import { getTabbableElements } from "../lib/webModalFocus";
 import { resolvePopoverPlacement } from "../lib/popoverPlacement";
@@ -25,20 +24,8 @@ import {
   ViewProps,
   type ViewStyle,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { palette } from "../constants/colors";
-
-// The overlay layer covers the screen but must not swallow touches around the
-// content; a style, not the deprecated `pointerEvents` prop (web warns and
-// lazily loads its warning module mid-render). While the popover animates out,
-// nothing in it takes touches (`inert`), so the screen underneath does.
-const styles = /*#__PURE__*/ StyleSheet.create({
-  passThrough: { pointerEvents: "box-none" },
-  inert: { pointerEvents: "none" },
-  // Keeps the fading layer above a sheet panel (`z-index: 1`) inside a `<dialog>`.
-  webLayer: { zIndex: 50 },
-});
 
 /**
  * Popover Trigger Component
@@ -129,7 +116,7 @@ function moveTab(
  * The content that appears in the popover overlay. `side` is a preference: on
  * native the popover opens on the other side when the content does not fit
  * and there is more room there, caps its height to the room, and scrolls.
- * A `style` merges over the themed surface; `insets` default to the safe area.
+ * A `style` merges over the themed surface; `insets` default to the safe area, at least 8 pt a side.
  *
  * Fades in and out (and the card scales from 0.98): the portal, overlay and
  * content are force-mounted and rendered while `usePresence` keeps them, and
@@ -148,10 +135,9 @@ function PopoverContent({
   ...props
 }: PopoverContentProps) {
   const { theme, getContrastingColor } = useTheme();
-  const safeAreaInsets = useSafeAreaInsets();
+  const overlayInsets = useOverlayInsets();
   const { open, onOpenChange } = PopoverPrimitive.useRootContext();
-  const reduceMotion = useReducedMotion();
-  const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  const { mounted, onTransitionEnd, layerMotion, cardMotion } = useFloatingMotion(open);
   useFloatingOverlay(open, () => onOpenChange(false));
   const sheetContainer = useBottomSheetPortalContainer();
   const isWeb = Platform.OS === "web";
@@ -193,28 +179,7 @@ function PopoverContent({
     return null;
   }
 
-  // Calculate text color for popover content based on background
-  const textColor = getContrastingColor(
-    theme.colors.popover,
-    palette.white,
-    palette.black
-  );
-
-  // Enter over `normal`, exit over `fast`; `transitionProperty` is declared for
-  // the views' whole life (Reanimated ignores one first declared with the
-  // value change), and reduce motion drops the duration.
-  const transition: MotionStyle = reduceMotion
-    ? {}
-    : {
-      transitionDuration: shown ? `${durations.normal}ms` : `${durations.fast}ms`,
-      transitionTimingFunction: shown ? easings.enter : easings.exit,
-    };
-  const layerMotion: MotionStyle = { opacity: shown ? 1 : 0, transitionProperty: "opacity", ...transition };
-  const cardMotion: MotionStyle = {
-    transform: [{ scale: shown ? 1 : 0.98 }],
-    transitionProperty: "transform",
-    ...transition,
-  };
+  const textColor = getContrastingColor(theme.colors.popover, palette.white, palette.black);
 
   // Web: Radix moves focus into the popover as it opens and to the trigger as
   // it closes. When the trigger holds a text field the user is typing in (a
@@ -264,8 +229,8 @@ function PopoverContent({
     <MotionView
       style={[
         StyleSheet.absoluteFill,
-        open ? styles.passThrough : styles.inert,
-        isWeb && styles.webLayer,
+        open ? floatingLayerStyles.passThrough : floatingLayerStyles.inert,
+        isWeb && floatingLayerStyles.webLayer,
         layerMotion,
       ]}
       collapsable={false}
@@ -275,7 +240,7 @@ function PopoverContent({
         <TextClassContext.Provider value="">
           {/* Outside the primitive Content, whose `asChild` slots its direct child. */}
           <WebDocumentScrollOff>
-            <PopoverCard insets={insets ?? safeAreaInsets} motionStyle={cardMotion} {...props} {...webFocus} />
+            <PopoverCard insets={insets ?? overlayInsets} motionStyle={cardMotion} {...props} {...webFocus} />
           </WebDocumentScrollOff>
         </TextClassContext.Provider>
       </TextColorContext.Provider>
@@ -289,11 +254,11 @@ function PopoverContent({
       {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
     >
       <FullWindowOverlay>
-        {Platform.OS === "web" ? (
+        {isWeb ? (
           // Radix dismisses outside presses on web; the Overlay is inert there,
           // and carries `zIndex: 50` so RNW's default `z-index: 0` on Pressable
           // does not trap the popover behind a sheet panel (`z-index: 1`).
-          <PopoverPrimitive.Overlay forceMount style={styles.webLayer}>{card}</PopoverPrimitive.Overlay>
+          <PopoverPrimitive.Overlay forceMount style={floatingLayerStyles.webLayer}>{card}</PopoverPrimitive.Overlay>
         ) : (
           /*
             Native: the Overlay sits behind the card instead of around it. Around
@@ -316,7 +281,7 @@ function PopoverContent({
               forceMount
               closeOnPress={false}
               onPress={() => onOpenChange(false)}
-              style={[StyleSheet.absoluteFill, !open && styles.inert]}
+              style={[StyleSheet.absoluteFill, !open && floatingLayerStyles.inert]}
             />
             {card}
           </>
@@ -446,84 +411,36 @@ function PopoverCard({
   );
 }
 
-/**
- * Popover Header Component
- * Optional header section for the popover content
- */
-interface PopoverHeaderProps extends ViewProps {
+interface PopoverSectionProps extends ViewProps {
   children: React.ReactNode;
 }
 
-function PopoverHeader({ children, style, ...props }: PopoverHeaderProps) {
-  const { theme } = useTheme();
+const sectionPadding: ViewStyle = { paddingHorizontal: spacing.xs, paddingVertical: spacing.sm };
 
+/** Optional header section for the popover content, ruled off below. */
+function PopoverHeader({ children, style, ...props }: PopoverSectionProps) {
+  const { theme } = useTheme();
   return (
-    <View
-      style={[
-        {
-          paddingHorizontal: spacing.xs,
-          paddingVertical: spacing.sm,
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.border,
-        },
-        style,
-      ]}
-      {...props}
-    >
+    <View style={[sectionPadding, { borderBottomWidth: 1, borderBottomColor: theme.colors.border }, style]} {...props}>
       {children}
     </View>
   );
 }
 
-/**
- * Popover Body Component
- * Main content area of the popover
- */
-interface PopoverBodyProps extends ViewProps {
-  children: React.ReactNode;
-}
-
-function PopoverBody({ children, style, ...props }: PopoverBodyProps) {
+/** Main content area of the popover. */
+function PopoverBody({ children, style, ...props }: PopoverSectionProps) {
   return (
-    <View
-      style={[
-        {
-          paddingHorizontal: spacing.xs,
-          paddingVertical: spacing.sm,
-        },
-        style,
-      ]}
-      {...props}
-    >
+    <View style={[sectionPadding, style]} {...props}>
       {children}
     </View>
   );
 }
 
-/**
- * Popover Footer Component
- * Optional footer section for the popover content
- */
-interface PopoverFooterProps extends ViewProps {
-  children: React.ReactNode;
-}
-
-function PopoverFooter({ children, style, ...props }: PopoverFooterProps) {
+/** Optional footer section for the popover content, ruled off above. */
+function PopoverFooter({ children, style, ...props }: PopoverSectionProps) {
   const { theme } = useTheme();
-
   return (
-    <View
-      style={[
-        {
-          paddingHorizontal: spacing.xs,
-          paddingVertical: spacing.sm,
-          borderTopWidth: 1,
-          borderTopColor: theme.colors.border,
-        },
-        style,
-      ]}
-      {...props}
-    >
+    <View style={[sectionPadding, { borderTopWidth: 1, borderTopColor: theme.colors.border }, style]} {...props}>
       {children}
     </View>
   );

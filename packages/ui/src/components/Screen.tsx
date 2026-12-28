@@ -14,6 +14,7 @@ import { spacing } from "../constants/spacing";
 import { useScreenBackdrop } from "../state/screenBackdrop";
 import { useScreenChrome, useScreenScrollHandler } from "../state/screenChrome";
 import { useWebDocumentScrollPage } from "../state/webDocumentScroll";
+import { SheetHostContext, useSheetHost } from "../lib/sheetHost";
 import { webDocumentScrollPageDataSet } from "../lib/webDocumentScroll";
 
 export type ScreenEdge = "top" | "bottom" | "left" | "right";
@@ -40,7 +41,11 @@ export interface ScreenProps {
    * and `scrollComponent` do not apply there; listen on `window` for scroll.
    */
   scroll?: boolean;
-  /** Extra `ScrollView` props when `scroll` is set (`refreshControl`, `keyboardShouldPersistTaps`, …). */
+  /**
+   * Extra `ScrollView` props when `scroll` is set (`refreshControl`, …).
+   * `keyboardShouldPersistTaps` is `"handled"` unless set here: a button works on
+   * the first tap while the keyboard is up, and a tap beside one closes it.
+   */
   scrollProps?: Omit<ScrollViewProps, "style" | "contentContainerStyle" | "children">;
   /**
    * The scroll view `scroll` renders, when it is not React Native's
@@ -131,6 +136,7 @@ export function Screen({
   const documentScroll = useWebDocumentScrollPage();
   const inheritedBackdrop = useScreenBackdrop();
   const chrome = useScreenChrome();
+  const { sheetIsOpen, countSheet } = useSheetHost();
   const handleScroll = useScreenScrollHandler(scrollProps?.onScroll);
   const resolvedBackdrop = backdrop === undefined ? inheritedBackdrop : backdrop;
   const has = (edge: ScreenEdge) => edges.includes(edge);
@@ -203,10 +209,15 @@ export function Screen({
         style={[base, style]}
         contentContainerStyle={[own, padding]}
         testID={testID}
+        // React Native's default, `never`, gives the first tap to the keyboard: a
+        // button does nothing until the second. After a sheet closes with one of
+        // its fields focused that happens with no keyboard on screen. Under an
+        // open sheet the scroll view must not take a touch at all (sheetHost.ts).
+        keyboardShouldPersistTaps={sheetIsOpen ? "always" : "handled"}
         {...resolvedScrollProps}
       >
         {resolvedBackdrop}
-        {children}
+        <SheetHostContext.Provider value={countSheet}>{children}</SheetHostContext.Provider>
       </ScrollComponent>
     );
   }

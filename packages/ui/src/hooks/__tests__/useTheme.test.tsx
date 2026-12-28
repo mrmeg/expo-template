@@ -691,6 +691,17 @@ describe("useTheme", () => {
 
       expect(ratio).toBeCloseTo(1, 0);
     });
+
+    // Two parsers used to hand a color like this back and forth until the stack ran out.
+    it.each(["rgb( 1,2,3)", "rgb(1 2 3)", "rgba(10%, 20%, 30%, 1)"])("reads %s as an invalid color", async (color) => {
+      const error = jest.spyOn(console, "error").mockImplementation(() => {});
+      const { result } = await renderHook(() => useTheme());
+
+      expect(result.current.getContrastRatio(color, "#FFFFFF")).toBe(1);
+      expect(result.current.getContrastingColor(color, "#FFFFFF", "#111111")).toBe("#000000");
+      expect(result.current.getTextColorForBackground(color)).toBe("light");
+      expect(error).toHaveBeenCalled();
+    });
   });
 
   describe("getContrastingColor", () => {

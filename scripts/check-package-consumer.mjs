@@ -244,6 +244,12 @@ const UI_RUNTIME_CHECK_MJS = [
   "      assert.ok(SsrViewportContext?.Provider, \"SsrViewportContext is not a React context\");",
   "    },",
   "  },",
+  "  {",
+  "    specifier: \"@mrmeg/expo-ui/lib/floatingOverlays\",",
+  "    validate: ({ closeFloatingOverlays }) => {",
+  "      assert.equal(closeFloatingOverlays({ dialogs: true }), undefined);",
+  "    },",
+  "  },",
   "];",
   "",
   "for (const entrypoint of runtimeSafeEntrypoints) {",
@@ -1334,11 +1340,13 @@ const PACKAGES = {
       { entrypoint: "@mrmeg/expo-ui/state/globalUIStore", key: "./state/*", wildcardReplacement: "globalUIStore" },
       { entrypoint: "@mrmeg/expo-ui/lib", key: "./lib", wildcardReplacement: "" },
       { entrypoint: "@mrmeg/expo-ui/lib/i18n", key: "./lib/*", wildcardReplacement: "i18n" },
+      { entrypoint: "@mrmeg/expo-ui/lib/floatingOverlays", key: "./lib/*", wildcardReplacement: "floatingOverlays" },
       // Platform-split, and a `.tsx` module: `./lib/*` alone reaches neither file.
       { entrypoint: "@mrmeg/expo-ui/lib/MotionView", key: "./lib/MotionView", wildcardReplacement: "" },
       // Private modules `./lib/*` would otherwise hand out: a `null` target each.
       { entrypoint: "@mrmeg/expo-ui/lib/scopeContexts", key: "./lib/scopeContexts", blocked: true },
       { entrypoint: "@mrmeg/expo-ui/lib/loadNativeFonts", key: "./lib/loadNativeFonts", blocked: true },
+      { entrypoint: "@mrmeg/expo-ui/lib/floatingOverlayRegistry", key: "./lib/floatingOverlayRegistry", blocked: true },
       { entrypoint: "@mrmeg/expo-ui/state/lookScope", key: "./state/lookScope", wildcardReplacement: "" },
       // The file an app lists in Jest's `setupFiles`: copied into dist by the build.
       { entrypoint: "@mrmeg/expo-ui/jest-setup", key: "./jest-setup", wildcardReplacement: "" },

@@ -23,17 +23,18 @@ Sections, in order:
 1. Template Modernization Guide — repo map, component selection, screen templates, feature patterns, migration order, anti-patterns
 2. Brand System — positioning, semantic palette with contrast floors, type pairing, radii/elevation/8-pt rhythm, the mark's construction and SVG masters, what a fork replaces
 3. External App Migration Guide — self-contained guide for migrating an existing Expo app to this template's baseline: tier self-assessment, server output config, loaders, ui package, screen templates, verification gates
-4. @mrmeg/expo-ui Usage — import paths, required app setup, theme rules, screen layout, component use-case index
-5. @mrmeg/expo-ui Component Docs — one doc per component family: rules, gotchas, and minimal examples (each with its exported names, use-for and instead-of lines)
-6. @mrmeg/expo-media Usage — import paths, required app setup, media contracts, client hooks, server handlers, processing presets
-7. @mrmeg/expo-purchases Usage — import paths, RevenueCat client and provider setup, entitlement resolution, gating, pure webhook and ledger helpers, identifier contract
-8. @mrmeg/expo-analytics Usage — import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API
-9. @mrmeg/ops Usage — import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs
-10. @mrmeg/email Usage — imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms
-11. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
-12. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command
-13. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
-14. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
+4. Upgrading An App's Packages — the steps to take the current @mrmeg/expo-ui and @mrmeg/expo-metro in an app that has them, what can break, what to check, what each older version changed
+5. @mrmeg/expo-ui Usage — import paths, required app setup, theme rules, screen layout, component use-case index
+6. @mrmeg/expo-ui Component Docs — one doc per component family: rules, gotchas, and minimal examples (each with its exported names, use-for and instead-of lines)
+7. @mrmeg/expo-media Usage — import paths, required app setup, media contracts, client hooks, server handlers, processing presets
+8. @mrmeg/expo-purchases Usage — import paths, RevenueCat client and provider setup, entitlement resolution, gating, pure webhook and ledger helpers, identifier contract
+9. @mrmeg/expo-analytics Usage — import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API
+10. @mrmeg/ops Usage — import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs
+11. @mrmeg/email Usage — imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms
+12. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
+13. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command
+14. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
+15. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
 
 ---
 
@@ -164,10 +165,10 @@ Pick the largest scale that fits before dropping to the one below.
 | Scale | Lives in | Browse at | Use for |
 |-------|----------|-----------|---------|
 | 01 Components | `packages/ui/src/components/` | `app/(main)/(demos)/components/` (card grid + per-component detail) | A single primitive: a button, an input, a sheet |
-| 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: hero, feature grid, stat row |
+| 02 Blocks | `client/blocks/<id>/` | `app/(main)/(demos)/blocks/` (live stage + component recipe) | A composed section of a screen: the sign-in form beside a piece of the product |
 | 03 Screen templates | `client/templates/<id>/` | `app/(main)/(demos)/templates/` (rows → a page per template with its folder, usage and commands, and the live screen) | A complete screen you adapt rather than compose |
 
-The Explore tab (`app/(main)/(tabs)/index.tsx`) is the entry point: a search field
+The Explore tab (`client/showcase/ExploreScreen.tsx`) is the entry point: a search field
 filtering all three registries at once, then one section per scale.
 The gallery route files under
 `app/(main)/(demos)` are one-line lazy shells; their bodies live in
@@ -298,12 +299,11 @@ block composes — which the gallery renders as links into the component detail.
 
 | Block | Category | Use for |
 |-------|----------|---------|
-| Hero | marketing | Landing headline, subcopy, primary/secondary actions |
-| Feature grid | marketing | Three-up capability grid with icons |
-| Stat row | data | A row of metrics with change indicators |
-| CTA banner | marketing | A single mid-page conversion prompt |
-| FAQ section | content | Accordion of common questions |
-| Sign-in form | auth | Email/password entry with social options |
+| Sign-in form | auth | Email and password entry beside a real piece of the product |
+
+There is no hero, feature grid, stat row, banner or testimonial to copy. Those
+parts say nothing about a product and make two apps look alike. Write a landing
+page as one page that shows the thing: the Product page template.
 
 Reach for a block before hand-composing a section out of primitives, and before
 copying a whole screen template you only need one band of.
@@ -318,12 +318,10 @@ those metas into `client/templates/registry.generated.ts`; navigate by an entry'
 
 | Template | Category | Use for |
 |----------|----------|---------|
-| Welcome | marketing | First-run welcome and authentication entry |
-| Hero | marketing | Landing page: centered and full-bleed variants |
+| Welcome | marketing | First run: a real piece of the product, then the way in |
+| Product page | marketing | What it is, the thing itself, and the facts people ask for |
 | Pricing | marketing | Plans, billing intervals, comparison states |
-| Testimonials | marketing | Snap-scrolling social proof |
 | Dashboard | data | Metrics, charts, activity feeds |
-| Stats | data | Metric grid with change indicators |
 | List | content | Searchable lists, refresh, loading and empty states |
 | Card Grid | content | Filterable card collections |
 | Detail / Hero | content | Object detail pages with prominent media |
@@ -629,6 +627,37 @@ it, more than its record plus 5%).
   column; wide screens cap and centre it. A card is one item in a collection
   or one tappable object, never a layout box.
 
+## Tabs
+
+An app opens on its tabs, so they are the first thing that says whether it was
+made for something. `bun run init --tabs "Tools:wrench,Loans"` writes them, and
+`client/features/navigation/navDestinations.ts` holds them after that.
+
+- **Two to four**, each a noun for what the app holds: Tools, Loans, Members.
+  Not a part any app has: Home, Dashboard, Activity, More. Test a label by
+  putting it in another app; if it fits there just as well, find the real word.
+- **No house icon.** The first tab shows something real (today's date, a count,
+  the shop's logo) or only a word. A word alone is a complete tab.
+- **An icon has to be the thing**, not a stand-in for "content": a wrench for
+  tools works, a grid or a sparkle does not. If only some tabs have an icon
+  that fits, leave it off all of them.
+- **Profile and Settings are rarely a tab.** People open them once a month. The
+  template links them from the end of the last tab, and from the sidebar on web.
+- **The first tab leads with the app's content**, not a greeting, a row of
+  numbers or shortcuts to the other tabs.
+
+## Side by side
+
+Before you call a screen done, put a picture of it next to the same screen in
+two other apps: one that does the same job, and one made from this template.
+
+1. Cover the names. Can you still tell which app is which?
+2. Say what each of the others shows that yours does not, and whether yours
+   needs it.
+3. Name the one thing on your screen that could only be in this app. If there is
+   none, the screen is still the template: put in something the app really has (a
+   photo, a real row, its own words) before changing any styling.
+
 ## Copy and motion
 
 - **Case:** sentence case for titles, buttons, tabs, and row labels ("Edit
@@ -668,9 +697,19 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `favicon.svg` | `favicon.png` 48² | Web favicon (heavier stroke so it survives 16 px) |
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
-The showcase's sample avatar and the auth screen's logo `require` `icon.png`,
-so they follow the mark automatically. `__tests__/brandAssets.test.ts` pins the
+The showcase's sample avatar `require`s `icon.png`, so it follows the mark
+automatically. The auth screen shows the app's name, not the mark. `__tests__/brandAssets.test.ts` pins the
 sizes and the config wiring.
+
+## First run and sign-in
+
+Both show a real piece of the product or nothing. They start empty in
+`client/features/app/firstRun.tsx`: `FIRST_RUN_PAGES` (iOS and Android) and
+`SIGN_IN_VISUAL`. Fill them with something the app has, such as today's list or
+a photo of the place. Give
+it a heading that says what it is ("Free lanes today"); rows with no heading look
+pasted in. Leave out a page that has nothing to show: an icon over a
+heading and a gray sentence is the first screen of every generated app.
 
 ## Looks
 
@@ -680,7 +719,8 @@ named value. The package default is Refined (`refinedLook`, everything on this
 page). `lumenLook` is Refined with the `chrome: "glass"` treatment, which the
 app's navigation reads to draw its tab bar, top bar and headers as glass over a
 soft ambient glow; it is this template's default style, chosen under Settings →
-Style (`client/features/app/appStyleStore.ts`). `classicLook` is
+Style (`client/features/app/appStyleStore.ts`). An app with its own tabs starts on
+Refined and shows no Style setting. `classicLook` is
 the pre-0.35 look: Inter, zinc neutrals, teal selection, radius 10 controls,
 uppercase eyebrow, offset focus ring, layered shadows. `applyLook(look)`
 applies one through `setColors`, `setFonts`, `setShape`, and `setTreatments`;
@@ -703,17 +743,19 @@ Package details are in
 2. Mark: edit or replace the SVGs in `assets/brand/`, keep the file names, run
    `bun run brand:assets`, commit both. Keep the dark/tinted/monochrome
    variants, since iOS and Android render them without asking.
-3. Palette: `setColors({ light, dark })` once at startup with the brand's
-   `primary`/`accent`/`link` (and any other tokens); re-run the contrast test.
-   To start from another look, `applyLook(look)` instead (or after, to layer
-   brand colors on a look), and pass the same colors to
-   `getThemeCssVariables` in `app/+html.tsx`.
+3. Palette: `client/config/brandColors.ts`, which the looks, the first render and
+   the server's HTML all read. `bun run init --primary "#8A3B12"` writes the main
+   button, the accent and the link color for both themes, darkened or lightened
+   only as far as the contrast floors above need. Add other tokens by hand and
+   re-run the contrast test. Take the color from the product's own world, not
+   from another app: a shop's sign, a logo, the thing it sells.
 4. Type: a look's `sans`/`serif` preset, or `setFonts` with the brand's own faces:
    `expo-font` on iOS and Android, packed files on web
    ([Your own typeface](#your-own-typeface)).
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
-6. Wordmark: `client/features/navigation/WebNavShell.tsx` (`Wordmark`).
+6. Wordmark: `client/features/navigation/Wordmark.tsx` shows the app's name once
+   `.env` has one. Put the logo there.
 7. Email: the brand in `server/email/brand.ts` reads `.env`, so set
    `EXPO_PUBLIC_APP_URL` (the public https origin that serves
    `public/email/logo.png`), `SES_FROM_EMAIL`, `SUPPORT_EMAIL`,
@@ -722,6 +764,8 @@ Package details are in
    rasters. Check every template with `bun run email:preview`, then store the
    Cognito emails with `bun run auth:emails`. The colours follow the kit's
    defaults; pass `colors` in `server/email/brand.ts` when the palette changes.
+8. Tabs: [Tabs](#tabs). The component gallery then moves to `/library`, which
+   development builds link to and a release does not.
 
 ---
 
@@ -890,7 +934,9 @@ Conventions:
 
 ## Phase 4 — @mrmeg/expo-ui
 
-Upgrade to `@mrmeg/expo-ui@^0.49.0`; 0.49.0 needs no code change: on web a disabled `TabsTrigger` can no longer be opened, so drop a check an app added for that in `onValueChange`, a `Select` opens on a tap and no longer when a finger lands on it to scroll, and `disabled` on `Select` itself now works, so look at the ones that set it, and on web `SelectValue` now applies its `size` and `style`, which Radix dropped, so look at the ones that pass either; name each `SelectTrigger` with an `accessibilityLabel` (it warns in development without one, and on web a named one is a `combobox`, so a test that finds it as a `button` changes); 0.48.0 needs no code change unless the app uses one of the 12 icon names Lucide 1.93 renamed (`link-2` is `link-horizontal`, `bike` is `person-cycling`; the 0.48.0 changelog lists them, and `expo-ui-icons` rejects an old name and gives the new one), so run `bunx expo-ui-icons` after upgrading: on a server-rendered web route `Tabs`, `Accordion` and `Collapsible` link each trigger to its panel and can come out of a `Hydrated` gate (a trigger's `aria-controls` is now written once the panel it names has mounted, so a test that read it in server-rendered HTML, on a closed trigger or on an unselected tab finds none; an `id`, `aria-controls` or `aria-labelledby` you pass is kept), an `Icon` straight inside `Glass` is painted over the tint on web, and the gap under a `CardHeader` no longer depends on what the server rendered first, so drop a `View` wrapper or a `paddingBottom` an app added for either, and unselected `Toggle` / `ToggleGroup` edges, a loading `Button`'s spinner, a `TextInput`'s focus ring corners, the soft focus halo and the toast's warning glyph now hold their contrast, so drop an edge color, spinner, ring, `focusRing: "offset"` or darker `warning` an app added only for that; 0.47.0 needs no code change: on web, menus, selects, popovers, dialogs and toasts opened from a `BottomSheet` now show on top of it and Escape closes a sheet before the `Drawer` under it (drop any workaround an app has for either), and a `Badge` or compact `ThemeSelector` under a centered parent is now centered, so look at the ones that were meant to sit at the start; 0.46.0 needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered; 0.45.0 removes `SectionHeader`'s `eyebrow` prop (move a label that carried information into `title` or `description`, or onto the data it names) and changes how screens look in the places its changelog entry lists: 48 dp touch targets on Android, a focus ring that is dark in light mode on web, no hairline border on light-mode overlays, headings that stop growing at 58 pt, and a default `ErrorBoundary` fallback; 0.44.0 was never published and ships inside 0.45.0: native `TextInput` now applies `style`, `focusedStyle`, `leftElement`, `rightElement`, `clearable` and the underlined and filled variants, which iOS and Android used to drop, so look at every native field that passes them (an app that draws its own leading icon and also passes `leftElement` shows two), and an iPhone field in a bundled Allo preset renders in Allo; 0.43.0 drops the muted tile behind `ItemMedia` and `EmptyState` icons (pass `tile` to keep it) and makes `useStaggeredEntrance` fade without sliding unless it gets `type: "fadeSlideUp"`; 0.42.0 needs no change; 0.41.0 makes `trash` a built-in icon and the default `deleteIcon` of `MediaTile` and `MediaSelectionBar` (was `x`; a `deleteIcon` the app passes is unchanged, an app's own registered `trash` still wins, and `deleteIcon="x"` keeps the old glyph); 0.40.0 makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]` in the Jest config (from 0.42.0; replaces the manual `jest.mock("react-native-reanimated", …)` stub, because Reanimated 4.7 throws on import under Jest — see the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in `packages/ui/CHANGELOG.md`, `[0.40.0]`, "Upgrading"); 0.39.0 makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one (Phase 2), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in `packages/ui/CHANGELOG.md`, `[0.39.0]`, "Upgrading"); 0.38.0 redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web); 0.37.0 moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`; 0.36.0 adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast), and 0.35.0 makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](#consumer-migration-to-0350)). Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the components that use them: `expo-image`, `expo-video`, `expo-audio` for media, and `expo-blur`, `expo-glass-effect` for `Glass`, each ≥ 56 < 59.
+Install `@mrmeg/expo-ui@^0.49.0`. An app that already has an older version follows [`docs/upgrading.md`](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/upgrading.md): the steps for the current release, then what each version since 0.35.0 changed.
+
+Peer ranges: `expo`, `expo-font`, `expo-haptics`, `@expo/ui` ≥ 56 < 59; `react` ≥ 19.2 < 20; `react-native` ≥ 0.85 < 0.89; `react-native-web` ≥ 0.21 < 0.22; `zustand` ≥ 5 < 6; `react-native-gesture-handler` ≥ 2.30 < 4; `react-native-keyboard-controller` ≥ 1.21 < 2; `react-native-reanimated` ≥ 4.3 < 5; `react-native-safe-area-context` ≥ 5.6 < 6; `react-native-screens` ≥ 4.23 < 5; `react-native-svg` ≥ 15 < 16; `@react-native-async-storage/async-storage` ≥ 2.2 < 2.3. Optional, only for the components that use them: `expo-image`, `expo-video`, `expo-audio` for media, and `expo-blur`, `expo-glass-effect` for `Glass`, each ≥ 56 < 59.
 
 **Required root setup:**
 
@@ -944,7 +990,7 @@ await notify.promise(saveProfile(), {
 
 ## Phase 5 — Screen Templates
 
-17 self-contained screen templates live under `client/templates/<id>/`: `Screen.tsx` (the reusable screen, a named `<Name>Screen` export), `demo.tsx` (worked example with sample data), `meta.ts` (registry entry), `README.md`. `client/templates/registry.generated.ts` is produced by `bun run gen:templates` (verified by `gen:templates:check`) — rerun after adding or changing a folder. Demo routes at `app/(main)/(demos)/screen-<id>.tsx` re-export `demo.tsx` (`detail-hero.tsx` for `detail-hero`). Smaller composable sections follow the same pattern in `client/blocks/` with `bun run gen:blocks`.
+15 self-contained screen templates live under `client/templates/<id>/`: `Screen.tsx` (the reusable screen, a named `<Name>Screen` export), `demo.tsx` (worked example with sample data), `meta.ts` (registry entry), `README.md`. `client/templates/registry.generated.ts` is produced by `bun run gen:templates` (verified by `gen:templates:check`) — rerun after adding or changing a folder. Demo routes at `app/(main)/(demos)/screen-<id>.tsx` re-export `demo.tsx` (`detail-hero.tsx` for `detail-hero`). Smaller composable sections follow the same pattern in `client/blocks/` with `bun run gen:blocks`.
 
 Copy the folders you need (raw path `client/templates/<id>/Screen.tsx`), then refactor your screens to compose them. Templates are **starting points, not containers**: domain logic stays in `client/features/<feature>/` and passes data and callbacks in.
 
@@ -957,16 +1003,14 @@ Copy the folders you need (raw path `client/templates/<id>/Screen.tsx`), then re
 | `error` | Error states (`not-found`, `offline`, `maintenance`, `permission-denied`, `generic`) |
 | `faq` | Accordion of questions and answers |
 | `form` | Multi-step wizard with validation |
-| `hero` | Landing hero, centered and full-bleed |
 | `list` | Search and pull to refresh |
 | `notifications` | Grouped notification list |
 | `pricing` | Plans and comparison |
+| `product` | One page that shows the product and the facts about it |
 | `profile` | Avatar, stats, sections |
 | `search` | Filtered search results |
 | `settings` | Grouped lists and toggles |
-| `stats` | Metric grid with change indicators |
-| `testimonials` | Snap-scrolling quote cards |
-| `welcome` | Landing and social login |
+| `welcome` | First run: a real piece of the product, then the way in |
 
 ## Phase 6 — App Conventions
 
@@ -1236,6 +1280,230 @@ it("never appends hex alpha to a theme token", () => {
 
 ---
 
+<!-- Source: docs/upgrading.md -->
+<!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/upgrading.md -->
+
+# Upgrading an App's `@mrmeg` Packages
+
+For an app that already uses `@mrmeg/expo-ui` or `@mrmeg/expo-metro` and wants the
+current release. Follow it top to bottom from the app's repo; it needs nothing from
+this one. An app that has neither package, or is on Expo 55 or older, starts with the
+[migration guide](migration-guide.md).
+
+Current: `@mrmeg/expo-ui` **0.50.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
+`npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
+version, use that. Each half below works without the other: if npm does not have
+`expo-metro` 0.3.0 yet, do only the `expo-ui` half and come back for the rest.
+
+Upgrade in a branch of its own. The gains are on web; on iOS and Android this is a
+JavaScript change. `expo-ui` alone does not make the first visit smaller: six apps came out
+0 to 8 kB larger and no slower. Expect the saving from `expo-metro` and the optional steps.
+
+## 1. Before you start
+
+- Record the first visit to two or three routes, with an empty cache: kB downloaded,
+  number of requests, and the time until the page responds on a slow-phone profile.
+- Native app with `expo-updates`: save `bunx @expo/fingerprint fingerprint:generate`
+  for both platforms.
+
+## 2. `@mrmeg/expo-ui`
+
+1. Set the range to `^0.50.1` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.49.0` never picks up 0.50. Then read the lockfile's diff: the install can also
+   move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
+   caret). That changes the native fingerprint, so put the old version back, or plan a
+   build instead of an over-the-air update.
+2. Coming from below 0.48.0, read [Older versions](#older-versions) from your version up.
+3. If the app has a `client/icons.json`, run `bunx expo-ui-icons`, and `bunx expo-ui-icons tabs`
+   if that file lists `tabIcons`, and commit what they write. It rejects a renamed icon and
+   gives the new name. Coming from below 0.48.0, Lucide also redrew about 480 of its icons
+   under the same names, so `expo-ui-icons --check` (often `icons:check` in CI) fails until
+   you have done this, and some icons look slightly different after. Without that file the
+   command fails and there is nothing to do.
+4. For an app with menus, popovers, selects, tooltips or dialogs: close open ones when the
+   screen changes. Skip this if the app already closes all of them when the path changes.
+   Render this before the navigator in the root layout, inside the providers:
+
+   ```tsx
+   import { useEffect } from "react";
+   import { usePathname } from "expo-router";
+   import { closeFloatingOverlays } from "@mrmeg/expo-ui/lib/floatingOverlays";
+
+   function CloseOverlaysOnNavigate() {
+     const pathname = usePathname();
+     useEffect(() => closeFloatingOverlays({ dialogs: true }), [pathname]);
+     return null;
+   }
+   ```
+
+   `dialogs` is new in 0.50.0. Leave it out if a dialog in the app holds text that must
+   survive a change of screen, or keeps a dialog up on purpose while the path changes: without
+   it, dialogs stay open as before. An app that closed single menus by giving them a new `key`
+   drops that.
+5. Give each `SelectTrigger` an `accessibilityLabel` that names its field. It warns in
+   development without one.
+6. An app that must open its first menu or dialog offline on web calls `preloadOverlays()` from
+   `@mrmeg/expo-ui/lib` once the app has started. The code for menus and dialogs now loads
+   when the page is idle, or on first use for a visitor who saves data, not as the page
+   renders.
+7. Run `bunx expo-ui-agents` in the folder of the app's `package.json`, so its `AGENTS.md`
+   names the installed versions and says that the app's own rules win. It creates that file if there is none. In a monorepo that
+   keeps one `AGENTS.md` at the root, skip this step: the command would add a second file, it
+   finds only packages in the app's own `node_modules`, and with `--file` pointed at the root
+   the doc paths it writes do not work from there.
+
+Optional, and only when you touch the screen anyway: 0.50.0 adds
+`<EmptyState align="leading" />` for a state in place of a list. Nothing moves by itself.
+
+Look for these, which can change a test or a screen:
+
+- `Toggle`, and `outline` or `chip` items of a `ToggleGroup`, in an app with its own
+  `primary`: a label that was hard to read is a shade darker or lighter. Drop a label color
+  the app set only for that.
+- `Screen` with `scroll`, on iOS and Android: a button now works on the first tap while the
+  keyboard is up. Drop a `keyboardShouldPersistTaps: "handled"` the app passes for that: with it,
+  Android still loses the first tap after a Back swipe hid the keyboard in a sheet.
+- A `ScrollView` of the app's own around a `BottomSheet`: give it
+  `keyboardShouldPersistTaps="always"`. `"handled"` loses the same tap.
+- An `onOpenChange` on a `Drawer` or `BottomSheet` that has no `open`: it was never called and
+  now is. Look at what it does.
+- A `Dialog` without a description that warns on web: `aria-describedby={undefined}` on
+  `Dialog.Content` now silences it.
+- A test that finds a labeled web `Select` as a `button`: it is a `combobox`.
+- A test that spies on `announceForAccessibility`.
+- The app's own Space key handler on or around a radio or a toggle group item, on web: the
+  kit now answers Space itself, so the control is pressed twice. Remove the app's.
+- An app that translates the kit's strings: new since 0.47.0 are `alert.ok`,
+  `errorBoundary.title`, `errorBoundary.description` and `errorBoundary.retry`. Compare the
+  app's list with [all the keys](../packages/ui/README.md#translation-keys) too: a missing
+  one shows in English without a warning, and older ones such as `input.required` are easy
+  to have missed.
+- The app's own `event.preventDefault()` in `onOpenAutoFocus`, on a popover whose trigger
+  holds a search field: drop it. The kit now leaves the focus in the field, and while that
+  line is there Tab does not go from the field into the results.
+- The kit's own `KeyboardAvoidingView` on Android (from `@mrmeg/expo-ui`, and the one inside
+  `UIProvider`), and no other: the default `behavior` went from `height` to `padding`, as on
+  iOS. Check a screen with a text field near the bottom on Android. A bottom padding in the `style` of one that sets no `behavior`, or in
+  `keyboardAvoidingProps`, is now replaced by the keyboard's, so put it on a child.
+  Look at where each one is imported from: this does not apply to a `KeyboardAvoidingView`
+  from `react-native` or `react-native-keyboard-controller`. Leave those as they are; without
+  a `behavior` they do nothing.
+- A `size` or `style` on `SelectValue`: web used to drop both and now applies them.
+- `disabled` on `Select` itself: it had no effect and now works.
+- A check in `onValueChange` for a disabled tab: web no longer opens one, so drop it.
+
+## 3. `@mrmeg/expo-metro`
+
+1. Set it to `^0.3.0` in `devDependencies` and install.
+2. Wrap the config in `metro.config.js`, and give each checkout its own cache. Without the
+   second line a build can reuse another worktree's cache and lose its data loaders
+   without an error:
+
+   ```js
+   const { getDefaultConfig } = require("expo/metro-config");
+   const { withBundleOptimizations } = require("@mrmeg/expo-metro");
+
+   const config = withBundleOptimizations(getDefaultConfig(__dirname));
+   config.cacheVersion = [config.cacheVersion, __dirname].filter(Boolean).join(":");
+
+   module.exports = config;
+   ```
+
+   Keep the app's own resolvers and the Sentry and Reanimated wrappers; the order does not
+   matter. Then delete a zod locale resolver the app copied from this template.
+3. Add the import optimizer to `babel.config.js`, next to the plugins the app already has:
+
+   ```js
+   const barrelImports = require("@mrmeg/expo-metro/barrel-imports");
+
+   module.exports = function (api) {
+     const rewriteBarrels = api.caller(barrelImports.shouldRewriteBarrels);
+     return {
+       presets: ["babel-preset-expo"],
+       plugins: rewriteBarrels ? [barrelImports] : [],
+     };
+   };
+   ```
+
+   Replace an `api.cache(true)`: Babel refuses it together with `api.caller`. The plugin
+   only acts on production web bundles. On Expo 56 and 57 it shortens the `react-native`
+   and `react-native-screens` imports; the `expo-router` ones need 58.
+4. Clear Metro's cache once: `bunx expo export --platform web --clear`.
+5. Tree shaking is new to an app that did not set the flags before, and applies to native
+   builds too. It can drop code that is imported only for its side effect (a polyfill, a
+   module that registers itself), and only a production export shows that. Read
+   [What tree shaking breaks](../packages/metro/README.md#what-tree-shaking-breaks), then
+   add `expo-export-check` for what the app relies on. `{ treeShaking: false }` keeps the
+   app as it was.
+
+## 4. Optional, copied from the template
+
+Worth it when a web first visit matters:
+
+- **Layouts in the first file.** `entry.js`, `entry.web.js` and `"main": "entry"`. List
+  only the layouts every page draws
+  ([why](bundle-analysis.md#layouts-in-the-entry)).
+- **A small brand font on web**, preloaded and cut to the characters in use:
+  [Your own typeface](brand.md#your-own-typeface).
+- **Words and buttons on a slow phone.** For a server-rendered app
+  (`unstable_useServerRendering`). See in one minute whether the app needs it: open the
+  production site in Chrome DevTools as a phone, set Network to "Slow 4G" and CPU to "4x
+  slowdown", and reload. Is the page blank, or a spinner, for more than a second? Tap a
+  button as soon as you see it: does nothing happen, then or later?
+  - *Blank page:* the first screen is drawn only in the browser. Draw its heading and first
+    sentence in the first pass
+    ([what causes it](server-guide.md#first-words-and-early-taps)), and copy
+    `scripts/check-server-html.ts` into CI so it stays that way. For a page behind sign-in, copy
+    `AuthGate.tsx`, `signInScreen.ts`, `sessionHint.ts`, `shared/ssrSession.ts`, the sign-in
+    part of `entry.web.js`, and the two places that call `rememberSignedIn`.
+  - *Lost tap:* copy [`client/lib/earlyTaps.ts`](../client/lib/earlyTaps.ts) and its test. In
+    `app/+html.tsx` add `EARLY_TAP_CSS` to the global `<style>` and
+    `<script>{EARLY_TAP_SCRIPT}</script>` at the end of `<head>`. Buttons and fields now look switched
+    off until they work, and links need nothing. Spread `keepsEarlyTap` on the controls that only
+    open or navigate, such as the menu button, so their early tap counts. Leave it off any that
+    pay, delete, send or save. Remove an early-tap script the app already has: two would press twice.
+
+## 5. Check it
+
+- Typecheck, lint and the full test suite.
+- The production web build in a browser, not `expo start`: open a menu, a `Select` and a
+  dialog, change the screen with a menu open, and look for console errors.
+- A release build on iOS and Android, if the app ships them: the same, plus a text field
+  above the keyboard on Android.
+- The first-visit numbers from step 1. The template's home page went from 721 to 429 kB
+  with all of the above. Your numbers depend on what else the app loads.
+
+**Native fingerprint.** Neither package has native code, and `metro.config.js`,
+`babel.config.js`, `main` and web fonts are not inputs, so the change can go out as an
+over-the-air update. These do change it: a script added to or edited in `package.json`
+(unless the app's `fingerprint.config.js` skips scripts), an upgraded native peer, the app
+config, and `.gitignore`. Compare with the value from step 1 before publishing an update.
+
+## Older versions
+
+Newest first. Read up from the version after the one the app has;
+[the changelog](../packages/ui/CHANGELOG.md) has every detail. From below 0.35.0, first
+follow the "Consumer migration" sections of the
+[migration guide](migration-guide.md#consumer-migration-to-0350).
+
+- **0.48.0** needs no code change unless the app uses one of the 12 icon names Lucide 1.93 renamed (`link-2` is `link-horizontal`, `bike` is `person-cycling`; the 0.48.0 changelog lists them, and `expo-ui-icons` rejects an old name and gives the new one), so run `bunx expo-ui-icons` after upgrading: on a server-rendered web route `Tabs`, `Accordion` and `Collapsible` link each trigger to its panel and can come out of a `Hydrated` gate (a trigger's `aria-controls` is now written once the panel it names has mounted, so a test that read it in server-rendered HTML, on a closed trigger or on an unselected tab finds none; an `id`, `aria-controls` or `aria-labelledby` you pass is kept), an `Icon` straight inside `Glass` is painted over the tint on web, and the gap under a `CardHeader` no longer depends on what the server rendered first, so drop a `View` wrapper or a `paddingBottom` an app added for either, and unselected `Toggle` / `ToggleGroup` edges, a loading `Button`'s spinner, a `TextInput`'s focus ring corners, the soft focus halo and the toast's warning glyph now hold their contrast, so drop an edge color, spinner, ring, `focusRing: "offset"` or darker `warning` an app added only for that.
+- **0.47.0** needs no code change: on web, menus, selects, popovers, dialogs and toasts opened from a `BottomSheet` now show on top of it and Escape closes a sheet before the `Drawer` under it (drop any workaround an app has for either), and a `Badge` or compact `ThemeSelector` under a centered parent is now centered, so look at the ones that were meant to sit at the start.
+- **0.46.0** needs no code change, but on iOS the app's own Dark or Light choice now reaches the native tab bar, `Slider`, keyboard and alerts, so set `statusBarStyle` on the root `Stack` for the clock (the `StatusBar` doc has the lines), pass `"system"` rather than copying `useColorScheme()` into the theme store, and expect a `Button` under a centered parent to be centered. `Button` has one more `View` around it, so a test that reads the style of the button's parent finds that one.
+- **0.45.0** removes `SectionHeader`'s `eyebrow` prop (move a label that carried information into `title` or `description`, or onto the data it names) and changes how screens look in the places its changelog entry lists: 48 dp touch targets on Android, a focus ring that is dark in light mode on web, no hairline border on light-mode overlays, headings that stop growing at 58 pt, and a default `ErrorBoundary` fallback.
+- **0.44.0** was never published and ships inside 0.45.0: native `TextInput` now applies `style`, `focusedStyle`, `leftElement`, `rightElement`, `clearable` and the underlined and filled variants, which iOS and Android used to drop, so look at every native field that passes them (an app that draws its own leading icon and also passes `leftElement` shows two), and an iPhone field in a bundled Allo preset renders in Allo.
+- **0.43.0** drops the muted tile behind `ItemMedia` and `EmptyState` icons (pass `tile` to keep it) and makes `useStaggeredEntrance` fade without sliding unless it gets `type: "fadeSlideUp"`.
+- **0.42.0** needs no change.
+- **0.41.0** makes `trash` a built-in icon and the default `deleteIcon` of `MediaTile` and `MediaSelectionBar` (was `x`; a `deleteIcon` the app passes is unchanged, an app's own registered `trash` still wins, and `deleteIcon="x"` keeps the old glyph).
+- **0.40.0** makes `react-native-reanimated` a required peer (imported only from the package's `.native` files; install it with `npx expo install react-native-reanimated react-native-worklets` at your SDK's version), animates overlays out and `Accordion` / `Collapsible` height, and needs three things from the app: `setupFiles: ["@mrmeg/expo-ui/jest-setup"]` in the Jest config (from 0.42.0; replaces the manual `jest.mock("react-native-reanimated", …)` stub, because Reanimated 4.7 throws on import under Jest — see the package README's Motion section), the worklets Babel plugin kept if the app has its own Babel config, and, recommended, the three `reanimated.staticFeatureFlags` in the app's `package.json` followed by a native rebuild (the steps are in [the changelog](../packages/ui/CHANGELOG.md), `[0.40.0]`, "Upgrading").
+- **0.39.0** makes Allo (its sharp cut, Allo Sharp) the default sans in place of Geist and drops the `@expo-google-fonts/geist` dependency: swap a self-hosted `mrmeg-expo-ui-geist` block in `+html.tsx` for the Allo one ([Phase 2](migration-guide.md#phase-2--server-web-output) of the migration guide), replace any raw `"Geist_…"` font family with `StyledText` / `useFontStyle`, re-check tight single-line layouts, and to stay on Geist add `@expo-google-fonts/geist` and pass `useResources({ sans: "geist", sansFonts })` (the steps are in [the changelog](../packages/ui/CHANGELOG.md), `[0.39.0]`, "Upgrading").
+- **0.38.0** redraws `Notification` as one compact row on the overlay surface (a notification with only `messages` shows the first as its title, so drop titles like "Success"; a toast that dismisses itself is swiped away on iOS and Android and has a close button only when persistent or on web).
+- **0.37.0** moves to Lucide 1.72, which renames 21 icons (`circle-alert` → `circle-exclamation-point`, `triangle-alert` → `triangle-exclamation-point`; the package changelog lists the rest): rename them in `client/icons.json`, run `eslint --fix` for the `name` / `icon` attributes, then `bunx expo-ui-icons`.
+- **0.36.0** adds a contrast setting (`standard` / `more`, following the OS by default; an app with its own `+html.tsx` boot script also stamps `data-contrast` in the same `try` as `data-theme`: `var c=localStorage.getItem("user-contrast-preference");root.dataset.contrast=(c==="more"||(c!=="standard"&&matchMedia("(prefers-contrast:more)").matches))?"more":"standard"`, otherwise the first frame paints at standard contrast).
+- **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
+
+---
+
 <!-- Source: packages/ui/LLM_USAGE.md -->
 <!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/LLM_USAGE.md -->
 
@@ -1291,10 +1559,11 @@ export function RootLayout() {
 }
 ```
 
-`DropdownMenu`, `Popover`, `Select` and `Tooltip` are drawn above the whole app,
-so close them when the screen changes: in a component of its own in the root
-layout, before the navigator, `useEffect(() => closeFloatingOverlays(), [pathname])` (`lib`, with
-`usePathname()` from the router).
+Menus, popovers, selects, tooltips and dialogs are drawn above the whole app, so
+close them when the screen changes: in a component of its own in the root layout,
+before the navigator, `useEffect(() => closeFloatingOverlays({ dialogs: true }), [pathname])`
+(`lib/floatingOverlays`, with `usePathname()` from the router). Without `dialogs`,
+dialogs stay open.
 
 UIProvider already mounts a `KeyboardAvoidingView` at the root; use one directly
 only for a subtree that needs different behavior. Haptics are one app setting,
@@ -1377,7 +1646,7 @@ is plain CSS and the web bundle carries no animation library. Jest needs
   SkeletonCard and the toasts; `sheet` is the BottomSheet's top corners; `dialog` is Dialog and AlertDialog. Per-instance props and
   `style` still win.
 - An extra color token is declared by augmenting `ThemeColorExtensions`, with
-  every key in both schemes (README "Extending the palette").
+  every key in both schemes ([README](README.md#extending-the-palette)).
 - The defaults are the Refined look; `applyLook(classicLook)` restores the older one.
 
 ## Screen Layout
@@ -1408,9 +1677,10 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   container or on its children. `Item` rows and `ItemGroup` titles and footers
   carry the 16 themselves, so a screen of `ItemGroup`s sets `padded={false}`,
   and text, forms and buttons between the groups pad their own wrapper.
-- Separate sections with a header (an `ItemGroup` title, `SectionHeader`),
-  `spacing.sectionSpacing`, or a `Separator`, not a bordered, shadowed or
-  tinted panel or a `Card`. A box around a section costs the inset above and
+- Separate sections with a plain title (an `ItemGroup` title, `SectionHeader`)
+  and `spacing.sectionSpacing`, not a bordered, shadowed or tinted panel or a
+  `Card`. A line belongs only between the rows of one list. No gray sentence
+  under a title unless it says something the title and the content do not. A box around a section costs the inset above and
   adds a second edge to every row in it. A small label belongs on the data it
   names (`StatCard`'s `label`, `ItemGroup`'s `title`, a form `Label`), not
   above a section title: a label stacked over a heading repeats it, and it is
@@ -1434,6 +1704,9 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   carousel slide) or a single tappable object, padded by `spacing.cardPadding`.
   A Card inside a Card or a padded panel stacks the insets again. `StatCard`
   follows the same rule; a summary of numbers is flat text on the gutter.
+- Where a list would be, an empty state starts from the left:
+  `<EmptyState align="leading" … />`, in the app's words, with an icon only if
+  it tells two states apart. Centered is for a screen with nothing else on it.
 - Dialog, sheet and popover chrome keep their own surfaces; these rules are for
   screen content.
 
@@ -1457,6 +1730,28 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
 // styles: column = { width: "100%", maxWidth: 640, alignSelf: "center", gap: spacing.sectionSpacing },
 //         gutter = { paddingHorizontal: spacing.screenPadding }
 ```
+
+## Tabs And The First Screen
+
+- Two to four tabs, each a noun for what the app holds (Tools, Loans, Members),
+  not a part any app has (Home, Dashboard, Activity, More). Try a label in
+  another app: if it fits there just as well, find the real word.
+- No house icon. The first tab shows something real (the date, a count, the
+  shop's logo) or only a word. A word alone is a complete tab. An icon has to be
+  the thing itself, and if only some tabs have one that fits, use none.
+- Settings and the account are rarely a tab: link them from a screen.
+- The first screen opens on the app's content, not a greeting, a row of numbers
+  or shortcuts to the other tabs.
+- A first run and a sign-in screen show one real piece of the product (today's
+  list, a photo of the place) or nothing. No icon over a heading and a gray
+  sentence, and no page that has nothing to show.
+
+## Before You Call A Screen Done
+
+Put a picture of it next to the same screen in two other apps, one of them
+built with this kit. Cover the names. If you cannot tell which app is which, or
+cannot name one thing on the screen that could only be in this app, put in
+something the app really has before changing any styling.
 
 ## Component Use-Case Index
 
@@ -1503,7 +1798,7 @@ Check this before writing an app-local primitive. Everything comes from
 | [Progress](docs/components/Progress.md) | Determinate or indeterminate progress |
 | [RadioGroup](docs/components/RadioGroup.md) | Mutually exclusive choices |
 | [Screen](docs/components/Screen.md) | Page container with required safe-area `edges`, one horizontal inset, optional scroll |
-| [SectionHeader](docs/components/SectionHeader.md) | Title and description that introduce a section |
+| [SectionHeader](docs/components/SectionHeader.md) | The title of a section |
 | [SegmentedControl](docs/components/SegmentedControl.md) | Native segmented picker (`@expo/ui`) |
 | [Select](docs/components/Select.md) | Option menus |
 | [Separator](docs/components/Separator.md) | Horizontal or vertical dividers |
@@ -1526,7 +1821,7 @@ Check this before writing an app-local primitive. Everything comes from
 
 - On Android, a plain `View` whose `opacity` or `pointerEvents` follows state
   needs `collapsable={false}`: Fabric re-parents its children on the flip, and
-  a flip that races a navigation pop crashes. Spread `stateSurfaceProps()`
+  a flip that races a navigation pop crashes (`addViewAt: … View already has a parent`). Spread `stateSurfaceProps()`
   (`lib`) on app-owned surfaces; the kit's own surfaces and `Pressable` are
   already pinned.
 - `Glass` and the media components (`Image`, `Video`, `AudioPlayer`,
@@ -1619,7 +1914,7 @@ import { AudioPlayer } from "@mrmeg/expo-ui/components/AudioPlayer";
 - Use for: Profile images with initials/icon fallback
 - Instead of: Circles with a nested `Image` plus initials `Text`
 
-Pass both `source` and `name` when you have both: `name` gives the initials shown while the image loads or after it fails, and the default accessibility label. In an `AvatarGroup`, set `size` and `shape` on the group; members inherit them. Each member stays its own screen-reader stop, so the group needs no `accessible` wrapper.
+Pass both `source` and `name` when you have both: `name` gives the initials shown while the image loads or after it fails, and the default accessibility label. `SkeletonAvatar` is the loading placeholder. In an `AvatarGroup`, set `size` and `shape` on the group; members inherit them. The group announces its count as a hidden summary (`avatar.groupSummary`) and each member stays its own screen-reader stop, so the group needs no `accessible` wrapper.
 
 ---
 
@@ -1632,7 +1927,7 @@ Pass both `source` and `name` when you have both: `name` gives the initials show
 - Use for: Short status labels
 - Instead of: Custom pill `View` + `Text`
 
-Use `variant="tinted"` with a `tone` for status that sits in content, such as an order's state in a row. It is a soft fill with text darkened or lightened to 4.5:1 on that fill in every look, scheme and contrast level, brand colors from `setColors` included when they are hex or `rgb()`. Keep the solid variants for the loud cases.
+Use `variant="tinted"` with a `tone` (`success`, `warning`, `info`, `destructive`, `neutral`) for status that sits in content, such as an order's state in a row. It is a soft fill with text darkened or lightened to 4.5:1 on that fill in every look, scheme and contrast level, brand colors from `setColors` included when they are hex or `rgb()`. Keep the solid variants for the loud cases.
 
 ```tsx
 <Badge variant="tinted" tone="success">Paid</Badge>
@@ -1655,9 +1950,10 @@ Use `variant="tinted"` with a `tone` for status that sits in content, such as an
 The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material 3 `ModalBottomSheet` on Android, HTML `<dialog>` on web). The platform owns gestures and keyboard avoidance, so `swipeEnabled`, `avoidKeyboard` and `dismissKeyboardOnDrag` are accepted and ignored.
 
 - Keyboard: the sheet lifts or shrinks its content so `Footer` ends at the keyboard. Do not nest a `KeyboardAvoidingView` inside. On Android this needs the app built against `expo-modules-core` 57.0.4 or later (expo/expo#47778); below that `Footer` sits under the keyboard and the sheet warns once in dev. The fix is `npx expo install --fix` and a rebuild, not padding in app code, which would be wrong once the app is rebuilt.
-- Taps: `BottomSheet.Content` owns tap-away dismissal and `Body` sets `keyboardShouldPersistTaps="always"` for it, so do not pass `"never"`. Sheet content stays in the screen's React tree although it draws in another window, so a `ScrollView` around the `BottomSheet` with the default `"never"` takes the first tap on any sheet control while a sheet field is focused and blurs the field. Give such scroll views `"always"` or `"handled"`, or use `DismissKeyboard`.
+- Taps: `BottomSheet.Content` owns tap-away dismissal and `Body` sets `keyboardShouldPersistTaps="always"` for it, so do not pass `"never"`. Sheet content stays in the screen's React tree although it draws in another window, so a `ScrollView` around the `BottomSheet` with the default `"never"` takes the first tap on any sheet control while a sheet field is focused and blurs the field. With `"handled"` the control fires, but the first tap on the screen is lost after a Back swipe hid the keyboard and the sheet closed. Give such scroll views `"always"`, or use `Screen scroll` or `DismissKeyboard`. On Android the sheet warns once in dev when it sees such a swallowed tap.
 - Opening the next modal: do it from `onDismissed`, which fires once the sheet is fully gone on every platform. On iOS the sheet is still dismissing when `onOpenChange(false)` fires, and a `Modal` presented then is rejected; a timer only guesses.
-- Custom chrome: `BottomSheet.Content` paints the native surface with the card color. For a glass backdrop or other chrome to show through, pass `backgroundStyle={{ backgroundColor: "transparent" }}` and a `style` that clears the content column's fill.
+- Custom chrome: `BottomSheet.Content`'s `backgroundStyle` merges over the card-colored native surface (the web panel, Android `containerColor`, iOS `presentationBackground`). That surface is the sheet's only fill, since the content column paints none, so `backgroundStyle={{ backgroundColor: "transparent" }}` alone lets a glass backdrop or other chrome show through.
+- Snap points: Android has two states (partial, expanded) and maps extra snap points to the nearest. Material ignores percentage snap points, so the Android body fills the sheet's height instead of a percentage cap.
 - Close & Handle: `BottomSheet.Close` gives its default `Pressable` `accessibilityRole="button"` and a translated `"Close"` label (`sheet.close`), so an icon-only close is announced by screen readers without extra props; pass `accessibilityLabel` to name it yourself. With `asChild`, the child keeps any role or label it sets itself (and a `Button` keeps its visible `text`/`tx` label) and gets the button role and label only when it has none. `BottomSheet.Handle` uses `sheet.changeHeight` and `sheet.changeHeightHint` and accepts `accessibilityLabel` / `accessibilityHint` overrides. The X the sheet adds itself (when the body scrolls or `closeOnBackdropPress` is `false`) is named by `sheet.close` too; pass `closeLabel` to `BottomSheet` to name it yourself.
 - Stacked sheets on web: with a sheet open over another sheet, `@expo/ui` before 58.0.30 closes both on one Escape or one drag down; 58.0.30 and later close only the top one. The fix is `npx expo install --fix`.
 
@@ -1672,9 +1968,10 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Use for: Commands and CTAs
 - Instead of: Pressable plus custom text styling
 
+- Emphasis is `preset`, not `variant`: `default` is the neutral primary action, `secondary` a neutral secondary surface, `outline` lower emphasis, `ghost` compact toolbars, `link` text-like commands, `destructive` dangerous actions. Nested `StyledText` inherits the button's `size`, so use `size="sm"` for popover, tooltip and toolbar triggers.
 - `disabled` removes the press entirely, including from the web tab order. When a press should still explain why it cannot proceed, use `aria-disabled` (or `accessibilityState={{ disabled: true }}`): the button is announced and dimmed as disabled but stays focusable and pressable. An opacity style of your own announces nothing.
-- A loading button is disabled, and its spinner is drawn in the label's color. Give a `disabledStyle` fill its ink with `disabledTextStyle={{ color }}` and both follow it, a composed (`Button.Text`) button's spinner included.
-- Short buttons reach 44 pt through vertical `hitSlop` on native. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
+- A loading button is disabled and keeps its resting width, and its spinner is drawn in the label's color. Give a `disabledStyle` fill its ink with `disabledTextStyle={{ color }}` and both follow it, a composed (`Button.Text`) button's spinner included.
+- Short buttons reach 44 pt (48 dp on Android) through vertical-only `hitSlop` on native, so neighbors in a row never overlap sideways, and through a transparent hit extender inside the drawn box on web; a `hitSlop` you pass replaces both. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it and turns off the default slop and extender so they do not stack (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
 - A button is as wide as its content and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `fullWidth` to stretch it, or `style={{ alignSelf }}` to place it whatever the parent says.
 - A button whose `style` is measured against its parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`) does not follow the parent's `alignItems`; it sits at the start unless you also pass `alignSelf`. `style` lands on the drawn surface, so `flex: 1` does not share a row between two buttons: each stays as wide as its label. For equal halves, put each `fullWidth` button in a `View` with `flex: 1`.
 
@@ -1689,7 +1986,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Use for: One item in a collection (feed entry, grid tile, carousel slide) or a single tappable object
 - Instead of: Hand-rolled bordered tiles; never a box around a section, form, or row group
 
-Not a layout box. Around a section, a form or a row group, and nested in another card, it spends the screen's width on borders and insets; see Screen layout in `LLM_USAGE.md`.
+Not a layout box. It takes `testID` and the accessibility props, pressable or not. Around a section, a form or a row group, and nested in another card, it spends the screen's width on borders and insets; see Screen layout in `LLM_USAGE.md`.
 
 The `surface: "lit"` treatment (`useThemeStore.getState().setTreatments`) lights the `default` variant with a soft `accent` wash from its top, plus a 1px top highlight in dark. An app's own tile matches it with `useLitSurface("card")` from `hooks`; never put an `AmbientGlow` behind a card.
 
@@ -1750,8 +2047,11 @@ For a small, known set of slides. It renders every child (no virtualization), so
 
 - On iOS both dialogs present through React Native's `Modal`, so they stack above any screen, native modal or sheet that contains them; `portalHost` applies on Android and web only. The `Modal` stays presented, and blocks touches to the screen, until the exit fade ends.
 - On iOS, `Drawer`, `Popover`, `Select`, `DropdownMenu` and `Tooltip` draw in react-native-screens' `FullWindowOverlay`, which has no view controller. There, `@expo/ui` controls (`TextInput`, `Slider`, `SegmentedControl`) render as empty, unfocusable boxes, and a `Dialog` has nothing to present from. Keep those controls out of the overlays, and render the `Dialog` at screen level, opened from the item's `onPress`.
-- The dialog owns keyboard avoidance and tap-away dismissal on iOS and Android: its content sits outside the root avoidance, so it brings its own. Another `KeyboardAvoidingView` inside pads twice, and `DismissKeyboard` inside adds nothing.
-- On web, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip` load their shared engine lazily. A failed fetch logs once to `console.error`, keeps the trigger and page intact, and retries on the next press or state open; call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when idle to fetch the chunk early.
+- The dialog owns keyboard avoidance and tap-away dismissal on iOS and Android: its content sits outside the root avoidance, so it brings its own. Another `KeyboardAvoidingView` inside pads twice, and `DismissKeyboard` inside adds nothing. `useKeyboardAvoidance()` is `true` inside dialog content (`false` on web, which has no software keyboard). A tap on the card's dead space hides the keyboard on release, a `Dialog` backdrop tap closes the dialog and the keyboard, and buttons and fields still fire on the first tap.
+- Hardware back (and the TV menu key) calls the root's `onOpenChange(false)`. On Android and web the content renders inline into the portal host.
+- On web, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip` load their shared engine in one chunk, once the page is idle or sooner when a visitor hovers, focuses or presses a trigger or `open` turns true (with Save-Data, only then). A failed fetch logs once to `console.error`, keeps the trigger and page intact, and retries on the next press or state open; call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when idle to fetch the chunk early; it never leaves an unhandled rejection, and resolves at once on native.
+- An open dialog stays open when the screen changes, unless the app calls `closeFloatingOverlays({ dialogs: true })` on a pathname change (`@mrmeg/expo-ui/lib/floatingOverlays`). It then closes as if the user had, so one whose app keeps `open` true stays.
+- A `Dialog` with nothing to add under its title takes `aria-describedby={undefined}` on `Dialog.Content`. Without that or a `Dialog.Description` it warns on web in development. An `AlertDialog` always needs its description.
 
 ---
 
@@ -1764,7 +2064,7 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - Use for: Tap-away keyboard dismissal
 - Instead of: Screen-level keyboard handling
 
-It owns tap-away dismissal: a tap on dead space hides the keyboard on release, and a drag or a second finger cancels. A `ScrollView` of your own inside it needs `keyboardShouldPersistTaps="always"`, or React Native blurs a focused field on its own after a drag that does not scroll. Scrolling keeps the platform's dismissal, and a submit handler calls `dismissKeyboard()` itself.
+It owns tap-away dismissal: a tap on dead space hides the keyboard on release, and a drag past 10 points or a second finger cancels. A `ScrollView` of your own inside it (with `scrollable={false}`), or inside an app-level `useKeyboardDismissResponder` boundary, needs `keyboardShouldPersistTaps="always"`, or React Native blurs a focused field on its own after a drag that does not scroll. Scrolling keeps the platform's dismissal (interactive on iOS, on scroll begin on Android), and a submit handler calls `dismissKeyboard()` itself.
 
 Its scroll view centres the content and scrolls when the content is taller than the screen. On a full-screen form, leave the bottom safe-area edge off the frame around it and pass the inset as `contentContainerStyle={{ paddingBottom: insets.bottom }}` (`useWindowInsets()`), so a tall form scrolls under the home indicator. A bottom edge on the frame cuts it off above the indicator.
 
@@ -1780,6 +2080,16 @@ Its scroll view centres the content and scrolls when the content is taller than 
 - Instead of: Custom sliding panels
 
 `Drawer.Content` owns the safe-area padding at the top and bottom; padding the children for it too doubles the gap.
+
+`Drawer.Header` takes `icon`, `title` (a string gets the kit's type) and `action` slots for a compact app-brand row; `Drawer.ToggleCollapse` in `action` is the rail's trailing control:
+
+```tsx
+<Drawer.Header
+  icon={<Image source={appLogo} alt="" style={{ width: 24, height: 24 }} />}
+  title={appName}
+  action={<Drawer.ToggleCollapse><Icon name="panel-left" decorative /></Drawer.ToggleCollapse>}
+/>
+```
 
 An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. A modal opened over it (a `BottomSheet`, a `MediaViewer`, a React Native `Modal` or another drawer) takes Escape first. On web, opening an overlay drawer moves keyboard focus inside the panel, traps `Tab` and `Shift+Tab` inside it, hides the page behind it from screen readers (`aria-hidden="true"`), and restores focus to the element that opened it on close if it is still on the page. The `rail` variant is docked, not modal, so none of these apply to it.
 
@@ -1815,14 +2125,21 @@ Under the `surface: "lit"` treatment both variants get a band of `accent` light 
 - Use for: No-data or recoverable error regions
 - Instead of: One-off empty placeholders
 
+- In place of a list, pass `align="leading"`: the words start on the 16 pt gutter, where the rows would. In a container that already has that inset, pass `style={{ paddingHorizontal: 0 }}`. The default is `center`, which is for a screen with nothing else on it.
 - Add an icon only when it tells the states apart (a failed load reads differently from no results). `tile` sets it on a muted square, for a state that needs a stronger focal point.
 - `bordered` draws a dashed empty-slot frame for a page's content region. Inside a `Card` or `ItemGroup` it is a box in a box.
-- Copy: a sentence-case title with no period, and a description that says what happens next.
+- Copy: a sentence-case title with no period, and a description that says what will be here, in the app's words ("A tool you borrow shows here with the day it is due back"), not "Nothing to see yet".
 
 ```tsx
 import { EmptyState } from "@mrmeg/expo-ui/components";
 
-<EmptyState icon="inbox" title="No messages" description="New messages will appear here." />
+<EmptyState
+  align="leading"
+  title="No loans yet"
+  description="A tool you borrow shows here with the day it is due back."
+  actionLabel="Browse tools"
+  onAction={openTools}
+/>
 ```
 
 ---
@@ -1918,6 +2235,8 @@ The Radix-backed overlays (`Select`, `DropdownMenu`, `Popover`) log a `useId` hy
 - Use for: Icon-only command
 - Instead of: `Button` with only an `Icon` child, or a raw `Pressable` + `Icon`
 
+`accessibilityLabel` is required. It takes `Button`'s presets and states, `shape="square"` (default) or `"circle"`, and a `spacing.touchTarget` hit area on every platform; `minTouchTarget` works as on [Button](Button.md).
+
 Its hit area reaches past every edge, so adjacent buttons need a gap of twice the slop or their targets overlap: 16 pt for `sm`, 12 for `md`.
 
 ---
@@ -1975,6 +2294,7 @@ Cells draw their edge in `input`, like `TextInput`. `cellStyle` styles every cel
 
 - Rows carry the screen's 16 pt inset themselves, and `ItemGroup` draws only inset hairlines, with no border, fill or horizontal padding. So the screen holding them takes `padded={false}`; padding it too indents every row twice.
 - Give a row an icon (`ItemMedia`) only when it adds information, such as a file type, a status or a brand. Rows that differ by their text need none, and an icon on every row is noise.
+- A `Switch`, `Checkbox` or `Toggle` in `ItemActions` takes the row's `ItemTitle` as its name; `useItemControlLabel` does the same for a custom control.
 - A pressable row (`onPress`) is one button. `accessibilityHint` and `accessibilityActions` work on native only; a static row ignores the accessibility props.
 
 ## Minimal Examples
@@ -2150,6 +2470,7 @@ const selection = useKeySelection(files.map((file) => file.key));
 ```
 
 - `MediaTile` is memoized, so pass callbacks with a stable identity; an inline arrow redraws every tile on every render. `useKeySelection`'s functions are already stable.
+- `mediaGridLayout(width, options)` and `useMediaGridLayout` give the same columns and tile size to a grid of your own.
 - `MediaGrid` is a `FlatList`, so it redraws tiles only when `extraData` changes: pass the selection there. It remounts when the column count changes, because `numColumns` cannot change on a mounted list, so scroll position resets on a resize across a column boundary.
 - The delete chip and `MediaSelectionBar`'s Delete only report the press. Confirm in your own dialog before deleting.
 - Call `useKeySelection`'s `remove(keys)` once a delete succeeds. It prunes keys only when they leave the visible list, and the list may still show the deleted items until it refetches.
@@ -2196,9 +2517,9 @@ const [open, setOpen] = useState<number | null>(null);
 - Use for: Global toast surface
 - Instead of: Screen-local toast state
 
-Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws it.
+Show one with `notify` from `@mrmeg/expo-ui/state` (`success`, `error`, `warning`, `info`, `loading`, `hide`, `promise`); the root `UIProvider` draws it. A toast dismisses after 4 s (`DEFAULT_NOTIFICATION_DURATION`) unless given a `duration`, and `duration: 0` keeps it up until dismissed. `position` is `"top"` (default) or `"bottom"`.
 
-- Placement is the global stack's job, so do not position a toast yourself. Bottom toasts still need to clear a tab bar: the layout that owns the bar calls `useNotificationOffset({ bottom })` (`@mrmeg/expo-ui/hooks`) with the bar's distance from the window edge, inset included (`useBottomTabBarHeight()` for a JS `<Tabs>` layout, the bar height plus `useWindowInsets().bottom` for `NativeTabs`), and `null` while the bar is hidden.
+- Placement is the global stack's job, so do not position a toast yourself. Bottom toasts still need to clear a tab bar: the layout that owns the bar calls `useNotificationOffset({ bottom })` (`@mrmeg/expo-ui/hooks`) with the bar's distance from the window edge, inset included (`useBottomTabBarHeight()` for a JS `<Tabs>` layout, the bar height plus `useWindowInsets().bottom` for `NativeTabs`), and `null` while the bar is hidden. The toast then sits 8 pt past the larger of the safe-area inset and the offset. Call the hook inside the navigator (a descendant of `<Tabs>` for `useBottomTabBarHeight()`).
 - The status glyph takes `destructive`, `success` or `warning`, darkened (lightened in dark) only as far as it needs to read at 3:1 on the toast, so a bright amber `warning` works there as it is.
 - To read the store in a component, use zustand's `useStore(globalUIStore, selector)`, not `globalUIStore()`. The React Compiler treats only `use*` calls as hooks, caches the bare call, and the next render crashes with React error #311.
 - `notify.loading` never dismisses itself: it stays until another toast replaces it or `notify.hide()` runs, so pair it with one of those on every path, failure included (`notify.promise` does this for you).
@@ -2207,7 +2528,7 @@ Show one with `notify` from `@mrmeg/expo-ui/state`; the root `UIProvider` draws 
 ```tsx
 import { notify } from "@mrmeg/expo-ui/state";
 
-notify.success("Profile updated");
+notify.success("Profile updated", { messages: ["Your changes were saved."], action: { label: "View", onPress: openProfile } });
 notify({ type: "error", title: "Upload failed", action: { label: "Try again", onPress: retryUpload } });
 
 await notify.promise(saveProfile(), {
@@ -2228,7 +2549,9 @@ await notify.promise(saveProfile(), {
 - Use for: Anchored contextual content
 - Instead of: Custom anchored views
 
-- On iOS and Android, `side` is a preference: when the content does not fit and the other side has more room, it opens there. Either way its height is capped to the room and the children scroll. Content with its own `FlatList` takes `scrollable={false}`, since a `FlatList` inside a vertical `ScrollView` warns; it then stays on `side`.
+- On iOS and Android, `side` is a preference: when the content does not fit and the other side has more room, it opens there. Either way its height is capped to the room and the children scroll. Content with its own `FlatList` takes `scrollable={false}`, since a `FlatList` inside a vertical `ScrollView` warns; it then stays on `side`. `insets` default to the safe area, and a `style` merges over the themed surface instead of replacing it.
+- On web Radix flips and caps it but gets no collision padding, so a card wider than the room beside its trigger can sit flush against the viewport edge. It takes focus as it opens unless the user is typing in a field inside its trigger (Tab then moves into the popover); for a field outside the trigger, call `event.preventDefault()` in `onOpenAutoFocus`.
+- A `PopoverTrigger` ref (`PopoverTriggerRef`) has `open()` and `close()`.
 - A tap away and a trigger press close it with an exit animation. Android back, accessibility escape and a trigger ref's `close()` close it at once, because they go through the primitive, which clears the position the native portal needs.
 - `@expo/ui` controls inside it render empty on iOS, and a `Dialog` cannot open from inside it; see [Dialog](Dialog.md).
 - On a server-rendered web route, wrap it in [`Hydrated`](Hydrated.md).
@@ -2273,6 +2596,7 @@ For a long option list, `Select` takes less room.
 Every screen root is a `Screen`; the rules for `edges`, `scroll`, `padded` and the one 16 pt inset are under Screen layout in `LLM_USAGE.md`, and a complete screen is the example in [`Item.md`](Item.md#minimal-examples).
 
 - Under `<UIProvider webDocumentScroll>`, `scroll` on web renders a page the browser scrolls instead of a scroll view, so mobile toolbars collapse. `scrollProps` and `scrollComponent` then apply on native only; listen on `window` for web scroll. Inside `WebDocumentScrollOff` (every kit overlay's content) it stays a `ScrollView`.
+- With `scroll`, a button works on the first tap while the keyboard is up, and a tap beside one closes the keyboard (`keyboardShouldPersistTaps="handled"`). Pass another value in `scrollProps` to change it.
 - A screen with its own scroller (a `FlatList`, a scroll view inside a keyboard-avoiding view) leaves `"bottom"` out of `edges` and adds `useWindowInsets().bottom` to the scroller's `contentContainerStyle`. With `"bottom"` on the non-scrolling frame the list stops 34 pt above the screen edge and its rows are cut off there instead of passing under the home indicator.
 - Under a navigator with a transparent header (through `ScreenChromeContext`), `Screen` adds the header's height to its top padding when `"top"` is not in `edges`. Pass `headerInset="none"` when an inner `FlatList` applies that inset to its own content, so rows scroll under the header instead of starting below it.
 
@@ -2284,19 +2608,21 @@ Every screen root is a `Screen`; the rules for `edges`, `scroll`, `padded` and t
 # SectionHeader
 
 - Components: `SectionHeader`
-- Use for: Title and description that introduce a section
+- Use for: The title of a section
 - Instead of: Stacked ad hoc heading text
 
-Introduces a section of an app screen: `title` is required, `description` is optional. It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section.
+The title of a section. The plain title is the normal use. Pass a `description` only when it says something the title and the content do not, such as a rule or a deadline; a gray sentence under every heading is filler ("Your recent activity" over a list of recent activity). It is leading-aligned by default; `align="center"` is for a single-message screen, not for every section.
 
 There is no label slot above the title. A small label above a heading (a kicker) repeats or decorates the title, and it is the first thing that makes a screen read as generated. Put a small label on the data it names instead: `StatCard`'s `label`, `ItemGroup`'s `title`, or a form `Label`.
+
+A header takes no line above or below it. Space separates sections; a line belongs only between the rows of one list, where `ItemGroup` draws it.
 
 ## Minimal Examples
 
 ```tsx
 import { SectionHeader } from "@mrmeg/expo-ui/components";
 
-<SectionHeader title="Recent orders" description="Orders from the last 30 days." />
+<SectionHeader title="Due this week" />
 ```
 
 ---
@@ -2501,13 +2827,17 @@ A `disabled` `TabsTrigger` cannot be opened. On web the arrow keys still stop on
 - Use for: Text entry with label, helper/error text, clear, password reveal
 - Instead of: Raw `TextInput` plus repeated label/error code
 
+Inline slots (`leftElement`, `rightElement`, `clearable`, `showSecureEntryToggle`) sit beside the text inside the field on every platform, so text never runs under them; the automatic error icon is web-only. On web, `inputMode="numeric"` drops any change that is not all digits.
+
 On web the focus ring follows the field's corners: a `borderRadius` or a single corner in `style` or `focusedStyle` shapes both.
 
 On iOS and Android the field is a native host (`@expo/ui`), which shapes what reaches it:
 
-- `style` and `focusedStyle`: only keys that map to the native field apply (typography, size and layout, numeric padding, background, border, opacity); the rest, such as `textTransform`, `fontStyle`, shadows and transforms, are ignored without a warning. Error border color and disabled opacity win over yours. The field's edge moves to `ring` while it has focus, as on web, with no change of width; your `style` or `focusedStyle` `borderColor` replaces it, so an app that passed one for focus keeps its look and can drop it.
+- `style` and `focusedStyle`: only keys that map to the native field apply: `color`, `fontSize`, `fontFamily`, `fontWeight`, `lineHeight`, `letterSpacing`, `textAlign`; width, height, margin, `alignSelf` and flex keys; numeric padding; background, border and `opacity`. The rest are ignored without a warning, such as `fontStyle`, `textTransform`, `textDecoration*`, `fontVariant`, `textShadow*`, `textAlignVertical`, `writingDirection`, `includeFontPadding`, `transform` and shadows. Error border color and disabled opacity win over yours. On a multiline field `rows` / `numberOfLines` win over `style.minHeight` and `style.height`, and the `textAlign` prop over `style.textAlign`; iOS ignores `textAlign: "justify"`. The field's edge moves to `ring` while it has focus, as on web, with no change of width; your `style` or `focusedStyle` `borderColor` replaces it, so an app that passed one for focus keeps its look and can drop it.
 - Fonts: iOS resolves `fontFamily` by the font's PostScript name (such as `"AlloSharp-Regular"`), not the `expo-font` alias. The bundled Allo presets supply theirs; an app with its own font adds them once in `setFonts`, for example `setFonts({ families: { sansSerif: { regular: "BrandSans_400Regular", postScript: { regular: "BrandSans-Regular" } } } })`. Font Book's info panel or `fc-scan --format '%{postscriptname}\n' font.ttf` shows the name.
 - Accessibility: the visible label and `helperText` are hidden from assistive tech, because the native field's name and hint carry them; `errorText` stays its own element and is announced when it changes. Native tests that query the label or helper text by text need `{ includeHiddenElements: true }`. Built-in control names (clear button, password toggle, web error icon, and native `requiredHint`) go through `configureExpoUiI18n` (`input.*`). A field's own `clearLabel`, `showPasswordLabel`, `hidePasswordLabel`, `errorLabel` (the web error icon) or `requiredHint` wins over the key, for a name that fits the field, such as `clearLabel="Clear search"`.
+- Announcements: a `required` field adds `requiredHint` (default `input.required`, read as ", required") to the hint. When a submit fails several fields, their errors are read one after another; `InputOTP` announces its `errorText` the same way. Web names the field with `aria-label`, describes it with `aria-describedby` and marks it `aria-required`; `editable={false}` is `aria-disabled` and `readonly`, so the field keeps its Tab stop and its text can be copied.
+- Passwords: iOS uses SwiftUI's `SecureField`. On Android (a package field on `@expo/ui/jetpack-compose`'s `BasicTextField`) `secureTextEntry` declares a password keyboard (`textPassword`, or `numberPassword` for numeric keyboards) masked and revealed, with autocorrect off by default; the placeholder takes the field's font but keeps `placeholderTextColor`.
 - `onBlur` on Android fires only after a real focus (the package drops the native field's first-composition blur), so validate on blur directly; a touched-fields guard is unnecessary.
 
 ```tsx
@@ -2561,6 +2891,8 @@ The compact (icon-only) track is as wide as its segments and follows its parent'
 
 `Button` is for commands and `Switch` for a setting.
 
+The label and `ToggleIcon` take their color from the toggle. A `primary` too light or too dark for a label is drawn as the nearest shade that reads at 4.5:1; the edge and the fill keep the app's color.
+
 ---
 
 <!-- Source: packages/ui/docs/components/ToggleGroup.md -->
@@ -2574,6 +2906,7 @@ The compact (icon-only) track is as wide as its segments and follows its parent'
 
 - Give an item's label as `StyledText`, never a bare string: a bare string is not inside a text component on native, and it would not take the selected text color.
 - `variant="chip"` is a wrapping row of separate chips with the look's control radius (the `button` shape slot), for filters.
+- A selected `chip` or `outline` item's label is the theme color that reads better on `primary`, or black or white when neither reaches 4.5:1.
 - `count` draws a number after the label in tabular figures, so a changing count does not shift the label.
 
 ```tsx
@@ -4097,6 +4430,8 @@ Node only: it runs while Metro loads `metro.config.js`. Never import it from
 (`>=52`): the package never requires it, but the env flags mean nothing without
 Expo's CLI.
 
+Upgrading an app that already has it: [`docs/upgrading.md`](https://raw.githubusercontent.com/mrmeg/expo-template/main/docs/upgrading.md).
+
 ## Usage
 
 ```js
@@ -4376,6 +4711,7 @@ Reference for replicating this template's server stack — server-rendered web o
 | SSR hydration guardrails | `__tests__/ssrHydration.guardrail.test.ts` |
 | SSR request-derived state | `shared/ssrViewport.ts`, `shared/ssrColorScheme.ts`, `shared/ssrNavRail.ts`, `client/features/app/ssrViewportMetrics.ts` |
 | Page titles and descriptions | `client/lib/pageSeo.ts`, `client/components/RouteSeo.tsx`, `client/features/app/documentHead.tsx`, `scripts/check-server-html.ts` |
+| Buttons before the app's script has run | `client/lib/earlyTaps.ts` |
 | Web document scrolling | `UIProvider webDocumentScroll` (`client/features/app/RootLayout.tsx`), `client/features/navigation/WebNavShell.tsx`, `webPageScroll.ts`, `client/logic/navigation/` |
 | Production server (Bun) | `server.bun.ts` (entry), `server/http/createHandler.ts` (request handling) |
 | Static files, compression | `server/http/staticFiles.ts`, `server/http/compression.ts`, `scripts/precompress.mjs` |
@@ -4472,12 +4808,23 @@ Two route-level rules follow. `expo-server` answers every unmatched `GET` with `
 
 A crawler or a link preview sends no cookies and may never run JavaScript, so what it learns about a page is what the first response says. Four rules keep that right.
 
-- **A page's title and description are in the server's HTML.** They live in one table, `client/lib/pageSeo.ts`. Every page file in `app/` declares `export const generateMetadata = routeMetadata;`, which Expo Router runs per request, and `app/+html.tsx` renders its own default title only for a page without one. Declare it, do not re-export it: Expo's Babel plugin strips only a declaration from the browser bundle. Gallery pages take their entries from the registries; any other new page needs one, and `client/lib/__tests__/pageSeo.test.ts` fails until it has it.
+- **A page's title and description are in the server's HTML.** They live in one table, `client/lib/pageSeo.ts`. Every page file in `app/` declares `export const generateMetadata = routeMetadata;`, which Expo Router runs per request, and `app/+html.tsx` renders its own default title only for a page without one. Declare it, do not re-export it: Expo's Babel plugin strips only a declaration from the browser bundle. Gallery pages take their entries from the registries; any other new page needs one, and `client/lib/__tests__/pageSeo.test.ts` fails until it has it. An app's own tabs and pages start with a plain description made from its name ("Orders in Acme."); write better ones in `OWN_DESCRIPTIONS` there.
 - **`<Head>` works in the browser only.** Nothing inside it reaches the server's HTML. `RouteSeo` in the root layout uses it to keep the tab's title on the current page from the same table, and a screen renders `<Seo>` (`client/components/Seo.tsx`) only for what is known after the page loads: a translated title, a fetched name. `prepareHeadNodes` (`client/features/app/documentHead.tsx`) marks the server's tags `data-rh`, so `<Head>` replaces them instead of adding a second set.
 - **A page has one `<h1>`, its title.** The stack header renders it. Where the web shell hides that header (the tabs, and the gallery indexes beside the sidebar), the screen puts a `PageHeading` (`client/features/navigation/PageHeading.tsx`) at the top of its column. Headings below it take `headingProps(2)` (`client/lib/headingProps.ts`): react-native-web renders `accessibilityRole="header"` with no level as another `<h1>`. A screen or block meant to be copied sets `aria-level` itself on web, so it needs no import from the app.
 - **Nothing covers a page on a first visit.** Onboarding shows in the iOS and Android apps only. A web screen that depends on "has this visitor been here" (onboarding, a consent wall, a splash) renders in place of every page for a crawler, because each of its requests is a first visit. If the web app needs one, give it its own route or lay it over the page's content.
 
-`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. It also fails when a route declares a `loader` the build left out. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
+`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. It also fails when a route declares a `loader` the build left out, and when `/` or a tab sends a phone none of its own words ([below](#first-words-and-early-taps)). CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
+
+## First Words and Early Taps
+
+On an old phone with a slow connection (1.6 Mbps, processor slowed 4x) the server's HTML is on screen after about 0.4 s, and its buttons work after about 3 s. Both halves are handled for every screen:
+
+- **Words come from the server.** Render a page's heading and first sentence in the first pass. A `Hydrated` or `Suspense` around the whole page, a spinner while data loads, or text set in `useEffect` leaves the page blank for those 3 s. Data the first sentence needs belongs in a [loader](#data-loaders). `bun run server-html` fails for `/` or a tab that sends only its title.
+- **A link works at once**, because the browser follows an `<a href>` itself. So navigate with `<Link>`, not with `router.push` in an `onPress`.
+- **A button looks switched off until it works.** `client/lib/earlyTaps.ts` fades it after 0.4 s, or at the first tap that comes too early. That tap is not carried out later: in HTML "Pay", "Delete" and "Open menu" are the same `<button>`, so no general rule could tell which ones are safe to press seconds later.
+- **A control that only opens something or navigates** can keep its early tap: `<Button {...keepsEarlyTap} onPress={openFilters} />`. It is carried out once, when the button works, unless the person did anything else in between or the button moved, changed or was switched off. The menu button and the web back button do this. Never put it on a control that pays, deletes, sends or saves.
+- **A field takes no tap until it works.** React may draw it again as the page starts, and text typed before that would vanish.
+- **A page behind sign-in sends the form's words too.** `AuthGate` reads the `signed-in` cookie (`shared/ssrSession.ts`), which holds one bit about the last visit. Without it the server draws the sign-in screen; with it, a spinner until the session is read. `entry.web.js` loads the form's chunk before the app starts on such a page, or the form would flash to a spinner and lose a typed email. The cookie is a hint for drawing only: never use it to allow a request or to send private data.
 
 ## Web Document Scrolling
 
@@ -4861,15 +5208,13 @@ Working in-app examples for every component and screen template; the best refere
 - app/(main)/(demos)/screen-error.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-error.tsx
 - app/(main)/(demos)/screen-faq.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-faq.tsx
 - app/(main)/(demos)/screen-form.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-form.tsx
-- app/(main)/(demos)/screen-hero.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-hero.tsx
 - app/(main)/(demos)/screen-list.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-list.tsx
 - app/(main)/(demos)/screen-notifications.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-notifications.tsx
 - app/(main)/(demos)/screen-pricing.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-pricing.tsx
+- app/(main)/(demos)/screen-product.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-product.tsx
 - app/(main)/(demos)/screen-profile.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-profile.tsx
 - app/(main)/(demos)/screen-search.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-search.tsx
 - app/(main)/(demos)/screen-settings.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-settings.tsx
-- app/(main)/(demos)/screen-stats.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-stats.tsx
-- app/(main)/(demos)/screen-testimonials.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-testimonials.tsx
 - app/(main)/(demos)/screen-welcome.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/screen-welcome.tsx
 - app/(main)/(demos)/server-alpha/[example].tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/%5Bexample%5D.tsx
 - app/(main)/(demos)/server-alpha/index.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/app/(main)/(demos)/server-alpha/index.tsx
@@ -4902,9 +5247,6 @@ Self-contained template folders: Screen.tsx is the reusable, props-driven compon
 - client/templates/form/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/form/Screen.tsx
 - client/templates/form/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/form/demo.tsx
 - client/templates/form/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/form/meta.ts
-- client/templates/hero/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/hero/Screen.tsx
-- client/templates/hero/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/hero/demo.tsx
-- client/templates/hero/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/hero/meta.ts
 - client/templates/list/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/list/Screen.tsx
 - client/templates/list/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/list/demo.tsx
 - client/templates/list/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/list/meta.ts
@@ -4914,6 +5256,9 @@ Self-contained template folders: Screen.tsx is the reusable, props-driven compon
 - client/templates/pricing/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/pricing/Screen.tsx
 - client/templates/pricing/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/pricing/demo.tsx
 - client/templates/pricing/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/pricing/meta.ts
+- client/templates/product/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/product/Screen.tsx
+- client/templates/product/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/product/demo.tsx
+- client/templates/product/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/product/meta.ts
 - client/templates/profile/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/profile/Screen.tsx
 - client/templates/profile/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/profile/demo.tsx
 - client/templates/profile/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/profile/meta.ts
@@ -4924,12 +5269,6 @@ Self-contained template folders: Screen.tsx is the reusable, props-driven compon
 - client/templates/settings/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/settings/Screen.tsx
 - client/templates/settings/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/settings/demo.tsx
 - client/templates/settings/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/settings/meta.ts
-- client/templates/stats/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/stats/Screen.tsx
-- client/templates/stats/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/stats/demo.tsx
-- client/templates/stats/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/stats/meta.ts
-- client/templates/testimonials/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/testimonials/Screen.tsx
-- client/templates/testimonials/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/testimonials/demo.tsx
-- client/templates/testimonials/meta.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/testimonials/meta.ts
 - client/templates/types.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/types.ts
 - client/templates/welcome/Screen.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/welcome/Screen.tsx
 - client/templates/welcome/demo.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/client/templates/welcome/demo.tsx
@@ -5032,6 +5371,7 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/overlayPrimitives/engine.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/engine.ts
 - packages/ui/src/components/overlayPrimitives/idlePreload.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/idlePreload.ts
 - packages/ui/src/components/overlayPrimitives/lazyPart.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/lazyPart.tsx
+- packages/ui/src/components/overlayPrimitives/loadUntilArrived.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/loadUntilArrived.ts
 - packages/ui/src/components/overlayPrimitives/overlayLoader.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/overlayLoader.ts
 - packages/ui/src/components/overlayPrimitives/popover.native.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/popover.native.ts
 - packages/ui/src/components/overlayPrimitives/popover.ts: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/overlayPrimitives/popover.ts

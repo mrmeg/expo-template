@@ -118,7 +118,7 @@ describe("showcase gallery split point", () => {
     expect(dynamicImportSpecifiers(read(EXPLORE_PREVIEWS))).toEqual([]);
   });
 
-  it("every rail id and the spotlight have a preview in Explore's chunk", () => {
+  it("every rail id has a preview in Explore's chunk", () => {
     const filters = read("client/showcase/filters.ts");
     const railIds = [...(/EXPLORE_RAIL_IDS = \[([^\]]*)\]/.exec(filters)?.[1] ?? "").matchAll(/"(\w+)"/g)].map(
       (match) => match[1],
@@ -127,8 +127,6 @@ describe("showcase gallery split point", () => {
 
     expect(railIds.length).toBeGreaterThan(0);
     for (const id of railIds) expect(previews).toMatch(new RegExp(`^  ${id}: \\(\\) =>`, "m"));
-    expect(filters).toContain('EXPLORE_BLOCK_SPOTLIGHT_ID = "stat-row"');
-    expect(previews).toContain("<StatRowBlock");
   });
 
   it("nothing outside client/showcase imports the cluster statically", () => {
@@ -165,7 +163,7 @@ describe("showcase gallery split point", () => {
   );
 
   it("the Explore tab reaches previews only through lazyGallery", () => {
-    const specifiers = staticImportSpecifiers(read("app/(main)/(tabs)/index.tsx"));
+    const specifiers = staticImportSpecifiers(read("client/showcase/ExploreScreen.tsx"));
 
     expect(specifiers).toContain("@/client/showcase/lazyGallery");
     expect(specifiers.filter(touchesCluster)).toEqual([]);

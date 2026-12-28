@@ -3,6 +3,113 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.1]
+
+No app code has to change.
+
+### Fixed
+
+- **A malformed `rgb()` color no longer overflows the stack.** `getContrastRatio`,
+  `getContrastingColor`, `getTextColorForBackground` and `withAlpha` crashed on a color
+  such as `"rgb( 1,2,3)"` or `"rgb(1 2 3)"`. It now counts as an invalid color, as any
+  other color they cannot read.
+
+### Changed
+
+- **Smaller, with less repeated code.** `Dialog` and `AlertDialog`; `DropdownMenu`,
+  `Select` and `Popover`; `Video` and `MediaViewer`; and the web and native `TextInput`
+  each share what they used to repeat. Importing the whole package costs about 6 kB less
+  before compression, under 1 kB after. Props, exports and what is drawn are the same.
+- **`TextInput` builds three sets of styles per theme, not nine.** They never differed by
+  size.
+- **Docs: the README is a quarter shorter and starts with a table of contents.** Rules
+  for one component are in `docs/components/<Family>.md`, and a few that only the README
+  had moved there.
+
+## [0.50.0]
+
+No app code has to change. In an app with its own `primary`, a toggle's or chip's
+label can come out a shade darker or lighter, where it was hard to read before (the
+first entry under Fixed). On a `Screen` with `scroll`, a button answers the first tap
+while the keyboard is up. A `Drawer` or `BottomSheet` without `open` now calls the
+`onOpenChange` it was given. Nothing else changes until an app asks for it. Run
+`bunx expo-ui-agents` again: its section has one new line.
+
+### Added
+
+- **`closeFloatingOverlays({ dialogs: true })` also closes `Dialog` and `AlertDialog`.**
+  Without it they stay open when the screen changes, as before, and float over the next
+  one. It drops a dialog still waiting for its code too. Leave it out if a dialog holds
+  text that must survive a change of screen. `Drawer` and `BottomSheet` are not affected.
+- **`@mrmeg/expo-ui/lib/floatingOverlays` can be imported on its own**, without the rest
+  of `@mrmeg/expo-ui/lib`. The exports map refused it.
+- **`EmptyState` takes `align="leading"`.** The icon, title, description and button
+  start on the 16 pt gutter, in line with the rows the state stands in for. The
+  default stays `center`. In a container that already has the inset, pass
+  `style={{ paddingHorizontal: 0 }}`.
+
+### Changed
+
+- **Docs: the examples show the plain form.** `SectionHeader` is shown as a title
+  without a sentence under it, and `EmptyState` from the left without an icon. Both
+  components render as before.
+- **iOS and Android: on a `Screen` with `scroll`, a button works on the first tap while
+  the keyboard is up.** The first tap only closed the keyboard, React Native's default.
+  A tap beside a control still closes the keyboard. An app that sets
+  `keyboardShouldPersistTaps` in `scrollProps` keeps its own.
+- **`LLM_USAGE.md` says how to choose tabs, what a first screen shows, and to compare a
+  screen side by side** with the same screen in two other apps before calling it done.
+
+### Fixed
+
+- **Toggle and chip labels hold 4.5:1 with any opaque hex or `rgb()` `primary`.** The label of an `outline`
+  `Toggle` that is off, and of a default `Toggle` that is on, was `primary` whatever its
+  contrast: an orange brand gave 2.8:1 on white. It is now the nearest shade that reads
+  on the page, a card and a popover. On a selected `outline` or `chip` item of a
+  `ToggleGroup`, a mid-tone `primary` left the better theme color just under (4.2:1 at
+  worst), and the label is then black or white. A color that already read is unchanged,
+  and so are edges and fills. A theme with a near-white page and a near-black card gets
+  the grey that reads best on both.
+- **Menus, select lists, popovers and tooltips keep 8 pt from the window's edge.** One
+  opened near the side of a phone was moved inward to fit and ended up touching the
+  edge, where the safe area is 0. On web this applies to `DropdownMenu`; the others
+  place themselves there. Pass `insets` to `PopoverContent` to set your own.
+- **Android: the first tap after a `BottomSheet` is no longer lost on a `Screen` with
+  `scroll`.** It was when a Back swipe had hidden the keyboard inside the sheet. A
+  `ScrollView` of the app's own around a sheet needs `keyboardShouldPersistTaps="always"`
+  for this; `"handled"` is not enough, in `scrollProps` either.
+- **Android: Back closes a dialog that opened as another one closed.** It did nothing: Back
+  still went to the dialog that had gone. This includes a dialog on the next screen, and
+  an `AlertDialog` that follows a `Dialog`.
+- **A `BottomSheet` with `open` asks to close once.** `onOpenChange(false)` was called twice
+  for one swipe, tap outside or Back.
+- **`Drawer` and `BottomSheet` call `onOpenChange` without `open`.** One that keeps its own
+  state (`defaultOpen`, or neither prop) never called it, and neither did a rail
+  `Drawer` its `onExpandedChange`. Each opening and closing is now reported once.
+- **Web: `aria-describedby` on `Dialog.Content` reaches the dialog.** It landed on a view
+  inside, so `aria-describedby={undefined}`, which says a dialog has no description, still
+  logged a warning in development, and an id of the app's own described nothing.
+- **`expo-ui-agents` says the app's own rules win.** The section it writes gave the
+  packages' defaults for layout, copy and components as rules, next to an app's own that
+  said otherwise.
+
+## [0.49.1]
+
+No app code has to change.
+
+### Fixed
+
+- **Web: a dialog the app opens with `open` shows once its code can be loaded.** If the
+  overlay chunk failed to load, it never asked again: `open` stayed `true`, so pressing
+  the app's button once more did nothing until a reload. It now asks again when the
+  network returns and on each click, until it shows or the app closes it. An app that
+  calls `preloadOverlays()` on `online` or on a press for this can drop that.
+- **Web: a text field keeps the focus and the caret when the overlay chunk arrives.**
+  The arrival replaces what is inside a `Popover` or another overlay, and only the
+  trigger itself got its focus back. Someone typing in a search field in or beside a
+  `PopoverTrigger` on a slow connection lost the rest of the word. An app that focuses
+  the new field itself for this can drop that.
+
 ## [0.49.0]
 
 No app code has to change to upgrade from 0.48.0. Give each `SelectTrigger` an

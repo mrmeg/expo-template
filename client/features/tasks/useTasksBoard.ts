@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { isOpError } from "@mrmeg/ops";
 import { opQuery } from "@mrmeg/ops/react-query";
@@ -7,6 +7,7 @@ import { useHydrated } from "@mrmeg/expo-ui/hooks";
 import { tasksBoard } from "@/core/tasks/operations";
 import { getAuthProvider } from "@/client/features/auth/provider";
 import { useAuthStore } from "@/client/features/auth/stores/authStore";
+import { looksSignedOut } from "@/client/features/auth/stores/sessionHint";
 import { opsClient } from "@/client/lib/ops/client";
 import { BOARD_INPUT, tasksView, type TasksView, type TasksViewInput } from "@/client/logic/tasks/board";
 
@@ -26,8 +27,8 @@ function refusalOf(error: unknown): Refusal {
  * `tasks.board` through the query client, under the key `["tasks.board", {}]`.
  * On web the route's loader already ran it for this page request, so its
  * answer seeds that key and the first render (on the server, and the client's
- * hydrating pass) shows exactly what the HTML carries; the session is read
- * only after hydration. Native has no loader (`loaded` is null) and reads the
+ * hydrating pass) shows exactly what the HTML carries; until hydration the
+ * session is only the cookie's hint, the same on both sides. Native has no loader (`loaded` is null) and reads the
  * board through `/api/ops` even when signed out, because the server's answer
  * says which state applies: `not_configured` before `unauthenticated`.
  */
@@ -35,14 +36,17 @@ export function useTasksBoard(loaded: TasksLoaderData | null): { view: TasksView
   const authConfigured = getAuthProvider() !== null;
   const authState = useAuthStore((store) => store.state);
   const hydrated = useHydrated();
-  const session: TasksViewInput["session"] =
-    !authConfigured || !hydrated
-      ? null
-      : authState === "authenticated"
-        ? "signed_in"
-        : authState === "unauthenticated"
-          ? "signed_out"
-          : null;
+  // Before the session is read, a visitor who was not signed in last time is
+  // told to sign in, on the server too, and anyone else sees the skeleton.
+  const [guessSignedOut, setGuessSignedOut] = useState(looksSignedOut);
+  if (guessSignedOut && authState !== "loading") setGuessSignedOut(false);
+  const session: TasksViewInput["session"] = !authConfigured
+    ? null
+    : hydrated && authState === "authenticated"
+      ? "signed_in"
+      : guessSignedOut || (hydrated && authState === "unauthenticated")
+        ? "signed_out"
+        : null;
 
   // What the server render already settled, and what is worth asking again
   // from the client: an unauthenticated page request may come from a visitor

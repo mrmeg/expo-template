@@ -204,7 +204,7 @@ export const COMPONENT_PURPOSE: Record<string, ComponentPurpose> = {
     "doc": "packages/ui/docs/components/Screen.md"
   },
   "SectionHeader": {
-    "useFor": "Title and description that introduce a section",
+    "useFor": "The title of a section",
     "insteadOf": "Stacked ad hoc heading text",
     "doc": "packages/ui/docs/components/SectionHeader.md"
   },
@@ -297,29 +297,9 @@ export interface BlockUsage {
 }
 
 export const BLOCK_USAGE: Record<string, BlockUsage> = {
-  "cta-banner": {
-    "summary": "Headline and copy on one side and a single action on the other, flat on the container's gutter rather than boxed in a panel; stacks to a column on phones.",
-    "code": "import { CtaBannerBlock } from \"@/client/blocks/cta-banner/Block\";\n\n<CtaBannerBlock\n  title=\"Ready when you are\"\n  description=\"Start from a template or compose your own from blocks.\"\n  actionLabel=\"Create a screen\"\n  onAction={() => {}}\n/>"
-  },
-  "faq-section": {
-    "summary": "Centered heading above a single-open accordion of question/answer pairs.",
-    "code": "import { FaqSectionBlock } from \"@/client/blocks/faq-section/Block\";\n\n<FaqSectionBlock\n  title=\"Common questions\"\n  items={[\n    { question: \"Is there a free plan?\", answer: \"Yes. The free plan covers up to 3 projects.\" },\n  ]}\n/>"
-  },
-  "feature-grid": {
-    "summary": "Title and copy pairs, read like a list: one column on phones, two from mid-width up. Each feature sits flat on the container's gutter, separated by whitespace rather than boxed in a card. An icon is optional and sits beside the title, never above it as a tile.",
-    "code": "import { FeatureGridBlock } from \"@/client/blocks/feature-grid/Block\";\n\n<FeatureGridBlock\n  items={[\n    { title: \"Works offline\", description: \"Edits sync when you reconnect.\" },\n    { title: \"Shared lists\", description: \"Invite someone and you both see changes as they happen.\" },\n  ]}\n/>"
-  },
-  "hero": {
-    "summary": "Marketing hero section: headline, copy, and one action, centered. A second action renders only when you pass one.",
-    "code": "import { HeroBlock } from \"@/client/blocks/hero/Block\";\n\n<HeroBlock\n  title=\"A starting point for your app\"\n  description=\"Sign-in, billing and media uploads are wired up.\"\n  primaryAction={{ label: \"Create an account\", onPress: () => {} }}\n/>"
-  },
   "sign-in-form": {
-    "summary": "Credential form: label + input pairs, a submit button, a separator, and one outline button per social provider. The fields sit flat on the container's gutter, not in a card, in a column capped at 400pt and centred on wide screens.",
-    "code": "import { SignInFormBlock } from \"@/client/blocks/sign-in-form/Block\";\n\n<SignInFormBlock\n  title=\"Welcome back\"\n  onSubmit={({ email, password }) => signIn(email, password)}\n  onSocialPress={(providerId) => startOAuth(providerId)}\n/>"
-  },
-  "stat-row": {
-    "summary": "A row of flat stats with change indicators and an optional heading: each metric is an eyebrow label, a tabular value, and an optional change line under a hairline rule, not a card.",
-    "code": "import { StatRowBlock } from \"@/client/blocks/stat-row/Block\";\n\n<StatRowBlock\n  title=\"This month\"\n  stats={[\n    { label: \"Revenue\", value: \"48.2\", unit: \"k\", change: { value: \"+12.4%\", direction: \"up\" } },\n    { label: \"Churn\", value: \"1.9\", unit: \"%\", change: { value: \"-0.3%\", direction: \"down\" } },\n  ]}\n/>"
+    "summary": "One real piece of the product, and the form that opens it: label + input pairs, a submit button, and one outline button per social provider you pass. The two sit side by side where both fit, the form first on a phone. Give the piece a heading that says what it is. visual is required: today's list, a photo of the place, the last thing the person made.",
+    "code": "import { SignInFormBlock } from \"@/client/blocks/sign-in-form/Block\";\n\n<SignInFormBlock\n  visual={<LanesToday />}\n  title=\"Sign in to book a lane\"\n  onSubmit={({ email, password }) => signIn(email, password)}\n  onSocialPress={(providerId) => startOAuth(providerId)}\n/>"
   }
 };
 
@@ -332,14 +312,12 @@ export const TEMPLATE_USAGE: Record<string, string> = {
   "error": "import { ErrorScreen } from \"@/client/templates/error/Screen\";",
   "faq": "import { FaqScreen } from \"@/client/templates/faq/Screen\";\n\n<FaqScreen\n  title=\"Frequently asked questions\"\n  items={[\n    { question: \"Is there a free plan?\", answer: \"Yes. The free plan covers up to 3 projects.\" },\n  ]}\n  footerTitle=\"Still need help?\"\n  footerActionLabel=\"Contact support\"\n  onFooterAction={() => {}}\n/>",
   "form": "import { FormScreen } from \"@/client/templates/form/Screen\";",
-  "hero": "import { HeroScreen } from \"@/client/templates/hero/Screen\";\n\n<HeroScreen\n  layout=\"centered\"\n  title=\"A starting point for your app\"\n  description=\"Sign-in, billing and media uploads are wired up, and a library of components covers the rest of the screens.\"\n  primaryAction={{ label: \"Create an account\", onPress: () => {} }}\n/>",
   "list": "import { ListScreen } from \"@/client/templates/list/Screen\";",
   "notifications": "import { NotificationListScreen } from \"@/client/templates/notifications/Screen\";",
   "pricing": "import { PricingScreen } from \"@/client/templates/pricing/Screen\";",
+  "product": "import { ProductScreen } from \"@/client/templates/product/Screen\";\n\n<ProductScreen\n  title=\"Harbour Baths\"\n  summary=\"A 25-metre public pool on Quay Street. Check which lanes are free and book one for today.\"\n  action={{ label: \"Book a lane\", onPress: () => {} }}\n  product={<LanesToday />}\n  facts={[{ label: \"Price\", value: \"£4.80 a swim\" }]}\n/>",
   "profile": "import { ProfileScreen } from \"@/client/templates/profile/Screen\";",
   "search": "import { SearchResultsScreen } from \"@/client/templates/search/Screen\";",
   "settings": "import { SettingsScreen } from \"@/client/templates/settings/Screen\";",
-  "stats": "import { StatsScreen } from \"@/client/templates/stats/Screen\";\n\n<StatsScreen\n  title=\"Sample figures\"\n  stats={[\n    { label: \"Revenue\", value: \"48.2\", unit: \"k\" },\n    { label: \"Active users\", value: \"9,842\" },\n  ]}\n/>",
-  "testimonials": "import { TestimonialsScreen } from \"@/client/templates/testimonials/Screen\";\n\n<TestimonialsScreen\n  title=\"What customers say\"\n  testimonials={[\n    { quote: \"A short quote.\", name: \"Sample quote\", role: \"A customer\" },\n  ]}\n/>",
-  "welcome": "import { WelcomeScreen } from \"@/client/templates/welcome/Screen\";"
+  "welcome": "import { WelcomeScreen } from \"@/client/templates/welcome/Screen\";\n\n<WelcomeScreen\n  visual={<LanesToday />}\n  title=\"Swim at Harbour Baths\"\n  subtitle=\"See which lanes are free, and book one before you leave home.\"\n  primaryAction={{ label: \"Create an account\", onPress: () => {} }}\n/>"
 };

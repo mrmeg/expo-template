@@ -47,7 +47,7 @@ import {
   getWebNavShellCss,
   webStackScreenLayout,
 } from "../WebNavShell";
-import { NAV_DESTINATIONS } from "../navDestinations";
+import { GALLERY_HOME, NAV_DESTINATIONS } from "../navDestinations";
 import {
   COMPONENT_CATEGORIES,
   COMPONENT_CATEGORY_LABELS,
@@ -374,9 +374,9 @@ describe("DrawerNavContent", () => {
       expect(screen.getByTestId("drawer-theme-toggle")).toBeTruthy();
 
       // Counts come from the registries, never hardcoded copy.
-      expect(screen.getByText(String(getComponentCount()))).toBeTruthy();
-      expect(screen.getByText(String(getBlockCount()))).toBeTruthy();
-      expect(screen.getByText(String(SCREEN_TEMPLATES.length))).toBeTruthy();
+      expect(screen.getAllByText(String(getComponentCount())).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(String(getBlockCount())).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(String(SCREEN_TEMPLATES.length)).length).toBeGreaterThan(0);
 
       // App destinations (Explore is in Library, so it isn't repeated).
       for (const destination of NAV_DESTINATIONS) {
@@ -422,6 +422,7 @@ describe("DrawerNavContent", () => {
   });
 
   it("marks Explore active only on the Explore index", async () => {
+    route.pathname = GALLERY_HOME;
     await render(<DrawerNavContent />);
 
     expect(
@@ -437,12 +438,12 @@ describe("DrawerNavContent", () => {
     route.pathname = "/components";
     const elsewhere = await render(<DrawerNavContent onNavigate={onNavigate} />);
     await fireEvent.press(screen.getByTestId("drawer-search"));
-    expect(mockNavigate).toHaveBeenCalledWith("/(main)/(tabs)");
+    expect(mockNavigate).toHaveBeenCalledWith(GALLERY_HOME);
     expect(onNavigate).toHaveBeenCalledTimes(1);
     await elsewhere.unmount();
 
     mockNavigate.mockClear();
-    route.pathname = "/";
+    route.pathname = GALLERY_HOME;
     await render(<DrawerNavContent onNavigate={onNavigate} />);
     await fireEvent.press(screen.getByTestId("drawer-search"));
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -494,14 +495,14 @@ describe("DrawerNavContent", () => {
   });
 
   it("lists every block on a block's page, and marks the open one", async () => {
-    route.pathname = `/blocks/${BLOCKS[1].id}`;
+    route.pathname = `/blocks/${BLOCKS[0].id}`;
     await render(<DrawerNavContent />);
 
     const nav = within(screen.getByTestId("drawer-block-nav"));
     for (const block of BLOCKS) {
       expect(nav.getByText(block.label)).toBeTruthy();
       expect(screen.getByTestId(`drawer-block-${block.id}`).props.accessibilityState?.selected).toBe(
-        block.id === BLOCKS[1].id,
+        block.id === BLOCKS[0].id,
       );
     }
     expect(screen.getByTestId("drawer-nav-blocks").props.accessibilityState?.selected).toBe(true);

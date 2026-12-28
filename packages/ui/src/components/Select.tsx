@@ -14,24 +14,29 @@ import { Icon } from "./Icon";
 import { TextClassContext, TextColorContext, TextSelectabilityContext } from "./StyledText.context";
 import { useTheme } from "../hooks/useTheme";
 import { useOverlayEdge } from "../hooks/useOverlayEdge";
+import { useOverlayInsets } from "../hooks/useOverlayInsets";
 import { shapeRadius, useShape } from "../hooks/useShape";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
-import { durations, easings } from "../constants/motion";
 import { useFontStyle } from "../hooks/useFontStyle";
 import { useScalePress } from "../hooks/useScalePress";
-import { usePresence } from "../hooks/usePresence";
-import { useReducedMotion } from "../hooks/useReduceMotion";
-import { useFloatingOverlay } from "../lib/floatingOverlays";
+import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
 import { keepMovedFocus } from "../lib/typingFocus";
-import { MotionView, type MotionStyle } from "../lib/MotionView";
-import { useMenuItemHighlight } from "../lib/menuItemHighlight";
+import { MotionView } from "../lib/MotionView";
+import { flatStyle } from "../lib/flatStyle";
+import { floatingLayerStyles, useFloatingMotion } from "../lib/floatingMotion";
+import {
+  menuIndicatorSlot,
+  menuItemStyle,
+  menuItemStyles,
+  nativeItemClose,
+  useMenuItemHighlight,
+} from "../lib/menuItemHighlight";
 import { verticalSlopFor } from "../lib/webHitTarget";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as SelectPrimitive from "./overlayPrimitives/select";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Platform-specific overlay
 const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
@@ -72,29 +77,10 @@ function SelectRoot({ disabled = false, value, defaultValue, ...props }: SelectR
  */
 type SelectSize = "sm" | "md" | "lg";
 
-const SIZE_CONFIGS: Record<
-  SelectSize,
-  {
-    height: number;
-    fontSize: number;
-    paddingHorizontal: number;
-  }
-> = {
-  sm: {
-    height: 32,
-    fontSize: 12,
-    paddingHorizontal: spacing.sm,
-  },
-  md: {
-    height: 36,
-    fontSize: 14,
-    paddingHorizontal: spacing.inputPadding,
-  },
-  lg: {
-    height: 40,
-    fontSize: 14,
-    paddingHorizontal: spacing.md,
-  },
+const SIZE_CONFIGS: Record<SelectSize, { height: number; fontSize: number; paddingHorizontal: number }> = {
+  sm: { height: 32, fontSize: 12, paddingHorizontal: spacing.sm },
+  md: { height: 36, fontSize: 14, paddingHorizontal: spacing.inputPadding },
+  lg: { height: 40, fontSize: 14, paddingHorizontal: spacing.md },
 };
 
 const MISSING_LABEL_WARNING =
@@ -231,9 +217,7 @@ function SelectTrigger({
             userSelect: "none" as any,
           }),
           ...(disabled && { opacity: interaction.disabledOpacity }),
-          ...(styleOverride && typeof styleOverride !== "function"
-            ? StyleSheet.flatten(styleOverride)
-            : {}),
+          ...flatStyle(styleOverride),
           // Last, so a caller's `boxShadow` cannot take the ring away.
           ...(focused && !disabled ? focusRingStyle : null),
         }}
@@ -282,9 +266,7 @@ function SelectValue({
     flexGrow: 1,
     flexShrink: 1,
     userSelect: "none",
-    ...(styleOverride && typeof styleOverride !== "function"
-      ? StyleSheet.flatten(styleOverride)
-      : {}),
+    ...flatStyle<TextStyle>(styleOverride),
   };
   if (Platform.OS !== "web") return <SelectPrimitive.Value placeholder={placeholder} {...props} style={style} />;
 
@@ -329,10 +311,9 @@ function SelectContent({
 }: SelectContentProps) {
   const { theme } = useTheme();
   const overlayEdge = useOverlayEdge();
-  const insets = useSafeAreaInsets();
+  const insets = useOverlayInsets();
   const { open, onOpenChange } = SelectPrimitive.useRootContext();
-  const reduceMotion = useReducedMotion();
-  const { mounted, shown, onTransitionEnd } = usePresence(open, reduceMotion ? 0 : durations.fast);
+  const { mounted, onTransitionEnd, layerMotion, cardMotion } = useFloatingMotion(open);
   useFloatingOverlay(open, () => onOpenChange(false));
   const isWeb = Platform.OS === "web";
   const sheetContainer = useBottomSheetPortalContainer();
@@ -341,22 +322,6 @@ function SelectContent({
     return null;
   }
 
-  const shadowStyle = StyleSheet.flatten(overlayEdge("soft"));
-  // Enter over `normal`, exit over `fast`; `transitionProperty` is declared for
-  // the views' whole life (Reanimated ignores one first declared with the
-  // value change), and reduce motion drops the duration.
-  const transition: MotionStyle = reduceMotion
-    ? {}
-    : {
-      transitionDuration: shown ? `${durations.normal}ms` : `${durations.fast}ms`,
-      transitionTimingFunction: shown ? easings.enter : easings.exit,
-    };
-  const layerMotion: MotionStyle = { opacity: shown ? 1 : 0, transitionProperty: "opacity", ...transition };
-  const cardMotion: MotionStyle = {
-    transform: [{ scale: shown ? 1 : 0.98 }],
-    transitionProperty: "transform",
-    ...transition,
-  };
   // As in DropdownMenu.tsx: the primitive Content renders through `asChild`
   // onto a `MotionView`, so the card itself scales; the primitive's native
   // Content already claims touches, and that carries over. A caller's own
@@ -372,18 +337,18 @@ function SelectContent({
       <FullWindowOverlay>
         <SelectPrimitive.Overlay
           forceMount
-          // Native: see `useNativeClose`. While closing the overlay takes no
+          // Native: see `nativeItemClose`. While closing the overlay takes no
           // touches, so the screen underneath (behind `FullWindowOverlay` on
           // iOS) takes them instead.
           {...(isWeb ? null : { closeOnPress: false, onPress: () => onOpenChange(false) })}
-          style={isWeb ? undefined : [StyleSheet.absoluteFill, !open && styles.inert]}
+          style={isWeb ? undefined : [StyleSheet.absoluteFill, !open && floatingLayerStyles.inert]}
         >
           {/* Fills the overlay so Android hit-tests the absolute Content; see Popover.tsx. */}
           <MotionView
             style={[
               StyleSheet.absoluteFill,
-              open ? styles.passThrough : styles.inert,
-              isWeb && styles.webLayer,
+              open ? floatingLayerStyles.passThrough : floatingLayerStyles.inert,
+              isWeb && floatingLayerStyles.webLayer,
               layerMotion,
             ]}
             onTransitionEnd={onTransitionEnd}
@@ -411,15 +376,13 @@ function SelectContent({
                       padding: spacing.xs,
                       minWidth: 128,
                       overflow: "hidden",
-                      ...shadowStyle,
+                      ...StyleSheet.flatten(overlayEdge("soft")),
                       ...(isWeb && {
                         zIndex: 50,
                         cursor: "default" as any,
                         userSelect: "none" as any,
                       }),
-                      ...(styleOverride && typeof styleOverride !== "function"
-                        ? StyleSheet.flatten(styleOverride)
-                        : {}),
+                      ...flatStyle(styleOverride),
                     }}
                   >
                     {scalesCard ? <MotionView style={cardMotion}>{children}</MotionView> : children}
@@ -432,28 +395,6 @@ function SelectContent({
       </FullWindowOverlay>
     </SelectPrimitive.Portal>
   );
-}
-
-/**
- * Native: an item closes the select through `onOpenChange` alone. The
- * primitive's own `closeOnPress` clears the trigger position and content
- * layout first, and its Portal renders nothing without a trigger position, so
- * the list vanished instead of animating out. The position stays until the
- * next open measures the trigger again; the Content's unmount clears the
- * layout. Web closes through Radix, unchanged.
- */
-function useNativeClose(closeOnPress: boolean | undefined, onPress: SelectPrimitive.ItemProps["onPress"]) {
-  const { onOpenChange } = SelectPrimitive.useRootContext();
-  if (Platform.OS === "web") {
-    return { closeOnPress, onPress };
-  }
-  return {
-    closeOnPress: false,
-    onPress: (event: GestureResponderEvent) => {
-      if (closeOnPress !== false) onOpenChange(false);
-      onPress?.(event);
-    },
-  };
 }
 
 /**
@@ -475,8 +416,8 @@ function SelectItem({
   ...props
 }: SelectItemProps) {
   const { theme } = useTheme();
-  const { open } = SelectPrimitive.useRootContext();
-  const close = useNativeClose(closeOnPress, onPress);
+  const { open, onOpenChange } = SelectPrimitive.useRootContext();
+  const close = nativeItemClose(onOpenChange, closeOnPress, onPress);
   // Render custom element/array children when provided; otherwise fall back to
   // the default ItemText driven by the required `label` prop. Discriminating on
   // "is this a renderable node?" keeps the API explicit without switching on the
@@ -509,30 +450,14 @@ function SelectItem({
         {...props}
         {...close}
         {...highlight.handlers}
-        style={{
-          ...styles.item,
-          ...(highlight.highlighted && { backgroundColor: theme.colors.muted }),
-          ...(Platform.OS === "web" && {
-            cursor: props.disabled ? "not-allowed" : ("pointer" as any),
-            outlineStyle: "none" as any,
-            userSelect: "none" as any,
-          }),
-          ...(props.disabled && { opacity: interaction.disabledOpacity }),
-          ...(styleOverride && typeof styleOverride !== "function"
-            ? StyleSheet.flatten(styleOverride)
-            : {}),
-        }}
+        style={menuItemStyle(menuItemStyles.indicatorItem, {
+          highlighted: highlight.highlighted,
+          fill: theme.colors.muted,
+          disabled: props.disabled,
+          style: styleOverride,
+        })}
       >
-        <View
-          style={{
-            position: "absolute",
-            left: spacing.sm,
-            height: 14,
-            width: 14,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
+        <View style={menuIndicatorSlot}>
           <SelectPrimitive.ItemIndicator>
             <Icon
               name="check"
@@ -594,11 +519,7 @@ function SelectGroup({
   return (
     <SelectPrimitive.Group
       {...props}
-      style={{
-        ...(styleOverride && typeof styleOverride !== "function"
-          ? StyleSheet.flatten(styleOverride)
-          : {}),
-      }}
+      style={flatStyle(styleOverride)}
     />
   );
 }
@@ -626,9 +547,7 @@ function SelectLabel({
         fontSize: 14,
         color: theme.colors.popoverForeground,
         userSelect: "none",
-        ...(styleOverride && typeof styleOverride !== "function"
-          ? StyleSheet.flatten(styleOverride)
-          : {}),
+        ...flatStyle<TextStyle>(styleOverride),
       }}
     />
   );
@@ -654,43 +573,20 @@ function SelectSeparator({
         marginHorizontal: -spacing.xs,
         marginVertical: spacing.xs,
         height: 1,
-        ...(styleOverride && typeof styleOverride !== "function"
-          ? StyleSheet.flatten(styleOverride)
-          : {}),
+        ...flatStyle(styleOverride),
       }}
     />
   );
 }
 
 const styles = /*#__PURE__*/ StyleSheet.create({
-  // Overlay layer: covers the screen without swallowing touches (style, not the
-  // deprecated `pointerEvents` prop).
-  passThrough: { pointerEvents: "box-none" },
-  // A list animating out takes no touches, so the screen underneath does.
-  inert: { pointerEvents: "none" },
   unseen: { display: "none" },
-  // Keeps the fading layer above a sheet panel (`z-index: 1`) inside a `<dialog>`.
-  webLayer: { zIndex: 50 },
   trigger: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     borderWidth: 1,
     borderRadius: spacing.radiusSm,
-  },
-  item: {
-    position: "relative",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    borderRadius: spacing.radiusSm,
-    paddingVertical: Platform.select({ web: spacing.xs, default: spacing.sm }),
-    paddingLeft: spacing.xl,
-    paddingRight: spacing.sm,
-    // Native rows reach the touch target (44 pt iOS, 48 dp Android); web keeps
-    // its compact pointer rows.
-    ...Platform.select({ web: null, default: { minHeight: spacing.touchTarget } }),
-    backgroundColor: "transparent",
   },
 });
 

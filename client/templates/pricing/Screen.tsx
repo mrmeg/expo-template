@@ -95,6 +95,7 @@ export function PricingScreen({
 }: PricingScreenProps) {
   const { theme } = useTheme();
   const styles = themedStyles(theme);
+  const compares = plans.some((plan) => plan.features.some((feature) => !feature.included));
 
   return (
     <Screen
@@ -109,7 +110,7 @@ export function PricingScreen({
     >
         {/* Header */}
         <View style={styles.header}>
-          <SectionHeader align="center" title={title} description={subtitle} />
+          <SectionHeader title={title} description={subtitle} />
         </View>
 
         {/* Period Toggle */}
@@ -135,8 +136,7 @@ export function PricingScreen({
         )}
 
         {/* Plans: flat sections on the screen gutter, split by hairlines. The
-            badge, accent name, and primary CTA mark the highlighted plan, so it
-            needs no box of its own. */}
+            primary button marks the highlighted plan, so it needs no box. */}
         <View style={styles.plansContainer}>
           {plans.map((plan, index) => (
             <View key={plan.name} style={styles.planSection}>
@@ -145,17 +145,8 @@ export function PricingScreen({
                 {/* Plan header */}
                 <View style={styles.planHeader}>
                   <View style={styles.planNameRow}>
-                    <SansSerifBoldText
-                      size="lg"
-                      style={plan.highlighted ? styles.planNameHighlighted : styles.planName}
-                    >
-                      {plan.name}
-                    </SansSerifBoldText>
-                    {plan.badge && (
-                      <Badge variant={plan.highlighted ? "default" : "outline"}>
-                        {plan.badge}
-                      </Badge>
-                    )}
+                    <SansSerifBoldText size="lg">{plan.name}</SansSerifBoldText>
+                    {plan.badge && <Badge variant="outline">{plan.badge}</Badge>}
                   </View>
                   <View style={styles.priceRow}>
                     <SansSerifBoldText size="display" style={styles.price}>{plan.price}</SansSerifBoldText>
@@ -169,15 +160,14 @@ export function PricingScreen({
                 <View style={styles.featuresList}>
                   {plan.features.map((feature) => (
                     <View key={feature.label} style={styles.featureRow}>
-                      <Icon
-                        name={feature.included ? "check" : "x"}
-                        size={16}
-                        color={
-                          feature.included
-                            ? theme.colors.link
-                            : theme.colors.mutedForeground
-                        }
-                      />
+                      {/* A mark only where there is a difference to mark. */}
+                      {compares && (
+                        <Icon
+                          name={feature.included ? "check" : "x"}
+                          size={16}
+                          color={feature.included ? theme.colors.foreground : theme.colors.mutedForeground}
+                        />
+                      )}
                       <SansSerifText
                         size="base"
                         style={[
@@ -238,13 +228,13 @@ const createStyles = (theme: Theme) =>
       paddingBottom: spacing.xxl,
     },
     header: {
-      alignItems: "center",
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.screenPadding,
       paddingBottom: spacing.md,
     },
     toggleContainer: {
-      alignItems: "center",
+      alignItems: "flex-start",
+      paddingHorizontal: spacing.screenPadding,
       paddingVertical: spacing.md,
     },
     plansContainer: {
@@ -264,13 +254,6 @@ const createStyles = (theme: Theme) =>
       alignItems: "center",
       gap: spacing.sm,
       marginBottom: spacing.xs,
-    },
-    planName: {
-      color: theme.colors.foreground,
-    },
-    // `link`, the accent's text-safe step: the light accent is 2.49:1 on white.
-    planNameHighlighted: {
-      color: theme.colors.link,
     },
     priceRow: {
       flexDirection: "row",
@@ -300,13 +283,11 @@ const createStyles = (theme: Theme) =>
     },
     disabledReason: {
       color: theme.colors.mutedForeground,
-      textAlign: "center",
       marginTop: spacing.sm,
     },
     footerContainer: {
       paddingHorizontal: spacing.screenPadding,
       paddingTop: spacing.lg,
-      alignItems: "center",
     },
   });
 

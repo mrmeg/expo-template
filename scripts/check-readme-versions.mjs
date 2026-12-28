@@ -20,6 +20,8 @@
  * - Package names from `scripts/lib/workspacePackages.mjs`: `README.md` and
  *   `llms.txt` must name every workspace package.
  * - The docs index: `README.md` and `AGENTS.md` must link every `docs/*.md`.
+ * - The upgrade guide: `docs/upgrading.md` must name the committed `expo-ui` and
+ *   `expo-metro` as current, since other repos follow it unattended.
  *
  * Whether npm has a package cannot be checked offline; `packages:drift-check`
  * fails when a doc still calls a published package unpublished.
@@ -260,6 +262,21 @@ for (const guide of guides) {
   }
 }
 
+const UPGRADE_GUIDE = "docs/upgrading.md";
+const upgradeGuide = readFileSync(join(root, UPGRADE_GUIDE), "utf8");
+for (const key of ["ui", "metro"]) {
+  const { name, version } = readManifest(root, key);
+  // Both places an app takes the version from: the "Current" line and the range to set.
+  for (const claim of [`\`${name}\` **${version}**`, `\`^${version}\``]) {
+    if (!upgradeGuide.includes(claim)) {
+      problems.push(
+        `${UPGRADE_GUIDE} never says ${claim}, but packages/${key} is ${version}: ` +
+          "update its steps, and move the last release's changes under Older versions",
+      );
+    }
+  }
+}
+
 if (problems.length > 0) {
   console.error("✗ Docs claims are out of date:\n");
   for (const problem of problems) console.error(`  ${problem}`);
@@ -268,5 +285,5 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `✓ README.md, AGENTS.md and llms.txt match the code (${CLAIMS.length} version and count claims, ${PACKAGE_KEYS.length} package names, ${guides.length} docs indexed).`,
+  `✓ README.md, AGENTS.md and llms.txt match the code (${CLAIMS.length} version and count claims, ${PACKAGE_KEYS.length} package names, ${guides.length} docs indexed), and docs/upgrading.md names the current packages.`,
 );

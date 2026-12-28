@@ -1,0 +1,32 @@
+{
+  // Copy to wrangler.jsonc, which git ignores, and fill in your account's values.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "media",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "observability": {
+    "enabled": true
+  },
+  // Path-scoped so anything else already serving cdn.example.com keeps working.
+  "routes": [
+    {
+      "pattern": "cdn.example.com/api/media/*",
+      "zone_name": "example.com"
+    }
+  ],
+  // Created during the deploy runbook:
+  //   wrangler kv namespace create MEDIA_AUTH
+  // then paste the printed id here.
+  "kv_namespaces": [
+    {
+      "binding": "MEDIA_AUTH",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  // Non-secret R2 coordinates. R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are
+  // secrets — set them with `wrangler secret put`, never in this file.
+  "vars": {
+    "R2_BUCKET": "my-bucket",
+    "R2_JURISDICTION_SPECIFIC_URL": "https://00000000000000000000000000000000.r2.cloudflarestorage.com"
+  }
+}

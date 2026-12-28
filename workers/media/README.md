@@ -49,18 +49,21 @@ Media types are `avatars` (`users/avatars`), `videos`, `thumbnails`, and
 | `R2_ACCESS_KEY_ID` | secret | R2 access key |
 | `R2_SECRET_ACCESS_KEY` | secret | R2 secret key |
 
-Secrets are never committed — `wrangler.jsonc` holds only the two non-secret
-vars plus placeholders that the runbook below replaces.
+Neither secrets nor account ids are committed. `wrangler.example.jsonc` is the
+tracked config, with placeholders; `wrangler.jsonc`, which git ignores, is your copy
+with the real values, and every `wrangler` command here reads it.
 
 ## Deploy Runbook
 
 Run from `workers/media/`. Deployment is manual and owner-run; there is no CI
 deploy.
 
-1. Install the Worker's own dependencies (separate from the root install):
+1. Install the Worker's own dependencies (separate from the root install), and
+   copy the config unless you already have one:
 
    ```sh
    cd workers/media && bun install
+   cp -n wrangler.example.jsonc wrangler.jsonc
    ```
 
 2. Create the auth KV namespace and paste the printed id into
@@ -70,8 +73,8 @@ deploy.
    bunx wrangler kv namespace create MEDIA_AUTH
    ```
 
-3. Fill in the two vars in `wrangler.jsonc` (`R2_BUCKET`,
-   `R2_JURISDICTION_SPECIFIC_URL`), then set the secrets:
+3. Fill in the route's `pattern` and `zone_name` and the two vars (`R2_BUCKET`,
+   `R2_JURISDICTION_SPECIFIC_URL`) in `wrangler.jsonc`, then set the secrets:
 
    ```sh
    bunx wrangler secret put R2_ACCESS_KEY_ID

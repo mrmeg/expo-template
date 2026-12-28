@@ -5,7 +5,7 @@ import { shapeRadius, useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { StyledText } from "./StyledText";
 import { createThemedStyles } from "../lib/themedStyles";
-import { contrastRatio, mix, parseRgb, shiftToContrast, toHex, type Rgb } from "../lib/colorContrast";
+import { mix, parseRgb, textInk, toHex } from "../lib/colorContrast";
 import { isSizedByParent } from "../lib/parentAlignment";
 import { resolveRawColor, type ResolvedContrast, type Theme, type ThemeColors } from "../constants/colors";
 
@@ -43,9 +43,6 @@ const TONE_TOKENS: Record<BadgeTone, keyof ThemeColors> = {
 /** How much of the tone's color the fill takes over `background`. */
 const TINT_AMOUNT = { light: 0.14, dark: 0.2 } as const;
 
-/** The least contrast the ink keeps on its fill (WCAG AA, normal text). */
-const MIN_INK_CONTRAST = 4.5;
-
 /**
  * A `tinted` badge's fill and ink. The fill is the tone's color laid over
  * `background` at `TINT_AMOUNT` (opaque, so the ink's contrast does not depend
@@ -70,14 +67,7 @@ function tintedColors(
   }
 
   const fill = mix(background, toneColor, TINT_AMOUNT[scheme]);
-  const shifted = shiftToContrast(toneColor, foreground, fill, MIN_INK_CONTRAST);
-  if (shifted) return { fill: toHex(fill), ink: toHex(shifted) };
-  // A palette whose foreground does not read on its own background: the
-  // better of black and white.
-  const black: Rgb = [0, 0, 0];
-  const white: Rgb = [255, 255, 255];
-  const ink = contrastRatio(black, fill) >= contrastRatio(white, fill) ? black : white;
-  return { fill: toHex(fill), ink: toHex(ink) };
+  return { fill: toHex(fill), ink: toHex(textInk(toneColor, foreground, [fill])) };
 }
 
 /**

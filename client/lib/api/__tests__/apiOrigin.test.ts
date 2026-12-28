@@ -50,7 +50,7 @@ describe("normalizeApiOrigin", () => {
     ["https://app.example.dev/", "https://app.example.dev"],
     ["https://app.example.dev/api", "https://app.example.dev"],
     ["https://app.example.dev/api/", "https://app.example.dev"],
-    ["  http://192.168.4.28:8081  ", "http://192.168.4.28:8081"],
+    ["  http://192.168.1.20:8081  ", "http://192.168.1.20:8081"],
     ["HTTPS://App.Example.dev/API", "HTTPS://App.Example.dev"],
   ])("normalizes %p to a bare origin", (raw, expected) => {
     expect(normalizeApiOrigin(raw)).toBe(expected);

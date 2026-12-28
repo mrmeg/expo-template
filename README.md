@@ -19,7 +19,7 @@ tree and stay off until their env is set, so a fresh clone runs with no `.env`.
   style) and Classic. [`docs/brand.md`](docs/brand.md) has the palette, the
   type roles and what a fork replaces.
 - **A gallery in the app.** Components with live previews and a detail page
-  each, 6 blocks (composed sections of a screen), 17 screen templates to copy,
+  each, 1 block (a composed section of a screen), 15 screen templates to copy,
   and five reference looks (Refined, Classic, Meridian, Glass, Editorial) that
   restyle the whole app while their page is open.
 - **Server-rendered web.** Every web route renders per request on a Bun
@@ -72,12 +72,13 @@ Package manager: **bun** (lockfile `bun.lock`, version pinned in `.bun-version`)
 git clone https://github.com/mrmeg/expo-template.git my-app
 cd my-app
 bun install
-bun run init    # Optional: name the app, pick an auth provider, prune screen templates
+bun run init    # Optional: the app's name, tabs, main color and auth provider
 bun run web     # Expo dev server for web, on http://localhost:8081
 ```
 
-The app opens on Explore, the home screen that links every gallery; the iOS and
-Android apps show a three-page onboarding flow first, once. No `.env` is needed:
+The app opens on Explore, the home screen that links every gallery. There is no
+first run until you add pages that show your product
+(`client/features/app/firstRun.tsx`). No `.env` is needed:
 auth, billing, media, Sentry and the database are off until configured.
 
 - **iOS and Android:** `bun run ios` or `bun run android` compiles a
@@ -97,6 +98,7 @@ auth, billing, media, Sentry and the database are off until configured.
 | Use another package | Its README, linked in the table above |
 | Rebrand a fork | [`docs/brand.md`](docs/brand.md#what-a-fork-replaces) |
 | Move an existing Expo app onto this baseline | [`docs/migration-guide.md`](docs/migration-guide.md) |
+| Upgrade the packages in an app that has them | [`docs/upgrading.md`](docs/upgrading.md) |
 | Point a coding agent at the template | [`llms.txt`](llms.txt), or [Template docs](#template-docs) for the prompt |
 | Contribute, or read what each check does | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
@@ -108,13 +110,27 @@ as `/screen-pricing`. Every doc is listed under [Template docs](#template-docs).
 
 `bun run init` writes `.env` from `.env.example` with the five
 `EXPO_PUBLIC_APP_*` identity vars filled in (validated before it writes), sets
-`EXPO_PUBLIC_AUTH_PROVIDER` for the provider you pick, optionally deletes the
-screen templates you don't want, and offers to re-run
-`bunx expo prebuild --clean`. Non-interactive form:
+`EXPO_PUBLIC_AUTH_PROVIDER` for the provider you pick, gives the app its own tabs
+and main color, optionally deletes the screen templates you don't want, and offers
+to re-run `bunx expo prebuild --clean`. Non-interactive form:
 
 ```bash
-bun run init --name "Acme" --auth clerk --templates list,pricing --yes
+bun run init --name "Acme" --tabs "Orders,Stock:package" --primary "#8A3B12" \
+  --auth clerk --templates list,pricing --yes
 ```
+
+- **`--tabs`** takes two to four labels, each with a [Lucide](https://lucide.dev/icons)
+  icon after a colon if one fits. It writes a bare screen and a route per tab
+  (`client/features/<tab>/`), makes the first one `/`, and moves the template's
+  Profile, Settings and Media out of the tab bar, at the same addresses. The
+  component gallery moves to `/library`, linked in development only. Name a tab
+  Settings, Profile or Media to keep that screen as one. How to choose them:
+  [`docs/brand.md`](docs/brand.md#tabs).
+- **`--primary`** is the main button's color. The dark theme's, the button's label
+  and the link color are worked out from it so text stays readable, and written to
+  `client/config/brandColors.ts`.
+
+Without `--tabs` the app stays the component gallery, and `init` says so.
 
 It refuses to overwrite an existing `.env` without `--force`, and keeps (with a
 warning) any template that app code still imports, so pruning can't leave the
@@ -298,7 +314,7 @@ rules (`bun run lint:layers`) and the request path are in
 
 | Script | Description |
 |--------|-------------|
-| `bun run init` | Name the project, pick an auth provider (removes the other provider's SDKs), prune screen templates |
+| `bun run init` | Name the project, set its tabs and main color, pick an auth provider (removes the other provider's SDKs), prune screen templates |
 | `npx expo start` | Expo dev server (interactive) |
 | `bun run web` | Expo web dev server |
 | `bun run ios` / `bun run android` | Build + run on simulator / emulator |
@@ -325,7 +341,7 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run first-load` | Compare the JS `/` downloads against `scripts/first-load-baseline.json` |
 | `bun run wire-budget` | Compare what a first visit to each route really transfers, measured in headless Chrome, against `scripts/wire-baseline.json` |
 | `bun run fonts:web` | Pack your own typeface into small WOFF2 files for the web ([docs/brand.md](docs/brand.md#your-own-typeface)) |
-| `bun run server-html` | Read every page of the web build as a crawler does; fail without its own title and description |
+| `bun run server-html` | Read every page of the web build as a crawler does; fail without its own title and description, or when a first page sends a phone no words |
 | `bun run analyze` | `source-map-explorer` treemap of the client bundle |
 | `bun run generate component\|screen\|hook\|form\|operation <name>` | Scaffold a module — see [Generator CLI](#generator-cli) |
 
@@ -334,7 +350,7 @@ rules (`bun run lint:layers`) and the request path are in
 ```
 /app                          # Expo Router routes (file-based)
   ├── _layout.tsx             # Root layout: providers, splash, error boundary
-  ├── (main)/(tabs)/          # Tabs: Explore, Media, Profile, Settings
+  ├── (main)/(tabs)/          # Tabs: Explore, Media, Profile, Settings until `init --tabs`
   ├── (main)/(demos)/         # Component / block / template galleries + demo routes
   └── api/                    # API routes: ops, media, billing, template demos
 
@@ -774,6 +790,7 @@ GitHub Actions CI to EAS Workflows are not configured here.
 | [`docs/server-guide.md`](docs/server-guide.md) | Server output and rendering, web document scrolling, the production server, API routes, the database, operations, data loaders, middleware |
 | [`docs/template-modernization-guide.md`](docs/template-modernization-guide.md) | The LLM-facing map: repo layout, component selection, blocks, screen templates, feature patterns |
 | [`docs/migration-guide.md`](docs/migration-guide.md) | Moving an existing Expo app onto this baseline; self-contained |
+| [`docs/upgrading.md`](docs/upgrading.md) | Upgrading `@mrmeg/expo-ui` and `@mrmeg/expo-metro` in an app: the steps, what can break, what to check, and each older version's changes |
 | [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | What a first visit costs, the wire budget, the bundle-size and first-load guards, code splitting, updating the baselines |
 | [`docs/styling-engine-comparison.md`](docs/styling-engine-comparison.md) | Measured styling-engine pilots and the decision to keep `StyleSheet` |
 | [`docs/error-tracking.md`](docs/error-tracking.md) | Sentry runtime and native upload setup |

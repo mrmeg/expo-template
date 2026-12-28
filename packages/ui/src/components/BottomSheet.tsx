@@ -40,6 +40,8 @@ import {
 } from "./bottomSheetPortal";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import { translateText } from "../lib/i18n";
+import { useReportUncontrolled } from "../lib/reportUncontrolled";
+import { useCountOpenSheet } from "../lib/sheetHost";
 
 /**
  * BottomSheet — a sliding bottom sheet with a compound API, backed by the
@@ -99,8 +101,10 @@ import { translateText } from "../lib/i18n";
  *     inside `always` or a plain View). Nothing inside the tree can preempt a
  *     capture-phase claim, so `Content` warns once in dev on Android when it
  *     observes one (`useAncestorClaimWarning`); the remedy is
- *     `keyboardShouldPersistTaps="always"` / `"handled"` on scroll views that
- *     contain a sheet, or `DismissKeyboard`, which already sets it.
+ *     `keyboardShouldPersistTaps="always"` on scroll views that contain a sheet,
+ *     or `DismissKeyboard`, which already sets it. `"handled"` lets the control
+ *     fire but loses the first tap after a Back swipe hid the keyboard (see
+ *     `lib/sheetHost.ts`); `Screen` sees to both itself.
  *
  * Dismiss completion: `onDismissed` (root prop) fires once per close after the
  * sheet is fully gone, so the next modal (an RN `Modal`-backed `Dialog`, a
@@ -315,9 +319,7 @@ interface BottomSheetRootState {
 
 type BottomSheetRootAction =
   | { type: "setInternalOpen"; open: boolean; maxSnapIndex: number }
-  | { type: "setScrollable"; scrollable: boolean }
-  | { type: "setHasHeader"; present: boolean }
-  | { type: "setHasFooter"; present: boolean }
+  | { type: "setFlag"; flag: "scrollable" | "hasHeader" | "hasFooter"; value: boolean }
   | { type: "setSnapIndex"; index: number; maxSnapIndex: number }
   | { type: "cycleSnapPoint"; maxSnapIndex: number; android: boolean };
 
@@ -360,15 +362,9 @@ function bottomSheetRootReducer(
         snapDirection,
       };
     }
-    case "setScrollable":
-      if (state.scrollable === action.scrollable) return state;
-      return { ...state, scrollable: action.scrollable };
-    case "setHasHeader":
-      if (state.hasHeader === action.present) return state;
-      return { ...state, hasHeader: action.present };
-    case "setHasFooter":
-      if (state.hasFooter === action.present) return state;
-      return { ...state, hasFooter: action.present };
+    case "setFlag":
+      if (state[action.flag] === action.value) return state;
+      return { ...state, [action.flag]: action.value };
     case "setSnapIndex": {
       const snapIndex = clampSnapIndex(action.index, action.maxSnapIndex);
       const snapDirection =
@@ -418,8 +414,8 @@ export const bottomSheetAncestorClaimWarning =
   "keyboard was dismissed instead. That is usually a ScrollView around the BottomSheet on React " +
   'Native\'s default keyboardShouldPersistTaps="never" (sheet content stays in the screen\'s ' +
   "React tree even though it is drawn in another window). Set " +
-  'keyboardShouldPersistTaps="always" or "handled" on scroll views that contain the ' +
-  "BottomSheet, or wrap the screen in DismissKeyboard.";
+  'keyboardShouldPersistTaps="always" on scroll views that contain the BottomSheet, use ' +
+  "Screen scroll, or wrap the screen in DismissKeyboard.";
 
 const BottomSheetContext = createContext<BottomSheetContextValue | null>(null);
 
@@ -542,6 +538,7 @@ function BottomSheetRoot({
 
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : state.internalOpen;
+  useReportUncontrolled(state.internalOpen, isControlled, controlledOnOpenChange);
   const snapIndex = clampSnapIndex(state.snapIndex, maxSnapIndex);
 
   const setSnapIndex = useCallback(
@@ -580,16 +577,14 @@ function BottomSheetRoot({
     onDismissedRef.current?.();
   }, []);
 
-  const setScrollable = useCallback((scrollable: boolean) => {
-    dispatch({ type: "setScrollable", scrollable });
+  const setScrollable = useCallback((value: boolean) => {
+    dispatch({ type: "setFlag", flag: "scrollable", value });
   }, []);
-
-  const setHasHeader = useCallback((present: boolean) => {
-    dispatch({ type: "setHasHeader", present });
+  const setHasHeader = useCallback((value: boolean) => {
+    dispatch({ type: "setFlag", flag: "hasHeader", value });
   }, []);
-
-  const setHasFooter = useCallback((present: boolean) => {
-    dispatch({ type: "setHasFooter", present });
+  const setHasFooter = useCallback((value: boolean) => {
+    dispatch({ type: "setFlag", flag: "hasFooter", value });
   }, []);
 
   const contextValue = useMemo<BottomSheetContextValue>(
@@ -643,9 +638,7 @@ function BottomSheetRoot({
 // ============================================================================
 
 function BottomSheetTrigger({ asChild, children, style: styleOverride }: BottomSheetTriggerProps) {
-  const { toggle } = useBottomSheetContext();
-
-  const handlePress = () => toggle();
+  const { toggle: handlePress } = useBottomSheetContext();
 
   if (asChild && React.isValidElement(children)) {
     return React.cloneElement(children as React.ReactElement<any>, {
@@ -706,6 +699,7 @@ function BottomSheetContent({
   // dead-space tap dismisses on release only, through the registered field's
   // own window-independent blur handle.
   const dismissResponderProps = useKeyboardDismissResponder();
+  useCountOpenSheet(open);
   // Android, dev, once per session: name an ancestor ScrollView that claimed a
   // tap inside the sheet in the capture phase (nothing in here can preempt it).
   const columnResponderProps = useAncestorClaimWarning(
@@ -751,7 +745,7 @@ function BottomSheetContent({
   // cap of `fraction × window height` overshot by `fraction × (inset + 10) +
   // 16` ≈ 52 pt on a Dynamic Island phone at 50 %, so the sheet clipped its
   // last row on every such device.
-  const hasInteractiveHandle = containsHandle(children);
+  const hasInteractiveHandle = containsElement(children, BottomSheetHandle);
   const expandedSnap = snapPoints[snapPoints.length - 1];
   const availableSheetHeight = winH - insets.top - IOS_SHEET_TOP_GAP;
   const sheetHeight =
@@ -766,14 +760,10 @@ function BottomSheetContent({
   const showFloatingClose = showClose && !hasHeader;
 
   const handleChange = (newIndex: number) => {
-    // Native fires onChange(-1) on dismiss (swipe / backdrop / back button).
-    // The same close also reaches `handleNativeClose`, which owns `onDismissed`.
-    if (newIndex < 0) {
-      if (open) onOpenChange(false);
-      return;
-    }
-
-    setSnapIndex(newIndex);
+    // `@expo/ui` raises `onClose` and then `onChange(-1)` for one close (swipe,
+    // backdrop, Back). `handleNativeClose` asks to close; asking here too called
+    // a controlled sheet's `onOpenChange(false)` twice.
+    if (newIndex >= 0) setSnapIndex(newIndex);
   };
 
   // `onDismissed`: once per close. `@expo/ui` fires `onClose` once per close
@@ -897,13 +887,14 @@ function BottomSheetContent({
 // Handle — pressable snap-point control; native drag gestures remain active
 // ============================================================================
 
-/** Walk a React children tree looking for a `BottomSheet.Handle` element. */
-function containsHandle(node: React.ReactNode): boolean {
-  return React.Children.toArray(node).some((child) => {
-    if (!React.isValidElement(child)) return false;
-    if (child.type === BottomSheetHandle) return true;
-    return containsHandle((child.props as { children?: React.ReactNode }).children);
-  });
+/** Walk a React children tree looking for an element of `type` (`Handle`, `Close`). */
+function containsElement(node: React.ReactNode, type: React.ElementType): boolean {
+  return React.Children.toArray(node).some(
+    (child) =>
+      React.isValidElement(child) &&
+      (child.type === type ||
+        containsElement((child.props as { children?: React.ReactNode }).children, type)),
+  );
 }
 
 function BottomSheetHandle({ style, accessibilityLabel, accessibilityHint }: BottomSheetHandleProps) {
@@ -952,15 +943,6 @@ function BottomSheetHandle({ style, accessibilityLabel, accessibilityHint }: Bot
 // Header
 // ============================================================================
 
-/** Walk a React children tree looking for a `BottomSheet.Close` element. */
-function containsClose(node: React.ReactNode): boolean {
-  return React.Children.toArray(node).some((child) => {
-    if (!React.isValidElement(child)) return false;
-    if (child.type === BottomSheetClose) return true;
-    return containsClose((child.props as { children?: React.ReactNode }).children);
-  });
-}
-
 function BottomSheetHeader({ children, style, ...props }: BottomSheetHeaderProps) {
   const { theme } = useTheme();
   const { setHasHeader } = useBottomSheetContext();
@@ -975,7 +957,7 @@ function BottomSheetHeader({ children, style, ...props }: BottomSheetHeaderProps
   // Auto X is a fallback: render it when a close affordance is wanted (dismiss
   // off, or scrollable body) AND the consumer didn't already provide their own
   // Close inside the header (avoids a double X).
-  const showAutoClose = showClose && !containsClose(children);
+  const showAutoClose = showClose && !containsElement(children, BottomSheetClose);
 
   return (
     <View
@@ -1024,8 +1006,7 @@ function BottomSheetBody({
   const contentH = useRef(0);
 
   const evaluate = useCallback(() => {
-    const overflowing = contentH.current > viewportH.current + 1;
-    setScrollable(overflowing);
+    setScrollable(contentH.current > viewportH.current + 1);
   }, [setScrollable]);
 
   // Reset the shared flag on unmount so a reused root doesn't stay "scrollable".

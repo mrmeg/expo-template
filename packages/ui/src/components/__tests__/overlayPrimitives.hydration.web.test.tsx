@@ -227,6 +227,139 @@ describe("web overlay SSR and hydration parity", () => {
     });
   });
 
+  describe("a dialog the app opened, whose chunk failed to load", () => {
+    async function openWhileUnreachable() {
+      const engine = { dialog: { ...createSimpleEngine().dialog, Content: () => <Text>Discard changes?</Text> } };
+      let reachable = false;
+      const loadModule = jest.fn(async () => {
+        if (!reachable) throw new Error("offline");
+        return engine;
+      });
+      const { lazyRoot, lazyPart } = createLazyOverlayHelpers(createOverlayLoader(loadModule));
+      const Root = lazyRoot("dialog", "Root") as React.ElementType;
+      const Content = lazyPart("dialog", "Content") as React.ElementType;
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
+      const root = createRoot(host);
+      const show = (open: boolean) =>
+        act(async () => {
+          root.render(
+            <View>
+              <button onClick={(event) => event.stopPropagation()}>Cancel</button>
+              <Root open={open}>
+                <Content />
+              </Root>
+            </View>,
+          );
+        });
+      await show(true);
+      expect(loadModule).toHaveBeenCalledTimes(1);
+      return {
+        loadModule,
+        show,
+        reconnect: () => (reachable = true),
+        press: () => act(async () => host.querySelector("button")?.click()),
+        comeOnline: () => act(async () => void dom.window.dispatchEvent(new dom.window.Event("online"))),
+        text: () => host.textContent,
+        unmount: () => act(async () => root.unmount()),
+      };
+    }
+
+    it.each(["press", "comeOnline"] as const)("shows it after the next %s once the chunk can be reached", async (again) => {
+      const dialog = await openWhileUnreachable();
+      await dialog[again]();
+      expect(dialog.loadModule).toHaveBeenCalledTimes(2);
+      expect(dialog.text()).not.toContain("Discard changes?");
+      dialog.reconnect();
+      await dialog[again]();
+      expect(dialog.text()).toContain("Discard changes?");
+      await dialog.press();
+      expect(dialog.loadModule).toHaveBeenCalledTimes(3);
+      await dialog.unmount();
+    });
+
+    it("stops asking once the app closes it", async () => {
+      const dialog = await openWhileUnreachable();
+      await dialog.show(false);
+      await dialog.press();
+      await dialog.comeOnline();
+      expect(dialog.loadModule).toHaveBeenCalledTimes(1);
+      await dialog.unmount();
+    });
+  });
+
+  describe("a chunk that arrives while the user is in a text field", () => {
+    async function mountSearch(place: "inside the trigger" | "beside the trigger") {
+      const engine = { popover: requireWebPrimitive("popover") } as unknown as Record<"popover", Record<string, React.ElementType>>;
+      let arrive!: (value: typeof engine) => void;
+      const loader = createOverlayLoader(() => new Promise<typeof engine>((resolve) => (arrive = resolve)));
+      const { lazyRoot, lazyPart } = createLazyOverlayHelpers(loader);
+      const Root = lazyRoot("popover", "Root") as React.ElementType;
+      const Trigger = lazyPart("popover", "Trigger") as React.ElementType;
+      const inside = place === "inside the trigger";
+      const fields = (
+        <View>
+          <input aria-label="Notes" />
+          <input aria-label="Search" defaultValue="nandu" />
+          <input aria-label="Email" type="email" />
+        </View>
+      );
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
+      const root = createRoot(host);
+      await act(async () => {
+        root.render(
+          <Root>
+            <Trigger asChild={inside}>{inside ? fields : <Text>Results</Text>}</Trigger>
+            {inside ? null : fields}
+          </Root>,
+        );
+      });
+      const field = (name: string) => host.querySelector<HTMLInputElement>(`[aria-label=${name}]`) as HTMLInputElement;
+      return {
+        field,
+        arrive: () => act(async () => arrive(engine)),
+        unmount: () => act(async () => root.unmount()),
+      };
+    }
+
+    it.each(["inside the trigger", "beside the trigger"] as const)(
+      "keeps the focus and the caret in a field %s",
+      async (place) => {
+        const { field, arrive, unmount } = await mountSearch(place);
+        const before = field("Search");
+        before.focus();
+        before.setSelectionRange(1, 3);
+        await arrive();
+        const after = field("Search");
+        expect(after).not.toBe(before);
+        expect(document.activeElement).toBe(after);
+        expect([after.selectionStart, after.selectionEnd]).toEqual([1, 3]);
+        await unmount();
+      },
+    );
+
+    it("keeps the focus in a field that has no selection", async () => {
+      const { field, arrive, unmount } = await mountSearch("inside the trigger");
+      field("Email").focus();
+      await arrive();
+      expect(document.activeElement).toBe(field("Email"));
+      await unmount();
+    });
+
+    it("takes no focus when the user is elsewhere", async () => {
+      const { field, arrive, unmount } = await mountSearch("inside the trigger");
+      field("Search").focus();
+      const other = document.body.appendChild(document.createElement("input"));
+      other.focus();
+      await arrive();
+      expect(document.activeElement).toBe(other);
+      await unmount();
+    });
+  });
+
   it.each([
     ["pointer", "pointerdown", "pointerup"],
     ["key", "keydown", "keyup"],

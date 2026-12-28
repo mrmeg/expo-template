@@ -322,6 +322,22 @@ describe("AuthScreen", () => {
   });
 
   describe("Continue with email", () => {
+    it("starts no sign-up for someone whose session turns out to exist", async () => {
+      const initialize = useAuthStore.getState().initialize;
+      useAuthStore.setState({
+        state: "loading",
+        initialize: async () => useAuthStore.setState({ state: "authenticated" }),
+      });
+      const onAuthenticated = jest.fn();
+      await render(<AuthScreen onAuthenticated={onAuthenticated} />);
+
+      await requestEmailCode();
+
+      expect(onAuthenticated).toHaveBeenCalledTimes(1);
+      expect(mockAuth.signUp).not.toHaveBeenCalled();
+      useAuthStore.setState({ initialize });
+    });
+
     it("creates an account for an unknown email and confirms it before any sign-in code", async () => {
       mockAuth.signUp.mockResolvedValue({ status: "needsConfirmation" });
       mockAuth.confirmSignUp.mockResolvedValue({ status: "complete", autoSignedIn: false });

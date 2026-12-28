@@ -52,7 +52,7 @@ export default function BillingReturnScreen() {
 
   const handleDone = () => {
     if (normalizedStatus === "success") {
-      router.replace("/(main)/(tabs)/profile");
+      router.replace("/profile");
     } else {
       router.back();
     }
