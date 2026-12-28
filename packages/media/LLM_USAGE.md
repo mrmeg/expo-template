@@ -33,8 +33,13 @@ Metro-style platform resolution.
 
 `createMediaConfig()` holds app-owned buckets, media type prefixes, allowed
 content types, and size limits. `createMediaHandlers({ config, authorize?,
-policy?, events?, cors? })` returns Fetch-compatible `getUploadUrl`,
+owner?, policy?, events?, cors? })` returns Fetch-compatible `getUploadUrl`,
 `getSignedUrls`, `list`, `deleteOne`, `deleteMany`, `options`.
+
+**Set `owner: (auth) => auth.userId` for per-user media.** Being signed in is not
+permission: without `owner`, allow-all policies let every user read and delete
+everyone's files. With it keys are `<prefix>/<owner>/<file>`; give the thumbnail
+pairing `sourcePrefixes`, and never build a key or trust an owner from the client.
 
 Upload signing takes `{ mediaType, contentType, size?, customFilename?,
 metadata? }` and the server derives the extension from the approved content type;

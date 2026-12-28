@@ -261,6 +261,9 @@ export const mediaConfig = createMediaConfig({
 export const mediaHandlers = createMediaHandlers({
   config: mediaConfig,
   authorize: async (request) => requireUser(request),
+  // Keys are `<prefix>/<userId>/<file>` and each caller reaches only their own.
+  owner: (auth) => auth.userId,
+  // Optional, and only ever narrower than `owner`.
   policy: {
     canUpload: async ({ auth, mediaType, contentType, size, metadata }) => ({ allowed: true }),
     canRead: async ({ auth, keys, mediaTypes }) => ({ allowed: true }),
@@ -281,6 +284,24 @@ Handlers are Fetch-compatible: `getUploadUrl`, `getSignedUrls`, `list`,
 `{ allowed, reason?, code?, allowCustomFilename? }`; a falsy `authorize` result
 produces `401 unauthorized`. Missing credentials or invalid config return
 `503 media-disabled` JSON without constructing an S3 client.
+
+### Ownership
+
+With `owner`, an upload is written to `<type prefix>/<owner>/`, a read or delete
+of any key outside the caller's directories is `403 forbidden` (a batch with one
+such key is refused whole), and a list covers only the caller's directory. It is
+checked before `policy`, which can narrow it and not widen it. An owner id must
+be 1 to 128 of `A-Za-z0-9_-`, so not an email; anything else is refused.
+
+**Without `owner`, every caller your policy allows can read, list, overwrite
+(custom filenames) and delete everyone's files.** Leave it out only for media
+all callers share. For sharing inside a group make the group the owner
+(`owner: (auth) => auth.teamId`), read from the verified session and never from
+the request. For public files use a second `createMediaHandlers` on its own
+prefix, with reads open and writes owned.
+
+With owners, give the thumbnail pairing `sourcePrefixes` (below) so thumbnails
+land in the same owner's directory.
 
 Mount one consolidated Expo Router route: `expo export` bundles every `+api.ts`
 separately, so per-action files each duplicate the S3 + auth stack.
@@ -379,8 +400,10 @@ owns it as pure functions on the root entry (no React Native, no storage):
 | `withVideoThumbnailKeys(keys, { pairing, isVideoKey })` | a delete payload: `keys` plus each video's thumbnail key, deduped |
 | `videoThumbnailDeleteCompanions({ pairing, isVideoKey })` | a `deleteCompanions` value (also exported from `/server`) |
 
-`pairing` is `{ thumbnailPrefix, extension? }` (`extension` defaults to `"jpg"`;
-the prefix is normalized like every other prefix). Pairing is by exact key, so a
+`pairing` is `{ thumbnailPrefix, extension?, sourcePrefixes? }` (`extension` defaults
+to `"jpg"`; the prefixes are normalized like every other prefix). `sourcePrefixes`
+lists where videos live and repeats the directories below it, which `owner` needs:
+`["videos"]` pairs `videos/<owner>/ID.mov` with `thumbnails/<owner>/ID.jpg`. Pairing is by exact key, so a
 `thumbnails/<ID>.png` beside a `jpg` pairing is an orphan. Keep IDs to
 `[A-Za-z0-9_-]` (the ULIDs the server mints are): the thumbnail is uploaded with
 `customFilename`, which the server sanitizes, and an ID it changes no longer pairs.
@@ -396,11 +419,13 @@ the video key leaves no orphan:
 ```ts
 import { videoThumbnailDeleteCompanions } from "@mrmeg/expo-media/server";
 
-const thumbnailPairing = { thumbnailPrefix: "thumbnails" };
+const thumbnailPairing = { thumbnailPrefix: "thumbnails", sourcePrefixes: ["videos"] };
 const isVideoKey = (key: string) => key.startsWith("videos/");
 
 export const mediaHandlers = createMediaHandlers({
   config: mediaConfig,
+  authorize: async (request) => requireUser(request),
+  owner: (auth) => auth.userId,
   deleteCompanions: videoThumbnailDeleteCompanions({ pairing: thumbnailPairing, isVideoKey }),
   policy: {
     // `keys` and `mediaTypes` include the thumbnails.

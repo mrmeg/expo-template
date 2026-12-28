@@ -32,7 +32,7 @@ Self-contained: use this in any Expo app to reach the [mrmeg/expo-template](http
 | react-native | 0.88.1 |
 | react-native-web | ^0.21.4 |
 | @mrmeg/expo-ui | ^0.49.0 |
-| @mrmeg/expo-media (if using media) | ^0.7.0 |
+| @mrmeg/expo-media (if using media) | ^0.8.0 |
 | zustand | ^5.1.0 |
 | @tanstack/react-query | ^5.108.2 |
 | react-hook-form | ^7.92.0 |
