@@ -6,7 +6,8 @@ Workers KV namespace. Deployment and token provisioning:
 [`workers/media/README.md`](../workers/media/README.md).
 
 The Worker is outside the root Bun workspace with its own `bun.lock`:
-`cd workers/media && bun install && bun run deploy`. It depends on the
+`cd workers/media && bun install && bun run deploy`, with your own
+`wrangler.jsonc` copied from `wrangler.example.jsonc`. It depends on the
 **published** `@mrmeg/expo-media`, so an unreleased `packages/media` change must
 be released to npm (and the Worker's range bumped) before it can ship in the
 Worker.

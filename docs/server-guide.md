@@ -13,6 +13,7 @@ Reference for replicating this template's server stack — server-rendered web o
 | SSR hydration guardrails | `__tests__/ssrHydration.guardrail.test.ts` |
 | SSR request-derived state | `shared/ssrViewport.ts`, `shared/ssrColorScheme.ts`, `shared/ssrNavRail.ts`, `client/features/app/ssrViewportMetrics.ts` |
 | Page titles and descriptions | `client/lib/pageSeo.ts`, `client/components/RouteSeo.tsx`, `client/features/app/documentHead.tsx`, `scripts/check-server-html.ts` |
+| Buttons before the app's script has run | `client/lib/earlyTaps.ts` |
 | Web document scrolling | `UIProvider webDocumentScroll` (`client/features/app/RootLayout.tsx`), `client/features/navigation/WebNavShell.tsx`, `webPageScroll.ts`, `client/logic/navigation/` |
 | Production server (Bun) | `server.bun.ts` (entry), `server/http/createHandler.ts` (request handling) |
 | Static files, compression | `server/http/staticFiles.ts`, `server/http/compression.ts`, `scripts/precompress.mjs` |
@@ -114,7 +115,18 @@ A crawler or a link preview sends no cookies and may never run JavaScript, so wh
 - **A page has one `<h1>`, its title.** The stack header renders it. Where the web shell hides that header (the tabs, and the gallery indexes beside the sidebar), the screen puts a `PageHeading` (`client/features/navigation/PageHeading.tsx`) at the top of its column. Headings below it take `headingProps(2)` (`client/lib/headingProps.ts`): react-native-web renders `accessibilityRole="header"` with no level as another `<h1>`. A screen or block meant to be copied sets `aria-level` itself on web, so it needs no import from the app.
 - **Nothing covers a page on a first visit.** Onboarding shows in the iOS and Android apps only. A web screen that depends on "has this visitor been here" (onboarding, a consent wall, a splash) renders in place of every page for a crawler, because each of its requests is a first visit. If the web app needs one, give it its own route or lay it over the page's content.
 
-`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. It also fails when a route declares a `loader` the build left out. CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
+`bun run build && bun run server-html` checks the result: it reads every route from `dist/server` as a crawler, with no cookies, and fails for a page with no title or description, two of either, a title another page has, or onboarding in its place. It also fails when a route declares a `loader` the build left out, and when `/` or a tab sends a phone none of its own words ([below](#first-words-and-early-taps)). CI's bundle-size job runs it. The template sets no canonical link, because it does not know its own address; add `alternates: { canonical }` in `routeMetadata` once your site has one.
+
+## First Words and Early Taps
+
+On an old phone with a slow connection (1.6 Mbps, processor slowed 4x) the server's HTML is on screen after about 0.4 s, and its buttons work after about 3 s. Both halves are handled for every screen:
+
+- **Words come from the server.** Render a page's heading and first sentence in the first pass. A `Hydrated` or `Suspense` around the whole page, a spinner while data loads, or text set in `useEffect` leaves the page blank for those 3 s. Data the first sentence needs belongs in a [loader](#data-loaders). `bun run server-html` fails for `/` or a tab that sends only its title.
+- **A link works at once**, because the browser follows an `<a href>` itself. So navigate with `<Link>`, not with `router.push` in an `onPress`.
+- **A button looks switched off until it works.** `client/lib/earlyTaps.ts` fades it after 0.4 s, or at the first tap that comes too early. That tap is not carried out later: in HTML "Pay", "Delete" and "Open menu" are the same `<button>`, so no general rule could tell which ones are safe to press seconds later.
+- **A control that only opens something or navigates** can keep its early tap: `<Button {...keepsEarlyTap} onPress={openFilters} />`. It is carried out once, when the button works, unless the person did anything else in between or the button moved, changed or was switched off. The menu button and the web back button do this. Never put it on a control that pays, deletes, sends or saves.
+- **A field takes no tap until it works.** React may draw it again as the page starts, and text typed before that would vanish.
+- **A page behind sign-in sends the form's words too.** `AuthGate` reads the `signed-in` cookie (`shared/ssrSession.ts`), which holds one bit about the last visit. Without it the server draws the sign-in screen; with it, a spinner until the session is read. `entry.web.js` loads the form's chunk before the app starts on such a page, or the form would flash to a spinner and lose a typed email. The cookie is a hint for drawing only: never use it to allow a request or to send private data.
 
 ## Web Document Scrolling
 

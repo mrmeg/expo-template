@@ -119,7 +119,7 @@ export function describeApiBaseUrl(): string {
     return `${target.origin}/api`;
   case "dev-server": {
     // What the polyfill targets: the address this device used to reach Metro,
-    // e.g. "192.168.4.28:8082" (also right on Android emulators and devices,
+    // e.g. "192.168.1.20:8082" (also right on Android emulators and devices,
     // where "localhost" would be the device itself).
     const hostUri = Constants.expoConfig?.hostUri;
     return hostUri ? `http://${hostUri}/api` : "http://localhost:8081/api";
