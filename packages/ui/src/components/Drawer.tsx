@@ -232,26 +232,41 @@ function useDrawerContext() {
 // ============================================================================
 
 function parseWidth(width: number | `${number}%`, screenWidth: number): number {
-  if (typeof width === "number") {
-    return width;
-  }
-  // Parse percentage string
-  const percentage = parseFloat(width) / 100;
-  return screenWidth * percentage;
+  return typeof width === "number" ? width : screenWidth * (parseFloat(width) / 100);
 }
 
-// ============================================================================
-// Reducer for stable state management
-// ============================================================================
+/** Sets the value, or flips it: a reducer so a toggle always reads the current state. */
+function booleanReducer(state: boolean, action: boolean | "toggle"): boolean {
+  return action === "toggle" ? !state : action;
+}
 
-type DrawerAction = { type: "OPEN" } | { type: "CLOSE" } | { type: "TOGGLE" };
+/**
+ * A boolean that is controlled when `controlled` is defined and held here
+ * otherwise; either way `onChange` hears each change. `[value, set, toggle]`.
+ */
+function useControllableBoolean(
+  controlled: boolean | undefined,
+  defaultValue: boolean,
+  onChange: ((value: boolean) => void) | undefined,
+) {
+  const [internal, dispatch] = useReducer(booleanReducer, defaultValue);
+  const isControlled = controlled !== undefined;
+  useReportUncontrolled(internal, isControlled, onChange);
+  // Block bodies: these reach app code, which must not see its own handler's return value.
+  const set = (next: boolean) => {
+    if (isControlled) onChange?.(next);
+    else dispatch(next);
+  };
+  const toggle = () => {
+    if (isControlled) onChange?.(!controlled);
+    else dispatch("toggle");
+  };
+  return [isControlled ? controlled : internal, set, toggle] as const;
+}
 
-function drawerReducer(state: boolean, action: DrawerAction): boolean {
-  switch (action.type) {
-  case "OPEN": return true;
-  case "CLOSE": return false;
-  case "TOGGLE": return !state;  // Always uses current state!
-  }
+/** A timing animation on the native driver where the platform has one. */
+function timing(value: Animated.Value, toValue: number, duration: number) {
+  return Animated.timing(value, { toValue, duration, useNativeDriver: shouldUseNativeDriver });
 }
 
 // ============================================================================
@@ -278,54 +293,17 @@ function DrawerRoot({
   // Compiler can't reorder a computed default, and skipped the component.
   const expandOnHover = expandOnHoverProp === undefined ? Platform.OS === "web" : expandOnHoverProp;
 
-  // Use reducer for stable state management - dispatch is stable and reducer always gets current state
-  const [internalOpen, dispatch] = useReducer(drawerReducer, defaultOpen);
-
-  const isControlled = controlledOpen !== undefined;
-  const open = isControlled ? controlledOpen : internalOpen;
-  useReportUncontrolled(internalOpen, isControlled, controlledOnOpenChange);
-
-  // Rail expand/collapse state (mirrors the open machinery: controlled or uncontrolled)
-  const [internalExpanded, expandedDispatch] = useReducer(drawerReducer, defaultExpanded);
-  const isExpandedControlled = controlledExpanded !== undefined;
-  const expanded = isExpandedControlled ? controlledExpanded : internalExpanded;
-  useReportUncontrolled(internalExpanded, isExpandedControlled, controlledOnExpandedChange);
-
-  const setExpanded = (newExpanded: boolean) => {
-    if (isExpandedControlled) {
-      controlledOnExpandedChange?.(newExpanded);
-    } else {
-      expandedDispatch({ type: newExpanded ? "OPEN" : "CLOSE" });
-    }
-  };
-
-  const toggleExpanded = () => {
-    if (isExpandedControlled) {
-      controlledOnExpandedChange?.(!controlledExpanded);
-    } else {
-      expandedDispatch({ type: "TOGGLE" });
-    }
-  };
-
-  // Stable toggle function - dispatch is stable across renders
-  const toggle = () => {
-    if (isControlled) {
-      // For controlled mode, we need to call the callback with the toggled value
-      // We use a functional update pattern via dispatch to ensure we get current state
-      controlledOnOpenChange?.(!controlledOpen);
-    } else {
-      dispatch({ type: "TOGGLE" });
-    }
-  };
-
-  // Handler for explicit open/close actions
-  const onOpenChange = (newOpen: boolean) => {
-    if (isControlled) {
-      controlledOnOpenChange?.(newOpen);
-    } else {
-      dispatch({ type: newOpen ? "OPEN" : "CLOSE" });
-    }
-  };
+  const [open, onOpenChange, toggle] = useControllableBoolean(
+    controlledOpen,
+    defaultOpen,
+    controlledOnOpenChange,
+  );
+  // Rail expand/collapse state, controlled or uncontrolled like `open`.
+  const [expanded, setExpanded, toggleExpanded] = useControllableBoolean(
+    controlledExpanded,
+    defaultExpanded,
+    controlledOnExpandedChange,
+  );
 
   // useDimensions reacts to rotation / split-screen, unlike Dimensions.get.
   const { width: screenWidth } = useDimensions();
@@ -359,12 +337,7 @@ function DrawerRoot({
 // ============================================================================
 
 function DrawerTrigger({ asChild, children, style: styleOverride }: DrawerTriggerProps) {
-  const { toggle } = useDrawerContext();
-
-  // Use toggle directly - it reads current state from a ref, avoiding stale closures
-  const handlePress = () => {
-    toggle();
-  };
+  const { toggle: handlePress } = useDrawerContext();
 
   if (asChild && React.isValidElement(children)) {
     // Clone child and inject onPress directly instead of using SlotPressable
@@ -423,10 +396,7 @@ function DrawerToggleCollapse({
   const defaultLabel = expanded
     ? (translateText("drawer.collapseSidebar", "Collapse sidebar") ?? "Collapse sidebar")
     : (translateText("drawer.expandSidebar", "Expand sidebar") ?? "Expand sidebar");
-
-  const handlePress = () => {
-    toggleExpanded();
-  };
+  const handlePress = toggleExpanded;
 
   if (asChild && React.isValidElement(children)) {
     const child = children as React.ReactElement<any>;
@@ -538,9 +508,6 @@ function DrawerOverlayContent({
   // Track running animation to properly cancel it
   const runningAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
 
-  // Use semantic foreground color for text on background
-  const textColor = theme.colors.foreground;
-
   // Animate when `open` changes. Runs in the commit's layout phase, before
   // the frame paints, and reads that commit's position and width.
   const animateOpenChange = useEffectEvent((nextOpen: boolean) => {
@@ -548,64 +515,27 @@ function DrawerOverlayContent({
     if (nextOpen === previousOpen) return;
     lastOpenRef.current = nextOpen;
 
-    // Stop any running animations immediately
-    if (runningAnimationRef.current) {
-      runningAnimationRef.current.stop();
-      runningAnimationRef.current = null;
+    runningAnimationRef.current?.stop();
+    runningAnimationRef.current = null;
+    // Closing animates only from open: a drawer that mounts closed has nothing to do.
+    if (!nextOpen && previousOpen !== true) return;
+
+    // The first open starts from closed; a later one from wherever the panel
+    // is (a toggle mid-animation).
+    if (nextOpen && previousOpen === null) {
+      translateX.setValue(closedPosition);
+      backdropOpacity.setValue(0);
     }
-
-    if (nextOpen) {
-      // If this is the first run (previousOpen is null), start from closed.
-      // Otherwise animate from current position (handles mid-animation toggle)
-      if (previousOpen === null) {
-        translateX.setValue(closedPosition);
-        backdropOpacity.setValue(0);
-      }
-
-      // Animate to open position from wherever we are
-      const animation = Animated.parallel([
-        Animated.timing(translateX, {
-          toValue: 0,
-          duration: motionMs,
-          useNativeDriver: shouldUseNativeDriver,
-        }),
-        Animated.timing(backdropOpacity, {
-          toValue: 1,
-          duration: motionMs,
-          useNativeDriver: shouldUseNativeDriver,
-        }),
-      ]);
-
-      runningAnimationRef.current = animation;
-      animation.start(({ finished }) => {
-        if (finished) {
-          runningAnimationRef.current = null;
-        }
-      });
-    } else if (previousOpen === true) {
-      // Closing - only animate if we were actually open (skip mount when drawer starts closed)
-      const animation = Animated.parallel([
-        Animated.timing(translateX, {
-          toValue: closedPosition,
-          duration: motionMs,
-          useNativeDriver: shouldUseNativeDriver,
-        }),
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: motionMs,
-          useNativeDriver: shouldUseNativeDriver,
-        }),
-      ]);
-
-      runningAnimationRef.current = animation;
-      animation.start(({ finished }) => {
-        runningAnimationRef.current = null;
-        // Only hide if animation completed (wasn't interrupted)
-        if (finished) {
-          setIsVisible(false);
-        }
-      });
-    }
+    const animation = Animated.parallel([
+      timing(translateX, nextOpen ? 0 : closedPosition, motionMs),
+      timing(backdropOpacity, nextOpen ? 1 : 0, motionMs),
+    ]);
+    runningAnimationRef.current = animation;
+    animation.start(({ finished }) => {
+      if (finished || !nextOpen) runningAnimationRef.current = null;
+      // Only hide once a close completed (wasn't interrupted).
+      if (finished && !nextOpen) setIsVisible(false);
+    });
   });
 
   useLayoutEffect(() => {
@@ -624,22 +554,18 @@ function DrawerOverlayContent({
     // the spring, and the backdrop with it.
     const panelTarget = close ? closedPosition : 0;
     const panel = reduceMotion
-      ? Animated.timing(translateX, {
-        toValue: panelTarget,
-        duration: 0,
-        useNativeDriver: shouldUseNativeDriver,
-      })
+      ? timing(translateX, panelTarget, 0)
       : Animated.spring(translateX, {
         toValue: panelTarget,
         tension: 65,
         friction: 11,
         useNativeDriver: shouldUseNativeDriver,
       });
-    const backdrop = Animated.timing(backdropOpacity, {
-      toValue: close ? 0 : 1,
-      duration: reduceMotion ? 0 : close ? durations.normal : durations.fast,
-      useNativeDriver: shouldUseNativeDriver,
-    });
+    const backdrop = timing(
+      backdropOpacity,
+      close ? 0 : 1,
+      reduceMotion ? 0 : close ? durations.normal : durations.fast,
+    );
     const animation = Animated.parallel([panel, backdrop]);
 
     if (close) {
@@ -717,11 +643,8 @@ function DrawerOverlayContent({
       : null
   );
 
-  // Handle backdrop press
   const handleBackdropPress = () => {
-    if (closeOnBackdropPress) {
-      onOpenChange(false);
-    }
+    if (closeOnBackdropPress) onOpenChange(false);
   };
 
   // The keys that dismiss a modal: Android's Back and, on web, Escape. Without
@@ -832,7 +755,7 @@ function DrawerOverlayContent({
         {...(panResponder ? panResponder.panHandlers : {})}
         {...restProps}
       >
-        <TextColorContext.Provider value={textColor}>
+        <TextColorContext.Provider value={theme.colors.foreground}>
           <TextClassContext.Provider value="">
             <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
           </TextClassContext.Provider>
@@ -841,7 +764,7 @@ function DrawerOverlayContent({
     </>
   );
 
-  const contentElement = (
+  return (
     <Portal name={portalName}>
       <FullWindowOverlay>
         {/* Re-provide context inside Portal since Portal breaks context tree */}
@@ -866,8 +789,6 @@ function DrawerOverlayContent({
       </FullWindowOverlay>
     </Portal>
   );
-
-  return contentElement;
 }
 
 // ============================================================================
@@ -1190,12 +1111,8 @@ interface DrawerCloseProps {
 }
 
 function DrawerClose({ asChild, children, style: styleOverride, accessibilityLabel }: DrawerCloseProps) {
-  const { onOpenChange } = useDrawerContext();
+  const handlePress = useDrawerClose();
   const resolvedLabel = accessibilityLabel ?? translateText("drawer.close", "Close") ?? "Close";
-
-  const handlePress = () => {
-    onOpenChange(false);
-  };
 
   if (asChild) {
     return (
