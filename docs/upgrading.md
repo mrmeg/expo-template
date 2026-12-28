@@ -245,3 +245,25 @@ only prints until it is given `--apply` or `--delete-originals`.
 5. When the app works on the new keys, run `--delete-originals`. Signed URLs handed out
    before stay valid until they expire. The copies are recorded under `.media-owners/` in the
    bucket, which can go once the originals have.
+
+### Billing links by verified email
+
+A Stripe customer found by email is linked only when the sign-in provider says the address is
+verified. Before, someone could sign up with another person's address and reach their
+billing. Take `server/api/billing/` and the auth verifiers together.
+
+- **Clerk:** the token does not say whether an address is verified until you add it. In the
+  Clerk dashboard, under Sessions, Customize session token, add
+  `"email": "{{user.primary_email_address}}"` and `"email_verified": "{{user.email_verified}}"`.
+  The second says the user has a verified address, not which one, so keep email verification
+  on at sign-up. Without these claims, an existing customer who is not linked yet gets a
+  new Stripe customer.
+- **Cognito:** the app sends the access token, which holds no email, so nobody was linked by
+  email and nothing changes. An app that sends ID tokens gets the check.
+
+### Clerk accepts session tokens only
+
+The API refuses every Clerk token that is not a session token, JWT templates included. If the
+app calls `getToken({ template: "…" })`, move that template's claims to the session token
+(the same dashboard page) and call `getToken()`. Set `CLERK_AUTHORIZED_PARTIES` to your web
+origins so a token issued for another site is refused.
