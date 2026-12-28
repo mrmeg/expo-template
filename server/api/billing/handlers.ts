@@ -59,6 +59,7 @@ async function summary(request: Request): Promise<Response> {
     const summary = await registry.resolver.getBillingSummary({
       userId: auth.user.userId,
       email: auth.user.email,
+      claims: auth.user.claims,
     });
     return new Response(JSON.stringify(summary), {
       status: 200,
@@ -138,14 +139,17 @@ async function checkoutSession(request: Request): Promise<Response> {
     const resolved = await registry.resolver.resolveOrCreateCustomer({
       userId: auth.user.userId,
       email: auth.user.email,
+      claims: auth.user.claims,
     });
     customerId = resolved.customerId;
   } catch (error) {
     if (error instanceof CustomerConflictError) {
+      console.warn("billing.checkout customer conflict:", error.candidateCustomerIds);
       return jsonErrorResponse(request, 409, {
         code: "billing-conflict",
         message: "Multiple Stripe customers match this account; manual linking required",
-        candidateCustomerIds: error.candidateCustomerIds,
+        // Other people's customer ids, as far as this caller has proved: for the log, not the response.
+        candidateCustomerIds: [],
       });
     }
     console.error("billing.checkout resolveOrCreateCustomer failed:", error);
@@ -221,6 +225,7 @@ async function portalSession(request: Request): Promise<Response> {
   const summary = await registry.resolver.getBillingSummary({
     userId: auth.user.userId,
     email: auth.user.email,
+    claims: auth.user.claims,
   });
 
   if (!summary.customerId) {

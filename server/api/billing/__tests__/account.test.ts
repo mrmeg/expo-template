@@ -34,7 +34,7 @@ function makePort(overrides: Partial<Calls> = {}): StripeCustomersPort & Calls {
   return port as StripeCustomersPort & Calls;
 }
 
-const user = { userId: "u_1", email: "u1@example.com" };
+const user = { userId: "u_1", email: "u1@example.com", claims: { email_verified: true } };
 
 describe("createStripeBillingAccountResolver — resolveOrCreateCustomer", () => {
   it("returns the metadata-keyed customer when one exists and does NOT backfill", async () => {
@@ -227,5 +227,21 @@ describe("createStripeBillingAccountResolver — getBillingSummary", () => {
       interval: "month",
       features: ["export.csv"],
     });
+  });
+});
+
+describe("an email the token does not vouch for", () => {
+  it.each([undefined, {}, { email_verified: false }, { email_verified: "false" }, { email_verified: 1 }])("never links a customer (claims %j)", async (claims) => {
+    const stripe = {
+      findByAppUserId: jest.fn(async () => null),
+      findByEmail: jest.fn(async () => [{ id: "cus_victim", email: "victim@example.com", metadata: {} }]),
+      updateMetadata: jest.fn(),
+      create: jest.fn(async () => ({ id: "cus_new", email: "victim@example.com" })),
+      listActiveSubscriptions: jest.fn(async () => []),
+    };
+    const resolver = createStripeBillingAccountResolver({ stripe });
+    await expect(resolver.resolveOrCreateCustomer({ userId: "attacker", email: "victim@example.com", claims })).resolves.toEqual({ customerId: "cus_new" });
+    expect(stripe.findByEmail).not.toHaveBeenCalled();
+    expect(stripe.updateMetadata).not.toHaveBeenCalled();
   });
 });

@@ -59,6 +59,12 @@ export interface StripeBillingAccountResolverOptions {
   now?: () => Date;
 }
 
+/** `email_verified` as Cognito writes it and as a Clerk JWT template can; anything else is unverified. */
+function hasVerifiedEmail(user: AuthenticatedUser): boolean {
+  const verified = user.claims?.email_verified;
+  return verified === true || verified === "true";
+}
+
 /**
  * Factory for the default Stripe-backed resolver. The returned object
  * satisfies `BillingAccountResolver`.
@@ -78,10 +84,12 @@ export function createStripeBillingAccountResolver(
       return { customerId: byMetadata.id };
     }
 
-    // 2. Email backfill: only applies when email is present AND exactly
-    //    one customer matches AND that customer is not already claimed
-    //    by a different appUserId.
-    if (user.email) {
+    // 2. Email backfill: only applies when the token says the email is
+    //    verified AND exactly one customer matches AND that customer is not
+    //    already claimed by a different appUserId. An unverified email is
+    //    whatever the caller typed: linking on it would hand them someone
+    //    else's invoices, payment method and cancellation.
+    if (user.email && hasVerifiedEmail(user)) {
       const byEmail = await stripe.findByEmail(user.email);
       const unclaimed = byEmail.filter((c) => {
         const owner = c.metadata?.appUserId;

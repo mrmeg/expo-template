@@ -52,16 +52,17 @@ export const MEDIA_CONTENT_TYPE_ALLOWLIST = {
 } as const;
 
 /**
- * How a video finds its thumbnail: the same ID under `thumbnails/`, so
- * `videos/01ABC.mov` pairs with `thumbnails/01ABC.jpg`. The upload queue names
+ * How a video finds its thumbnail: the same owner and ID under `thumbnails/`, so
+ * `videos/<user>/01ABC.mov` pairs with `thumbnails/<user>/01ABC.jpg`. The upload queue names
  * thumbnails this way, the server deletes them with their video, and the media
  * tab joins the two lists by it.
  */
 export const VIDEO_THUMBNAIL_PAIRING: VideoThumbnailPairing = {
   thumbnailPrefix: MEDIA_PATHS.thumbnails,
+  sourcePrefixes: [MEDIA_PATHS.videos, MEDIA_PATHS.uploads, MEDIA_PATHS.avatars],
 };
 
-/** `videos/01ABC.mov` -> `thumbnails/01ABC.jpg`. */
+/** `videos/<user>/01ABC.mov` -> `thumbnails/<user>/01ABC.jpg`. */
 export function getVideoThumbnailKey(videoKey: string): string {
   return videoThumbnailKey(videoKey, VIDEO_THUMBNAIL_PAIRING);
 }

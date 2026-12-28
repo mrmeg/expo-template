@@ -58,7 +58,8 @@ export function ensureAuthBootstrapped(
   else provider = null;
 
   if (provider === "clerk") {
-    const verifier = createClerkTokenVerifier({ secretKey: clerkSecretKey! });
+    const authorizedParties = env.CLERK_AUTHORIZED_PARTIES?.split(",").map((origin) => origin.trim().replace(/\/$/, "")).filter(Boolean);
+    const verifier = createClerkTokenVerifier({ secretKey: clerkSecretKey!, authorizedParties });
     setTokenVerifier(verifier);
     return verifier;
   }

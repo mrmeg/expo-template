@@ -62,7 +62,7 @@ describe("createClerkTokenVerifier", () => {
     });
   });
 
-  it("maps email and username when the JWT template adds them", async () => {
+  it("maps email and username when the customized session token has them", async () => {
     const verifier = clerkVerifier();
     const token = clerkToken({ sub: "user_2abc", email: "ada@example.com", username: "ada" });
 
@@ -71,6 +71,40 @@ describe("createClerkTokenVerifier", () => {
       email: "ada@example.com",
       username: "ada",
     });
+  });
+
+  it.each([
+    ["a JWT template's", "cl_B7d4PD222AAA"],
+    ["a machine", "cl_B7d4PD333AAA"],
+  ])("refuses %s token, roles and all", async (_kind, cat) => {
+    const token = signJwt(clerkKeys.privateKey, { alg: "RS256", typ: "JWT", kid: "ins_test", cat }, {
+      iss: "https://clerk.example.com",
+      sub: "user_2abc",
+      sid: "sess_123",
+      iat: now() - 5,
+      nbf: now() - 5,
+      exp: now() + 60,
+      roles: ["admin"],
+    });
+    await expect(clerkVerifier().verify(token)).rejects.toThrow();
+  });
+
+  it("refuses a token without a session", async () => {
+    await expect(clerkVerifier().verify(clerkToken({ sub: "user_2abc", sid: undefined }))).rejects.toThrow();
+  });
+
+  it("holds web tokens to authorizedParties, and lets native ones (no azp) through", async () => {
+    const verifier = createClerkTokenVerifier({
+      secretKey: "sk_test_unused",
+      authorizedParties: ["https://app.example.com"],
+      loadBackend: async () => ({
+        verifyToken: ((token: string, options: Parameters<typeof clerkBackend.verifyToken>[1]) =>
+          clerkBackend.verifyToken(token, { ...options, jwtKey: clerkPem })) as typeof clerkBackend.verifyToken,
+      }),
+    });
+    await expect(verifier.verify(clerkToken({ sub: "u", azp: "https://app.example.com" }))).resolves.toMatchObject({ userId: "u" });
+    await expect(verifier.verify(clerkToken({ sub: "u" }))).resolves.toMatchObject({ userId: "u" });
+    await expect(verifier.verify(clerkToken({ sub: "u", azp: "https://evil.example" }))).rejects.toThrow();
   });
 
   it("maps non-string claims to null", async () => {

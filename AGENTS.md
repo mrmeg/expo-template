@@ -20,7 +20,7 @@ unless the user asks for a plan.
 | LLM Examples Index | [`llms-examples.txt`](llms-examples.txt) | Generated raw-URL index of demo routes, screens, components, server files |
 | Template Guide | [`docs/template-modernization-guide.md`](docs/template-modernization-guide.md) | LLM-facing component, screen-template, and modernization reference |
 | Migration Guide | [`docs/migration-guide.md`](docs/migration-guide.md) | Portable, self-contained guide for migrating an external Expo app to this baseline |
-| Upgrading | [`docs/upgrading.md`](docs/upgrading.md) | The steps an app follows to take the current `@mrmeg/expo-ui` and `@mrmeg/expo-metro`; update it in the PR that bumps either |
+| Upgrading | [`docs/upgrading.md`](docs/upgrading.md) | The steps an app follows to take the current `@mrmeg/expo-ui` and `@mrmeg/expo-metro`; update it in the PR that bumps either. Also the template changes an existing app carries over in order, such as media ownership |
 | Server Guide | [`docs/server-guide.md`](docs/server-guide.md) | Server output, rendering, web document scrolling, API routes, the database, operations (`/api/ops`, the Tasks demo), data loaders, middleware, replication checklist |
 | Bundle Analysis | [`docs/bundle-analysis.md`](docs/bundle-analysis.md) | What a first visit costs, the wire budget, export-content, bundle-size and first-load guards, baseline update steps |
 | Styling Engine Comparison | [`docs/styling-engine-comparison.md`](docs/styling-engine-comparison.md) | Measured styling-engine pilots and the decision to keep `StyleSheet` in `@mrmeg/expo-ui` |

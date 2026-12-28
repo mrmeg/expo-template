@@ -3,6 +3,19 @@
 All notable changes to `@mrmeg/expo-media` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0]
+
+### Added
+
+- **`owner` on `createMediaHandlers`: per-user media.** With
+  `owner: (auth) => auth.userId`, keys are `<prefix>/<owner>/<file>`, and
+  upload, read, list and delete are held to the caller's directory before
+  `policy` runs. Handlers without it are unchanged, which means shared: an app
+  with per-user files and allow-all policies lets any user read and delete
+  everyone's, and should add it and move its existing keys.
+- **`sourcePrefixes` on the thumbnail pairing**, so
+  `videos/<owner>/ID.mov` pairs with `thumbnails/<owner>/ID.jpg`.
+
 ## [0.7.0]
 
 ### Changed
