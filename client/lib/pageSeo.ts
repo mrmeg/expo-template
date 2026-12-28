@@ -63,11 +63,25 @@ const GALLERY_APP_PAGES: [string, PageSeo][] = [
   ["/settings", page("Settings", "Settings screen with theme, language, and preferences.")],
 ];
 
+/**
+ * A plain first description for each of an app's own tabs and pages, so a new app
+ * passes `bun run server-html`. Search results show it: write your own here, a
+ * sentence about what each page holds, keyed by its address ("/", "/orders").
+ */
+const OWN_DESCRIPTIONS: Record<string, string> = {};
+
+function ownPageSeo(name: string, label: string): PageSeo {
+  const written = OWN_DESCRIPTIONS[destinationHref(name)];
+  if (name === "index") {
+    return { title: SITE_NAME, description: written ?? `${SITE_NAME} for iOS, Android and the web.` };
+  }
+  return page(label, written ?? `${label} in ${SITE_NAME}.`);
+}
+
 const PAGES = new Map<string, PageSeo>([
-  // An app's own tabs and pages: give each a sentence about what it holds.
   ...[...NAV_DESTINATIONS, ...APP_PAGES].map(({ name, label }): [string, PageSeo] => [
     destinationHref(name),
-    name === "index" ? { title: SITE_NAME } : page(label),
+    ownPageSeo(name, label),
   ]),
   [GALLERY_HOME, GALLERY_SEO],
   ...(IS_GALLERY_APP ? GALLERY_APP_PAGES : []),
