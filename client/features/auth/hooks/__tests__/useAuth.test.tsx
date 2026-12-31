@@ -92,20 +92,25 @@ it("once the unread session is gone, the next try is a real one", async () => {
   expect(mockClient.signIn).toHaveBeenCalledTimes(2);
 });
 
-it.each(["signIn", "signUp", "signInWithEmailCode"] as const)(
-  "another address after an unread sign-in (%s) never opens the first account",
-  async (flow) => {
+it.each([
+  ["signIn", "bob@example.com"],
+  ["signIn", "Ada@example.com"],
+  ["signUp", "bob@example.com"],
+  ["signInWithEmailCode", "bob@example.com"],
+] as const)(
+  "another address after an unread sign-in (%s, %s) never opens the first account",
+  async (flow, email) => {
     offline();
     const hook = await auth();
     expect(await settled(hook.signIn({ email: "ada@example.com", password: "password1" }))).toEqual({ code: "sessionUnread" });
 
     mockClient.getCurrentUser.mockResolvedValue(ADA);
     mockClient[flow].mockRejectedValue({ code: "incorrectCredentials" });
-    expect(await settled<unknown>(hook[flow]({ email: "bob@example.com", password: "password2" }))).toEqual({
+    expect(await settled<unknown>(hook[flow]({ email, password: "password2" }))).toEqual({
       code: "incorrectCredentials",
     });
     expect(mockClient.signOut).toHaveBeenCalledTimes(1);
-    expect(mockClient[flow]).toHaveBeenLastCalledWith(expect.objectContaining({ email: "bob@example.com" }));
+    expect(mockClient[flow]).toHaveBeenLastCalledWith(expect.objectContaining({ email }));
     expect(useAuthStore.getState().user).toBeNull();
   },
 );

@@ -24,7 +24,8 @@ const SESSION_CHANGED = { force: true } as const;
 /** Waits before each new read of a session the provider has just made. */
 const READ_AGAIN_AFTER_MS = [300, 1_200];
 
-const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Case counts: a pool can keep `Ada@` and `ada@` as two accounts. */
+const sameEmail = (a: string, b: string) => a.trim() === b.trim();
 
 const unreadError = () => new AuthError("sessionUnread", "Signed in, but the session could not be read");
 
