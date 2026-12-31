@@ -13,6 +13,8 @@ const mockClient = {
   onAuthChange: () => {},
   getCurrentUser: jest.fn(),
   signIn: jest.fn(),
+  signInWithEmailCode: jest.fn(),
+  signOut: jest.fn(async () => {}),
   signUp: jest.fn(),
   confirmSignInCode: jest.fn(),
   confirmSignUp: jest.fn(),
@@ -38,6 +40,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockClient.getCurrentUser.mockReset();
   mockClient.signIn.mockResolvedValue({ status: "complete" });
+  mockClient.signInWithEmailCode.mockResolvedValue({ status: "needsConfirmation" });
   mockClient.signUp.mockResolvedValue({ status: "complete" });
   mockClient.confirmSignInCode.mockResolvedValue({ status: "complete" });
   mockClient.confirmSignUp.mockResolvedValue({ status: "complete", autoSignedIn: true });
@@ -58,6 +61,8 @@ it.each(["signIn", "confirmSignInCode", "confirmSignUp", "signUp"] as const)(
   async (flow) => {
     offline();
     const hook = await auth();
+    // The code step does not say whose code it is.
+    if (flow === "confirmSignInCode") await hook.signInWithEmailCode({ email: "ada@example.com" });
     const attempt = () =>
       settled<unknown>(hook[flow]({ email: "ada@example.com", password: "password1", code: "123456" }));
     expect(await attempt()).toEqual({ code: "sessionUnread" });
@@ -85,4 +90,35 @@ it("once the unread session is gone, the next try is a real one", async () => {
   mockClient.getCurrentUser.mockResolvedValueOnce(null).mockResolvedValue(ADA);
   expect(await attempt()).toEqual({ value: { status: "complete" } });
   expect(mockClient.signIn).toHaveBeenCalledTimes(2);
+});
+
+it.each(["signIn", "signUp", "signInWithEmailCode"] as const)(
+  "another address after an unread sign-in (%s) never opens the first account",
+  async (flow) => {
+    offline();
+    const hook = await auth();
+    expect(await settled(hook.signIn({ email: "ada@example.com", password: "password1" }))).toEqual({ code: "sessionUnread" });
+
+    mockClient.getCurrentUser.mockResolvedValue(ADA);
+    mockClient[flow].mockRejectedValue({ code: "incorrectCredentials" });
+    expect(await settled<unknown>(hook[flow]({ email: "bob@example.com", password: "password2" }))).toEqual({
+      code: "incorrectCredentials",
+    });
+    expect(mockClient.signOut).toHaveBeenCalledTimes(1);
+    expect(mockClient[flow]).toHaveBeenLastCalledWith(expect.objectContaining({ email: "bob@example.com" }));
+    expect(useAuthStore.getState().user).toBeNull();
+  },
+);
+
+it("a sign-up with no session is done, however late that is known", async () => {
+  const hook = await auth();
+  const attempt = () => settled(hook.signUp({ email: "ada@example.com", password: "password1" }));
+  mockClient.getCurrentUser.mockRejectedValueOnce(new Error("NetworkError")).mockResolvedValue(null);
+  expect(await attempt()).toEqual({ value: { status: "complete" } });
+
+  offline();
+  expect(await attempt()).toEqual({ code: "sessionUnread" });
+  mockClient.getCurrentUser.mockResolvedValue(null);
+  expect(await attempt()).toEqual({ value: { status: "complete" } });
+  expect(mockClient.signUp).toHaveBeenCalledTimes(2);
 });

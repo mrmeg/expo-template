@@ -13,7 +13,8 @@ import { authFormStyles } from "./authFormStyles";
 export interface VerifyEmailFormProps {
   email: string;
   onVerify?: (code: string) => void | Promise<void>;
-  onResendCode?: () => void | Promise<void>;
+  /** False when no code was asked for, so there is nothing to wait for before the next try. */
+  onResendCode?: () => void | Promise<void | boolean>;
   onBack?: () => void;
   onChangeEmail?: () => void;
   loading?: boolean;
@@ -81,7 +82,7 @@ export function VerifyEmailForm({
 
   const handleResend = async () => {
     if (cooldown > 0) return;
-    await onResendCode?.();
+    if ((await onResendCode?.()) === false) return;
     setCooldown(resendCooldown);
   };
 

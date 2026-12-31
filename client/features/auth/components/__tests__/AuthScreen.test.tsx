@@ -848,6 +848,12 @@ describe("AuthScreen", () => {
       expect(mockAuth.confirmSignInCode).toHaveBeenCalledWith({ code: "87654321" });
     });
 
+    it("a resend that was left out starts no wait", async () => {
+      await render(<VerifyEmailForm email={EMAIL} onResendCode={async () => false} />);
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+      expect(screen.getByText("auth.resendCodeLink")).toBeTruthy();
+    });
+
     it("the code field and its button rest while a new code is on its way", async () => {
       await render(<VerifyEmailForm email={EMAIL} resending />);
       expect(codeField().props.editable).toBe(false);

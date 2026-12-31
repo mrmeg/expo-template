@@ -24,44 +24,58 @@ const SESSION_CHANGED = { force: true } as const;
 /** Waits before each new read of a session the provider has just made. */
 const READ_AGAIN_AFTER_MS = [300, 1_200];
 
-/** The provider signed someone in and nobody has been able to read the session since. */
-let signedInUnread = false;
+const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const unreadError = () => new AuthError("sessionUnread", "Signed in, but the session could not be read");
+
+/** Whom the provider signed in, while nobody has been able to read that session. */
+let unread: { email: string } | null = null;
+/** Who the sign-in code on its way is for: the code step does not say. */
+let codeSentTo = "";
+
+/** One forced read of the session: there is one, there is none, or it could not tell. */
+async function readSession(): Promise<"in" | "none" | "unread"> {
+  await useAuthStore.getState().initialize(SESSION_CHANGED);
+  const { state, sessionUnread } = useAuthStore.getState();
+  if (state === "authenticated") return "in";
+  return sessionUnread ? "unread" : "none";
+}
 
 /**
  * Read the session the provider has just made. Resolves only when the store has
  * the person, so that a caller that closes a form or opens a page is right to;
- * else rejects with `sessionUnread`.
+ * else rejects with `sessionUnread`. With `optional`, none is an answer too.
  */
-async function openSession(): Promise<void> {
-  const read = async () => {
-    await useAuthStore.getState().initialize(SESSION_CHANGED);
-    return useAuthStore.getState().state === "authenticated";
-  };
-  signedInUnread = true;
-  let known = await read();
-  for (const wait of READ_AGAIN_AFTER_MS) {
-    if (known) break;
-    await new Promise((resolve) => setTimeout(resolve, wait));
-    known = await read();
+async function openSession(email: string, { optional = false } = {}): Promise<void> {
+  unread = { email };
+  for (const wait of [0, ...READ_AGAIN_AFTER_MS]) {
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+    const session = await readSession();
+    if (session === "in" || (optional && session === "none")) {
+      unread = null;
+      return;
+    }
   }
-  if (!known) throw new AuthError("sessionUnread", "Signed in, but the session could not be read");
-  signedInUnread = false;
+  throw unreadError();
 }
 
 /**
  * The next try after `sessionUnread`. The password or the code was accepted and
- * a code works once, so read the session again rather than send it again. False
- * when there is nothing to resume.
+ * a code works once, so read the session again rather than send it again.
+ * "nothing" when no such session waits. One of somebody else is signed out: the
+ * person typed another address, and must not end up in the first account.
  */
-async function resumeSession(): Promise<boolean> {
-  if (!signedInUnread) return false;
-  await useAuthStore.getState().initialize(SESSION_CHANGED);
-  const { state, sessionUnread } = useAuthStore.getState();
-  if (state !== "authenticated" && sessionUnread) {
-    throw new AuthError("sessionUnread", "Signed in, but the session could not be read");
+async function resumeSession(client: AuthClient, email: string): Promise<"in" | "none" | "nothing"> {
+  if (!unread) return "nothing";
+  if (!sameEmail(unread.email, email)) {
+    await client.signOut();
+    unread = null;
+    return "nothing";
   }
-  signedInUnread = false;
-  return state === "authenticated";
+  const session = await readSession();
+  if (session === "unread") throw unreadError();
+  unread = null;
+  return session;
 }
 
 export function useAuth() {
@@ -80,10 +94,10 @@ export function useAuth() {
    */
   const handleSignIn = useCallback(async ({ email, password }: { email: string; password: string }) => {
     const client = await requireAuthClient();
-    if (await resumeSession()) return { status: "complete" } as const;
+    if ((await resumeSession(client, email)) === "in") return { status: "complete" } as const;
     const result = await client.signIn({ email, password });
 
-    if (result.status === "complete") await openSession();
+    if (result.status === "complete") await openSession(email);
 
     return result;
   }, []);
@@ -95,10 +109,11 @@ export function useAuth() {
    */
   const handleSignInWithEmailCode = useCallback(async ({ email }: { email: string }) => {
     const client = await requireAuthClient();
-    if (await resumeSession()) return { status: "complete" } as const;
+    if ((await resumeSession(client, email)) === "in") return { status: "complete" } as const;
+    codeSentTo = email;
     const result = await client.signInWithEmailCode({ email });
 
-    if (result.status === "complete") await openSession();
+    if (result.status === "complete") await openSession(email);
 
     return result;
   }, []);
@@ -110,10 +125,10 @@ export function useAuth() {
    */
   const handleConfirmSignInCode = useCallback(async ({ code }: { code: string }) => {
     const client = await requireAuthClient();
-    if (await resumeSession()) return { status: "complete" } as const;
+    if ((await resumeSession(client, codeSentTo)) === "in") return { status: "complete" } as const;
     const result = await client.confirmSignInCode({ code });
 
-    await openSession();
+    await openSession(codeSentTo);
 
     return result;
   }, []);
@@ -143,21 +158,20 @@ export function useAuth() {
     password?: string;
   }) => {
     const client = await requireAuthClient();
-    if (await resumeSession()) return { status: "complete" } as const;
+    // None is an answer here: the account exists and the pool made no session.
+    // Signing up again would say that the address is taken.
+    if ((await resumeSession(client, email)) !== "nothing") return { status: "complete" } as const;
     const result = await client.signUp({ email, password });
 
     if (result.status === "complete") {
-      await initialize(SESSION_CHANGED);
-      // Certain that there is none is an answer here: the pool confirmed the
-      // account and made no session. Only a read that failed is tried again.
-      if (useAuthStore.getState().sessionUnread) await openSession();
+      await openSession(email, { optional: true });
     } else {
       // Store email for verification screen
       setPendingVerificationEmail(email);
     }
 
     return result;
-  }, [initialize, setPendingVerificationEmail]);
+  }, [setPendingVerificationEmail]);
 
   /**
    * Confirm sign up with verification code
@@ -170,11 +184,11 @@ export function useAuth() {
     code: string;
   }) => {
     const client = await requireAuthClient();
-    if (await resumeSession()) return { status: "complete", autoSignedIn: true } as const;
+    if ((await resumeSession(client, email)) === "in") return { status: "complete", autoSignedIn: true } as const;
     const result = await client.confirmSignUp({ email, code });
 
     setPendingVerificationEmail(null);
-    if (result.autoSignedIn) await openSession();
+    if (result.autoSignedIn) await openSession(email);
 
     return result;
   }, [setPendingVerificationEmail]);

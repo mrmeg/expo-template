@@ -653,6 +653,16 @@ export function AuthScreen({
     }
   };
 
+  /** Resolves to whether it asked for a code: a tap left out by the lock must not start the wait for the next. */
+  const resend = (ask: () => Promise<void>) => async () => {
+    let asked = false;
+    await oneAtATime(async () => {
+      asked = true;
+      await ask();
+    })();
+    return asked;
+  };
+
   // Navigation helpers
   const goToSignIn = () =>
     update({
@@ -711,12 +721,12 @@ export function AuthScreen({
       onSignIn={oneAtATime(handleSignIn)}
       onEmailCodeSignIn={emailCodes ? oneAtATime(handleContinueWithEmail) : undefined}
       onConfirmSignInCode={oneAtATime(handleConfirmSignInCode)}
-      onResendSignInCode={oneAtATime(handleResendSignInCode)}
+      onResendSignInCode={resend(handleResendSignInCode)}
       onSocialSignIn={oneAtATime(handleSocialSignIn)}
       onSignUp={oneAtATime(handleSignUp)}
       onPasswordlessSignUp={emailCodes ? oneAtATime(handlePasswordlessSignUp) : undefined}
       onVerify={oneAtATime(handleVerify)}
-      onResendCode={oneAtATime(handleResendCode)}
+      onResendCode={resend(handleResendCode)}
       onForgotPassword={oneAtATime(handleForgotPassword)}
       onResetPassword={oneAtATime(handleResetPassword)}
       goToSignIn={goToSignIn}
@@ -832,12 +842,12 @@ function AuthViewFields({
   onSignIn: (data: { email: string; password: string }) => Promise<void>;
   onEmailCodeSignIn?: (data: { email: string }) => Promise<void>;
   onConfirmSignInCode: (code: string) => Promise<void>;
-  onResendSignInCode: () => Promise<void>;
+  onResendSignInCode: () => Promise<boolean>;
   onSocialSignIn: (provider: "google" | "apple" | "github") => Promise<void>;
   onSignUp: (data: { name: string; email: string; password: string }) => Promise<void>;
   onPasswordlessSignUp?: (data: { name: string; email: string }) => Promise<void>;
   onVerify: (code: string) => Promise<void>;
-  onResendCode: () => Promise<void>;
+  onResendCode: () => Promise<boolean>;
   onForgotPassword: (email: string) => Promise<void>;
   onResetPassword: (data: { code: string; newPassword: string }) => Promise<void>;
   goToSignIn: () => void;
