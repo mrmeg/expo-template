@@ -81,9 +81,6 @@ const ERROR_CODE_BY_NAME: Record<string, AuthErrorCode> = {
   CodeMismatchException: "codeMismatch",
   ExpiredCodeException: "codeExpired",
   LimitExceededException: "limitExceeded",
-  // Amplify, asked to confirm a sign-in it has no challenge for: the code's
-  // sign-in was started before a reload, or ran out.
-  SignInException: "codeExpired",
 };
 
 /**
@@ -323,7 +320,14 @@ export function createCognitoAuthClient(
     async confirmSignInCode({ code }): Promise<{ status: "complete" }> {
       return withAuthErrors(async () => {
         const { confirmSignIn } = await auth();
-        const result = await confirmSignIn({ challengeResponse: code });
+        const result = await confirmSignIn({ challengeResponse: code }).catch((error: unknown) => {
+          // Amplify has no challenge to answer: the sign-in was started before a
+          // reload, or ran out. Other calls throw this name for other reasons.
+          if ((error as { name?: unknown } | null)?.name === "SignInException") {
+            throw new AuthError("codeExpired", "No sign-in is waiting for a code");
+          }
+          throw error;
+        });
         if (result.isSignedIn) return { status: "complete" };
 
         // Cognito re-issues the same challenge on a wrong code instead of

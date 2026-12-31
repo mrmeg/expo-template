@@ -30,6 +30,10 @@ const unreadError = () => new AuthError("sessionUnread", "Signed in, but the ses
 
 /** Whom the provider signed in, while nobody has been able to read that session. */
 let unread: { email: string } | null = null;
+// Read by anyone, the provider's change events included, it is not unread any more.
+useAuthStore.subscribe(({ state }) => {
+  if (state === "authenticated") unread = null;
+});
 /** Who the sign-in code on its way is for: the code step does not say. */
 let codeSentTo = "";
 

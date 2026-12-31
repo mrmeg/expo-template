@@ -854,6 +854,19 @@ describe("AuthScreen", () => {
       expect(screen.getByText("auth.resendCodeLink")).toBeTruthy();
     });
 
+    it("a resend that failed can be tried again at once; one that worked waits", async () => {
+      mockExistingAccount();
+      mockAuth.signInWithEmailCode.mockResolvedValue({ status: "needsConfirmation" });
+      await render(<AuthScreen />);
+      await requestEmailCode();
+      mockAuth.signInWithEmailCode.mockRejectedValueOnce(new AuthError("limitExceeded", "raw"));
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+      expect(screen.getByText("errors.tooManyAttempts")).toBeTruthy();
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+      expect(mockAuth.signInWithEmailCode).toHaveBeenCalledTimes(3);
+      expect(screen.queryByText("auth.resendCodeLink")).toBeNull();
+    });
+
     it("the code field and its button rest while a new code is on its way", async () => {
       await render(<VerifyEmailForm email={EMAIL} resending />);
       expect(codeField().props.editable).toBe(false);

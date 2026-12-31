@@ -423,17 +423,19 @@ export function AuthScreen({
     }
   };
 
-  const handleResendSignInCode = async () => {
-    if (!pendingEmail) return;
+  const handleResendSignInCode = async (): Promise<boolean> => {
+    if (!pendingEmail) return false;
 
     update({ resending: true, error: "" });
 
     try {
       const result = await signInWithEmailCode({ email: pendingEmail });
-      if (result.status === "complete") return onAuthenticated?.();
-      startCodeOver();
+      if (result.status === "complete") onAuthenticated?.();
+      else startCodeOver();
+      return true;
     } catch (err: any) {
       update({ error: describeError(err, t, "errors.sendCodeFailed") });
+      return false;
     } finally {
       update({ resending: false });
     }
@@ -590,16 +592,18 @@ export function AuthScreen({
     }
   };
 
-  const handleResendCode = async () => {
-    if (!pendingEmail) return;
+  const handleResendCode = async (): Promise<boolean> => {
+    if (!pendingEmail) return false;
 
     update({ resending: true, error: "" });
 
     try {
       await resendCode(pendingEmail);
       startCodeOver();
+      return true;
     } catch (err: any) {
       update({ error: describeError(err, t, "errors.sendCodeFailed") });
+      return false;
     } finally {
       update({ resending: false });
     }
@@ -653,14 +657,13 @@ export function AuthScreen({
     }
   };
 
-  /** Resolves to whether it asked for a code: a tap left out by the lock must not start the wait for the next. */
-  const resend = (ask: () => Promise<void>) => async () => {
-    let asked = false;
+  /** Resolves to whether a code was sent: a tap the lock left out, or a failure, starts no wait for the next. */
+  const resend = (ask: () => Promise<boolean>) => async () => {
+    let sent = false;
     await oneAtATime(async () => {
-      asked = true;
-      await ask();
+      sent = await ask();
     })();
-    return asked;
+    return sent;
   };
 
   // Navigation helpers

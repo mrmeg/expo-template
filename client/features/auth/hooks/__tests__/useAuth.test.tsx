@@ -122,3 +122,16 @@ it("a sign-up with no session is done, however late that is known", async () => 
   expect(await attempt()).toEqual({ value: { status: "complete" } });
   expect(mockClient.signUp).toHaveBeenCalledTimes(2);
 });
+
+it("a session somebody else read in the meantime is not resumed later", async () => {
+  offline();
+  const hook = await auth();
+  const signUp = () => settled(hook.signUp({ email: "ada@example.com", password: "password1" }));
+  expect(await signUp()).toEqual({ code: "sessionUnread" });
+  // The provider's own event, then a sign-out.
+  useAuthStore.getState().setUser(ADA);
+  useAuthStore.getState().setUser(null);
+  mockClient.getCurrentUser.mockResolvedValue(null);
+  await signUp();
+  expect(mockClient.signUp).toHaveBeenCalledTimes(2);
+});
