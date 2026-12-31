@@ -698,18 +698,36 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
 The showcase's sample avatar `require`s `icon.png`, so it follows the mark
-automatically. The auth screen shows the app's name, not the mark. `__tests__/brandAssets.test.ts` pins the
+automatically. Sign-in shows the mark until the app has a name, then the name ([First run and sign-in](#first-run-and-sign-in)). `__tests__/brandAssets.test.ts` pins the
 sizes and the config wiring.
 
 ## First run and sign-in
 
-Both show a real piece of the product or nothing. They start empty in
-`client/features/app/firstRun.tsx`: `FIRST_RUN_PAGES` (iOS and Android) and
-`SIGN_IN_VISUAL`. Fill them with something the app has, such as today's list or
-a photo of the place. Give
-it a heading that says what it is ("Free lanes today"); rows with no heading look
-pasted in. Leave out a page that has nothing to show: an icon over a
-heading and a gray sentence is the first screen of every generated app.
+Both show a real piece of the product or nothing.
+
+**First run:** `FIRST_RUN_PAGES` in `client/features/app/firstRun.tsx` (iOS and Android)
+starts empty. Fill it with something the app has, such as today's list or a photo of the
+place. Give it a heading that says what it is ("Free lanes today"); rows with no heading
+look pasted in. Leave out a page that has nothing to show: an icon over a heading and a
+gray sentence is the first screen of every generated app.
+
+**Sign-in:** its face is one file, `client/features/auth/signInFace.tsx`, which the page,
+the dialog and the sheet all read:
+
+- `SignInLockup` is the logo or name over the form. A named app starts with its name.
+- `SignInPanel` says what an account is for, beside the form or under it on a phone. A named
+  app starts with none. Use a real piece of the product, or `AccountKeeps` with one to three
+  things an account really keeps today. No promises, no feature list.
+
+What the forms hold to, so that every step looks like the same page:
+
+- One filled button per step. The first step is the email field and nothing competes with it;
+  password, new account and reset are text links under it.
+- Title, field, button and links share one left edge and one width. Fields and the button are
+  48 tall, and a step never changes the width.
+- An error stands with the field or form it is about, names the problem and says what to do.
+- `openSignIn(title)` asks over the current screen, with a title in that screen's words
+  ("Sign in to keep your list"): a dialog on web from 768 wide, a sheet elsewhere.
 
 ## Looks
 
@@ -755,7 +773,8 @@ Package details are in
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
 6. Wordmark: `client/features/navigation/Wordmark.tsx` shows the app's name once
-   `.env` has one. Put the logo there.
+   `.env` has one. Put the logo there. Sign-in has its own, with the
+   panel beside the form: `client/features/auth/signInFace.tsx`.
 7. Email: the brand in `server/email/brand.ts` reads `.env`, so set
    `EXPO_PUBLIC_APP_URL` (the public https origin that serves
    `public/email/logo.png`), `SES_FROM_EMAIL`, `SUPPORT_EMAIL`,
@@ -1290,7 +1309,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.50.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.51.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -1309,8 +1328,8 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.50.1` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.49.0` never picks up 0.50. Then read the lockfile's diff: the install can also
+1. Set the range to `^0.51.0` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.50.0` never picks up 0.51. Then read the lockfile's diff: the install can also
    move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
    caret). That changes the native fingerprint, so put the old version back, or plan a
    build instead of an over-the-air update.
@@ -1503,6 +1522,23 @@ follow the "Consumer migration" sections of the
 - **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
 
 ## Template changes to carry into an existing app
+
+### Sign-in with the app's own face (needs `@mrmeg/expo-ui` 0.51.0)
+
+One layout for every step, a panel that says what an account is for, and a prompt over the
+current screen: a dialog on wide web, a sheet elsewhere. A kit update alone brings only the
+full-width code field. An app that never took the template's forms can take just that:
+`<InputOTP fullWidth label="…" />`.
+
+1. Take `client/features/auth/` with `signInFace.tsx`, `signInPrompt.ts` and
+   `components/`, `client/features/app/SignInPromptHost.tsx` and its line in
+   `RootLayout.tsx`, and the `auth`, `errors` and `signInFace` strings.
+2. Give it the app's face in `client/features/auth/signInFace.tsx`: the logo, and the panel.
+   `SIGN_IN_VISUAL` is gone from `firstRun.tsx`; what it held goes in `SignInPanel`, and
+   `<AuthScreen visual>` is no longer a prop.
+3. Where a button needs an account, call `openSignIn("Sign in to keep your list")` instead of
+   sending the person to another page. The prompt closes by itself once they are signed in.
+4. The last digit of a code now submits it, so drop a test step that also presses the button.
 
 ### Emails that follow the app's design (`@mrmeg/email` 0.2.0)
 
@@ -2342,6 +2378,12 @@ One component for the whole code, in place of a row of separate inputs.
 The hidden input and digit cells read their accessible names through `configureExpoUiI18n` (`otp.input` and `otp.digit`); pass `accessibilityLabel` to name the input yourself, and `cellLabel={(position, total) => …}` to name the cells.
 
 Cells draw their edge in `input`, like `TextInput`. `cellStyle` styles every cell (`borderColor`, `borderWidth`, `borderRadius`, `backgroundColor`) and `focusedStyle`, the name `TextInput` uses, is merged over it on the cell that takes the next digit while the code is focused; the error color still wins over a `borderColor` you set.
+
+In a form, pass `fullWidth`: the cells share the container's width at touch-target height, so eight fit a 320 pt phone and six line up with the form's fields and button. The real text field then lies over the cells, so a long press offers Paste, "1234 5678" pastes whole, and a screen reader meets one field in place of a row of buttons (`cellLabel` is not used). `label` draws a label above the cells and names the input; `testID`, `onSubmitEditing` and `returnKeyType` go to the text field.
+
+```tsx
+<InputOTP fullWidth label="Sign-in code" length={8} value={code} onChangeText={setCode} onComplete={signIn} />
+```
 
 ---
 

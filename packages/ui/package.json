@@ -1,6 +1,6 @@
 {
   "name": "@mrmeg/expo-ui",
-  "version": "0.50.1",
+  "version": "0.51.0",
   "private": false,
   "description": "Reusable Expo and React Native UI primitives.",
   "keywords": [

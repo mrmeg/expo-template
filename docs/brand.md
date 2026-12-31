@@ -259,18 +259,36 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
 The showcase's sample avatar `require`s `icon.png`, so it follows the mark
-automatically. The auth screen shows the app's name, not the mark. `__tests__/brandAssets.test.ts` pins the
+automatically. Sign-in shows the mark until the app has a name, then the name ([First run and sign-in](#first-run-and-sign-in)). `__tests__/brandAssets.test.ts` pins the
 sizes and the config wiring.
 
 ## First run and sign-in
 
-Both show a real piece of the product or nothing. They start empty in
-`client/features/app/firstRun.tsx`: `FIRST_RUN_PAGES` (iOS and Android) and
-`SIGN_IN_VISUAL`. Fill them with something the app has, such as today's list or
-a photo of the place. Give
-it a heading that says what it is ("Free lanes today"); rows with no heading look
-pasted in. Leave out a page that has nothing to show: an icon over a
-heading and a gray sentence is the first screen of every generated app.
+Both show a real piece of the product or nothing.
+
+**First run:** `FIRST_RUN_PAGES` in `client/features/app/firstRun.tsx` (iOS and Android)
+starts empty. Fill it with something the app has, such as today's list or a photo of the
+place. Give it a heading that says what it is ("Free lanes today"); rows with no heading
+look pasted in. Leave out a page that has nothing to show: an icon over a heading and a
+gray sentence is the first screen of every generated app.
+
+**Sign-in:** its face is one file, `client/features/auth/signInFace.tsx`, which the page,
+the dialog and the sheet all read:
+
+- `SignInLockup` is the logo or name over the form. A named app starts with its name.
+- `SignInPanel` says what an account is for, beside the form or under it on a phone. A named
+  app starts with none. Use a real piece of the product, or `AccountKeeps` with one to three
+  things an account really keeps today. No promises, no feature list.
+
+What the forms hold to, so that every step looks like the same page:
+
+- One filled button per step. The first step is the email field and nothing competes with it;
+  password, new account and reset are text links under it.
+- Title, field, button and links share one left edge and one width. Fields and the button are
+  48 tall, and a step never changes the width.
+- An error stands with the field or form it is about, names the problem and says what to do.
+- `openSignIn(title)` asks over the current screen, with a title in that screen's words
+  ("Sign in to keep your list"): a dialog on web from 768 wide, a sheet elsewhere.
 
 ## Looks
 
@@ -316,7 +334,8 @@ Package details are in
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
 6. Wordmark: `client/features/navigation/Wordmark.tsx` shows the app's name once
-   `.env` has one. Put the logo there.
+   `.env` has one. Put the logo there. Sign-in has its own, with the
+   panel beside the form: `client/features/auth/signInFace.tsx`.
 7. Email: the brand in `server/email/brand.ts` reads `.env`, so set
    `EXPO_PUBLIC_APP_URL` (the public https origin that serves
    `public/email/logo.png`), `SES_FROM_EMAIL`, `SUPPORT_EMAIL`,
