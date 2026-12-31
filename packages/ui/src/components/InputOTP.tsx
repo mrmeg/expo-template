@@ -430,7 +430,9 @@ const createStyles = (theme: Theme) =>
     clearInput: {
       ...StyleSheet.absoluteFill,
       padding: 0,
-      color: "transparent",
+      // Not "transparent": Android reads color 0 as no color at all and prints
+      // the code in black, 1 px high, in the first cell. Clear white is a color.
+      color: "#ffffff00",
       backgroundColor: "transparent",
       // Safari on iPhone zooms the page in on a field under 16 px.
       fontSize: Platform.OS === "web" ? 16 : 1,
