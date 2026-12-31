@@ -18,6 +18,8 @@ import { notify } from "@mrmeg/expo-ui/state";
 
 import { addSampleTasks, completeTask, createTask, removeTask, reopenTask, tasksBoard } from "@/core/tasks/operations";
 import { Seo } from "@/client/components/Seo";
+import { track } from "@/client/lib/analytics";
+import { useScreenViewed } from "@/client/lib/analytics/useScreenViewed";
 import { SITE_NAME } from "@/client/lib/pageSeo";
 import { opsClient } from "@/client/lib/ops/client";
 import { opJournaledMutation } from "@/client/lib/ops/mutations";
@@ -56,6 +58,7 @@ function WebTasksScreen() {
 function TasksBody({ loaded }: { loaded: Parameters<typeof useTasksBoard>[0] }) {
   const { t } = useTranslation();
   const { view, refetch } = useTasksBoard(loaded);
+  useScreenViewed("tasks");
 
   return (
     <Screen edges={["bottom"]} scroll scrollComponent={NativeHeaderScrollView} padded={false} contentContainerStyle={styles.content} scrollProps={{ keyboardShouldPersistTaps: "handled" }}>
@@ -143,6 +146,7 @@ function Board({ board }: { board: TasksBoard }) {
   });
 
   const undo = (journalId: string) => {
+    track("undo_pressed", { screen: "tasks" });
     opsClient
       .undo(journalId)
       .then(() => queryClient.invalidateQueries({ queryKey: [tasksBoard.name] }))

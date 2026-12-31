@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getAuthClient } from "../provider";
 import { rememberSignedIn } from "./sessionHint";
+import { resetAnalytics } from "@/client/lib/analytics";
 import { logDev } from "@/client/lib/devtools";
 
 export interface User {
@@ -142,6 +143,8 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       try {
         set({ state: "loading", error: null });
         const client = await getAuthClient();
+        // While the token still works: the last events belong to this person.
+        await resetAnalytics();
         await client?.signOut();
         set({
           user: null,

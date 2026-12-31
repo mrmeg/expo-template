@@ -1,13 +1,16 @@
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import { usePathname } from "expo-router";
 import { closeFloatingOverlays } from "@mrmeg/expo-ui/lib";
+import { trackRoute } from "@/client/lib/analytics";
 import { recordPathname } from "@/client/lib/clientNavigation";
 
 /**
  * Feeds the current pathname to `client/lib/clientNavigation.ts`, which lets a
  * screen tell "the visitor arrived here" (must render exactly what the exported
  * HTML shell did) from "the visitor navigated here" (free to defer expensive
- * work), and closes the menus, popovers and dialogs the last screen left open.
+ * work), closes the menus, popovers and dialogs the last screen left open, and
+ * reports the route to analytics on native.
  *
  * Its own component, rendering nothing, for one reason: `usePathname()`
  * subscribes to expo-router's route store, so calling it in `RootLayoutContent`
@@ -34,6 +37,7 @@ export function RouteIdentityObserver() {
     // the screen that opened it. Query changes keep it open, so a filter menu can
     // write to the address.
     closeFloatingOverlays({ dialogs: true });
+    if (Platform.OS !== "web") trackRoute(pathname);
   }, [pathname]);
 
   return null;
