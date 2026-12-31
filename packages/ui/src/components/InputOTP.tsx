@@ -311,7 +311,6 @@ function InputOTP({
         <View>
           <View
             style={styles.cellRow}
-            pointerEvents="none"
             aria-hidden
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
@@ -451,6 +450,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.text,
     },
     cellRow: {
+      pointerEvents: "none",
       flexDirection: "row",
       gap: CELL_GAP,
     },
