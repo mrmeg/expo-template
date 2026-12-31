@@ -128,6 +128,7 @@ export function AuthSocialButtons({
 
 const styles = StyleSheet.create({
   control: {
+    // eslint-disable-next-line expo-ui/no-restyle -- the kit's tallest button is 40; a form's one main action is as tall as its fields
     minHeight: AUTH_CONTROL_HEIGHT,
   },
   links: {

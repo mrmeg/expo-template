@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState, useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { spacing } from "@mrmeg/expo-ui/constants";
@@ -106,9 +106,11 @@ export function VerifyEmailForm({
 
       <AuthLinks>
         {cooldown > 0 ? (
-          <SansSerifText size="base" style={[authFormStyles(theme).mutedText, styles.cooldown]}>
-            {t("auth.resendIn", { count: cooldown })}
-          </SansSerifText>
+          <View style={styles.cooldown}>
+            <SansSerifText size="base" style={authFormStyles(theme).mutedText}>
+              {t("auth.resendIn", { count: cooldown })}
+            </SansSerifText>
+          </View>
         ) : (
           <AuthTextLink onPress={handleResend} disabled={loading || resending}>
             {resending ? t("auth.sending") : t("auth.resendCodeLink")}
@@ -128,6 +130,7 @@ export function VerifyEmailForm({
 const styles = StyleSheet.create({
   // As tall as the link it stands in for, so the row stays where it is.
   cooldown: {
-    lineHeight: spacing.touchTarget,
+    minHeight: spacing.touchTarget,
+    justifyContent: "center",
   },
 });

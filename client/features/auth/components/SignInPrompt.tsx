@@ -47,7 +47,7 @@ export function SignInPrompt() {
     return (
       <BottomSheet open={open} onOpenChange={setOpen} snapPoints={["92%"]} closeLabel={t("auth.closeSignIn")}>
         <BottomSheet.Content testID="sign-in-sheet">
-          <BottomSheet.Header style={styles.sheetBar}>
+          <BottomSheet.Header>
             <SignInLockup />
           </BottomSheet.Header>
           {/* The forms bring the gutter. */}
@@ -84,10 +84,6 @@ export function SignInPrompt() {
 }
 
 const styles = StyleSheet.create({
-  sheetBar: {
-    borderBottomWidth: 0,
-    paddingBottom: 0,
-  },
   sheetForms: {
     paddingHorizontal: 0,
   },
@@ -102,7 +98,6 @@ const styles = StyleSheet.create({
     width: 1,
     height: 1,
     overflow: "hidden",
-    opacity: 0,
   },
   dialogBar: {
     flexDirection: "row",
