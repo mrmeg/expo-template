@@ -310,7 +310,7 @@ function InputOTP({
       {fullWidth ? (
         <View>
           <View
-            style={styles.cellRow}
+            style={[styles.cellRow, styles.cellRowUnderField]}
             aria-hidden
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
@@ -450,9 +450,12 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.text,
     },
     cellRow: {
-      pointerEvents: "none",
       flexDirection: "row",
       gap: CELL_GAP,
+    },
+    // Under the field, which takes every press.
+    cellRowUnderField: {
+      pointerEvents: "none",
     },
     errorText: {
       // Regular weight — StyledText's default resolves the family through the
