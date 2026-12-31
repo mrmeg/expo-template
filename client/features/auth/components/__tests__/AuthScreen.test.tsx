@@ -188,7 +188,6 @@ describe("AuthScreen", () => {
     expect(screen.getByTestId("verify-email-code-input")).toBeTruthy();
 
     await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "123456");
-    await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
     // Both pending fields survived the view switch: the code goes out with the
     // pending email, and the stored password drives the follow-up sign-in.
@@ -213,7 +212,7 @@ describe("AuthScreen", () => {
     await render(<AuthScreen />);
     await submitSignIn();
 
-    expect(screen.getByText("Incorrect email or password.")).toBeTruthy();
+    expect(screen.getByText("errors.incorrectCredentials")).toBeTruthy();
     expect(screen.queryByText("raw message")).toBeNull();
   });
 
@@ -222,12 +221,12 @@ describe("AuthScreen", () => {
 
     await render(<AuthScreen />);
     await submitSignIn();
-    expect(screen.getByText("No account found with this email.")).toBeTruthy();
+    expect(screen.getByText("errors.userNotFound")).toBeTruthy();
 
     await fireEvent.press(screen.getByText("auth.forgotPassword"));
 
     expect(screen.getByTestId("forgot-password-email-input")).toBeTruthy();
-    expect(screen.queryByText("No account found with this email.")).toBeNull();
+    expect(screen.queryByText("errors.userNotFound")).toBeNull();
   });
 
   it("navigates from sign-in to sign-up and back", async () => {
@@ -261,7 +260,6 @@ describe("AuthScreen", () => {
     expect(mockAuth.resendCode).not.toHaveBeenCalled();
 
     await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "12345678");
-    await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
     expect(mockAuth.confirmSignInCode).toHaveBeenCalledWith({ code: "12345678" });
     expect(onAuthenticated).toHaveBeenCalledTimes(1);
@@ -303,9 +301,8 @@ describe("AuthScreen", () => {
     await render(<AuthScreen />);
     await requestEmailCode();
     await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "00000078");
-    await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
-    expect(screen.getByText("Invalid sign-in code. Please try again.")).toBeTruthy();
+    expect(screen.getByText("errors.codeMismatch")).toBeTruthy();
     expect(screen.queryByText("raw message")).toBeNull();
   });
 
@@ -316,7 +313,7 @@ describe("AuthScreen", () => {
     await render(<AuthScreen />);
     await requestEmailCode();
 
-    await fireEvent.press(screen.getByText("auth.backToSignIn"));
+    await fireEvent.press(screen.getByText("auth.useDifferentEmail"));
 
     expect(screen.getByTestId("sign-in-email-code-button")).toBeTruthy();
   });
@@ -353,7 +350,6 @@ describe("AuthScreen", () => {
       expect(mockAuth.signInWithEmailCode).not.toHaveBeenCalled();
 
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       expect(mockAuth.confirmSignUp).toHaveBeenCalledWith({ email: EMAIL, code: "654321" });
       expect(mockAuth.signInWithEmailCode).toHaveBeenCalledWith({ email: EMAIL });
@@ -386,7 +382,6 @@ describe("AuthScreen", () => {
       expect(screen.getByText("auth.verifyEmailButton")).toBeTruthy();
 
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       // Confirmation leads to a sign-in code, not the password view.
       expect(mockAuth.signIn).not.toHaveBeenCalled();
@@ -415,7 +410,7 @@ describe("AuthScreen", () => {
       await render(<AuthScreen />);
       await requestEmailCode();
 
-      expect(screen.getByText("Too many attempts. Please try again later.")).toBeTruthy();
+      expect(screen.getByText("errors.tooManyAttempts")).toBeTruthy();
       expect(mockAuth.signInWithEmailCode).not.toHaveBeenCalled();
     });
 
@@ -424,7 +419,7 @@ describe("AuthScreen", () => {
 
       await render(<AuthScreen />);
       await requestEmailCode();
-      await fireEvent.press(screen.getByText("auth.changeIt"));
+      await fireEvent.press(screen.getByText("auth.useDifferentEmail"));
 
       expect(screen.getByTestId("sign-in-email-code-button")).toBeTruthy();
       expect(screen.queryByTestId("sign-up-passwordless-button")).toBeNull();
@@ -513,7 +508,6 @@ describe("AuthScreen", () => {
     expect(screen.getByTestId("verify-email-code-input")).toBeTruthy();
 
     await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-    await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
     expect(mockAuth.confirmSignUp).toHaveBeenCalledWith({ email: EMAIL, code: "654321" });
     // No stored password on this path — auto sign-in is what authenticates.
@@ -537,7 +531,7 @@ describe("AuthScreen", () => {
 
     await render(<AuthScreen initialView="sign-up" />);
     await submitPasswordlessSignUp();
-    await fireEvent.press(screen.getByText("auth.changeIt"));
+    await fireEvent.press(screen.getByText("auth.useDifferentEmail"));
 
     expect(screen.getByTestId("sign-up-passwordless-button")).toBeTruthy();
   });
@@ -548,7 +542,7 @@ describe("AuthScreen", () => {
     await render(<AuthScreen initialView="sign-up" />);
     await submitPasswordSignUp();
 
-    expect(screen.getByText("An account with this email already exists.")).toBeTruthy();
+    expect(screen.getByText("errors.userExists")).toBeTruthy();
   });
 
   describe("passwordless sign-up", () => {
@@ -565,7 +559,6 @@ describe("AuthScreen", () => {
       expect(screen.getByTestId("verify-email-code-input")).toBeTruthy();
 
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       expect(mockAuth.confirmSignUp).toHaveBeenCalledWith({ email: EMAIL, code: "654321" });
       expect(onAuthenticated).toHaveBeenCalledTimes(1);
@@ -582,7 +575,6 @@ describe("AuthScreen", () => {
       await render(<AuthScreen initialView="sign-up" onAuthenticated={onAuthenticated} />);
       await submitPasswordlessSignUp();
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       // The account has no password, so the password sign-in view would be a dead
       // end: a sign-in code goes out for the same address instead.
@@ -591,7 +583,6 @@ describe("AuthScreen", () => {
       expect(screen.getByText("auth.signInWithCodeButton")).toBeTruthy();
 
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "12345678");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       expect(mockAuth.confirmSignInCode).toHaveBeenCalledWith({ code: "12345678" });
       expect(onAuthenticated).toHaveBeenCalledTimes(1);
@@ -607,9 +598,8 @@ describe("AuthScreen", () => {
       await render(<AuthScreen initialView="sign-up" />);
       await submitPasswordlessSignUp();
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
-      expect(screen.getByText("Too many attempts. Please try again later.")).toBeTruthy();
+      expect(screen.getByText("errors.tooManyAttempts")).toBeTruthy();
     });
 
     it("requests a sign-in code when an auto-confirmed pool leaves no session", async () => {
@@ -648,7 +638,7 @@ describe("AuthScreen", () => {
 
     expect(mockAuth.forgotPassword).toHaveBeenCalledWith(EMAIL);
     expect(
-      screen.getByText(`Enter the code sent to ${EMAIL} and choose a new password.`),
+      screen.getByText("auth.resetCodeSentTo"),
     ).toBeTruthy();
 
     await fireEvent.changeText(screen.getByTestId("reset-password-code-input"), "123456");
@@ -703,7 +693,7 @@ describe("AuthScreen", () => {
     );
     await fireEvent.press(screen.getByTestId("reset-password-submit-button"));
 
-    expect(screen.getByText("Invalid code. Please check your email and try again.")).toBeTruthy();
+    expect(screen.getByText("errors.codeMismatch")).toBeTruthy();
   });
 
   it("resends the verification code from the verify view", async () => {
@@ -739,6 +729,7 @@ describe("the form title on web", () => {
     ["an h2 under a page with its own title", 2 as const, 2],
   ])("is %s", async (_name, titleLevel, level) => {
     await render(<AuthScreen titleLevel={titleLevel} />);
-    expect(screen.getAllByRole("header").map((node) => node.props["aria-level"])).toEqual([level]);
+    // The panel's own heading comes after it, always one a page may have more of.
+    expect(screen.getAllByRole("header").map((node) => node.props["aria-level"])).toEqual([level, 2]);
   });
 });

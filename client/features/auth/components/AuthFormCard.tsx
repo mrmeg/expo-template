@@ -6,6 +6,7 @@ import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
+import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { headingProps } from "@/client/lib/headingProps";
 import { authFormStyles } from "./authFormStyles";
@@ -18,9 +19,9 @@ export const AuthTitleLevelContext = createContext<1 | 2>(1);
 
 /**
  * The shell every auth form renders, laid flat on the screen gutter (no card,
- * border or tint): optional logo, a title and description, an inline error line
- * above the fields, the fields themselves, and an optional footer row. The
- * name is kept for the forms and callers that import it.
+ * border or tint) and from one left edge: optional logo, a title and description,
+ * an error above the fields, the fields themselves, and an optional footer row.
+ * The name is kept for the forms and callers that import it.
  *
  * Also owns the "embedded vs standalone" wrapper. Standalone (a form owning the
  * screen) gets a `DismissKeyboard` boundary + centering `ScrollView`; `embedded`
@@ -40,9 +41,9 @@ export interface AuthFormCardProps {
   title: React.ReactNode;
   /** Sub-heading under the title. Omitted entirely when nullish. */
   description?: React.ReactNode;
-  /** Error line rendered above `children`, in the destructive color. Blank/undefined hides it. */
+  /** Error line rendered above `children`, with an icon. Blank/undefined hides it. */
   error?: string;
-  /** Logo element rendered centered above the form. */
+  /** Logo element above the title. */
   logo?: React.ReactNode;
   /** Set to true when the form is embedded in a parent scroll view. */
   embedded?: boolean;
@@ -71,19 +72,22 @@ export function AuthFormCard({
     <View style={styles.formWrapper}>
       {logo && <View style={styles.logoContainer}>{logo}</View>}
       <View style={styles.header}>
-        <StyledText semantic="heading" {...headingProps(titleLevel)} style={styles.title}>
+        <StyledText semantic="title" {...headingProps(titleLevel)} style={styles.title}>
           {title}
         </StyledText>
         {!!description && (
-          <SansSerifText size="base" style={styles.description}>{description}</SansSerifText>
+          <SansSerifText size="body" style={styles.description}>{description}</SansSerifText>
         )}
       </View>
 
       <View style={styles.content}>
         {!!error && (
-          <SansSerifText size="base" accessibilityRole="alert" style={styles.errorText}>
-            {error}
-          </SansSerifText>
+          <View style={styles.error} accessible accessibilityRole="alert">
+            <Icon name="circle-exclamation-point" size={20} color="destructive" decorative />
+            <SansSerifText size="base" fontWeight="medium" style={styles.errorText}>
+              {error}
+            </SansSerifText>
+          </View>
         )}
 
         {children}

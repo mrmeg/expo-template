@@ -15,11 +15,11 @@ import { VerifyEmailForm } from "./VerifyEmailForm";
 const EMAIL_OTP_CODE_LENGTH = 8;
 import { ResetPasswordForm } from "./ResetPasswordForm";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
-import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { useAuth } from "../hooks/useAuth";
 import {
   getSocialAuthProviders,
   isAuthError,
+  type AuthErrorCode,
   type AuthFlowResult,
   type SocialAuthProviderName,
 } from "../provider";
@@ -32,7 +32,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { useNativeHeaderScrollContext } from "@/client/lib/navigation/nativeHeaderScroll";
-import { getAppName } from "@/client/lib/identity";
+import { SignInLockup, SignInPanel } from "../signInFace";
 import { logDev } from "@/client/lib/devtools";
 
 type AuthView =
@@ -91,8 +91,14 @@ interface AuthScreenProps {
   onAuthenticated?: () => void;
   /** The form title's heading level on web: 2 under a page that shows its own title. @default 1 */
   titleLevel?: 1 | 2;
-  /** One real piece of the product, above the form. `AuthGate` passes the app's (`client/features/app/firstRun.tsx`). */
-  visual?: React.ReactNode;
+  /** The first step's heading, when a screen asked for the sign-in ("Sign in to see your tasks"). */
+  signInTitle?: string;
+  /**
+   * The forms alone, for a dialog or a sheet that brings the scrolling, the safe
+   * area and the logo (`SignInPrompt`). It has no panel: the page that asked is
+   * still in view behind it.
+   */
+  inline?: boolean;
 }
 
 async function resendVerificationCode(
@@ -117,28 +123,31 @@ async function isSignedInAfterAll(): Promise<boolean> {
   return useAuthStore.getState().state === "authenticated";
 }
 
-/** Copy for a failed sign-in code request, shared by every path that asks for one. */
-function signInCodeRequestError(err: any): string {
-  const code = isAuthError(err) ? err.code : "unknown";
-  if (code === "userNotFound") return "No account found with this email.";
-  if (code === "limitExceeded") return "Too many attempts. Please try again later.";
-  if (code === "unsupported") return err.message || "Email codes are not available here.";
-  return err.message || "Failed to send a sign-in code. Please try again.";
+/** The provider errors with words of our own, in every form. */
+const ERROR_KEYS: Partial<Record<AuthErrorCode, string>> = {
+  codeExpired: "errors.codeExpired",
+  codeMismatch: "errors.codeMismatch",
+  incorrectCredentials: "errors.incorrectCredentials",
+  invalidPassword: "errors.invalidPassword",
+  limitExceeded: "errors.tooManyAttempts",
+  userExists: "errors.userExists",
+  userNotFound: "errors.userNotFound",
+};
+
+/** What to say about a failed request: our words, else the provider's, else `fallback`. */
+function describeError(err: any, t: (key: string) => string, fallback: string): string {
+  const key = isAuthError(err) ? ERROR_KEYS[err.code] : undefined;
+  return key ? t(key) : err?.message || t(fallback);
 }
 
 export function AuthScreen({
   initialView = "sign-in",
   onAuthenticated,
   titleLevel = 1,
-  visual,
+  signInTitle,
+  inline = false,
 }: AuthScreenProps) {
-  // Screens under the top one stay in the document on web, and only the top
-  // one's title is the page's `<h1>`.
-  const focused = useIsFocused();
   const { t } = useTranslation();
-  const { theme } = useTheme();
-  const styles = themedStyles(theme);
-  const appName = getAppName();
   const {
     signIn,
     signInWithEmailCode,
@@ -244,14 +253,7 @@ export function AuthScreen({
         return;
       }
 
-      // Handle other common errors
-      if (code === "incorrectCredentials") {
-        update({ error: "Incorrect email or password." });
-      } else if (code === "userNotFound") {
-        update({ error: "No account found with this email." });
-      } else {
-        update({ error: err.message || "Failed to sign in. Please try again." });
-      }
+      update({ error: describeError(err, t, "errors.signInFailed") });
     } finally {
       update({ loading: false });
     }
@@ -276,7 +278,7 @@ export function AuthScreen({
     try {
       await requestSignInCode(email);
     } catch (err: any) {
-      update({ error: signInCodeRequestError(err) });
+      update({ error: describeError(err, t, "errors.sendCodeFailed") });
     } finally {
       update({ loading: false });
     }
@@ -305,7 +307,7 @@ export function AuthScreen({
         update({ passwordlessSignUp: false });
         await handleEmailCodeSignIn({ email });
       } else {
-        update({ error: signInCodeRequestError(err) });
+        update({ error: describeError(err, t, "errors.sendCodeFailed") });
       }
     } finally {
       update({ loading: false });
@@ -332,7 +334,7 @@ export function AuthScreen({
         update({ view: "verify-email" });
         return;
       }
-      update({ error: signInCodeRequestError(err) });
+      update({ error: describeError(err, t, "errors.sendCodeFailed") });
     }
   };
 
@@ -344,16 +346,9 @@ export function AuthScreen({
       await confirmSignInCode({ code });
       onAuthenticated?.();
     } catch (err: any) {
-      const errCode = isAuthError(err) ? err.code : "unknown";
-      if (errCode === "codeMismatch") {
-        update({ error: "Invalid sign-in code. Please try again." });
-      } else if (errCode === "codeExpired") {
-        update({ error: "That code has expired. Request a new one." });
-      } else {
-        // Amplify keeps the pending challenge in memory only: after a reload
-        // there is nothing to confirm, and a new code is the way out.
-        update({ error: err.message || "Sign-in failed. Request a new code and try again." });
-      }
+      // Amplify keeps the pending challenge in memory only: after a reload
+      // there is nothing to confirm, and a new code is the way out.
+      update({ error: describeError(err, t, "errors.confirmCodeFailed") });
     } finally {
       update({ loading: false });
     }
@@ -367,7 +362,7 @@ export function AuthScreen({
     try {
       await signInWithEmailCode({ email: pendingEmail });
     } catch (err: any) {
-      update({ error: err.message || "Failed to resend code. Please try again." });
+      update({ error: describeError(err, t, "errors.sendCodeFailed") });
     } finally {
       update({ resending: false });
     }
@@ -443,17 +438,10 @@ export function AuthScreen({
       const result = await signUp({ email: data.email, password: data.password });
       await finishSignUp(result, data.email, passwordless);
     } catch (err: any) {
-      const code = isAuthError(err) ? err.code : "unknown";
-      if (code === "userExists") {
-        update({ error: "An account with this email already exists." });
-      } else if (code === "invalidPassword") {
-        update({ error: "Password does not meet requirements." });
-      } else {
-        // Includes `unsupported`, which is how a pool that has no non-password
-        // first factor rejects a passwordless sign-up; its message names the
-        // requirement, and the form still offers "Add a password".
-        update({ error: err.message || "Failed to create account. Please try again." });
-      }
+      // `unsupported` keeps the provider's message: it is how a pool that has no
+      // non-password first factor rejects a passwordless sign-up, it names the
+      // requirement, and the form still offers "Add a password".
+      update({ error: describeError(err, t, "errors.signUpFailed") });
     } finally {
       update({ loading: false });
     }
@@ -468,7 +456,7 @@ export function AuthScreen({
   // Verify Email
   const handleVerify = async (code: string) => {
     if (!pendingEmail) {
-      update({ error: "Email not found. Please sign up again." });
+      update({ error: t("errors.startOver") });
       return;
     }
 
@@ -520,14 +508,7 @@ export function AuthScreen({
       update({ error: "" });
     } catch (err: any) {
       logDev("Verification error:", err);
-      const errCode = isAuthError(err) ? err.code : "unknown";
-      if (errCode === "codeMismatch") {
-        update({ error: "Invalid verification code. Please try again." });
-      } else if (errCode === "codeExpired") {
-        update({ error: "Verification code has expired. Please request a new one." });
-      } else {
-        update({ error: err.message || "Verification failed. Please try again." });
-      }
+      update({ error: describeError(err, t, "errors.confirmCodeFailed") });
     } finally {
       update({ loading: false });
     }
@@ -541,7 +522,7 @@ export function AuthScreen({
     try {
       await resendCode(pendingEmail);
     } catch (err: any) {
-      update({ error: err.message || "Failed to resend code. Please try again." });
+      update({ error: describeError(err, t, "errors.sendCodeFailed") });
     } finally {
       update({ resending: false });
     }
@@ -567,10 +548,8 @@ export function AuthScreen({
       if (code === "userNotFound") {
         // Don't reveal if user exists
         update({ pendingEmail: email, forgotPasswordSuccess: true });
-      } else if (code === "limitExceeded") {
-        update({ error: "Too many attempts. Please try again later." });
       } else {
-        update({ error: err.message || "Failed to send reset code. Please try again." });
+        update({ error: describeError(err, t, "errors.sendCodeFailed") });
       }
     } finally {
       update({ loading: false });
@@ -580,7 +559,7 @@ export function AuthScreen({
   // Reset Password
   const handleResetPassword = async ({ code, newPassword }: { code: string; newPassword: string }) => {
     if (!pendingEmail) {
-      update({ error: "Email not found. Please start the password reset process again." });
+      update({ error: t("errors.startOver") });
       return;
     }
 
@@ -590,16 +569,7 @@ export function AuthScreen({
       await resetPassword({ email: pendingEmail, code, newPassword });
       update({ resetPasswordSuccess: true });
     } catch (err: any) {
-      const errCode = isAuthError(err) ? err.code : "unknown";
-      if (errCode === "codeMismatch") {
-        update({ error: "Invalid code. Please check your email and try again." });
-      } else if (errCode === "codeExpired") {
-        update({ error: "Code has expired. Please request a new password reset." });
-      } else if (errCode === "invalidPassword") {
-        update({ error: "Password does not meet requirements." });
-      } else {
-        update({ error: err.message || "Failed to reset password. Please try again." });
-      }
+      update({ error: describeError(err, t, "errors.resetFailed") });
     } finally {
       update({ loading: false });
     }
@@ -646,54 +616,49 @@ export function AuthScreen({
       view: verifyOrigin,
     });
 
-  return (
-    <AuthScreenFrame styles={styles} appName={appName} visual={visual}>
-      <AuthTitleLevelContext value={focused ? titleLevel : 2}>
-        <AuthViewFields
-          view={view}
-          loading={loading}
-          error={error}
-          pendingEmail={pendingEmail}
-          forgotPasswordSuccess={forgotPasswordSuccess}
-          resetPasswordSuccess={resetPasswordSuccess}
-          resending={resending}
-          postVerifyDestination={postVerifyDestination}
-          socialPending={socialPending}
-          socialProviders={socialProviders}
-          onSignIn={handleSignIn}
-          onEmailCodeSignIn={handleContinueWithEmail}
-          onConfirmSignInCode={handleConfirmSignInCode}
-          onResendSignInCode={handleResendSignInCode}
-          onSocialSignIn={handleSocialSignIn}
-          onSignUp={handleSignUp}
-          onPasswordlessSignUp={handlePasswordlessSignUp}
-          onVerify={handleVerify}
-          onResendCode={handleResendCode}
-          onForgotPassword={handleForgotPassword}
-          onResetPassword={handleResetPassword}
-          goToSignIn={goToSignIn}
-          goToSignUp={goToSignUp}
-          goToForgotPassword={goToForgotPassword}
-          goToChangeEmail={goToChangeEmail}
-        />
-      </AuthTitleLevelContext>
-    </AuthScreenFrame>
+  const forms = (
+    <AuthViewFields
+      view={view}
+      signInTitle={signInTitle}
+      loading={loading}
+      error={error}
+      pendingEmail={pendingEmail}
+      forgotPasswordSuccess={forgotPasswordSuccess}
+      resetPasswordSuccess={resetPasswordSuccess}
+      resending={resending}
+      postVerifyDestination={postVerifyDestination}
+      socialPending={socialPending}
+      socialProviders={socialProviders}
+      onSignIn={handleSignIn}
+      onEmailCodeSignIn={handleContinueWithEmail}
+      onConfirmSignInCode={handleConfirmSignInCode}
+      onResendSignInCode={handleResendSignInCode}
+      onSocialSignIn={handleSocialSignIn}
+      onSignUp={handleSignUp}
+      onPasswordlessSignUp={handlePasswordlessSignUp}
+      onVerify={handleVerify}
+      onResendCode={handleResendCode}
+      onForgotPassword={handleForgotPassword}
+      onResetPassword={handleResetPassword}
+      goToSignIn={goToSignIn}
+      goToSignUp={goToSignUp}
+      goToForgotPassword={goToForgotPassword}
+      goToChangeEmail={goToChangeEmail}
+    />
   );
+
+  if (inline) {
+    return <AuthTitleLevelContext value={titleLevel}>{forms}</AuthTitleLevelContext>;
+  }
+  return <AuthScreenFrame titleLevel={titleLevel}>{forms}</AuthScreenFrame>;
 }
 
-type AuthScreenStyles = ReturnType<typeof createStyles>;
-
-function AuthScreenFrame({
-  styles,
-  appName,
-  visual,
-  children,
-}: {
-  styles: AuthScreenStyles;
-  appName: string;
-  visual?: React.ReactNode;
-  children: React.ReactNode;
-}) {
+function AuthScreenFrame({ titleLevel, children }: { titleLevel: 1 | 2; children: React.ReactNode }) {
+  const { theme } = useTheme();
+  const styles = themedStyles(theme);
+  // Screens under the top one stay in the document on web, and only the top
+  // one's title is the page's `<h1>`.
+  const focused = useIsFocused();
   // Under the app's transparent header (the Profile tab, the auth demo) the
   // header's full height, status bar included, clears the top; without one
   // the safe area does. The content starts there and scrolls when it does not
@@ -727,13 +692,15 @@ function AuthScreenFrame({
           <View style={styles.half}>
             {/* On web the shell around the page already names the app. */}
             {Platform.OS === "web" ? null : (
-              <SansSerifBoldText style={styles.name}>{appName}</SansSerifBoldText>
+              <View style={styles.lockup}>
+                <SignInLockup />
+              </View>
             )}
-            {children}
+            <AuthTitleLevelContext value={focused ? titleLevel : 2}>{children}</AuthTitleLevelContext>
           </View>
-          {visual ? (
-            <View style={[styles.half, styles.visual]} testID="auth-visual">
-              {visual}
+          {SignInPanel ? (
+            <View style={[styles.half, styles.panel]} testID="auth-panel">
+              <SignInPanel />
             </View>
           ) : null}
         </View>
@@ -745,6 +712,7 @@ function AuthScreenFrame({
 
 function AuthViewFields({
   view,
+  signInTitle,
   loading,
   error,
   pendingEmail,
@@ -771,6 +739,7 @@ function AuthViewFields({
   goToChangeEmail,
 }: {
   view: AuthView;
+  signInTitle?: string;
   loading: boolean;
   error: string;
   pendingEmail: string;
@@ -812,6 +781,7 @@ function AuthViewFields({
           onSocialSignIn={onSocialSignIn}
           loading={busy}
           error={error}
+          title={signInTitle}
           description={socialPending ? t("auth.socialSignInPending") : undefined}
           socialProviders={socialProviders}
           embedded
@@ -839,7 +809,7 @@ function AuthViewFields({
           codeLength={EMAIL_OTP_CODE_LENGTH}
           onVerify={onConfirmSignInCode}
           onResendCode={onResendSignInCode}
-          onBack={goToSignIn}
+          onChangeEmail={goToSignIn}
           loading={loading}
           resending={resending}
           error={error}
@@ -855,14 +825,9 @@ function AuthViewFields({
           email={pendingEmail}
           onVerify={onVerify}
           onResendCode={onResendCode}
-          onBack={
-            postVerifyDestination === "forgot-password"
-              ? goToForgotPassword
-              : goToSignIn
-          }
           onChangeEmail={
             postVerifyDestination === "forgot-password"
-              ? undefined
+              ? goToForgotPassword
               : goToChangeEmail
           }
           loading={loading}
@@ -870,12 +835,12 @@ function AuthViewFields({
           error={error}
           title={
             postVerifyDestination === "forgot-password"
-              ? "Verify your email first"
+              ? t("auth.verifyEmailFirstTitle")
               : undefined
           }
           description={
             postVerifyDestination === "forgot-password"
-              ? "Your email needs to be verified before you can reset your password. We've sent a verification code."
+              ? t("auth.verifyEmailFirstDescription", { email: pendingEmail })
               : undefined
           }
           embedded
@@ -900,7 +865,7 @@ function AuthViewFields({
           loading={loading}
           error={error}
           success={resetPasswordSuccess}
-          description={`Enter the code sent to ${pendingEmail} and choose a new password.`}
+          description={t("auth.resetCodeSentTo", { email: pendingEmail })}
           embedded
         />
       )}
@@ -933,8 +898,9 @@ const createStyles = (theme: Theme) =>
     tabBarSpace: {
       height: TAB_BAR_HEIGHT,
     },
-    // The form first, so its field is near the top of a phone; the product beside
-    // it where both fit, under it where they do not.
+    // The form first, so its field is near the top of a phone; what an account is
+    // for beside it where both fit, under it where they do not. Both start at the
+    // top: centred, the form would jump each time a step is taller or shorter.
     halves: {
       width: "100%",
       maxWidth: 960,
@@ -942,8 +908,10 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       flexWrap: "wrap",
       justifyContent: "center",
+      alignItems: "flex-start",
       paddingTop: spacing.lg,
-      rowGap: spacing.lg,
+      columnGap: spacing.xl,
+      rowGap: spacing.xl,
     },
     half: {
       flexGrow: 1,
@@ -951,13 +919,13 @@ const createStyles = (theme: Theme) =>
       flexBasis: 320,
       maxWidth: FORM_COLUMN,
     },
-    name: {
-      paddingHorizontal: spacing.screenPadding,
-      paddingBottom: spacing.md,
-    },
-    visual: {
+    lockup: {
       paddingHorizontal: spacing.screenPadding,
       paddingBottom: spacing.lg,
+    },
+    panel: {
+      paddingHorizontal: spacing.screenPadding,
+      paddingBottom: spacing.xl,
     },
   });
 

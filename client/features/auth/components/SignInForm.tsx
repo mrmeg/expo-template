@@ -1,16 +1,10 @@
 import React, { useCallback, useRef, useState } from "react";
-import { View, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
-import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { spacing } from "@mrmeg/expo-ui/constants";
-import { Button } from "@mrmeg/expo-ui/components/Button";
-import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
 import { AuthTextField, type AuthTextFieldHandle } from "./AuthTextField";
 import { AuthFormCard } from "./AuthFormCard";
-import { AuthLink } from "./AuthLink";
-import { authFormStyles } from "./authFormStyles";
-import { getSocialLabel, validateEmail, validatePassword } from "./validators";
+import { AuthLinks, AuthPrompt, AuthSocialButtons, AuthSubmitButton, AuthTextLink } from "./AuthFormParts";
+import { validateEmail, validatePassword } from "./validators";
 
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -32,7 +26,7 @@ export interface SignInFormProps {
   socialProviders?: ("google" | "apple" | "github")[];
   title?: string;
   description?: string;
-  /** Logo element rendered centered above the card */
+  /** Logo element above the title */
   logo?: React.ReactNode;
   /** Set to true when form is embedded in a parent scroll view */
   embedded?: boolean;
@@ -53,8 +47,6 @@ export function SignInForm({
   embedded = false,
 }: SignInFormProps) {
   const { t } = useTranslation();
-  const { theme } = useTheme();
-  const shared = authFormStyles(theme);
 
   const emailRef = useRef<AuthTextFieldHandle>(null);
   const passwordRef = useRef<AuthTextFieldHandle>(null);
@@ -106,150 +98,92 @@ export function SignInForm({
         (showPasswordField ? t("auth.signInDescription") : t("auth.signInWithCodeDescription"))
       }
       footer={
-        // In code mode Continue already creates accounts; the sign-up screen
+        // In code mode the button already creates accounts; the sign-up screen
         // stays reachable through "Use password instead".
         onSignUp && showPasswordField && (
-          <>
-            <SansSerifText size="base" style={shared.mutedText}>
-              {t("auth.noAccount")}{" "}
-            </SansSerifText>
-            <AuthLink onPress={onSignUp} disabled={loading}>
-              <SansSerifBoldText size="base" selectable={false} style={shared.linkText}>
-                {t("auth.signUp")}
-              </SansSerifBoldText>
-            </AuthLink>
-          </>
+          <AuthPrompt
+            question={t("auth.noAccount")}
+            action={t("auth.signUp")}
+            onPress={onSignUp}
+            disabled={loading}
+          />
         )
       }
     >
-      <View style={shared.inputGroup}>
+      <AuthTextField
+        ref={emailRef}
+        testID="sign-in-email-input"
+        label={t("auth.email")}
+        placeholder={t("auth.emailPlaceholder")}
+        validateValue={emailValidator}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        autoCorrect={false}
+        editable={!loading}
+        required
+        requiredHint={t("common.required")}
+        returnKeyType={showPasswordField ? "next" : "go"}
+        blurOnSubmit={!showPasswordField}
+        onSubmitEditing={
+          showPasswordField ? () => passwordRef.current?.focus() : handleEmailCodeSubmit
+        }
+      />
+
+      {showPasswordField && (
         <AuthTextField
-          ref={emailRef}
-          testID="sign-in-email-input"
-          label={t("auth.email")}
-          placeholder={t("auth.emailPlaceholder")}
-          validateValue={emailValidator}
-          keyboardType="email-address"
+          ref={passwordRef}
+          testID="sign-in-password-input"
+          label={t("auth.password")}
+          placeholder={t("auth.passwordPlaceholder")}
+          validateValue={passwordValidator}
+          secureTextEntry
+          showSecureEntryToggle
           autoCapitalize="none"
-          autoComplete="email"
-          autoCorrect={false}
+          autoComplete="password"
           editable={!loading}
           required
           requiredHint={t("common.required")}
-          returnKeyType={showPasswordField ? "next" : "go"}
-          blurOnSubmit={!showPasswordField}
-          onSubmitEditing={
-            showPasswordField ? () => passwordRef.current?.focus() : handleEmailCodeSubmit
-          }
+          returnKeyType="go"
+          onSubmitEditing={handleSubmit}
         />
-      </View>
-
-      {showPasswordField && (
-        <View style={shared.inputGroup}>
-          <AuthTextField
-            ref={passwordRef}
-            testID="sign-in-password-input"
-            label={t("auth.password")}
-            placeholder={t("auth.passwordPlaceholder")}
-            validateValue={passwordValidator}
-            secureTextEntry
-            showSecureEntryToggle
-            autoCapitalize="none"
-            autoComplete="password"
-            editable={!loading}
-            required
-            requiredHint={t("common.required")}
-            returnKeyType="go"
-            onSubmitEditing={handleSubmit}
-          />
-        </View>
-      )}
-
-      {showPasswordField && onForgotPassword && (
-        <AuthLink
-          onPress={onForgotPassword}
-          disabled={loading}
-          style={styles.forgotPassword}
-        >
-          <SansSerifText size="base" selectable={false} style={shared.linkText}>
-            {t("auth.forgotPassword")}
-          </SansSerifText>
-        </AuthLink>
       )}
 
       {showPasswordField ? (
-        <Button
-          testID="sign-in-submit-button"
-          preset="default"
-          onPress={handleSubmit}
-          loading={loading}
-          disabled={loading}
-          fullWidth
-        >
-          <SansSerifBoldText>{t("auth.signIn")}</SansSerifBoldText>
-        </Button>
+        <AuthSubmitButton testID="sign-in-submit-button" onPress={handleSubmit} loading={loading}>
+          {t("auth.signIn")}
+        </AuthSubmitButton>
       ) : (
-        <Button
-          testID="sign-in-email-code-button"
-          preset="default"
-          onPress={handleEmailCodeSubmit}
-          loading={loading}
-          disabled={loading}
-          fullWidth
-        >
-          <SansSerifBoldText>{t("auth.continueWithEmail")}</SansSerifBoldText>
-        </Button>
+        <AuthSubmitButton testID="sign-in-email-code-button" onPress={handleEmailCodeSubmit} loading={loading}>
+          {t("auth.continueWithEmail")}
+        </AuthSubmitButton>
       )}
 
-      {onEmailCodeSignIn && (
-        <AuthLink
-          testID={usePassword ? "sign-in-use-code-button" : "sign-in-use-password-button"}
-          onPress={() => setUsePassword((current) => !current)}
-          disabled={loading}
-          style={styles.methodToggle}
-        >
-          <SansSerifText size="base" selectable={false} style={shared.linkText}>
-            {usePassword ? t("auth.useEmailCodeInstead") : t("auth.usePasswordInstead")}
-          </SansSerifText>
-        </AuthLink>
+      {(onEmailCodeSignIn || onForgotPassword) && (
+        <AuthLinks>
+          {onEmailCodeSignIn && (
+            <AuthTextLink
+              testID={usePassword ? "sign-in-use-code-button" : "sign-in-use-password-button"}
+              onPress={() => setUsePassword((current) => !current)}
+              disabled={loading}
+            >
+              {usePassword ? t("auth.useEmailCodeInstead") : t("auth.usePasswordInstead")}
+            </AuthTextLink>
+          )}
+          {showPasswordField && onForgotPassword && (
+            <AuthTextLink onPress={onForgotPassword} disabled={loading}>
+              {t("auth.forgotPassword")}
+            </AuthTextLink>
+          )}
+        </AuthLinks>
       )}
 
-      {socialProviders.length > 0 && (
-        <>
-          <View style={shared.separatorRow}>
-            <View style={shared.separatorLine} />
-            <SansSerifText size="base" style={shared.hintText}>{t("auth.or")}</SansSerifText>
-            <View style={shared.separatorLine} />
-          </View>
-
-          <View style={shared.socialButtons}>
-            {socialProviders.map((provider) => (
-              <Button
-                key={provider}
-                testID={`sign-in-social-${provider}-button`}
-                preset="outline"
-                onPress={() => onSocialSignIn?.(provider)}
-                disabled={loading}
-                fullWidth
-              >
-                <SansSerifText>{getSocialLabel(provider, t)}</SansSerifText>
-              </Button>
-            ))}
-          </View>
-        </>
-      )}
+      <AuthSocialButtons
+        providers={socialProviders}
+        onPress={onSocialSignIn}
+        disabled={loading}
+        testIDPrefix="sign-in-social"
+      />
     </AuthFormCard>
   );
 }
-
-/** Theme-independent, so a plain module-scope sheet is enough. */
-const styles = StyleSheet.create({
-  forgotPassword: {
-    alignSelf: "flex-end",
-    paddingVertical: spacing.xs,
-  },
-  methodToggle: {
-    alignSelf: "flex-start",
-    paddingVertical: spacing.xs,
-  },
-});

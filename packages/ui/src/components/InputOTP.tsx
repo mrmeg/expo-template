@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Platform,
   StyleProp,
+  TextInputProps,
   ViewStyle,
 } from "react-native";
 import { useTheme } from "../hooks/useTheme";
@@ -96,6 +97,32 @@ export interface InputOTPProps {
    * @default (position, total) => translateText("otp.digit", `Digit ${position} of ${total}`)
    */
   cellLabel?: (position: number, total: number) => string;
+  /**
+   * Label drawn above the cells, as on `TextInput`. It also names the input,
+   * unless `accessibilityLabel` does.
+   */
+  label?: string;
+  /**
+   * Cells share the container's width, `spacing.touchTarget` tall or more, so
+   * eight fit a 320 pt phone and six line up with the fields and buttons of a
+   * form. The text field itself lies over the cells: a long press opens the
+   * system Paste menu, and a screen reader meets one field, not a field and a
+   * row of buttons (`cellLabel` is not used).
+   * @default false
+   */
+  fullWidth?: boolean;
+  /**
+   * Called when the keyboard's return key is pressed.
+   */
+  onSubmitEditing?: TextInputProps["onSubmitEditing"];
+  /**
+   * What the keyboard's return key says, where the keyboard has one.
+   */
+  returnKeyType?: TextInputProps["returnKeyType"];
+  /**
+   * Test ID of the text field.
+   */
+  testID?: string;
 }
 
 const CELL_WIDTH = 36;
@@ -114,13 +141,20 @@ const CELL_HIT_SLOP = {
   right: Math.min(CELL_GAP / 2, verticalSlopFor(CELL_WIDTH)),
 };
 const CELL_FONT_SIZE = 20;
+/** The clear field over full-width cells shows no caret, handle or selection. */
+const CLEAR_MARKS = {
+  cursorColor: "transparent",
+  selectionColor: "transparent",
+  selectionHandleColor: "transparent",
+} as const;
 const BULLET = "\u2022";
 
 /**
  * OTP/verification code input with individual character cells.
  *
  * A single hidden TextInput captures keyboard input. Visible cells are
- * Pressable views that focus the hidden input on tap.
+ * Pressable views that focus the hidden input on tap. With `fullWidth` the
+ * input is not hidden but clear, and lies over the cells.
  *
  * Usage:
  * ```tsx
@@ -148,6 +182,11 @@ function InputOTP({
   focusedStyle,
   accessibilityLabel,
   cellLabel,
+  label,
+  fullWidth = false,
+  onSubmitEditing,
+  returnKeyType,
+  testID,
 }: InputOTPProps) {
   const { theme } = useTheme();
   // `ComponentRef<typeof RNTextInput>` rather than RN 0.88's `TextInputInstance`,
@@ -177,60 +216,116 @@ function InputOTP({
     // Digits only in numeric mode, truncated to `length`.
     const next = (inputMode === "numeric" ? text.replace(/[^0-9]/g, "") : text).slice(0, length);
     onChangeText?.(next);
-    if (next.length === length) onComplete?.(next);
+    // A digit typed past the last cell leaves the code as it was. With no
+    // `maxLength` in the way (`fullWidth`) it gets here: do not submit twice.
+    if (next.length === length && !(fullWidth && next === value)) onComplete?.(next);
   };
 
-  return (
-    <View style={StyleSheet.flatten([styles.container, styleOverride])}>
-      {/* Hidden input */}
-      <RNTextInput
-        ref={inputRef}
-        value={value}
-        onChangeText={handleChangeText}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        maxLength={length}
-        autoFocus={autoFocus}
-        editable={!disabled}
-        inputMode={inputMode}
-        // Android only recognises the `sms-otp` autofill hint; iOS and web use
-        // `one-time-code` + `oneTimeCode` to offer codes from Messages / Mail.
-        autoComplete={Platform.OS === "android" ? "sms-otp" : "one-time-code"}
-        textContentType="oneTimeCode"
-        caretHidden
-        style={styles.hiddenInput}
-        accessibilityLabel={
-          accessibilityLabel ?? translateText("otp.input", "Verification code input") ?? "Verification code input"
-        }
-        aria-invalid={hasError}
-        importantForAccessibility="yes"
+  const field = (
+    <RNTextInput
+      ref={inputRef}
+      testID={testID}
+      value={value}
+      onChangeText={handleChangeText}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onSubmitEditing={onSubmitEditing}
+      returnKeyType={returnKeyType}
+      // Over the cells a person can paste, and `maxLength` would cut
+      // "1234 5678" before its space is dropped.
+      maxLength={fullWidth ? undefined : length}
+      autoFocus={autoFocus}
+      editable={!disabled}
+      inputMode={inputMode}
+      // Android only recognises the `sms-otp` autofill hint; iOS and web use
+      // `one-time-code` + `oneTimeCode` to offer codes from Messages / Mail.
+      autoComplete={Platform.OS === "android" ? "sms-otp" : "one-time-code"}
+      textContentType="oneTimeCode"
+      // Android offers Paste in an empty field only while its caret is on, so
+      // there the caret is clear instead of hidden.
+      caretHidden={!fullWidth || Platform.OS !== "android"}
+      {...(fullWidth ? CLEAR_MARKS : null)}
+      style={fullWidth ? styles.clearInput : styles.hiddenInput}
+      accessibilityLabel={
+        accessibilityLabel ??
+        label ??
+        translateText("otp.input", "Verification code input") ??
+        "Verification code input"
+      }
+      aria-invalid={hasError}
+      importantForAccessibility="yes"
+    />
+  );
+
+  const cells = Array.from({ length }, (_, index) => {
+    const char = value[index] ?? "";
+    const face = (
+      <OTPCellFace
+        char={char && secureTextEntry ? BULLET : char}
+        isActive={focused && index === activeIndex}
+        hasError={hasError}
+        disabled={disabled}
+        fullWidth={fullWidth}
+        theme={theme}
+        cellStyle={cellStyle}
+        focusedStyle={focusedStyle}
       />
+    );
+    if (fullWidth) {
+      return (
+        <View key={index} style={styles.cellSlot}>
+          {face}
+        </View>
+      );
+    }
+    return (
+      <Pressable
+        key={index}
+        onPress={focusInput}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={
+          cellLabel?.(index + 1, length) ??
+          translateText("otp.digit", `Digit ${index + 1} of ${length}`, { n: index + 1, total: length }) ??
+          `Digit ${index + 1} of ${length}`
+        }
+        accessibilityState={{ disabled }}
+        hitSlop={CELL_HIT_SLOP}
+      >
+        {face}
+      </Pressable>
+    );
+  });
 
-      {/* Visible cells */}
-      <View style={styles.cellRow}>
-        {Array.from({ length }, (_, index) => {
-          const char = value[index] ?? "";
-          const isActive = focused && index === activeIndex;
-          const displayChar = char && secureTextEntry ? BULLET : char;
-
-          return (
-            <OTPCell
-              key={index}
-              index={index}
-              total={length}
-              label={cellLabel?.(index + 1, length)}
-              char={displayChar}
-              isActive={isActive}
-              hasError={hasError}
-              disabled={disabled}
-              theme={theme}
-              cellStyle={cellStyle}
-              focusedStyle={focusedStyle}
-              onPress={focusInput}
-            />
-          );
-        })}
-      </View>
+  return (
+    <View style={StyleSheet.flatten([styles.container, fullWidth && styles.containerFullWidth, styleOverride])}>
+      {!!label && (
+        // The input carries the same words, so a screen reader hears them once.
+        <View style={styles.label} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <StyledText selectable={false} size="base" fontWeight="medium" style={styles.labelText}>
+            {label}
+          </StyledText>
+        </View>
+      )}
+      {fullWidth ? (
+        <View>
+          <View
+            style={styles.cellRow}
+            pointerEvents="none"
+            aria-hidden
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {cells}
+          </View>
+          {field}
+        </View>
+      ) : (
+        <>
+          {field}
+          <View style={styles.cellRow}>{cells}</View>
+        </>
+      )}
 
       <FieldErrorRegion>
         {!!errorText && <StyledText style={styles.errorText}>{errorText}</StyledText>}
@@ -239,35 +334,28 @@ function InputOTP({
   );
 }
 
-/** One OTP cell. Its border changes at once, without an animation. */
-interface OTPCellProps {
-  index: number;
-  total: number;
-  /** The caller's name for this cell (`cellLabel`), if it gave one. */
-  label?: string;
+/** One OTP cell as drawn. Its border changes at once, without an animation. */
+interface OTPCellFaceProps {
   char: string;
   isActive: boolean;
   hasError: boolean;
   disabled: boolean;
+  fullWidth: boolean;
   theme: Theme;
   cellStyle?: StyleProp<ViewStyle>;
   focusedStyle?: StyleProp<ViewStyle>;
-  onPress: () => void;
 }
 
-function OTPCell({
-  index,
-  total,
-  label,
+function OTPCellFace({
   char,
   isActive,
   hasError,
   disabled,
+  fullWidth,
   theme,
   cellStyle,
   focusedStyle,
-  onPress,
-}: OTPCellProps) {
+}: OTPCellFaceProps) {
   // borderWidth is a layout property — animating it forces a JS-thread layout
   // pass every frame. The 1↔2px and color changes read as instant for OTP
   // cells, so compute both during render.
@@ -281,54 +369,44 @@ function OTPCell({
       : theme.colors.input;
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={
-        label ??
-        translateText("otp.digit", `Digit ${index + 1} of ${total}`, { n: index + 1, total }) ??
-        `Digit ${index + 1} of ${total}`
-      }
-      accessibilityState={{ disabled }}
-      hitSlop={CELL_HIT_SLOP}
+    <View
+      {...stateSurfaceProps()}
+      style={[
+        {
+          // `min*`: a character scaled up by the system text size grows the
+          // cell instead of clipping; at the default size nothing moves.
+          minWidth: fullWidth ? 0 : CELL_WIDTH,
+          minHeight: fullWidth ? spacing.touchTarget : CELL_HEIGHT,
+          borderRadius: inputShape?.borderRadius ?? spacing.radiusSm,
+          borderWidth,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: "transparent",
+          opacity: disabled ? 0.5 : 1,
+          borderColor,
+        },
+        cellStyle,
+        isActive && focusedStyle,
+        // The error color wins over a caller's `borderColor`, as on `TextInput`.
+        hasError && { borderColor },
+      ]}
     >
-      <View
-        {...stateSurfaceProps()}
-        style={[
-          {
-            // `min*`: a character scaled up by the system text size grows the
-            // cell instead of clipping; at the default size nothing moves.
-            minWidth: CELL_WIDTH,
-            minHeight: CELL_HEIGHT,
-            borderRadius: inputShape?.borderRadius ?? spacing.radiusSm,
-            borderWidth,
-            justifyContent: "center",
-            alignItems: "center",
-            backgroundColor: "transparent",
-            opacity: disabled ? 0.5 : 1,
-            borderColor,
-          },
-          cellStyle,
-          isActive && focusedStyle,
-          // The error color wins over a caller's `borderColor`, as on `TextInput`.
-          hasError && { borderColor },
-        ]}
+      <StyledText
+        selectable={false}
+        fontWeight="semibold"
+        // A full-width cell cannot grow sideways, so its digit stops at the
+        // size that still fits one of eight on a 320 pt phone.
+        maxFontSizeMultiplier={fullWidth ? 1.4 : undefined}
+        style={{
+          fontSize: CELL_FONT_SIZE,
+          color: theme.colors.text,
+          textAlign: "center",
+          lineHeight: CELL_FONT_SIZE * 1.2,
+        }}
       >
-        <StyledText
-          selectable={false}
-          fontWeight="semibold"
-          style={{
-            fontSize: CELL_FONT_SIZE,
-            color: theme.colors.text,
-            textAlign: "center",
-            lineHeight: CELL_FONT_SIZE * 1.2,
-          }}
-        >
-          {char}
-        </StyledText>
-      </View>
-    </Pressable>
+        {char}
+      </StyledText>
+    </View>
   );
 }
 
@@ -343,6 +421,34 @@ const createStyles = (theme: Theme) =>
       height: 1,
       opacity: 0,
       ...(Platform.OS === "web" && { caretColor: "transparent" as any }),
+    },
+    containerFullWidth: {
+      width: "100%",
+      alignItems: "stretch",
+    },
+    // Covers the cell row, however tall large text makes it. The cells draw the
+    // digits, so its own are clear; not opacity 0, which iOS takes no touch on.
+    clearInput: {
+      ...StyleSheet.absoluteFill,
+      padding: 0,
+      color: "transparent",
+      backgroundColor: "transparent",
+      // Safari on iPhone zooms the page in on a field under 16 px.
+      fontSize: Platform.OS === "web" ? 16 : 1,
+      // A browser paints an autofilled field solid, over the cells.
+      ...(Platform.OS === "web" &&
+        ({ opacity: 0.001, caretColor: "transparent", outlineStyle: "none" } as object)),
+    },
+    cellSlot: {
+      flex: 1,
+      minWidth: 0,
+    },
+    label: {
+      alignSelf: "stretch",
+      marginBottom: spacing.xs,
+    },
+    labelText: {
+      color: theme.colors.text,
     },
     cellRow: {
       flexDirection: "row",

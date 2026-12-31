@@ -40,12 +40,12 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.screenPadding,
     },
     logoContainer: {
-      alignItems: "center",
+      alignItems: "flex-start",
       marginBottom: spacing.lg,
     },
     header: {
       gap: spacing.xs,
-      marginBottom: spacing.md,
+      marginBottom: spacing.lg,
     },
     title: {
       color: theme.colors.text,
@@ -56,8 +56,16 @@ const createStyles = (theme: Theme) =>
     content: {
       gap: spacing.md,
     },
+    error: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: spacing.sm,
+    },
+    // The icon is red and the words are not: they have to read, not alarm.
     errorText: {
-      color: theme.colors.destructive,
+      flex: 1,
+      minWidth: 0,
+      color: theme.colors.text,
     },
     footer: {
       flexDirection: "row",
@@ -71,26 +79,23 @@ const createStyles = (theme: Theme) =>
     },
 
     // --- Form bodies ---
-    inputGroup: {
-      width: "100%",
+    /** As tall as the button, and on the page's own ground, so its edge shows on a sheet and a dialog too. */
+    field: {
+      minHeight: 48,
+      backgroundColor: theme.colors.background,
     },
     /** Tappable text: "Forgot password?", "Sign up", "Back to sign in". */
     linkText: {
       color: theme.colors.link,
     },
-    /** Body-sized secondary copy that sits next to a `linkText`. */
+    /** Secondary copy: a footer's question, the "or", what a password needs. */
     mutedText: {
-      color: theme.colors.textDim,
-    },
-    /** Small secondary copy: separator label, password requirements. */
-    hintText: {
       color: theme.colors.textDim,
     },
     /** "or" divider above the social buttons (sign-in and sign-up). */
     separatorRow: {
       flexDirection: "row",
       alignItems: "center",
-      marginVertical: spacing.sm,
       gap: spacing.md,
     },
     separatorLine: {

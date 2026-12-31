@@ -108,7 +108,8 @@ export function ChangePasswordSheet({ flow, email }: ChangePasswordSheetProps) {
         <BottomSheet.Header>
           <SansSerifBoldText size="lg">Change password</SansSerifBoldText>
         </BottomSheet.Header>
-        <BottomSheet.Body>
+        {/* The form brings the gutter. */}
+        <BottomSheet.Body contentContainerStyle={styles.body}>
           {flow.phase === "sending" ? (
             pending
           ) : (
@@ -130,7 +131,11 @@ export function ChangePasswordSheet({ flow, email }: ChangePasswordSheetProps) {
 }
 
 const styles = StyleSheet.create({
+  body: {
+    paddingHorizontal: 0,
+  },
   pending: {
+    paddingHorizontal: spacing.screenPadding,
     alignItems: "center",
     gap: spacing.sm,
     paddingVertical: spacing.xl,
