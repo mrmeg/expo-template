@@ -647,7 +647,14 @@ so where the package is not installed those download and run whatever anyone
 published as `mrmeg-email`, with your AWS credentials in its environment.
 
 In the Expo template, `bun run auth:emails` renders them with the starter's
-brand and updates the pool (`--dry-run` to only render and check).
+brand and updates the pool (`--dry-run` to only render and check). If a step
+fails it says which emails were stored, how to finish and how to go back.
+
+The sign-in code email is stored apart from the others, with
+`set-user-pool-mfa-config`. Cognito accepts it only on the Essentials or Plus
+tier, with the pool's own SES sender, with MFA `OPTIONAL` or `ON`, and with a
+recovery route besides `verified_email`. The sender's name is the pool's
+`EmailConfiguration.From`, not the brand's.
 
 ### Code detection, AutoFill and copying
 
