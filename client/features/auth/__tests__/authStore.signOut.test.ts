@@ -9,6 +9,7 @@ jest.mock("@/client/lib/analytics", () => ({
     await Promise.resolve();
     mockCalls.push("resetAnalytics");
   },
+  discardAnalytics: async () => {},
 }));
 jest.mock("@/client/lib/devtools", () => ({ logDev: jest.fn() }));
 

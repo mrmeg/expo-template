@@ -5,8 +5,17 @@ import type { ClientEvents } from "@/core/analytics/events";
 import type { AppTracker } from "./lazyTracker";
 import { trackerOptions } from "./transport";
 
-/** Cookieless; page views come from the browser's history. */
-export function createAppTracker(): AppTracker {
-  const tracker = createWebTracker<ClientEvents>(trackerOptions(() => tracker.setEnabled(false)));
+/**
+ * Cookieless. An address can carry a token (`/invite/abc`), so none is recorded:
+ * page views are the route patterns the app reports (`trackRoute`), not the
+ * browser's history, and the landing path, the one address the tracker still
+ * reads by itself, becomes the pattern of the route the visitor landed on.
+ */
+export function createAppTracker(landingRoute?: string): AppTracker {
+  const tracker = createWebTracker<ClientEvents>({
+    ...trackerOptions(() => tracker.setEnabled(false)),
+    autoPageviews: false,
+    sanitizePath: () => landingRoute,
+  });
   return tracker;
 }

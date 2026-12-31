@@ -5,16 +5,23 @@
 import Constants from "expo-constants";
 import type { Transport } from "@mrmeg/expo-analytics";
 
+import { ANALYTICS_NOT_CONFIGURED } from "@/core/analytics/events";
 import { resolveApiUrl } from "@/client/lib/api/apiOrigin";
 import { getAuthToken } from "@/client/lib/api/authToken";
 
 /** @throws {ApiOriginError} on a native release build without `EXPO_PUBLIC_API_URL`. */
 export function trackerOptions(turnOff: () => void) {
   const transport: Transport = async ({ url, headers, body, keepalive }) => {
-    const { status } = await fetch(url, { method: "POST", headers, body, keepalive });
-    // This server has no analytics (no database): nothing sent later would arrive either.
-    if (status === 404) turnOff();
-    return { status };
+    const response = await fetch(url, { method: "POST", headers, body, keepalive });
+    if (response.status !== 404) return { status: response.status };
+    const answer: unknown = await response.json().catch(() => null);
+    if ((answer as { error?: unknown } | null)?.error === ANALYTICS_NOT_CONFIGURED) {
+      // This server has no database: nothing sent later would arrive either.
+      turnOff();
+      return { status: 404 };
+    }
+    // Someone else's 404. The tracker drops what a 404 refused, and keeps what a 503 did.
+    return { status: 503 };
   };
   return {
     endpoint: resolveApiUrl("/api/analytics/e"),

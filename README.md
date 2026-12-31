@@ -282,7 +282,7 @@ data loaders. `server/http/createHandler.ts` adds the rest: precompressed
 Brotli and gzip static files, streamed compression of rendered responses, the
 CORS policy on `/api`, security headers, a request id and one access-log line
 per request, and rate limits by client address (500 requests per 15 minutes
-across `/api`, 60 per minute on `/api/media/getUploadUrl`, 10 per minute on the
+across `/api`, 1000 on `/api/analytics`, which counts apart, 60 per minute on `/api/media/getUploadUrl`, 10 per minute on the
 billing checkout and portal session routes).
 
 Jest and `tsc` do not exercise the server render, so check a web change in a

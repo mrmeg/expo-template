@@ -219,3 +219,18 @@ describe("enabled: false", () => {
     expect(AppState.addEventListener).not.toHaveBeenCalled();
   });
 });
+
+it("discard gives the next user a session of their own", async () => {
+  const { tracker, fake } = setup();
+  tracker.track("by_a");
+  await tracker.flush();
+  const first = fake.sent[0]!.batch.events[0]!.session_id;
+  tracker.track("also_by_a");
+  await tracker.discard();
+  tracker.track("by_b");
+  await tracker.flush();
+  expect(fake.names(1)).toEqual(["$session_start", "by_b"]);
+  const sessions = new Set(fake.sent[1]!.batch.events.map((event) => event.session_id));
+  expect(sessions.size).toBe(1);
+  expect(sessions.has(first)).toBe(false);
+});

@@ -18,8 +18,16 @@ export const analyticsTarget = {
   server: () => getAnalyticsServer(),
 };
 
+/**
+ * Deliveries before an event is given up. The waits double from a second and
+ * reach their hour at the thirteenth, so this is about a day: long enough to run
+ * a forgotten `bun run db:install`. The package's default, 8, is two minutes.
+ */
+export const TRACK_MAX_ATTEMPTS = 36;
+
 export const analyticsTrack = defineEffect({
   name: "analytics.track",
+  maxAttempts: TRACK_MAX_ATTEMPTS,
   input: z.object({
     name: z.string(),
     userId: z.string().nullable(),

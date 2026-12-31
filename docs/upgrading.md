@@ -228,9 +228,11 @@ For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#anal
 2. List `analyticsTrack` in `server/ops/registry.ts`, and call `track(ctx, ...)` in each
    handler that changes something.
 3. Call `startAnalytics` and `trackRoute` as `RootLayout.tsx` and `RouteIdentityObserver.tsx`
-   do, and `resetAnalytics` before the auth provider signs out.
+   do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out, and
+   `discardAnalytics` when the session expires or the signed-in person changes.
 4. Take `scripts/db.ts` and run `bun run db:install` on each deployment before the new server
-   takes traffic. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.
+   takes traffic. Take `ANALYTICS_LIMIT` in `server/rateLimits.js` and `server/http/rateLimit.ts`,
+   and the pruning in `server/ops/runtime.ts`. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.
 
 ### Emails that follow the app's design (`@mrmeg/email` 0.2.0)
 

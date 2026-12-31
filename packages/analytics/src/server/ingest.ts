@@ -241,6 +241,8 @@ export interface IngestRequestFacts {
 export interface IngestInput {
   /** The parsed JSON body. Untrusted. */
   body: unknown;
+  /** The host's own event names a client may send; null for any. Reserved names always pass. */
+  clientEvents: ReadonlySet<string> | null;
   /** From the host's `resolveUserId`, never from the body. */
   userId: string | null;
   request: IngestRequestFacts;
@@ -285,6 +287,11 @@ function saltFor(ctx: StoreContext): ReturnType<typeof createSaltCache> {
   return cache;
 }
 
+/** `validateEvent` has already refused unknown `$` names. */
+function mayIngest(name: string, clientEvents: ReadonlySet<string> | null): boolean {
+  return clientEvents === null || name.startsWith("$") || clientEvents.has(name);
+}
+
 export async function ingestBatch(ctx: StoreContext, input: IngestInput): Promise<IngestOutcome> {
   const { body, request } = input;
   if (!isPlainObject(body) || !Array.isArray(body.events)) return { ok: false, error: "events array is required" };
@@ -292,6 +299,11 @@ export async function ingestBatch(ctx: StoreContext, input: IngestInput): Promis
   if (rawEvents.length > LIMITS.batchMaxEvents) {
     return { ok: false, error: `at most ${LIMITS.batchMaxEvents} events per batch` };
   }
+
+  const context = isPlainObject(body.context) ? body.context : {};
+  const platform = validPlatform(context.platform);
+  // The mark of the host's own events (`track()`), which a request cannot claim.
+  if (platform === "server") return { ok: false, error: 'platform "server" is not accepted here' };
 
   const received = rawEvents.length;
   const agent = parseUserAgent(request.userAgent);
@@ -306,7 +318,7 @@ export async function ingestBatch(ctx: StoreContext, input: IngestInput): Promis
   let duplicates = 0;
   for (const raw of rawEvents) {
     const check = validateEvent(raw, now);
-    if (!check.ok) {
+    if (!check.ok || !mayIngest(check.event.name, input.clientEvents)) {
       rejected++;
     } else if (seen.has(check.event.id)) {
       duplicates++;
@@ -323,7 +335,6 @@ export async function ingestBatch(ctx: StoreContext, input: IngestInput): Promis
     event.occurredAt = new Date(times[index]);
   });
 
-  const context = isPlainObject(body.context) ? body.context : {};
   const acquisition = sanitizeAcquisition(body.acquisition);
   if (sameHost(acquisition.referrer, request.host)) acquisition.referrer = null;
   const referrerHost = sanitizeReferrerHost(context.referrer);
@@ -334,7 +345,6 @@ export async function ingestBatch(ctx: StoreContext, input: IngestInput): Promis
     anonymousId = visitorId({ salt, appId: ctx.appId, ip: request.ip, userAgent: request.userAgent });
   }
 
-  const platform = validPlatform(context.platform);
   const appVersion = cleanText(context.app_version, APP_VERSION_MAX_LENGTH);
   const batch: Batch = {
     events,
@@ -369,7 +379,9 @@ export async function ingestBatch(ctx: StoreContext, input: IngestInput): Promis
 /**
  * Cookieless session derivation: events without a `session_id` join the
  * visitor's most recent session while it is within the idle timeout of the
- * event, else open a new one. A per-visitor advisory lock keeps two concurrent
+ * event, else open a new one. A session that belongs to another signed-in user
+ * is passed over: one browser, or one address, can hold several people, and a
+ * session moved to the last of them would be wrong for both. A per-visitor advisory lock keeps two concurrent
  * batches from the same visitor from each opening a session.
  */
 async function assignSessions(tx: SqlClient, ctx: StoreContext, batch: Batch): Promise<void> {
@@ -382,8 +394,9 @@ async function assignSessions(tx: SqlClient, ctx: StoreContext, batch: Batch): P
   const rows = await tx.query<{ id: string; last_seen_at: Date | string }>(
     `select id, last_seen_at from ${ctx.names.t.sessions}
      where app_id = $1 and anonymous_id = $2
+       and ($3::text is null or user_id is null or user_id = $3::text)
      order by last_seen_at desc limit 1`,
-    [ctx.appId, batch.anonymousId],
+    [ctx.appId, batch.anonymousId, batch.userId],
   );
   let current = rows[0] ? { id: rows[0].id, lastSeen: new Date(rows[0].last_seen_at).getTime() } : null;
   pending.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());

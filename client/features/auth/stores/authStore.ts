@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { getAuthClient } from "../provider";
 import { rememberSignedIn } from "./sessionHint";
-import { resetAnalytics } from "@/client/lib/analytics";
+import { discardAnalytics, resetAnalytics } from "@/client/lib/analytics";
 import { logDev } from "@/client/lib/devtools";
 
 export interface User {
@@ -196,6 +196,10 @@ export async function initAuth() {
   useAuthStore.subscribe(({ state }, previous) => {
     if (state !== previous.state && state !== "loading") rememberSignedIn(state === "authenticated");
   });
+  // However they left, their unsent events must not go out with the next person's token.
+  useAuthStore.subscribe(({ user }, { user: before }) => {
+    if (before && before.userId !== user?.userId) void discardAnalytics();
+  });
 
   const client = await getAuthClient();
   if (!client) return;
@@ -224,6 +228,9 @@ export async function initAuth() {
       break;
 
     case "sessionExpired":
+      // The person stays in the store until someone signs in, by which time the
+      // token is the next one's.
+      void discardAnalytics();
       setError("Session expired. Please sign in again.");
       break;
     }

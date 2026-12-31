@@ -30,4 +30,21 @@ export type ClientEvents = {
   undo_pressed: { screen: ScreenName };
 };
 
+/**
+ * `ClientEvents`' names at run time: all the public ingest route takes, beside
+ * the package's own `$` events, so nobody can post a `ServerEvents` name there.
+ * A name missing here does not compile.
+ */
+export const CLIENT_EVENT_NAMES: readonly string[] = Object.keys({
+  screen_viewed: true,
+  undo_pressed: true,
+} satisfies Record<keyof ClientEvents, true>);
+
+/**
+ * The `error` of the ingest route's 404 when the server has no database. Only
+ * this turns a tracker off; a 404 from anything else (a proxy, a deployment
+ * without the route) is tried again.
+ */
+export const ANALYTICS_NOT_CONFIGURED = "analytics_not_configured";
+
 export type AppEvents = ServerEvents & ClientEvents;

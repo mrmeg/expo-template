@@ -128,6 +128,16 @@ export function createNativeTracker<Events extends EventMap = EventMap>(
         }
       });
     },
+    discard: () => {
+      const done = core.discard();
+      try {
+        // The app is still in front, now for someone else: their session is a new one.
+        ensureSession();
+      } catch (error) {
+        report(error);
+      }
+      return done;
+    },
     destroy: () => {
       if (destroyed) return;
       destroyed = true;

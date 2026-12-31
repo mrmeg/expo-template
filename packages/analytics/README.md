@@ -242,6 +242,7 @@ again.
 | `basePath` | `/analytics` | Where every route is mounted |
 | `resolveUserId` | none (every event anonymous) | `(request) => string \| null`. Its throw is reported and the events kept, unattributed |
 | `isAdmin` | none (closed) | `(request) => boolean`. Gates the dashboard and the query API |
+| `clientEvents` | none (any valid name) | The only names the ingest endpoint takes, besides the reserved `$` ones; others count as `rejected`. `track()` is not limited by it |
 | `allowedOrigins` | none (same origin only) | Origins allowed to POST events cross-origin, or `"*"` |
 | `clientIp` | `cf-connecting-ip`, then the first `x-forwarded-for` hop, then `x-real-ip` | The visitor's IP, for the cookieless hash only |
 | `country` | the `cf-ipcountry` header | ISO 3166 alpha-2 country, stored on the session |
@@ -269,6 +270,12 @@ its cookie reaches `resolveUserId`. A request admitted only by `"*"` is never
 attributed: `resolveUserId` is not called for it, because a browser still sends
 the visitor's cookies on such a request and any site could otherwise write
 events as a signed-in user. Use `"*"` only for anonymous traffic.
+
+It is trusted for little about what happened, either. `POST /e` is public, so
+anyone can send it any event with a valid name. When your server counts events
+with `track()`, list the names your trackers send in `clientEvents`, and the
+rest cannot be forged. A batch that says its platform is `server` gets 400:
+that marks the events of `track()`.
 
 The package has no rate limiter. `POST /e` and `GET /go/:channel` are public and
 each request can write rows, so put them behind the same rate limit as the rest
@@ -555,21 +562,25 @@ is your own SQL on `properties`.
 
 ### Screens in Expo Router
 
-On native, record each route as a screen. On web, `createWebTracker` already
+On native, record each route as a screen, by its pattern: the resolved path of
+`/gate/[token]` holds the token, and paths are stored. On web, `createWebTracker` already
 records pageviews from the History API, so keep this effect native-only (the
 `.native.ts` file next to a web `analytics.ts`, as above, does that).
 
 ```tsx
 // client/useScreenTracking.native.ts
-import { usePathname } from "expo-router";
+import { usePathname, useSegments } from "expo-router";
 import { useEffect } from "react";
 import { tracker } from "./analytics";
 
 export function useScreenTracking() {
   const pathname = usePathname();
+  // Without groups, `(main)`, which are no part of the address.
+  const pattern = `/${useSegments().filter((segment) => !segment.startsWith("(")).join("/")}`;
+  // By address too, so the next item of one route is another view.
   useEffect(() => {
-    tracker.screen(pathname);
-  }, [pathname]);
+    tracker.screen(pattern);
+  }, [pathname, pattern]);
 }
 ```
 
@@ -592,13 +603,23 @@ and referrer once, at creation, and keeps the landing acquisition in memory
 only, so a later opt-in still sends it.
 
 ```ts
-await tracker.reset();       // then drop the auth token
+await tracker.reset();       // sends what it can as the person signing out
+await tracker.discard();     // drops the rest; then drop the auth token
 ```
 
 `reset()` ends the session, clears acquisition and flushes the queue, keeping
 the anonymous id. Call it before the token goes away: the flush reads
 `headers()` at once, so the signed-out user's last events are still attributed
 to them. On native a fresh session opens after the flush.
+
+A flush can fail, and what it did not deliver stays queued, in storage too: on
+its own it would go out later with the next user's token. `discard()` drops it:
+the queue, the open session and acquisition, keeping the anonymous id. Memory is
+empty when the call returns, and storage when its promise resolves. Call it
+after `reset()` (or after waiting for it as long as you care to), and by itself
+wherever the user changes or leaves without a sign-out, such as an expired
+session. It records nothing, unlike `setEnabled(false)` then `setEnabled(true)`,
+which on web counts another pageview.
 
 ### Acquisition
 

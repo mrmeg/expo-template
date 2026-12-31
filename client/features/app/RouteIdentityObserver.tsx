@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { Platform } from "react-native";
-import { usePathname } from "expo-router";
+import { usePathname, useSegments } from "expo-router";
 import { closeFloatingOverlays } from "@mrmeg/expo-ui/lib";
 import { trackRoute } from "@/client/lib/analytics";
+import { routePattern } from "@/client/lib/analytics/routePattern";
 import { recordPathname } from "@/client/lib/clientNavigation";
 
 /**
@@ -10,7 +10,7 @@ import { recordPathname } from "@/client/lib/clientNavigation";
  * screen tell "the visitor arrived here" (must render exactly what the exported
  * HTML shell did) from "the visitor navigated here" (free to defer expensive
  * work), closes the menus, popovers and dialogs the last screen left open, and
- * reports the route to analytics on native.
+ * reports the route's pattern to analytics.
  *
  * Its own component, rendering nothing, for one reason: `usePathname()`
  * subscribes to expo-router's route store, so calling it in `RootLayoutContent`
@@ -26,6 +26,7 @@ import { recordPathname } from "@/client/lib/clientNavigation";
  */
 export function RouteIdentityObserver() {
   const pathname = usePathname();
+  const pattern = routePattern(useSegments());
 
   // Idempotent, first-write-wins: safe to call on every render, and the only
   // placement that beats a late-hydrating leaf.
@@ -37,8 +38,11 @@ export function RouteIdentityObserver() {
     // the screen that opened it. Query changes keep it open, so a filter menu can
     // write to the address.
     closeFloatingOverlays({ dialogs: true });
-    if (Platform.OS !== "web") trackRoute(pathname);
   }, [pathname]);
+
+  // By address, so the next `/looks/[id]` is another view; the address itself can
+  // carry a token and is never reported.
+  useEffect(() => trackRoute(pattern), [pathname, pattern]);
 
   return null;
 }

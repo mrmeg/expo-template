@@ -18,6 +18,8 @@ import {
 } from "@mrmeg/expo-analytics/server";
 
 import { getAppIdentity } from "@/app.identity";
+import { CLIENT_EVENT_NAMES } from "@/core/analytics/events";
+import { getAllowedOrigins } from "@/server/api/shared/cors";
 import { getDatabase, type DatabaseHandle } from "@/server/db/client";
 import { clientAddressOf } from "@/server/http/clientAddress";
 import { resolveIdentity } from "@/server/ops/identity";
@@ -41,11 +43,18 @@ function withIsoDates(client: SqlClient): SqlClient {
 }
 
 /** An analytics server over any database handle: `db:install` and the database suites build theirs with this. */
-export function createAppAnalytics(database: Pick<DatabaseHandle, "client">): AnalyticsServer {
+export function createAppAnalytics(
+  database: Pick<DatabaseHandle, "client">,
+  env: Env = process.env,
+): AnalyticsServer {
   return createAnalyticsServer({
     sql: withIsoDates(fromPostgresJs(database.client)),
     appId: getAppIdentity().slug,
     basePath: ANALYTICS_BASE_PATH,
+    // The ingest route is public: a domain event comes from its handler (`./track.ts`) or not at all.
+    clientEvents: CLIENT_EVENT_NAMES,
+    // The same `ALLOWED_ORIGINS` as every other route.
+    allowedOrigins: getAllowedOrigins(env),
     // The same id operations see as `ctx.identity.subject`. The client sends none.
     resolveUserId: async (request) => (await resolveIdentity(request))?.subject ?? null,
     // The address the production server resolved; the package's default trusts headers a client can set.
@@ -64,7 +73,7 @@ export function getAnalyticsServer(env: Env = process.env): AnalyticsServer | nu
   const holder = globalThis as Holder;
   const current = holder[SERVER];
   if (current && current.database === database) return current.server;
-  const server = createAppAnalytics(database);
+  const server = createAppAnalytics(database, env);
   holder[SERVER] = { database, server };
   return server;
 }

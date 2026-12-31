@@ -68,8 +68,9 @@ export const tracker = createNativeTracker<AppEvents>({
 });
 ```
 
-On native, record routes with `tracker.screen(usePathname())` in a root-layout
-effect. Web pageviews come from the History API already.
+On native, record routes with `tracker.screen(pattern)` in a root-layout effect,
+where `pattern` is expo-router's `useSegments()` joined with `/` (`/gate/[token]`),
+not `usePathname()`, which holds the token. Web pageviews come from the History API already.
 
 ## Rules that are easy to get wrong
 
@@ -77,6 +78,8 @@ effect. Web pageviews come from the History API already.
   attributes events with `resolveUserId(request)` from your session cookie or
   bearer token (`headers` on the tracker). Cross-origin web posts need
   `allowedOrigins`.
+- The ingest endpoint is public. If your server counts events with `track()`, set
+  `clientEvents` to the names your trackers send, or anyone can post the others.
 - The dashboard and every `/api/*` route answer 404 until `isAdmin` returns true
   for the request. Supply `isAdmin`; there is no other switch.
 - Event names are lowercase snake case, `^[a-z][a-z0-9_]*$`, at most 64
@@ -107,7 +110,10 @@ effect. Web pageviews come from the History API already.
 - Writing your own SQL against the tables: bind arrays and objects as one JSON
   string cast `$1::text::jsonb`, never `$1::jsonb` (postgres.js double-encodes
   it). Every row has `app_id`; filter on it.
-- Sign-out: `await tracker.reset()` before dropping the auth token. Consent:
+- Sign-out: `await tracker.reset()`, then `await tracker.discard()`, before
+  dropping the auth token: `reset()` leaves queued what it could not send, and
+  the next user's token would carry it. Call `discard()` too when the user
+  changes or the session expires. Consent:
   `enabled: false` attaches nothing (no History wrapping, listeners, AppState,
   timers, storage or requests) until `setEnabled(true)`;
   `tracker.setEnabled(false)` drops the queue and detaches again.
@@ -155,7 +161,9 @@ ctx.effects.enqueue(analyticsTrack, {
 
 - List the effect in the runtime's `effects`.
 - Type the client tracker with `ClientEvents` alone, so a screen cannot send a
-  domain event.
+  domain event, and pass the same names as `clientEvents`, so nobody else can.
+- Raise the effect's `maxAttempts`: the default of 8 gives an event up after two
+  minutes without a database.
 - Pass `ts`: a retried delivery can come long after the call.
 - On a postgres.js client that Drizzle also uses, `Date` parameters throw
   (Drizzle turns off that client's date serializers). Convert them to ISO strings

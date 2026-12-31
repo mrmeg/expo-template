@@ -3,6 +3,7 @@
  * passes `load` (`./index.ts`); this holds the waiting, the retry and the
  * sign-out.
  */
+import { Platform } from "react-native";
 import type { TrackArgs, Tracker } from "@mrmeg/expo-analytics";
 
 import type { ClientEvents } from "@/core/analytics/events";
@@ -20,33 +21,44 @@ export const RESET_TIMEOUT_MS = 1_500;
 export interface LazyTrackerOptions {
   /** Read at every call. */
   isEnabled: () => boolean;
-  /** Imports the tracker and creates it. Called again at a later event if it rejects. */
-  load: () => Promise<AppTracker>;
+  /**
+   * Imports the tracker and creates it, given the first route reported. Called
+   * again at a later event if it rejects.
+   */
+  load: (landingRoute: string | undefined) => Promise<AppTracker>;
 }
 
 export function createLazyTracker({ isEnabled, load }: LazyTrackerOptions) {
   let scheduled = false;
   let started = false;
-  let loading = false;
+  let loading: Promise<void> | null = null;
   let tracker: AppTracker | null = null;
   let waiting: ((tracker: AppTracker) => void)[] = [];
+  let landingRoute: string | undefined;
+  /** Somebody left before the tracker loaded: what an earlier launch stored was theirs. */
+  let discardOnLoad = false;
 
-  async function begin(): Promise<void> {
+  function begin(): Promise<void> {
     started = true;
-    if (tracker || loading) return;
-    loading = true;
-    try {
-      const loaded = await load();
-      tracker = loaded;
-      const calls = waiting;
-      waiting = [];
-      for (const call of calls) call(loaded);
-    } catch (error) {
-      // The chunk is a request and can fail; the next event tries again.
-      if (__DEV__) console.warn("Analytics did not load:", error);
-    } finally {
-      loading = false;
-    }
+    if (tracker) return Promise.resolve();
+    loading ??= (async () => {
+      try {
+        const loaded = await load(landingRoute);
+        tracker = loaded;
+        // First, so that it drops none of the calls below.
+        if (discardOnLoad) void loaded.discard();
+        discardOnLoad = false;
+        const calls = waiting;
+        waiting = [];
+        for (const call of calls) call(loaded);
+      } catch (error) {
+        // The chunk is a request and can fail; the next event tries again.
+        if (__DEV__) console.warn("Analytics did not load:", error);
+      } finally {
+        loading = null;
+      }
+    })();
+    return loading;
   }
 
   function use(call: (tracker: AppTracker) => void): void {
@@ -57,6 +69,16 @@ export function createLazyTracker({ isEnabled, load }: LazyTrackerOptions) {
     }
     if (waiting.length < MAX_WAITING) waiting.push(call);
     if (started) void begin();
+  }
+
+  /** Synchronous in memory, so what the next person does right after it is kept. */
+  function discard(): Promise<void> {
+    if (!isEnabled()) return Promise.resolve();
+    if (tracker) return tracker.discard();
+    waiting = [];
+    discardOnLoad = true;
+    // Only the tracker knows what it stored, so load it to clear that now.
+    return begin();
   }
 
   return {
@@ -75,21 +97,27 @@ export function createLazyTracker({ isEnabled, load }: LazyTrackerOptions) {
       use((loaded) => loaded.track(name, ...args));
     },
 
-    screen(pathname: string): void {
-      use((loaded) => loaded.screen(pathname));
+    /** A page view on web, a screen on native. `pattern` is from `routePattern`, never an address. */
+    route(pattern: string): void {
+      landingRoute ??= pattern;
+      use((loaded) => (Platform.OS === "web" ? loaded.page(pattern) : loaded.screen(pattern)));
     },
 
-    /** Send what is queued as the person signing out. Never rejects, and never takes long. */
+    /**
+     * Send what is queued as the person signing out, then drop what could not
+     * be sent. Never rejects, and never takes long.
+     */
     async reset(): Promise<void> {
-      // Without a tracker nobody can send these now, and they are not the next person's.
-      waiting = [];
-      if (!tracker) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<void>((resolve) => {
         timer = setTimeout(resolve, RESET_TIMEOUT_MS);
       });
-      await Promise.race([tracker.reset().catch(() => {}), timeout]);
+      if (tracker) await Promise.race([tracker.reset().catch(() => {}), timeout]);
+      await Promise.race([discard(), timeout]);
       clearTimeout(timer);
     },
+
+    /** Drop what is not sent yet, in memory and stored by an earlier launch. Never rejects. */
+    discard,
   };
 }
