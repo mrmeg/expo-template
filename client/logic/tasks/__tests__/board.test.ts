@@ -17,11 +17,11 @@ const board: TasksBoard = {
   open: {
     count: 2,
     tasks: [
-      { id: A, title: "Water the plants", doneAt: null, canEdit: true },
-      { id: B, title: "Book the dentist", doneAt: null, canEdit: true },
+      { id: A, title: "Water the plants", doneAt: null, canEdit: true, version: 1 },
+      { id: B, title: "Book the dentist", doneAt: null, canEdit: true, version: 1 },
     ],
   },
-  done: { count: 1, tasks: [{ id: C, title: "Renew passport", doneAt: DONE_AT, canEdit: true }] },
+  done: { count: 1, tasks: [{ id: C, title: "Renew passport", doneAt: DONE_AT, canEdit: true, version: 1 }] },
 };
 
 describe("the board's query key", () => {
@@ -56,7 +56,7 @@ describe("withTaskDone", () => {
     const next = withTaskDone(board, C, null);
     expect(next.done).toEqual({ count: 0, tasks: [] });
     expect(next.open.count).toBe(3);
-    expect(next.open.tasks.at(-1)).toEqual({ id: C, title: "Renew passport", doneAt: null, canEdit: true });
+    expect(next.open.tasks.at(-1)).toEqual({ id: C, title: "Renew passport", doneAt: null, canEdit: true, version: 1 });
   });
 
   it("leaves the board alone for a task that is not where it is moving from", () => {

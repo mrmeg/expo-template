@@ -101,6 +101,7 @@ export const MAIN_STACK_SCREENS: readonly MainStackScreen[] = [
   { name: "(demos)/server-alpha/[example]", options: { title: "Server pattern", ...webHeaderLeft } },
   /* The screen retitles itself in the app's language (`tasks.title`). */
   { name: "(demos)/tasks", options: { title: "Tasks", ...webHeaderLeft } },
+  { name: "(demos)/sync-issues", options: { title: "Couldn't sync", ...webHeaderLeft } },
   { name: "(demos)/form-demo", options: { title: "Form validation", ...webHeaderLeft } },
   { name: "(demos)/auth-demo", options: { title: "Auth demo", ...webHeaderLeft } },
   { name: "(demos)/onboarding", options: { headerShown: false } },

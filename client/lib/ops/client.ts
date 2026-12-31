@@ -39,6 +39,8 @@ export function createAppOpsClient(options: Pick<OpsClientOptions, "fetch" | "re
     fetch: options.fetch ?? apiFetch,
     ...(options.retries === undefined ? {} : { retries: options.retries }),
     getToken: getAuthToken,
+    // A weak signal gives no answer rather than an error.
+    timeoutMs: 15_000,
     appVersion: Constants.expoConfig?.version,
     platform: Platform.OS,
     validateOutput: __DEV__,

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getAuthClient } from "../provider";
 import { rememberSignedIn } from "./sessionHint";
+import { forgetLastUser, readLastUser, rememberLastUser } from "./lastUser";
 import { resetAnalytics, setAnalyticsUser } from "@/client/lib/analytics";
 import { logDev } from "@/client/lib/devtools";
 
@@ -22,6 +23,12 @@ export interface InitializeOptions {
    * change.
    */
   force?: boolean;
+  /**
+   * Keep the state as it is while reading. For a re-read nobody asked for, of a
+   * session that could not be read before: "loading" would take the page, and
+   * what is being typed on it, away.
+   */
+  quiet?: boolean;
 }
 
 interface AuthStore {
@@ -44,6 +51,13 @@ interface AuthStore {
    * result. Unforced calls within 2s of the last read are skipped.
    */
   initialize: (options?: InitializeOptions) => Promise<void>;
+  /**
+   * After a start that could not read the session (no signal, a token that needs
+   * a refresh): open the app as the person last signed in on this device, with
+   * what was saved for them. `sessionUnread` stays true until a read succeeds,
+   * and the server decides on every request as always. Native only.
+   */
+  restoreLastUser: () => Promise<void>;
   signOut: () => Promise<void>;
   setUser: (user: User | null) => void;
   setState: (state: AuthState) => void;
@@ -71,12 +85,11 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     }));
   }
 
-  async function readSession(): Promise<void> {
+  async function readSession(quiet: boolean): Promise<void> {
     const endedBefore = sessionsEnded;
     try {
       set({
-        state: "loading",
-        error: null,
+        ...(quiet ? {} : { state: "loading", error: null }),
         isInitializing: true,
         lastInitializeTime: Date.now(),
       });
@@ -120,9 +133,9 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     }
   }
 
-  async function runInitialize(): Promise<void> {
+  async function runInitialize(quiet: boolean): Promise<void> {
     try {
-      await readSession();
+      await readSession(quiet);
     } finally {
       inflightInitialize = null;
     }
@@ -158,8 +171,16 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         return Promise.resolve();
       }
 
-      inflightInitialize = runInitialize();
+      inflightInitialize = runInitialize(options?.quiet === true);
       return inflightInitialize;
+    },
+
+    restoreLastUser: async () => {
+      const mayRestore = () => get().sessionUnread && get().state === "unauthenticated";
+      if (!mayRestore()) return;
+      const endedBefore = sessionsEnded;
+      const last = await readLastUser();
+      if (last && mayRestore() && endedBefore === sessionsEnded) set({ user: last, state: "authenticated" });
     },
 
     signOut: async () => {
@@ -174,12 +195,14 @@ export const useAuthStore = create<AuthStore>((set, get) => {
           user: null,
           state: "unauthenticated",
           error: null,
+          sessionUnread: false,
           pendingVerificationEmail: null,
         });
       } catch (error) {
         console.error("Sign out error:", error);
         set({
           state: "unauthenticated",
+          sessionUnread: false,
           error: error instanceof Error ? error.message : "Sign out failed",
         });
       }
@@ -190,6 +213,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         user,
         state: user ? "authenticated" : "unauthenticated",
         error: null,
+        sessionUnread: false,
       });
     },
 
@@ -225,6 +249,14 @@ export async function initAuth() {
     if (before?.userId !== user?.userId) setAnalyticsUser(user?.userId ?? null);
   });
 
+  // Who to open the app as when a later start cannot read the session. Forgotten
+  // only once it is certain that nobody is signed in.
+  useAuthStore.subscribe(({ state, user, sessionUnread }) => {
+    if (sessionUnread || state === "loading") return;
+    if (state === "authenticated" && user) rememberLastUser(user);
+    else forgetLastUser();
+  });
+
   const client = await getAuthClient();
   if (!client) return;
   await client.init();
@@ -241,9 +273,9 @@ export async function initAuth() {
       // sign-in) may swallow this refresh. Clerk restoring a session after a
       // startup timeout arrives here within the throttle window.
       setTimeout(() => {
-        if (useAuthStore.getState().state !== "authenticated") {
-          void initialize({ force: true });
-        }
+        const { state, sessionUnread } = useAuthStore.getState();
+        if (state !== "authenticated") void initialize({ force: true });
+        else if (sessionUnread) void initialize({ force: true, quiet: true });
       }, 500);
       break;
 

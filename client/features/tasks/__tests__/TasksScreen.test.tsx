@@ -19,8 +19,11 @@ const mockAuthState = { current: "unauthenticated" as "loading" | "authenticated
 
 jest.mock("@mrmeg/expo-ui/state", () => {
   const actual = jest.requireActual("@mrmeg/expo-ui/state");
-  return { ...actual, notify: (...args: unknown[]) => mockNotify(...args) };
+  const notify = Object.assign((...args: unknown[]) => mockNotify(...args), { error: (...args: unknown[]) => mockNotify(...args) });
+  return { ...actual, notify };
 });
+
+jest.mock("expo-crypto", () => ({ randomUUID: () => jest.requireActual("node:crypto").randomUUID() }));
 
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args) },
@@ -38,6 +41,12 @@ jest.mock("@/client/features/auth/provider", () => ({
 
 jest.mock("@/client/features/auth/stores/authStore", () => ({
   useAuthStore: (select: (store: { state: string }) => unknown) => select({ state: mockAuthState.current }),
+}));
+
+const mockOnline = { current: true };
+jest.mock("@/client/lib/connectivity", () => ({
+  isOnline: () => mockOnline.current,
+  onConnectivityChange: () => () => {},
 }));
 
 type Handler = (body: unknown, url: string) => { status: number; body: unknown };
@@ -62,13 +71,14 @@ jest.mock("@/client/lib/ops/client", () => {
 });
 
 import { useSignInPrompt } from "@/client/features/auth/signInPrompt";
+import { offlineQueue } from "@/client/features/offline/queue";
 import TasksScreen from "../TasksScreen";
 
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
 const DONE_AT = "2026-11-29T10:00:00.000Z";
 
-const row = (id: string, title: string, doneAt: string | null = null) => ({ id, title, doneAt, canEdit: true });
+const row = (id: string, title: string, doneAt: string | null = null) => ({ id, title, doneAt, canEdit: true, version: 1 });
 const board = (open: ReturnType<typeof row>[], done: ReturnType<typeof row>[] = []) => ({
   open: { count: open.length, tasks: open },
   done: { count: done.length, tasks: done },
@@ -164,7 +174,8 @@ describe("the board", () => {
     let tasks = [row(A, "Water the plants")];
     mockRoutes.set("tasks.board", () => ok(board(tasks)));
     mockRoutes.set("tasks.create", (body) => {
-      const created = row(B, (body as { title: string }).title);
+      const { id, title } = body as { id: string; title: string };
+      const created = row(id, title);
       tasks = [...tasks, created];
       return ok(created, "journal-create");
     });
@@ -181,7 +192,8 @@ describe("the board", () => {
     expect(mockRequests.find((request) => request.name === "tasks.create")).toEqual({
       name: "tasks.create",
       method: "POST",
-      body: { title: "Call mum" },
+      // The device names the task, so it can be changed before the server has it.
+      body: { id: expect.stringMatching(/^[0-9a-f-]{36}$/), title: "Call mum" },
     });
   });
 
@@ -246,5 +258,68 @@ describe("the board", () => {
     expect(mockRequests.find((request) => request.name === "tasks.addSamples")?.body).toEqual({
       titles: ["tasks.samples.first", "tasks.samples.second", "tasks.samples.third"],
     });
+  });
+});
+
+describe("without a connection", () => {
+  beforeEach(async () => {
+    mockProvider.current = "clerk";
+    mockAuthState.current = "authenticated";
+    await offlineQueue.open("ada");
+  });
+
+  afterEach(async () => {
+    mockOnline.current = true;
+    await offlineQueue.clear("ada");
+    await offlineQueue.open(null);
+  });
+
+  it("keeps an added and a completed task on the device, marks both, and sends them once when it is back", async () => {
+    let tasks = [row(A, "Water the plants")];
+    let done: ReturnType<typeof row>[] = [];
+    mockRoutes.set("tasks.board", () => ok(board(tasks, done)));
+    mockRoutes.set("tasks.create", (body) => {
+      const { id, title } = body as { id: string; title: string };
+      tasks = [...tasks, row(id, title)];
+      return ok(row(id, title), "journal-create");
+    });
+    mockRoutes.set("tasks.complete", () => {
+      done = [{ ...row(A, "Water the plants", DONE_AT), version: 2 }];
+      tasks = tasks.filter((task) => task.id !== A);
+      return ok(done[0], "journal-complete");
+    });
+    await renderScreen();
+    await screen.findByText("Water the plants");
+
+    mockOnline.current = false;
+    await fireEvent.press(screen.getByRole("checkbox"));
+    await waitFor(() => expect(screen.getAllByText("offline.waitingToSend")).toHaveLength(1));
+    await fireEvent.changeText(screen.getByTestId("tasks-new-title"), "Call mum");
+    await fireEvent.press(screen.getByTestId("tasks-add"));
+    await waitFor(() => expect(screen.getAllByText("offline.waitingToSend")).toHaveLength(2));
+    expect(screen.getByText("Call mum")).toBeTruthy();
+    expect(screen.getByText("tasks.doneSection")).toBeTruthy();
+    // There is nothing on the server to undo yet.
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(mockRequests.filter((request) => request.method === "POST")).toEqual([]);
+
+    mockOnline.current = true;
+    await act(() => offlineQueue.flush());
+    await waitFor(() => expect(screen.queryByText("offline.waitingToSend")).toBeNull());
+    expect(mockRequests.filter((request) => request.method === "POST").map((request) => [request.name, request.body])).toEqual([
+      ["tasks.complete", { id: A, expectedVersion: 1 }],
+      ["tasks.create", { id: expect.any(String), title: "Call mum" }],
+    ]);
+  });
+
+  it("does not queue a remove: it says so at once and the row stays", async () => {
+    mockRoutes.set("tasks.board", () => ok(board([row(A, "Water the plants")])));
+    await renderScreen();
+    await screen.findByText("Water the plants");
+    mockRoutes.set("tasks.remove", () => ({ status: 503, body: { error: { code: "busy", message: "Busy." } } }));
+    await fireEvent.press(screen.getByLabelText("tasks.remove"));
+    await waitFor(() => expect(mockNotify).toHaveBeenCalled());
+    expect(screen.getByText("Water the plants")).toBeTruthy();
+    expect(offlineQueue.pending()).toEqual([]);
   });
 });

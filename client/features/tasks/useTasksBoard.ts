@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { isOpError } from "@mrmeg/ops";
+import { isOpError, UNREACHABLE, UNREACHABLE_MESSAGE } from "@mrmeg/ops";
 import { opQuery } from "@mrmeg/ops/react-query";
 import { useHydrated } from "@mrmeg/expo-ui/hooks";
 
@@ -74,7 +74,10 @@ export function useTasksBoard(loaded: TasksLoaderData | null): { view: TasksView
 
   const queried = query.dataUpdatedAt > 0 || query.errorUpdatedAt > 0;
   const clientRefusal = refusalOf(query.error);
+  // Offline and nothing saved: the read is paused, not failed.
+  const paused = query.fetchStatus === "paused" && query.data === undefined;
   const refusal: Refusal = clientRefusal
+    ?? (paused ? { code: UNREACHABLE, message: UNREACHABLE_MESSAGE } : null)
     ?? (queried || query.data !== undefined
       ? null
       : loaderWaitsForSession && session !== "signed_out"

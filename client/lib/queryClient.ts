@@ -1,4 +1,8 @@
+import { Platform } from "react-native";
 import { MutationCache, QueryClient, type QueryKey } from "@tanstack/react-query";
+
+/** How long a phone shows what it saved. */
+export const SAVED_READS_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 7;
 
 /**
  * The query keys a mutation lists in `meta.invalidates`: what `opMutation`
@@ -19,7 +23,9 @@ export function createQueryClient(): QueryClient {
     // Once, for every mutation: a successful write refetches the reads its
     // definition says it makes stale (`invalidates`).
     mutationCache: new MutationCache({
-      onSuccess: async (_data, _variables, _onMutateResult, mutation) => {
+      onSuccess: async (data, _variables, _onMutateResult, mutation) => {
+        // Waiting on the device (`opQueuedMutation`): nothing changed on the server yet.
+        if ((data as { queued?: unknown } | null | undefined)?.queued === true) return;
         await Promise.all(
           invalidatedKeys(mutation.meta).map((queryKey) => client.invalidateQueries({ queryKey })),
         );
@@ -28,7 +34,8 @@ export function createQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         staleTime: 1000 * 60 * 5, // 5 minutes
-        gcTime: 1000 * 60 * 10, // 10 minutes
+        // A read that leaves memory leaves the saved copy too (`savedReads.native.ts`).
+        gcTime: Platform.OS === "web" ? 1000 * 60 * 10 : SAVED_READS_MAX_AGE_MS,
         retry: (failureCount, error) => {
           // Don't retry 4xx errors (client errors)
           if (error && typeof error === "object" && "status" in error) {
@@ -41,6 +48,10 @@ export function createQueryClient(): QueryClient {
       },
       mutations: {
         retry: false,
+        // The default pauses a write while offline and sends it whenever the
+        // connection returns. Ours fails at once, or waits in the offline queue
+        // where the person can see it.
+        networkMode: "always",
       },
     },
   });

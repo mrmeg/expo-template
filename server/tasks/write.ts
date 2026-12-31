@@ -17,10 +17,12 @@ export const createTaskHandler = implement(createTask, async (input, ctx) => {
   const now = ctx.now();
   const [row] = await ctx.db
     .insert(tasks)
-    .values({ ownerId: ctx.identity.subject, title: input.title, createdAt: now, updatedAt: now })
+    .values({ ...(input.id ? { id: input.id } : {}), ownerId: ctx.identity.subject, title: input.title, createdAt: now, updatedAt: now })
+    .onConflictDoNothing({ target: tasks.id })
     .returning();
-  track(ctx, "task_created", { task_id: row!.id });
-  return toTaskRow(row!, ctx.identity.subject);
+  if (!row) throw ctx.refuse("task_exists");
+  track(ctx, "task_created", { task_id: row.id });
+  return toTaskRow(row, ctx.identity.subject);
 });
 
 /**
@@ -33,6 +35,7 @@ export const completeTaskHandler = implement(completeTask, async (input, ctx) =>
   const subject = ctx.identity.subject;
   const before = await loadOwnTask(ctx, input.id);
   if (!before) throw ctx.refuse("task_not_found");
+  if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) throw ctx.refuse("task_changed");
   if (before.doneAt) {
     return {
       result: toTaskRow(before, subject),
@@ -58,6 +61,7 @@ export const reopenTaskHandler = implement(reopenTask, async (input, ctx) => {
   const subject = ctx.identity.subject;
   const before = await loadOwnTask(ctx, input.id);
   if (!before) throw ctx.refuse("task_not_found");
+  if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) throw ctx.refuse("task_changed");
   if (!before.doneAt) {
     return {
       result: toTaskRow(before, subject),

@@ -69,6 +69,8 @@ export function useAppStartup({ fontsLoaded, i18nReady }: StartupInputs): Startu
       // of "loading", which is what keeps a signed-in user from flashing the
       // signed-out shell. It never rejects — errors land in "unauthenticated".
       await useAuthStore.getState().initialize({ force: true });
+      // No signal: open as whoever was here, with what was saved for them.
+      await useAuthStore.getState().restoreLastUser();
       if (!cancelled) setAuthBootstrapped(true);
     })();
     return () => {
