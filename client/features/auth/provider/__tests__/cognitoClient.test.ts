@@ -16,7 +16,7 @@ import {
 } from "../cognitoClient";
 import { AuthError, isAuthError } from "../types";
 
-type HubHandler = (data: { payload: { event: string } }) => void;
+type HubHandler = (data: { payload: { event: string; data?: { error?: unknown } } }) => void;
 
 const POOL_ENV_KEYS = [
   "EXPO_PUBLIC_USER_POOL_ID",
@@ -433,7 +433,34 @@ describe("cognito social sign-in", () => {
       handler({ payload: { event: "signInWithRedirect_failure" } });
     }
 
-    expect(events).toEqual(["signedIn", "sessionExpired"]);
+    expect(events).toEqual(["signedIn", "signInFailed"]);
+  });
+
+  it("reports an expired session only when Amplify gave the tokens up", async () => {
+    const client = subject(sdk);
+    const events: string[] = [];
+    client.onAuthChange((event) => events.push(event.type));
+    await client.init();
+    const fail = (name?: string) =>
+      sdk.hubHandlers.forEach((handler) =>
+        handler({ payload: { event: "tokenRefresh_failure", data: name ? { error: amplifyException(name) } : undefined } }),
+      );
+
+    for (const name of ["NetworkError", "TooManyRequestsException", "InternalErrorException", undefined]) fail(name);
+    expect(events).toEqual([]);
+    fail("NotAuthorizedException");
+    fail("RefreshTokenReuseException");
+    expect(events).toEqual(["sessionExpired", "sessionExpired"]);
+  });
+
+  it("says nobody is signed in only when that is certain", async () => {
+    const { getCurrentUser } = sdk.module.amplifyAuth;
+    for (const name of ["UserUnAuthenticatedException", "TokenRevokedException"]) {
+      getCurrentUser.mockRejectedValueOnce(amplifyException(name));
+      await expect(subject(sdk).getCurrentUser()).resolves.toBeNull();
+    }
+    getCurrentUser.mockRejectedValueOnce(amplifyException("NetworkError", "offline"));
+    await expect(subject(sdk).getCurrentUser()).rejects.toThrow("offline");
   });
 });
 

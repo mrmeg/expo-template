@@ -3,6 +3,34 @@
 All notable changes to `@mrmeg/expo-analytics` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0]
+
+### Added
+
+- `tracker.discard()`: drops everything not sent yet, in memory and in storage,
+  with the open session and acquisition, so it cannot go out with the next
+  user's headers. `reset()` only tries to flush, and leaves queued what the
+  server did not take. Call `discard()` after it, and whenever the signed-in
+  user changes or leaves without a sign-out.
+- `clientEvents` on `createAnalyticsServer`: the only event names the public
+  ingest endpoint takes, besides the reserved `$` ones. Without it anyone can
+  post an event your server counts with `track()`. Default: every valid name.
+
+### Changed
+
+- The ingest endpoint answers 400 to a batch whose `context.platform` is
+  `server`, the mark of the host's own events. A process of yours that posted
+  with `createTracker({ platform: "server" })` should call `track()` instead.
+
+### Fixed
+
+- A cookieless session no longer moves to the next user when one signs out and
+  another signs in within 30 minutes, or when two signed-in people share an
+  address and user agent. Each gets a session of their own.
+- After `setEnabled(false)`, a send still waiting for `headers()` no longer
+  sends the events that were dropped, and a flush after `setEnabled(true)` no
+  longer waits for the old one.
+
 ## [0.1.1]
 
 ### Fixed

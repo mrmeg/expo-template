@@ -67,6 +67,7 @@ async function postEvents(ctx: AnalyticsContext, { request }: { request: Request
 
   const outcome = await ingestBatch(ctx, {
     body,
+    clientEvents: ctx.clientEvents,
     userId,
     request: {
       ip: (ctx.config.clientIp ?? defaultClientIp)(request),
@@ -227,6 +228,7 @@ export function createAnalyticsServer(config: AnalyticsServerConfig): AnalyticsS
   const sql = toSqlClient(config.sql);
   const ctx: AnalyticsContext = {
     config,
+    clientEvents: config.clientEvents ? new Set(config.clientEvents) : null,
     names,
     sql,
     appId: config.appId,

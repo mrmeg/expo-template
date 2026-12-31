@@ -242,6 +242,7 @@ again.
 | `basePath` | `/analytics` | Where every route is mounted |
 | `resolveUserId` | none (every event anonymous) | `(request) => string \| null`. Its throw is reported and the events kept, unattributed |
 | `isAdmin` | none (closed) | `(request) => boolean`. Gates the dashboard and the query API |
+| `clientEvents` | none (any valid name) | The only names the ingest endpoint takes, besides the reserved `$` ones; others count as `rejected`. `track()` is not limited by it |
 | `allowedOrigins` | none (same origin only) | Origins allowed to POST events cross-origin, or `"*"` |
 | `clientIp` | `cf-connecting-ip`, then the first `x-forwarded-for` hop, then `x-real-ip` | The visitor's IP, for the cookieless hash only |
 | `country` | the `cf-ipcountry` header | ISO 3166 alpha-2 country, stored on the session |
@@ -269,6 +270,12 @@ its cookie reaches `resolveUserId`. A request admitted only by `"*"` is never
 attributed: `resolveUserId` is not called for it, because a browser still sends
 the visitor's cookies on such a request and any site could otherwise write
 events as a signed-in user. Use `"*"` only for anonymous traffic.
+
+It is trusted for little about what happened, either. `POST /e` is public, so
+anyone can send it any event with a valid name. When your server counts events
+with `track()`, list the names your trackers send in `clientEvents`, and the
+rest cannot be forged. A batch that says its platform is `server` gets 400:
+that marks the events of `track()`.
 
 The package has no rate limiter. `POST /e` and `GET /go/:channel` are public and
 each request can write rows, so put them behind the same rate limit as the rest
@@ -555,21 +562,25 @@ is your own SQL on `properties`.
 
 ### Screens in Expo Router
 
-On native, record each route as a screen. On web, `createWebTracker` already
+On native, record each route as a screen, by its pattern: the resolved path of
+`/gate/[token]` holds the token, and paths are stored. On web, `createWebTracker` already
 records pageviews from the History API, so keep this effect native-only (the
 `.native.ts` file next to a web `analytics.ts`, as above, does that).
 
 ```tsx
 // client/useScreenTracking.native.ts
-import { usePathname } from "expo-router";
+import { usePathname, useSegments } from "expo-router";
 import { useEffect } from "react";
 import { tracker } from "./analytics";
 
 export function useScreenTracking() {
   const pathname = usePathname();
+  // Without groups, `(main)`, which are no part of the address.
+  const pattern = `/${useSegments().filter((segment) => !segment.startsWith("(")).join("/")}`;
+  // By address too, so the next item of one route is another view.
   useEffect(() => {
-    tracker.screen(pathname);
-  }, [pathname]);
+    tracker.screen(pattern);
+  }, [pathname, pattern]);
 }
 ```
 
@@ -592,13 +603,23 @@ and referrer once, at creation, and keeps the landing acquisition in memory
 only, so a later opt-in still sends it.
 
 ```ts
-await tracker.reset();       // then drop the auth token
+await tracker.reset();       // sends what it can as the person signing out
+await tracker.discard();     // drops the rest; then drop the auth token
 ```
 
 `reset()` ends the session, clears acquisition and flushes the queue, keeping
 the anonymous id. Call it before the token goes away: the flush reads
 `headers()` at once, so the signed-out user's last events are still attributed
 to them. On native a fresh session opens after the flush.
+
+A flush can fail, and what it did not deliver stays queued, in storage too: on
+its own it would go out later with the next user's token. `discard()` drops it:
+the queue, the open session and acquisition, keeping the anonymous id. Memory is
+empty when the call returns, and storage when its promise resolves. Call it
+after `reset()` (or after waiting for it as long as you care to), and by itself
+wherever the user changes or leaves without a sign-out, such as an expired
+session. It records nothing, unlike `setEnabled(false)` then `setEnabled(true)`,
+which on web counts another pageview.
 
 ### Acquisition
 
@@ -843,7 +864,7 @@ says nothing about the user opening the app).
 | Funnels | Ordered steps; other events may occur between them. An actor enters at their first step-1 event inside the range, and the window (`windowDays`, default 7, inclusive of its last instant) starts there. The actor counts at step k when they did steps 1..k in that order inside the window; each step takes the earliest unused event of that step at or after the previous step's instant, so steps recorded at one instant count in step order whatever their row ids. Per step: actors, conversion from step 1, conversion from the previous step, and the median seconds from the previous step. `open`: actors who have not finished and whose window is still open now. |
 | Acquisition channel | Per user, from first-touch fields: `normalizeChannel(utm_source)`, else `normalizeChannel(self_reported_source)`, else the sign-up platform's default (`web_direct`, `app_store_organic`, `play_store_organic`), else `unknown`. Normalizing lowercases, trims, strips `www.`, folds aliases (`tt`, `tiktok.com` to `tiktok`; `ig` to `instagram`; `fb`, `meta` to `facebook`; `yt`, `youtu.be` to `youtube`; `twitter`, `t.co` to `x`, and others in `CHANNEL_ALIASES`), and otherwise turns runs of anything outside `[a-z0-9_-]` into one underscore, cut to 32 characters. A field already set is never overwritten; the channel is recomputed from the merged row on every write. The referrer is stored but does not decide the channel. |
 | Acquisition report | Sign-ups (users first seen in the range) by channel and by sign-up platform; link clicks in the range by channel; and per channel, of its sign-ups: activated (when configured), `trial_started` (a production `trial_started` ledger row for the user at any time up to now) and `paid` (a production `purchased`, `trial_converted` or `renewed` row). |
-| Web visitors, visits | From web sessions only (`platform = 'web'`) started in the range, placed on the day they started. Visitors: distinct `anonymous_id` over the range. Visits: sessions. A session ends after 30 minutes without an event; a cookieless visitor's events join their latest session while within that gap of it. A cookieless id changes every UTC day, so over a multi-day range a returning cookieless visitor counts once per day they came, and a visit that crosses UTC midnight splits into two sessions. With `persist: true` the id is stable across days. |
+| Web visitors, visits | From web sessions only (`platform = 'web'`) started in the range, placed on the day they started. Visitors: distinct `anonymous_id` over the range. Visits: sessions. A session ends after 30 minutes without an event; a cookieless visitor's events join their latest session while within that gap of it, except that a signed-in user's never join another user's. Anonymous page views within 30 minutes of a sign-out therefore still extend the session of the user who left. A cookieless id changes every UTC day, so over a multi-day range a returning cookieless visitor counts once per day they came, and a visit that crosses UTC midnight splits into two sessions. With `persist: true` the id is stable across days. |
 | Pageviews | The sum of the sessions' view counts (`$pageview` and `$screen` events). The pages list counts, by `path`, the `$pageview` events of those same sessions (started in the range, including their views after the range's last midnight), so it reconciles with the totals. Views per visit: pageviews over visits. |
 | Bounce rate | Sessions with at most one pageview and no custom events (events whose name does not start with `$`), over sessions. |
 | Visit duration | Mean of `last_seen_at - started_at` per session; a one-event visit is 0 seconds. |

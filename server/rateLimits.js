@@ -7,8 +7,10 @@
  *
  * The upload signer uses a media-specific budget so batch uploads do not hit
  * the more conservative strict limiter used by endpoints with heavier side
- * effects. The general limiter covers all /api traffic and stacks with both
- * scoped limiters.
+ * effects. The general limiter covers /api traffic and stacks with both scoped
+ * limiters. The one exception is analytics ingest, which has a limiter of its
+ * own instead: a page open all day must not use up the budget its real requests
+ * need, nor the other way round.
  *
  * Buckets are keyed by client address — the direct peer unless `TRUST_PROXY`
  * says how many proxies sit in front (see `docs/server-guide.md`).
@@ -33,6 +35,18 @@ const MEDIA_SIGNER_LIMIT = {
   windowMs: 60 * 1000, // 1 minute
   max: 60,
 };
+
+// A tracker posts at most every 30 seconds, 30 in the window, so this is some
+// 30 people busy behind one address.
+const ANALYTICS_LIMIT = {
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 1000,
+};
+
+/** Paths counted by the analytics limiter alone, not by the general one. */
+const ANALYTICS_LIMIT_PATHS = [
+  "/api/analytics",
+];
 
 /**
  * Paths that receive the media signer limiter.
@@ -69,6 +83,8 @@ const STRICT_LIMIT_PATHS = [
 const MAX_BUCKETS_PER_LIMITER = 50000;
 
 module.exports = {
+  ANALYTICS_LIMIT,
+  ANALYTICS_LIMIT_PATHS,
   GENERAL_LIMIT,
   MAX_BUCKETS_PER_LIMITER,
   MEDIA_SIGNER_LIMIT,

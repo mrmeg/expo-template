@@ -3,7 +3,7 @@
  * The app's database chores, against `DATABASE_URL`:
  *
  *   bun run db:migrate   apply drizzle/ migrations (server/db/migrate.ts) in the connection's schema
- *   bun run db:install   create or upgrade the @mrmeg/ops tables (`install()`): ops_journal, ops_outbox, …
+ *   bun run db:install   create or upgrade the tables of @mrmeg/ops (ops_*) and @mrmeg/expo-analytics (analytics_*)
  *
  * Both are idempotent. Run them after `bun run db:local` for a scratch cluster,
  * or with a deployment's `DATABASE_URL` (one schema and one login role per app:
@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   const command = process.argv[2] as Command | undefined;
   if (command !== "migrate" && command !== "install") usage();
 
-  // `install` comes from @mrmeg/ops, read from src in this repo.
+  // `install` comes from workspace packages, read from src in this repo.
   ensureSourceCondition();
 
   const { connectDatabase, databaseUrl } = await import("../server/db/client");
@@ -45,6 +45,11 @@ async function main(): Promise<void> {
       const result = await install(fromDrizzle(database.db, { sql }));
       console.log(
         `db:install: @mrmeg/ops tables at version ${result.version} (applied now: ${result.applied.length ? result.applied.join(", ") : "none"})`,
+      );
+      const { createAppAnalytics } = await import("../server/analytics/server");
+      const analytics = await createAppAnalytics(database).install();
+      console.log(
+        `db:install: @mrmeg/expo-analytics tables at version ${analytics.version} (applied now: ${analytics.applied.length ? analytics.applied.join(", ") : "none"})`,
       );
     }
   } finally {

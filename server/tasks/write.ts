@@ -4,6 +4,7 @@ import type { OutputOf } from "@mrmeg/ops";
 import { inverse } from "@mrmeg/ops/server";
 
 import { addSampleTasks, completeTask, createTask, removeTask, reopenTask } from "@/core/tasks/operations";
+import { track } from "@/server/analytics/track";
 import { tasks } from "@/server/db/schema";
 import { implement } from "@/server/ops/ops";
 
@@ -18,6 +19,7 @@ export const createTaskHandler = implement(createTask, async (input, ctx) => {
     .insert(tasks)
     .values({ ownerId: ctx.identity.subject, title: input.title, createdAt: now, updatedAt: now })
     .returning();
+  track(ctx, "task_created", { task_id: row!.id });
   return toTaskRow(row!, ctx.identity.subject);
 });
 
@@ -44,6 +46,7 @@ export const completeTaskHandler = implement(completeTask, async (input, ctx) =>
     .where(and(eq(tasks.id, before.id), eq(tasks.ownerId, subject)))
     .returning();
   ctx.effects.enqueue(taskCompleted, { taskId: after!.id, ownerId: subject });
+  track(ctx, "task_completed", { task_id: after!.id });
   return {
     result: toTaskRow(after!, subject),
     inverse: inverse(reopenTask, { id: after!.id }, { resource: RESOURCE, id: after!.id, version: after!.version }),
@@ -66,6 +69,7 @@ export const reopenTaskHandler = implement(reopenTask, async (input, ctx) => {
     .set({ doneAt: null, updatedAt: ctx.now(), version: sql`${tasks.version} + 1` })
     .where(and(eq(tasks.id, before.id), eq(tasks.ownerId, subject)))
     .returning();
+  track(ctx, "task_reopened", { task_id: after!.id });
   return {
     result: toTaskRow(after!, subject),
     inverse: inverse(completeTask, { id: after!.id }, { resource: RESOURCE, id: after!.id, version: after!.version }),
@@ -79,6 +83,7 @@ export const removeTaskHandler = implement(removeTask, async (input, ctx) => {
     .where(and(eq(tasks.id, input.id), eq(tasks.ownerId, ctx.identity.subject)))
     .returning({ id: tasks.id });
   if (!removed) throw ctx.refuse("task_not_found");
+  track(ctx, "task_removed", { task_id: removed.id });
   return { id: removed.id, removed: true };
 });
 

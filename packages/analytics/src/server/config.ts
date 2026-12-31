@@ -25,6 +25,13 @@ export interface AnalyticsServerConfig {
   resolveUserId?: (request: Request) => string | null | Promise<string | null>;
   /** Gates the dashboard and query API. Default: always false (closed). */
   isAdmin?: (request: Request) => boolean | Promise<boolean>;
+  /**
+   * The only event names the ingest endpoint takes, besides the reserved `$`
+   * ones; any other is rejected. Anyone can post there, so list what your
+   * trackers send, and an event your server counts with `track()` cannot be
+   * forged. Default: every valid name. `track()` is not limited by it.
+   */
+  clientEvents?: readonly string[];
   /** Origins allowed to POST events cross-origin. Default: none (same-origin only). */
   allowedOrigins?: readonly string[] | "*";
   /** Default: cf-connecting-ip, then the first hop of x-forwarded-for, then x-real-ip. */

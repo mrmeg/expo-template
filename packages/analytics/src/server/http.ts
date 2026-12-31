@@ -14,6 +14,8 @@ import { hostOf } from "./util";
 /** What every route handler receives. */
 export interface AnalyticsContext extends StoreContext {
   config: AnalyticsServerConfig;
+  /** `config.clientEvents` as a set; null when any name is accepted. */
+  clientEvents: ReadonlySet<string> | null;
   /** Logs through `config.onError`; never throws. */
   reportError(error: unknown, where: string): void;
 }

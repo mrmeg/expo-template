@@ -219,6 +219,23 @@ follow the "Consumer migration" sections of the
 
 ## Template changes to carry into an existing app
 
+### Events counted on the server (`@mrmeg/expo-analytics`)
+
+For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#analytics).
+
+1. Copy `core/analytics/`, `server/analytics/`, `app/api/analytics/` and
+   `client/lib/analytics/`, and put your own events in the two maps.
+2. List `analyticsTrack` in `server/ops/registry.ts`, and call `track(ctx, ...)` in each
+   handler that changes something.
+3. Call `startAnalytics` and `trackRoute` as `RootLayout.tsx` and `RouteIdentityObserver.tsx`
+   do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out,
+   `setAnalyticsUser` when the signed-in person changes or is known to be gone, and
+   `discardAnalytics` when the session expires. Take the auth clients' `getCurrentUser` too: it
+   rejects when it cannot read the session, so being offline is not taken for signing out.
+4. Take `scripts/db.ts` and run `bun run db:install` on each deployment before the new server
+   takes traffic. Take `ANALYTICS_LIMIT` in `server/rateLimits.js` and `server/http/rateLimit.ts`,
+   and the pruning in `server/ops/runtime.ts`. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.
+
 ### Emails that follow the app's design (`@mrmeg/email` 0.2.0)
 
 `client/config/brandColors.ts` is now `shared/config/brandTheme.ts`, with corners and font

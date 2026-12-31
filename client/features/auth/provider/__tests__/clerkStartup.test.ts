@@ -152,7 +152,8 @@ describe("Clerk client startup", () => {
     await flushMicrotasks();
 
     expect(initialized).toBe(true);
-    await expect(client.getCurrentUser()).resolves.toBeNull();
+    // Not null: a session may be stored all the same.
+    await expect(client.getCurrentUser()).rejects.toThrow("Clerk has not loaded");
   });
 
   it("falls back to signed out after the timeout when the provider never settles", async () => {
@@ -171,7 +172,8 @@ describe("Clerk client startup", () => {
     jest.advanceTimersByTime(1);
     await flushMicrotasks();
     expect(initialized).toBe(true);
-    await expect(client.getCurrentUser()).resolves.toBeNull();
+    // Not null: a session may be stored all the same.
+    await expect(client.getCurrentUser()).rejects.toThrow("Clerk has not loaded");
   });
 
   it("reports a session restored after a timed-out start as signedIn", async () => {

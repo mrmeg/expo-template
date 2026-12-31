@@ -546,6 +546,129 @@ describe("sessions", () => {
   });
 });
 
+describe("discard", () => {
+  /** A device whose signed-in user, and so whose headers, change. */
+  function device(overrides: Partial<TrackerOptions> = {}) {
+    let token = "a";
+    const context = setup({ headers: () => ({ authorization: token }), ...overrides });
+    return {
+      ...context,
+      signIn: (next: string) => {
+        token = next;
+      },
+      /** Who each request spoke for, and what it carried. */
+      deliveries: () =>
+        context.fake.sent.map(({ request, batch }) => [
+          request.headers.authorization,
+          batch.events.map((event) => event.name),
+        ]),
+    };
+  }
+
+  it("keeps one user's events from going out as the next", async () => {
+    const storage = fakeStorage();
+    const { tracker, fake, signIn, deliveries } = device({ storage });
+    fake.respond(new Error("offline"));
+    tracker.setAcquisition({ utm_source: "ad" });
+    tracker.track("by_a");
+    await tracker.reset();
+    // The flush failed, so the event is still queued and stored.
+    await settle();
+    expect(storage.data.get("expo-analytics:queue")).toContain("by_a");
+
+    await tracker.discard();
+    expect(storage.data.has("expo-analytics:queue")).toBe(false);
+    expect(storage.data.has("expo-analytics:acquisition")).toBe(false);
+
+    fake.sent.length = 0;
+    fake.respond(200);
+    signIn("b");
+    tracker.track("by_b");
+    await jest.advanceTimersByTimeAsync(10 * 60_000);
+    expect(deliveries()).toEqual([["b", ["by_b"]]]);
+    expect(fake.sent[0]!.batch.acquisition).toBeUndefined();
+  });
+
+  it("does not send a batch whose headers arrive after it, nor lend them to a later one", async () => {
+    const waiting: ((value: Record<string, string>) => void)[] = [];
+    const { tracker, fake } = setup({
+      headers: () => new Promise<Record<string, string>>((resolve) => waiting.push(resolve)),
+    });
+    tracker.track("by_a");
+    void tracker.flush();
+    await settle();
+    void tracker.discard();
+    tracker.track("by_b");
+    const flushed = tracker.flush();
+    await settle();
+    expect(waiting).toHaveLength(2);
+    waiting[0]!({ authorization: "late" });
+    waiting[1]!({ authorization: "b" });
+    await flushed;
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(fake.sent.map(({ request, batch }) => [request.headers.authorization, batch.events[0]!.name])).toEqual([
+      ["b", "by_b"],
+    ]);
+  });
+
+  it("reads new headers when it falls between the headers and the stored queue", async () => {
+    let release = (_value: string | null) => {};
+    const storage = fakeStorage();
+    storage.getItem.mockImplementation((key: string) =>
+      key.endsWith(":queue") ? new Promise((resolve) => (release = resolve)) : Promise.resolve(null),
+    );
+    const { tracker, signIn, deliveries } = device({ storage });
+    void tracker.flush();
+    void tracker.discard();
+    signIn("b");
+    tracker.track("by_b");
+    const flushed = tracker.flush();
+    release(JSON.stringify([{ id: "old", name: "by_a", ts: new Date(START).toISOString() }]));
+    await flushed;
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(deliveries()).toEqual([["b", ["by_b"]]]);
+  });
+
+  it("leaves a request already on its way alone, and does not retry it", async () => {
+    const { tracker, fake, signIn, deliveries } = device();
+    const held = fake.hold();
+    tracker.track("by_a");
+    void tracker.flush();
+    await settle();
+    await tracker.discard();
+    signIn("b");
+    tracker.track("by_b");
+    // The next flush does not wait for the old request.
+    void tracker.flush();
+    await settle();
+    expect(deliveries()).toEqual([["a", ["by_a"]], ["b", ["by_b"]]]);
+    held[0]!.fail();
+    held[1]!.release();
+    await jest.advanceTimersByTimeAsync(10 * 60_000);
+    expect(fake.sent).toHaveLength(2);
+  });
+
+  it("clears what an earlier launch stored, even on a disabled tracker", async () => {
+    const event = { id: "old", name: "by_a", ts: new Date(START).toISOString() };
+    for (const enabled of [true, false]) {
+      const storage = fakeStorage({
+        "expo-analytics:queue": JSON.stringify([event]),
+        "expo-analytics:acquisition": JSON.stringify({ utm_source: "ad" }),
+        "expo-analytics:anonymous_id": "anon-1",
+      });
+      const { tracker, fake } = setup({ storage, enabled });
+      await tracker.discard();
+      expect([...storage.data.keys()]).toEqual(["expo-analytics:anonymous_id"]);
+      tracker.setEnabled(true);
+      tracker.track("by_b");
+      await tracker.flush();
+      expect(fake.names()).toEqual(["by_b"]);
+      expect(fake.sent[0]!.batch.acquisition).toBeUndefined();
+      expect(fake.sent[0]!.batch.context?.anonymous_id).toBe("anon-1");
+    }
+  });
+});
+
 describe("cookieless mode", () => {
   it("sends no anonymous id or session ids and ignores sessions", async () => {
     const { tracker, fake } = setup({ identify: false, platform: "web" });
