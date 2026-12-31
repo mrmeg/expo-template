@@ -228,8 +228,10 @@ For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#anal
 2. List `analyticsTrack` in `server/ops/registry.ts`, and call `track(ctx, ...)` in each
    handler that changes something.
 3. Call `startAnalytics` and `trackRoute` as `RootLayout.tsx` and `RouteIdentityObserver.tsx`
-   do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out, and
-   `discardAnalytics` when the session expires or the signed-in person changes.
+   do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out,
+   `setAnalyticsUser` when the signed-in person changes or is known to be gone, and
+   `discardAnalytics` when the session expires. Take the auth clients' `getCurrentUser` too: it
+   rejects when it cannot read the session, so being offline is not taken for signing out.
 4. Take `scripts/db.ts` and run `bun run db:install` on each deployment before the new server
    takes traffic. Take `ANALYTICS_LIMIT` in `server/rateLimits.js` and `server/http/rateLimit.ts`,
    and the pruning in `server/ops/runtime.ts`. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.

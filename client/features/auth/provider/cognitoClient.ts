@@ -83,6 +83,28 @@ const ERROR_CODE_BY_NAME: Record<string, AuthErrorCode> = {
   LimitExceededException: "limitExceeded",
 };
 
+/**
+ * What Amplify's `TokenOrchestrator.isAuthenticationError` clears the tokens
+ * for. Any other refresh failure (network, throttling) keeps them for a retry.
+ */
+const SESSION_OVER_NAMES = [
+  "NotAuthorizedException",
+  "TokenRevokedException",
+  "UserNotFoundException",
+  "PasswordResetRequiredException",
+  "UserNotConfirmedException",
+  "RefreshTokenReuseException",
+];
+
+/** By prefix, as Amplify matches them. */
+function isSessionOver(error: unknown): boolean {
+  const name = (error as { name?: unknown } | null | undefined)?.name;
+  return typeof name === "string" && SESSION_OVER_NAMES.some((known) => name.startsWith(known));
+}
+
+/** `getCurrentUser` with no tokens at all, which is also how it reports a refresh Cognito refused. */
+const NO_SESSION_NAME = "UserUnAuthenticatedException";
+
 function toAuthError(error: unknown): AuthError {
   if (error instanceof AuthError) return error;
   const name = error instanceof Error ? error.name : "";
@@ -209,8 +231,11 @@ export function createCognitoAuthClient(
         emit({ type: "signedOut" });
         break;
       case "tokenRefresh_failure":
+        // Also dispatched offline or throttled, with the session intact.
+        if (isSessionOver(payload.data?.error)) emit({ type: "sessionExpired" });
+        break;
       case "signInWithRedirect_failure":
-        emit({ type: "sessionExpired" });
+        emit({ type: "signInFailed" });
         break;
       }
     });
@@ -237,8 +262,9 @@ export function createCognitoAuthClient(
           username: current.username,
           email: current.signInDetails?.loginId,
         };
-      } catch {
-        return null;
+      } catch (error) {
+        if (isSessionOver(error) || (error as Error | null)?.name === NO_SESSION_NAME) return null;
+        throw toAuthError(error);
       }
     },
 

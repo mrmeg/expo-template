@@ -8,6 +8,8 @@ import type { TrackArgs, Tracker } from "@mrmeg/expo-analytics";
 
 import type { ClientEvents } from "@/core/analytics/events";
 
+import { createQueueOwner, type QueueOwner } from "./queueOwner";
+
 /** Typed with the client's events alone, so a domain event's name does not type-check. */
 export type AppTracker = Tracker<ClientEvents>;
 
@@ -21,11 +23,15 @@ export const RESET_TIMEOUT_MS = 1_500;
 export interface LazyTrackerOptions {
   /** Read at every call. */
   isEnabled: () => boolean;
-  /**
-   * Imports the tracker and creates it, given the first route reported. Called
-   * again at a later event if it rejects.
-   */
-  load: (landingRoute: string | undefined) => Promise<AppTracker>;
+  /** Imports the tracker and creates it. Called again at a later event if it rejects. */
+  load: (context: LoadContext) => Promise<AppTracker>;
+}
+
+export interface LoadContext {
+  /** The first route reported. */
+  landingRoute: string | undefined;
+  /** For the tracker's `headers`, and its storage when it has one. */
+  owner: QueueOwner;
 }
 
 export function createLazyTracker({ isEnabled, load }: LazyTrackerOptions) {
@@ -37,17 +43,19 @@ export function createLazyTracker({ isEnabled, load }: LazyTrackerOptions) {
   let landingRoute: string | undefined;
   /** Somebody left before the tracker loaded: what an earlier launch stored was theirs. */
   let discardOnLoad = false;
+  const owner = createQueueOwner(() => discard());
 
   function begin(): Promise<void> {
     started = true;
     if (tracker) return Promise.resolve();
     loading ??= (async () => {
       try {
-        const loaded = await load(landingRoute);
+        const loaded = await load({ landingRoute, owner });
         tracker = loaded;
         // First, so that it drops none of the calls below.
         if (discardOnLoad) void loaded.discard();
         discardOnLoad = false;
+        owner.open();
         const calls = waiting;
         waiting = [];
         for (const call of calls) call(loaded);
@@ -116,6 +124,12 @@ export function createLazyTracker({ isEnabled, load }: LazyTrackerOptions) {
       await Promise.race([discard(), timeout]);
       clearTimeout(timer);
     },
+
+    /**
+     * Who is signed in, or null once it is known that nobody is. Drops what
+     * somebody else left unsent. Do not call it while the session cannot be read.
+     */
+    setUser: owner.setUser,
 
     /** Drop what is not sent yet, in memory and stored by an earlier launch. Never rejects. */
     discard,

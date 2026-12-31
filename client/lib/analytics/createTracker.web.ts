@@ -2,7 +2,7 @@ import { createWebTracker } from "@mrmeg/expo-analytics/web";
 
 import type { ClientEvents } from "@/core/analytics/events";
 
-import type { AppTracker } from "./lazyTracker";
+import type { AppTracker, LoadContext } from "./lazyTracker";
 import { trackerOptions } from "./transport";
 
 /**
@@ -11,9 +11,9 @@ import { trackerOptions } from "./transport";
  * browser's history, and the landing path, the one address the tracker still
  * reads by itself, becomes the pattern of the route the visitor landed on.
  */
-export function createAppTracker(landingRoute?: string): AppTracker {
+export function createAppTracker({ landingRoute, owner }: LoadContext): AppTracker {
   const tracker = createWebTracker<ClientEvents>({
-    ...trackerOptions(() => tracker.setEnabled(false)),
+    ...trackerOptions(() => tracker.setEnabled(false), owner),
     autoPageviews: false,
     sanitizePath: () => landingRoute,
   });

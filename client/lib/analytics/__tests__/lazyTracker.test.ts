@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 
 import { isAnalyticsEnabled } from "../index";
-import { createLazyTracker, MAX_WAITING, RESET_TIMEOUT_MS, type AppTracker } from "../lazyTracker";
+import { createLazyTracker, MAX_WAITING, RESET_TIMEOUT_MS, type AppTracker, type LoadContext } from "../lazyTracker";
 
 type Globals = { requestIdleCallback?: unknown };
 const realIdle = (globalThis as Globals).requestIdleCallback;
@@ -15,7 +15,7 @@ function setup({ enabled = true } = {}) {
     reset: jest.fn(async () => {}),
     discard: jest.fn(async () => {}),
   };
-  const load = jest.fn(async (_landingRoute?: string) => fake as unknown as AppTracker);
+  const load = jest.fn(async (_context: LoadContext) => fake as unknown as AppTracker);
   return { fake, load, analytics: createLazyTracker({ isEnabled: () => enabled, load }) };
 }
 
@@ -78,7 +78,8 @@ it("keeps what a screen reports before the root layout starts it, and loads once
   analytics.start();
   analytics.start();
   await settle();
-  expect(load.mock.calls).toEqual([["/tasks"]]);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(load.mock.calls[0]![0].landingRoute).toBe("/tasks");
   expect(fake.screen).toHaveBeenCalledWith("/tasks");
   expect(fake.track.mock.calls).toEqual([["screen_viewed", { screen: "tasks" }]]);
 

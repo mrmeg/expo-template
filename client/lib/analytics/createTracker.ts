@@ -3,16 +3,18 @@ import { createNativeTracker } from "@mrmeg/expo-analytics/native";
 
 import type { ClientEvents } from "@/core/analytics/events";
 
-import type { AppTracker } from "./lazyTracker";
+import type { AppTracker, LoadContext } from "./lazyTracker";
 import { trackerOptions } from "./transport";
 
 /**
  * Sessions follow the app's foreground; events not sent yet survive a relaunch.
  * Routes are reported as patterns (`trackRoute`), so no address is read here.
  */
-export function createAppTracker(): AppTracker {
+export async function createAppTracker({ owner }: LoadContext): Promise<AppTracker> {
+  // Before the tracker reads the queue that owner left.
+  await owner.restore(AsyncStorage);
   const tracker = createNativeTracker<ClientEvents>({
-    ...trackerOptions(() => tracker.setEnabled(false)),
+    ...trackerOptions(() => tracker.setEnabled(false), owner),
     storage: AsyncStorage,
   });
   return tracker;

@@ -13,11 +13,14 @@ import { trackerOptions } from "@/client/lib/analytics/transport";
 import type { AuthChangeEvent } from "../provider/types";
 import { initAuth, useAuthStore } from "../stores/authStore";
 
+/** What the provider answers: a user, null for no session, or an error when it cannot tell. */
+let mockCurrentUser: () => Promise<{ userId: string; username: string } | null>;
 let mockEmit: (event: AuthChangeEvent) => void = () => {};
 jest.mock("../provider", () => ({
   getAuthClient: async () => ({
     init: async () => {},
     signOut: async () => {},
+    getCurrentUser: () => mockCurrentUser(),
     onAuthChange: (listener: (event: AuthChangeEvent) => void) => {
       mockEmit = listener;
     },
@@ -27,6 +30,7 @@ let mockAnalytics: ReturnType<typeof createLazyTracker>;
 jest.mock("@/client/lib/analytics", () => ({
   resetAnalytics: () => mockAnalytics.reset(),
   discardAnalytics: () => mockAnalytics.discard(),
+  setAnalyticsUser: (id: string | null) => mockAnalytics.setUser(id),
 }));
 jest.mock("@/client/lib/devtools", () => ({ logDev: jest.fn() }));
 
@@ -49,8 +53,16 @@ function launch() {
   };
   mockAnalytics = createLazyTracker({
     isEnabled: () => true,
-    load: async () =>
-      createTracker<ClientEvents>({ ...trackerOptions(() => {}), onError: () => {}, platform: "ios", storage }),
+    // As createTracker.ts does.
+    load: async ({ owner }) => {
+      await owner.restore(storage);
+      return createTracker<ClientEvents>({
+        ...trackerOptions(() => {}, owner),
+        onError: () => {},
+        platform: "ios",
+        storage,
+      });
+    },
   });
 }
 const signIn = (userId: string) => {
@@ -68,8 +80,8 @@ beforeEach(() => {
   online = true;
   stored = new Map();
   delivered = [];
-  launch();
   useAuthStore.setState({ user: null, state: "unauthenticated" });
+  launch();
   setAuthTokenGetter(async () => token);
   globalThis.fetch = (async (_url: string, init: RequestInit) => {
     if (!online) throw new Error("offline");
@@ -146,4 +158,80 @@ it("signs out before the tracker loads: what an earlier launch stored is dropped
   delivered = [];
   await signBInAndUseIt();
   expect(delivered).toEqual([["Bearer b", 1]]);
+});
+
+/** A left `screen_viewed` unsent, and the app was closed. The next launch starts signed out. */
+async function relaunchWithQueueOfA() {
+  await useTheApp();
+  online = false;
+  await jest.advanceTimersByTimeAsync(0);
+  expect(stored.get(QUEUE)).toContain("screen_viewed");
+  expect(stored.get("expo-analytics:owner")).toBe("a");
+  jest.clearAllTimers();
+  mockAnalytics = { ...mockAnalytics, setUser: () => {} };
+  useAuthStore.setState({ user: null, state: "unauthenticated" });
+  launch();
+  token = null;
+  mockAnalytics.start();
+}
+const readSession = () => useAuthStore.getState().initialize({ force: true });
+const offline = async () => {
+  throw new Error("NetworkError");
+};
+
+it("a session that cannot be read for a while loses nothing, and sends nothing anonymously", async () => {
+  await useTheApp();
+  // The token expired with no network: no token, no user, and no word that the session is over.
+  token = null;
+  mockCurrentUser = offline;
+  await readSession();
+  await later();
+  expect(stored.get(QUEUE)).toContain("screen_viewed");
+  expect(delivered).toEqual([]);
+
+  token = "a";
+  await later();
+  expect(delivered).toEqual([["Bearer a", 1]]);
+});
+
+it("the same across a relaunch: the queue waits for its owner", async () => {
+  await relaunchWithQueueOfA();
+  mockCurrentUser = offline;
+  await readSession();
+  online = true;
+  await later();
+  expect(delivered).toEqual([]);
+  signIn("a");
+  await later();
+  expect(delivered).toEqual([["Bearer a", 1]]);
+});
+
+it("someone else signing in after a relaunch does not send it", async () => {
+  await relaunchWithQueueOfA();
+  mockCurrentUser = offline;
+  await readSession();
+  await signBInAndUseIt();
+  expect(delivered).toEqual([["Bearer b", 1]]);
+  expect(stored.get("expo-analytics:owner")).toBe("b");
+});
+
+it("a session that ended while the app was closed drops it at launch", async () => {
+  await relaunchWithQueueOfA();
+  mockCurrentUser = async () => null;
+  await readSession();
+  await jest.advanceTimersByTimeAsync(3_000);
+  expect(stored.has(QUEUE)).toBe(false);
+  expect(stored.has("expo-analytics:owner")).toBe(false);
+  // Signed out, events go out as nobody's.
+  online = true;
+  mockAnalytics.track("undo_pressed", SCREEN);
+  await later();
+  expect(delivered).toEqual([[undefined, 1]]);
+});
+
+it("a failed redirect sign-in drops nothing", async () => {
+  await useTheApp();
+  mockEmit({ type: "signInFailed" });
+  await later();
+  expect(delivered).toEqual([["Bearer a", 1]]);
 });

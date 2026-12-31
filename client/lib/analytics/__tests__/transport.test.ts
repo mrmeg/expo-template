@@ -5,6 +5,9 @@ import { ANALYTICS_NOT_CONFIGURED } from "@/core/analytics/events";
 import { createAppTracker as createWeb } from "../createTracker.web";
 import { trackerOptions } from "../transport";
 
+/** Nobody's queue: every request may go. */
+const anyone = { authorize: async () => {} };
+const owner = { ...anyone, restore: async () => {} };
 const realFetch = globalThis.fetch;
 const respond = (status: number, body = "") => {
   const mock = jest.fn(
@@ -21,7 +24,7 @@ afterEach(() => {
 });
 
 it("sends the bearer token when there is one, and no user id", async () => {
-  const options = trackerOptions(() => {});
+  const options = trackerOptions(() => {}, anyone);
   expect(options.endpoint).toBe("/api/analytics/e");
   expect(await options.headers()).toEqual({});
   setAuthTokenGetter(async () => "token-1");
@@ -30,7 +33,7 @@ it("sends the bearer token when there is one, and no user id", async () => {
 
 it("turns off only when the route says it has no database", async () => {
   const turnOff = jest.fn();
-  const { transport } = trackerOptions(turnOff);
+  const { transport } = trackerOptions(turnOff, anyone);
   for (const status of [200, 429, 500]) {
     respond(status);
     expect(await transport(request)).toEqual({ status });
@@ -51,7 +54,7 @@ it("the web tracker touches nothing where there is no page, as in a server rende
   Object.assign(globalThis, { window: undefined, document: undefined });
   const fetchMock = respond(200);
   try {
-    const tracker = createWeb();
+    const tracker = createWeb({ landingRoute: undefined, owner });
     tracker.track("screen_viewed", { screen: "tasks" });
     void tracker.flush();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -73,7 +76,7 @@ it("the web tracker sends route patterns, never the address it is on", async () 
   Object.assign(globalThis, { window: page, document: { ...page, referrer: "", visibilityState: "visible" } });
   const fetchMock = respond(200);
   try {
-    const tracker = createWeb("/looks/[id]");
+    const tracker = createWeb({ landingRoute: "/looks/[id]", owner });
     tracker.page("/looks/[id]");
     // What the browser's history says is not read.
     page.location.href = "https://app.example/looks/secret-other";

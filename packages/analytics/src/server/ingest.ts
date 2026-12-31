@@ -381,7 +381,9 @@ export async function ingestBatch(ctx: StoreContext, input: IngestInput): Promis
  * visitor's most recent session while it is within the idle timeout of the
  * event, else open a new one. A session that belongs to another signed-in user
  * is passed over: one browser, or one address, can hold several people, and a
- * session moved to the last of them would be wrong for both. A per-visitor advisory lock keeps two concurrent
+ * session moved to the last of them would be wrong for both. Events without a
+ * user still join the latest session, whoever it belongs to: page views after a
+ * sign-out are the same visit, and extend it. A per-visitor advisory lock keeps two concurrent
  * batches from the same visitor from each opening a session.
  */
 async function assignSessions(tx: SqlClient, ctx: StoreContext, batch: Batch): Promise<void> {

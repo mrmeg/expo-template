@@ -481,10 +481,10 @@ describe("AuthScreen", () => {
 
       // What a `signInWithRedirect_failure` Hub event turns into.
       await act(async () => {
-        useAuthStore.setState({ error: "Session expired. Please sign in again." } as never);
+        useAuthStore.setState({ error: "Sign in didn't finish. Please try again." } as never);
       });
 
-      expect(screen.getByText("Session expired. Please sign in again.")).toBeTruthy();
+      expect(screen.getByText("Sign in didn't finish. Please try again.")).toBeTruthy();
       expect(screen.queryByText("auth.socialSignInPending")).toBeNull();
     });
 

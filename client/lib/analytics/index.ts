@@ -11,7 +11,7 @@
  *
  * On web it is cookieless: nothing is stored in the browser.
  */
-import { createLazyTracker, type AppTracker } from "./lazyTracker";
+import { createLazyTracker, type AppTracker, type LoadContext } from "./lazyTracker";
 
 export function isAnalyticsEnabled(): boolean {
   // Static property access: Expo inlines only `process.env.EXPO_PUBLIC_*` it can read.
@@ -19,14 +19,14 @@ export function isAnalyticsEnabled(): boolean {
   return flag === "true" || flag === "1";
 }
 
-/** Metro picks `createTracker.web.ts` on web; types come from the native file, which needs no landing route. */
-type TrackerModule = { createAppTracker: (landingRoute?: string) => AppTracker };
+/** Metro picks `createTracker.web.ts` on web; types come from the native file. */
+type TrackerModule = { createAppTracker: (context: LoadContext) => AppTracker | Promise<AppTracker> };
 
 const lazyTracker = createLazyTracker({
   isEnabled: isAnalyticsEnabled,
-  load: async (landingRoute) => {
+  load: async (context) => {
     const { createAppTracker }: TrackerModule = await import("./createTracker");
-    return createAppTracker(landingRoute);
+    return createAppTracker(context);
   },
 });
 
@@ -42,5 +42,12 @@ export const trackRoute = lazyTracker.route;
 /** Call at sign-out, while the person's token still works. What cannot be sent then is dropped. */
 export const resetAnalytics = lazyTracker.reset;
 
-/** Drop what is not sent yet. Call when the signed-in person changes or leaves, so the next one does not send it. */
+/**
+ * The signed-in person's id, or null once it is known that nobody is signed in;
+ * not while the session cannot be read. It stays on the device, and keeps one
+ * person's unsent events from going out as the next, or as nobody.
+ */
+export const setAnalyticsUser = lazyTracker.setUser;
+
+/** Drop what is not sent yet. Call when a session expires. */
 export const discardAnalytics = lazyTracker.discard;

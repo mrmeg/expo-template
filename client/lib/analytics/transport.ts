@@ -9,8 +9,10 @@ import { ANALYTICS_NOT_CONFIGURED } from "@/core/analytics/events";
 import { resolveApiUrl } from "@/client/lib/api/apiOrigin";
 import { getAuthToken } from "@/client/lib/api/authToken";
 
+import type { QueueOwner } from "./queueOwner";
+
 /** @throws {ApiOriginError} on a native release build without `EXPO_PUBLIC_API_URL`. */
-export function trackerOptions(turnOff: () => void) {
+export function trackerOptions(turnOff: () => void, owner: Pick<QueueOwner, "authorize">) {
   const transport: Transport = async ({ url, headers, body, keepalive }) => {
     const response = await fetch(url, { method: "POST", headers, body, keepalive });
     if (response.status !== 404) return { status: response.status };
@@ -28,6 +30,7 @@ export function trackerOptions(turnOff: () => void) {
     appVersion: Constants.expoConfig?.version,
     headers: async (): Promise<Record<string, string>> => {
       const token = await getAuthToken();
+      await owner.authorize(Boolean(token));
       return token ? { Authorization: `Bearer ${token}` } : {};
     },
     transport,
