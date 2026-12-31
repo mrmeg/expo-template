@@ -145,6 +145,8 @@ const en = {
   offline: {
     title: "Couldn't sync",
     waitingToSend: "Waiting to send",
+    refusedNotice: "Some changes couldn't be saved",
+    review: "Review",
     failedSection: "Not saved ({{count}})",
     waitingSection: "Waiting to send ({{count}})",
     waitingFooter: "These are sent when you're back online.",

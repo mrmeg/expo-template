@@ -347,7 +347,7 @@ What works without a server, and what does not:
 
 - **To let a write wait**, give its definition `offline: "queue"`, add it to `client/logic/offline/writes.ts` with the words that describe it (a test holds the two together) and its title to `offline.operations` in the translations, and use `opQueuedMutation(offlineQueue, definition)` on a screen that calls `startOfflineSync()`. Lay what waits over the saved answer (`client/logic/tasks/waiting.ts`) instead of patching the cache: a refused or discarded write then needs no undoing.
 - **When it is sent:** when the connection returns, when the app comes to the foreground, when a session that could not be read is read, and now and then while the signal is weak (`client/features/offline/OfflineSync.tsx`). It is not sent in the background.
-- **When the server refuses one,** it stays on `/sync-issues` with its sentence, to try again, correct or discard. Settings links there while anything waits or failed.
+- **When the server refuses one,** it stays on `/sync-issues` with its sentence, to try again, correct or discard. A notice says so and leads there, and so does Settings while anything waits or failed.
 - **Never save** a signed URL or anything that must not stay on the phone: give its query `meta: { persist: false }`. Signing out deletes the saved reads; writes that wait stay, unseen by others, until that person signs in again.
 - `expo-network` is a native module, so this needs a new build, not an over-the-air update.
 

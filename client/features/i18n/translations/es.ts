@@ -148,6 +148,8 @@ const es = {
   offline: {
     title: "Sin sincronizar",
     waitingToSend: "Pendiente de envío",
+    refusedNotice: "Algunos cambios no se pudieron guardar",
+    review: "Revisar",
     failedSection: "Sin guardar ({{count}})",
     waitingSection: "Pendientes de envío ({{count}})",
     waitingFooter: "Se enviarán cuando vuelvas a tener conexión.",

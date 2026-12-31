@@ -1,6 +1,6 @@
 /** What the running queue does to the rest of the app: the saved board, and a deleted account. */
 import React from "react";
-import { act, render, waitFor } from "@testing-library/react-native";
+import { act, cleanup, render, waitFor } from "@testing-library/react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import { createQueryClient } from "@/client/lib/queryClient";
@@ -15,6 +15,11 @@ jest.mock("@/client/lib/ops/client", () => {
   return { opsClient: createAppOpsClient({ retries: 0, fetch: async (url: string) => mockAnswer.current(url.replace("/api/ops/", "")) }) };
 });
 
+const mockRoute = { pathname: "/tasks", push: jest.fn() };
+jest.mock("expo-router", () => ({ usePathname: () => mockRoute.pathname, router: { push: (path: string) => mockRoute.push(path) } }));
+jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+
+import { globalUIStore } from "@mrmeg/expo-ui/state";
 import { OfflineSync } from "../OfflineSync";
 import { offlineQueue } from "../queue";
 
@@ -40,6 +45,8 @@ async function start() {
 
 beforeEach(() => {
   mockOnline.current = false;
+  mockRoute.pathname = "/tasks";
+  globalUIStore.getState().hide();
   useAuthStore.setState({ user: { userId: "ada", username: "ada" }, state: "authenticated", sessionUnread: false });
 });
 afterEach(async () => {
@@ -65,6 +72,27 @@ it("marks the board stale when the server refused something", async () => {
   mockOnline.current = true;
   await act(() => offlineQueue.flush());
   expect(client.getQueryState(KEY)?.isInvalidated).toBe(true);
+});
+
+it("says that a change was refused and leads to the list, but not on the list itself", async () => {
+  const refuse = async () => {
+    mockAnswer.current = () => new Response(JSON.stringify({ error: { code: "task_changed", message: "Changed." } }), { status: 409 });
+    mockOnline.current = true;
+    await act(() => offlineQueue.flush());
+    return globalUIStore.getState().alert;
+  };
+  await start();
+  const alert = await refuse();
+  expect(alert).toMatchObject({ show: true, type: "error", title: "offline.refusedNotice", action: { label: "offline.review" } });
+  alert?.action?.onPress();
+  expect(mockRoute.push).toHaveBeenCalledWith("/sync-issues");
+
+  await cleanup();
+  globalUIStore.getState().hide();
+  mockRoute.pathname = "/sync-issues";
+  mockOnline.current = false;
+  await start();
+  expect((await refuse())?.show ?? false).toBe(false);
 });
 
 it("deletes a person's waiting writes with their account", async () => {
