@@ -44,6 +44,7 @@ zod 4 is the only required peer. ESLint 9+ is an optional peer, used only by
 - [`app.config` and the version gate](#appconfig-and-the-version-gate)
 - [HTTP routes](#http-routes)
 - [The client](#the-client)
+- [Offline](#offline)
 - [React Query](#react-query)
 - [Undo](#undo)
 - [Confirmation outside the app](#confirmation-outside-the-app)
@@ -63,8 +64,8 @@ zod 4 is the only required peer. ESLint 9+ is an optional peer, used only by
 | `@mrmeg/ops` | `defineOperation`, the built-in `appConfig` definition, refusals (`OpError`, codes, statuses), wire types | everywhere: no server code, imports only zod |
 | `@mrmeg/ops/server` | `opsFor` (`implement`, `createRuntime`), `defineEffect`, `inverse`, `install` / `uninstall` / `status`, `fromDrizzle`, `fromBunSql`, `memoryRateLimiter` | Node, Bun (uses `node:async_hooks`) |
 | `@mrmeg/ops/http` | `createHttpHandler(runtime, options)`: `(Request) => Promise<Response>` | any web-standard server: Expo Router API routes, Bun.serve, Node 22+ |
-| `@mrmeg/ops/client` | `createOpsClient(options)`, `newIdempotencyKey` | Hermes, browsers, servers (`fetch` only) |
-| `@mrmeg/ops/react-query` | `opQuery`, `opMutation`, `invalidationKeys` (plain option objects; imports nothing from TanStack) | Hermes, browsers |
+| `@mrmeg/ops/client` | `createOpsClient(options)`, `createOfflineQueue(options)`, `newIdempotencyKey` | Hermes, browsers, servers (`fetch` only) |
+| `@mrmeg/ops/react-query` | `opQuery`, `opMutation`, `opQueuedMutation`, `invalidationKeys` (plain option objects; imports nothing from TanStack) | Hermes, browsers |
 | `@mrmeg/ops/mcp` | `listAssistantTools`, `describeTool`, `createAssistantTools` (`tools`, `callTool`); no MCP SDK | Node, Bun |
 | `@mrmeg/ops/testing` | `asCaller`, `refusalOf`, `readJournal`, `readOutbox`, `memoryLogger` | tests |
 | `@mrmeg/ops/eslint` | `opsLint(options?)`: flat-config objects for the layer rules | ESLint 9+ (an optional peer) |
@@ -183,7 +184,7 @@ import time, so a bad definition never reaches its first call.
 | `errors` | The refusals the handler may raise: `snake_case` code to one sentence saying what to do next. |
 | `cache` | `{ maxAge, staleWhileRevalidate? }` in seconds. Public reads only: served without resolving identity and marked `public`. |
 | `invalidates` | The read definitions this write makes stale: `[listEvents, getEvent]`. Writes only. See [React Query](#react-query). |
-| `offline` | `"queue"`: metadata for an app's offline queue. Only a write not tagged `money`. |
+| `offline` | `"queue"`: the write may wait on the device ([Offline](#offline)). Only a write not tagged `money`. |
 | `action` | An action: no transaction, may call outside services, runs operations with `ctx.run`. See [Actions](#actions). |
 | `internal` | Not served over HTTP or listed as a tool: reachable only through `ctx.run`. |
 | `rateLimit` | `{ per: "user" \| "ip", limit, windowSeconds }`: calls allowed per signed-in user or per client address in a window. See [Rate limits](#rate-limits). |
@@ -582,6 +583,10 @@ if (result.status === "refused" && result.error.code === "event_not_found") { /*
 - A network failure or a 502, 503 or 504 is retried twice by default
   (`retries`, `retryDelayMs`); no answer after that is the client-only refusal
   `unreachable`.
+- `timeoutMs` limits each try, reading the token included. Set it in an app: on
+  weak signal a request can hang for minutes. There is no limit by default.
+- A 200 that is not an operation's answer, such as a hotel's sign-in page, is
+  refused as `internal`.
 - A cacheable public read is sent without the token, so a shared cache may hold it.
 - A definition with `confirm: "outside-app"` may resolve to
   `isAwaitingConfirmation(result)` instead of its output.
@@ -591,6 +596,57 @@ if (result.status === "refused" && result.error.code === "event_not_found") { /*
 It uses only `fetch`, `setTimeout`, `encodeURIComponent` and JSON, and makes
 keys with `crypto.randomUUID` or `crypto.getRandomValues` when the runtime has
 them (falling back to a time-and-random key), so it needs no polyfill in Hermes.
+
+## Offline
+
+A write whose definition says `offline: "queue"` can wait on the device while the
+server cannot be reached:
+
+```ts
+import { createOfflineQueue } from "@mrmeg/ops/client";
+
+export const queue = createOfflineQueue({
+  client: ops,
+  storage: AsyncStorage, // or localStorage
+  operations: [createTask, completeTask], // every definition it may have to send
+  isOnline: () => onlineManager.isOnline(),
+  onSent: (sent) => refetchWhatTheyMadeStale(sent),
+});
+
+queue.open(user.id); // on sign-in and at start; open(null) on sign-out
+queue.flush(); // when the connection returns, and when the app comes to the foreground
+
+const result = await queue.submit(completeTask, { id, expectedVersion });
+if (result.queued) showWaiting(result.id);
+else offerUndo(result.journalId);
+```
+
+- **What waits.** `submit` tries the server first, for at most `submitTimeoutMs`
+  (10 s). No answer, `busy`, `rate_limited` and a missing token queue the write.
+  Any other refusal throws at once, as `call` does. A write without `offline:
+  "queue"`, or with nobody signed in, never waits.
+- **Once.** An item keeps the idempotency key of its first try, so a write that
+  was saved while its answer got lost is replayed, not repeated. The server's
+  journal keeps keys for 30 days: an item older than `maxAgeMs` (28 days) fails
+  with `expired` instead of being sent.
+- **Order.** Items are sent one at a time, oldest first. Pass a `lane` when
+  writes to different things need no order. Only a server failure (`internal`)
+  holds a lane, and after five of them the item fails.
+- **Whose.** Items belong to the owner passed to `open`. Another person's stay
+  on the device, unseen and unsent, until they sign in again; `clear(owner)`
+  deletes them.
+- **Refusals.** `failed()` lists each refused write with its input and the
+  server's sentence. Show them, with `retry(id)`, `edit(id, input)` (a new write
+  under a new key) and `discard(id)`: nothing else tells the person that
+  something they entered was not saved.
+- **Changes to shared things.** A write sent an hour late lands on whatever is
+  there by then. Send the version the person was looking at, and refuse an older
+  one with a code of your own (`errors: { task_changed: "…" }`). For a create,
+  accept an optional id made by the app, so the new thing can be changed before
+  it was ever sent.
+- `state()` with `subscribe` fits `useSyncExternalStore`; `blocked` says why
+  sending stopped. In a browser pass `lock` (`navigator.locks`), since tabs share
+  the storage.
 
 ## React Query
 
@@ -603,6 +659,12 @@ const save = useMutation(opMutation(ops, saveEvent)); // mutationKey: ["events.s
 
 `opMutation` remembers the idempotency key per variables object, so TanStack's
 own retries (which pass the same object) replay instead of running twice.
+
+`opQueuedMutation(queue, saveEvent, { lane })` does the same through the
+[offline queue](#offline), and resolves to `{ queued, … }`. Its `networkMode` is
+`"always"`, because TanStack's default would hold the write back itself while
+offline. Skip the invalidation below when `data.queued` is true, and do it in the
+queue's `onSent`.
 
 A write's `invalidates` becomes `meta.invalidates` on its mutation:
 `invalidationKeys(definition)` is one `[name]` key per stale read, and an

@@ -8,7 +8,7 @@
 | `/server` | `opsFor` (`implement`, `createRuntime`), `defineEffect`, `inverse`, `install`, `uninstall`, `status`, `fromDrizzle`, `fromBunSql`, `DrizzleTx`, `memoryRateLimiter` |
 | `/http` | `createHttpHandler(runtime, { resolveIdentity, resolveCaller?, clientIp?, basePath? })` |
 | `/client` | `createOpsClient({ baseUrl, getToken, onUpdateRequired?, … })`, `newIdempotencyKey` |
-| `/react-query` | `opQuery`, `opMutation`, `invalidationKeys` |
+| `/react-query` | `opQuery`, `opMutation`, `opQueuedMutation`, `invalidationKeys` |
 | `/mcp` | `createAssistantTools(runtime)` (`tools`, `callTool`), `listAssistantTools`, `describeTool` |
 | `/testing` | `asCaller`, `refusalOf`, `readJournal`, `readOutbox`, `memoryLogger` |
 | `/eslint` | `opsLint(options?)`: the layer rules as flat-config objects |

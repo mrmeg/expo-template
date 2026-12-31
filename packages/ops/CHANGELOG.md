@@ -3,6 +3,26 @@
 All notable changes to `@mrmeg/ops` are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0]
+
+### Added
+
+- `./client`: `createOfflineQueue(options)` keeps a write whose definition says
+  `offline: "queue"` on the device while the server cannot be reached, and sends
+  it later in order, under the idempotency key it was first sent with. Each item
+  belongs to the person who made it (`open(userId)`); a refusal is kept with its
+  sentence for `retry`, `edit` or `discard`; an item older than 28 days is no
+  longer sent, since the server's journal may have forgotten its key.
+- `./react-query`: `opQueuedMutation(queue, definition, { lane })`.
+- `createOpsClient({ timeoutMs })`: a limit for each try, reading the token
+  included. A try that takes longer counts as no answer.
+
+### Changed
+
+- A 200 whose body is not an operation's answer (`{ data, journalId }`) is
+  refused as `internal` instead of resolving to `undefined`: a hotel's sign-in
+  page or a proxy must not pass for a saved write.
+
 ## [0.2.1]
 
 ### Added

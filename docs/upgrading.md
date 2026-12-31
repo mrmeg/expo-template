@@ -236,6 +236,24 @@ full-width code field. An app that never took the template's forms can take just
    sending the person to another page. The prompt closes by itself once they are signed in.
 4. The last digit of a code now submits it, so drop a test step that also presses the button.
 
+### Working without signal (`@mrmeg/ops` 0.3.0)
+
+For an app on operations whose people use it where signal is weak. What each part does is in the
+[server guide](server-guide.md#offline). It adds a native module (`expo-network`), so it ships in
+a build.
+
+1. Add `expo-network`, `@tanstack/react-query-persist-client` and
+   `@tanstack/query-async-storage-persister` (the version of your `react-query`), and give
+   `createOpsClient` a `timeoutMs`.
+2. Take `client/lib/connectivity.ts` and `.native.ts`, `client/features/offline/`,
+   `client/logic/offline/writes.ts`, `lastUser.ts` and `lastUser.native.ts` with the changes to
+   `authStore.ts`, `useRereadSession.ts`, and their lines in `RootLayout.tsx`, `useAppStartup.ts`
+   and `queryClient.ts`. Add the `/sync-issues` route, the settings row and the `offline` strings.
+3. Give `meta: { persist: false }` to every query that must not stay on the phone: signed URLs,
+   other people's private data.
+4. Choose the writes that may wait and list them in `writes.ts`. A write to something others can
+   change too needs `expectedVersion` (see `core/tasks/operations.ts`). Payments never wait.
+
 ### Events counted on the server (`@mrmeg/expo-analytics`)
 
 For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#analytics).

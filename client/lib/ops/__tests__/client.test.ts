@@ -8,8 +8,6 @@ import type { FetchLike } from "@mrmeg/ops/client";
 import { tasksBoard } from "@/core/tasks/operations";
 import { setAuthTokenGetter } from "@/client/lib/api/authToken";
 import { createAppOpsClient } from "@/client/lib/ops/client";
-import { opJournaledMutation } from "@/client/lib/ops/mutations";
-import { completeTask } from "@/core/tasks/operations";
 import {
   isUpdateRequired,
   resetUpdateRequired,
@@ -19,7 +17,6 @@ import {
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { version: "1.2.3" } } }));
 
 const BOARD = { open: { count: 0, tasks: [] }, done: { count: 0, tasks: [] } };
-const TASK_ID = "00000000-0000-4000-8000-00000000000a";
 
 function answer(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -82,24 +79,4 @@ it("raises the update-required notice once, on the first update_required refusal
   await client.safeCall(appConfig, {});
   expect(isUpdateRequired()).toBe(true);
   expect(listener).toHaveBeenCalledTimes(1);
-});
-
-it("opJournaledMutation keeps the journal id for undo and carries the invalidated reads", async () => {
-  const done = { id: TASK_ID, title: "Pay rent", doneAt: "2026-11-29T10:00:00.000Z", canEdit: true };
-  const { fetch, calls } = recordingFetch(() => answer(200, { data: done, journalId: "journal-1" }));
-  const mutation = opJournaledMutation(createAppOpsClient({ fetch, retries: 0 }), completeTask);
-
-  expect(mutation.mutationKey).toEqual(["tasks.complete"]);
-  expect(mutation.meta).toEqual({ invalidates: [["tasks.board"]] });
-  expect(await mutation.mutationFn({ id: TASK_ID })).toEqual({ data: done, journalId: "journal-1" });
-  expect(calls[0]!.init.method).toBe("POST");
-  expect(header(calls[0]!.init, "Idempotency-Key")).toEqual(expect.any(String));
-});
-
-it("opJournaledMutation rejects with the refusal", async () => {
-  const { fetch } = recordingFetch(() =>
-    answer(422, { error: { code: "task_not_found", message: "That task no longer exists. Refresh your list." } }),
-  );
-  const mutation = opJournaledMutation(createAppOpsClient({ fetch, retries: 0 }), completeTask);
-  await expect(mutation.mutationFn({ id: TASK_ID })).rejects.toMatchObject({ code: "task_not_found" });
 });
