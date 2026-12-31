@@ -30,6 +30,7 @@ Reference for replicating this template's server stack — server-rendered web o
 | Database (Postgres, off without `DATABASE_URL`) | `server/db/client.ts`, `server/db/schema.ts`, `server/db/migrate.ts`, `drizzle/`, `drizzle.config.ts`, `scripts/db.ts`, `scripts/db-local.sh` |
 | Operations: definitions, handlers, runtime, route | `core/` (`core/tasks/operations.ts`), `server/tasks/`, `server/ops/` (`ops.ts`, `identity.ts`, `registry.ts`, `runtime.ts`, `http.ts`, `loader.ts`), `app/api/ops/[...op]+api.ts` |
 | Operations on the client | `client/lib/ops/` (`client.ts`, `mutations.ts`, `updateRequired.ts`), `client/logic/tasks/`, `client/features/tasks/`, `client/features/app/UpdateRequiredGate.tsx` |
+| Analytics | `core/analytics/events.ts`, `server/analytics/` (`server.ts`, `track.ts`, `http.ts`), `app/api/analytics/[...path]+api.ts`, `client/lib/analytics/` |
 | Database suites | `test/db.ts` (harness), `server/**/__tests__/*.db.test.ts` |
 
 Route `/server-alpha` demos four patterns: `loader-overview` (a static route's loader supplies its page data), `dynamic-loader` (a param'd route fetches its API route instead of declaring a loader), `api-route` (parsing and mutations), `middleware` (request-scoped headers only).
@@ -297,14 +298,14 @@ All three can coexist in one folder (`index` for the collection, `[id]`/`[action
 
 Postgres, off without env like auth, billing and media. `server/db/client.ts` builds the postgres.js pool and the Drizzle instance from `DATABASE_URL` on first use and keeps them on `globalThis` (each route and loader is its own bundle, and one process should hold one pool); with the variable unset or blank `getDatabase()` returns null and nothing connects, so importing it never throws. `DATABASE_POOL_MAX` caps the pool (default 10).
 
-**One schema, one login role.** On a shared Postgres (the apps-db) each app gets one schema and one login role whose `search_path` is that schema, and nothing else. Everything here follows the connection's `search_path`: the tables in `server/db/schema.ts` are unqualified, `bun run db:migrate` keeps its journal (`__drizzle_migrations`, drizzle-kit's format) in `current_schema()` instead of drizzle-kit's separate `drizzle` schema, which would need CREATE on the whole database, and `@mrmeg/ops`' `install()` creates its `ops_*` tables there too. Give the role CREATE and USAGE on its schema, and no more.
+**One schema, one login role.** On a shared Postgres (the apps-db) each app gets one schema and one login role whose `search_path` is that schema, and nothing else. Everything here follows the connection's `search_path`: the tables in `server/db/schema.ts` are unqualified, `bun run db:migrate` keeps its journal (`__drizzle_migrations`, drizzle-kit's format) in `current_schema()` instead of drizzle-kit's separate `drizzle` schema, which would need CREATE on the whole database, and `bun run db:install` creates the `ops_*` and `analytics_*` tables there too. Give the role CREATE and USAGE on its schema, and no more.
 
 | Command | Does |
 |---|---|
 | `bun run db:local` | A scratch cluster (`initdb` + `pg_ctl` from Homebrew, no Docker) in the ignored `.pg/`, on `127.0.0.1:54481` with no Unix socket; prints `DATABASE_URL` (database `template`) and `TEMPLATE_TEST_DATABASE_URL` (`template_test`). `down`, `status`, `destroy`, `url`, `test-url` |
 | `bunx drizzle-kit generate --name <change>` | A migration under `drizzle/` from `server/db/schema.ts` (`drizzle.config.ts`); needs no database |
 | `bun run db:migrate` | Apply pending migrations in one transaction under an advisory lock (`server/db/migrate.ts`) |
-| `bun run db:install` | Create or upgrade the `@mrmeg/ops` tables (`install()`); idempotent, safe on every deploy |
+| `bun run db:install` | Create or upgrade the tables of `@mrmeg/ops` and `@mrmeg/expo-analytics` (each package's `install()`); idempotent, safe on every deploy |
 
 Nothing migrates or installs on boot: run both on deploy, before the new server takes traffic. The database suites (`*.db.test.ts`, harness `test/db.ts`) run against `TEMPLATE_TEST_DATABASE_URL`, each in a throwaway schema it migrates and installs; they skip without it, fail without it under `REQUIRE_TEST_DB=1` (CI), and refuse a non-loopback host or a database name without `test`.
 
@@ -329,9 +330,24 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 
 **The client.** `client/lib/ops/client.ts` is the one `createOpsClient`: request URLs resolve like every `/api/*` request (`client/lib/api/apiOrigin.ts`), the token comes from `client/lib/api/authToken.ts`, `X-App-Version` and `X-App-Platform` drive the minimum-version gate, and answers are checked against their definition in development. `createQueryClient` (`client/lib/queryClient.ts`) has a `MutationCache` that invalidates each successful mutation's `meta.invalidates`, which `opMutation` fills from the write's `invalidates`. `opJournaledMutation` (`client/lib/ops/mutations.ts`) keeps the journal id for `opsClient.undo(journalId)`. The first `update_required` refusal sets `client/lib/ops/updateRequired.ts`, and `UpdateRequiredGate` covers the app with an update screen linking to `updateUrl` from `app.config`; the gate imports the client only then, so the eager bundle stays free of it.
 
-**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
+**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs; every write that changes something also [counts an event](#analytics)); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
 
 **Adding one.** `bun run generate operation <domain.verb> [--kind read|create|update|delete]` writes the definition (`core/<domain>/operations.ts`, appended for an existing domain), a handler (`server/<domain>/<verb>.ts`), a database test, and its registry line; `bun run generate screen <Name> --read <domain.verb>` scaffolds a screen over a read. A released definition only changes by addition: `bun run ops:snapshot:check` (a verify gate) compares `core/index.ts` against `core/operations.snapshot.json`; run `bun run ops:snapshot` on release and commit it.
+
+## Analytics
+
+`@mrmeg/expo-analytics` on the app's own database, so an action is counted once whichever surface made it. `core/analytics/events.ts` holds both maps, and which one a name is in says who sends it:
+
+| Map | Sent by | How |
+|---|---|---|
+| `ServerEvents`: what happened to the data (`task_completed`) | The operation's handler | `track(ctx, name, properties)` from `server/analytics/track.ts` |
+| `ClientEvents`: what only the screen knows (`screen_viewed`, `undo_pressed`) | The screen | `useScreenViewed(screen)` and `track(name, properties)` from `client/lib/analytics` |
+
+**On the server.** `track` queues the `analytics.track` effect with the caller's user id, their `surface` (added to the properties) and the time of the call. The effect is delivered only if the handler's transaction commits, and again if a delivery fails; the outbox row's id is the event's id, so a second delivery is dropped. Call it where something changed, not in a branch that changed nothing. `server/analytics/server.ts` builds the analytics server on the database's own pool, null without `DATABASE_URL`. A deployment runs `bun run db:install` before the new server takes traffic: without the `analytics_*` tables the writes still succeed, but their events fail to deliver.
+
+**In the client.** `EXPO_PUBLIC_ANALYTICS_ENABLED=true`, read at build time, turns the trackers on; blank, they never load and send nothing. The client cannot see whether the server has a database, which is why it is a flag of its own. With the flag on and no database, `/api/analytics/e` answers 404 to the first batch and the tracker turns itself off. The root layout starts it after mounting, once the browser is idle, and it loads as its own chunk; what screens reported before that is kept and sent. The web tracker is cookieless and also records page views from the browser's history (`$pageview`); on native each route is a `$screen`, and requests go to `EXPO_PUBLIC_API_URL` like every other. Signing out sends what is queued while the token still works, for at most 1.5 seconds.
+
+**Who it was.** No user id leaves the client. The ingest route reads it from the bearer token with the operations' `resolveIdentity`, so both sides store the same id. The dashboard and the reports answer 404 until `createAppAnalytics` is given an `isAdmin`.
 
 ## Data Loaders
 

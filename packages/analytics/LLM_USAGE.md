@@ -118,6 +118,49 @@ effect. Web pageviews come from the History API already.
   proxy that sets it. Behind no such proxy, pass `clientIp`, or every
   cookieless visitor with one user agent hashes to one id.
 
+## With `@mrmeg/ops`
+
+Count a domain event in the operation's handler, not on the screen, so a call
+from the app, an assistant or a widget is one event of one kind. Queue it as an
+effect: it is delivered only if the write commits, at least once, and the outbox
+row id (`meta.id`) as the event `id` makes a redelivery a duplicate.
+
+```ts
+type ServerEvents = { task_completed: { task_id: string } };   // handlers only
+type ClientEvents = { screen_viewed: { screen: string } };     // createWebTracker<ClientEvents>(...)
+
+export const analyticsTrack = defineEffect({
+  name: "analytics.track",
+  input: z.object({
+    name: z.string(),
+    userId: z.string().nullable(),
+    properties: z.record(z.string(), z.unknown()),
+    occurredAt: z.iso.datetime(),
+  }),
+  handler: async (input, meta) => {
+    await analytics.track({
+      id: meta.id, name: input.name, userId: input.userId, props: input.properties, ts: input.occurredAt,
+    });
+  },
+});
+
+// In a handler, after the write:
+ctx.effects.enqueue(analyticsTrack, {
+  name: "task_completed",
+  userId: ctx.identity.subject,
+  properties: { task_id: task.id, surface: ctx.caller.surface },
+  occurredAt: ctx.now().toISOString(),
+});
+```
+
+- List the effect in the runtime's `effects`.
+- Type the client tracker with `ClientEvents` alone, so a screen cannot send a
+  domain event.
+- Pass `ts`: a retried delivery can come long after the call.
+- On a postgres.js client that Drizzle also uses, `Date` parameters throw
+  (Drizzle turns off that client's date serializers). Convert them to ISO strings
+  in the `SqlClient`, or give analytics its own client.
+
 ## Reports
 
 `analytics.metrics.overview|product|acquisition|web|revenue(range?)`,

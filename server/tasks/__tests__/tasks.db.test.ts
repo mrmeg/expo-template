@@ -46,6 +46,8 @@ describeDb("tasks operations", () => {
 
   const as = (identity: typeof alice) => asCaller(runtime, identity);
   const add = (title: string, identity = alice) => as(identity).data(createTask, { title }, key());
+  /** The outbox without the analytics events (server/analytics/__tests__/track.db.test.ts). */
+  const completedOutbox = async () => (await readOutbox(runtime)).filter((row) => row.effect === "tasks.completed");
   const board = (identity = alice) => as(identity).data(tasksBoard, {});
 
   describe("tasks.board", () => {
@@ -109,7 +111,7 @@ describeDb("tasks operations", () => {
       expect(outcome).toMatchObject({ status: "done", data: { id: task.id, doneAt: expect.any(String) } });
       await runtime.idle();
 
-      const outbox = await readOutbox(runtime);
+      const outbox = await completedOutbox();
       expect(outbox).toHaveLength(1);
       expect(outbox[0]).toMatchObject({ effect: "tasks.completed", status: "delivered", input: { taskId: task.id, ownerId: alice.subject } });
       expect(delivered).toEqual([expect.objectContaining({ taskId: task.id, ownerId: alice.subject })]);
@@ -153,7 +155,7 @@ describeDb("tasks operations", () => {
       const [after] = await db.client`select version from tasks where id = ${task.id}`;
       expect(after!.version).toBe(before!.version);
       await runtime.idle();
-      expect(await readOutbox(runtime)).toHaveLength(1);
+      expect(await completedOutbox()).toHaveLength(1);
 
       const open = await add("Still open");
       const reopened = await as(alice).call(reopenTask, { id: open.id });

@@ -3,7 +3,7 @@ import { createNativeTracker } from "@mrmeg/expo-analytics/native";
 
 import type { ClientEvents } from "@/core/analytics/events";
 
-import type { AppTracker } from "./index";
+import type { AppTracker } from "./lazyTracker";
 import { trackerOptions } from "./transport";
 
 /** Sessions follow the app's foreground; events not sent yet survive a relaunch. */
