@@ -51,14 +51,14 @@ const en = {
     addAPassword: "Add a password",
     forgotPasswordTitle: "Forgot your password?",
     forgotPasswordDescription:
-      "Enter your email and we'll send you a code to reset your password",
+      "Enter your email and we'll send you a code to reset your password.",
     checkYourEmail: "Check your email",
     resetCodeSentDescription: "If {{email}} has an account, we sent it a code",
     didntReceiveEmail: "Didn't receive the email? Check your spam folder or try again.",
     backToSignIn: "Back to sign in",
     sendResetCode: "Send code",
     resetYourPassword: "Reset your password",
-    resetYourPasswordDescription: "Enter the code we sent you and choose a new password",
+    resetYourPasswordDescription: "Enter the code we sent you and choose a new password.",
     passwordResetSuccess: "Password reset",
     passwordResetSuccessDescription:
       "Your password has been updated. You can now sign in with your new password.",
@@ -80,7 +80,7 @@ const en = {
     closeSignIn: "Close sign-in",
     verifyEmailFirstTitle: "Verify your email first",
     verifyEmailFirstDescription: "Then you can reset your password. We sent a code to {{email}}",
-    resetCodeSentTo: "Enter the code we sent to {{email}} and choose a new password",
+    resetCodeSentTo: "Enter the code we sent to {{email}} and choose a new password.",
   },
   signInFace: {
     title: "Your account keeps",

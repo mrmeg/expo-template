@@ -52,7 +52,7 @@ const es = {
     addAPassword: "Agregar una contrase\u00f1a",
     forgotPasswordTitle: "\u00bfOlvidaste tu contrase\u00f1a?",
     forgotPasswordDescription:
-      "Ingresa tu correo electr\u00f3nico y te enviaremos un c\u00f3digo para restablecer tu contrase\u00f1a",
+      "Ingresa tu correo electr\u00f3nico y te enviaremos un c\u00f3digo para restablecer tu contrase\u00f1a.",
     checkYourEmail: "Revisa tu correo",
     resetCodeSentDescription: "Si {{email}} tiene una cuenta, le enviamos un c\u00f3digo",
     didntReceiveEmail:
@@ -61,7 +61,7 @@ const es = {
     sendResetCode: "Enviar c\u00f3digo",
     resetYourPassword: "Restablecer tu contrase\u00f1a",
     resetYourPasswordDescription:
-      "Ingresa el c\u00f3digo que te enviamos y elige una nueva contrase\u00f1a",
+      "Ingresa el c\u00f3digo que te enviamos y elige una nueva contrase\u00f1a.",
     passwordResetSuccess: "Contrase\u00f1a restablecida",
     passwordResetSuccessDescription:
       "Tu contrase\u00f1a ha sido actualizada. Ya puedes iniciar sesi\u00f3n con tu nueva contrase\u00f1a.",
@@ -83,7 +83,7 @@ const es = {
     closeSignIn: "Cerrar el inicio de sesión",
     verifyEmailFirstTitle: "Primero verifica tu correo",
     verifyEmailFirstDescription: "Después podrás restablecer tu contraseña. Enviamos un código a {{email}}",
-    resetCodeSentTo: "Ingresa el código que enviamos a {{email}} y elige una nueva contraseña",
+    resetCodeSentTo: "Ingresa el código que enviamos a {{email}} y elige una nueva contraseña.",
   },
   signInFace: {
     title: "Tu cuenta guarda",

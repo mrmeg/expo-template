@@ -1,7 +1,10 @@
-import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useContext, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { InputOTP } from "@mrmeg/expo-ui/components/InputOTP";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
+import { AuthStepMovedContext } from "./AuthFormCard";
 import type { AuthTextFieldHandle } from "./AuthTextField";
+import { authFormStyles } from "./authFormStyles";
 
 export type AuthCodeFieldHandle = Pick<AuthTextFieldHandle, "getValue" | "validate">;
 
@@ -33,6 +36,8 @@ export function AuthCodeField({
   ref,
 }: AuthCodeFieldProps) {
   const { t } = useTranslation();
+  const { theme } = useTheme();
+  const autoFocus = useContext(AuthStepMovedContext);
   const codeRef = useRef("");
   const [code, setCode] = useState("");
   const [errorText, setErrorText] = useState("");
@@ -53,6 +58,8 @@ export function AuthCodeField({
   return (
     <InputOTP
       fullWidth
+      autoFocus={autoFocus}
+      cellStyle={authFormStyles(theme).codeCell}
       testID={testID}
       label={label}
       length={length}

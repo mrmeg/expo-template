@@ -84,6 +84,10 @@ const createStyles = (theme: Theme) =>
       minHeight: 48,
       backgroundColor: theme.colors.background,
     },
+    /** A box of the code: the same ground as `field`. */
+    codeCell: {
+      backgroundColor: theme.colors.background,
+    },
     /** Tappable text: "Forgot password?", "Sign up", "Back to sign in". */
     linkText: {
       color: theme.colors.link,

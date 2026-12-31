@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useIsFocused } from "expo-router";
 // eslint-disable-next-line expo-ui/no-raw-primitives -- DismissKeyboard inside owns the scrolling and the bottom inset, so `Screen` would add a second scroller
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
-import { AuthTitleLevelContext } from "./AuthFormCard";
+import { AuthStepMovedContext, AuthTitleLevelContext } from "./AuthFormCard";
 import { SignInForm } from "./SignInForm";
 import { SignUpForm } from "./SignUpForm";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
@@ -65,6 +65,8 @@ type AuthScreenState = {
   verifyOrigin: VerifyOrigin;
   /** A federated redirect is in flight; the session arrives asynchronously. */
   socialPending: boolean;
+  /** The person has been on another step (`AuthStepMovedContext`). */
+  moved: boolean;
 };
 
 function createInitialAuthScreenState(initialView: AuthView): AuthScreenState {
@@ -81,6 +83,7 @@ function createInitialAuthScreenState(initialView: AuthView): AuthScreenState {
     postVerifyDestination: "sign-in",
     verifyOrigin: "sign-up",
     socialPending: false,
+    moved: false,
   };
 }
 
@@ -190,7 +193,11 @@ export function AuthScreen({
    * latest state instead of replacing it.
    */
   const update = (changes: Partial<AuthScreenState>) => {
-    setAuthScreenState((current) => ({ ...current, ...changes }));
+    setAuthScreenState((current) => ({
+      ...current,
+      ...changes,
+      moved: current.moved || (changes.view !== undefined && changes.view !== current.view),
+    }));
   };
 
   /**
@@ -647,10 +654,12 @@ export function AuthScreen({
     />
   );
 
+  const steps = <AuthStepMovedContext value={authScreenState.moved}>{forms}</AuthStepMovedContext>;
+
   if (inline) {
-    return <AuthTitleLevelContext value={titleLevel}>{forms}</AuthTitleLevelContext>;
+    return <AuthTitleLevelContext value={titleLevel}>{steps}</AuthTitleLevelContext>;
   }
-  return <AuthScreenFrame titleLevel={titleLevel}>{forms}</AuthScreenFrame>;
+  return <AuthScreenFrame titleLevel={titleLevel}>{steps}</AuthScreenFrame>;
 }
 
 function AuthScreenFrame({ titleLevel, children }: { titleLevel: 1 | 2; children: React.ReactNode }) {

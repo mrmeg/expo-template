@@ -162,6 +162,18 @@ describe("AuthScreen", () => {
     expect(screen.queryByTestId("sign-in-email-code-button")).toBeNull();
   });
 
+  it("has the code field ready to type in after a step, and never on arrival", async () => {
+    await render(<AuthScreen initialView="verify-email" />);
+    expect(screen.getByTestId("verify-email-code-input").props.autoFocus).toBe(false);
+    await screen.unmount();
+
+    mockExistingAccount();
+    mockAuth.signInWithEmailCode.mockResolvedValue({ status: "needsConfirmation" });
+    await render(<AuthScreen />);
+    await requestEmailCode();
+    expect(screen.getByTestId("verify-email-code-input").props.autoFocus).toBe(true);
+  });
+
   it("calls onAuthenticated when sign-in completes", async () => {
     mockAuth.signIn.mockResolvedValue({ status: "complete" });
     const onAuthenticated = jest.fn();

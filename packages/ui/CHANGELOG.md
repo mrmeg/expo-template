@@ -15,6 +15,12 @@ No app code has to change.
   lies over the cells: a long press offers Paste, a code pasted with a space in it goes in
   whole, and a screen reader meets one field. Without the prop nothing changes.
 
+### Fixed
+
+- **No ring around a whole `Dialog` on web.** When the focused control inside it went away,
+  such as at the next step of a form, the browser moved the focus to the dialog and drew its
+  own ring around it.
+
 ## [0.50.1]
 
 No app code has to change.

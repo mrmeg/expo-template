@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useEffect, useRef, type ComponentRef } from "react";
 import { View, Platform } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
@@ -16,6 +16,27 @@ import { authFormStyles } from "./authFormStyles";
  * (a signed-out tab), 2 under a page that shows its own. `AuthScreen` sets it.
  */
 export const AuthTitleLevelContext = createContext<1 | 2>(1);
+
+/**
+ * Whether the person came to this step from another one. The control they used is
+ * gone then, so on web the new step takes the focus and shows from its title, and
+ * a code field is ready to type in. Not on arrival: a page never takes the focus.
+ * `AuthScreen` sets it.
+ */
+export const AuthStepMovedContext = createContext(false);
+
+/** The top of a new step on web: in view, and read out unless one of its fields has the focus. */
+function useStepStart() {
+  const moved = useContext(AuthStepMovedContext);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!moved || Platform.OS !== "web") return;
+    const top = ref.current as unknown as HTMLElement | null;
+    if (!(document.activeElement instanceof HTMLInputElement)) top?.focus?.({ preventScroll: true });
+    top?.scrollIntoView?.({ block: "nearest" });
+  }, [moved]);
+  return moved && Platform.OS === "web" ? { ref, tabIndex: -1 as const } : { ref };
+}
 
 /**
  * The shell every auth form renders, laid flat on the screen gutter (no card,
@@ -67,11 +88,12 @@ export function AuthFormCard({
   const handleScroll = useScreenScrollHandler();
   const styles = authFormStyles(theme);
   const titleLevel = useContext(AuthTitleLevelContext);
+  const stepStart = useStepStart();
 
   const form = (
     <View style={styles.formWrapper}>
       {logo && <View style={styles.logoContainer}>{logo}</View>}
-      <View style={styles.header}>
+      <View {...stepStart} style={[styles.header, webStepStart]}>
         <StyledText semantic="title" {...headingProps(titleLevel)} style={styles.title}>
           {title}
         </StyledText>
@@ -121,3 +143,6 @@ export function AuthFormCard({
     </DismissKeyboard>
   );
 }
+
+/** Clear of the sticky top bar when scrolled to, and without a ring: it takes the focus only to be read out. */
+const webStepStart = Platform.OS === "web" ? ({ scrollMarginTop: 96, outlineWidth: 0 } as object) : null;
