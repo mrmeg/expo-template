@@ -334,6 +334,39 @@ describe("whose write it is", () => {
     expect(world.sent).toMatchObject([{ title: "ann's", token: "Bearer ann-token" }]);
   });
 
+  test("a write waiting its turn behind a slow one stays its maker's when someone else signs in", async () => {
+    const { queue, world } = device();
+    await queue.open("ann");
+    world.answer = () => "never";
+    const slow = add(queue, "a");
+    const behind = add(queue, "b");
+    await pass();
+    world.token = "bob-token";
+    world.answer = ok;
+    await queue.open("bob");
+    expect(await slow).toMatchObject({ queued: true });
+    expect(await behind).toMatchObject({ queued: true });
+    expect(world.sent.map((request) => request.token)).toEqual(["Bearer ann-token"]);
+    expect(queue.pending()).toEqual([]);
+
+    world.token = "ann-token";
+    await queue.open("ann");
+    await pass();
+    expect(world.sent.slice(1).map((request) => [request.title, request.token])).toEqual([["a", "Bearer ann-token"], ["b", "Bearer ann-token"]]);
+  });
+
+  test("a write made while the device is still being read belongs to who made it", async () => {
+    const { queue, world } = device();
+    world.online = false;
+    void queue.open("ann");
+    const made = add(queue, "a");
+    await queue.open("bob");
+    expect(await made).toMatchObject({ queued: true });
+    expect(queue.pending()).toEqual([]);
+    await queue.open("ann");
+    expect(titles(queue.pending())).toEqual(["a"]);
+  });
+
   test("clear removes one person's writes from the device", async () => {
     const { queue, world } = device();
     world.online = false;
@@ -344,6 +377,68 @@ describe("whose write it is", () => {
     await queue.clear("ann");
     expect(titles(queue.pending())).toEqual(["b"]);
     expect([...world.store.data.values()].join()).not.toContain("ann");
+  });
+});
+
+describe("two tabs of one browser", () => {
+  /** Two queues over one storage; the first has "a" and "b" waiting and the second has read them. */
+  async function tabs() {
+    const { queue, world, start } = device({ lock: (task) => task() });
+    await queue.open("ann");
+    world.online = false;
+    await add(queue, "a");
+    await add(queue, "b");
+    const other = start();
+    await other.open("ann");
+    await pass();
+    return { queue, other, world };
+  }
+
+  test("what one discarded, the other does not send", async () => {
+    const { queue, other, world } = await tabs();
+    await queue.discard(queue.pending()[0]!.id);
+    world.online = true;
+    await other.flush();
+    expect(world.sent.map((request) => request.title)).toEqual(["b"]);
+  });
+
+  test("what one discards while the other sends the one before it stays discarded", async () => {
+    const { queue, other, world } = await tabs();
+    const [, b] = queue.pending();
+    world.answer = () => "never";
+    world.online = true;
+    const flushed = other.flush();
+    await pass();
+    await queue.discard(b!.id);
+    world.answer = ok;
+    await pass(30_000);
+    await flushed;
+    await pass(60_000);
+    expect(new Set(world.sent.map((request) => request.title))).toEqual(new Set(["a"]));
+  });
+
+  test("a refusal in one does not bring back what the other discarded", async () => {
+    const { queue, other, world } = await tabs();
+    const [a] = queue.pending();
+    let discarded: Promise<void> | undefined;
+    world.online = true;
+    world.answer = (request) => {
+      if (request.title === "a") discarded = queue.discard(a!.id);
+      return refuse(422, "item_gone");
+    };
+    await other.flush();
+    await discarded;
+    await other.open(null);
+    await other.open("ann");
+    expect(titles(other.failed())).toEqual(["b"]);
+  });
+
+  test("one sends what the other added after it was opened", async () => {
+    const { queue, other, world } = await tabs();
+    await add(queue, "c");
+    world.online = true;
+    await other.flush();
+    expect(world.sent.map((request) => request.title)).toEqual(["a", "b", "c"]);
   });
 });
 

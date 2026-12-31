@@ -227,16 +227,25 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
     return (await Promise.all(mine.map((entry) => readItem(entry.id)))).filter((item): item is Item => item !== null);
   }
 
-  /** The item is written before the index names it, so the index never names nothing. */
+  /**
+   * The item is written before the index names it, so the index never names
+   * nothing. "keep" changes an item in its place, unless it is no longer there:
+   * another tab sent or discarded it.
+   */
   async function save(item: Item, place: "keep" | "last"): Promise<void> {
-    await inTurn(async () => {
-      await storage.setItem(itemKey(item.id), JSON.stringify(item));
+    const saved = await inTurn(async () => {
       const index = await readIndex();
-      const known = index.some((entry) => entry.id === item.id);
-      if (known && place === "keep") return;
-      await writeIndex([...index.filter((entry) => entry.id !== item.id), { id: item.id, owner: item.owner }]);
+      if (place === "keep" && !index.some((entry) => entry.id === item.id)) return false;
+      await storage.setItem(itemKey(item.id), JSON.stringify(item));
+      if (place === "last") await writeIndex([...index.filter((entry) => entry.id !== item.id), { id: item.id, owner: item.owner }]);
+      return true;
     });
     if (item.owner !== current) return;
+    if (!saved) {
+      items = items.filter((other) => other.id !== item.id);
+      publish();
+      return;
+    }
     const at = items.findIndex((other) => other.id === item.id);
     items = at >= 0 && place === "keep" ? items.map((other, i) => (i === at ? item : other)) : [...items.filter((other) => other.id !== item.id), item];
     publish();
@@ -248,6 +257,26 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
       for (const id of ids) await storage.removeItem(itemKey(id));
     });
     items = items.filter((item) => !ids.has(item.id));
+  }
+
+  /** With tabs sharing the storage (`lock`), what this one read earlier may be out of date. */
+  async function reload(owner: string): Promise<void> {
+    if (!options.lock) return;
+    const loaded = await inTurn(() => load(owner));
+    if (current !== owner) return;
+    items = loaded;
+    publish();
+  }
+
+  /** Whether the item is still what the storage holds. If not, `items` is brought up to date. */
+  async function unchanged(item: Item): Promise<boolean> {
+    if (!options.lock) return true;
+    const same = await inTurn(async () => {
+      if (!(await readIndex()).some((entry) => entry.id === item.id)) return false;
+      return (await storage.getItem(itemKey(item.id))) === JSON.stringify(item);
+    });
+    if (!same) await reload(item.owner);
+    return same;
   }
 
   // --- requests ----------------------------------------------------------------
@@ -279,6 +308,7 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
     while (current === owner && isOnline()) {
       const item = items.find((candidate) => isPending(candidate) && !held.has(candidate.lane));
       if (!item) break;
+      if (!(await unchanged(item)) || current !== owner || !items.includes(item)) continue;
       if (now() - Date.parse(item.createdAt) > maxAgeMs) {
         await fail(item, { code: EXPIRED, message: EXPIRED_MESSAGE });
         continue;
@@ -348,7 +378,9 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
           flushAgain = false;
           await opened;
           const owner = current;
-          if (owner === null || !isOnline() || !items.some(isPending)) continue;
+          if (owner === null || !isOnline()) continue;
+          await reload(owner);
+          if (current !== owner || !items.some(isPending)) continue;
           const left = await sendAll(owner);
           if (left && isOnline() && !flushAgain) schedule();
           else if (!left) misses = 0;
@@ -370,8 +402,11 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
 
   async function submitInLane<C extends AnyOperation>(owner: string | null, definition: C, input: InputOf<C>, lane: string, key: string): Promise<SubmitResult<C>> {
     const mayWait = definition.offline === "queue" && owner !== null;
-    const behind = mayWait && current === owner && items.some((item) => isPending(item) && item.lane === lane);
-    if (!behind) {
+    // Someone else signed in while it waited its turn: a request would carry their token.
+    const left = current !== owner;
+    if (left && !mayWait) throw new OpError("unauthenticated");
+    const behind = !left && mayWait && items.some((item) => isPending(item) && item.lane === lane);
+    if (!behind && !left) {
       const result = isOnline() ? await attempt(definition, input, key, submitTimeoutMs) : ({ status: "refused", error: unreachable() } as const);
       if (result.status === "done") return { queued: false, data: result.data as CallResult<C>, journalId: result.journalId };
       if (result.status === "awaiting_confirmation") {
@@ -399,7 +434,7 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
       throw unreachable(error);
     }
     if (behind) void run();
-    else if (isOnline() && !running) schedule();
+    else if (!left && isOnline() && !running) schedule();
     return { queued: true, id: item.id };
   }
 
@@ -446,8 +481,9 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
     async submit(definition, input, submitOptions = {}) {
       const checked = definition.input.safeParse(input);
       if (!checked.success) throw new OpError("invalid_input", { issues: checked.error.issues });
-      await opened;
+      // Who made it, before anything is waited for.
       const owner = current;
+      await opened;
       const lane = submitOptions.lane ?? "";
       const key = submitOptions.idempotencyKey ?? newIdempotencyKey();
       if (definition.offline !== "queue") return submitInLane(owner, definition, input, lane, key);
