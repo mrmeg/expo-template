@@ -46,6 +46,12 @@ export interface OpsClientOptions {
   platform?: string;
   /** Parse every result through the definition's output schema. For development and tests. */
   validateOutput?: boolean;
+  /**
+   * How long one try may take, reading the token included, before it counts as
+   * a network failure. Default: no limit, so a request on a weak signal hangs
+   * for as long as the system lets it.
+   */
+  timeoutMs?: number;
   /** Retries after a network failure or a 502/503/504. Default 2. */
   retries?: number;
   retryDelayMs?: (attempt: number) => number;
@@ -95,12 +101,32 @@ interface Answer {
   replayed: boolean;
 }
 
-function isAbort(error: unknown, signal?: AbortSignal): boolean {
-  return signal?.aborted === true || (error as { name?: string } | null)?.name === "AbortError";
+function isAbort(error: unknown): boolean {
+  return (error as { name?: string } | null)?.name === "AbortError";
 }
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function aborted(): Error {
+  const error = new Error("The call was aborted");
+  error.name = "AbortError";
+  return error;
+}
+
+/** `work`, or an `AbortError` as soon as the signal says so: reading a token cannot be stopped, only left. */
+function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return work;
+  if (signal.aborted) {
+    void work.catch(() => undefined);
+    return Promise.reject(aborted());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(aborted());
+    signal.addEventListener("abort", stop);
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
 }
 
 export function createOpsClient(options: OpsClientOptions): OpsClient {
@@ -111,6 +137,28 @@ export function createOpsClient(options: OpsClientOptions): OpsClient {
   const doFetch: FetchLike = options.fetch ?? ((url, init) => fetch(url, init));
   // One client per app process, so once per client is once per process.
   let updateRequiredSent = false;
+
+  /** The caller's signal, and `timeoutMs` from now. */
+  function attemptSignal(outer: AbortSignal | undefined) {
+    if (options.timeoutMs === undefined) return { signal: outer, timedOut: () => false, clear: () => undefined };
+    const controller = new AbortController();
+    let late = false;
+    const stop = () => controller.abort();
+    if (outer?.aborted) stop();
+    outer?.addEventListener("abort", stop);
+    const timer = setTimeout(() => {
+      late = true;
+      stop();
+    }, options.timeoutMs);
+    return {
+      signal: controller.signal as AbortSignal | undefined,
+      timedOut: () => late,
+      clear: () => {
+        clearTimeout(timer);
+        outer?.removeEventListener("abort", stop);
+      },
+    };
+  }
 
   function noticeUpdateRequired(answer: Answer): void {
     if (updateRequiredSent || answer.status !== 426 || !options.onUpdateRequired) return;
@@ -134,18 +182,29 @@ export function createOpsClient(options: OpsClientOptions): OpsClient {
     if (init.key) headers[HEADERS.idempotencyKey] = init.key;
     if (options.appVersion) headers[HEADERS.appVersion] = options.appVersion;
     if (options.platform) headers[HEADERS.platform] = options.platform;
-    if (init.auth && options.getToken) {
-      const token = await options.getToken();
-      if (token) headers.authorization = `Bearer ${token}`;
-    }
+    const withToken = init.auth ? options.getToken : undefined;
+    let tokenRead = false;
+    let tokenFailed = false;
     const body = init.body === undefined ? undefined : JSON.stringify(init.body);
     // One key for every attempt: a retried write the server already committed replays its stored result.
     for (let attempt = 1; ; attempt++) {
       let response: Response;
+      const attemptEnd = attemptSignal(init.signal);
       try {
-        response = await doFetch(`${base}/${path}`, { method, headers, body, signal: init.signal });
+        if (withToken && !tokenRead) {
+          const token = await unlessAborted(Promise.resolve(withToken()), attemptEnd.signal).catch((error: unknown) => {
+            // A failing token source is the app's error, as before; only running out of time is the network's.
+            if (attemptEnd.timedOut()) throw error;
+            tokenFailed = true;
+            throw error;
+          });
+          tokenRead = true;
+          if (token) headers.authorization = `Bearer ${token}`;
+        }
+        response = await unlessAborted(doFetch(`${base}/${path}`, { method, headers, body, signal: attemptEnd.signal }), attemptEnd.signal);
       } catch (error) {
-        if (isAbort(error, init.signal)) throw error;
+        attemptEnd.clear();
+        if (tokenFailed || init.signal?.aborted || (isAbort(error) && !attemptEnd.timedOut())) throw error;
         if (attempt <= retries) {
           await sleep(retryDelay(attempt));
           continue;
@@ -153,14 +212,20 @@ export function createOpsClient(options: OpsClientOptions): OpsClient {
         throw new OpError(UNREACHABLE, { cause: String(error) }, UNREACHABLE_MESSAGE);
       }
       if (RETRY_STATUSES.has(response.status) && attempt <= retries) {
+        attemptEnd.clear();
         await sleep(retryDelay(attempt));
         continue;
       }
       let parsed: unknown = null;
       try {
-        parsed = await response.json();
-      } catch {
+        parsed = await unlessAborted(response.json(), attemptEnd.signal);
+      } catch (error) {
+        if (init.signal?.aborted) throw error;
+        // The answer began and never ended: whether it was a yes is unknown.
+        if (attemptEnd.timedOut()) throw new OpError(UNREACHABLE, { cause: String(error) }, UNREACHABLE_MESSAGE);
         parsed = null;
+      } finally {
+        attemptEnd.clear();
       }
       const answer: Answer = { status: response.status, body: parsed, replayed: response.headers.get(HEADERS.replayed) === "true" };
       noticeUpdateRequired(answer);
@@ -204,7 +269,9 @@ export function createOpsClient(options: OpsClientOptions): OpsClient {
     }
     if (answer.status !== 200) return refused(refusalFrom(answer, definition));
     const body = answer.body as { data?: unknown; journalId?: string | null } | null;
-    let data = body?.data;
+    // Not this server's answer: a Wi-Fi network's sign-in page, say. A write must not look saved.
+    if (typeof body !== "object" || body === null || !("data" in body || "journalId" in body)) return refused(refusalFrom(answer, definition));
+    let data = body.data;
     if (options.validateOutput) {
       const parsed = definition.output.safeParse(data);
       if (!parsed.success) {
@@ -214,7 +281,7 @@ export function createOpsClient(options: OpsClientOptions): OpsClient {
       }
       data = parsed.data;
     }
-    return { status: "done", data: data as OutputOf<C>, journalId: body?.journalId ?? null, replayed: answer.replayed };
+    return { status: "done", data: data as OutputOf<C>, journalId: body.journalId ?? null, replayed: answer.replayed };
   }
 
   async function journalStep(route: string, journalId: string): Promise<Answer> {
@@ -252,3 +319,4 @@ export function createOpsClient(options: OpsClientOptions): OpsClient {
 
 export { OpError, UNREACHABLE } from "../errors";
 export { isAwaitingConfirmation, type AwaitingConfirmation, type PendingConfirmation } from "../wire";
+export * from "./offline";

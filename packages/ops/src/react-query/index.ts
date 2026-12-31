@@ -3,7 +3,7 @@
  * nothing from React or TanStack; spread them into `useQuery`/`useMutation`.
  */
 import type { AnyOperation, InputOf } from "../operation";
-import { newIdempotencyKey, type CallResult, type OpsClient } from "../client/index";
+import { newIdempotencyKey, type CallResult, type OfflineQueue, type OpsClient, type SubmitResult } from "../client/index";
 
 /** A query key that matches every cached call of one read: `[name]`. */
 export type InvalidationKey = readonly [string];
@@ -45,6 +45,36 @@ export function opMutation<C extends AnyOperation>(client: OpsClient, definition
         keys.set(input, idempotencyKey);
       }
       return client.call(definition, input, { idempotencyKey });
+    },
+  };
+}
+
+/**
+ * `opMutation` through the offline queue: resolves to `{ queued: false, data,
+ * journalId }`, or to `{ queued: true, id }` when the write waits on the device.
+ *
+ * `networkMode: "always"` because TanStack Query would otherwise pause the
+ * mutation while offline, and the queue would never see it. A queued write has
+ * changed nothing on the server yet, so a `MutationCache` that invalidates
+ * should skip a result whose `queued` is true.
+ */
+export function opQueuedMutation<C extends AnyOperation>(
+  queue: OfflineQueue,
+  definition: C,
+  options: { lane?: (input: InputOf<C>) => string } = {},
+) {
+  const keys = new WeakMap<object, string>();
+  return {
+    mutationKey: [definition.name] as const,
+    meta: { invalidates: invalidationKeys(definition) },
+    networkMode: "always" as const,
+    mutationFn: (input: InputOf<C>): Promise<SubmitResult<C>> => {
+      let idempotencyKey: string | undefined;
+      if (typeof input === "object" && input !== null) {
+        idempotencyKey = keys.get(input) ?? newIdempotencyKey();
+        keys.set(input, idempotencyKey);
+      }
+      return queue.submit(definition, input, { idempotencyKey, lane: options.lane?.(input) });
     },
   };
 }
