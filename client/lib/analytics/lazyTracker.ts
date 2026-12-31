@@ -69,7 +69,7 @@ export function createLazyTracker({ isEnabled, load }: LazyTrackerOptions) {
     return loading;
   }
 
-  function use(call: (tracker: AppTracker) => void): void {
+  function withTracker(call: (tracker: AppTracker) => void): void {
     if (!isEnabled()) return;
     if (tracker) {
       call(tracker);
@@ -102,13 +102,13 @@ export function createLazyTracker({ isEnabled, load }: LazyTrackerOptions) {
     },
 
     track<Name extends keyof ClientEvents>(name: Name, ...args: TrackArgs<ClientEvents, Name>): void {
-      use((loaded) => loaded.track(name, ...args));
+      withTracker((loaded) => loaded.track(name, ...args));
     },
 
     /** A page view on web, a screen on native. `pattern` is from `routePattern`, never an address. */
     route(pattern: string): void {
       landingRoute ??= pattern;
-      use((loaded) => (Platform.OS === "web" ? loaded.page(pattern) : loaded.screen(pattern)));
+      withTracker((loaded) => (Platform.OS === "web" ? loaded.page(pattern) : loaded.screen(pattern)));
     },
 
     /**

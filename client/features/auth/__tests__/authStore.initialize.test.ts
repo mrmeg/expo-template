@@ -187,6 +187,6 @@ describe("authStore.initialize", () => {
   it("turns a failed redirect into the error the sign-in screen waits for", async () => {
     await store.initAuth();
     provider.emit({ type: "signInFailed" });
-    expect(state().error).toBe("Sign in didn't finish. Please try again.");
+    expect(state().error).toBe("errors.signInUnfinished");
   });
 });

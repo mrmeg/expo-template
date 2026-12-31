@@ -29,18 +29,25 @@ jest.mock("../provider", () => ({
 let mockAnalytics: ReturnType<typeof createLazyTracker>;
 jest.mock("@/client/lib/analytics", () => ({
   resetAnalytics: () => mockAnalytics.reset(),
-  discardAnalytics: () => mockAnalytics.discard(),
   setAnalyticsUser: (id: string | null) => mockAnalytics.setUser(id),
 }));
 jest.mock("@/client/lib/devtools", () => ({ logDev: jest.fn() }));
 
 const QUEUE = "expo-analytics:queue";
+/** Whose the stored queue is. */
+const storedOwner = () => (JSON.parse(stored.get(QUEUE) ?? "null") as { owner: string } | null)?.owner;
+/** What a provider hands out: a JWT that names its user. */
+const jwtFor = (userId: string) => `h.${btoa(JSON.stringify({ sub: userId })).replace(/=+$/, "")}.s`;
+const userOf = (authorization: string | undefined) =>
+  authorization && `Bearer ${JSON.parse(atob(authorization.split(".")[1]!)).sub}`;
 const SCREEN = { screen: "tasks" } as const;
 const realFetch = globalThis.fetch;
 
 let online: boolean;
 let token: string | null;
 let stored: Map<string, string>;
+/** The disk refuses removals, or everything. */
+let broken: "" | "removals" | "writes";
 /** Who each delivered request spoke for, and how many events it carried. */
 let delivered: [string | undefined, number][];
 
@@ -48,19 +55,25 @@ let delivered: [string | undefined, number][];
 function launch() {
   const storage: KeyValueStorage = {
     getItem: async (key) => stored.get(key) ?? null,
-    setItem: async (key, value) => void stored.set(key, value),
-    removeItem: async (key) => void stored.delete(key),
+    setItem: async (key, value) => {
+      if (broken === "writes") throw new Error("disk full");
+      stored.set(key, value);
+    },
+    removeItem: async (key) => {
+      if (broken) throw new Error("disk busy");
+      stored.delete(key);
+    },
   };
   mockAnalytics = createLazyTracker({
     isEnabled: () => true,
     // As createTracker.ts does.
     load: async ({ owner }) => {
-      await owner.restore(storage);
+      const owned = await owner.restore(storage);
       return createTracker<ClientEvents>({
         ...trackerOptions(() => {}, owner),
         onError: () => {},
         platform: "ios",
-        storage,
+        storage: owned,
       });
     },
   });
@@ -79,14 +92,15 @@ beforeEach(() => {
   jest.useFakeTimers();
   online = true;
   stored = new Map();
+  broken = "";
   delivered = [];
   useAuthStore.setState({ user: null, state: "unauthenticated" });
   launch();
-  setAuthTokenGetter(async () => token);
+  setAuthTokenGetter(async () => token && jwtFor(token));
   globalThis.fetch = (async (_url: string, init: RequestInit) => {
     if (!online) throw new Error("offline");
     const { authorization, Authorization } = init.headers as Record<string, string | undefined>;
-    delivered.push([Authorization ?? authorization, JSON.parse(String(init.body)).events.length]);
+    delivered.push([userOf(Authorization ?? authorization), JSON.parse(String(init.body)).events.length]);
     return { status: 200 };
   }) as unknown as typeof fetch;
   signIn("a");
@@ -122,7 +136,7 @@ it("signs out offline: they are dropped", async () => {
   online = false;
   expect(stored.get(QUEUE)).toContain("screen_viewed");
   await useAuthStore.getState().signOut();
-  expect(stored.has(QUEUE)).toBe(false);
+  expect(stored.get(QUEUE) ?? "").not.toContain("screen_viewed");
   await signBInAndUseIt();
   expect(delivered).toEqual([["Bearer b", 1]]);
 });
@@ -154,7 +168,7 @@ it("signs out before the tracker loads: what an earlier launch stored is dropped
   jest.clearAllTimers();
   launch();
   await useAuthStore.getState().signOut();
-  expect(stored.has(QUEUE)).toBe(false);
+  expect(stored.get(QUEUE) ?? "").not.toContain("screen_viewed");
   delivered = [];
   await signBInAndUseIt();
   expect(delivered).toEqual([["Bearer b", 1]]);
@@ -166,7 +180,7 @@ async function relaunchWithQueueOfA() {
   online = false;
   await jest.advanceTimersByTimeAsync(0);
   expect(stored.get(QUEUE)).toContain("screen_viewed");
-  expect(stored.get("expo-analytics:owner")).toBe("a");
+  expect(storedOwner()).toBe("a");
   jest.clearAllTimers();
   mockAnalytics = { ...mockAnalytics, setUser: () => {} };
   useAuthStore.setState({ user: null, state: "unauthenticated" });
@@ -212,7 +226,7 @@ it("someone else signing in after a relaunch does not send it", async () => {
   await readSession();
   await signBInAndUseIt();
   expect(delivered).toEqual([["Bearer b", 1]]);
-  expect(stored.get("expo-analytics:owner")).toBe("b");
+  expect(storedOwner()).toBe("b");
 });
 
 it("a session that ended while the app was closed drops it at launch", async () => {
@@ -221,7 +235,6 @@ it("a session that ended while the app was closed drops it at launch", async () 
   await readSession();
   await jest.advanceTimersByTimeAsync(3_000);
   expect(stored.has(QUEUE)).toBe(false);
-  expect(stored.has("expo-analytics:owner")).toBe(false);
   // Signed out, events go out as nobody's.
   online = true;
   mockAnalytics.track("undo_pressed", SCREEN);
@@ -234,4 +247,62 @@ it("a failed redirect sign-in drops nothing", async () => {
   mockEmit({ type: "signInFailed" });
   await later();
   expect(delivered).toEqual([["Bearer a", 1]]);
+});
+
+it.each(["removals", "writes"] as const)("what storage would not let go (%s) is still its owner's", async (failure) => {
+  await openTheApp();
+  online = false;
+  await jest.advanceTimersByTimeAsync(0);
+  broken = failure;
+  signIn("b");
+  await later();
+  // The app is killed, and B opens it again.
+  jest.clearAllTimers();
+  broken = "";
+  launch();
+  mockAnalytics.start();
+  await jest.advanceTimersByTimeAsync(3_000);
+  useAuthStore.setState({ user: null, state: "unauthenticated" });
+  await signBInAndUseIt();
+  expect(delivered).toEqual([["Bearer b", 1]]);
+});
+
+it("a queue with no owner beside it is nobody's to send", async () => {
+  await openTheApp();
+  online = false;
+  await jest.advanceTimersByTimeAsync(0);
+  const { queue } = JSON.parse(stored.get(QUEUE)!) as { queue: string };
+  jest.clearAllTimers();
+  stored.set(QUEUE, queue);
+  launch();
+  mockAnalytics.start();
+  await signBInAndUseIt();
+  expect(delivered).toEqual([["Bearer b", 1]]);
+});
+
+it("the next person's token does not send them before the store knows that person", async () => {
+  await openTheApp();
+  token = "b";
+  await later();
+  expect(delivered).toEqual([]);
+  signIn("b");
+  mockAnalytics.track("undo_pressed", SCREEN);
+  await later();
+  expect(delivered).toEqual([["Bearer b", 1]]);
+});
+
+it("a session that expires signs the person out, says why, and no older read brings them back", async () => {
+  let answer: (user: { userId: string; username: string }) => void = () => {};
+  mockCurrentUser = () => new Promise((resolve) => (answer = resolve));
+  const read = readSession();
+  await jest.advanceTimersByTimeAsync(0);
+  mockEmit({ type: "sessionExpired" });
+  answer({ userId: "a", username: "a" });
+  await read;
+  expect(useAuthStore.getState()).toMatchObject({
+    user: null,
+    state: "unauthenticated",
+    error: "errors.sessionExpired",
+    isInitializing: false,
+  });
 });

@@ -23,9 +23,22 @@ import { getAllowedOrigins } from "@/server/api/shared/cors";
 import { getDatabase, type DatabaseHandle } from "@/server/db/client";
 import { clientAddressOf } from "@/server/http/clientAddress";
 import { resolveIdentity } from "@/server/ops/identity";
+import type { AppIdentity } from "@/server/ops/ops";
 
 /** Under `/api`, so the server's rate limits and CORS policy cover it. */
 export const ANALYTICS_BASE_PATH = "/api/analytics";
+
+/** Asked twice for one request (`./http.ts` first), and answered the same: a token must not run out in between. */
+const callers = new WeakMap<Request, Promise<AppIdentity | null>>();
+
+/** Who a tracker's request is from, or null: no token, or one the verifier did not accept. */
+export function callerOf(request: Request): Promise<AppIdentity | null> {
+  const known = callers.get(request);
+  if (known) return known;
+  const caller = resolveIdentity(request);
+  callers.set(request, caller);
+  return caller;
+}
 
 type Env = Record<string, string | undefined>;
 
@@ -56,7 +69,7 @@ export function createAppAnalytics(
     // The same `ALLOWED_ORIGINS` as every other route.
     allowedOrigins: getAllowedOrigins(env),
     // The same id operations see as `ctx.identity.subject`. The client sends none.
-    resolveUserId: async (request) => (await resolveIdentity(request))?.subject ?? null,
+    resolveUserId: async (request) => (await callerOf(request))?.subject ?? null,
     // The address the production server resolved; the package's default trusts headers a client can set.
     clientIp: clientAddressOf,
   });

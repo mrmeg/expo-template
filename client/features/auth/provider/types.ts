@@ -48,6 +48,8 @@ export type AuthErrorCode =
   | "codeMismatch"
   | "codeExpired"
   | "limitExceeded"
+  /** The provider signed the person in, and then the session could not be read. Trying again reads it again. */
+  | "sessionUnread"
   /** The active provider (or its env config) can't run this flow at all. */
   | "unsupported"
   | "unknown";
@@ -68,6 +70,7 @@ export function isAuthError(error: unknown): error is AuthError {
 
 /** Session-level changes pushed from the provider SDK to the auth store. */
 export type AuthChangeEvent =
+  /** There is a session: a new one, or one whose token could be refreshed. */
   | { type: "signedIn" }
   | { type: "signedOut" }
   /** The session is over for good. Never for a refresh that can be tried again. */

@@ -246,9 +246,10 @@ For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#anal
    handler that changes something.
 3. Call `startAnalytics` and `trackRoute` as `RootLayout.tsx` and `RouteIdentityObserver.tsx`
    do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out,
-   `setAnalyticsUser` when the signed-in person changes or is known to be gone, and
-   `discardAnalytics` when the session expires. Take the auth clients' `getCurrentUser` too: it
-   rejects when it cannot read the session, so being offline is not taken for signing out.
+   and `setAnalyticsUser` when the signed-in person changes or is known to be gone, an expired
+   session included. Take the auth clients' `getCurrentUser` too: it rejects when it cannot read
+   the session, so being offline is not taken for signing out. Events with an owner go out only
+   with a token whose `sub` is that user id, as Cognito's and Clerk's are.
 4. Take `scripts/db.ts` and run `bun run db:install` on each deployment before the new server
    takes traffic. Take `ANALYTICS_LIMIT` in `server/rateLimits.js` and `server/http/rateLimit.ts`,
    and the pruning in `server/ops/runtime.ts`. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.

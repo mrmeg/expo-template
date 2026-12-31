@@ -81,6 +81,9 @@ const ERROR_CODE_BY_NAME: Record<string, AuthErrorCode> = {
   CodeMismatchException: "codeMismatch",
   ExpiredCodeException: "codeExpired",
   LimitExceededException: "limitExceeded",
+  // Amplify, asked to confirm a sign-in it has no challenge for: the code's
+  // sign-in was started before a reload, or ran out.
+  SignInException: "codeExpired",
 };
 
 /**
@@ -223,8 +226,11 @@ export function createCognitoAuthClient(
       logDev("Hub auth event:", event);
 
       switch (event) {
+      // `tokenRefresh`: a launch with no network cannot read the session, and the
+      // token that comes back later is the first word that it is still there.
       case "signInWithRedirect":
       case "signedIn":
+      case "tokenRefresh":
         emit({ type: "signedIn" });
         break;
       case "signedOut":
