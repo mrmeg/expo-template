@@ -15,6 +15,7 @@
         "@expo/ui": "~58.0.29",
         "@hookform/resolvers": "^7.0.21",
         "@mrmeg/email": "workspace:*",
+        "@mrmeg/expo-analytics": "workspace:*",
         "@mrmeg/expo-media": "workspace:*",
         "@mrmeg/expo-metro": "workspace:*",
         "@mrmeg/expo-ui": "workspace:*",
@@ -108,7 +109,7 @@
     },
     "packages/analytics": {
       "name": "@mrmeg/expo-analytics",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "bin": {
         "expo-analytics": "./dist/cli/index.js",
       },

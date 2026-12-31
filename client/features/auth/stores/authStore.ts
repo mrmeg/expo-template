@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getAuthClient } from "../provider";
 import { rememberSignedIn } from "./sessionHint";
+import { discardAnalytics, resetAnalytics, setAnalyticsUser } from "@/client/lib/analytics";
 import { logDev } from "@/client/lib/devtools";
 
 export interface User {
@@ -85,15 +86,18 @@ export const useAuthStore = create<AuthStore>((set, get) => {
           error: null,
           isInitializing: false,
         });
+        // Certain now, also when the store had no user to lose: a session that
+        // ended while the app was closed.
+        setAnalyticsUser(null);
       }
     } catch (error) {
-      logDev("No authenticated user found:", error);
-      set({
-        user: null,
-        state: "unauthenticated",
+      // The session could not be read, which does not end it: whoever was here still is.
+      logDev("Could not read the session:", error);
+      set(({ user }) => ({
+        state: user ? "authenticated" : "unauthenticated",
         error: null,
         isInitializing: false,
-      });
+      }));
     }
   }
 
@@ -142,6 +146,8 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       try {
         set({ state: "loading", error: null });
         const client = await getAuthClient();
+        // While the token still works: the last events belong to this person.
+        await resetAnalytics();
         await client?.signOut();
         set({
           user: null,
@@ -193,6 +199,10 @@ export async function initAuth() {
   useAuthStore.subscribe(({ state }, previous) => {
     if (state !== previous.state && state !== "loading") rememberSignedIn(state === "authenticated");
   });
+  // However they came or left, one person's unsent events must not go out with another's token.
+  useAuthStore.subscribe(({ user }, { user: before }) => {
+    if (before?.userId !== user?.userId) setAnalyticsUser(user?.userId ?? null);
+  });
 
   const client = await getAuthClient();
   if (!client) return;
@@ -221,7 +231,14 @@ export async function initAuth() {
       break;
 
     case "sessionExpired":
+      // The person stays in the store until someone signs in, by which time the
+      // token is the next one's.
+      void discardAnalytics();
       setError("Session expired. Please sign in again.");
+      break;
+
+    case "signInFailed":
+      setError("Sign in didn't finish. Please try again.");
       break;
     }
   });

@@ -26,6 +26,7 @@ import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { ensureI18nInitialized, initI18n } from "@/client/features/i18n";
 import { validateClientEnv } from "@/client/lib/validateEnv";
 import { setupSentry } from "@/client/lib/sentry";
+import { startAnalytics } from "@/client/lib/analytics";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
 import { FIRST_RUN_PAGES } from "@/client/features/app/firstRun";
 import { SignInPromptHost } from "@/client/features/app/SignInPromptHost";
@@ -137,6 +138,9 @@ function RootLayoutContent() {
   // Keep the `color-scheme` cookie on the resolved scheme so the NEXT server
   // render paints the visitor's theme (client/features/app/colorSchemeCookie.ts).
   useEffect(() => startColorSchemeCookieSync(), []);
+
+  // Views and interactions, off unless EXPO_PUBLIC_ANALYTICS_ENABLED is set.
+  useEffect(() => startAnalytics(), []);
 
   // Hide splash screen once the full startup gate has resolved — fonts, i18n,
   // onboarding persistence, and (when configured) auth bootstrap.

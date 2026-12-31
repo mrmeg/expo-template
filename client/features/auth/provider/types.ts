@@ -70,7 +70,10 @@ export function isAuthError(error: unknown): error is AuthError {
 export type AuthChangeEvent =
   | { type: "signedIn" }
   | { type: "signedOut" }
-  | { type: "sessionExpired" };
+  /** The session is over for good. Never for a refresh that can be tried again. */
+  | { type: "sessionExpired" }
+  /** A redirect sign-in came back without a session. Says nothing about one that was there before. */
+  | { type: "signInFailed" };
 
 export interface AuthClient {
   /**
@@ -79,7 +82,10 @@ export interface AuthClient {
    */
   init(): Promise<void>;
 
-  /** Resolve the current user, or null when no session exists. */
+  /**
+   * Resolve the current user, or null when it is certain that no session
+   * exists. Rejects when it cannot tell (offline, throttled, SDK not loaded).
+   */
   getCurrentUser(): Promise<User | null>;
 
   /** Bearer token for API requests, or null when unauthenticated. */

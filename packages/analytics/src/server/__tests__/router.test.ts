@@ -288,6 +288,7 @@ describe("dispatch", () => {
   function context(isAdmin?: AnalyticsServerConfig["isAdmin"]): AnalyticsContext {
     return {
       config: { sql: noDb, appId: "test", isAdmin },
+      clientEvents: null,
       names: resolveNames(),
       sql: noDb,
       appId: "test",

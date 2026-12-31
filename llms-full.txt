@@ -90,7 +90,8 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
 - `@mrmeg/expo-analytics` from `packages/analytics`: self-hosted first-party
   analytics (web and native trackers, ingest server, installable Postgres
   tables, product/retention/acquisition/web/revenue reports, admin dashboard).
-  Not used by the template app itself.
+  The template counts its domain events and screen views with it
+  (`server/analytics/`, `client/lib/analytics/`).
 - `@mrmeg/ops` from `packages/ops`: operation definitions (each server function
   declared once with zod input and output and who may call it), one handler
   each, and the transactional runtime that serves them to every caller (app,
@@ -1539,6 +1540,23 @@ full-width code field. An app that never took the template's forms can take just
 3. Where a button needs an account, call `openSignIn("Sign in to keep your list")` instead of
    sending the person to another page. The prompt closes by itself once they are signed in.
 4. The last digit of a code now submits it, so drop a test step that also presses the button.
+
+### Events counted on the server (`@mrmeg/expo-analytics`)
+
+For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#analytics).
+
+1. Copy `core/analytics/`, `server/analytics/`, `app/api/analytics/` and
+   `client/lib/analytics/`, and put your own events in the two maps.
+2. List `analyticsTrack` in `server/ops/registry.ts`, and call `track(ctx, ...)` in each
+   handler that changes something.
+3. Call `startAnalytics` and `trackRoute` as `RootLayout.tsx` and `RouteIdentityObserver.tsx`
+   do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out,
+   `setAnalyticsUser` when the signed-in person changes or is known to be gone, and
+   `discardAnalytics` when the session expires. Take the auth clients' `getCurrentUser` too: it
+   rejects when it cannot read the session, so being offline is not taken for signing out.
+4. Take `scripts/db.ts` and run `bun run db:install` on each deployment before the new server
+   takes traffic. Take `ANALYTICS_LIMIT` in `server/rateLimits.js` and `server/http/rateLimit.ts`,
+   and the pruning in `server/ops/runtime.ts`. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.
 
 ### Emails that follow the app's design (`@mrmeg/email` 0.2.0)
 
@@ -3482,8 +3500,9 @@ export const tracker = createNativeTracker<AppEvents>({
 });
 ```
 
-On native, record routes with `tracker.screen(usePathname())` in a root-layout
-effect. Web pageviews come from the History API already.
+On native, record routes with `tracker.screen(pattern)` in a root-layout effect,
+where `pattern` is expo-router's `useSegments()` joined with `/` (`/gate/[token]`),
+not `usePathname()`, which holds the token. Web pageviews come from the History API already.
 
 ## Rules that are easy to get wrong
 
@@ -3491,6 +3510,8 @@ effect. Web pageviews come from the History API already.
   attributes events with `resolveUserId(request)` from your session cookie or
   bearer token (`headers` on the tracker). Cross-origin web posts need
   `allowedOrigins`.
+- The ingest endpoint is public. If your server counts events with `track()`, set
+  `clientEvents` to the names your trackers send, or anyone can post the others.
 - The dashboard and every `/api/*` route answer 404 until `isAdmin` returns true
   for the request. Supply `isAdmin`; there is no other switch.
 - Event names are lowercase snake case, `^[a-z][a-z0-9_]*$`, at most 64
@@ -3521,7 +3542,10 @@ effect. Web pageviews come from the History API already.
 - Writing your own SQL against the tables: bind arrays and objects as one JSON
   string cast `$1::text::jsonb`, never `$1::jsonb` (postgres.js double-encodes
   it). Every row has `app_id`; filter on it.
-- Sign-out: `await tracker.reset()` before dropping the auth token. Consent:
+- Sign-out: `await tracker.reset()`, then `await tracker.discard()`, before
+  dropping the auth token: `reset()` leaves queued what it could not send, and
+  the next user's token would carry it. Call `discard()` too when the user
+  changes or the session expires. Consent:
   `enabled: false` attaches nothing (no History wrapping, listeners, AppState,
   timers, storage or requests) until `setEnabled(true)`;
   `tracker.setEnabled(false)` drops the queue and detaches again.
@@ -3531,6 +3555,51 @@ effect. Web pageviews come from the History API already.
   `x-forwarded-for` hop, then `x-real-ip`; each is only as trustworthy as the
   proxy that sets it. Behind no such proxy, pass `clientIp`, or every
   cookieless visitor with one user agent hashes to one id.
+
+## With `@mrmeg/ops`
+
+Count a domain event in the operation's handler, not on the screen, so a call
+from the app, an assistant or a widget is one event of one kind. Queue it as an
+effect: it is delivered only if the write commits, at least once, and the outbox
+row id (`meta.id`) as the event `id` makes a redelivery a duplicate.
+
+```ts
+type ServerEvents = { task_completed: { task_id: string } };   // handlers only
+type ClientEvents = { screen_viewed: { screen: string } };     // createWebTracker<ClientEvents>(...)
+
+export const analyticsTrack = defineEffect({
+  name: "analytics.track",
+  input: z.object({
+    name: z.string(),
+    userId: z.string().nullable(),
+    properties: z.record(z.string(), z.unknown()),
+    occurredAt: z.iso.datetime(),
+  }),
+  handler: async (input, meta) => {
+    await analytics.track({
+      id: meta.id, name: input.name, userId: input.userId, props: input.properties, ts: input.occurredAt,
+    });
+  },
+});
+
+// In a handler, after the write:
+ctx.effects.enqueue(analyticsTrack, {
+  name: "task_completed",
+  userId: ctx.identity.subject,
+  properties: { task_id: task.id, surface: ctx.caller.surface },
+  occurredAt: ctx.now().toISOString(),
+});
+```
+
+- List the effect in the runtime's `effects`.
+- Type the client tracker with `ClientEvents` alone, so a screen cannot send a
+  domain event, and pass the same names as `clientEvents`, so nobody else can.
+- Raise the effect's `maxAttempts`: the default of 8 gives an event up after two
+  minutes without a database.
+- Pass `ts`: a retried delivery can come long after the call.
+- On a postgres.js client that Drizzle also uses, `Date` parameters throw
+  (Drizzle turns off that client's date serializers). Convert them to ISO strings
+  in the `SqlClient`, or give analytics its own client.
 
 ## Reports
 
@@ -4876,6 +4945,7 @@ Reference for replicating this template's server stack — server-rendered web o
 | Database (Postgres, off without `DATABASE_URL`) | `server/db/client.ts`, `server/db/schema.ts`, `server/db/migrate.ts`, `drizzle/`, `drizzle.config.ts`, `scripts/db.ts`, `scripts/db-local.sh` |
 | Operations: definitions, handlers, runtime, route | `core/` (`core/tasks/operations.ts`), `server/tasks/`, `server/ops/` (`ops.ts`, `identity.ts`, `registry.ts`, `runtime.ts`, `http.ts`, `loader.ts`), `app/api/ops/[...op]+api.ts` |
 | Operations on the client | `client/lib/ops/` (`client.ts`, `mutations.ts`, `updateRequired.ts`), `client/logic/tasks/`, `client/features/tasks/`, `client/features/app/UpdateRequiredGate.tsx` |
+| Analytics | `core/analytics/events.ts`, `server/analytics/` (`server.ts`, `track.ts`, `http.ts`), `app/api/analytics/[...path]+api.ts`, `client/lib/analytics/` |
 | Database suites | `test/db.ts` (harness), `server/**/__tests__/*.db.test.ts` |
 
 Route `/server-alpha` demos four patterns: `loader-overview` (a static route's loader supplies its page data), `dynamic-loader` (a param'd route fetches its API route instead of declaring a loader), `api-route` (parsing and mutations), `middleware` (request-scoped headers only).
@@ -5052,7 +5122,7 @@ One policy, in `server/api/shared/cors.ts`, behind every CORS header the app sen
 
 ### Rate Limits
 
-- Buckets come from `server/rateLimits.js`: general 500/15 min (all `/api`), media signer 60/min (`/api/media/getUploadUrl`), strict 10/min (both billing session routes; the Stripe webhook is excluded, since it bursts retries faster and its signature check gates abuse). The limiters stack. `/api/ops/*` is in the general bucket only: one route serves every operation, so a path cannot tell them apart, and a per-operation limit is the definition's `rateLimit` (see [Operations](#operations)), counted per user or per client address; `server/__tests__/rateLimits.test.js` fails when a scoped path names `/api/ops`. The address for `per: "ip"` is the one this server resolved and set in `X-Template-Client-Address`; the `/api/ops` route trusts that header only in a process `createHandler` built (it marks the process), so under `expo start` or `expo serve`, where nothing strips a client's copy, there is no address and `per: "ip"` counts nothing. `server/__tests__/rateLimits.test.js` fails when a listed path names no route under `app/api`, since dead entries read like protection.
+- Buckets come from `server/rateLimits.js`: general 500/15 min (all `/api` but analytics), analytics 1000/15 min (`/api/analytics`, instead of the general one, so trackers and the app's own requests cannot use up each other's), media signer 60/min (`/api/media/getUploadUrl`), strict 10/min (both billing session routes; the Stripe webhook is excluded, since it bursts retries faster and its signature check gates abuse). The other limiters stack with the general one. `/api/ops/*` is in the general bucket only: one route serves every operation, so a path cannot tell them apart, and a per-operation limit is the definition's `rateLimit` (see [Operations](#operations)), counted per user or per client address; `server/__tests__/rateLimits.test.js` fails when a scoped path names `/api/ops`. The address for `per: "ip"` is the one this server resolved and set in `X-Template-Client-Address`; the `/api/ops` route trusts that header only in a process `createHandler` built (it marks the process), so under `expo start` or `expo serve`, where nothing strips a client's copy, there is no address and `per: "ip"` counts nothing. `server/__tests__/rateLimits.test.js` fails when a listed path names no route under `app/api`, since dead entries read like protection.
 - Buckets are keyed by client address: the direct peer by default, because any client can send `X-Forwarded-For`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies in front that append to `X-Forwarded-For` — `1` for a single load balancer (`true` means 1); the client is the entry that many places from the right, and entries further left are ignored. Leave it unset without a proxy, or every client could pick its own bucket; set it behind one, or every user shares the proxy's bucket. An invalid value logs a warning at startup and trusts none.
 - Memory is bounded: each limiter keeps at most `MAX_BUCKETS_PER_LIMITER` buckets (50,000, about 150 bytes each), sweeps expired ones as new ones are created, and evicts the oldest at the cap, restarting that client's count.
 - A limited request gets 429 `{ "error": … }` with `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (seconds until the window resets), and `Retry-After`.
@@ -5143,14 +5213,14 @@ All three can coexist in one folder (`index` for the collection, `[id]`/`[action
 
 Postgres, off without env like auth, billing and media. `server/db/client.ts` builds the postgres.js pool and the Drizzle instance from `DATABASE_URL` on first use and keeps them on `globalThis` (each route and loader is its own bundle, and one process should hold one pool); with the variable unset or blank `getDatabase()` returns null and nothing connects, so importing it never throws. `DATABASE_POOL_MAX` caps the pool (default 10).
 
-**One schema, one login role.** On a shared Postgres (the apps-db) each app gets one schema and one login role whose `search_path` is that schema, and nothing else. Everything here follows the connection's `search_path`: the tables in `server/db/schema.ts` are unqualified, `bun run db:migrate` keeps its journal (`__drizzle_migrations`, drizzle-kit's format) in `current_schema()` instead of drizzle-kit's separate `drizzle` schema, which would need CREATE on the whole database, and `@mrmeg/ops`' `install()` creates its `ops_*` tables there too. Give the role CREATE and USAGE on its schema, and no more.
+**One schema, one login role.** On a shared Postgres (the apps-db) each app gets one schema and one login role whose `search_path` is that schema, and nothing else. Everything here follows the connection's `search_path`: the tables in `server/db/schema.ts` are unqualified, `bun run db:migrate` keeps its journal (`__drizzle_migrations`, drizzle-kit's format) in `current_schema()` instead of drizzle-kit's separate `drizzle` schema, which would need CREATE on the whole database, and `bun run db:install` creates the `ops_*` and `analytics_*` tables there too. Give the role CREATE and USAGE on its schema, and no more.
 
 | Command | Does |
 |---|---|
 | `bun run db:local` | A scratch cluster (`initdb` + `pg_ctl` from Homebrew, no Docker) in the ignored `.pg/`, on `127.0.0.1:54481` with no Unix socket; prints `DATABASE_URL` (database `template`) and `TEMPLATE_TEST_DATABASE_URL` (`template_test`). `down`, `status`, `destroy`, `url`, `test-url` |
 | `bunx drizzle-kit generate --name <change>` | A migration under `drizzle/` from `server/db/schema.ts` (`drizzle.config.ts`); needs no database |
 | `bun run db:migrate` | Apply pending migrations in one transaction under an advisory lock (`server/db/migrate.ts`) |
-| `bun run db:install` | Create or upgrade the `@mrmeg/ops` tables (`install()`); idempotent, safe on every deploy |
+| `bun run db:install` | Create or upgrade the tables of `@mrmeg/ops` and `@mrmeg/expo-analytics` (each package's `install()`); idempotent, safe on every deploy |
 
 Nothing migrates or installs on boot: run both on deploy, before the new server takes traffic. The database suites (`*.db.test.ts`, harness `test/db.ts`) run against `TEMPLATE_TEST_DATABASE_URL`, each in a throwaway schema it migrates and installs; they skip without it, fail without it under `REQUIRE_TEST_DB=1` (CI), and refuse a non-loopback host or a database name without `test`.
 
@@ -5175,9 +5245,24 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 
 **The client.** `client/lib/ops/client.ts` is the one `createOpsClient`: request URLs resolve like every `/api/*` request (`client/lib/api/apiOrigin.ts`), the token comes from `client/lib/api/authToken.ts`, `X-App-Version` and `X-App-Platform` drive the minimum-version gate, and answers are checked against their definition in development. `createQueryClient` (`client/lib/queryClient.ts`) has a `MutationCache` that invalidates each successful mutation's `meta.invalidates`, which `opMutation` fills from the write's `invalidates`. `opJournaledMutation` (`client/lib/ops/mutations.ts`) keeps the journal id for `opsClient.undo(journalId)`. The first `update_required` refusal sets `client/lib/ops/updateRequired.ts`, and `UpdateRequiredGate` covers the app with an update screen linking to `updateUrl` from `app.config`; the gate imports the client only then, so the eager bundle stays free of it.
 
-**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
+**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs; every write that changes something also [counts an event](#analytics)); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
 
 **Adding one.** `bun run generate operation <domain.verb> [--kind read|create|update|delete]` writes the definition (`core/<domain>/operations.ts`, appended for an existing domain), a handler (`server/<domain>/<verb>.ts`), a database test, and its registry line; `bun run generate screen <Name> --read <domain.verb>` scaffolds a screen over a read. A released definition only changes by addition: `bun run ops:snapshot:check` (a verify gate) compares `core/index.ts` against `core/operations.snapshot.json`; run `bun run ops:snapshot` on release and commit it.
+
+## Analytics
+
+`@mrmeg/expo-analytics` on the app's own database, so an action is counted once whichever surface made it. `core/analytics/events.ts` holds both maps, and which one a name is in says who sends it:
+
+| Map | Sent by | How |
+|---|---|---|
+| `ServerEvents`: what happened to the data (`task_completed`) | The operation's handler | `track(ctx, name, properties)` from `server/analytics/track.ts` |
+| `ClientEvents`: what only the screen knows (`screen_viewed`, `undo_pressed`) | The screen | `useScreenViewed(screen)` and `track(name, properties)` from `client/lib/analytics` |
+
+**On the server.** `track` queues the `analytics.track` effect with the caller's user id, their `surface` (added to the properties) and the time of the call. The effect is delivered only if the handler's transaction commits, and again if a delivery fails; the outbox row's id is the event's id, so a second delivery is dropped. Call it where something changed, not in a branch that changed nothing. `server/analytics/server.ts` builds the analytics server on the database's own pool, null without `DATABASE_URL`. A deployment runs `bun run db:install` before the new server takes traffic: without the `analytics_*` tables the writes still succeed, but their events wait in the outbox. Each is tried 36 times over about a day (`TRACK_MAX_ATTEMPTS`) and is lost after that. Events and sessions older than 400 days are deleted every hour, beside the operations' own pruning (`server/analytics/prune.ts`).
+
+**In the client.** `EXPO_PUBLIC_ANALYTICS_ENABLED=true`, read at build time, turns the trackers on; blank, they never load and send nothing. The client cannot see whether the server has a database, which is why it is a flag of its own. With the flag on and no database, `/api/analytics/e` answers 404 `{ "error": "analytics_not_configured" }` to the first batch and the tracker turns itself off; any other 404 is tried again. The root layout starts it after mounting, once the browser is idle, and it loads as its own chunk; what screens reported before that is kept and sent. The web tracker is cookieless. Each route is a `$pageview` on web and a `$screen` on native, reported by `RouteIdentityObserver.tsx` as its pattern (`/looks/[id]`), because an address can carry a token; requests from native go to `EXPO_PUBLIC_API_URL` like every other. Signing out sends what is queued while the token still works, for at most 1.5 seconds, and drops the rest. Unsent events are also dropped when the session expires or the signed-in person changes, so nobody's go out with the next person's token. On native, where the queue outlives the app, the owner's user id is stored beside it (`client/lib/analytics/queueOwner.ts`; it never leaves the device): a different person signing in later drops the queue, and while the owner's token cannot be read, offline for example, the events wait instead of going out anonymously. On web, anonymous page views within 30 minutes of a sign-out still extend the session of the person who left.
+
+**Who it was.** No user id leaves the client. The ingest route reads it from the bearer token with the operations' `resolveIdentity`, so both sides store the same id. The route is public, so it takes only the names in `ClientEvents` (`CLIENT_EVENT_NAMES`) and the package's `$` events, and refuses a batch that calls itself the server: a `ServerEvents` name comes from its handler or not at all. A web client on another origin must be in `ALLOWED_ORIGINS`. The dashboard and the reports answer 404 until `createAppAnalytics` is given an `isAdmin`.
 
 ## Data Loaders
 

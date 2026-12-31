@@ -230,7 +230,7 @@ export function AuthScreen({
 
   /**
    * A redirect sign-in that fails after leaving the app comes back as a
-   * `sessionExpired` provider event, not as a rejected promise, and the store
+   * `signInFailed` provider event, not as a rejected promise, and the store
    * turns it into an error string — the only signal the screen gets. Adopt a
    * new store error as the form's error and stop the pending state; the
    * success case is handled by the store flipping to `authenticated`, which

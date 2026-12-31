@@ -53,7 +53,7 @@ The reusable parts are eight workspace packages under `packages/`:
 | [`@mrmeg/expo-ui`](packages/ui/README.md) | Components, tokens, theme state, looks | Yes | Yes |
 | [`@mrmeg/expo-media`](packages/media/README.md) | Uploads to S3 or R2: contracts, client hooks, image and video processing, server handlers | Yes | Yes |
 | [`@mrmeg/expo-metro`](packages/metro/README.md) | `withBundleOptimizations` for `metro.config.js`: tree shaking on every build, a zod locale stub; `expo-export-check` fails CI when an export lost code the app needs | Yes | Yes |
-| [`@mrmeg/expo-analytics`](packages/analytics/README.md) | First-party analytics on your own Postgres: trackers, ingest, reports, a dashboard | Yes | No |
+| [`@mrmeg/expo-analytics`](packages/analytics/README.md) | First-party analytics on your own Postgres: trackers, ingest, reports, a dashboard | Yes | Yes |
 | [`@mrmeg/ops`](packages/ops/README.md) | Operation definitions and their transactional runtime | Not yet | Yes |
 | [`@mrmeg/email`](packages/email/README.md) | Branded HTML and plain-text email as pure functions; it sends nothing | Yes | Yes |
 | [`@mrmeg/expo-purchases`](packages/purchases/README.md) | RevenueCat client, entitlement state, paywall gating, webhook helpers | Not yet | No |
@@ -236,11 +236,19 @@ state.
 ```bash
 bun run db:local      # A scratch Postgres (pg_ctl, no Docker); prints DATABASE_URL
 bun run db:migrate    # Apply the migrations under drizzle/
-bun run db:install    # Create or upgrade the @mrmeg/ops tables
+bun run db:install    # Create or upgrade the operations and analytics tables
 ```
 
 One schema and one login role per app, and nothing migrates on boot:
 [`docs/server-guide.md`](docs/server-guide.md#database).
+
+### Analytics
+
+`EXPO_PUBLIC_ANALYTICS_ENABLED=true` starts the web and native trackers, which
+send screen views and interactions to `/api/analytics/e`, stored in the app's
+own database. With a database, operations count domain events (`task_completed`)
+on the server whether or not the flag is set:
+[`docs/server-guide.md`](docs/server-guide.md#analytics).
 
 ### Email
 
@@ -274,7 +282,7 @@ data loaders. `server/http/createHandler.ts` adds the rest: precompressed
 Brotli and gzip static files, streamed compression of rendered responses, the
 CORS policy on `/api`, security headers, a request id and one access-log line
 per request, and rate limits by client address (500 requests per 15 minutes
-across `/api`, 60 per minute on `/api/media/getUploadUrl`, 10 per minute on the
+across `/api`, 1000 on `/api/analytics`, which counts apart, 60 per minute on `/api/media/getUploadUrl`, 10 per minute on the
 billing checkout and portal session routes).
 
 Jest and `tsc` do not exercise the server render, so check a web change in a
@@ -323,7 +331,7 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run build` | Production web export → `dist/` (client bundle + server output), tree-shaken |
 | `bun run start` | Run the Bun production server (`server.bun.ts`); Bun loads `.env` itself |
 | `bun run db:local` | Start a scratch Postgres (`pg_ctl`, no Docker) under the ignored `.pg/` and print its `DATABASE_URL` and `TEMPLATE_TEST_DATABASE_URL`; `down`, `status`, `destroy` |
-| `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
+| `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops` and `@mrmeg/expo-analytics` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
 | `bun run ops:snapshot` / `ops:snapshot:check` | Write / check `core/operations.snapshot.json`: released operation definitions change only by addition |
 | `bun run email:preview` | Render every `@mrmeg/email` template with the starter's brand into `.email-preview/` (open `index.html`) |
 | `bun run auth:emails` | Render the Cognito emails with the starter's brand and store them on the user pool; `--dry-run` makes no AWS call; `--app-url https://…` sets the public origin when `.env` holds localhost |
@@ -384,7 +392,7 @@ rules (`bun run lint:layers`) and the request path are in
 /packages/ui                  # @mrmeg/expo-ui: components, tokens, theme state, looks
 /packages/media               # @mrmeg/expo-media: media contracts, processing, S3/R2 handlers
 /packages/metro               # @mrmeg/expo-metro: Metro config wrapper, export check
-/packages/analytics           # @mrmeg/expo-analytics: self-hosted analytics (not used by the app)
+/packages/analytics           # @mrmeg/expo-analytics: self-hosted analytics
 /packages/ops                 # @mrmeg/ops: operation definitions and their runtime
 /packages/email               # @mrmeg/email: branded email (blocks, templates, Cognito, SES input)
 /packages/purchases           # @mrmeg/expo-purchases: RevenueCat purchases (not used by the app)

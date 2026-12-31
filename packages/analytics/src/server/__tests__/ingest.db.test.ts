@@ -381,6 +381,88 @@ describeDb("ingest", (ctx) => {
     });
   });
 
+  describe("a visitor id several people share", () => {
+    const view = (userId: string | null, address: string) => {
+      signedIn = userId;
+      return send(
+        { context: { platform: "web" }, events: [{ id: randomUUID(), name: "$pageview", ts: at(0), path: "/shared" }] },
+        { "x-forwarded-for": address },
+      );
+    };
+    const sessionsAt = async (since: Date) => {
+      const rows = await ctx.raw.unsafe(
+        "select user_id, pageviews from analytics_sessions where entry_path = '/shared' and started_at >= $1 order by started_at",
+        [since],
+      );
+      return rows.map((row) => ({ ...row }));
+    };
+
+    it("keeps the first person's session when the next one signs in", async () => {
+      const start = (clock = new Date("2026-06-03T18:00:00.000Z"));
+      await view(null, "192.0.2.50");
+      await view("ann", "192.0.2.50");
+      clock = new Date("2026-06-03T18:05:00.000Z");
+      await view(null, "192.0.2.50");
+      await view("ben", "192.0.2.50");
+      expect(await sessionsAt(start)).toEqual([
+        // Before signing in, and after signing out, is the same visit.
+        { user_id: "ann", pageviews: 3 },
+        { user_id: "ben", pageviews: 1 },
+      ]);
+    });
+
+    it("opens one session each for two people taking turns", async () => {
+      const start = (clock = new Date("2026-06-03T20:00:00.000Z"));
+      for (let minute = 0; minute < 6; minute += 1) {
+        clock = new Date(start.getTime() + minute * MINUTE);
+        await view(minute % 2 === 0 ? "cam" : "dee", "192.0.2.51");
+      }
+      expect(await sessionsAt(start)).toEqual([
+        { user_id: "cam", pageviews: 3 },
+        { user_id: "dee", pageviews: 3 },
+      ]);
+    });
+  });
+
+  describe("what a request may claim", () => {
+    const event = (name: string) => ({ id: randomUUID(), name, ts: at(0) });
+    const post = (target: AnalyticsServer, platform: string, names: string[]) =>
+      target.handle(
+        new Request("https://www.example.com/analytics/e", {
+          method: "POST",
+          body: JSON.stringify({ context: { platform }, events: names.map(event) }),
+          headers: { "user-agent": CHROME_MAC, "x-forwarded-for": "192.0.2.60" },
+        }),
+      );
+
+    it("refuses the platform of the host's own events", async () => {
+      const response = await post(server, "server", ["claimed_by_client"]);
+      expect(response?.status).toBe(400);
+      const rows = await ctx.raw.unsafe("select 1 from analytics_events where name = 'claimed_by_client'");
+      expect(rows).toHaveLength(0);
+    });
+
+    it("with clientEvents, takes those and the reserved names, and track() any", async () => {
+      const strict = createAnalyticsServer({
+        sql: ctx.sql,
+        appId: "app_strict",
+        now: () => clock,
+        clientEvents: ["screen_viewed"],
+      });
+      const response = await post(strict, "web", ["screen_viewed", "task_completed", "$pageview"]);
+      expect(await response?.json()).toEqual({ received: 3, inserted: 2, rejected: 1, duplicates: 0 });
+      await expect(strict.track({ name: "task_completed", ts: clock })).resolves.toMatchObject({ inserted: 1 });
+      const rows = await ctx.raw.unsafe(
+        "select name, platform from analytics_events where app_id = 'app_strict' order by name",
+      );
+      expect(rows.map((row) => ({ ...row }))).toEqual([
+        { name: "$pageview", platform: "web" },
+        { name: "screen_viewed", platform: "web" },
+        { name: "task_completed", platform: "server" },
+      ]);
+    });
+  });
+
   describe("users", () => {
     it("keeps first touch and recomputes the channel", async () => {
       signedIn = "user_web";

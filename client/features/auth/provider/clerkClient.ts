@@ -171,6 +171,8 @@ export function createClerkAuthClient(): AuthClient {
 
     async getCurrentUser(): Promise<User | null> {
       const clerk = await clerkInstance();
+      // Still loading, or failed to: the stored session may be there all the same.
+      if (!clerk?.loaded) throw new AuthError("unknown", "Clerk has not loaded");
       return toUser(clerk);
     },
 
