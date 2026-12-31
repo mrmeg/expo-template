@@ -218,7 +218,11 @@ describe("buildUserPoolUpdate", () => {
 
   it("carries every updatable field through unchanged", () => {
     expect(update.UserPoolId).toBe("us-east-1_abc");
-    expect(update.Policies).toEqual(pool.Policies);
+    expect(update.Policies).toEqual({
+      ...pool.Policies,
+      // The deprecated UnusedAccountValidityDays, under the name update-user-pool accepts.
+      PasswordPolicy: { ...pool.Policies.PasswordPolicy, TemporaryPasswordValidityDays: 7 },
+    });
     expect(update.EmailConfiguration).toEqual(pool.EmailConfiguration);
     expect(update.UserPoolTier).toBe("ESSENTIALS");
     expect(update.AccountRecoverySetting).toEqual(pool.AccountRecoverySetting);
