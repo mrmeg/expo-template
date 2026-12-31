@@ -713,17 +713,15 @@ function AuthScreenFrame({ titleLevel, children }: { titleLevel: 1 | 2; children
   // the safe area does. The content starts there and scrolls when it does not
   // fit.
   const { headerInset } = useScreenChrome();
-  // On a tab (the Profile tab) the native tab bar overlays the bottom of the
-  // screen, so the scroll area stops above it and the last row clears it.
-  // Anywhere else the scroll view runs to the bottom of the screen and pads its
-  // content by the home-indicator inset: a form taller than the screen then
-  // scrolls under the indicator, where a bottom edge on the frame would cut it
-  // off above it.
+  // The scroll view runs to the bottom of the screen, under the home indicator and
+  // on a tab (the Profile tab) under the native tab bar, which overlays the screen.
+  // The padding brings the last row clear of both; a frame that stopped above them
+  // would cut the panel off in mid-air.
   const { isTabRoute } = useNativeHeaderScrollContext();
   const insets = useWindowInsets();
   const edges: Edge[] = [];
   if (headerInset <= 0) edges.push("top");
-  if (isTabRoute) edges.push("bottom");
+  const paddingBottom = insets.bottom + (isTabRoute ? TAB_BAR_HEIGHT : 0);
   // The app root does not avoid the keyboard, so DismissKeyboard wraps its own
   // keyboard-avoiding view here: its scroll view shrinks to the space above the
   // keyboard, which keeps the focused field in view.
@@ -735,7 +733,7 @@ function AuthScreenFrame({ titleLevel, children }: { titleLevel: 1 | 2; children
       <ScreenGlow />
       <DismissKeyboard
         style={styles.content}
-        contentContainerStyle={[styles.scroll, isTabRoute ? null : { paddingBottom: insets.bottom }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom }]}
       >
         <View style={styles.halves}>
           <View style={styles.half}>
@@ -754,7 +752,6 @@ function AuthScreenFrame({ titleLevel, children }: { titleLevel: 1 | 2; children
           ) : null}
         </View>
       </DismissKeyboard>
-      {isTabRoute ? <View style={styles.tabBarSpace} /> : null}
     </SafeAreaView>
   );
 }
@@ -948,9 +945,6 @@ const createStyles = (theme: Theme) =>
     },
     scroll: {
       justifyContent: "flex-start",
-    },
-    tabBarSpace: {
-      height: TAB_BAR_HEIGHT,
     },
     // The form first, so its field is near the top of a phone; what an account is
     // for beside it where both fit, under it where they do not. Both start at the

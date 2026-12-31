@@ -122,10 +122,8 @@ describe("AuthScreen", () => {
       screen.root!
         .queryAll(() => true)
         .map((node) => StyleSheet.flatten([node.props.contentContainerStyle, node.props.style]) as ViewStyle | undefined);
-    const paddedScrollContent = () =>
-      styles().filter((style) => style?.flexGrow === 1 && style?.paddingBottom === INSETS.bottom);
-    // The spacer that holds the scroll area above the native tab bar (49 pt on iOS).
-    const tabBarSpacers = () => styles().filter((style) => style?.height === 49);
+    const scrollContentPaddedBy = (bottom: number) =>
+      styles().filter((style) => style?.flexGrow === 1 && style?.paddingBottom === bottom);
 
     it("pads the scroll content so a form taller than the screen scrolls under the home indicator", async () => {
       await render(
@@ -134,11 +132,10 @@ describe("AuthScreen", () => {
         </SafeAreaInsetsContext.Provider>,
       );
 
-      expect(paddedScrollContent()).toHaveLength(1);
-      expect(tabBarSpacers()).toHaveLength(0);
+      expect(scrollContentPaddedBy(INSETS.bottom)).toHaveLength(1);
     });
 
-    it("leaves the bottom to the frame on a tab, where the tab bar covers the bottom of the screen", async () => {
+    it("scrolls under the tab bar on a tab, and its last row clears it", async () => {
       await render(
         <SafeAreaInsetsContext.Provider value={INSETS}>
           <NativeHeaderScrollProvider motion={null} isTabRoute>
@@ -147,8 +144,8 @@ describe("AuthScreen", () => {
         </SafeAreaInsetsContext.Provider>,
       );
 
-      expect(paddedScrollContent()).toHaveLength(0);
-      expect(tabBarSpacers()).toHaveLength(1);
+      // The native tab bar is 49 pt on iOS.
+      expect(scrollContentPaddedBy(INSETS.bottom + 49)).toHaveLength(1);
     });
   });
 

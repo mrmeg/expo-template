@@ -32,7 +32,8 @@ export function SignInLockup() {
   return (
     <View style={styles.lockup}>
       {isNamedApp() ? null : <BrandFrame size="mark" />}
-      <SansSerifBoldText size="base" style={styles.name}>{getAppName()}</SansSerifBoldText>
+      {/* A logo: at the largest text size it stays beside its mark, under the title. */}
+      <SansSerifBoldText size="base" maxFontSizeMultiplier={1.4} style={styles.name}>{getAppName()}</SansSerifBoldText>
     </View>
   );
 }

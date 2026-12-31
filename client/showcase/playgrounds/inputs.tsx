@@ -43,16 +43,19 @@ function CheckboxDemo(props: { size: Size3; label: string; required: boolean; er
 function InputOTPDemo({ length, ...props }: { length: number; fullWidth: boolean; secureTextEntry: boolean; error: boolean; disabled: boolean }) {
   const [code, setCode] = React.useState("");
   return (
-    <InputOTP
-      value={code.slice(0, length)}
-      onChangeText={setCode}
-      length={length}
-      fullWidth={props.fullWidth}
-      secureTextEntry={props.secureTextEntry}
-      error={props.error}
-      errorText={props.error ? "That code has expired" : undefined}
-      disabled={props.disabled}
-    />
+    // The stage shrinks to what it holds, and full-width cells need a width to fill.
+    <View style={props.fullWidth ? { width: 280, maxWidth: "100%" } : undefined}>
+      <InputOTP
+        value={code.slice(0, length)}
+        onChangeText={setCode}
+        length={length}
+        fullWidth={props.fullWidth}
+        secureTextEntry={props.secureTextEntry}
+        error={props.error}
+        errorText={props.error ? "That code has expired" : undefined}
+        disabled={props.disabled}
+      />
+    </View>
   );
 }
 
