@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import { router, Stack, useLoaderData } from "expo-router";
+import { Stack, useLoaderData } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { opMutation } from "@mrmeg/ops/react-query";
@@ -18,6 +18,7 @@ import { notify } from "@mrmeg/expo-ui/state";
 
 import { addSampleTasks, completeTask, createTask, removeTask, reopenTask, tasksBoard } from "@/core/tasks/operations";
 import { Seo } from "@/client/components/Seo";
+import { openSignIn } from "@/client/features/auth/signInPrompt";
 import { track } from "@/client/lib/analytics";
 import { useScreenViewed } from "@/client/lib/analytics/useScreenViewed";
 import { SITE_NAME } from "@/client/lib/pageSeo";
@@ -103,7 +104,7 @@ function TasksState({ view, onRetry }: { view: TasksView; onRetry: () => void })
         title={t("tasks.signedOutTitle")}
         description={t("tasks.signedOutDescription")}
         actionLabel={t("tasks.signIn")}
-        onAction={() => router.push("/profile")}
+        onAction={() => openSignIn(t("tasks.signedOutTitle"))}
       />
     );
   case "error":

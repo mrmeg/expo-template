@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useIsFocused } from "expo-router";
 // eslint-disable-next-line expo-ui/no-raw-primitives -- DismissKeyboard inside owns the scrolling and the bottom inset, so `Screen` would add a second scroller
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
-import { AuthTitleLevelContext } from "./AuthFormCard";
+import { AuthStepMovedContext, AuthTitleLevelContext } from "./AuthFormCard";
 import { SignInForm } from "./SignInForm";
 import { SignUpForm } from "./SignUpForm";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
@@ -15,11 +15,12 @@ import { VerifyEmailForm } from "./VerifyEmailForm";
 const EMAIL_OTP_CODE_LENGTH = 8;
 import { ResetPasswordForm } from "./ResetPasswordForm";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
-import { SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
 import { useAuth } from "../hooks/useAuth";
 import {
+  getAuthProvider,
   getSocialAuthProviders,
   isAuthError,
+  type AuthErrorCode,
   type AuthFlowResult,
   type SocialAuthProviderName,
 } from "../provider";
@@ -32,7 +33,7 @@ import { spacing } from "@mrmeg/expo-ui/constants";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { useNativeHeaderScrollContext } from "@/client/lib/navigation/nativeHeaderScroll";
-import { getAppName } from "@/client/lib/identity";
+import { SignInLockup, SignInPanel } from "../signInFace";
 import { logDev } from "@/client/lib/devtools";
 
 type AuthView =
@@ -65,13 +66,21 @@ type AuthScreenState = {
   verifyOrigin: VerifyOrigin;
   /** A federated redirect is in flight; the session arrives asynchronously. */
   socialPending: boolean;
+  /** The person has been on another step (`AuthStepMovedContext`). */
+  moved: boolean;
+  /**
+   * Counts the codes that are no use any more: refused, or replaced by a new one.
+   * The code field starts empty for each, since a code typed or pasted after the
+   * old digits would be cut back to them.
+   */
+  codeRound: number;
 };
 
-function createInitialAuthScreenState(initialView: AuthView): AuthScreenState {
+function createInitialAuthScreenState(initialView: AuthView, error: string): AuthScreenState {
   return {
     view: initialView,
     loading: false,
-    error: "",
+    error,
     pendingEmail: "",
     pendingPassword: "",
     passwordlessSignUp: false,
@@ -81,6 +90,8 @@ function createInitialAuthScreenState(initialView: AuthView): AuthScreenState {
     postVerifyDestination: "sign-in",
     verifyOrigin: "sign-up",
     socialPending: false,
+    moved: false,
+    codeRound: 0,
   };
 }
 
@@ -91,8 +102,14 @@ interface AuthScreenProps {
   onAuthenticated?: () => void;
   /** The form title's heading level on web: 2 under a page that shows its own title. @default 1 */
   titleLevel?: 1 | 2;
-  /** One real piece of the product, above the form. `AuthGate` passes the app's (`client/features/app/firstRun.tsx`). */
-  visual?: React.ReactNode;
+  /** The first step's heading, when a screen asked for the sign-in ("Sign in to see your tasks"). */
+  signInTitle?: string;
+  /**
+   * The forms alone, for a dialog or a sheet that brings the scrolling, the safe
+   * area and the logo (`SignInPrompt`). It has no panel: the page that asked is
+   * still in view behind it.
+   */
+  inline?: boolean;
 }
 
 async function resendVerificationCode(
@@ -117,28 +134,65 @@ async function isSignedInAfterAll(): Promise<boolean> {
   return useAuthStore.getState().state === "authenticated";
 }
 
-/** Copy for a failed sign-in code request, shared by every path that asks for one. */
-function signInCodeRequestError(err: any): string {
-  const code = isAuthError(err) ? err.code : "unknown";
-  if (code === "userNotFound") return "No account found with this email.";
-  if (code === "limitExceeded") return "Too many attempts. Please try again later.";
-  if (code === "unsupported") return err.message || "Email codes are not available here.";
-  return err.message || "Failed to send a sign-in code. Please try again.";
+/**
+ * The provider errors with words of our own, in every form. Not
+ * `incorrectCredentials`: Cognito answers it to codes, resets and resends too, and
+ * only the password form has a password to be wrong.
+ */
+const ERROR_KEYS: Partial<Record<AuthErrorCode, string>> = {
+  codeExpired: "errors.codeExpired",
+  codeMismatch: "errors.codeMismatch",
+  invalidPassword: "errors.invalidPassword",
+  limitExceeded: "errors.tooManyAttempts",
+  sessionUnread: "errors.sessionUnread",
+  userExists: "errors.userExists",
+  userNotFound: "errors.userNotFound",
+};
+
+/** What to say about a failed request: our words, else the provider's, else `fallback`. */
+function describeError(err: any, t: (key: string) => string, fallback: string): string {
+  if (isAuthError(err) && err.code === "incorrectCredentials") return t(fallback);
+  const key = isAuthError(err) ? ERROR_KEYS[err.code] : undefined;
+  return key ? t(key) : err?.message || t(fallback);
+}
+
+/** The provider looked at the code and refused it; a request that never arrived leaves it good. */
+function isCodeRefused(err: unknown): boolean {
+  return isAuthError(err) && ["codeMismatch", "codeExpired", "incorrectCredentials"].includes(err.code);
+}
+
+/** The store's error in our words. The rest of what it can hold is a provider's. */
+function storeErrorText(error: string | null, t: (key: string) => string): string {
+  return error?.startsWith("errors.") ? t(error) : "";
+}
+
+/**
+ * One request at a time, decided at the tap rather than at the next render: the
+ * return key, the last digit and the button all submit, and a new code replaces
+ * the challenge that a code on its way would be checked against.
+ */
+function createLock() {
+  let taken = false;
+  return <Args extends unknown[]>(run: (...args: Args) => Promise<void>) =>
+    async (...args: Args): Promise<void> => {
+      if (taken) return;
+      taken = true;
+      try {
+        await run(...args);
+      } finally {
+        taken = false;
+      }
+    };
 }
 
 export function AuthScreen({
   initialView = "sign-in",
   onAuthenticated,
   titleLevel = 1,
-  visual,
+  signInTitle,
+  inline = false,
 }: AuthScreenProps) {
-  // Screens under the top one stay in the document on web, and only the top
-  // one's title is the page's `<h1>`.
-  const focused = useIsFocused();
   const { t } = useTranslation();
-  const { theme } = useTheme();
-  const styles = themedStyles(theme);
-  const appName = getAppName();
   const {
     signIn,
     signInWithEmailCode,
@@ -157,9 +211,17 @@ export function AuthScreen({
    */
   const socialProviders = useMemo(() => getSocialAuthProviders(), []);
 
+  /**
+   * Clerk's client has no email codes (`unsupported`), so its forms ask for a
+   * password and do not offer one.
+   */
+  const emailCodes = getAuthProvider() !== "clerk";
+
   const [authScreenState, setAuthScreenState] = useState<AuthScreenState>(() =>
-    createInitialAuthScreenState(initialView)
+    // Why the person is back here: the session ran out, or a redirect came back without one.
+    createInitialAuthScreenState(initialView, storeErrorText(useAuthStore.getState().error, t))
   );
+  const [oneAtATime] = useState(createLock);
   const {
     view,
     loading,
@@ -170,6 +232,7 @@ export function AuthScreen({
     forgotPasswordSuccess,
     resetPasswordSuccess,
     resending,
+    codeRound,
     postVerifyDestination,
     verifyOrigin,
     socialPending,
@@ -181,8 +244,16 @@ export function AuthScreen({
    * latest state instead of replacing it.
    */
   const update = (changes: Partial<AuthScreenState>) => {
-    setAuthScreenState((current) => ({ ...current, ...changes }));
+    setAuthScreenState((current) => ({
+      ...current,
+      ...changes,
+      moved: current.moved || (changes.view !== undefined && changes.view !== current.view),
+    }));
   };
+
+  /** Empty the code field and put the person back in it (`codeRound`). */
+  const startCodeOver = () =>
+    setAuthScreenState((current) => ({ ...current, codeRound: current.codeRound + 1 }));
 
   /**
    * A redirect sign-in that fails after leaving the app comes back as a
@@ -201,11 +272,11 @@ export function AuthScreen({
         if (!storeError || storeError === previous.error) return;
         setAuthScreenState((current) =>
           current.socialPending
-            ? { ...current, socialPending: false, error: storeError }
+            ? { ...current, socialPending: false, error: storeErrorText(storeError, t) || storeError }
             : current,
         );
       }),
-    [],
+    [t],
   );
 
   // Sign In
@@ -244,14 +315,11 @@ export function AuthScreen({
         return;
       }
 
-      // Handle other common errors
-      if (code === "incorrectCredentials") {
-        update({ error: "Incorrect email or password." });
-      } else if (code === "userNotFound") {
-        update({ error: "No account found with this email." });
-      } else {
-        update({ error: err.message || "Failed to sign in. Please try again." });
-      }
+      // The way out it names has to be on the form.
+      const wrongPassword = emailCodes ? "errors.incorrectCredentials" : "errors.incorrectCredentialsNoCode";
+      update({
+        error: code === "incorrectCredentials" ? t(wrongPassword) : describeError(err, t, "errors.signInFailed"),
+      });
     } finally {
       update({ loading: false });
     }
@@ -276,7 +344,7 @@ export function AuthScreen({
     try {
       await requestSignInCode(email);
     } catch (err: any) {
-      update({ error: signInCodeRequestError(err) });
+      update({ error: describeError(err, t, "errors.sendCodeFailed") });
     } finally {
       update({ loading: false });
     }
@@ -305,7 +373,7 @@ export function AuthScreen({
         update({ passwordlessSignUp: false });
         await handleEmailCodeSignIn({ email });
       } else {
-        update({ error: signInCodeRequestError(err) });
+        update({ error: describeError(err, t, "errors.sendCodeFailed") });
       }
     } finally {
       update({ loading: false });
@@ -332,7 +400,7 @@ export function AuthScreen({
         update({ view: "verify-email" });
         return;
       }
-      update({ error: signInCodeRequestError(err) });
+      update({ error: describeError(err, t, "errors.sendCodeFailed") });
     }
   };
 
@@ -344,30 +412,30 @@ export function AuthScreen({
       await confirmSignInCode({ code });
       onAuthenticated?.();
     } catch (err: any) {
-      const errCode = isAuthError(err) ? err.code : "unknown";
-      if (errCode === "codeMismatch") {
-        update({ error: "Invalid sign-in code. Please try again." });
-      } else if (errCode === "codeExpired") {
-        update({ error: "That code has expired. Request a new one." });
-      } else {
-        // Amplify keeps the pending challenge in memory only: after a reload
-        // there is nothing to confirm, and a new code is the way out.
-        update({ error: err.message || "Sign-in failed. Request a new code and try again." });
-      }
+      // Amplify keeps the pending challenge in memory only: after a reload
+      // there is nothing to confirm, and a new code is the way out. Cognito's
+      // answer to a challenge that ran out is `incorrectCredentials`.
+      const ranOut = isAuthError(err) && err.code === "incorrectCredentials";
+      update({ error: ranOut ? t("errors.codeExpired") : describeError(err, t, "errors.confirmCodeFailed") });
+      if (isCodeRefused(err)) startCodeOver();
     } finally {
       update({ loading: false });
     }
   };
 
-  const handleResendSignInCode = async () => {
-    if (!pendingEmail) return;
+  const handleResendSignInCode = async (): Promise<boolean> => {
+    if (!pendingEmail) return false;
 
     update({ resending: true, error: "" });
 
     try {
-      await signInWithEmailCode({ email: pendingEmail });
+      const result = await signInWithEmailCode({ email: pendingEmail });
+      if (result.status === "complete") onAuthenticated?.();
+      else startCodeOver();
+      return true;
     } catch (err: any) {
-      update({ error: err.message || "Failed to resend code. Please try again." });
+      update({ error: describeError(err, t, "errors.sendCodeFailed") });
+      return false;
     } finally {
       update({ resending: false });
     }
@@ -382,6 +450,8 @@ export function AuthScreen({
     }
 
     update({ socialPending: true, error: "" });
+    // A second failure says the same as the first, and only a change is heard above.
+    useAuthStore.getState().setError(null);
 
     try {
       if (await isSignedInAfterAll()) return onAuthenticated?.();
@@ -443,17 +513,10 @@ export function AuthScreen({
       const result = await signUp({ email: data.email, password: data.password });
       await finishSignUp(result, data.email, passwordless);
     } catch (err: any) {
-      const code = isAuthError(err) ? err.code : "unknown";
-      if (code === "userExists") {
-        update({ error: "An account with this email already exists." });
-      } else if (code === "invalidPassword") {
-        update({ error: "Password does not meet requirements." });
-      } else {
-        // Includes `unsupported`, which is how a pool that has no non-password
-        // first factor rejects a passwordless sign-up; its message names the
-        // requirement, and the form still offers "Add a password".
-        update({ error: err.message || "Failed to create account. Please try again." });
-      }
+      // `unsupported` keeps the provider's message: it is how a pool that has no
+      // non-password first factor rejects a passwordless sign-up, it names the
+      // requirement, and the form still offers "Add a password".
+      update({ error: describeError(err, t, "errors.signUpFailed") });
     } finally {
       update({ loading: false });
     }
@@ -468,7 +531,7 @@ export function AuthScreen({
   // Verify Email
   const handleVerify = async (code: string) => {
     if (!pendingEmail) {
-      update({ error: "Email not found. Please sign up again." });
+      update({ error: t("errors.startOver") });
       return;
     }
 
@@ -498,6 +561,8 @@ export function AuthScreen({
             update({ view: "sign-in" });
           }
         } catch (signInErr) {
+          // In, though not read yet: the sign-in view would ask for a password that was accepted.
+          if (isAuthError(signInErr) && signInErr.code === "sessionUnread") throw signInErr;
           logDev("Sign-in after verification failed:", signInErr);
           update({ pendingPassword: "", view: "sign-in" }); // Clear stored password
         }
@@ -520,28 +585,25 @@ export function AuthScreen({
       update({ error: "" });
     } catch (err: any) {
       logDev("Verification error:", err);
-      const errCode = isAuthError(err) ? err.code : "unknown";
-      if (errCode === "codeMismatch") {
-        update({ error: "Invalid verification code. Please try again." });
-      } else if (errCode === "codeExpired") {
-        update({ error: "Verification code has expired. Please request a new one." });
-      } else {
-        update({ error: err.message || "Verification failed. Please try again." });
-      }
+      update({ error: describeError(err, t, "errors.confirmCodeFailed") });
+      if (isCodeRefused(err)) startCodeOver();
     } finally {
       update({ loading: false });
     }
   };
 
-  const handleResendCode = async () => {
-    if (!pendingEmail) return;
+  const handleResendCode = async (): Promise<boolean> => {
+    if (!pendingEmail) return false;
 
     update({ resending: true, error: "" });
 
     try {
       await resendCode(pendingEmail);
+      startCodeOver();
+      return true;
     } catch (err: any) {
-      update({ error: err.message || "Failed to resend code. Please try again." });
+      update({ error: describeError(err, t, "errors.sendCodeFailed") });
+      return false;
     } finally {
       update({ resending: false });
     }
@@ -567,10 +629,8 @@ export function AuthScreen({
       if (code === "userNotFound") {
         // Don't reveal if user exists
         update({ pendingEmail: email, forgotPasswordSuccess: true });
-      } else if (code === "limitExceeded") {
-        update({ error: "Too many attempts. Please try again later." });
       } else {
-        update({ error: err.message || "Failed to send reset code. Please try again." });
+        update({ error: describeError(err, t, "errors.sendCodeFailed") });
       }
     } finally {
       update({ loading: false });
@@ -580,7 +640,7 @@ export function AuthScreen({
   // Reset Password
   const handleResetPassword = async ({ code, newPassword }: { code: string; newPassword: string }) => {
     if (!pendingEmail) {
-      update({ error: "Email not found. Please start the password reset process again." });
+      update({ error: t("errors.startOver") });
       return;
     }
 
@@ -590,19 +650,20 @@ export function AuthScreen({
       await resetPassword({ email: pendingEmail, code, newPassword });
       update({ resetPasswordSuccess: true });
     } catch (err: any) {
-      const errCode = isAuthError(err) ? err.code : "unknown";
-      if (errCode === "codeMismatch") {
-        update({ error: "Invalid code. Please check your email and try again." });
-      } else if (errCode === "codeExpired") {
-        update({ error: "Code has expired. Please request a new password reset." });
-      } else if (errCode === "invalidPassword") {
-        update({ error: "Password does not meet requirements." });
-      } else {
-        update({ error: err.message || "Failed to reset password. Please try again." });
-      }
+      update({ error: describeError(err, t, "errors.resetFailed") });
+      if (isCodeRefused(err)) startCodeOver();
     } finally {
       update({ loading: false });
     }
+  };
+
+  /** Resolves to whether a code was sent: a tap the lock left out, or a failure, starts no wait for the next. */
+  const resend = (ask: () => Promise<boolean>) => async () => {
+    let sent = false;
+    await oneAtATime(async () => {
+      sent = await ask();
+    })();
+    return sent;
   };
 
   // Navigation helpers
@@ -646,70 +707,66 @@ export function AuthScreen({
       view: verifyOrigin,
     });
 
-  return (
-    <AuthScreenFrame styles={styles} appName={appName} visual={visual}>
-      <AuthTitleLevelContext value={focused ? titleLevel : 2}>
-        <AuthViewFields
-          view={view}
-          loading={loading}
-          error={error}
-          pendingEmail={pendingEmail}
-          forgotPasswordSuccess={forgotPasswordSuccess}
-          resetPasswordSuccess={resetPasswordSuccess}
-          resending={resending}
-          postVerifyDestination={postVerifyDestination}
-          socialPending={socialPending}
-          socialProviders={socialProviders}
-          onSignIn={handleSignIn}
-          onEmailCodeSignIn={handleContinueWithEmail}
-          onConfirmSignInCode={handleConfirmSignInCode}
-          onResendSignInCode={handleResendSignInCode}
-          onSocialSignIn={handleSocialSignIn}
-          onSignUp={handleSignUp}
-          onPasswordlessSignUp={handlePasswordlessSignUp}
-          onVerify={handleVerify}
-          onResendCode={handleResendCode}
-          onForgotPassword={handleForgotPassword}
-          onResetPassword={handleResetPassword}
-          goToSignIn={goToSignIn}
-          goToSignUp={goToSignUp}
-          goToForgotPassword={goToForgotPassword}
-          goToChangeEmail={goToChangeEmail}
-        />
-      </AuthTitleLevelContext>
-    </AuthScreenFrame>
+  const forms = (
+    <AuthViewFields
+      view={view}
+      signInTitle={signInTitle}
+      loading={loading}
+      error={error}
+      pendingEmail={pendingEmail}
+      forgotPasswordSuccess={forgotPasswordSuccess}
+      resetPasswordSuccess={resetPasswordSuccess}
+      resending={resending}
+      codeRound={codeRound}
+      postVerifyDestination={postVerifyDestination}
+      socialPending={socialPending}
+      socialProviders={socialProviders}
+      onSignIn={oneAtATime(handleSignIn)}
+      onEmailCodeSignIn={emailCodes ? oneAtATime(handleContinueWithEmail) : undefined}
+      onConfirmSignInCode={oneAtATime(handleConfirmSignInCode)}
+      onResendSignInCode={resend(handleResendSignInCode)}
+      onSocialSignIn={oneAtATime(handleSocialSignIn)}
+      onSignUp={oneAtATime(handleSignUp)}
+      onPasswordlessSignUp={emailCodes ? oneAtATime(handlePasswordlessSignUp) : undefined}
+      onVerify={oneAtATime(handleVerify)}
+      onResendCode={resend(handleResendCode)}
+      onForgotPassword={oneAtATime(handleForgotPassword)}
+      onResetPassword={oneAtATime(handleResetPassword)}
+      goToSignIn={goToSignIn}
+      goToSignUp={goToSignUp}
+      goToForgotPassword={goToForgotPassword}
+      goToChangeEmail={goToChangeEmail}
+    />
   );
+
+  const steps = <AuthStepMovedContext value={authScreenState.moved}>{forms}</AuthStepMovedContext>;
+
+  if (inline) {
+    return <AuthTitleLevelContext value={titleLevel}>{steps}</AuthTitleLevelContext>;
+  }
+  return <AuthScreenFrame titleLevel={titleLevel}>{steps}</AuthScreenFrame>;
 }
 
-type AuthScreenStyles = ReturnType<typeof createStyles>;
-
-function AuthScreenFrame({
-  styles,
-  appName,
-  visual,
-  children,
-}: {
-  styles: AuthScreenStyles;
-  appName: string;
-  visual?: React.ReactNode;
-  children: React.ReactNode;
-}) {
+function AuthScreenFrame({ titleLevel, children }: { titleLevel: 1 | 2; children: React.ReactNode }) {
+  const { theme } = useTheme();
+  const styles = themedStyles(theme);
+  // Screens under the top one stay in the document on web, and only the top
+  // one's title is the page's `<h1>`.
+  const focused = useIsFocused();
   // Under the app's transparent header (the Profile tab, the auth demo) the
   // header's full height, status bar included, clears the top; without one
   // the safe area does. The content starts there and scrolls when it does not
   // fit.
   const { headerInset } = useScreenChrome();
-  // On a tab (the Profile tab) the native tab bar overlays the bottom of the
-  // screen, so the scroll area stops above it and the last row clears it.
-  // Anywhere else the scroll view runs to the bottom of the screen and pads its
-  // content by the home-indicator inset: a form taller than the screen then
-  // scrolls under the indicator, where a bottom edge on the frame would cut it
-  // off above it.
+  // The scroll view runs to the bottom of the screen, under the home indicator and
+  // on a tab (the Profile tab) under the native tab bar, which overlays the screen.
+  // The padding brings the last row clear of both; a frame that stopped above them
+  // would cut the panel off in mid-air.
   const { isTabRoute } = useNativeHeaderScrollContext();
   const insets = useWindowInsets();
   const edges: Edge[] = [];
   if (headerInset <= 0) edges.push("top");
-  if (isTabRoute) edges.push("bottom");
+  const paddingBottom = insets.bottom + (isTabRoute ? TAB_BAR_HEIGHT : 0);
   // The app root does not avoid the keyboard, so DismissKeyboard wraps its own
   // keyboard-avoiding view here: its scroll view shrinks to the space above the
   // keyboard, which keeps the focused field in view.
@@ -721,36 +778,39 @@ function AuthScreenFrame({
       <ScreenGlow />
       <DismissKeyboard
         style={styles.content}
-        contentContainerStyle={[styles.scroll, isTabRoute ? null : { paddingBottom: insets.bottom }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom }]}
       >
         <View style={styles.halves}>
           <View style={styles.half}>
             {/* On web the shell around the page already names the app. */}
             {Platform.OS === "web" ? null : (
-              <SansSerifBoldText style={styles.name}>{appName}</SansSerifBoldText>
+              <View style={styles.lockup}>
+                <SignInLockup />
+              </View>
             )}
-            {children}
+            <AuthTitleLevelContext value={focused ? titleLevel : 2}>{children}</AuthTitleLevelContext>
           </View>
-          {visual ? (
-            <View style={[styles.half, styles.visual]} testID="auth-visual">
-              {visual}
+          {SignInPanel ? (
+            <View style={[styles.half, styles.panel]} testID="auth-panel">
+              <SignInPanel />
             </View>
           ) : null}
         </View>
       </DismissKeyboard>
-      {isTabRoute ? <View style={styles.tabBarSpace} /> : null}
     </SafeAreaView>
   );
 }
 
 function AuthViewFields({
   view,
+  signInTitle,
   loading,
   error,
   pendingEmail,
   forgotPasswordSuccess,
   resetPasswordSuccess,
   resending,
+  codeRound,
   postVerifyDestination,
   socialPending,
   socialProviders,
@@ -771,24 +831,26 @@ function AuthViewFields({
   goToChangeEmail,
 }: {
   view: AuthView;
+  signInTitle?: string;
   loading: boolean;
   error: string;
   pendingEmail: string;
   forgotPasswordSuccess: boolean;
   resetPasswordSuccess: boolean;
   resending: boolean;
+  codeRound: number;
   postVerifyDestination: PostVerifyDestination;
   socialPending: boolean;
   socialProviders: SocialAuthProviderName[];
   onSignIn: (data: { email: string; password: string }) => Promise<void>;
-  onEmailCodeSignIn: (data: { email: string }) => Promise<void>;
+  onEmailCodeSignIn?: (data: { email: string }) => Promise<void>;
   onConfirmSignInCode: (code: string) => Promise<void>;
-  onResendSignInCode: () => Promise<void>;
+  onResendSignInCode: () => Promise<boolean>;
   onSocialSignIn: (provider: "google" | "apple" | "github") => Promise<void>;
   onSignUp: (data: { name: string; email: string; password: string }) => Promise<void>;
-  onPasswordlessSignUp: (data: { name: string; email: string }) => Promise<void>;
+  onPasswordlessSignUp?: (data: { name: string; email: string }) => Promise<void>;
   onVerify: (code: string) => Promise<void>;
-  onResendCode: () => Promise<void>;
+  onResendCode: () => Promise<boolean>;
   onForgotPassword: (email: string) => Promise<void>;
   onResetPassword: (data: { code: string; newPassword: string }) => Promise<void>;
   goToSignIn: () => void;
@@ -812,6 +874,7 @@ function AuthViewFields({
           onSocialSignIn={onSocialSignIn}
           loading={busy}
           error={error}
+          title={signInTitle}
           description={socialPending ? t("auth.socialSignInPending") : undefined}
           socialProviders={socialProviders}
           embedded
@@ -837,9 +900,10 @@ function AuthViewFields({
         <VerifyEmailForm
           email={pendingEmail}
           codeLength={EMAIL_OTP_CODE_LENGTH}
+          codeRound={codeRound}
           onVerify={onConfirmSignInCode}
           onResendCode={onResendSignInCode}
-          onBack={goToSignIn}
+          onChangeEmail={goToSignIn}
           loading={loading}
           resending={resending}
           error={error}
@@ -853,16 +917,12 @@ function AuthViewFields({
       {view === "verify-email" && (
         <VerifyEmailForm
           email={pendingEmail}
+          codeRound={codeRound}
           onVerify={onVerify}
           onResendCode={onResendCode}
-          onBack={
-            postVerifyDestination === "forgot-password"
-              ? goToForgotPassword
-              : goToSignIn
-          }
           onChangeEmail={
             postVerifyDestination === "forgot-password"
-              ? undefined
+              ? goToForgotPassword
               : goToChangeEmail
           }
           loading={loading}
@@ -870,12 +930,12 @@ function AuthViewFields({
           error={error}
           title={
             postVerifyDestination === "forgot-password"
-              ? "Verify your email first"
+              ? t("auth.verifyEmailFirstTitle")
               : undefined
           }
           description={
             postVerifyDestination === "forgot-password"
-              ? "Your email needs to be verified before you can reset your password. We've sent a verification code."
+              ? t("auth.verifyEmailFirstDescription", { email: pendingEmail })
               : undefined
           }
           embedded
@@ -895,12 +955,13 @@ function AuthViewFields({
 
       {view === "reset-password" && (
         <ResetPasswordForm
+          codeRound={codeRound}
           onSubmit={onResetPassword}
           onBack={goToSignIn}
           loading={loading}
           error={error}
           success={resetPasswordSuccess}
-          description={`Enter the code sent to ${pendingEmail} and choose a new password.`}
+          description={t("auth.resetCodeSentTo", { email: pendingEmail })}
           embedded
         />
       )}
@@ -930,11 +991,9 @@ const createStyles = (theme: Theme) =>
     scroll: {
       justifyContent: "flex-start",
     },
-    tabBarSpace: {
-      height: TAB_BAR_HEIGHT,
-    },
-    // The form first, so its field is near the top of a phone; the product beside
-    // it where both fit, under it where they do not.
+    // The form first, so its field is near the top of a phone; what an account is
+    // for beside it where both fit, under it where they do not. Both start at the
+    // top: centred, the form would jump each time a step is taller or shorter.
     halves: {
       width: "100%",
       maxWidth: 960,
@@ -942,8 +1001,10 @@ const createStyles = (theme: Theme) =>
       flexDirection: "row",
       flexWrap: "wrap",
       justifyContent: "center",
+      alignItems: "flex-start",
       paddingTop: spacing.lg,
-      rowGap: spacing.lg,
+      columnGap: spacing.xl,
+      rowGap: spacing.xl,
     },
     half: {
       flexGrow: 1,
@@ -951,13 +1012,13 @@ const createStyles = (theme: Theme) =>
       flexBasis: 320,
       maxWidth: FORM_COLUMN,
     },
-    name: {
-      paddingHorizontal: spacing.screenPadding,
-      paddingBottom: spacing.md,
-    },
-    visual: {
+    lockup: {
       paddingHorizontal: spacing.screenPadding,
       paddingBottom: spacing.lg,
+    },
+    panel: {
+      paddingHorizontal: spacing.screenPadding,
+      paddingBottom: spacing.xl,
     },
   });
 

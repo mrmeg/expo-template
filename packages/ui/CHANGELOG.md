@@ -3,6 +3,24 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.51.0]
+
+No app code has to change.
+
+### Added
+
+- **`InputOTP` takes `fullWidth`, `label`, `testID`, `onSubmitEditing` and `returnKeyType`.**
+  With `fullWidth` the cells share the form's width at touch-target height, so an
+  eight-digit code fits a 320 pt phone, where the fixed cells ran off it. The text field
+  lies over the cells: a long press offers Paste, a code pasted with a space in it goes in
+  whole, and a screen reader meets one field. Without the prop nothing changes.
+
+### Fixed
+
+- **No ring around a whole `Dialog` on web.** When the focused control inside it went away,
+  such as at the next step of a form, the browser moved the focus to the dialog and drew its
+  own ring around it.
+
 ## [0.50.1]
 
 No app code has to change.

@@ -15,6 +15,8 @@ import type { QueueOwner } from "./queueOwner";
 export function trackerOptions(turnOff: () => void, owner: Pick<QueueOwner, "authorize">) {
   const transport: Transport = async ({ url, headers, body, keepalive }) => {
     const response = await fetch(url, { method: "POST", headers, body, keepalive });
+    // The token was refused: a fresh one may not be. The tracker drops what a 4xx refused, and keeps what a 503 did.
+    if (response.status === 401) return { status: 503 };
     if (response.status !== 404) return { status: response.status };
     const answer: unknown = await response.json().catch(() => null);
     if ((answer as { error?: unknown } | null)?.error === ANALYTICS_NOT_CONFIGURED) {
@@ -22,7 +24,7 @@ export function trackerOptions(turnOff: () => void, owner: Pick<QueueOwner, "aut
       turnOff();
       return { status: 404 };
     }
-    // Someone else's 404. The tracker drops what a 404 refused, and keeps what a 503 did.
+    // Someone else's 404: kept too.
     return { status: 503 };
   };
   return {
@@ -30,7 +32,7 @@ export function trackerOptions(turnOff: () => void, owner: Pick<QueueOwner, "aut
     appVersion: Constants.expoConfig?.version,
     headers: async (): Promise<Record<string, string>> => {
       const token = await getAuthToken();
-      await owner.authorize(Boolean(token));
+      await owner.authorize(token);
       return token ? { Authorization: `Bearer ${token}` } : {};
     },
     transport,

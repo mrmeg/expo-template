@@ -1,25 +1,53 @@
 /**
  * Whose events the queue holds. On native the queue outlives the app, and so
- * must this: the user id is stored beside it, on the device only, and is never
- * sent. It decides two things:
+ * must this: the user id is stored in the same value as the events, on the
+ * device only, and is never sent. It decides two things:
  *
  * - A different user, or a session known to be over, drops the queue.
  * - An owned queue goes out with its owner's token or waits. A token that could
  *   not be read (offline, throttled) must not turn those events anonymous.
+ *
+ * One value, so that a write or a removal that fails, or an app closed halfway,
+ * never leaves one person's events under the next one's name.
  */
 import type { KeyValueStorage } from "@mrmeg/expo-analytics";
 
-/** Beside the package's own `expo-analytics:queue`. */
-export const OWNER_KEY = "expo-analytics:owner";
+import { tokenSubject } from "./tokenSubject";
 
-/** Stored owner that could not be read: matches nobody, so the queue is dropped once the user is known. */
+/** Where the package keeps the queue (its default `storageKey`). */
+export const QUEUE_KEY = "expo-analytics:queue";
+
+/** A stored owner that could not be read: matches nobody, so the queue is dropped once the user is known. */
 const UNREADABLE = "";
 
+/** What `QUEUE_KEY` holds. `queue` is the package's own string, or null when nothing waits. */
+interface Stored {
+  owner: string | null;
+  queue: string | null;
+}
+
 export interface QueueOwner {
-  /** Read the stored owner. A tracker that keeps nothing passes null. */
-  restore(storage: KeyValueStorage | null): Promise<void>;
-  /** Await before attaching the token: rejects, which the tracker takes as "try again", unless the owner is asking. */
-  authorize(hasToken: boolean): Promise<void>;
+  /**
+   * Read the stored owner, and get the storage to give the tracker: it puts the
+   * owner beside the queue in every write.
+   */
+  restore(storage: KeyValueStorage): Promise<KeyValueStorage>;
+  /** Await before attaching the token: rejects, which the tracker takes as "try again", unless the token is the owner's. */
+  authorize(token: string | undefined): Promise<void>;
+}
+
+function parse(value: string | null): Stored {
+  if (value === null) return { owner: null, queue: null };
+  try {
+    const stored = JSON.parse(value) as Partial<Stored> | null;
+    if (stored && (typeof stored.owner === "string" || stored.owner === null)) {
+      return { owner: stored.owner, queue: typeof stored.queue === "string" ? stored.queue : null };
+    }
+  } catch {
+    // Below.
+  }
+  // Nobody can say whose these are.
+  return { owner: UNREADABLE, queue: null };
 }
 
 /** `discard` empties the queue, in memory at once, and resolves when storage is empty too. */
@@ -28,35 +56,39 @@ export function createQueueOwner(discard: () => Promise<void>) {
   let owner: string | null | undefined;
   /** Undefined until the session has been read; null is signed out. */
   let user: string | null | undefined;
-  let storage: KeyValueStorage | null = null;
-  let writes: Promise<void> = Promise.resolve();
   let opened = false;
   let markOpen = () => {};
   const whenOpen = new Promise<void>((resolve) => (markOpen = resolve));
 
   function settle(): void {
     if (owner === undefined || user === undefined || owner === user) return;
-    const next = user;
-    const dropped = owner === null ? undefined : discard();
-    owner = next;
-    const target = storage;
-    if (!target) return;
-    // After the old queue has left storage: closed in between, the app must not
-    // find one user's events under the next one's name.
-    writes = writes
-      .then(() => dropped)
-      .then(() => (next === null ? target.removeItem(OWNER_KEY) : target.setItem(OWNER_KEY, next)))
-      .catch(() => {});
+    // The queue is empty in memory when the owner changes, and the tracker reads
+    // it in the same step as it writes it, so no write can mix the two.
+    if (owner !== null) void discard();
+    owner = user;
+  }
+
+  /** The owner stays on disk without a queue: the next launch's events are theirs until the session is read. */
+  function write(storage: KeyValueStorage, queue: string | null): Promise<void> {
+    if (queue === null && !owner) return storage.removeItem(QUEUE_KEY);
+    return storage.setItem(QUEUE_KEY, JSON.stringify({ owner: owner ?? null, queue } satisfies Stored));
   }
 
   return {
-    async restore(from: KeyValueStorage | null): Promise<void> {
-      storage = from;
+    async restore(storage: KeyValueStorage): Promise<KeyValueStorage> {
       try {
-        owner = (await from?.getItem(OWNER_KEY)) ?? null;
+        owner = parse(await storage.getItem(QUEUE_KEY)).owner;
       } catch {
         owner = UNREADABLE;
       }
+      return {
+        getItem: async (key) => {
+          const value = await storage.getItem(key);
+          return key === QUEUE_KEY ? parse(value).queue : value;
+        },
+        setItem: (key, value) => (key === QUEUE_KEY ? write(storage, value) : storage.setItem(key, value)),
+        removeItem: (key) => (key === QUEUE_KEY ? write(storage, null) : storage.removeItem(key)),
+      };
     },
 
     /** The tracker can discard now. Call it before the tracker is given any event. */
@@ -75,9 +107,11 @@ export function createQueueOwner(discard: () => Promise<void>) {
       else if (before && before !== next) void discard();
     },
 
-    async authorize(hasToken: boolean): Promise<void> {
+    async authorize(token: string | undefined): Promise<void> {
       await whenOpen;
-      if (owner !== null && (owner !== user || !hasToken)) {
+      // The token's own subject: the provider can hold the next person's session
+      // before the store knows them.
+      if (owner !== null && (owner !== user || !token || tokenSubject(token) !== owner)) {
         throw new Error("These events wait for the user they belong to.");
       }
     },

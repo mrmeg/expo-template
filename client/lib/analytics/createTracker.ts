@@ -12,10 +12,10 @@ import { trackerOptions } from "./transport";
  */
 export async function createAppTracker({ owner }: LoadContext): Promise<AppTracker> {
   // Before the tracker reads the queue that owner left.
-  await owner.restore(AsyncStorage);
+  const storage = await owner.restore(AsyncStorage);
   const tracker = createNativeTracker<ClientEvents>({
     ...trackerOptions(() => tracker.setEnabled(false), owner),
-    storage: AsyncStorage,
+    storage,
   });
   return tracker;
 }

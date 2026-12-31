@@ -3,11 +3,16 @@
  *
  * Analytics on a blank `.env`: no server, no connection, a plain 404.
  */
+import type { AnalyticsServer } from "@mrmeg/expo-analytics/server";
+
 import * as route from "@/app/api/analytics/[...path]+api";
 import { ANALYTICS_NOT_CONFIGURED } from "@/core/analytics/events";
+import { createAnalyticsRouteHandler } from "@/server/analytics/http";
 import { ANALYTICS_RETENTION_DAYS, startAnalyticsPruning } from "@/server/analytics/prune";
 import { getAnalyticsServer } from "@/server/analytics/server";
 import { analyticsTrack, track } from "@/server/analytics/track";
+import { setTokenVerifier } from "@/server/api/shared/auth";
+import { resetAuthBootstrap } from "@/server/api/shared/authBootstrap";
 import { getOpsRuntime, resetOpsRuntime } from "@/server/ops/runtime";
 
 const saved = process.env.DATABASE_URL;
@@ -102,4 +107,25 @@ describe("pruning", () => {
     await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
     expect(prune).toHaveBeenCalledTimes(1);
   });
+});
+
+test("a token that is not accepted is a 401, and never an anonymous visitor's events", async () => {
+  const handle = jest.fn(async () => Response.json({}));
+  const ask = createAnalyticsRouteHandler(() => ({ handle }) as unknown as AnalyticsServer);
+  const post = (headers: Record<string, string>) =>
+    ask(new Request("http://localhost/api/analytics/e", { method: "POST", headers, body: "{}" }));
+  const verify = jest.fn(async (token: string) => {
+    if (token !== "good") throw new Error("expired");
+    return { userId: "user_a", email: "a@example.com" };
+  });
+  setTokenVerifier({ verify });
+  try {
+    expect((await post({ authorization: "Bearer stale" })).status).toBe(401);
+    expect(handle).not.toHaveBeenCalled();
+    expect((await post({ authorization: "Bearer good" })).status).toBe(200);
+    expect((await post({})).status).toBe(200);
+    expect(handle).toHaveBeenCalledTimes(2);
+  } finally {
+    resetAuthBootstrap();
+  }
 });

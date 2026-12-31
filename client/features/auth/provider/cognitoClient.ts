@@ -223,8 +223,11 @@ export function createCognitoAuthClient(
       logDev("Hub auth event:", event);
 
       switch (event) {
+      // `tokenRefresh`: a launch with no network cannot read the session, and the
+      // token that comes back later is the first word that it is still there.
       case "signInWithRedirect":
       case "signedIn":
+      case "tokenRefresh":
         emit({ type: "signedIn" });
         break;
       case "signedOut":
@@ -317,7 +320,14 @@ export function createCognitoAuthClient(
     async confirmSignInCode({ code }): Promise<{ status: "complete" }> {
       return withAuthErrors(async () => {
         const { confirmSignIn } = await auth();
-        const result = await confirmSignIn({ challengeResponse: code });
+        const result = await confirmSignIn({ challengeResponse: code }).catch((error: unknown) => {
+          // Amplify has no challenge to answer: the sign-in was started before a
+          // reload, or ran out. Other calls throw this name for other reasons.
+          if ((error as { name?: unknown } | null)?.name === "SignInException") {
+            throw new AuthError("codeExpired", "No sign-in is waiting for a code");
+          }
+          throw error;
+        });
         if (result.isSignedIn) return { status: "complete" };
 
         // Cognito re-issues the same challenge on a wrong code instead of

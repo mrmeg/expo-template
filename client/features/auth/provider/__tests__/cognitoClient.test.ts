@@ -436,6 +436,20 @@ describe("cognito social sign-in", () => {
     expect(events).toEqual(["signedIn", "signInFailed"]);
   });
 
+  it("reports a token refreshed after an offline launch as a session", async () => {
+    const client = subject(sdk);
+    const events: string[] = [];
+    client.onAuthChange((event) => events.push(event.type));
+    await client.init();
+    for (const handler of sdk.hubHandlers) handler({ payload: { event: "tokenRefresh" } });
+    expect(events).toEqual(["signedIn"]);
+  });
+
+  it("a code with no sign-in waiting for it has expired", async () => {
+    sdk.module.amplifyAuth.confirmSignIn.mockRejectedValueOnce(amplifyException("SignInException", "signIn was not called"));
+    await expect(subject(sdk).confirmSignInCode({ code: "12345678" })).rejects.toMatchObject({ code: "codeExpired" });
+  });
+
   it("reports an expired session only when Amplify gave the tokens up", async () => {
     const client = subject(sdk);
     const events: string[] = [];

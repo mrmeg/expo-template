@@ -48,6 +48,3 @@ export const resetAnalytics = lazyTracker.reset;
  * person's unsent events from going out as the next, or as nobody.
  */
 export const setAnalyticsUser = lazyTracker.setUser;
-
-/** Drop what is not sent yet. Call when a session expires. */
-export const discardAnalytics = lazyTracker.discard;

@@ -1,3 +1,5 @@
+import type { KeyValueStorage } from "@mrmeg/expo-analytics";
+
 import { setAuthTokenGetter } from "@/client/lib/api/authToken";
 
 import { ANALYTICS_NOT_CONFIGURED } from "@/core/analytics/events";
@@ -7,7 +9,7 @@ import { trackerOptions } from "../transport";
 
 /** Nobody's queue: every request may go. */
 const anyone = { authorize: async () => {} };
-const owner = { ...anyone, restore: async () => {} };
+const owner = { ...anyone, restore: async (storage: KeyValueStorage) => storage };
 const realFetch = globalThis.fetch;
 const respond = (status: number, body = "") => {
   const mock = jest.fn(
@@ -43,6 +45,9 @@ it("turns off only when the route says it has no database", async () => {
     respond(404, body);
     expect(await transport(request)).toEqual({ status: 503 });
   }
+  // A refused token is not the events' fault: they go again with the next one.
+  respond(401, '{"error":"unauthenticated"}');
+  expect(await transport(request)).toEqual({ status: 503 });
   expect(turnOff).not.toHaveBeenCalled();
   respond(404, JSON.stringify({ error: ANALYTICS_NOT_CONFIGURED }));
   await transport(request);

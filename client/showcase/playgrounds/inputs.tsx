@@ -40,18 +40,22 @@ function CheckboxDemo(props: { size: Size3; label: string; required: boolean; er
   return <Checkbox checked={checked} onCheckedChange={setChecked} {...props} />;
 }
 
-function InputOTPDemo({ length, ...props }: { length: number; secureTextEntry: boolean; error: boolean; disabled: boolean }) {
+function InputOTPDemo({ length, ...props }: { length: number; fullWidth: boolean; secureTextEntry: boolean; error: boolean; disabled: boolean }) {
   const [code, setCode] = React.useState("");
   return (
-    <InputOTP
-      value={code.slice(0, length)}
-      onChangeText={setCode}
-      length={length}
-      secureTextEntry={props.secureTextEntry}
-      error={props.error}
-      errorText={props.error ? "That code has expired" : undefined}
-      disabled={props.disabled}
-    />
+    // The stage shrinks to what it holds, and full-width cells need a width to fill.
+    <View style={props.fullWidth ? { width: 280, maxWidth: "100%" } : undefined}>
+      <InputOTP
+        value={code.slice(0, length)}
+        onChangeText={setCode}
+        length={length}
+        fullWidth={props.fullWidth}
+        secureTextEntry={props.secureTextEntry}
+        error={props.error}
+        errorText={props.error ? "That code has expired" : undefined}
+        disabled={props.disabled}
+      />
+    </View>
   );
 }
 
@@ -238,14 +242,15 @@ export const INPUT_PLAYGROUNDS: Record<string, AnyPlayground> = {
   InputOTP: definePlayground({
     controls: {
       length: number("Length", { min: 4, max: 8 }, 6),
+      fullWidth: toggle("Full width"),
       secureTextEntry: toggle("Masked"),
       error: toggle("Error"),
       disabled: toggle("Disabled"),
     },
-    render: ({ length, secureTextEntry, error, disabled }) => (
-      <InputOTPDemo length={length} secureTextEntry={secureTextEntry} error={error} disabled={disabled} />
+    render: ({ length, fullWidth, secureTextEntry, error, disabled }) => (
+      <InputOTPDemo length={length} fullWidth={fullWidth} secureTextEntry={secureTextEntry} error={error} disabled={disabled} />
     ),
-    code: ({ length, secureTextEntry, error, disabled }) =>
+    code: ({ length, fullWidth, secureTextEntry, error, disabled }) =>
       `const [code, setCode] = useState("");\n\n${jsx(
         "InputOTP",
         {
@@ -253,6 +258,7 @@ export const INPUT_PLAYGROUNDS: Record<string, AnyPlayground> = {
           onChangeText: raw("setCode"),
           onComplete: raw("verify"),
           length,
+          fullWidth,
           secureTextEntry,
           error,
           errorText: error ? "That code has expired" : undefined,

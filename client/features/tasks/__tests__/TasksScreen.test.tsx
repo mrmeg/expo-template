@@ -61,6 +61,7 @@ jest.mock("@/client/lib/ops/client", () => {
   };
 });
 
+import { useSignInPrompt } from "@/client/features/auth/signInPrompt";
 import TasksScreen from "../TasksScreen";
 
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -113,7 +114,9 @@ describe("states", () => {
     mockRoutes.set("tasks.board", () => ({ status: 401, body: { error: { code: "unauthenticated", message: "Sign in, then try again." } } }));
     await renderScreen();
     await fireEvent.press(await screen.findByText("tasks.signIn"));
-    expect(mockPush).toHaveBeenCalledWith("/profile");
+    // Over this screen, in its words: the person is still here once they are in.
+    expect(useSignInPrompt.getState()).toMatchObject({ open: true, title: "tasks.signedOutTitle" });
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it("another refusal: its sentence and a retry", async () => {

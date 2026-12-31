@@ -42,6 +42,7 @@ jest.mock("../../hooks/useAuth", () => ({
 }));
 
 import { AuthScreen } from "../AuthScreen";
+import { VerifyEmailForm } from "../VerifyEmailForm";
 import { NativeHeaderScrollProvider } from "@/client/lib/navigation/nativeHeaderScroll";
 import { AuthError } from "../../provider";
 import { useAuthStore } from "../../stores/authStore";
@@ -122,10 +123,8 @@ describe("AuthScreen", () => {
       screen.root!
         .queryAll(() => true)
         .map((node) => StyleSheet.flatten([node.props.contentContainerStyle, node.props.style]) as ViewStyle | undefined);
-    const paddedScrollContent = () =>
-      styles().filter((style) => style?.flexGrow === 1 && style?.paddingBottom === INSETS.bottom);
-    // The spacer that holds the scroll area above the native tab bar (49 pt on iOS).
-    const tabBarSpacers = () => styles().filter((style) => style?.height === 49);
+    const scrollContentPaddedBy = (bottom: number) =>
+      styles().filter((style) => style?.flexGrow === 1 && style?.paddingBottom === bottom);
 
     it("pads the scroll content so a form taller than the screen scrolls under the home indicator", async () => {
       await render(
@@ -134,11 +133,10 @@ describe("AuthScreen", () => {
         </SafeAreaInsetsContext.Provider>,
       );
 
-      expect(paddedScrollContent()).toHaveLength(1);
-      expect(tabBarSpacers()).toHaveLength(0);
+      expect(scrollContentPaddedBy(INSETS.bottom)).toHaveLength(1);
     });
 
-    it("leaves the bottom to the frame on a tab, where the tab bar covers the bottom of the screen", async () => {
+    it("scrolls under the tab bar on a tab, and its last row clears it", async () => {
       await render(
         <SafeAreaInsetsContext.Provider value={INSETS}>
           <NativeHeaderScrollProvider motion={null} isTabRoute>
@@ -147,8 +145,8 @@ describe("AuthScreen", () => {
         </SafeAreaInsetsContext.Provider>,
       );
 
-      expect(paddedScrollContent()).toHaveLength(0);
-      expect(tabBarSpacers()).toHaveLength(1);
+      // The native tab bar is 49 pt on iOS.
+      expect(scrollContentPaddedBy(INSETS.bottom + 49)).toHaveLength(1);
     });
   });
 
@@ -160,6 +158,18 @@ describe("AuthScreen", () => {
     expect(screen.getByTestId("sign-up-passwordless-button")).toBeTruthy();
     expect(screen.queryByTestId("sign-up-password-input")).toBeNull();
     expect(screen.queryByTestId("sign-in-email-code-button")).toBeNull();
+  });
+
+  it("has the code field ready to type in after a step, and never on arrival", async () => {
+    await render(<AuthScreen initialView="verify-email" />);
+    expect(screen.getByTestId("verify-email-code-input").props.autoFocus).toBe(false);
+    await screen.unmount();
+
+    mockExistingAccount();
+    mockAuth.signInWithEmailCode.mockResolvedValue({ status: "needsConfirmation" });
+    await render(<AuthScreen />);
+    await requestEmailCode();
+    expect(screen.getByTestId("verify-email-code-input").props.autoFocus).toBe(true);
   });
 
   it("calls onAuthenticated when sign-in completes", async () => {
@@ -188,7 +198,6 @@ describe("AuthScreen", () => {
     expect(screen.getByTestId("verify-email-code-input")).toBeTruthy();
 
     await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "123456");
-    await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
     // Both pending fields survived the view switch: the code goes out with the
     // pending email, and the stored password drives the follow-up sign-in.
@@ -213,7 +222,7 @@ describe("AuthScreen", () => {
     await render(<AuthScreen />);
     await submitSignIn();
 
-    expect(screen.getByText("Incorrect email or password.")).toBeTruthy();
+    expect(screen.getByText("errors.incorrectCredentials")).toBeTruthy();
     expect(screen.queryByText("raw message")).toBeNull();
   });
 
@@ -222,12 +231,12 @@ describe("AuthScreen", () => {
 
     await render(<AuthScreen />);
     await submitSignIn();
-    expect(screen.getByText("No account found with this email.")).toBeTruthy();
+    expect(screen.getByText("errors.userNotFound")).toBeTruthy();
 
     await fireEvent.press(screen.getByText("auth.forgotPassword"));
 
     expect(screen.getByTestId("forgot-password-email-input")).toBeTruthy();
-    expect(screen.queryByText("No account found with this email.")).toBeNull();
+    expect(screen.queryByText("errors.userNotFound")).toBeNull();
   });
 
   it("navigates from sign-in to sign-up and back", async () => {
@@ -261,7 +270,6 @@ describe("AuthScreen", () => {
     expect(mockAuth.resendCode).not.toHaveBeenCalled();
 
     await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "12345678");
-    await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
     expect(mockAuth.confirmSignInCode).toHaveBeenCalledWith({ code: "12345678" });
     expect(onAuthenticated).toHaveBeenCalledTimes(1);
@@ -303,10 +311,88 @@ describe("AuthScreen", () => {
     await render(<AuthScreen />);
     await requestEmailCode();
     await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "00000078");
-    await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
-    expect(screen.getByText("Invalid sign-in code. Please try again.")).toBeTruthy();
+    expect(screen.getByText("errors.codeMismatch")).toBeTruthy();
     expect(screen.queryByText("raw message")).toBeNull();
+  });
+
+  describe("a code that is no use any more", () => {
+    const codeField = () => screen.getByTestId("verify-email-code-input");
+    async function atTheCode() {
+      mockExistingAccount();
+      mockAuth.signInWithEmailCode.mockResolvedValue({ status: "codeSent" });
+      await render(<AuthScreen />);
+      await requestEmailCode();
+    }
+
+    it("leaves an empty field when it is refused, so the next one goes out whole", async () => {
+      mockAuth.confirmSignInCode.mockRejectedValue(new AuthError("codeMismatch", "raw message"));
+      await atTheCode();
+      await fireEvent.changeText(codeField(), "11111111");
+
+      expect(codeField().props.value).toBe("");
+      expect(codeField().props.autoFocus).toBe(true);
+      expect(screen.getByText("errors.codeMismatch")).toBeTruthy();
+
+      await fireEvent.changeText(codeField(), "22222222");
+      expect(mockAuth.confirmSignInCode).toHaveBeenLastCalledWith({ code: "22222222" });
+    });
+
+    it("leaves an empty field when another one is sent", async () => {
+      await atTheCode();
+      await fireEvent.changeText(codeField(), "1234");
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+
+      expect(codeField().props.value).toBe("");
+    });
+
+    it("keeps the digits when the request never got through", async () => {
+      mockAuth.confirmSignInCode.mockRejectedValue(new AuthError("unknown", "Network error"));
+      await atTheCode();
+      await fireEvent.changeText(codeField(), "12345678");
+
+      expect(codeField().props.value).toBe("12345678");
+    });
+
+    it("says the code ran out, not that a password is wrong", async () => {
+      mockAuth.confirmSignInCode.mockRejectedValue(new AuthError("incorrectCredentials", "Invalid session for the user."));
+      await atTheCode();
+      await fireEvent.changeText(codeField(), "12345678");
+
+      expect(screen.getByText("errors.codeExpired")).toBeTruthy();
+      expect(screen.queryByText("errors.incorrectCredentials")).toBeNull();
+    });
+  });
+
+  describe("on Clerk, which has no email codes", () => {
+    const ENV = ["EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY", "EXPO_PUBLIC_AUTH_PROVIDER"] as const;
+    const before = ENV.map((name) => process.env[name]);
+    beforeEach(() => {
+      process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_x";
+      process.env.EXPO_PUBLIC_AUTH_PROVIDER = "clerk";
+    });
+    afterEach(() => {
+      ENV.forEach((name, index) => {
+        if (before[index] === undefined) delete process.env[name];
+        else process.env[name] = before[index];
+      });
+    });
+
+    it("asks for a password and promises no code", async () => {
+      mockAuth.signIn.mockRejectedValue(new AuthError("incorrectCredentials", "raw message"));
+      await render(<AuthScreen />);
+
+      expect(screen.queryByTestId("sign-in-email-code-button")).toBeNull();
+      expect(screen.queryByTestId("sign-in-use-code-button")).toBeNull();
+      await fireEvent.changeText(screen.getByTestId("sign-in-email-input"), EMAIL);
+      await fireEvent.changeText(screen.getByTestId("sign-in-password-input"), PASSWORD);
+      await fireEvent.press(screen.getByTestId("sign-in-submit-button"));
+      expect(screen.getByText("errors.incorrectCredentialsNoCode")).toBeTruthy();
+
+      await fireEvent.press(screen.getByText("auth.signUp"));
+      expect(screen.queryByTestId("sign-up-passwordless-button")).toBeNull();
+      expect(screen.getByTestId("sign-up-password-input")).toBeTruthy();
+    });
   });
 
   it("returns to sign-in from the code view", async () => {
@@ -316,7 +402,7 @@ describe("AuthScreen", () => {
     await render(<AuthScreen />);
     await requestEmailCode();
 
-    await fireEvent.press(screen.getByText("auth.backToSignIn"));
+    await fireEvent.press(screen.getByText("auth.useDifferentEmail"));
 
     expect(screen.getByTestId("sign-in-email-code-button")).toBeTruthy();
   });
@@ -353,7 +439,6 @@ describe("AuthScreen", () => {
       expect(mockAuth.signInWithEmailCode).not.toHaveBeenCalled();
 
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       expect(mockAuth.confirmSignUp).toHaveBeenCalledWith({ email: EMAIL, code: "654321" });
       expect(mockAuth.signInWithEmailCode).toHaveBeenCalledWith({ email: EMAIL });
@@ -386,7 +471,6 @@ describe("AuthScreen", () => {
       expect(screen.getByText("auth.verifyEmailButton")).toBeTruthy();
 
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       // Confirmation leads to a sign-in code, not the password view.
       expect(mockAuth.signIn).not.toHaveBeenCalled();
@@ -415,7 +499,7 @@ describe("AuthScreen", () => {
       await render(<AuthScreen />);
       await requestEmailCode();
 
-      expect(screen.getByText("Too many attempts. Please try again later.")).toBeTruthy();
+      expect(screen.getByText("errors.tooManyAttempts")).toBeTruthy();
       expect(mockAuth.signInWithEmailCode).not.toHaveBeenCalled();
     });
 
@@ -424,7 +508,7 @@ describe("AuthScreen", () => {
 
       await render(<AuthScreen />);
       await requestEmailCode();
-      await fireEvent.press(screen.getByText("auth.changeIt"));
+      await fireEvent.press(screen.getByText("auth.useDifferentEmail"));
 
       expect(screen.getByTestId("sign-in-email-code-button")).toBeTruthy();
       expect(screen.queryByTestId("sign-up-passwordless-button")).toBeNull();
@@ -479,12 +563,16 @@ describe("AuthScreen", () => {
       await fireEvent.press(screen.getByTestId("sign-in-social-apple-button"));
       expect(mockAuth.signInWithProvider).toHaveBeenCalledWith("apple");
 
-      // What a `signInWithRedirect_failure` Hub event turns into.
-      await act(async () => {
-        useAuthStore.setState({ error: "Sign in didn't finish. Please try again." } as never);
-      });
+      // What a `signInWithRedirect_failure` Hub event turns into. Twice: the second says the same.
+      const fail = () => act(async () => useAuthStore.getState().setError("errors.signInUnfinished"));
+      await fail();
+      expect(screen.getByText("errors.signInUnfinished")).toBeTruthy();
+      expect(screen.queryByText("auth.socialSignInPending")).toBeNull();
 
-      expect(screen.getByText("Sign in didn't finish. Please try again.")).toBeTruthy();
+      await fireEvent.press(screen.getByTestId("sign-in-social-apple-button"));
+      expect(screen.queryByText("errors.signInUnfinished")).toBeNull();
+      await fail();
+      expect(screen.getByText("errors.signInUnfinished")).toBeTruthy();
       expect(screen.queryByText("auth.socialSignInPending")).toBeNull();
     });
 
@@ -513,7 +601,6 @@ describe("AuthScreen", () => {
     expect(screen.getByTestId("verify-email-code-input")).toBeTruthy();
 
     await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-    await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
     expect(mockAuth.confirmSignUp).toHaveBeenCalledWith({ email: EMAIL, code: "654321" });
     // No stored password on this path — auto sign-in is what authenticates.
@@ -537,7 +624,7 @@ describe("AuthScreen", () => {
 
     await render(<AuthScreen initialView="sign-up" />);
     await submitPasswordlessSignUp();
-    await fireEvent.press(screen.getByText("auth.changeIt"));
+    await fireEvent.press(screen.getByText("auth.useDifferentEmail"));
 
     expect(screen.getByTestId("sign-up-passwordless-button")).toBeTruthy();
   });
@@ -548,7 +635,7 @@ describe("AuthScreen", () => {
     await render(<AuthScreen initialView="sign-up" />);
     await submitPasswordSignUp();
 
-    expect(screen.getByText("An account with this email already exists.")).toBeTruthy();
+    expect(screen.getByText("errors.userExists")).toBeTruthy();
   });
 
   describe("passwordless sign-up", () => {
@@ -565,7 +652,6 @@ describe("AuthScreen", () => {
       expect(screen.getByTestId("verify-email-code-input")).toBeTruthy();
 
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       expect(mockAuth.confirmSignUp).toHaveBeenCalledWith({ email: EMAIL, code: "654321" });
       expect(onAuthenticated).toHaveBeenCalledTimes(1);
@@ -582,7 +668,6 @@ describe("AuthScreen", () => {
       await render(<AuthScreen initialView="sign-up" onAuthenticated={onAuthenticated} />);
       await submitPasswordlessSignUp();
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       // The account has no password, so the password sign-in view would be a dead
       // end: a sign-in code goes out for the same address instead.
@@ -591,7 +676,6 @@ describe("AuthScreen", () => {
       expect(screen.getByText("auth.signInWithCodeButton")).toBeTruthy();
 
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "12345678");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
       expect(mockAuth.confirmSignInCode).toHaveBeenCalledWith({ code: "12345678" });
       expect(onAuthenticated).toHaveBeenCalledTimes(1);
@@ -607,9 +691,8 @@ describe("AuthScreen", () => {
       await render(<AuthScreen initialView="sign-up" />);
       await submitPasswordlessSignUp();
       await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "654321");
-      await fireEvent.press(screen.getByTestId("verify-email-submit-button"));
 
-      expect(screen.getByText("Too many attempts. Please try again later.")).toBeTruthy();
+      expect(screen.getByText("errors.tooManyAttempts")).toBeTruthy();
     });
 
     it("requests a sign-in code when an auto-confirmed pool leaves no session", async () => {
@@ -648,7 +731,7 @@ describe("AuthScreen", () => {
 
     expect(mockAuth.forgotPassword).toHaveBeenCalledWith(EMAIL);
     expect(
-      screen.getByText(`Enter the code sent to ${EMAIL} and choose a new password.`),
+      screen.getByText("auth.resetCodeSentTo"),
     ).toBeTruthy();
 
     await fireEvent.changeText(screen.getByTestId("reset-password-code-input"), "123456");
@@ -703,7 +786,7 @@ describe("AuthScreen", () => {
     );
     await fireEvent.press(screen.getByTestId("reset-password-submit-button"));
 
-    expect(screen.getByText("Invalid code. Please check your email and try again.")).toBeTruthy();
+    expect(screen.getByText("errors.codeMismatch")).toBeTruthy();
   });
 
   it("resends the verification code from the verify view", async () => {
@@ -716,6 +799,101 @@ describe("AuthScreen", () => {
     await fireEvent.press(screen.getByText("auth.resendCodeLink"));
 
     expect(mockAuth.resendCode).toHaveBeenNthCalledWith(2, EMAIL);
+  });
+
+  describe("one request at a time", () => {
+    /** A request that stays out until `done`. */
+    const pending = () => {
+      let done: (value: unknown) => void = () => {};
+      return { promise: new Promise((resolve) => (done = resolve)), done: (value?: unknown) => done(value) };
+    };
+    const codeField = () => screen.getByTestId("verify-email-code-input");
+
+    it("the last digit, the return key and the button send a code once", async () => {
+      mockExistingAccount();
+      mockAuth.signInWithEmailCode.mockResolvedValue({ status: "needsConfirmation" });
+      const confirming = pending();
+      mockAuth.confirmSignInCode.mockReturnValue(confirming.promise);
+      await render(<AuthScreen />);
+      await requestEmailCode();
+
+      const { onSubmitEditing } = codeField().props;
+      const { onPress, onClick } = screen.getByTestId("verify-email-submit-button").props;
+      await fireEvent.changeText(codeField(), "12345678");
+      // Handlers of the render before the tap, as two events in one frame reach them.
+      await act(async () => {
+        onSubmitEditing?.({ nativeEvent: { text: "12345678" } });
+        (onPress ?? onClick)?.({ nativeEvent: {}, stopPropagation: () => {} });
+      });
+      expect(mockAuth.confirmSignInCode).toHaveBeenCalledTimes(1);
+      await act(async () => confirming.done({ status: "complete" }));
+    });
+
+    it("no code goes out while a new one is on its way", async () => {
+      mockExistingAccount();
+      mockAuth.signInWithEmailCode.mockResolvedValueOnce({ status: "needsConfirmation" });
+      mockAuth.confirmSignInCode.mockResolvedValue({ status: "complete" });
+      await render(<AuthScreen />);
+      await requestEmailCode();
+
+      const { onChangeText } = codeField().props;
+      mockAuth.signInWithEmailCode.mockImplementationOnce(async () => {
+        onChangeText("12345678");
+        return { status: "needsConfirmation" };
+      });
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+      expect(mockAuth.confirmSignInCode).not.toHaveBeenCalled();
+
+      await fireEvent.changeText(codeField(), "87654321");
+      expect(mockAuth.confirmSignInCode).toHaveBeenCalledWith({ code: "87654321" });
+    });
+
+    it("a resend that was left out starts no wait", async () => {
+      await render(<VerifyEmailForm email={EMAIL} onResendCode={async () => false} />);
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+      expect(screen.getByText("auth.resendCodeLink")).toBeTruthy();
+    });
+
+    it("a resend that failed can be tried again at once; one that worked waits", async () => {
+      mockExistingAccount();
+      mockAuth.signInWithEmailCode.mockResolvedValue({ status: "needsConfirmation" });
+      await render(<AuthScreen />);
+      await requestEmailCode();
+      mockAuth.signInWithEmailCode.mockRejectedValueOnce(new AuthError("limitExceeded", "raw"));
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+      expect(screen.getByText("errors.tooManyAttempts")).toBeTruthy();
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+      expect(mockAuth.signInWithEmailCode).toHaveBeenCalledTimes(3);
+      expect(screen.queryByText("auth.resendCodeLink")).toBeNull();
+    });
+
+    it("the code field and its button rest while a new code is on its way", async () => {
+      await render(<VerifyEmailForm email={EMAIL} resending />);
+      expect(codeField().props.editable).toBe(false);
+      expect(screen.getByTestId("verify-email-submit-button")).toBeDisabled();
+    });
+  });
+
+  it("says why the person is back at sign-in, in words of our own only", async () => {
+    useAuthStore.setState({ error: "errors.sessionExpired" });
+    const { unmount } = await render(<AuthScreen />);
+    expect(screen.getByText("errors.sessionExpired")).toBeTruthy();
+    await unmount();
+    useAuthStore.setState({ error: "raw provider words" });
+    await render(<AuthScreen />);
+    expect(screen.queryByText("raw provider words")).toBeNull();
+  });
+
+  it("signed in but unread after a verified email stays put and says so", async () => {
+    mockAuth.signIn.mockResolvedValueOnce({ status: "needsConfirmation" });
+    mockAuth.confirmSignUp.mockResolvedValue({ status: "complete", autoSignedIn: false });
+    mockAuth.signIn.mockRejectedValueOnce(new AuthError("sessionUnread", "raw message"));
+    const onAuthenticated = jest.fn();
+    await render(<AuthScreen onAuthenticated={onAuthenticated} />);
+    await submitSignIn();
+    await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "123456");
+    expect(screen.getByText("errors.sessionUnread")).toBeTruthy();
+    expect(onAuthenticated).not.toHaveBeenCalled();
   });
 
   it("keeps development logging behind logDev", () => {
@@ -739,6 +917,7 @@ describe("the form title on web", () => {
     ["an h2 under a page with its own title", 2 as const, 2],
   ])("is %s", async (_name, titleLevel, level) => {
     await render(<AuthScreen titleLevel={titleLevel} />);
-    expect(screen.getAllByRole("header").map((node) => node.props["aria-level"])).toEqual([level]);
+    // The panel's own heading comes after it, always one a page may have more of.
+    expect(screen.getAllByRole("header").map((node) => node.props["aria-level"])).toEqual([level, 2]);
   });
 });

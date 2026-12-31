@@ -21,6 +21,68 @@ async function requireAuthClient(): Promise<AuthClient> {
  */
 const SESSION_CHANGED = { force: true } as const;
 
+/** Waits before each new read of a session the provider has just made. */
+const READ_AGAIN_AFTER_MS = [300, 1_200];
+
+/** Case counts: a pool can keep `Ada@` and `ada@` as two accounts. */
+const sameEmail = (a: string, b: string) => a.trim() === b.trim();
+
+const unreadError = () => new AuthError("sessionUnread", "Signed in, but the session could not be read");
+
+/** Whom the provider signed in, while nobody has been able to read that session. */
+let unread: { email: string } | null = null;
+// Read by anyone, the provider's change events included, it is not unread any more.
+useAuthStore.subscribe(({ state }) => {
+  if (state === "authenticated") unread = null;
+});
+/** Who the sign-in code on its way is for: the code step does not say. */
+let codeSentTo = "";
+
+/** One forced read of the session: there is one, there is none, or it could not tell. */
+async function readSession(): Promise<"in" | "none" | "unread"> {
+  await useAuthStore.getState().initialize(SESSION_CHANGED);
+  const { state, sessionUnread } = useAuthStore.getState();
+  if (state === "authenticated") return "in";
+  return sessionUnread ? "unread" : "none";
+}
+
+/**
+ * Read the session the provider has just made. Resolves only when the store has
+ * the person, so that a caller that closes a form or opens a page is right to;
+ * else rejects with `sessionUnread`. With `optional`, none is an answer too.
+ */
+async function openSession(email: string, { optional = false } = {}): Promise<void> {
+  unread = { email };
+  for (const wait of [0, ...READ_AGAIN_AFTER_MS]) {
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+    const session = await readSession();
+    if (session === "in" || (optional && session === "none")) {
+      unread = null;
+      return;
+    }
+  }
+  throw unreadError();
+}
+
+/**
+ * The next try after `sessionUnread`. The password or the code was accepted and
+ * a code works once, so read the session again rather than send it again.
+ * "nothing" when no such session waits. One of somebody else is signed out: the
+ * person typed another address, and must not end up in the first account.
+ */
+async function resumeSession(client: AuthClient, email: string): Promise<"in" | "none" | "nothing"> {
+  if (!unread) return "nothing";
+  if (!sameEmail(unread.email, email)) {
+    await client.signOut();
+    unread = null;
+    return "nothing";
+  }
+  const session = await readSession();
+  if (session === "unread") throw unreadError();
+  unread = null;
+  return session;
+}
+
 export function useAuth() {
   const { initialize, setPendingVerificationEmail } = useAuthStore();
 
@@ -37,14 +99,13 @@ export function useAuth() {
    */
   const handleSignIn = useCallback(async ({ email, password }: { email: string; password: string }) => {
     const client = await requireAuthClient();
+    if ((await resumeSession(client, email)) === "in") return { status: "complete" } as const;
     const result = await client.signIn({ email, password });
 
-    if (result.status === "complete") {
-      await initialize(SESSION_CHANGED);
-    }
+    if (result.status === "complete") await openSession(email);
 
     return result;
-  }, [initialize]);
+  }, []);
 
   /**
    * Start a passwordless sign-in — the provider emails a one-time code.
@@ -53,14 +114,14 @@ export function useAuth() {
    */
   const handleSignInWithEmailCode = useCallback(async ({ email }: { email: string }) => {
     const client = await requireAuthClient();
+    if ((await resumeSession(client, email)) === "in") return { status: "complete" } as const;
+    codeSentTo = email;
     const result = await client.signInWithEmailCode({ email });
 
-    if (result.status === "complete") {
-      await initialize(SESSION_CHANGED);
-    }
+    if (result.status === "complete") await openSession(email);
 
     return result;
-  }, [initialize]);
+  }, []);
 
   /**
    * Finish the in-flight email-code sign-in. The pending challenge lives in the
@@ -69,12 +130,13 @@ export function useAuth() {
    */
   const handleConfirmSignInCode = useCallback(async ({ code }: { code: string }) => {
     const client = await requireAuthClient();
+    if ((await resumeSession(client, codeSentTo)) === "in") return { status: "complete" } as const;
     const result = await client.confirmSignInCode({ code });
 
-    await initialize(SESSION_CHANGED);
+    await openSession(codeSentTo);
 
     return result;
-  }, [initialize]);
+  }, []);
 
   /**
    * Launch a federated sign-in redirect. Resolves once the browser has the
@@ -101,17 +163,20 @@ export function useAuth() {
     password?: string;
   }) => {
     const client = await requireAuthClient();
+    // None is an answer here: the account exists and the pool made no session.
+    // Signing up again would say that the address is taken.
+    if ((await resumeSession(client, email)) !== "nothing") return { status: "complete" } as const;
     const result = await client.signUp({ email, password });
 
     if (result.status === "complete") {
-      await initialize(SESSION_CHANGED);
+      await openSession(email, { optional: true });
     } else {
       // Store email for verification screen
       setPendingVerificationEmail(email);
     }
 
     return result;
-  }, [initialize, setPendingVerificationEmail]);
+  }, [setPendingVerificationEmail]);
 
   /**
    * Confirm sign up with verification code
@@ -124,15 +189,14 @@ export function useAuth() {
     code: string;
   }) => {
     const client = await requireAuthClient();
+    if ((await resumeSession(client, email)) === "in") return { status: "complete", autoSignedIn: true } as const;
     const result = await client.confirmSignUp({ email, code });
 
     setPendingVerificationEmail(null);
-    if (result.autoSignedIn) {
-      await initialize(SESSION_CHANGED);
-    }
+    if (result.autoSignedIn) await openSession(email);
 
     return result;
-  }, [setPendingVerificationEmail, initialize]);
+  }, [setPendingVerificationEmail]);
 
   /**
    * Resend verification code

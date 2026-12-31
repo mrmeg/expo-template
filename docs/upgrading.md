@@ -5,7 +5,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.50.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.51.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -24,8 +24,8 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.50.1` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.49.0` never picks up 0.50. Then read the lockfile's diff: the install can also
+1. Set the range to `^0.51.0` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.50.0` never picks up 0.51. Then read the lockfile's diff: the install can also
    move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
    caret). That changes the native fingerprint, so put the old version back, or plan a
    build instead of an over-the-air update.
@@ -219,6 +219,23 @@ follow the "Consumer migration" sections of the
 
 ## Template changes to carry into an existing app
 
+### Sign-in with the app's own face (needs `@mrmeg/expo-ui` 0.51.0)
+
+One layout for every step, a panel that says what an account is for, and a prompt over the
+current screen: a dialog on wide web, a sheet elsewhere. A kit update alone brings only the
+full-width code field. An app that never took the template's forms can take just that:
+`<InputOTP fullWidth label="…" />`.
+
+1. Take `client/features/auth/` with `signInFace.tsx`, `signInPrompt.ts` and
+   `components/`, `client/features/app/SignInPromptHost.tsx` and its line in
+   `RootLayout.tsx`, and the `auth`, `errors` and `signInFace` strings.
+2. Give it the app's face in `client/features/auth/signInFace.tsx`: the logo, and the panel.
+   `SIGN_IN_VISUAL` is gone from `firstRun.tsx`; what it held goes in `SignInPanel`, and
+   `<AuthScreen visual>` is no longer a prop.
+3. Where a button needs an account, call `openSignIn("Sign in to keep your list")` instead of
+   sending the person to another page. The prompt closes by itself once they are signed in.
+4. The last digit of a code now submits it, so drop a test step that also presses the button.
+
 ### Events counted on the server (`@mrmeg/expo-analytics`)
 
 For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#analytics).
@@ -229,9 +246,10 @@ For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#anal
    handler that changes something.
 3. Call `startAnalytics` and `trackRoute` as `RootLayout.tsx` and `RouteIdentityObserver.tsx`
    do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out,
-   `setAnalyticsUser` when the signed-in person changes or is known to be gone, and
-   `discardAnalytics` when the session expires. Take the auth clients' `getCurrentUser` too: it
-   rejects when it cannot read the session, so being offline is not taken for signing out.
+   and `setAnalyticsUser` when the signed-in person changes or is known to be gone, an expired
+   session included. Take the auth clients' `getCurrentUser` too: it rejects when it cannot read
+   the session, so being offline is not taken for signing out. Events with an owner go out only
+   with a token whose `sub` is that user id, as Cognito's and Clerk's are.
 4. Take `scripts/db.ts` and run `bun run db:install` on each deployment before the new server
    takes traffic. Take `ANALYTICS_LIMIT` in `server/rateLimits.js` and `server/http/rateLimit.ts`,
    and the pruning in `server/ops/runtime.ts`. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.

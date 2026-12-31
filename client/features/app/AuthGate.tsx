@@ -5,7 +5,6 @@ import { looksSignedOut } from "@/client/features/auth/stores/sessionHint";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { createThemedStyles } from "@mrmeg/expo-ui/lib";
 import type { Theme } from "@mrmeg/expo-ui/constants";
-import { SIGN_IN_VISUAL } from "./firstRun";
 import { SignInScreen } from "./signInScreen";
 import { isAuthEnabled } from "./isAuthEnabled";
 
@@ -68,7 +67,7 @@ export function AuthGate({ children }: AuthGateProps) {
   if (state !== "authenticated") {
     return (
       <Suspense fallback={loading}>
-        <SignInScreen visual={SIGN_IN_VISUAL} />
+        <SignInScreen />
       </Suspense>
     );
   }

@@ -277,6 +277,9 @@ function useDialogSurface(open: boolean, overlayZIndex: number, style: StyleProp
         padding: spacing.dialogPadding,
         gap: spacing.md,
         width: "100%",
+        // The browser puts the focus here when the focused control goes away, and
+        // would ring the whole dialog.
+        ...(Platform.OS === "web" ? { outlineWidth: 0 } : null),
         // Shadow in light, border in dark and more contrast.
         ...overlayEdge("soft"),
       },

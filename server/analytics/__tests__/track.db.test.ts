@@ -227,6 +227,11 @@ describeDb("analytics events", () => {
       expect(users).toEqual(expect.arrayContaining([alice.subject, null]));
     });
 
+    test("a token it cannot accept stores nothing, and the tracker sends it again", async () => {
+      expect((await post({ authorization: "Bearer stale-token" })).status).toBe(401);
+      expect(await events()).toEqual([]);
+    });
+
     test("takes the client's own events and the package's, never a domain event", async () => {
       const response = await post({}, { names: ["task_completed", "screen_viewed", "undo_pressed", "$pageview"] });
       expect(await response.json()).toMatchObject({ received: 4, inserted: 3, rejected: 1 });

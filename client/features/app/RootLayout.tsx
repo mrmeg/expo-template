@@ -29,6 +29,7 @@ import { setupSentry } from "@/client/lib/sentry";
 import { startAnalytics } from "@/client/lib/analytics";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
 import { FIRST_RUN_PAGES } from "@/client/features/app/firstRun";
+import { SignInPromptHost } from "@/client/features/app/SignInPromptHost";
 import { useSafariThemeColorSync } from "@/client/features/app/safariThemeColor";
 import { useClearCacheOnUserChange } from "@/client/features/app/useClearCacheOnUserChange";
 import { useAppStyle } from "@/client/features/app/appStyleStore";
@@ -207,6 +208,8 @@ function RootLayoutContent() {
                         <Stack.Screen name="+not-found" />
                       </Stack>
                     )}
+                    {/* Sign-in over the page that asked for it (`openSignIn`). */}
+                    <SignInPromptHost />
                   </RootErrorBoundary>
                   {/* Covers everything above once the server refuses this
                       app version (`update_required`); renders nothing before. */}
