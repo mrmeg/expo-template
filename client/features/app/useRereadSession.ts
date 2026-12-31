@@ -17,8 +17,8 @@ export function useRereadSession(queryClient: QueryClient): void {
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
     const reread = () => {
-      const { sessionUnread, state, initialize } = useAuthStore.getState();
-      if (sessionUnread && state === "authenticated" && isOnline()) void initialize({ force: true, quiet: true });
+      const { sessionUnread, state, isInitializing, initialize } = useAuthStore.getState();
+      if (!isInitializing && sessionUnread && state === "authenticated" && isOnline()) void initialize({ force: true, quiet: true });
     };
     const follow = () => {
       const { sessionUnread, state } = useAuthStore.getState();

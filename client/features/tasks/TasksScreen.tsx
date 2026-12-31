@@ -4,6 +4,7 @@ import { Stack, useLoaderData } from "expo-router";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { randomUUID } from "expo-crypto";
+import type { InputOf } from "@mrmeg/ops";
 import { opMutation, opQueuedMutation } from "@mrmeg/ops/react-query";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Checkbox } from "@mrmeg/expo-ui/components/Checkbox";
@@ -162,8 +163,24 @@ function Board({ board: saved }: { board: TasksBoard }) {
   };
   const refusalToast = (error: Error) => notify.error(error.message);
 
+  /** A write that waits if it must. Once saved it goes into the cached board, since the refetch after it may fail. */
+  const queued = <C extends typeof createTask | typeof completeTask | typeof reopenTask>(definition: C) => {
+    const options = opQueuedMutation(offlineQueue, definition);
+    return {
+      ...options,
+      mutationFn: async (input: InputOf<C>) => {
+        const createdAt = new Date().toISOString();
+        const result = await options.mutationFn(input);
+        if (!result.queued) {
+          queryClient.setQueryData<TasksBoard>(BOARD_QUERY_KEY, (current) => current && withWaitingWrites(current, [{ name: definition.name, input, createdAt }]).board);
+        }
+        return result;
+      },
+    };
+  };
+
   const create = useMutation({
-    ...opQueuedMutation(offlineQueue, createTask),
+    ...queued(createTask),
     onSuccess: () => setDraft(""),
     onError: refusalToast,
   });
@@ -177,7 +194,7 @@ function Board({ board: saved }: { board: TasksBoard }) {
   };
 
   const complete = useMutation({
-    ...opQueuedMutation(offlineQueue, completeTask),
+    ...queued(completeTask),
     onError: refusalToast,
     onSuccess: (result) => {
       // Waiting: the row says so, and there is nothing on the server to undo yet.
@@ -192,7 +209,7 @@ function Board({ board: saved }: { board: TasksBoard }) {
     },
   });
 
-  const reopen = useMutation({ ...opQueuedMutation(offlineQueue, reopenTask), onError: refusalToast });
+  const reopen = useMutation({ ...queued(reopenTask), onError: refusalToast });
 
   const remove = useMutation({
     ...opMutation(opsClient, removeTask),

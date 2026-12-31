@@ -51,6 +51,30 @@ describe("useSavedReads", () => {
     await waitFor(() => expect(next.getQueryData(["tasks.board", {}])).toBe("Ada's board"));
   });
 
+  it("keeps a read whose refresh failed, and opens on it without the old failure", async () => {
+    await saveAsAda();
+    const second = createQueryClient();
+    const view = await render(<Host client={second} />);
+    await signIn(ADA);
+    await waitFor(() => expect(second.getQueryData(["tasks.board", {}])).toBe("Ada's board"));
+    await act(async () => {
+      await second
+        .fetchQuery({ queryKey: ["tasks.board", {}], queryFn: () => Promise.reject(new Error("no answer")), retry: false, staleTime: 0 })
+        .catch(() => undefined);
+    });
+    expect(second.getQueryState(["tasks.board", {}])?.status).toBe("error");
+    // The saver writes at most once a second.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+    expect(await saved()).toContain("Ada's board");
+    await view.unmount();
+
+    useAuthStore.setState({ user: null, state: "loading", sessionUnread: false });
+    const third = createQueryClient();
+    await render(<Host client={third} />);
+    await signIn(ADA);
+    await waitFor(() => expect(third.getQueryState(["tasks.board", {}])).toMatchObject({ data: "Ada's board", status: "success", error: null }));
+  });
+
   it("gives another person nothing", async () => {
     await saveAsAda();
     const next = createQueryClient();

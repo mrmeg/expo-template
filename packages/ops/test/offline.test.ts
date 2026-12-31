@@ -179,16 +179,17 @@ describe("submit", () => {
   });
 });
 
-describe("sending", () => {
-  async function waiting(names: [string, string?][], over?: Parameters<typeof device>[0]) {
-    const made = device(over);
-    await made.queue.open("ann");
-    made.world.online = false;
-    for (const [title, lane] of names) await add(made.queue, title, lane);
-    made.world.online = true;
-    return made;
-  }
+/** A device back online, with these writes still waiting. */
+async function waiting(names: [string, string?][], over?: Parameters<typeof device>[0]) {
+  const made = device(over);
+  await made.queue.open("ann");
+  made.world.online = false;
+  for (const [title, lane] of names) await add(made.queue, title, lane);
+  made.world.online = true;
+  return made;
+}
 
+describe("sending", () => {
   test("order is kept across a failure, and the timer tries again by itself", async () => {
     const { queue, world } = await waiting([["a"], ["b"], ["c"]]);
     world.answer = ({ title }) => (title === "b" ? offlineError : ok());
@@ -255,11 +256,11 @@ describe("sending", () => {
 
   test("sent writes stay in pending until the refetch is done", async () => {
     let refetched!: () => void;
-    const onSent = jest.fn(() => new Promise<void>((resolve) => (refetched = resolve)));
-    const { queue } = await waiting([["a"], ["b"]], { onSent });
+    const onSettled = jest.fn(() => new Promise<void>((resolve) => (refetched = resolve)));
+    const { queue } = await waiting([["a"], ["b"]], { onSettled });
     const done = queue.flush();
     await pass();
-    expect(onSent).toHaveBeenCalledTimes(1);
+    expect(onSettled).toHaveBeenCalledTimes(1);
     expect(titles(queue.pending())).toEqual(["a", "b"]);
     refetched();
     await done;
@@ -291,6 +292,30 @@ describe("sending", () => {
     await again.open("ann");
     expect(titles(again.pending())).toEqual(["b"]);
   });
+});
+
+test("a write edited or discarded while it is on its way is not settled by the answer to the old one", async () => {
+  const { queue, world } = await waiting([["a"]]);
+  const [a] = queue.pending();
+  let discarded: Promise<void> | undefined;
+  world.answer = () => {
+    discarded = queue.discard(a!.id);
+    return refuse(422, "item_gone");
+  };
+  await queue.flush();
+  await discarded;
+  expect(queue.failed()).toEqual([]);
+  expect([...world.store.data.keys()].filter((key) => key.includes("item:"))).toEqual([]);
+});
+
+test("refused writes are reported too, so what is on screen can be read again", async () => {
+  const onSettled = jest.fn();
+  const { queue, world } = await waiting([["a"], ["b"]], { onSettled });
+  world.answer = (request) => (request.title === "a" ? refuse(422, "item_gone") : ok());
+  await queue.flush();
+  expect(onSettled).toHaveBeenCalledTimes(1);
+  const [{ sent, refused }] = onSettled.mock.calls[0]!;
+  expect([titles(sent), titles(refused)]).toEqual([["b"], ["a"]]);
 });
 
 describe("whose write it is", () => {
@@ -367,6 +392,38 @@ describe("whose write it is", () => {
     expect(titles(queue.pending())).toEqual(["a"]);
   });
 
+  test("a write made before it was known who is here goes on, and is kept for whoever that is", async () => {
+    const { queue, world } = device();
+    world.answer = () => "never";
+    const saved = add(queue, "a");
+    const behind = add(queue, "b");
+    await pass();
+    await queue.open("ann");
+    await pass(5_000);
+    // Still on its way: opening did not stop it.
+    expect(titles(queue.pending())).toEqual([]);
+    await pass(5_000);
+    expect(await saved).toMatchObject({ queued: true });
+    world.answer = ok;
+    expect(await behind).toMatchObject({ queued: true });
+    expect(titles(queue.pending())).toEqual(["a", "b"]);
+  });
+
+  test("a storage that cannot be read at first hides nothing for long", async () => {
+    const { queue, world, start } = device();
+    await queue.open("ann");
+    world.online = false;
+    await add(queue, "a");
+    const next = start();
+    const read = jest.spyOn(world.store, "getItem").mockRejectedValue(new Error("locked"));
+    await next.open("ann");
+    await pass();
+    expect(next.pending()).toEqual([]);
+    read.mockRestore();
+    await pass(4_000);
+    expect(titles(next.pending())).toEqual(["a"]);
+  });
+
   test("clear removes one person's writes from the device", async () => {
     const { queue, world } = device();
     world.online = false;
@@ -431,6 +488,45 @@ describe("two tabs of one browser", () => {
     await other.open(null);
     await other.open("ann");
     expect(titles(other.failed())).toEqual(["b"]);
+  });
+
+  test("what one discards while the other sends the one before it is not sent in the same go", async () => {
+    const { queue, other, world } = await tabs();
+    const [, b] = queue.pending();
+    let discarded: Promise<void> | undefined;
+    world.online = true;
+    world.answer = () => {
+      discarded ??= queue.discard(b!.id);
+      return ok();
+    };
+    await other.flush();
+    await discarded;
+    expect(world.sent.map((request) => request.title)).toEqual(["a"]);
+  });
+
+  test.each([
+    ["took", () => ok()],
+    ["refused", () => refuse(422, "item_gone")],
+  ])("a late answer that %s the old text leaves the corrected one alone", async (_name, answer) => {
+    const { queue, other, world } = await tabs();
+    const [a, b] = queue.pending();
+    await queue.discard(b!.id);
+    let edited: Promise<void> | undefined;
+    world.online = true;
+    world.answer = (request) => {
+      if (request.title !== "a") return "never";
+      edited = queue.edit(a!.id, { title: "corrected" });
+      return answer();
+    };
+    const flushed = other.flush();
+    await pass(0);
+    await edited;
+    await pass(30_000);
+    await flushed;
+    await other.open(null);
+    await other.open("ann");
+    expect(titles(other.pending())).toEqual(["corrected"]);
+    expect(other.failed()).toEqual([]);
   });
 
   test("one sends what the other added after it was opened", async () => {

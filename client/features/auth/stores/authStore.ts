@@ -56,8 +56,10 @@ interface AuthStore {
    * a refresh): open the app as the person last signed in on this device, with
    * what was saved for them. `sessionUnread` stays true until a read succeeds,
    * and the server decides on every request as always. Native only.
+   * `whileReading`: do so although the read has not finished; its result counts
+   * when it comes.
    */
-  restoreLastUser: () => Promise<void>;
+  restoreLastUser: (options?: { whileReading?: boolean }) => Promise<void>;
   signOut: () => Promise<void>;
   setUser: (user: User | null) => void;
   setState: (state: AuthState) => void;
@@ -72,7 +74,7 @@ const INITIALIZE_THROTTLE_MS = 2000;
 /** The session read in flight; concurrent `initialize()` calls join it. */
 let inflightInitialize: Promise<void> | null = null;
 /** A forced read requested while another was in flight. */
-let refreshQueued = false;
+let refreshQueued: "loud" | "quiet" | null = null;
 /** Counts the sessions that ended. A read that started before the last one must not bring its user back. */
 let sessionsEnded = 0;
 
@@ -141,8 +143,9 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     }
 
     if (refreshQueued) {
-      refreshQueued = false;
-      await get().initialize({ force: true });
+      const next = refreshQueued;
+      refreshQueued = null;
+      await get().initialize({ force: true, quiet: next === "quiet" });
     }
   }
 
@@ -161,7 +164,8 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       const force = options?.force === true;
 
       if (inflightInitialize) {
-        if (force) refreshQueued = true;
+        // Quiet only if everybody who asked meanwhile was.
+        if (force) refreshQueued = options?.quiet === true && refreshQueued !== "loud" ? "quiet" : "loud";
         logDev("Auth initialization already in progress, joining it...");
         return inflightInitialize;
       }
@@ -175,12 +179,15 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       return inflightInitialize;
     },
 
-    restoreLastUser: async () => {
-      const mayRestore = () => get().sessionUnread && get().state === "unauthenticated";
+    restoreLastUser: async (options) => {
+      const mayRestore = () => {
+        const { sessionUnread, state } = get();
+        return (sessionUnread && state === "unauthenticated") || (options?.whileReading === true && state === "loading");
+      };
       if (!mayRestore()) return;
       const endedBefore = sessionsEnded;
       const last = await readLastUser();
-      if (last && mayRestore() && endedBefore === sessionsEnded) set({ user: last, state: "authenticated" });
+      if (last && mayRestore() && endedBefore === sessionsEnded) set({ user: last, state: "authenticated", sessionUnread: true });
     },
 
     signOut: async () => {
@@ -232,6 +239,21 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       }),
   };
 });
+
+type DeletedListener = (userId: string) => Promise<unknown>;
+const deletedListeners = new Set<DeletedListener>();
+
+/** Whoever keeps something for a person on this device deletes it with their account. */
+export function onAccountDeleted(listener: DeletedListener): () => void {
+  deletedListeners.add(listener);
+  return () => {
+    deletedListeners.delete(listener);
+  };
+}
+
+export async function accountDeleted(userId: string): Promise<void> {
+  await Promise.allSettled([...deletedListeners].map((listener) => listener(userId)));
+}
 
 // Lazy provider change-listener setup
 let authListenerInitialized = false;

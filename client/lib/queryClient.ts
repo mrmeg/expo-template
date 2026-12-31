@@ -18,6 +18,19 @@ function invalidatedKeys(meta: Record<string, unknown> | undefined): QueryKey[] 
 // request with the same module instance, so a shared client would serve one
 // request's cached data to the next. One client per mount is one per request on
 // the server and one per app launch everywhere else.
+/** Codes of an operation's error that say nothing about what the write asked for. */
+const NOT_ABOUT_THE_WRITE = new Set(["unreachable", "busy", "rate_limited", "unauthenticated", "internal", "update_required", "queue_full"]);
+
+/**
+ * The server looked at the write and said no, which often means that the screen
+ * shows something old. Told by shape: this file is in the first download, and
+ * `@mrmeg/ops` would bring zod.
+ */
+function isRefusal(error: unknown): boolean {
+  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+  return name === "OpError" && typeof code === "string" && !NOT_ABOUT_THE_WRITE.has(code);
+}
+
 export function createQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     // Once, for every mutation: a successful write refetches the reads its
@@ -29,6 +42,10 @@ export function createQueryClient(): QueryClient {
         await Promise.all(
           invalidatedKeys(mutation.meta).map((queryKey) => client.invalidateQueries({ queryKey })),
         );
+      },
+      onError: (error, _variables, _onMutateResult, mutation) => {
+        if (!isRefusal(error)) return;
+        for (const queryKey of invalidatedKeys(mutation.meta)) void client.invalidateQueries({ queryKey });
       },
     }),
     defaultOptions: {

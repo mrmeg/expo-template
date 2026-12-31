@@ -1,14 +1,30 @@
 import { useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import { defaultShouldDehydrateQuery, type QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
-import { persistQueryClient } from "@tanstack/react-query-persist-client";
+import { persistQueryClient, type PersistedClient } from "@tanstack/react-query-persist-client";
 
 import { useAuthStore } from "@/client/features/auth/stores/authStore";
 import { SAVED_READS_MAX_AGE_MS } from "@/client/lib/queryClient";
 
 const KEY = "saved-reads.v1";
+
+/**
+ * A read that has data and then failed to refresh is still worth keeping, and the
+ * next start should not open on that old failure.
+ */
+const withoutErrors = (client: PersistedClient): string =>
+  JSON.stringify({
+    ...client,
+    clientState: {
+      ...client.clientState,
+      queries: client.clientState.queries.map((query) => ({
+        ...query,
+        state: { ...query.state, status: "success", error: null, errorUpdatedAt: 0, errorUpdateCount: 0, fetchFailureCount: 0, fetchFailureReason: null },
+      })),
+    },
+  });
 
 /**
  * Keeps the query cache on the phone for the person signed in, so a screen
@@ -47,6 +63,7 @@ export function useSavedReads(queryClient: QueryClient): void {
         buster: `${Constants.expoConfig?.version ?? ""}:${next}`,
         persister: createAsyncStoragePersister({
           key: KEY,
+          serialize: withoutErrors,
           storage: {
             getItem: (key) => AsyncStorage.getItem(key).then((value) => (open ? value : null)),
             setItem: (key, value) => (open ? AsyncStorage.setItem(key, value) : Promise.resolve()),
@@ -54,7 +71,7 @@ export function useSavedReads(queryClient: QueryClient): void {
           },
         }),
         dehydrateOptions: {
-          shouldDehydrateQuery: (query) => query.meta?.persist !== false && defaultShouldDehydrateQuery(query),
+          shouldDehydrateQuery: (query) => query.meta?.persist !== false && query.state.data !== undefined,
           // A write that must survive goes through the offline queue.
           shouldDehydrateMutation: () => false,
         },

@@ -3,11 +3,13 @@ import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidationKeys } from "@mrmeg/ops/react-query";
 
-import { useAuthStore } from "@/client/features/auth/stores/authStore";
+import { onAccountDeleted, useAuthStore } from "@/client/features/auth/stores/authStore";
 import { onConnectivityChange } from "@/client/lib/connectivity";
 import { QUEUED_OPERATIONS } from "@/client/logic/offline/writes";
+import { BOARD_QUERY_KEY, type TasksBoard } from "@/client/logic/tasks/board";
+import { withWaitingWrites } from "@/client/logic/tasks/waiting";
 import { useOfflineStatus } from "./offlineStore";
-import { offlineQueue, setSentListener } from "./queue";
+import { offlineQueue, setSettledListener } from "./queue";
 
 const ownerNow = () => {
   const { user, state } = useAuthStore.getState();
@@ -19,8 +21,10 @@ export function OfflineSync() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    setSentListener((sent) => {
-      const names = new Set(sent.map((write) => write.name));
+    setSettledListener(({ sent, refused }) => {
+      // First into the saved board: on a weak signal the refetch below may fail.
+      queryClient.setQueryData<TasksBoard>(BOARD_QUERY_KEY, (board) => board && withWaitingWrites(board, sent).board);
+      const names = new Set([...sent, ...refused].map((write) => write.name));
       const reads = new Map(
         QUEUED_OPERATIONS.filter((operation) => names.has(operation.name))
           .flatMap(invalidationKeys)
@@ -28,7 +32,7 @@ export function OfflineSync() {
       );
       return Promise.all([...reads.values()].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     });
-    return () => setSentListener(null);
+    return () => setSettledListener(null);
   }, [queryClient]);
 
   useEffect(() => {
@@ -44,6 +48,7 @@ export function OfflineSync() {
         // The session could be read again: the token that was missing is there.
         if (before.sessionUnread && !now.sessionUnread) flush();
       }),
+      onAccountDeleted((userId) => offlineQueue.clear(userId)),
       onConnectivityChange((online) => {
         if (online) flush();
       }),

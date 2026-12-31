@@ -610,7 +610,7 @@ export const queue = createOfflineQueue({
   storage: AsyncStorage, // or localStorage
   operations: [createTask, completeTask], // every definition it may have to send
   isOnline: () => onlineManager.isOnline(),
-  onSent: (sent) => refetchWhatTheyMadeStale(sent),
+  onSettled: ({ sent, refused }) => refetchReadsOf([...sent, ...refused]),
 });
 
 queue.open(user.id); // on sign-in and at start; open(null) on sign-out
@@ -639,6 +639,9 @@ else offerUndo(result.journalId);
   server's sentence. Show them, with `retry(id)`, `edit(id, input)` (a new write
   under a new key) and `discard(id)`: nothing else tells the person that
   something they entered was not saved.
+- **The screen.** Refetch the reads of refused writes too: a refusal often means
+  that the screen shows something old. Put sent writes into your cache before the
+  refetch, which may fail on the same weak signal.
 - **Changes to shared things.** A write sent an hour late lands on whatever is
   there by then. Send the version the person was looking at, and refuse an older
   one with a code of your own (`errors: { task_changed: "…" }`). For a create,
@@ -664,7 +667,7 @@ own retries (which pass the same object) replay instead of running twice.
 [offline queue](#offline), and resolves to `{ queued, … }`. Its `networkMode` is
 `"always"`, because TanStack's default would hold the write back itself while
 offline. Skip the invalidation below when `data.queued` is true, and do it in the
-queue's `onSent`.
+queue's `onSettled`.
 
 A write's `invalidates` becomes `meta.invalidates` on its mutation:
 `invalidationKeys(definition)` is one `[name]` key per stale read, and an

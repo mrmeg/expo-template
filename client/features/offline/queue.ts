@@ -11,19 +11,19 @@
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createOfflineQueue, type OfflineState, type QueuedWrite } from "@mrmeg/ops/client";
+import { createOfflineQueue, type OfflineQueueOptions, type OfflineState } from "@mrmeg/ops/client";
 
 import { isOnline } from "@/client/lib/connectivity";
 import { opsClient } from "@/client/lib/ops/client";
 import { QUEUED_OPERATIONS } from "@/client/logic/offline/writes";
 import { QUEUE_PREFIX } from "./savedWrites";
 
-type SentListener = (sent: readonly QueuedWrite[]) => Promise<unknown>;
-let onSent: SentListener | null = null;
+type SettledListener = NonNullable<OfflineQueueOptions["onSettled"]>;
+let onSettled: SettledListener | null = null;
 
-/** Who refetches what sent writes made stale: the query client lives in the tree. */
-export function setSentListener(listener: SentListener | null): void {
-  onSent = listener;
+/** Who refetches what sent and refused writes made stale: the query client lives in the tree. */
+export function setSettledListener(listener: SettledListener | null): void {
+  onSettled = listener;
 }
 
 /** Tabs of one browser share the storage. */
@@ -37,7 +37,7 @@ export const offlineQueue = createOfflineQueue({
   storage: AsyncStorage,
   operations: QUEUED_OPERATIONS,
   isOnline,
-  onSent: (sent) => onSent?.(sent),
+  onSettled: (writes) => onSettled?.(writes),
   prefix: QUEUE_PREFIX,
   ...(Platform.OS === "web" ? { lock: tabLock } : {}),
 });

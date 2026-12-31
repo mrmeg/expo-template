@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useAuthStore, initAuth } from "../stores/authStore";
+import { accountDeleted, useAuthStore, initAuth } from "../stores/authStore";
 import {
   AuthError,
   getAuthClient,
@@ -251,7 +251,9 @@ export function useAuth() {
     if (!client.deleteAccount) {
       throw new AuthError("unsupported", "This auth provider cannot delete accounts from the app");
     }
+    const userId = useAuthStore.getState().user?.userId;
     await client.deleteAccount();
+    if (userId) await accountDeleted(userId);
     try {
       await useAuthStore.getState().signOut();
     } catch {

@@ -340,7 +340,7 @@ What works without a server, and what does not:
 
 | | iOS and Android | Web |
 |---|---|---|
-| Opening the app | As the person last signed in here (`authStore.restoreLastUser`), when the session cannot be read | Needs the server |
+| Opening the app | As the person last signed in here (`authStore.restoreLastUser`), when the session cannot be read or takes over 4 seconds | Needs the server |
 | Reads | The last answer of every query, for 7 days, for that person (`client/features/offline/savedReads.native.ts`) | None are saved |
 | Writes with `offline: "queue"` | Wait on the device and are sent in order | The same, while the page is open or when it is opened again |
 | Other writes | Fail at once with their sentence | The same |

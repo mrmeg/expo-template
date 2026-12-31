@@ -77,6 +77,37 @@ describe("restoreLastUser", () => {
     expect(useAuthStore.getState()).toMatchObject({ user: null, state: "unauthenticated", sessionUnread: false });
   });
 
+  it("opens as the last person while the read hangs, and lets the read settle it", async () => {
+    storage.set(KEY, JSON.stringify(ADA));
+    let answer!: (user: typeof ADA | null) => void;
+    const { initAuth, useAuthStore } = launch(() => new Promise((resolve) => (answer = resolve)));
+    await initAuth();
+    const read = useAuthStore.getState().initialize({ force: true });
+    await settle();
+    await useAuthStore.getState().restoreLastUser();
+    expect(useAuthStore.getState().state).toBe("loading");
+    await useAuthStore.getState().restoreLastUser({ whileReading: true });
+    expect(useAuthStore.getState()).toMatchObject({ user: ADA, state: "authenticated", sessionUnread: true });
+    answer(ADA);
+    await read;
+    expect(useAuthStore.getState()).toMatchObject({ state: "authenticated", sessionUnread: false });
+  });
+
+  it("a quiet read that another quiet one joins stays quiet; a loud one is heard", async () => {
+    storage.set(KEY, JSON.stringify(ADA));
+    const { initAuth, useAuthStore } = launch(unread);
+    await initAuth();
+    await useAuthStore.getState().initialize();
+    await useAuthStore.getState().restoreLastUser();
+    const states: string[] = [];
+    useAuthStore.subscribe(({ state }) => states.push(state));
+    const { initialize } = useAuthStore.getState();
+    await Promise.all([initialize({ force: true, quiet: true }), initialize({ force: true, quiet: true })]);
+    expect(states).not.toContain("loading");
+    await Promise.all([initialize({ force: true, quiet: true }), initialize({ force: true }), initialize({ force: true, quiet: true })]);
+    expect(states).toContain("loading");
+  });
+
   it("restores nobody after a sign-out", async () => {
     storage.set(KEY, JSON.stringify(ADA));
     const { initAuth, useAuthStore } = launch(unread);

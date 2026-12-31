@@ -14,6 +14,7 @@ const mockOnline = { current: true };
 jest.mock("@/client/lib/connectivity", () => ({ isOnline: () => mockOnline.current, onConnectivityChange: () => () => {} }));
 
 const mockSent: { name: string; body: Record<string, unknown>; key: string | null }[] = [];
+const mockBoard = { current: null as unknown };
 const mockAnswer = { current: (): { status: number; body: unknown } => ({ status: 500, body: {} }) };
 jest.mock("@/client/lib/ops/client", () => {
   const { createAppOpsClient } = jest.requireActual("@/client/lib/ops/client");
@@ -21,6 +22,9 @@ jest.mock("@/client/lib/ops/client", () => {
     opsClient: createAppOpsClient({
       retries: 0,
       fetch: async (url: string, init: RequestInit) => {
+        if (url.startsWith("/api/ops/tasks.board")) {
+          return new Response(JSON.stringify({ data: mockBoard.current, journalId: null }), { status: mockBoard.current ? 200 : 504, headers: { "content-type": "application/json" } });
+        }
         mockSent.push({ name: url.replace("/api/ops/", ""), body: JSON.parse(String(init.body)), key: new Headers(init.headers).get("idempotency-key") });
         const { status, body } = mockAnswer.current();
         return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -36,9 +40,12 @@ const A = "00000000-0000-4000-8000-00000000000a";
 const task = { id: A, title: "Water the plants", doneAt: null, canEdit: true, version: 7 };
 const refuse = (code: string, message: string) => () => ({ status: 409, body: { error: { code, message } } });
 
+const boardWith = (version: number) => ({ open: { count: 1, tasks: [{ ...task, version }] }, done: { count: 0, tasks: [] } });
+
+/** The phone's saved board has version 3; the server's has 7. */
 async function renderScreen() {
   const client = createQueryClient();
-  client.setQueryData(["tasks.board", {}], { open: { count: 1, tasks: [task] }, done: { count: 0, tasks: [] } });
+  client.setQueryData(["tasks.board", {}], boardWith(3));
   await render(
     <QueryClientProvider client={client}>
       <SyncIssuesScreen />
@@ -54,6 +61,7 @@ const queueOffline = async (send: () => Promise<unknown>) => {
 
 beforeEach(async () => {
   mockSent.length = 0;
+  mockBoard.current = boardWith(7);
   await offlineQueue.open("ada");
 });
 afterEach(async () => {
@@ -84,6 +92,16 @@ describe("SyncIssuesScreen", () => {
     expect(mockSent.map((request) => request.body)).toEqual([{ id: A, expectedVersion: 3 }, { id: A, expectedVersion: 7 }]);
     expect(mockSent[0]!.key).toBeTruthy();
     expect(mockSent[1]!.key).not.toBe(mockSent[0]!.key);
+  });
+
+  it("retries with what it has when the board cannot be read", async () => {
+    await queueOffline(() => offlineQueue.submit(completeTask, { id: A, expectedVersion: 2 }));
+    mockAnswer.current = refuse("task_changed", "Changed.");
+    await offlineQueue.flush();
+    mockBoard.current = null;
+    await renderScreen();
+    await fireEvent.press(screen.getByText("offline.retry"));
+    await waitFor(() => expect(mockSent.at(-1)!.body).toEqual({ id: A, expectedVersion: 3 }));
   });
 
   it("lets a refused text be corrected and sent, or discarded", async () => {

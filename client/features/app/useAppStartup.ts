@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import { useOnboardingStore } from "@/client/features/onboarding/onboardingStore";
 import { initAuth, useAuthStore } from "@/client/features/auth/stores/authStore";
 import { logDev } from "@/client/lib/devtools";
@@ -31,6 +32,19 @@ export interface StartupInputs {
 export interface StartupResult {
   ready: boolean;
   authEnabled: boolean;
+}
+
+const SESSION_READ_MS = 4_000;
+
+/** Whether the promise settles in time. */
+async function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  const settled = await Promise.race([promise.then(() => true, () => true), late]);
+  clearTimeout(timer);
+  return settled;
 }
 
 export function useAppStartup({ fontsLoaded, i18nReady }: StartupInputs): StartupResult {
@@ -68,8 +82,14 @@ export function useAppStartup({ fontsLoaded, i18nReady }: StartupInputs): Startu
       // through any read already in flight: once it settles the store is out
       // of "loading", which is what keeps a signed-in user from flashing the
       // signed-out shell. It never rejects — errors land in "unauthenticated".
-      await useAuthStore.getState().initialize({ force: true });
-      // No signal: open as whoever was here, with what was saved for them.
+      const read = useAuthStore.getState().initialize({ force: true });
+      // On a weak signal it can take a minute to fail. A phone does not wait for
+      // that behind the splash: it opens as whoever was here, with what was saved
+      // for them, and the read settles it when it comes.
+      if (Platform.OS !== "web" && !(await settledWithin(read, SESSION_READ_MS))) {
+        await useAuthStore.getState().restoreLastUser({ whileReading: true });
+      }
+      if (useAuthStore.getState().state === "loading") await read;
       await useAuthStore.getState().restoreLastUser();
       if (!cancelled) setAuthBootstrapped(true);
     })();

@@ -96,8 +96,13 @@ export interface OfflineQueueOptions {
   /** Every operation that may be waiting: an item is stored by name. */
   operations: readonly AnyOperation[];
   isOnline: () => boolean;
-  /** Writes that were sent in one go. They stay in `pending` until it settles, so a refetch here leaves no gap on screen. */
-  onSent?: (sent: readonly QueuedWrite[]) => MaybePromise<unknown>;
+  /**
+   * What the server took and what it refused in one go. Refetch the reads of
+   * both: a refusal often means that the screen shows something old. The sent
+   * ones stay in `pending` until this resolves, so a refetch leaves no gap; put
+   * them in your cache first, since the refetch may fail.
+   */
+  onSettled?: (writes: { readonly sent: readonly QueuedWrite[]; readonly refused: readonly QueuedWrite[] }) => MaybePromise<unknown>;
   /** Default `ops-offline:v1:`. */
   prefix?: string;
   /** Without an answer this soon, a new write is queued. Default 10 s. */
@@ -161,8 +166,10 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
   let current: string | null = null;
   /** The current owner's items, oldest first. */
   let items: Item[] = [];
-  /** Sent, and still shown until `onSent` settles. */
+  /** Sent, and still shown until `onSettled` is done. */
   let settling: Item[] = [];
+  /** Refused since `onSettled` was last told. */
+  let refused: Item[] = [];
   let blocked: string | null = null;
   let snapshot: OfflineState = { owner: null, pending: [], failed: [], blocked: null };
   const listeners = new Set<() => void>();
@@ -180,7 +187,8 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
   function publish(): void {
     snapshot = {
       owner: current,
-      pending: [...settling, ...items.filter(isPending)].map(view),
+      // An item edited while its old text was on its way is both sent and waiting: show what waits.
+      pending: [...settling.filter((sent) => !items.some((item) => item.id === sent.id)), ...items.filter(isPending)].map(view),
       failed: items.flatMap((item) => (item.failure ? [{ ...view(item), failedAt: item.failure.at, error: item.failure.error }] : [])),
       blocked,
     };
@@ -227,27 +235,34 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
     return (await Promise.all(mine.map((entry) => readItem(entry.id)))).filter((item): item is Item => item !== null);
   }
 
-  /**
-   * The item is written before the index names it, so the index never names
-   * nothing. "keep" changes an item in its place, unless it is no longer there:
-   * another tab sent or discarded it.
-   */
-  async function save(item: Item, place: "keep" | "last"): Promise<void> {
-    const saved = await inTurn(async () => {
-      const index = await readIndex();
-      if (place === "keep" && !index.some((entry) => entry.id === item.id)) return false;
+  /** The item as the storage has it, if it is still the write `item` is: an edited one has another key. */
+  async function stored(item: Item): Promise<Item | null> {
+    if (!(await readIndex()).some((entry) => entry.id === item.id)) return null;
+    const there = await readItem(item.id);
+    return there?.idempotencyKey === item.idempotencyKey ? there : null;
+  }
+
+  /** Keep an item, after all others. It is written before the index names it, so the index never names nothing. */
+  async function append(item: Item): Promise<void> {
+    await inTurn(async () => {
       await storage.setItem(itemKey(item.id), JSON.stringify(item));
-      if (place === "last") await writeIndex([...index.filter((entry) => entry.id !== item.id), { id: item.id, owner: item.owner }]);
-      return true;
+      await writeIndex([...(await readIndex()).filter((entry) => entry.id !== item.id), { id: item.id, owner: item.owner }]);
     });
     if (item.owner !== current) return;
-    if (!saved) {
-      items = items.filter((other) => other.id !== item.id);
-      publish();
-      return;
-    }
-    const at = items.findIndex((other) => other.id === item.id);
-    items = at >= 0 && place === "keep" ? items.map((other, i) => (i === at ? item : other)) : [...items.filter((other) => other.id !== item.id), item];
+    items = [...items.filter((other) => other.id !== item.id), item];
+    publish();
+  }
+
+  /** Change an item where it stands, unless another tab sent, discarded or edited it meanwhile. */
+  async function update(item: Item): Promise<void> {
+    const kept = await inTurn(async () => {
+      if (!(await stored(item))) return false;
+      await storage.setItem(itemKey(item.id), JSON.stringify(item));
+      return true;
+    });
+    if (!kept) return refresh(item.owner);
+    if (item.owner !== current) return;
+    items = items.map((other) => (other.id === item.id ? item : other));
     publish();
   }
 
@@ -259,24 +274,36 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
     items = items.filter((item) => !ids.has(item.id));
   }
 
-  /** With tabs sharing the storage (`lock`), what this one read earlier may be out of date. */
-  async function reload(owner: string): Promise<void> {
-    if (!options.lock) return;
+  /** The server took it. If another tab edited it meanwhile, what is stored now is a new write and stays. */
+  async function forgetSent(item: Item): Promise<void> {
+    const same = await inTurn(async () => {
+      if (!(await stored(item))) return false;
+      await writeIndex((await readIndex()).filter((entry) => entry.id !== item.id));
+      await storage.removeItem(itemKey(item.id));
+      return true;
+    });
+    if (same) items = items.filter((other) => other.id !== item.id);
+    else await refresh(item.owner);
+  }
+
+  /** The storage could not be read when this person's items were wanted: they are there, and not in `items`. */
+  let unread = false;
+
+  async function refresh(owner: string): Promise<void> {
     const loaded = await inTurn(() => load(owner));
     if (current !== owner) return;
+    unread = false;
     items = loaded;
     publish();
   }
 
-  /** Whether the item is still what the storage holds. If not, `items` is brought up to date. */
-  async function unchanged(item: Item): Promise<boolean> {
+  /** Whether the item still waits. Only tabs that share the storage (`lock`) can have changed it unseen. */
+  async function stillWaits(item: Item): Promise<boolean> {
     if (!options.lock) return true;
-    const same = await inTurn(async () => {
-      if (!(await readIndex()).some((entry) => entry.id === item.id)) return false;
-      return (await storage.getItem(itemKey(item.id))) === JSON.stringify(item);
-    });
-    if (!same) await reload(item.owner);
-    return same;
+    const there = await inTurn(() => stored(item));
+    if (there && isPending(there)) return true;
+    await refresh(item.owner);
+    return false;
   }
 
   // --- requests ----------------------------------------------------------------
@@ -298,7 +325,8 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
   }
 
   function fail(item: Item, error: FailedWrite["error"]): Promise<void> {
-    return save({ ...item, failure: { at: new Date(now()).toISOString(), error } }, "keep");
+    refused.push(item);
+    return update({ ...item, failure: { at: new Date(now()).toISOString(), error } });
   }
 
   /** One pass over what waits. Resolves to whether something is left that a later pass could send. */
@@ -308,7 +336,7 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
     while (current === owner && isOnline()) {
       const item = items.find((candidate) => isPending(candidate) && !held.has(candidate.lane));
       if (!item) break;
-      if (!(await unchanged(item)) || current !== owner || !items.includes(item)) continue;
+      if (!(await stillWaits(item)) || current !== owner || !items.includes(item)) continue;
       if (now() - Date.parse(item.createdAt) > maxAgeMs) {
         await fail(item, { code: EXPIRED, message: EXPIRED_MESSAGE });
         continue;
@@ -321,11 +349,9 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
       const result = await attempt(definition, item.input as InputOf<typeof definition>, item.idempotencyKey, sendTimeoutMs);
       // Someone else is here now. Its key makes sending it again harmless.
       if (current !== owner) return false;
-      // Edited or discarded while it was on its way.
-      if (!items.includes(item)) continue;
       if (result.status !== "refused") {
         settling = [...settling, item];
-        await forget(new Set([item.id]));
+        await forgetSent(item);
         continue;
       }
       const { error } = result;
@@ -335,20 +361,22 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
       }
       if (error.code === "internal" && item.attempts + 1 < maxAttempts) {
         held.add(item.lane);
-        await save({ ...item, attempts: item.attempts + 1 }, "keep");
+        await update({ ...item, attempts: item.attempts + 1 });
         continue;
       }
       await fail(item, { code: error.code, message: error.message, ...(error.details === undefined ? {} : { details: error.details }) });
     }
 
     const sent = settling;
+    const turnedDown = refused;
+    refused = [];
     blocked = stoppedBy;
     publish();
-    if (sent.length > 0) {
+    if (sent.length + turnedDown.length > 0) {
       // They are sent either way, and a slow refetch must not hold up the next pass.
       let limit: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([
-        (async () => options.onSent?.(sent.map(view)))().catch(() => undefined),
+        (async () => options.onSettled?.({ sent: sent.map(view), refused: turnedDown.map(view) }))().catch(() => undefined),
         new Promise((resolve) => {
           limit = setTimeout(resolve, submitTimeoutMs);
         }),
@@ -378,9 +406,9 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
           flushAgain = false;
           await opened;
           const owner = current;
-          if (owner === null || !isOnline()) continue;
-          await reload(owner);
-          if (current !== owner || !items.some(isPending)) continue;
+          if (owner === null) continue;
+          if (unread || (options.lock && isOnline())) await refresh(owner);
+          if (current !== owner || !isOnline() || !items.some(isPending)) continue;
           const left = await sendAll(owner);
           if (left && isOnline() && !flushAgain) schedule();
           else if (!left) misses = 0;
@@ -400,26 +428,29 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
   /** `submit` calls in one lane, one after the other: a slow first must not be overtaken by a quick second. */
   const lanes = new Map<string, Promise<unknown>>();
 
-  async function submitInLane<C extends AnyOperation>(owner: string | null, definition: C, input: InputOf<C>, lane: string, key: string): Promise<SubmitResult<C>> {
-    const mayWait = definition.offline === "queue" && owner !== null;
+  async function submitInLane<C extends AnyOperation>(maker: string | null, definition: C, input: InputOf<C>, lane: string, key: string): Promise<SubmitResult<C>> {
+    // Made before it was known who is here: it belongs to whoever that turns out to be.
+    const madeBy = () => maker ?? current;
+    const queues = definition.offline === "queue";
     // Someone else signed in while it waited its turn: a request would carry their token.
-    const left = current !== owner;
-    if (left && !mayWait) throw new OpError("unauthenticated");
-    const behind = !left && mayWait && items.some((item) => isPending(item) && item.lane === lane);
+    const left = current !== madeBy();
+    if (left && !queues) throw new OpError("unauthenticated");
+    const behind = !left && queues && items.some((item) => isPending(item) && item.lane === lane);
     if (!behind && !left) {
       const result = isOnline() ? await attempt(definition, input, key, submitTimeoutMs) : ({ status: "refused", error: unreachable() } as const);
       if (result.status === "done") return { queued: false, data: result.data as CallResult<C>, journalId: result.journalId };
       if (result.status === "awaiting_confirmation") {
         return { queued: false, data: { status: result.status, journalId: result.journalId, message: result.message } as unknown as CallResult<C>, journalId: result.journalId };
       }
-      if (!mayWait || !isTransient(result.error)) throw result.error;
+      if (!queues || madeBy() === null || !isTransient(result.error)) throw result.error;
     }
+    const owner = madeBy()!;
     if (current === owner && items.filter(isPending).length >= maxPending) {
       throw new OpError(QUEUE_FULL, { limit: maxPending }, QUEUE_FULL_MESSAGE);
     }
     const item: Item = {
       id: newIdempotencyKey(),
-      owner: owner!,
+      owner,
       name: definition.name,
       input,
       idempotencyKey: key,
@@ -428,13 +459,13 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
       attempts: 0,
     };
     try {
-      await save(item, "last");
+      await append(item);
     } catch (error) {
       // Not kept, so it must not look kept.
       throw unreachable(error);
     }
     if (behind) void run();
-    else if (!left && isOnline() && !running) schedule();
+    else if (current === owner && isOnline() && !running) schedule();
     return { queued: true, id: item.id };
   }
 
@@ -445,7 +476,7 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
   }
 
   async function sendAgain(item: Item): Promise<void> {
-    await save({ ...item, failure: undefined, attempts: 0, createdAt: new Date(now()).toISOString() }, "last");
+    await append({ ...item, failure: undefined, attempts: 0, createdAt: new Date(now()).toISOString() });
     misses = 0;
     void run();
   }
@@ -453,11 +484,16 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
   return {
     open(owner) {
       if (owner === current) return opened;
+      // A request made before it was known who is here is this person's own.
+      if (current !== null) {
+        for (const controller of requests) controller.abort();
+        requests = new Set();
+      }
       current = owner;
-      for (const controller of requests) controller.abort();
-      requests = new Set();
+      unread = false;
       items = [];
       settling = [];
+      refused = [];
       blocked = null;
       misses = 0;
       clearTimeout(timer);
@@ -469,7 +505,9 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
             items = loaded;
             publish();
           },
-          () => undefined,
+          () => {
+            if (current === owner) unread = true;
+          },
         );
         void opened.then(run);
       } else {

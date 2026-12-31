@@ -15,6 +15,7 @@ import { createQueryClient } from "@/client/lib/queryClient";
 const mockNotify = jest.fn();
 const mockPush = jest.fn();
 const mockProvider = { current: null as string | null };
+const mockUnread = { current: false };
 const mockAuthState = { current: "unauthenticated" as "loading" | "authenticated" | "unauthenticated" };
 
 jest.mock("@mrmeg/expo-ui/state", () => {
@@ -40,7 +41,8 @@ jest.mock("@/client/features/auth/provider", () => ({
 }));
 
 jest.mock("@/client/features/auth/stores/authStore", () => ({
-  useAuthStore: (select: (store: { state: string }) => unknown) => select({ state: mockAuthState.current }),
+  useAuthStore: (select: (store: { state: string; sessionUnread: boolean }) => unknown) =>
+    select({ state: mockAuthState.current, sessionUnread: mockUnread.current }),
 }));
 
 const mockOnline = { current: true };
@@ -102,6 +104,7 @@ beforeEach(() => {
   mockPush.mockReset();
   mockProvider.current = null;
   mockAuthState.current = "unauthenticated";
+  mockUnread.current = false;
 });
 
 describe("states", () => {
@@ -258,6 +261,77 @@ describe("the board", () => {
     expect(mockRequests.find((request) => request.name === "tasks.addSamples")?.body).toEqual({
       titles: ["tasks.samples.first", "tasks.samples.second", "tasks.samples.third"],
     });
+  });
+});
+
+describe("on a weak signal", () => {
+  const unreachable = { status: 401, body: { error: { code: "unauthenticated", message: "Sign in, then try again." } } };
+  const boardReads = () => mockRequests.filter((request) => request.name === "tasks.board").length;
+
+  beforeEach(() => {
+    mockProvider.current = "cognito";
+    mockAuthState.current = "authenticated";
+  });
+
+  it("opened as the last person with no token: neither signed out nor asked again and again", async () => {
+    mockUnread.current = true;
+    mockRoutes.set("tasks.board", () => unreachable);
+    await renderScreen();
+    expect(await screen.findByText("tasks.errorTitle")).toBeTruthy();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.queryByText("tasks.signedOutTitle")).toBeNull();
+    expect(boardReads()).toBe(1);
+  });
+
+  it("asks once more when a signed-in person is refused, and no more", async () => {
+    mockRoutes.set("tasks.board", () => unreachable);
+    await renderScreen();
+    expect(await screen.findByText("tasks.signedOutTitle")).toBeTruthy();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(boardReads()).toBe(2);
+  });
+
+  it("a change refused as stale reads the board again, so the next tap works", async () => {
+    let version = 1;
+    let doneAt: string | null = null;
+    mockRoutes.set("tasks.board", () => {
+      const task = { ...row(A, "Water the plants", doneAt), version };
+      return ok(doneAt ? board([], [task]) : board([task]));
+    });
+    mockRoutes.set("tasks.complete", (body) => {
+      if ((body as { expectedVersion: number }).expectedVersion !== version) {
+        return { status: 409, body: { error: { code: "task_changed", message: "This task changed." } } };
+      }
+      doneAt = DONE_AT;
+      version += 1;
+      return ok({ ...row(A, "Water the plants", doneAt), version }, "journal-1");
+    });
+    await renderScreen();
+    await screen.findByText("Water the plants");
+    version = 3; // Someone else changed it meanwhile.
+
+    await fireEvent.press(screen.getByRole("checkbox"));
+    await waitFor(() => expect(mockNotify).toHaveBeenCalledWith("This task changed."));
+    await waitFor(() => expect(boardReads()).toBe(2));
+    await fireEvent.press(screen.getByRole("checkbox"));
+    await waitFor(() => expect(screen.getByText("tasks.doneSection")).toBeTruthy());
+    expect(mockRequests.filter((request) => request.name === "tasks.complete").map((request) => request.body)).toEqual([
+      { id: A, expectedVersion: 1 },
+      { id: A, expectedVersion: 3 },
+    ]);
+  });
+
+  it("a saved change stays on screen when the read after it fails", async () => {
+    let reads = 0;
+    mockRoutes.set("tasks.board", () => (++reads === 1 ? ok(board([row(A, "Water the plants")])) : { status: 504, body: {} }));
+    mockRoutes.set("tasks.create", (body) => ok(row((body as { id: string }).id, "Call mum"), "journal-create"));
+    await renderScreen();
+    await screen.findByText("Water the plants");
+    await fireEvent.changeText(screen.getByTestId("tasks-new-title"), "Call mum");
+    await fireEvent.press(screen.getByTestId("tasks-add"));
+    await waitFor(() => expect(reads).toBe(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByText("Call mum")).toBeTruthy();
   });
 });
 
