@@ -17,6 +17,7 @@ import { ResetPasswordForm } from "./ResetPasswordForm";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
 import { useAuth } from "../hooks/useAuth";
 import {
+  getAuthProvider,
   getSocialAuthProviders,
   isAuthError,
   type AuthErrorCode,
@@ -67,6 +68,12 @@ type AuthScreenState = {
   socialPending: boolean;
   /** The person has been on another step (`AuthStepMovedContext`). */
   moved: boolean;
+  /**
+   * Counts the codes that are no use any more: refused, or replaced by a new one.
+   * The code field starts empty for each, since a code typed or pasted after the
+   * old digits would be cut back to them.
+   */
+  codeRound: number;
 };
 
 function createInitialAuthScreenState(initialView: AuthView): AuthScreenState {
@@ -84,6 +91,7 @@ function createInitialAuthScreenState(initialView: AuthView): AuthScreenState {
     verifyOrigin: "sign-up",
     socialPending: false,
     moved: false,
+    codeRound: 0,
   };
 }
 
@@ -126,11 +134,14 @@ async function isSignedInAfterAll(): Promise<boolean> {
   return useAuthStore.getState().state === "authenticated";
 }
 
-/** The provider errors with words of our own, in every form. */
+/**
+ * The provider errors with words of our own, in every form. Not
+ * `incorrectCredentials`: Cognito answers it to codes, resets and resends too, and
+ * only the password form has a password to be wrong.
+ */
 const ERROR_KEYS: Partial<Record<AuthErrorCode, string>> = {
   codeExpired: "errors.codeExpired",
   codeMismatch: "errors.codeMismatch",
-  incorrectCredentials: "errors.incorrectCredentials",
   invalidPassword: "errors.invalidPassword",
   limitExceeded: "errors.tooManyAttempts",
   userExists: "errors.userExists",
@@ -139,8 +150,14 @@ const ERROR_KEYS: Partial<Record<AuthErrorCode, string>> = {
 
 /** What to say about a failed request: our words, else the provider's, else `fallback`. */
 function describeError(err: any, t: (key: string) => string, fallback: string): string {
+  if (isAuthError(err) && err.code === "incorrectCredentials") return t(fallback);
   const key = isAuthError(err) ? ERROR_KEYS[err.code] : undefined;
   return key ? t(key) : err?.message || t(fallback);
+}
+
+/** The provider looked at the code and refused it; a request that never arrived leaves it good. */
+function isCodeRefused(err: unknown): boolean {
+  return isAuthError(err) && ["codeMismatch", "codeExpired", "incorrectCredentials"].includes(err.code);
 }
 
 export function AuthScreen({
@@ -169,6 +186,12 @@ export function AuthScreen({
    */
   const socialProviders = useMemo(() => getSocialAuthProviders(), []);
 
+  /**
+   * Clerk's client has no email codes (`unsupported`), so its forms ask for a
+   * password and do not offer one.
+   */
+  const emailCodes = getAuthProvider() !== "clerk";
+
   const [authScreenState, setAuthScreenState] = useState<AuthScreenState>(() =>
     createInitialAuthScreenState(initialView)
   );
@@ -182,6 +205,7 @@ export function AuthScreen({
     forgotPasswordSuccess,
     resetPasswordSuccess,
     resending,
+    codeRound,
     postVerifyDestination,
     verifyOrigin,
     socialPending,
@@ -199,6 +223,10 @@ export function AuthScreen({
       moved: current.moved || (changes.view !== undefined && changes.view !== current.view),
     }));
   };
+
+  /** Empty the code field and put the person back in it (`codeRound`). */
+  const startCodeOver = () =>
+    setAuthScreenState((current) => ({ ...current, codeRound: current.codeRound + 1 }));
 
   /**
    * A redirect sign-in that fails after leaving the app comes back as a
@@ -260,7 +288,11 @@ export function AuthScreen({
         return;
       }
 
-      update({ error: describeError(err, t, "errors.signInFailed") });
+      // The way out it names has to be on the form.
+      const wrongPassword = emailCodes ? "errors.incorrectCredentials" : "errors.incorrectCredentialsNoCode";
+      update({
+        error: code === "incorrectCredentials" ? t(wrongPassword) : describeError(err, t, "errors.signInFailed"),
+      });
     } finally {
       update({ loading: false });
     }
@@ -354,8 +386,11 @@ export function AuthScreen({
       onAuthenticated?.();
     } catch (err: any) {
       // Amplify keeps the pending challenge in memory only: after a reload
-      // there is nothing to confirm, and a new code is the way out.
-      update({ error: describeError(err, t, "errors.confirmCodeFailed") });
+      // there is nothing to confirm, and a new code is the way out. Cognito's
+      // answer to a challenge that ran out is `incorrectCredentials`.
+      const ranOut = isAuthError(err) && err.code === "incorrectCredentials";
+      update({ error: ranOut ? t("errors.codeExpired") : describeError(err, t, "errors.confirmCodeFailed") });
+      if (isCodeRefused(err)) startCodeOver();
     } finally {
       update({ loading: false });
     }
@@ -368,6 +403,7 @@ export function AuthScreen({
 
     try {
       await signInWithEmailCode({ email: pendingEmail });
+      startCodeOver();
     } catch (err: any) {
       update({ error: describeError(err, t, "errors.sendCodeFailed") });
     } finally {
@@ -516,6 +552,7 @@ export function AuthScreen({
     } catch (err: any) {
       logDev("Verification error:", err);
       update({ error: describeError(err, t, "errors.confirmCodeFailed") });
+      if (isCodeRefused(err)) startCodeOver();
     } finally {
       update({ loading: false });
     }
@@ -528,6 +565,7 @@ export function AuthScreen({
 
     try {
       await resendCode(pendingEmail);
+      startCodeOver();
     } catch (err: any) {
       update({ error: describeError(err, t, "errors.sendCodeFailed") });
     } finally {
@@ -577,6 +615,7 @@ export function AuthScreen({
       update({ resetPasswordSuccess: true });
     } catch (err: any) {
       update({ error: describeError(err, t, "errors.resetFailed") });
+      if (isCodeRefused(err)) startCodeOver();
     } finally {
       update({ loading: false });
     }
@@ -633,16 +672,17 @@ export function AuthScreen({
       forgotPasswordSuccess={forgotPasswordSuccess}
       resetPasswordSuccess={resetPasswordSuccess}
       resending={resending}
+      codeRound={codeRound}
       postVerifyDestination={postVerifyDestination}
       socialPending={socialPending}
       socialProviders={socialProviders}
       onSignIn={handleSignIn}
-      onEmailCodeSignIn={handleContinueWithEmail}
+      onEmailCodeSignIn={emailCodes ? handleContinueWithEmail : undefined}
       onConfirmSignInCode={handleConfirmSignInCode}
       onResendSignInCode={handleResendSignInCode}
       onSocialSignIn={handleSocialSignIn}
       onSignUp={handleSignUp}
-      onPasswordlessSignUp={handlePasswordlessSignUp}
+      onPasswordlessSignUp={emailCodes ? handlePasswordlessSignUp : undefined}
       onVerify={handleVerify}
       onResendCode={handleResendCode}
       onForgotPassword={handleForgotPassword}
@@ -728,6 +768,7 @@ function AuthViewFields({
   forgotPasswordSuccess,
   resetPasswordSuccess,
   resending,
+  codeRound,
   postVerifyDestination,
   socialPending,
   socialProviders,
@@ -755,16 +796,17 @@ function AuthViewFields({
   forgotPasswordSuccess: boolean;
   resetPasswordSuccess: boolean;
   resending: boolean;
+  codeRound: number;
   postVerifyDestination: PostVerifyDestination;
   socialPending: boolean;
   socialProviders: SocialAuthProviderName[];
   onSignIn: (data: { email: string; password: string }) => Promise<void>;
-  onEmailCodeSignIn: (data: { email: string }) => Promise<void>;
+  onEmailCodeSignIn?: (data: { email: string }) => Promise<void>;
   onConfirmSignInCode: (code: string) => Promise<void>;
   onResendSignInCode: () => Promise<void>;
   onSocialSignIn: (provider: "google" | "apple" | "github") => Promise<void>;
   onSignUp: (data: { name: string; email: string; password: string }) => Promise<void>;
-  onPasswordlessSignUp: (data: { name: string; email: string }) => Promise<void>;
+  onPasswordlessSignUp?: (data: { name: string; email: string }) => Promise<void>;
   onVerify: (code: string) => Promise<void>;
   onResendCode: () => Promise<void>;
   onForgotPassword: (email: string) => Promise<void>;
@@ -816,6 +858,7 @@ function AuthViewFields({
         <VerifyEmailForm
           email={pendingEmail}
           codeLength={EMAIL_OTP_CODE_LENGTH}
+          codeRound={codeRound}
           onVerify={onConfirmSignInCode}
           onResendCode={onResendSignInCode}
           onChangeEmail={goToSignIn}
@@ -832,6 +875,7 @@ function AuthViewFields({
       {view === "verify-email" && (
         <VerifyEmailForm
           email={pendingEmail}
+          codeRound={codeRound}
           onVerify={onVerify}
           onResendCode={onResendCode}
           onChangeEmail={
@@ -869,6 +913,7 @@ function AuthViewFields({
 
       {view === "reset-password" && (
         <ResetPasswordForm
+          codeRound={codeRound}
           onSubmit={onResetPassword}
           onBack={goToSignIn}
           loading={loading}

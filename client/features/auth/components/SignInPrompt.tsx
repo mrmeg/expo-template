@@ -29,14 +29,15 @@ export function SignInPrompt() {
     () => Platform.OS === "web" && Dimensions.get("window").width >= DIALOG_FROM,
   );
 
-  // A provider's page or another tab can finish the sign-in without this form.
-  useEffect(
-    () =>
-      useAuthStore.subscribe((state) => {
-        if (state.state === "authenticated") closeSignIn();
-      }),
-    [],
-  );
+  // A provider's page or another tab can finish the sign-in without this form, and
+  // the session can finish loading between the tap and this chunk's arrival.
+  useEffect(() => {
+    const closeIfIn = ({ state }: { state: string }) => {
+      if (state === "authenticated") closeSignIn();
+    };
+    closeIfIn(useAuthStore.getState());
+    return useAuthStore.subscribe(closeIfIn);
+  }, []);
 
   const setOpen = (next: boolean) => {
     if (!next) closeSignIn();

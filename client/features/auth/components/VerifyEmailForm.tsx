@@ -20,6 +20,8 @@ export interface VerifyEmailFormProps {
   resending?: boolean;
   error?: string;
   codeLength?: number;
+  /** Change it to empty the code field and focus it: the code in it was refused or replaced. */
+  codeRound?: number;
   title?: string;
   description?: string;
   /**
@@ -44,6 +46,7 @@ export function VerifyEmailForm({
   resending = false,
   error,
   codeLength = 6,
+  codeRound,
   // No default: `title` must stay undefined so the i18n fallback below applies.
   title,
   description,
@@ -90,6 +93,7 @@ export function VerifyEmailForm({
     >
       {/* The last digit sends it: the code has nothing after it to fill in. */}
       <AuthCodeField
+        key={codeRound}
         ref={codeRef}
         testID="verify-email-code-input"
         label={t("auth.verificationCode")}

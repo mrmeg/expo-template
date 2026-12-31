@@ -74,4 +74,13 @@ describe("SignInPrompt", () => {
     expect(useSignInPrompt.getState().open).toBe(false);
     expect(screen.queryByTestId("sheet")).toBeNull();
   });
+
+  it("does not open over someone whose session loaded after the tap", async () => {
+    windowIs(390);
+    useAuthStore.setState({ state: "authenticated" } as never);
+    await render(<SignInPrompt />);
+
+    expect(useSignInPrompt.getState().open).toBe(false);
+    expect(screen.queryByTestId("sheet")).toBeNull();
+  });
 });

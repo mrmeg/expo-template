@@ -99,6 +99,7 @@ const en = {
     nameTooShort: "Name must be at least 2 characters",
     passwordMinLength: "Password must be at least {{count}} characters",
     incorrectCredentials: "That email and password don't match. Check both, or get a code by email.",
+    incorrectCredentialsNoCode: "That email and password don't match. Check both and try again.",
     userNotFound: "There is no account with this email.",
     userExists: "This email already has an account. Sign in instead.",
     invalidPassword: "That password isn't strong enough. Try a longer one, with numbers and symbols.",

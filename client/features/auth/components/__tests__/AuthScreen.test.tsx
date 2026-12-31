@@ -318,6 +318,85 @@ describe("AuthScreen", () => {
     expect(screen.queryByText("raw message")).toBeNull();
   });
 
+  describe("a code that is no use any more", () => {
+    const codeField = () => screen.getByTestId("verify-email-code-input");
+    async function atTheCode() {
+      mockExistingAccount();
+      mockAuth.signInWithEmailCode.mockResolvedValue({ status: "codeSent" });
+      await render(<AuthScreen />);
+      await requestEmailCode();
+    }
+
+    it("leaves an empty field when it is refused, so the next one goes out whole", async () => {
+      mockAuth.confirmSignInCode.mockRejectedValue(new AuthError("codeMismatch", "raw message"));
+      await atTheCode();
+      await fireEvent.changeText(codeField(), "11111111");
+
+      expect(codeField().props.value).toBe("");
+      expect(codeField().props.autoFocus).toBe(true);
+      expect(screen.getByText("errors.codeMismatch")).toBeTruthy();
+
+      await fireEvent.changeText(codeField(), "22222222");
+      expect(mockAuth.confirmSignInCode).toHaveBeenLastCalledWith({ code: "22222222" });
+    });
+
+    it("leaves an empty field when another one is sent", async () => {
+      await atTheCode();
+      await fireEvent.changeText(codeField(), "1234");
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+
+      expect(codeField().props.value).toBe("");
+    });
+
+    it("keeps the digits when the request never got through", async () => {
+      mockAuth.confirmSignInCode.mockRejectedValue(new AuthError("unknown", "Network error"));
+      await atTheCode();
+      await fireEvent.changeText(codeField(), "12345678");
+
+      expect(codeField().props.value).toBe("12345678");
+    });
+
+    it("says the code ran out, not that a password is wrong", async () => {
+      mockAuth.confirmSignInCode.mockRejectedValue(new AuthError("incorrectCredentials", "Invalid session for the user."));
+      await atTheCode();
+      await fireEvent.changeText(codeField(), "12345678");
+
+      expect(screen.getByText("errors.codeExpired")).toBeTruthy();
+      expect(screen.queryByText("errors.incorrectCredentials")).toBeNull();
+    });
+  });
+
+  describe("on Clerk, which has no email codes", () => {
+    const ENV = ["EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY", "EXPO_PUBLIC_AUTH_PROVIDER"] as const;
+    const before = ENV.map((name) => process.env[name]);
+    beforeEach(() => {
+      process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_x";
+      process.env.EXPO_PUBLIC_AUTH_PROVIDER = "clerk";
+    });
+    afterEach(() => {
+      ENV.forEach((name, index) => {
+        if (before[index] === undefined) delete process.env[name];
+        else process.env[name] = before[index];
+      });
+    });
+
+    it("asks for a password and promises no code", async () => {
+      mockAuth.signIn.mockRejectedValue(new AuthError("incorrectCredentials", "raw message"));
+      await render(<AuthScreen />);
+
+      expect(screen.queryByTestId("sign-in-email-code-button")).toBeNull();
+      expect(screen.queryByTestId("sign-in-use-code-button")).toBeNull();
+      await fireEvent.changeText(screen.getByTestId("sign-in-email-input"), EMAIL);
+      await fireEvent.changeText(screen.getByTestId("sign-in-password-input"), PASSWORD);
+      await fireEvent.press(screen.getByTestId("sign-in-submit-button"));
+      expect(screen.getByText("errors.incorrectCredentialsNoCode")).toBeTruthy();
+
+      await fireEvent.press(screen.getByText("auth.signUp"));
+      expect(screen.queryByTestId("sign-up-passwordless-button")).toBeNull();
+      expect(screen.getByTestId("sign-up-password-input")).toBeTruthy();
+    });
+  });
+
   it("returns to sign-in from the code view", async () => {
     mockExistingAccount();
     mockAuth.signInWithEmailCode.mockResolvedValue({ status: "needsConfirmation" });

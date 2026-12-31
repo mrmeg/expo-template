@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, type ComponentRef } from "react";
-import { View, Platform } from "react-native";
+import { AccessibilityInfo, View, Platform } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
@@ -19,21 +19,28 @@ export const AuthTitleLevelContext = createContext<1 | 2>(1);
 
 /**
  * Whether the person came to this step from another one. The control they used is
- * gone then, so on web the new step takes the focus and shows from its title, and
- * a code field is ready to type in. Not on arrival: a page never takes the focus.
+ * gone then, so on web the new step takes the focus and shows from its title, on
+ * native its title is announced, and a code field is ready to type in. Not on arrival: a page never takes the focus.
  * `AuthScreen` sets it.
  */
 export const AuthStepMovedContext = createContext(false);
 
 /** The top of a new step on web: in view, and read out unless one of its fields has the focus. */
-function useStepStart() {
+function useStepStart(title: React.ReactNode) {
   const moved = useContext(AuthStepMovedContext);
   const ref = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
-    if (!moved || Platform.OS !== "web") return;
+    if (!moved) return;
+    if (Platform.OS !== "web") {
+      // The control VoiceOver or TalkBack stood on is gone, and nothing else says so.
+      if (typeof title === "string") AccessibilityInfo.announceForAccessibility(title);
+      return;
+    }
     const top = ref.current as unknown as HTMLElement | null;
     if (!(document.activeElement instanceof HTMLInputElement)) top?.focus?.({ preventScroll: true });
     top?.scrollIntoView?.({ block: "nearest" });
+    // Once a step: its title changing under the person is not a new one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moved]);
   return moved && Platform.OS === "web" ? { ref, tabIndex: -1 as const } : { ref };
 }
@@ -88,7 +95,7 @@ export function AuthFormCard({
   const handleScroll = useScreenScrollHandler();
   const styles = authFormStyles(theme);
   const titleLevel = useContext(AuthTitleLevelContext);
-  const stepStart = useStepStart();
+  const stepStart = useStepStart(title);
 
   const form = (
     <View style={styles.formWrapper}>

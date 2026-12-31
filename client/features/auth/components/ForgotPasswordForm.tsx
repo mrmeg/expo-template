@@ -54,7 +54,9 @@ export function ForgotPasswordForm({
 
   if (success) {
     return (
+      // A step of its own, so its title takes the focus (`AuthStepMovedContext`).
       <AuthFormCard
+        key="done"
         embedded={embedded}
         logo={logo}
         title={t("auth.checkYourEmail")}

@@ -20,6 +20,8 @@ export interface ResetPasswordFormProps {
   description?: string;
   minPasswordLength?: number;
   codeLength?: number;
+  /** Change it to empty the code field and focus it: the code in it was refused or replaced. */
+  codeRound?: number;
   /** Logo element above the title */
   logo?: React.ReactNode;
   /** Set to true when form is embedded in a parent scroll view */
@@ -36,6 +38,7 @@ export function ResetPasswordForm({
   description,
   minPasswordLength = 8,
   codeLength = 6,
+  codeRound,
   logo,
   embedded = false,
 }: ResetPasswordFormProps) {
@@ -70,7 +73,9 @@ export function ResetPasswordForm({
 
   if (success) {
     return (
+      // A step of its own, so its title takes the focus (`AuthStepMovedContext`).
       <AuthFormCard
+        key="done"
         embedded={embedded}
         logo={logo}
         title={t("auth.passwordResetSuccess")}
@@ -90,6 +95,7 @@ export function ResetPasswordForm({
       description={description ?? t("auth.resetYourPasswordDescription")}
     >
       <AuthCodeField
+        key={codeRound}
         ref={codeRef}
         testID="reset-password-code-input"
         label={t("auth.verificationCode")}

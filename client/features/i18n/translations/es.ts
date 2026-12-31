@@ -102,6 +102,7 @@ const es = {
     nameTooShort: "El nombre debe tener al menos 2 caracteres",
     passwordMinLength: "La contrase\u00f1a debe tener al menos {{count}} caracteres",
     incorrectCredentials: "El correo y la contraseña no coinciden. Revísalos o pide un código por correo.",
+    incorrectCredentialsNoCode: "El correo y la contraseña no coinciden. Revísalos e inténtalo de nuevo.",
     userNotFound: "No hay ninguna cuenta con este correo.",
     userExists: "Este correo ya tiene una cuenta. Inicia sesión.",
     invalidPassword: "Esa contraseña no es lo bastante segura. Prueba una más larga, con números y símbolos.",
