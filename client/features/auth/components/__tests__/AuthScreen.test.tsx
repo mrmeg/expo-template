@@ -42,6 +42,7 @@ jest.mock("../../hooks/useAuth", () => ({
 }));
 
 import { AuthScreen } from "../AuthScreen";
+import { VerifyEmailForm } from "../VerifyEmailForm";
 import { NativeHeaderScrollProvider } from "@/client/lib/navigation/nativeHeaderScroll";
 import { AuthError } from "../../provider";
 import { useAuthStore } from "../../stores/authStore";
@@ -562,12 +563,16 @@ describe("AuthScreen", () => {
       await fireEvent.press(screen.getByTestId("sign-in-social-apple-button"));
       expect(mockAuth.signInWithProvider).toHaveBeenCalledWith("apple");
 
-      // What a `signInWithRedirect_failure` Hub event turns into.
-      await act(async () => {
-        useAuthStore.setState({ error: "Sign in didn't finish. Please try again." } as never);
-      });
+      // What a `signInWithRedirect_failure` Hub event turns into. Twice: the second says the same.
+      const fail = () => act(async () => useAuthStore.getState().setError("errors.signInUnfinished"));
+      await fail();
+      expect(screen.getByText("errors.signInUnfinished")).toBeTruthy();
+      expect(screen.queryByText("auth.socialSignInPending")).toBeNull();
 
-      expect(screen.getByText("Sign in didn't finish. Please try again.")).toBeTruthy();
+      await fireEvent.press(screen.getByTestId("sign-in-social-apple-button"));
+      expect(screen.queryByText("errors.signInUnfinished")).toBeNull();
+      await fail();
+      expect(screen.getByText("errors.signInUnfinished")).toBeTruthy();
       expect(screen.queryByText("auth.socialSignInPending")).toBeNull();
     });
 
@@ -794,6 +799,82 @@ describe("AuthScreen", () => {
     await fireEvent.press(screen.getByText("auth.resendCodeLink"));
 
     expect(mockAuth.resendCode).toHaveBeenNthCalledWith(2, EMAIL);
+  });
+
+  describe("one request at a time", () => {
+    /** A request that stays out until `done`. */
+    const pending = () => {
+      let done: (value: unknown) => void = () => {};
+      return { promise: new Promise((resolve) => (done = resolve)), done: (value?: unknown) => done(value) };
+    };
+    const codeField = () => screen.getByTestId("verify-email-code-input");
+
+    it("the last digit, the return key and the button send a code once", async () => {
+      mockExistingAccount();
+      mockAuth.signInWithEmailCode.mockResolvedValue({ status: "needsConfirmation" });
+      const confirming = pending();
+      mockAuth.confirmSignInCode.mockReturnValue(confirming.promise);
+      await render(<AuthScreen />);
+      await requestEmailCode();
+
+      const { onSubmitEditing } = codeField().props;
+      const { onPress, onClick } = screen.getByTestId("verify-email-submit-button").props;
+      await fireEvent.changeText(codeField(), "12345678");
+      // Handlers of the render before the tap, as two events in one frame reach them.
+      await act(async () => {
+        onSubmitEditing?.({ nativeEvent: { text: "12345678" } });
+        (onPress ?? onClick)?.({ nativeEvent: {}, stopPropagation: () => {} });
+      });
+      expect(mockAuth.confirmSignInCode).toHaveBeenCalledTimes(1);
+      await act(async () => confirming.done({ status: "complete" }));
+    });
+
+    it("no code goes out while a new one is on its way", async () => {
+      mockExistingAccount();
+      mockAuth.signInWithEmailCode.mockResolvedValueOnce({ status: "needsConfirmation" });
+      mockAuth.confirmSignInCode.mockResolvedValue({ status: "complete" });
+      await render(<AuthScreen />);
+      await requestEmailCode();
+
+      const { onChangeText } = codeField().props;
+      mockAuth.signInWithEmailCode.mockImplementationOnce(async () => {
+        onChangeText("12345678");
+        return { status: "needsConfirmation" };
+      });
+      await fireEvent.press(screen.getByText("auth.resendCodeLink"));
+      expect(mockAuth.confirmSignInCode).not.toHaveBeenCalled();
+
+      await fireEvent.changeText(codeField(), "87654321");
+      expect(mockAuth.confirmSignInCode).toHaveBeenCalledWith({ code: "87654321" });
+    });
+
+    it("the code field and its button rest while a new code is on its way", async () => {
+      await render(<VerifyEmailForm email={EMAIL} resending />);
+      expect(codeField().props.editable).toBe(false);
+      expect(screen.getByTestId("verify-email-submit-button")).toBeDisabled();
+    });
+  });
+
+  it("says why the person is back at sign-in, in words of our own only", async () => {
+    useAuthStore.setState({ error: "errors.sessionExpired" });
+    const { unmount } = await render(<AuthScreen />);
+    expect(screen.getByText("errors.sessionExpired")).toBeTruthy();
+    await unmount();
+    useAuthStore.setState({ error: "raw provider words" });
+    await render(<AuthScreen />);
+    expect(screen.queryByText("raw provider words")).toBeNull();
+  });
+
+  it("signed in but unread after a verified email stays put and says so", async () => {
+    mockAuth.signIn.mockResolvedValueOnce({ status: "needsConfirmation" });
+    mockAuth.confirmSignUp.mockResolvedValue({ status: "complete", autoSignedIn: false });
+    mockAuth.signIn.mockRejectedValueOnce(new AuthError("sessionUnread", "raw message"));
+    const onAuthenticated = jest.fn();
+    await render(<AuthScreen onAuthenticated={onAuthenticated} />);
+    await submitSignIn();
+    await fireEvent.changeText(screen.getByTestId("verify-email-code-input"), "123456");
+    expect(screen.getByText("errors.sessionUnread")).toBeTruthy();
+    expect(onAuthenticated).not.toHaveBeenCalled();
   });
 
   it("keeps development logging behind logDev", () => {

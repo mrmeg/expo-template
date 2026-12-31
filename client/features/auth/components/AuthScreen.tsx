@@ -76,11 +76,11 @@ type AuthScreenState = {
   codeRound: number;
 };
 
-function createInitialAuthScreenState(initialView: AuthView): AuthScreenState {
+function createInitialAuthScreenState(initialView: AuthView, error: string): AuthScreenState {
   return {
     view: initialView,
     loading: false,
-    error: "",
+    error,
     pendingEmail: "",
     pendingPassword: "",
     passwordlessSignUp: false,
@@ -144,6 +144,7 @@ const ERROR_KEYS: Partial<Record<AuthErrorCode, string>> = {
   codeMismatch: "errors.codeMismatch",
   invalidPassword: "errors.invalidPassword",
   limitExceeded: "errors.tooManyAttempts",
+  sessionUnread: "errors.sessionUnread",
   userExists: "errors.userExists",
   userNotFound: "errors.userNotFound",
 };
@@ -158,6 +159,30 @@ function describeError(err: any, t: (key: string) => string, fallback: string): 
 /** The provider looked at the code and refused it; a request that never arrived leaves it good. */
 function isCodeRefused(err: unknown): boolean {
   return isAuthError(err) && ["codeMismatch", "codeExpired", "incorrectCredentials"].includes(err.code);
+}
+
+/** The store's error in our words. The rest of what it can hold is a provider's. */
+function storeErrorText(error: string | null, t: (key: string) => string): string {
+  return error?.startsWith("errors.") ? t(error) : "";
+}
+
+/**
+ * One request at a time, decided at the tap rather than at the next render: the
+ * return key, the last digit and the button all submit, and a new code replaces
+ * the challenge that a code on its way would be checked against.
+ */
+function createLock() {
+  let taken = false;
+  return <Args extends unknown[]>(run: (...args: Args) => Promise<void>) =>
+    async (...args: Args): Promise<void> => {
+      if (taken) return;
+      taken = true;
+      try {
+        await run(...args);
+      } finally {
+        taken = false;
+      }
+    };
 }
 
 export function AuthScreen({
@@ -193,8 +218,10 @@ export function AuthScreen({
   const emailCodes = getAuthProvider() !== "clerk";
 
   const [authScreenState, setAuthScreenState] = useState<AuthScreenState>(() =>
-    createInitialAuthScreenState(initialView)
+    // Why the person is back here: the session ran out, or a redirect came back without one.
+    createInitialAuthScreenState(initialView, storeErrorText(useAuthStore.getState().error, t))
   );
+  const [oneAtATime] = useState(createLock);
   const {
     view,
     loading,
@@ -245,11 +272,11 @@ export function AuthScreen({
         if (!storeError || storeError === previous.error) return;
         setAuthScreenState((current) =>
           current.socialPending
-            ? { ...current, socialPending: false, error: storeError }
+            ? { ...current, socialPending: false, error: storeErrorText(storeError, t) || storeError }
             : current,
         );
       }),
-    [],
+    [t],
   );
 
   // Sign In
@@ -402,7 +429,8 @@ export function AuthScreen({
     update({ resending: true, error: "" });
 
     try {
-      await signInWithEmailCode({ email: pendingEmail });
+      const result = await signInWithEmailCode({ email: pendingEmail });
+      if (result.status === "complete") return onAuthenticated?.();
       startCodeOver();
     } catch (err: any) {
       update({ error: describeError(err, t, "errors.sendCodeFailed") });
@@ -420,6 +448,8 @@ export function AuthScreen({
     }
 
     update({ socialPending: true, error: "" });
+    // A second failure says the same as the first, and only a change is heard above.
+    useAuthStore.getState().setError(null);
 
     try {
       if (await isSignedInAfterAll()) return onAuthenticated?.();
@@ -529,6 +559,8 @@ export function AuthScreen({
             update({ view: "sign-in" });
           }
         } catch (signInErr) {
+          // In, though not read yet: the sign-in view would ask for a password that was accepted.
+          if (isAuthError(signInErr) && signInErr.code === "sessionUnread") throw signInErr;
           logDev("Sign-in after verification failed:", signInErr);
           update({ pendingPassword: "", view: "sign-in" }); // Clear stored password
         }
@@ -676,17 +708,17 @@ export function AuthScreen({
       postVerifyDestination={postVerifyDestination}
       socialPending={socialPending}
       socialProviders={socialProviders}
-      onSignIn={handleSignIn}
-      onEmailCodeSignIn={emailCodes ? handleContinueWithEmail : undefined}
-      onConfirmSignInCode={handleConfirmSignInCode}
-      onResendSignInCode={handleResendSignInCode}
-      onSocialSignIn={handleSocialSignIn}
-      onSignUp={handleSignUp}
-      onPasswordlessSignUp={emailCodes ? handlePasswordlessSignUp : undefined}
-      onVerify={handleVerify}
-      onResendCode={handleResendCode}
-      onForgotPassword={handleForgotPassword}
-      onResetPassword={handleResetPassword}
+      onSignIn={oneAtATime(handleSignIn)}
+      onEmailCodeSignIn={emailCodes ? oneAtATime(handleContinueWithEmail) : undefined}
+      onConfirmSignInCode={oneAtATime(handleConfirmSignInCode)}
+      onResendSignInCode={oneAtATime(handleResendSignInCode)}
+      onSocialSignIn={oneAtATime(handleSocialSignIn)}
+      onSignUp={oneAtATime(handleSignUp)}
+      onPasswordlessSignUp={emailCodes ? oneAtATime(handlePasswordlessSignUp) : undefined}
+      onVerify={oneAtATime(handleVerify)}
+      onResendCode={oneAtATime(handleResendCode)}
+      onForgotPassword={oneAtATime(handleForgotPassword)}
+      onResetPassword={oneAtATime(handleResetPassword)}
       goToSignIn={goToSignIn}
       goToSignUp={goToSignUp}
       goToForgotPassword={goToForgotPassword}

@@ -21,6 +21,49 @@ async function requireAuthClient(): Promise<AuthClient> {
  */
 const SESSION_CHANGED = { force: true } as const;
 
+/** Waits before each new read of a session the provider has just made. */
+const READ_AGAIN_AFTER_MS = [300, 1_200];
+
+/** The provider signed someone in and nobody has been able to read the session since. */
+let signedInUnread = false;
+
+/**
+ * Read the session the provider has just made. Resolves only when the store has
+ * the person, so that a caller that closes a form or opens a page is right to;
+ * else rejects with `sessionUnread`.
+ */
+async function openSession(): Promise<void> {
+  const read = async () => {
+    await useAuthStore.getState().initialize(SESSION_CHANGED);
+    return useAuthStore.getState().state === "authenticated";
+  };
+  signedInUnread = true;
+  let known = await read();
+  for (const wait of READ_AGAIN_AFTER_MS) {
+    if (known) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    known = await read();
+  }
+  if (!known) throw new AuthError("sessionUnread", "Signed in, but the session could not be read");
+  signedInUnread = false;
+}
+
+/**
+ * The next try after `sessionUnread`. The password or the code was accepted and
+ * a code works once, so read the session again rather than send it again. False
+ * when there is nothing to resume.
+ */
+async function resumeSession(): Promise<boolean> {
+  if (!signedInUnread) return false;
+  await useAuthStore.getState().initialize(SESSION_CHANGED);
+  const { state, sessionUnread } = useAuthStore.getState();
+  if (state !== "authenticated" && sessionUnread) {
+    throw new AuthError("sessionUnread", "Signed in, but the session could not be read");
+  }
+  signedInUnread = false;
+  return state === "authenticated";
+}
+
 export function useAuth() {
   const { initialize, setPendingVerificationEmail } = useAuthStore();
 
@@ -37,14 +80,13 @@ export function useAuth() {
    */
   const handleSignIn = useCallback(async ({ email, password }: { email: string; password: string }) => {
     const client = await requireAuthClient();
+    if (await resumeSession()) return { status: "complete" } as const;
     const result = await client.signIn({ email, password });
 
-    if (result.status === "complete") {
-      await initialize(SESSION_CHANGED);
-    }
+    if (result.status === "complete") await openSession();
 
     return result;
-  }, [initialize]);
+  }, []);
 
   /**
    * Start a passwordless sign-in — the provider emails a one-time code.
@@ -53,14 +95,13 @@ export function useAuth() {
    */
   const handleSignInWithEmailCode = useCallback(async ({ email }: { email: string }) => {
     const client = await requireAuthClient();
+    if (await resumeSession()) return { status: "complete" } as const;
     const result = await client.signInWithEmailCode({ email });
 
-    if (result.status === "complete") {
-      await initialize(SESSION_CHANGED);
-    }
+    if (result.status === "complete") await openSession();
 
     return result;
-  }, [initialize]);
+  }, []);
 
   /**
    * Finish the in-flight email-code sign-in. The pending challenge lives in the
@@ -69,12 +110,13 @@ export function useAuth() {
    */
   const handleConfirmSignInCode = useCallback(async ({ code }: { code: string }) => {
     const client = await requireAuthClient();
+    if (await resumeSession()) return { status: "complete" } as const;
     const result = await client.confirmSignInCode({ code });
 
-    await initialize(SESSION_CHANGED);
+    await openSession();
 
     return result;
-  }, [initialize]);
+  }, []);
 
   /**
    * Launch a federated sign-in redirect. Resolves once the browser has the
@@ -101,10 +143,14 @@ export function useAuth() {
     password?: string;
   }) => {
     const client = await requireAuthClient();
+    if (await resumeSession()) return { status: "complete" } as const;
     const result = await client.signUp({ email, password });
 
     if (result.status === "complete") {
       await initialize(SESSION_CHANGED);
+      // Certain that there is none is an answer here: the pool confirmed the
+      // account and made no session. Only a read that failed is tried again.
+      if (useAuthStore.getState().sessionUnread) await openSession();
     } else {
       // Store email for verification screen
       setPendingVerificationEmail(email);
@@ -124,15 +170,14 @@ export function useAuth() {
     code: string;
   }) => {
     const client = await requireAuthClient();
+    if (await resumeSession()) return { status: "complete", autoSignedIn: true } as const;
     const result = await client.confirmSignUp({ email, code });
 
     setPendingVerificationEmail(null);
-    if (result.autoSignedIn) {
-      await initialize(SESSION_CHANGED);
-    }
+    if (result.autoSignedIn) await openSession();
 
     return result;
-  }, [setPendingVerificationEmail, initialize]);
+  }, [setPendingVerificationEmail]);
 
   /**
    * Resend verification code

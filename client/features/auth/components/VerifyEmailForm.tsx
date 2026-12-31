@@ -58,6 +58,8 @@ export function VerifyEmailForm({
   const { t } = useTranslation();
   const { theme } = useTheme();
 
+  // A new code replaces the one a digit typed now would complete.
+  const busy = loading || resending;
   const codeRef = useRef<AuthCodeFieldHandle>(null);
   const [cooldown, setCooldown] = useState(0);
 
@@ -101,10 +103,10 @@ export function VerifyEmailForm({
         onComplete={handleSubmit}
         onSubmitEditing={handleSubmit}
         returnKeyType="go"
-        disabled={loading}
+        disabled={busy}
       />
 
-      <AuthSubmitButton testID="verify-email-submit-button" onPress={handleSubmit} loading={loading}>
+      <AuthSubmitButton testID="verify-email-submit-button" onPress={handleSubmit} loading={loading} disabled={resending}>
         {submitLabel ?? t("auth.verifyEmailButton")}
       </AuthSubmitButton>
 
@@ -116,15 +118,15 @@ export function VerifyEmailForm({
             </SansSerifText>
           </View>
         ) : (
-          <AuthTextLink onPress={handleResend} disabled={loading || resending}>
+          <AuthTextLink onPress={handleResend} disabled={busy}>
             {resending ? t("auth.sending") : t("auth.resendCodeLink")}
           </AuthTextLink>
         )}
         {onChangeEmail && (
-          <AuthTextLink onPress={onChangeEmail} disabled={loading}>{t("auth.useDifferentEmail")}</AuthTextLink>
+          <AuthTextLink onPress={onChangeEmail} disabled={busy}>{t("auth.useDifferentEmail")}</AuthTextLink>
         )}
         {onBack && (
-          <AuthTextLink onPress={onBack} disabled={loading}>{t("auth.backToSignIn")}</AuthTextLink>
+          <AuthTextLink onPress={onBack} disabled={busy}>{t("auth.backToSignIn")}</AuthTextLink>
         )}
       </AuthLinks>
     </AuthFormCard>

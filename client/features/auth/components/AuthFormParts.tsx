@@ -16,16 +16,18 @@ export const AUTH_CONTROL_HEIGHT = 48;
 export function AuthSubmitButton({
   onPress,
   loading,
+  disabled,
   testID,
   children,
 }: {
   onPress?: () => void;
   loading?: boolean;
+  disabled?: boolean;
   testID?: string;
   children: string;
 }) {
   return (
-    <Button preset="default" size="lg" testID={testID} onPress={onPress} loading={loading} disabled={loading} fullWidth style={styles.control}>
+    <Button preset="default" size="lg" testID={testID} onPress={onPress} loading={loading} disabled={loading || disabled} fullWidth style={styles.control}>
       <SansSerifBoldText>{children}</SansSerifBoldText>
     </Button>
   );
