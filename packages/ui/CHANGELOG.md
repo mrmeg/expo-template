@@ -13,7 +13,8 @@ No app code has to change.
   With `fullWidth` the cells share the form's width at touch-target height, so an
   eight-digit code fits a 320 pt phone, where the fixed cells ran off it. The text field
   lies over the cells: a long press offers Paste, a code pasted with a space in it goes in
-  whole, and a screen reader meets one field. Without the prop nothing changes.
+  whole, and a screen reader meets one field. The field's own text stays clear on Android,
+  which draws `transparent` text black. Without the prop nothing changes.
 
 ### Fixed
 
