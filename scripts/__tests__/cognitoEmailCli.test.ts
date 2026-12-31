@@ -12,6 +12,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { UPDATABLE_POOL_FIELDS } from "../apply-cognito-email-templates";
+
 const script = path.resolve(__dirname, "../apply-cognito-email-templates.ts");
 const bun = execFileSync("which", ["bun"], { encoding: "utf8" }).trim();
 
@@ -43,6 +45,13 @@ const refuse = (why) => {
   process.stderr.write("An error occurred (InvalidParameterException) when calling the " + operation + " operation: " + why + "\\n");
   process.exit(254);
 };
+if (args.includes("--generate-cli-skeleton")) {
+  const known = operation === "update-user-pool" ? process.env.COGNITO_TEST_POOL_FIELDS : "SmsMfaConfiguration,SoftwareTokenMfaConfiguration,EmailMfaConfiguration,WebAuthnConfiguration";
+  const skeleton = Object.fromEntries(known.split(",").map((name) => [name, ""]));
+  if (skeleton.SmsConfiguration !== undefined) skeleton.SmsConfiguration = { EumsSms: {} };
+  console.log(JSON.stringify(skeleton));
+  process.exit(0);
+}
 fs.appendFileSync(path.join(dir, "calls.txt"), operation + "\\n");
 const fails = (process.env.COGNITO_TEST_FAIL || "").split(":");
 if (fails[0] === operation && fails[1] === "refuse") refuse("not today");
@@ -64,10 +73,15 @@ else {
     if (settings.MfaConfiguration === "OFF" && email) refuse("Invalid MFA configuration given, can't turn off MFA and configure an MFA together.");
     const routes = pool.AccountRecoverySetting.RecoveryMechanisms.map((route) => route.Name);
     if (email && routes.every((name) => name === "verified_email")) refuse("At least one recovery mechanism other than verified_email should be present.");
+    if (process.env.COGNITO_TEST_LOSES) delete settings[process.env.COGNITO_TEST_LOSES];
     if (email && process.env.COGNITO_TEST_STALE) email.Message = "stale";
     write("mfa", settings);
     write("pool", { ...pool, MfaConfiguration: settings.MfaConfiguration });
   } else process.exit(3);
+}
+if (fails[0] === operation && fails[1] === "internal") {
+  process.stderr.write("An error occurred (InternalErrorException) when calling the " + operation + " operation (reached max retries: 2)\\n");
+  process.exit(254);
 }
 if (fails[0] === operation && fails[1] === "timeout") { process.stderr.write("Read timeout on endpoint URL\\n"); process.exit(255); }
 `;
@@ -88,6 +102,7 @@ const environment = (extra: Record<string, string> = {}) => ({
   PATH: `${directory}${path.delimiter}${process.env.PATH}`,
   TMPDIR: directory,
   COGNITO_TEST_DIR: directory,
+  COGNITO_TEST_POOL_FIELDS: UPDATABLE_POOL_FIELDS.join(","),
   AWS_REGION: "us-east-1",
   EXPO_PUBLIC_USER_POOL_ID: "us-east-1_test",
   EXPO_PUBLIC_APP_NAME: "Acme",
@@ -160,12 +175,62 @@ describe("bun run auth:emails", () => {
   });
 
   it("leaves a pool that asks everyone for a second step as it is", () => {
-    givenPool({ MfaConfiguration: "ON" }, { MfaConfiguration: "ON", SoftwareTokenMfaConfiguration: { Enabled: true } });
+    // Cognito allows no email code as the first step on such a pool; here it is the second.
+    const email = { Subject: "Old", Message: "{####}" };
+    givenPool(
+      { MfaConfiguration: "ON", Policies: { SignInPolicy: { AllowedFirstAuthFactors: ["PASSWORD"] } }, AccountRecoverySetting: { RecoveryMechanisms: [{ Priority: 1, Name: "admin_only" }] } },
+      { MfaConfiguration: "ON", SoftwareTokenMfaConfiguration: { Enabled: true }, EmailMfaConfiguration: email },
+    );
     const { status, out } = run();
 
     expect(status).toBe(0);
-    expect(stored("mfa")).toMatchObject({ MfaConfiguration: "ON", SoftwareTokenMfaConfiguration: { Enabled: true } });
+    expect(stored("mfa")).toMatchObject({
+      MfaConfiguration: "ON",
+      SoftwareTokenMfaConfiguration: { Enabled: true },
+      EmailMfaConfiguration: { Subject: "Your Acme verification code" },
+    });
     expect(out).not.toContain("OPTIONAL");
+    expect(out).not.toContain("Second step");
+  });
+
+  describe("a pool with an optional second step by text message and app", () => {
+    const sms = { SnsCallerArn: "arn:sns", ExternalId: "acme", SnsRegion: "us-east-1" };
+    const mfa = {
+      MfaConfiguration: "OPTIONAL",
+      SmsMfaConfiguration: { SmsAuthenticationMessage: "{####}", SmsConfiguration: sms },
+      SoftwareTokenMfaConfiguration: { Enabled: true },
+    };
+    beforeEach(() => givenPool({ MfaConfiguration: "OPTIONAL", SmsConfiguration: sms }, mfa));
+
+    it("keeps both, and says that email joins them", () => {
+      const { status, out } = run();
+      expect(status).toBe(0);
+      expect(stored("mfa")).toMatchObject(mfa);
+      expect(stored("pool").SmsConfiguration).toEqual(sms);
+      expect(out).toContain("Second step: a code by email is now one of the methods");
+    });
+
+    it("goes back to exactly those", () => {
+      goBack(run({ COGNITO_TEST_FAIL: "set-user-pool-mfa-config:timeout" }).err);
+      expect(stored("mfa")).toEqual({ ...MFA, ...mfa });
+      expect(stored("pool")).toEqual({ ...RESTORED_POOL, MfaConfiguration: "OPTIONAL", SmsConfiguration: sms });
+    });
+
+    it("says so when a setting it sent back is lost, and keeps the old ones", () => {
+      const { status, err } = run({ COGNITO_TEST_LOSES: "SmsMfaConfiguration" });
+      expect(status).toBe(0);
+      expect(err).toContain("read back differently from what was sent: SmsMfaConfiguration.");
+      expect(leftovers()).toHaveLength(1);
+    });
+  });
+
+  it("refuses an aws that cannot see every setting, unless told the pool uses none of them", () => {
+    const old = { COGNITO_TEST_POOL_FIELDS: UPDATABLE_POOL_FIELDS.filter((name) => name !== "AcrConfiguration").join(",") };
+    const { status, err } = run(old);
+    expect(status).toBe(1);
+    expect(err).toContain("too old to see AcrConfiguration");
+    expect(calls()).toEqual([]);
+    expect(run(old, ["--allow-old-cli"]).status).toBe(0);
   });
 
   it.each([
@@ -241,6 +306,16 @@ describe("bun run auth:emails", () => {
       // MFA first: with the sign-in code email in place Cognito refuses the old recovery routes.
       const lines = goBack(err);
       expect(lines.map((line) => line.split(" ")[2])).toEqual(["set-user-pool-mfa-config", "update-user-pool"]);
+      expect(stored("pool")).toEqual(RESTORED_POOL);
+      expect(stored("mfa")).toEqual(MFA);
+    });
+
+    it.each(["update-user-pool", "set-user-pool-mfa-config"])("does not take a server error on %s for a refusal", (operation) => {
+      const { status, err } = run({ COGNITO_TEST_FAIL: `${operation}:internal` });
+
+      expect(status).toBe(1);
+      expect(err).toMatch(new RegExp(`${operation} \\(.*\\): not known, check it`));
+      goBack(err);
       expect(stored("pool")).toEqual(RESTORED_POOL);
       expect(stored("mfa")).toEqual(MFA);
     });

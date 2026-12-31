@@ -5,6 +5,7 @@
  * Usage:
  *   bun run auth:emails [--dry-run] [--pool <userPoolId>] [--app-name "<name>"]
  *                       [--app-url <https origin>] [--region <region>] [--templates-dir <dir>]
+ *                       [--allow-old-cli]
  *
  * By default the two templates (every code email, and the admin invite) come from
  * `cognitoTemplates()` in `@mrmeg/email`, rendered with the starter's brand
@@ -25,7 +26,7 @@
  * 2. `set-user-pool-mfa-config`: the sign-in code, on a pool that signs people in by
  *    email code. Cognito files it under MFA and refuses it while MFA is `OFF` or
  *    `verified_email` is the only way to recover an account, so this sends `OPTIONAL`
- *    (nobody is asked for a second step) and adds a second recovery route. A pool
+ *    (nobody is asked for a second step who has not set one up) and adds a second recovery route. A pool
  *    that is `ON` stays `ON`. It also needs the Essentials or Plus tier and the pool's
  *    own SES sender: without them the sign-in code keeps Cognito's email, and the
  *    script says so.
@@ -34,7 +35,9 @@
  * sends every other setting back unchanged. Everything is read and built before the
  * first write. The old settings are kept in a temporary folder until both writes have
  * been read back; if one fails, the script says what was changed, how to finish and
- * how to go back. AWS credentials come from the ambient CLI configuration (profile or
+ * how to go back. An `aws` too old to know a setting leaves it out of what it reads,
+ * and Cognito would then reset it, so the script refuses such a one unless told
+ * `--allow-old-cli`. AWS credentials come from the ambient CLI configuration (profile or
  * env vars).
  */
 
@@ -42,6 +45,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
+import { isDeepStrictEqual } from "node:util";
 
 import { ensureSourceCondition } from "./lib/sourceCondition";
 
@@ -216,6 +220,8 @@ export function buildUserPoolRestore(pool: Json): Json {
   const update: Json = { UserPoolId: pool.Id };
   if (pool.Name) update.PoolName = pool.Name;
   for (const key of UPDATABLE_POOL_FIELDS) {
+    // The Lite tier reports the default names but cannot set them.
+    if (key === "AcrConfiguration" && pool.UserPoolTier === "LITE") continue;
     if (!isEmpty(pool[key])) update[key] = copy(pool[key]);
   }
   const adminCreate = update.AdminCreateUserConfig as Json | undefined;
@@ -302,7 +308,10 @@ export function planEmailUpdate(pool: Json, mfa: Json, rendered: RenderedEmailTe
   plan.mfa = { ...buildMfaRestore(pool.Id, { ...mfa, MfaConfiguration: mfa.MfaConfiguration === "ON" ? "ON" : "OPTIONAL" }) };
   plan.mfa.EmailMfaConfiguration = { Subject: rendered.verification.subject, Message: rendered.verification.html };
   if (plan.mfa.MfaConfiguration !== mfa.MfaConfiguration) {
-    plan.notes.push("MFA: OFF -> OPTIONAL, which Cognito needs for the sign-in code email. Nobody is asked for a second step.");
+    plan.notes.push("MFA: OFF -> OPTIONAL, which Cognito needs for the sign-in code email. Only people who set up a second step earlier can be asked for one.");
+  }
+  if (isEmpty(mfa.EmailMfaConfiguration)) {
+    plan.notes.push("Second step: a code by email is now one of the methods people can use for it.");
   }
 
   const recovery = (pool.AccountRecoverySetting as Json | undefined)?.RecoveryMechanisms;
@@ -343,6 +352,7 @@ export interface CliOptions {
   appUrl?: string;
   region?: string;
   templatesDir?: string;
+  allowOldCli?: boolean;
   dryRun: boolean;
 }
 
@@ -362,9 +372,10 @@ export function parseArgs(argv: string[]): CliOptions {
     else if (arg === "--app-url") options.appUrl = next();
     else if (arg === "--region") options.region = next();
     else if (arg === "--templates-dir") options.templatesDir = next();
+    else if (arg === "--allow-old-cli") options.allowOldCli = true;
     else if (arg === "--help" || arg === "-h") {
       console.log(
-        "Usage: bun run auth:emails [--dry-run] [--pool <id>] [--app-name \"<name>\"] [--app-url <https origin>] [--region <region>] [--templates-dir <dir>]",
+        "Usage: bun run auth:emails [--dry-run] [--pool <id>] [--app-name \"<name>\"] [--app-url <https origin>] [--region <region>] [--templates-dir <dir>] [--allow-old-cli]",
       );
       process.exit(0);
     } else throw new Error(`Unknown argument: ${arg}`);
@@ -417,6 +428,33 @@ function awsReader(region: string, poolId: string) {
   };
 }
 
+/**
+ * Settings Cognito has that this `aws` does not know. It drops them from what it
+ * reads, so a write would reset them unseen. Asks the CLI itself; no AWS call.
+ */
+function unknownToCli(region: string): string[] {
+  const skeleton = (operation: string): Json =>
+    JSON.parse(
+      execFileSync("aws", ["cognito-idp", operation, "--region", region, "--generate-cli-skeleton", "input"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }),
+    ) as Json;
+  const pool = skeleton("update-user-pool");
+  const mfa = skeleton("set-user-pool-mfa-config");
+  const missing: string[] = [...UPDATABLE_POOL_FIELDS.filter((key) => !(key in pool)), ...MFA_FIELDS.filter((key) => !(key in mfa))];
+  if (!("EumsSms" in ((pool.SmsConfiguration as Json | undefined) ?? {}))) missing.push("SmsConfiguration.EumsSms");
+  return missing;
+}
+
+/**
+ * Answers that mean the service looked at the call and turned it down. Others, such as
+ * InternalErrorException, or a refusal of the CLI's own retry, can follow a write that
+ * went through.
+ */
+const TURNED_DOWN =
+  /An error occurred \((Invalid\w*|NotAuthorized\w*|AccessDenied\w*|ResourceNotFound\w*|Validation\w*|ExpiredToken\w*|UnrecognizedClient\w*|\w*Tier\w*|UserPoolTagging\w*)\)/;
+
 /** Words of a command as a shell reads them back. */
 function shellWords(words: string[]): string {
   return words.map((word) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`)).join(" ");
@@ -428,7 +466,10 @@ interface Write {
   emails: string;
   input: Json;
   restore: Json;
-  stored: () => boolean;
+  /** The pool's settings now, in the shape of `restore`. */
+  current: () => Json;
+  /** Whether those hold the emails. */
+  holds: (current: Json) => boolean;
 }
 
 /**
@@ -449,25 +490,39 @@ function applyWrites(writes: Write[], region: string, rerun: string): void {
     input: save(`${write.operation}.json`, write.input),
     restore: save(`restore-${write.operation}.json`, write.restore),
   }));
+  // Said now, so that it is known even if this is stopped halfway.
+  console.log(`The settings from before this run are in ${folder} until it is done.`);
+  let keepFolder = false;
 
   for (const [at, write] of writes.entries()) {
     let failure: string | undefined;
-    let refused = false;
+    let turnedDown = false;
     try {
       execFileSync("aws", command(write.operation, files[at].input), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     } catch (error) {
       failure = awsMessage(error);
-      // The service answered no. Anything else (a timeout, no network) may have got there.
-      refused = failure.includes("An error occurred (");
+      turnedDown = TURNED_DOWN.test(failure);
     }
-    let stored: boolean | undefined;
+    let now: Json | undefined;
     try {
-      stored = write.stored();
+      now = write.current();
     } catch (error) {
       failure ??= `the pool could not be read back: ${awsMessage(error)}`;
     }
-    if (failure === undefined && stored) continue;
+    if (failure === undefined && now && write.holds(now)) {
+      const read = now;
+      const differs = Object.keys({ ...write.input, ...read }).filter((key) => !isDeepStrictEqual(write.input[key], read[key]));
+      if (differs.length > 0) {
+        keepFolder = true;
+        console.warn(
+          `Check these settings, which read back differently from what was sent: ${differs.join(", ")}. What they were before is in ${files[at].restore}.`,
+        );
+      }
+      continue;
+    }
     failure ??= "the pool does not hold what was sent";
+    // Not changed only if the service turned it down and the pool reads as it did before.
+    const refused = turnedDown && now !== undefined && isDeepStrictEqual(now, write.restore);
     const touched = writes.slice(0, refused ? at : at + 1);
     const lines = [`${write.operation} (${write.emails}) did not go through: ${failure}`, ""];
     if (touched.length === 0) {
@@ -493,7 +548,7 @@ function applyWrites(writes: Write[], region: string, rerun: string): void {
     );
     throw new Error(lines.join("\n"));
   }
-  fs.rmSync(folder, { recursive: true, force: true });
+  if (!keepFolder) fs.rmSync(folder, { recursive: true, force: true });
 }
 
 async function main(): Promise<void> {
@@ -530,6 +585,21 @@ async function main(): Promise<void> {
   if (!poolId) throw new Error("No pool: pass --pool or set EXPO_PUBLIC_USER_POOL_ID in .env");
   if (!region) throw new Error("No region: pass --region (could not derive it from the pool id)");
 
+  if (!options.allowOldCli) {
+    let missing: string[];
+    try {
+      missing = unknownToCli(region);
+    } catch (error) {
+      throw new Error(`Could not ask \`aws\` which settings it knows: ${awsMessage(error)}\nNothing on the pool was changed.`, { cause: error });
+    }
+    if (missing.length > 0) {
+      throw new Error(
+        `This \`aws\` is too old to see ${missing.join(", ")}. If the pool has set any of these, storing the emails would reset them.\n` +
+          "Nothing on the pool was changed. Update the AWS CLI and run this again, or add --allow-old-cli if the pool uses none of them.",
+      );
+    }
+  }
+
   // Both reads and both payloads come before the first write.
   const read = awsReader(region, poolId);
   let pool: Json;
@@ -550,7 +620,8 @@ async function main(): Promise<void> {
       emails: "verification, reset and invite emails",
       input: plan.pool,
       restore: buildUserPoolRestore(pool),
-      stored: () => poolHoldsTemplates(read.pool(), rendered),
+      current: () => buildUserPoolRestore(read.pool()),
+      holds: (current) => poolHoldsTemplates(current, rendered),
     },
   ];
   if (plan.mfa) {
@@ -559,7 +630,8 @@ async function main(): Promise<void> {
       emails: "sign-in code email",
       input: plan.mfa,
       restore: buildMfaRestore(pool.Id, mfa),
-      stored: () => mfaHoldsTemplate(read.mfa(), rendered),
+      current: () => buildMfaRestore(pool.Id, read.mfa()),
+      holds: (current) => mfaHoldsTemplate(current, rendered),
     });
   }
   applyWrites(writes, region, shellWords(["bun", "run", "auth:emails", ...process.argv.slice(2)]));
