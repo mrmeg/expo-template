@@ -99,7 +99,7 @@ describeDb("the /api/ops route", () => {
     expect(first.headers.get("idempotent-replayed")).toBeNull();
     const created = await first.json();
     expect(created).toEqual({
-      data: { id: expect.any(String), title: "Buy milk", doneAt: null, canEdit: true },
+      data: { id: expect.any(String), title: "Buy milk", doneAt: null, canEdit: true, version: 1 },
       journalId: expect.any(String),
     });
 

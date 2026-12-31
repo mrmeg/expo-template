@@ -35,13 +35,14 @@ export const completeTaskHandler = implement(completeTask, async (input, ctx) =>
   const subject = ctx.identity.subject;
   const before = await loadOwnTask(ctx, input.id);
   if (!before) throw ctx.refuse("task_not_found");
-  if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) throw ctx.refuse("task_changed");
   if (before.doneAt) {
     return {
       result: toTaskRow(before, subject),
       inverse: inverse(completeTask, { id: before.id }, { resource: RESOURCE, id: before.id, version: before.version }),
     };
   }
+  // After the check above: a task that is already so needs no refusal.
+  if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) throw ctx.refuse("task_changed");
   const now = ctx.now();
   const [after] = await ctx.db
     .update(tasks)
@@ -61,13 +62,13 @@ export const reopenTaskHandler = implement(reopenTask, async (input, ctx) => {
   const subject = ctx.identity.subject;
   const before = await loadOwnTask(ctx, input.id);
   if (!before) throw ctx.refuse("task_not_found");
-  if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) throw ctx.refuse("task_changed");
   if (!before.doneAt) {
     return {
       result: toTaskRow(before, subject),
       inverse: inverse(reopenTask, { id: before.id }, { resource: RESOURCE, id: before.id, version: before.version }),
     };
   }
+  if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) throw ctx.refuse("task_changed");
   const [after] = await ctx.db
     .update(tasks)
     .set({ doneAt: null, updatedAt: ctx.now(), version: sql`${tasks.version} + 1` })
