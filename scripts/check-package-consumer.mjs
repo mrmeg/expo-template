@@ -2146,6 +2146,7 @@ const PACKAGES = {
             private: true,
             type: "module",
             dependencies: { "@mrmeg/expo-platform": tarball, "@mrmeg/ops": extraTarballs["@mrmeg/ops"] },
+            overrides: { "@mrmeg/ops": extraTarballs["@mrmeg/ops"] },
             devDependencies: {
               typescript: rootPackage.devDependencies.typescript,
               "@types/node": rootPackage.devDependencies["@types/node"],

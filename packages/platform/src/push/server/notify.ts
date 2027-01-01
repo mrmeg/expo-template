@@ -27,7 +27,7 @@ type Recipient = {
   user_id: string;
   locale: string | null;
   enabled: boolean | null;
-  hours: QuietHours | null;
+  hours: string | null;
 };
 const targetReference = z.object({ id: z.uuid(), generation: z.uuid() });
 const message = targetReference.extend({
@@ -156,7 +156,7 @@ export function notifyEffects<Db>(
         const recipients = await tx.query<Recipient>(
           `select r.user_id, preferred.locale, p.enabled,
                   case when q.user_id is not null then
-                    json_build_object('start', q.start_time, 'end', q.end_time, 'timeZone', q.time_zone)
+                    json_build_object('start', q.start_time, 'end', q.end_time, 'timeZone', q.time_zone)::text
                   end as hours
              from jsonb_array_elements_text($1::text::jsonb) as r(user_id)
              left join lateral (
@@ -191,7 +191,8 @@ export function notifyEffects<Db>(
         const collapseId = definition.collapseKey?.(data);
         return devices.map((device) => {
           const recipient = eligible.get(device.user_id)!;
-          const urgency = urgencyFor(definition, at, recipient.hours);
+          const hours = recipient.hours ? JSON.parse(recipient.hours) as QuietHours : null;
+          const urgency = urgencyFor(definition, at, hours);
           return {
             id: device.id,
             generation: device.generation,

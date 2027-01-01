@@ -97,10 +97,11 @@ describe("import guard", () => {
     expect(offenders).toEqual([]);
   });
 
-  test("only ./server (node:async_hooks) and the ops-snapshot bin (the file system) import Node built-ins", () => {
+  test("only ./server and the ops-snapshot bin import Node built-ins", () => {
     const builtins = sources.flatMap(({ path, specs }) => specs.filter((spec) => NODE_BUILTIN.test(spec)).map((spec) => `${path}: ${spec}`));
     expect(builtins.sort()).toEqual([
       "server/runtime.ts: node:async_hooks",
+      "server/runtime.ts: node:crypto",
       "snapshot/bin.ts: node:fs/promises",
       "snapshot/bin.ts: node:path",
       "snapshot/bin.ts: node:url",
