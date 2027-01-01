@@ -7,6 +7,11 @@ export type NotificationStrings = { title: string; body: string };
 export interface NotificationAction<Data> {
   readonly id: string;
   readonly title: string;
+  /**
+   * Whether the button opens the app. Default true. With `false` the operation
+   * runs only while the app is still alive: a closed app does not get the press
+   * on Android, and may not on iOS.
+   */
   readonly foreground?: boolean;
   readonly operation: AnyOperation;
   input(data: Data): unknown;

@@ -101,6 +101,8 @@ export default function appConfig(_: ConfigContext): ExpoConfig {
   const buildNodeHeapMb = resolveBuildNodeHeapMb();
   const buildNodeOptions = `--max-old-space-size=${buildNodeHeapMb}`;
   const easProjectId = readOptionalEnv("EAS_PROJECT_ID");
+  // Without Firebase's file an Android build gets no push token.
+  const googleServicesFile = readOptionalEnv("GOOGLE_SERVICES_JSON");
 
   let config: ExpoConfig = {
     name: identity.name,
@@ -130,6 +132,7 @@ export default function appConfig(_: ConfigContext): ExpoConfig {
         backgroundColor: "#0A0A0A",
       },
       package: identity.androidPackage,
+      ...(googleServicesFile ? { googleServicesFile } : {}),
     },
     web: {
       bundler: "metro",

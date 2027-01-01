@@ -10,17 +10,18 @@ import { preparePush, setPushUser, startPush } from "@/client/lib/push";
  * the person signed in.
  */
 export function PushHost() {
-  const state = useAuthStore((store) => store.state);
   // A sign-out that failed keeps the user in the store; they are signed out all the same.
   const userId = useAuthStore((store) => (store.state === "authenticated" ? store.user?.userId ?? null : null));
-  const [read, setRead] = useState(state !== "loading");
-  if (!read && state !== "loading") setRead(true);
+  // Opened offline, the session can't be read, and that signs nobody out.
+  const known = useAuthStore((store) => store.state !== "loading" && !(store.sessionUnread && store.state === "unauthenticated"));
+  const [read, setRead] = useState(known);
+  if (!read && known) setRead(true);
 
   // At once: a notification can arrive while the session is being read.
   useEffect(preparePush, []);
   useEffect(() => {
-    if (state !== "loading") setPushUser(userId);
-  }, [state, userId]);
+    if (known) setPushUser(userId);
+  }, [known, userId]);
   useEffect(() => (read ? startPush() : undefined), [read]);
 
   return null;

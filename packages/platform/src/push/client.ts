@@ -1,5 +1,5 @@
 import type { OpsClient } from "@mrmeg/ops/client";
-import { categoryIdFor, DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "./channels";
+import { categoryIdFor, DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL, taggedRecipient } from "./channels";
 import { isInAppPath, isNotificationFor, notificationKinds, type AnyNotification, type NotificationData } from "./kinds";
 import { registerToken, unregisterToken, type PushPlatform } from "./operations";
 
@@ -16,7 +16,7 @@ export interface NotificationResponse {
 
 export interface NotificationsModule {
   DEFAULT_ACTION_IDENTIFIER: string;
-  AndroidImportance: { LOW: number; DEFAULT: number };
+  AndroidImportance: { LOW: number; DEFAULT: number; HIGH: number };
   getPermissionsAsync(): Promise<{ granted: boolean }>;
   requestPermissionsAsync(): Promise<{ granted: boolean }>;
   getExpoPushTokenAsync(options: { projectId: string }): Promise<{ data: string }>;
@@ -173,8 +173,15 @@ export function createPushClient(options: PushClientOptions): PushClient {
       for (const kind of kinds.values()) {
         if (kind.androidChannel) channels.set(kind.androidChannel.id, kind.androidChannel.name);
       }
+      // Only a HIGH channel shows a banner over other apps, and once a channel
+      // exists the app cannot raise it.
+      const urgent = new Set([...kinds.values()]
+        .filter(({ urgency }) => urgency === "time-sensitive")
+        .map(({ androidChannel }) => androidChannel?.id ?? DEFAULT_ANDROID_CHANNEL));
       for (const [id, name] of channels) {
-        await n.setNotificationChannelAsync(id, { name, importance: n.AndroidImportance.DEFAULT });
+        await n.setNotificationChannelAsync(id, {
+          name, importance: urgent.has(id) ? n.AndroidImportance.HIGH : n.AndroidImportance.DEFAULT,
+        });
       }
       await n.setNotificationChannelAsync(PASSIVE_ANDROID_CHANNEL, {
         name: "Quiet notifications", importance: n.AndroidImportance.LOW, sound: null,
@@ -245,15 +252,24 @@ export function createPushClient(options: PushClientOptions): PushClient {
     const raw = JSON.parse(await storage.getItem(responsesKey) ?? "[]") as unknown;
     const seen: string[] = Array.isArray(raw) ? raw.filter((value): value is string => typeof value === "string") : [];
     if (seen.includes(responseId)) return;
-    await storage.setItem(responsesKey, JSON.stringify([...seen.slice(-63), responseId]));
-    if (getUserId() !== push.recipientId) return;
+    const handled = () => storage.setItem(responsesKey, JSON.stringify([...seen.slice(-63), responseId]));
+    const mine = getUserId() === push.recipientId;
+    const action = kind.actions?.find(({ id }) => id === response.actionIdentifier);
+    if (mine && action) {
+      // Handled once the server has answered: a press made offline is still there
+      // when the phone hands it over again, and the key keeps it to one write.
+      await opsForUser(push.recipientId).call(action.operation, action.input(push.data), {
+        idempotencyKey: `push:${encodeURIComponent(id)}:${encodeURIComponent(action.id)}`,
+      });
+      await handled();
+      return;
+    }
+    await handled();
+    if (!mine) return;
     if (response.actionIdentifier === n.DEFAULT_ACTION_IDENTIFIER) {
       const path = kind.route?.(push.data);
       if (isInAppPath(path)) options.navigate(path);
-      return;
     }
-    const action = kind.actions?.find(({ id }) => id === response.actionIdentifier);
-    if (action) await opsForUser(push.recipientId).call(action.operation, action.input(push.data));
   });
 
   return {
@@ -283,7 +299,9 @@ export function createPushClient(options: PushClientOptions): PushClient {
       const n = await notifications();
       if (!n?.getPresentedNotificationsAsync || !n.dismissNotificationAsync) return;
       for (const { request } of await n.getPresentedNotificationsAsync()) {
-        if (!isNotificationFor(getUserId(), request.content.data)) await n.dismissNotificationAsync(request.identifier);
+        const owner = taggedRecipient(request.identifier);
+        const foreign = owner === null ? !isNotificationFor(getUserId(), request.content.data) : owner !== getUserId();
+        if (foreign) await n.dismissNotificationAsync(request.identifier);
       }
     },
     nextRevision,

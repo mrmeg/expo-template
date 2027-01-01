@@ -176,12 +176,14 @@ export const useAuthStore = create<AuthStore>((set, get) => {
           user: null,
           state: "unauthenticated",
           error: null,
+          sessionUnread: false,
           pendingVerificationEmail: null,
         });
       } catch (error) {
         console.error("Sign out error:", error);
         set({
           state: "unauthenticated",
+          sessionUnread: false,
           error: error instanceof Error ? error.message : "Sign out failed",
         });
       }
@@ -192,6 +194,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         user,
         state: user ? "authenticated" : "unauthenticated",
         error: null,
+        sessionUnread: false,
       });
     },
 

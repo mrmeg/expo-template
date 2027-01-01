@@ -56,7 +56,8 @@ ctx.effects.enqueue(push.notify, {
 
 `exceptDeviceId` leaves out the installation that made the change: the
 `deviceId` the app gave its push client, sent along in the operation's input.
-`to` accepts a single user ID or up to 1,000. 
+`to` accepts a single user ID or up to 1,000. Only a signed-in person can be
+reached: a phone registered signed out is nobody's, and nothing is sent to it.
 
 `strings` are the inbox's words, shown to their owner only. The push itself
 passes through Expo, Apple and Google and is drawn by the phone without asking
@@ -119,7 +120,12 @@ serves one Expo project.
 
 ## Native app
 
-Install `expo-notifications` and add its config plugin to the Expo app. Supply
+Install `expo-notifications` and add its config plugin to the Expo app. Android
+gets a token only with Firebase set up: register the app's package in a Firebase
+project and point `android.googleServicesFile` in the app config at its
+`google-services.json`. That is apart from the service account key Expo sends
+with (`eas credentials`); push needs both, and a new build.
+[Expo's guide](https://docs.expo.dev/push-notifications/fcm-credentials/). Supply
 the EAS project ID, the stable installation device ID, storage, navigation and
 an ops client factory to `createPushClient`. Bind each returned ops client to
 the credential for the supplied subject. Start the response listener once
@@ -139,12 +145,29 @@ Each request is given up after 10 seconds. `syncCategories()` creates the action
 channels and runs before registration or permission requests. The web client
 stays idle and its entry keeps Expo Notifications out of the browser module graph.
 
+An action's operation is called with an idempotency key of its own, and the press
+counts as handled once the server has answered. One that failed, offline for
+example, reports `onError("response")` and runs when the client starts again and
+the phone still reports it as the last response. Nobody is told by itself: say
+so in `onError` if it matters. With `foreground: false` the button
+works only while the app is alive. A closed app does not get the press on Android
+(Expo hands it to a background task the app registers itself), and may not on iOS.
+
+A `time-sensitive` kind breaks through Focus on iOS only if the app has Apple's
+Time Sensitive Notifications capability
+(`ios.entitlements["com.apple.developer.usernotifications.time-sensitive"]: true`);
+without it the notification arrives as an ordinary one. On Android its channel is
+made with high importance, so it shows a banner over other apps, and so does every
+other kind in that channel: give it an `androidChannel` of its own. Android never
+lets an app raise a channel that exists, so choose before the first release.
+
 On Android, passive messages use the low-importance silent channel. On iOS
 they request passive interruption and omit sound. Foreground presentation is
 the app's Expo notification handler: show nothing when
 `isNotificationFor(userId, request.content.data)` is false. Call
 `dismissForeign()` when the person changes and on return to the app, to take the
-last one's notifications off the lock screen.
+last one's notifications off the lock screen. On Android it knows those drawn
+while the app was in the background by their tag, which names the recipient's id.
 
 ## APNs effects
 

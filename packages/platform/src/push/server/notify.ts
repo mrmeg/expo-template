@@ -1,6 +1,6 @@
 import { consoleLogger, defineEffect, PermanentEffectError, type Logger, type OpsAdapter } from "@mrmeg/ops/server";
 import * as z from "zod";
-import { categoryIdFor, DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "../channels";
+import { categoryIdFor, DEFAULT_ANDROID_CHANNEL, notificationTag, PASSIVE_ANDROID_CHANNEL } from "../channels";
 import { renderNotification, renderPush, type NotificationKind, type NotificationUrgency } from "../kinds";
 import type { PushPlatform, QuietHours } from "../operations";
 import { effectQueries, type Query } from "./database";
@@ -141,7 +141,7 @@ export function notifyEffects<Db>(
           // collapseId. Without a key of its own, a delivery replaces itself, so
           // one that had to be sent twice shows once.
           collapseId: msg.collapseId ?? (row.platform === "ios" ? msg.deliveryId : undefined),
-          tag: msg.collapseId ?? msg.deliveryId,
+          tag: notificationTag(msg.userId, msg.collapseId ?? msg.deliveryId),
         })));
       } catch (error) {
         if (!(error instanceof MixedExpoProjectsError)) throw error;
