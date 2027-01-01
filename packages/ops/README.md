@@ -186,6 +186,7 @@ import time, so a bad definition never reaches its first call.
 | `offline` | `"queue"`: metadata for an app's offline queue. Only a write not tagged `money`. |
 | `action` | An action: no transaction, may call outside services, runs operations with `ctx.run`. See [Actions](#actions). |
 | `internal` | Not served over HTTP or listed as a tool: reachable only through `ctx.run`. |
+| `sensitiveInput` | Store only a digest of the input in the journal and suppress unexpected error details in logs. Available for transactional writes without confirmation or undo. |
 | `rateLimit` | `{ per: "user" \| "ip", limit, windowSeconds }`: calls allowed per signed-in user or per client address in a window. See [Rate limits](#rate-limits). |
 
 `InputOf<typeof def>`, `ParsedInputOf`, `OutputOf`, `CodesOf` and
@@ -216,6 +217,7 @@ A handler is `(input, ctx) => Promise<output>`. `input` is already parsed.
 - `ctx.caller`: `{ surface, connectionId?, appVersion?, platform? }`.
 - `ctx.now()`: the time of the call, fixed for its whole run (and every retry).
 - `ctx.log`: a logger with the operation, journal id and surface attached.
+- `ctx.query(sql, params)` runs parameterized SQL through the adapter on the same transaction.
 - `ctx.effects.enqueue(effect, input)`: queue a side effect in this
   transaction (writes only).
 - `await ctx.flags.isOn(name)`: a feature flag, evaluated for this caller and

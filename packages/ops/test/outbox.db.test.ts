@@ -195,14 +195,18 @@ describeDb("outbox delivery", () => {
         name: "probe.parent",
         input: z.object({}),
         handler: async (_input, meta) => {
+          for (const delaySeconds of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+            expect(() => meta.enqueue(record, { n: 1 }, { delaySeconds })).toThrow(RangeError);
+          }
           meta.enqueue(record, { n: 1 });
           if (meta.attempt === 1) throw new Error("try again");
           throw new PermanentEffectError("cannot deliver");
         },
       });
-      const delayed = implement(enqueue, (input, ctx) => ({
-        ids: [ctx.effects.enqueue(parent, {}, { delaySeconds: input.count })],
-      }));
+      const delayed = implement(enqueue, async (input, ctx) => {
+        expect(() => ctx.effects.enqueue(parent, {}, { delaySeconds: -1 })).toThrow(RangeError);
+        return { ids: [ctx.effects.enqueue(parent, {}, { delaySeconds: input.count })] };
+      });
       const rt = createAppRuntime(db.adapter, {
         logger: quiet,
         now: () => new Date(now),

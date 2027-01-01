@@ -72,6 +72,9 @@ the package ships no database driver.
 - Pass `{ delaySeconds }` to `ctx.effects.enqueue` or `meta.enqueue`. A
   follow-up queued by an effect handler commits with its successful settlement.
   Throw `PermanentEffectError` with a log-safe reason to skip retries.
+- Use `ctx.query(sql, params)` for portable SQL in a handler's transaction.
+  Mark transactional writes without confirmation or undo as `sensitiveInput`
+  if their operation journals should store only an input digest.
 - **Side effects go through the outbox:** `ctx.effects.enqueue(effect, input)`,
   never an email or HTTP call inside the handler (the transaction may retry).
   An effect may run more than once: dedupe on `meta.id`. An outside call whose

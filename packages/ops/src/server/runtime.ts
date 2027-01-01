@@ -26,6 +26,7 @@
  *   and update link for its platform, read from the package's own tables.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 
 import type * as z from "zod";
 
@@ -182,6 +183,8 @@ export type HandlerRefusal<C> = CodesOf<C> | HandlerBuiltinCode;
 
 export interface OpContext<C extends AnyOperation, Db, Id> {
   readonly db: Db;
+  /** Parameterized SQL on the same transaction, for portable package handlers. */
+  readonly query: OpsTx<Db>["query"];
   readonly identity: IdentityFor<C, Id>;
   readonly caller: Caller;
   /** The time of the call, fixed for its whole run. */
@@ -496,6 +499,11 @@ function stableJson(value: unknown): string {
           )
         : v;
   return JSON.stringify(sort(normalized));
+}
+
+function journalInput(definition: AnyOperation, raw: unknown): unknown {
+  if (!definition.sensitiveInput) return raw ?? null;
+  return { sha256: createHash("sha256").update(stableJson(raw)).digest("hex") };
 }
 
 /** SHA-256 of a text, hex: what the memory of counted calls keeps instead of the whole input. */
@@ -919,7 +927,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       subject: state.subject,
       idempotencyKey: state.key,
       status,
-      input: raw ?? null,
+      input: journalInput(state.definition, raw),
       result: extra.result,
       inverse: extra.inverse ?? null,
       surface: state.caller.surface,
@@ -942,7 +950,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
   }
 
   private replayOrNull(definition: AnyOperation, prior: store.JournalRow, raw: unknown): Outcome | null {
-    if (stableJson(prior.input) !== stableJson(raw)) {
+    if (stableJson(prior.input) !== stableJson(journalInput(definition, raw))) {
       throw new OpError(
         "conflict",
         { reason: "idempotency_key_reused" },
@@ -992,6 +1000,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
   private opContext(state: CallState<Id>, tx: OpsTx<Db>, buffer: QueuedEffect[] | null): OpContext<AnyOperation, Db, Id> {
     return {
       db: tx.db,
+      query: (text, params) => tx.query(text, params),
       identity: state.identity as Id,
       caller: state.caller,
       now: () => state.at,
@@ -1271,7 +1280,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
     const checked = effect.input.safeParse(input);
     if (!checked.success) throw new OutputMismatch(`effect ${effect.name} (input)`, checked.error.issues);
     const id = crypto.randomUUID();
-    buffer.push({ id, effect: effect.name, input, delayMs: delaySeconds * 1000 });
+    buffer.push({ id, effect: effect.name, input, delayMs: Math.ceil(delaySeconds * 1000) });
     return id;
   }
 
@@ -1483,7 +1492,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       return new OpError("internal", { reference });
     }
     const reference = crypto.randomUUID();
-    log.error("operation failed", { reference, ...describeError(error) });
+    log.error("operation failed", { reference, ...(definition?.sensitiveInput ? {} : describeError(error)) });
     return new OpError("internal", { reference });
   }
 }
