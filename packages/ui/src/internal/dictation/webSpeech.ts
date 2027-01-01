@@ -27,8 +27,15 @@ export interface WebRecognitionClass {
   install?(options: LocalOptions): Promise<boolean>;
 }
 
+/** False where the server's `Permissions-Policy` header keeps the microphone from this page. Chrome and Edge can say; others are taken to allow it. */
+export function pageMayListen(): boolean {
+  if (typeof window === "undefined" || !window.isSecureContext) return false;
+  const { featurePolicy } = (window.document ?? {}) as { featurePolicy?: { allowsFeature(name: string): boolean } };
+  return featurePolicy?.allowsFeature("microphone") ?? true;
+}
+
 export function speechRecognitionClass(): WebRecognitionClass | null {
-  if (typeof window === "undefined" || !window.isSecureContext) return null;
+  if (!pageMayListen()) return null;
   const scope = window as { SpeechRecognition?: WebRecognitionClass; webkitSpeechRecognition?: WebRecognitionClass };
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
 }

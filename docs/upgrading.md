@@ -223,12 +223,15 @@ follow the "Consumer migration" sections of the
 
 1. Install `expo-speech-recognition`, and add its plugin with two sentences of your own, as in
    the template's `app.config.ts`. This is a native change: it needs a new build.
-2. Set `dictation` on fields where people write sentences. Without the package, and in browsers
+2. On web, a server with the template's security headers sends `Permissions-Policy:
+   microphone=()`, which hides the button. Change it to `microphone=(self)`
+   (`server/http/createHandler.ts`).
+3. Set `dictation` on fields where people write sentences. Without the package, and in browsers
    that cannot do it, they stay as they are.
-3. Optional, for devices with no recogniser: take `core/speech/`, `server/speech/`, its line in
+4. Optional, for devices with no recogniser: take `core/speech/`, `server/speech/`, its line in
    `server/ops/registry.ts` and `client/lib/ops/useServerTranscriber.ts`, which need
    `@mrmeg/ops` 0.5.0, and set `OPENAI_API_KEY` on the server.
-4. Say where a voice can go in the privacy policy and the stores' data forms
+5. Say where a voice can go in the privacy policy and the stores' data forms
    ([where a voice goes](../packages/ui/docs/components/TextInput.md#where-a-voice-goes)).
 
 ### Sign-in with the app's own face (needs `@mrmeg/expo-ui` 0.51.0)

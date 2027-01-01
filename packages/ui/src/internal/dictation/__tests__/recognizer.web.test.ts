@@ -78,3 +78,16 @@ test("names who hears: the browser's maker", () => {
   expect(browserSpeechService("Mozilla/5.0 Version/27.0 Safari/605.1")).toBe("Apple");
   expect(browserSpeechService("Something else")).toBe("your browser's speech service");
 });
+
+test("a page whose server forbids the microphone has no recogniser to offer", () => {
+  const { speechRecognitionClass } = jest.requireActual("../webSpeech");
+  const allowsFeature = jest.fn(() => false);
+  const page = { isSecureContext: true, webkitSpeechRecognition: FakeRecognition, document: { featurePolicy: { allowsFeature } } };
+  (globalThis as { window?: unknown }).window = page;
+  expect(speechRecognitionClass()).toBeNull();
+  expect(allowsFeature).toHaveBeenCalledWith("microphone");
+  allowsFeature.mockReturnValue(true);
+  expect(speechRecognitionClass()).toBe(FakeRecognition);
+  page.isSecureContext = false;
+  expect(speechRecognitionClass()).toBeNull();
+});

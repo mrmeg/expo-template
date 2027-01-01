@@ -45,6 +45,8 @@ The button appears only where it can work, and never on a secure, disabled or nu
 | Web | A browser with the Web Speech API (Chrome, Edge, Safari), on HTTPS |
 | Anywhere else | `transcribe`, and something to record with: `MediaRecorder` on web, `expo-audio` and `expo-file-system` on native |
 
+On web, a server that sends `Permissions-Policy: microphone=()` forbids it for everyone: send `microphone=(self)`. The template's server does.
+
 Without these the field is the plain one, so it is safe to set everywhere. Add the package and its two permission sentences, then build again:
 
 ```sh
