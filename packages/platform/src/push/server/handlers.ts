@@ -43,12 +43,19 @@ export function pushHandlers<Db, Id extends OpsIdentity>(
       return ack;
     }),
     implement(unregisterToken, async (input, ctx) => {
+      const token = input.provider === "expo" ? input.token : input.token.toLowerCase();
+      const [released] = await ctx.query<{ id: string; user_id: string; device_id: string }>(
+        `select id, user_id, device_id from ${tables.tokens}
+          where token = $1 and provider = $2 and user_id is not null and ($3::text is null or user_id = $3) for update`,
+        [token, input.provider, ctx.identity?.subject ?? null],
+      );
+      if (!released) return ack;
+      // The phone's Expo token speaks for the phone: its Live Activity and
+      // widget tokens stop belonging to this person with it.
       await ctx.query(
-        `update ${tables.tokens}
-            set user_id = null, generation = $3::uuid, updated_at = $4::timestamptz
-          where token = $1 and provider = $2 and user_id is not null and ($5::text is null or user_id = $5)`,
-        [input.provider === "expo" ? input.token : input.token.toLowerCase(), input.provider, crypto.randomUUID(),
-          ctx.now().toISOString(), ctx.identity?.subject ?? null],
+        `update ${tables.tokens} set user_id = null, generation = gen_random_uuid(), updated_at = $4::timestamptz
+          where id = $1::uuid or ($5 and provider <> 'expo' and user_id = $2 and device_id = $3)`,
+        [released.id, released.user_id, released.device_id, ctx.now().toISOString(), input.provider === "expo"],
       );
       return ack;
     }),

@@ -64,22 +64,32 @@ overnight windows and are disabled when start equals end. Quiet hours downgrade
 alerts and mutable time-sensitive kinds to passive. An immutable time-sensitive
 kind keeps its urgency.
 
+A phone that cannot be reached gets the message for up to a day after it was
+sent. Set a kind's `ttlSeconds` (at most 28 days) where that is too long or too
+short. `collapseKey` replaces an earlier notification with the same key, also
+one already shown.
+
 The push HTTP adapter needs a trusted client address for rate limiting. Public
 token mutations allow 30 requests per operation and address per minute by
 default. Use the ops limiter configuration for a shared rate limiter when the
 server has multiple replicas. A caller that presents a token can associate or
 detach it. Keep it private. Signed-in unregister only detaches that subject's
-token. Signed-out unregister detaches by exact token and provider. Both return
+token. Signed-out unregister detaches by exact token and provider. Unregistering
+an Expo token also detaches that person's Live Activity and widget tokens on the
+same `deviceId`. Both return
 the same acknowledgment regardless of the current owner. Registration and
 unregistration journal only an input digest.
 
 The fan-out effect records an optional inbox row per user and stages one
 delivery effect per 100 Expo messages. Each delivery rechecks token ownership
-and makes one Expo request for the surviving devices. Unrelated successful
-batches stay delivered if another batch retries. Provider requests can time out
+and makes one Expo request for the surviving devices, with no transaction open
+while it waits. A device that changes owner during the request may still show
+the message, but a tap opens nothing for another person. Unrelated successful
+batches stay delivered if another batch retries. If tokens of several Expo
+projects are mixed, each project's go out as their own batch. Provider requests can time out
 after acceptance, so Expo's at-least-once boundary can still produce a
 duplicate. Receipt polling starts 15 minutes after acceptance and removes a token
-only when its exact value and ownership generation still match. Set
+only when its ownership generation still matches. Set
 `EXPO_ACCESS_TOKEN` if the app enables Expo push security. Each server instance
 serves one Expo project.
 
@@ -96,7 +106,10 @@ for a React component and cleans up on unmount.
 start. Only `requestPermission()` prompts. Call `unregister(leavingUserId)`
 during sign-out, before another account can register on the same installation.
 It uses the token persisted at registration, even if the OS has since issued a
-different token. `syncCategories()` creates the action categories and Android
+different token. If that call fails, as it does offline, the registration stays
+saved and the server keeps notifying the person who left: call `unregister()`
+without an argument while signed out, at launch and on return to the app, until
+it succeeds. `syncCategories()` creates the action categories and Android
 channels and runs before registration or permission requests. The web client
 stays idle and its entry keeps Expo Notifications out of the browser module graph.
 
@@ -134,11 +147,14 @@ can be injected in tests. [Apple provider authentication](https://developer.appl
   Pass `timeZone` with a local ISO wall time to convert it to UTC. A repeated
   DST time uses its earlier instant and a skipped wall time raises an error.
 - Add `"@mrmeg/expo-platform/plugins"` to the Expo app's config plugins for
-  prebuild. The CommonJS entry also exposes `withIosSceneLifecycle`. It
-  preserves an existing scene manifest and app-owned SceneDelegate, rewrites
-  legacy Swift AppDelegates using explicit anchors and adds a delegate where
-  needed. Modern React Native uses scene callbacks for warm links. The
-  generated delegate sizes and shows the window before React Native measures.
+  prebuild. The CommonJS entry also exposes `withIosSceneLifecycle`. It sizes
+  the window and makes it key before React Native measures, which Expo's own
+  delegate does not: without it iOS 27 can draw the app in the top of the
+  screen with black below. Where the `expo` package has a scene delegate (SDK 58
+  and later patches of 57) the plugin writes a small subclass of it in place of
+  the template's empty one; for older ones it writes a whole delegate. On SDK 57
+  it also moves the window out of the template's AppDelegate. It keeps a
+  SceneDelegate you have edited, and a scene manifest of your own.
 
 Run `bun run pkg platform test` for the unit suites. For database suites set
 `PLATFORM_TEST_DATABASE_URL` to a local test database and run

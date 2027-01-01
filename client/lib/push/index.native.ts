@@ -12,7 +12,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
 import { router, type Href } from "expo-router";
-import { Platform } from "react-native";
+import i18next from "i18next";
+import { AppState, Platform } from "react-native";
 
 import { createPushClient, type PushClient } from "@mrmeg/expo-platform/push";
 
@@ -32,7 +33,12 @@ const RELEASE_TIMEOUT_MS = 3_000;
 
 const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
 
-let userId: string | null = null;
+/** Who is signed in; `undefined` until the session has been read. */
+let userId: string | null | undefined;
+/** Set once the server has this device as `userId` has it, so it is not told again. */
+let synced = false;
+/** Between `releasePush()` and the next `setPushUser()`: the person is leaving. */
+let leaving = false;
 let deviceId: Promise<string> | undefined;
 let client: Promise<PushClient> | undefined;
 
@@ -88,10 +94,11 @@ function pushClient(): Promise<PushClient> {
       projectId,
       deviceId: id,
       appVersion: Constants.expoConfig?.version,
-      getLocale: () => Intl.DateTimeFormat().resolvedOptions().locale,
+      // The language chosen in Settings, which need not be the phone's.
+      getLocale: () => i18next.language || Intl.DateTimeFormat().resolvedOptions().locale,
       kinds: notificationKinds,
       storage: AsyncStorage,
-      getUserId: () => userId,
+      getUserId: () => userId ?? null,
       opsForUser,
       navigate: (path) => router.push(path as Href),
       loadNotifications,
@@ -103,20 +110,36 @@ function pushClient(): Promise<PushClient> {
   });
 }
 
-/** Who is signed in, once that is known. Registers the device for them if it may already notify. */
-export function setPushUser(next: string | null): void {
-  const previous = userId;
-  userId = next;
-  if (!projectId || previous === next) return;
+/**
+ * Tell the server whose device this is, if it has not been told. Signed out,
+ * that also retries a release that failed: after an offline sign-out the saved
+ * registration is still the last person's, and they would go on being notified.
+ */
+function syncDevice(): void {
+  if (!projectId || userId === undefined || synced || leaving) return;
+  const person = userId;
   void pushClient()
     .then(async (push) => {
-      if (next === null) await push.unregister(previous);
-      else await push.registerForPush();
+      const done = person === null ? await push.unregister().then(() => true) : await push.registerForPush();
+      if (person === userId && !leaving) synced = done;
     })
     .catch((error) => logDev("Push: could not update this device:", error));
 }
 
-/** Follow taps, the one that opened the app included. Call after `setPushUser`, or that tap has no owner. */
+/** Who is signed in, once that is known. Registers the device for them if it may already notify. */
+export function setPushUser(next: string | null): void {
+  leaving = false;
+  if (userId !== next) synced = false;
+  userId = next;
+  syncDevice();
+}
+
+/**
+ * Follow taps, the one that opened the app included, and keep the device up to
+ * date: on return to the app, where the permission or the connection may have
+ * changed, and in another language. Call after `setPushUser`, or that first tap
+ * has no owner.
+ */
 export function startPush(): () => void {
   if (!projectId) return () => {};
   let stopped = false;
@@ -126,9 +149,20 @@ export function startPush(): () => void {
       if (!stopped) stop = push.start();
     })
     .catch((error) => logDev("Push: could not start:", error));
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state === "active") syncDevice();
+  });
+  const onLanguage = () => {
+    if (!userId) return;
+    synced = false;
+    syncDevice();
+  };
+  i18next.on("languageChanged", onLanguage);
   return () => {
     stopped = true;
     stop?.();
+    appState.remove();
+    i18next.off("languageChanged", onLanguage);
   };
 }
 
@@ -142,16 +176,18 @@ export async function pushPermission(): Promise<PushPermission> {
 /** The system's question. Call it from a press only. Throws when the device cannot be registered. */
 export async function requestPushPermission(): Promise<PushPermission> {
   if (!projectId) return "unavailable";
-  await (await pushClient()).requestPermission();
+  synced = await (await pushClient()).requestPermission();
   return pushPermission();
 }
 
 /** Before signing out, while the session still works: the next person gets none of this one's. Never throws. */
 export async function releasePush(): Promise<void> {
-  if (!projectId || userId === null) return;
-  const leaving = userId;
+  if (!projectId || !userId) return;
+  const person = userId;
+  leaving = true;
+  synced = false;
   const release = pushClient()
-    .then((push) => push.unregister(leaving))
+    .then((push) => push.unregister(person))
     .catch((error) => logDev("Push: could not release this device:", error));
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([release, new Promise<void>((resolve) => { timer = setTimeout(resolve, RELEASE_TIMEOUT_MS); })]);

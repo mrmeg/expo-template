@@ -53,7 +53,12 @@ export interface PushClient {
   syncCategories(): Promise<void>;
   registerForPush(): Promise<boolean>;
   requestPermission(): Promise<boolean>;
-  unregister(leavingUserId: string | null): Promise<void>;
+  /**
+   * Take the device from `leavingUserId`. Without an argument, while signed
+   * out: from whoever was registered last, for a sign-out that did not reach
+   * the server. The registration stays saved until the server has answered.
+   */
+  unregister(leavingUserId?: string | null): Promise<void>;
   handleResponse(response: NotificationResponse): Promise<void>;
   start(): () => void;
 }
@@ -131,7 +136,11 @@ export function createPushClient(options: PushClientOptions): PushClient {
     if (userId !== getUserId()) return false;
     const old = await registration();
     if (userId !== getUserId()) return false;
-    if (old && old.token !== token) await opsForUser(old.userId).call(unregisterToken, { provider: "expo", token: old.token });
+    if (old && old.token !== token) {
+      // The credential of someone who left is gone, so their token is detached
+      // signed out. The OS retired it either way: failing here blocks nobody.
+      await (async () => opsForUser(old.userId === userId ? userId : null).call(unregisterToken, { provider: "expo", token: old.token }))().catch(() => {});
+    }
     if (userId !== getUserId()) return false;
     await opsForUser(userId).call(registerToken, {
       provider: "expo",
@@ -177,7 +186,7 @@ export function createPushClient(options: PushClientOptions): PushClient {
     unregister: (leavingUserId) => serialize(async () => {
       if (platform === "web" || !projectId) return;
       const saved = await registration();
-      if (!saved || saved.userId !== leavingUserId) return;
+      if (!saved || (leavingUserId !== undefined && saved.userId !== leavingUserId)) return;
       const identity = getUserId();
       if (identity !== null && identity !== leavingUserId) return;
       await opsForUser(identity).call(unregisterToken, { provider: "expo", token: saved.token });

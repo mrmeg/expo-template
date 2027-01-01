@@ -68,3 +68,32 @@ test("uses distinct Live Activity and widget topics and falls back after BadDevi
   expect(bodies[3]).toMatchObject({ aps: { event: "end", "dismissal-date": 20 } });
   expect(bodies[4]).toEqual({ aps: { "content-changed": true } });
 });
+
+test("a dead token is removed although the key cannot ask the other environment", async () => {
+  const { credentials } = await testKey();
+  const queries: string[] = [];
+  let open = 0;
+  const adapter: OpsAdapter<null> = {
+    transaction: async (_mode, fn) => {
+      open += 1;
+      const result = await fn({ db: null, query: async <Row>(sql: string) => {
+        queries.push(sql);
+        return [{ id: "1", generation: "2" }] as Row[];
+      } });
+      open -= 1;
+      return result;
+    },
+  };
+  const answers = ["BadDeviceToken", "BadEnvironmentKeyIdInToken"];
+  const apple = appleEffects(adapter, tableNames(), {
+    credentials,
+    transport: async () => {
+      expect(open).toBe(0);
+      return { status: 400, reason: answers.shift() };
+    },
+  });
+  const meta: EffectMeta = { id: "demo", attempt: 1, enqueue: () => "" };
+  await expect(apple.widgets.reload.handler({ token: "a".repeat(64), to: "alice", environment: "production" }, meta))
+    .rejects.toThrow("BadDeviceToken");
+  expect(queries.at(-1)).toMatch(/^delete from/);
+});

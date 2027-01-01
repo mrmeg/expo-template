@@ -7,6 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Operation and effect handlers can schedule effects with `{ delaySeconds }`.
 - Effects queued by an effect handler commit with its successful settlement.
+- An effect handler's second argument has a new `enqueue`, so a test that calls a handler with a hand-written `{ id, attempt }` adds `enqueue: () => ""`.
 - Throw `PermanentEffectError` to mark an effect dead immediately.
 - Use `sensitiveInput: true` to journal only an input digest for a transactional write.
 - `ctx.query(sql, params)` lets portable handlers use the adapter on the current transaction.

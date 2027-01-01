@@ -27,6 +27,8 @@ export interface NotificationKind<Data = NotificationData> {
   readonly collapseKey?: (data: Data) => string | undefined;
   readonly defaultOn?: boolean;
   readonly mutable?: boolean;
+  /** How long the provider keeps trying a phone it cannot reach. Default one day, at most 28. */
+  readonly ttlSeconds?: number;
   readonly androidChannel?: { id: string; name: string };
   readonly inbox?: boolean;
 }
@@ -38,6 +40,8 @@ export type AnyNotification = NotificationKind<never>;
 export function defineNotification<Data = NotificationData>(definition: NotificationKind<Data>): NotificationKind<Data> {
   if (!/^[a-zA-Z][\w.-]{0,79}$/.test(definition.kind)) throw new Error("Invalid notification kind");
   if (Object.keys(definition.strings).length === 0) throw new Error("A notification kind needs localized strings");
+  const ttl = definition.ttlSeconds;
+  if (ttl !== undefined && !(Number.isInteger(ttl) && ttl >= 0 && ttl <= 28 * 86_400)) throw new Error("ttlSeconds must be 0 to 28 days");
   return Object.freeze(definition);
 }
 

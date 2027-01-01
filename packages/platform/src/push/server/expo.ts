@@ -2,7 +2,10 @@ import { PermanentEffectError } from "@mrmeg/ops/server";
 import * as z from "zod";
 
 const EXPO_URL = "https://exp.host/--/api/v2/push";
-const errorEntry = z.object({ details: z.object({ error: z.string() }).optional() });
+// `details` is for reading only: a shape Expo adds later must not cost the other tickets.
+const errorEntry = z.object({
+  details: z.object({ error: z.string().optional().catch(undefined) }).optional().catch(undefined),
+});
 export const expoTicketId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 const ticket = z.discriminatedUnion("status", [
   z.object({ status: z.literal("ok"), id: expoTicketId }),
@@ -12,6 +15,25 @@ const receipt = z.discriminatedUnion("status", [
   z.object({ status: z.literal("ok") }),
   errorEntry.extend({ status: z.literal("error") }),
 ]);
+
+const mixedProjects = z.object({
+  errors: z.array(z.object({
+    code: z.literal("PUSH_TOO_MANY_EXPERIENCE_IDS"),
+    details: z.record(z.string(), z.array(z.string())),
+  })).min(1),
+});
+
+/** Expo sent nothing, because the tokens belong to more than one Expo project. */
+export class MixedExpoProjectsError extends PermanentEffectError {
+  constructor(readonly tokensByProject: readonly (readonly string[])[]) {
+    super("Expo send rejected tokens from more than one project");
+  }
+}
+
+async function mixedProjectsIn(res: Response): Promise<MixedExpoProjectsError | undefined> {
+  const parsed = mixedProjects.safeParse(await res.json().catch(() => null));
+  if (parsed.success) return new MixedExpoProjectsError(Object.values(parsed.data.errors[0]!.details));
+}
 
 export function expoTransport(fetcher: typeof fetch, accessToken?: string) {
   async function post(path: string, payload: unknown): Promise<unknown> {
@@ -31,7 +53,10 @@ export function expoTransport(fetcher: typeof fetch, accessToken?: string) {
     } catch {
       throw new Error(`Expo ${path} request failed`);
     }
-    if (!res.ok) void res.body?.cancel().catch(() => {});
+    if (res.status === 400 && path === "send") {
+      const mixed = await mixedProjectsIn(res);
+      if (mixed) throw mixed;
+    } else if (!res.ok) void res.body?.cancel().catch(() => {});
     if (res.status === 429 || res.status >= 500) throw new Error(`Expo ${path} returned HTTP ${res.status}`);
     if (!res.ok) throw new PermanentEffectError(`Expo ${path} rejected the request (HTTP ${res.status})`);
     try {

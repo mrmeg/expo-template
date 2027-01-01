@@ -11,7 +11,8 @@ import { setPushUser, startPush } from "@/client/lib/push";
  */
 export function PushHost() {
   const state = useAuthStore((store) => store.state);
-  const userId = useAuthStore((store) => store.user?.userId ?? null);
+  // A sign-out that failed keeps the user in the store; they are signed out all the same.
+  const userId = useAuthStore((store) => (store.state === "authenticated" ? store.user?.userId ?? null : null));
   const [read, setRead] = useState(state !== "loading");
   if (!read && state !== "loading") setRead(true);
 

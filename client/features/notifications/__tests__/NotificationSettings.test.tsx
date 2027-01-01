@@ -46,7 +46,10 @@ jest.mock("@/client/lib/ops/client", () => {
 });
 
 import { useSignInPrompt } from "@/client/features/auth/signInPrompt";
-import { NotificationSettings } from "../NotificationSettings";
+// Jest cannot run `import()`, so the lazy form is the form itself. Required, so
+// the stub is in place before the module calls `lazy`.
+jest.spyOn(React, "lazy").mockImplementation((() => jest.requireActual("../NotificationForm").NotificationForm) as never);
+const { NotificationSettings } = jest.requireActual<typeof import("../NotificationSettings")>("../NotificationSettings");
 
 const saved = { kinds: [{ kind: "task.completed", enabled: true }, { kind: "from.a.newer.server", enabled: true }], quietHours: null };
 const ok = (data: unknown) => ({ status: 200, body: { data, journalId: null } });

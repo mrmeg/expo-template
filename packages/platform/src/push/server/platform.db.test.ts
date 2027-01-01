@@ -190,7 +190,7 @@ describeDb("platform on Postgres", () => {
     const messages = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body));
     expect(messages).toMatchObject([{
       to: token(2), title: "Listo", body: "Research", interruptionLevel: "passive",
-      data: { platformPush: { recipientId: "alice", kind: "task.completed" } },
+      data: { platformPush: { recipientId: "alice", kind: "task.completed" } }, ttl: 86_400,
     }]);
     expect(messages[0]).not.toHaveProperty("sound");
     const { items: [item] } = await call(inbox, {});
@@ -304,5 +304,89 @@ describeDb("platform on Postgres", () => {
     ]));
     expect(JSON.stringify(logger.error.mock.calls)).not.toContain(token(1));
     expect(JSON.stringify(logger.error.mock.calls)).not.toContain("Research");
+  });
+
+  test("holds no connection while Expo answers", async () => {
+    await call(registerToken, registration(1));
+    for (let n = 0; n < 8; n++) await call(enqueue, {});
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => { release = resolve; });
+    fetcher.mockImplementation(async (_url, init) => {
+      await answered;
+      return sendTickets(init);
+    });
+    await runtime.sweep({ limit: 8 });
+    // More sends at once than the pool has connections (6).
+    const sweeps = Array.from({ length: 8 }, () => runtime.sweep({ limit: 1 }));
+    while (fetcher.mock.calls.length < 8) await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(await sql`select 1 as one`).toEqual([{ one: 1 }]);
+    release();
+    await Promise.all(sweeps);
+    expect(fetcher).toHaveBeenCalledTimes(8);
+  });
+
+  test("a token of another Expo project costs only its own message", async () => {
+    for (let n = 1; n <= 3; n++) await call(registerToken, registration(n));
+    const accepted: string[] = [];
+    fetcher.mockImplementation(async (_url, init) => {
+      const to = (JSON.parse(String(init?.body)) as { to: string }[]).map((message) => message.to);
+      if (to.length > 1 && to.includes(token(2))) {
+        return Response.json({ errors: [{
+          code: "PUSH_TOO_MANY_EXPERIENCE_IDS", message: "mixed",
+          details: { "@me/app": [token(1), token(3)], "@other/app": [token(2)] },
+        }] }, { status: 400 });
+      }
+      if (to.includes(token(2))) return new Response("no", { status: 403 });
+      accepted.push(...to);
+      return sendTickets(init);
+    });
+    await call(enqueue, {});
+    expect(await runtime.sweep()).toMatchObject({ dead: 1, retried: 0 });
+    expect(accepted.sort()).toEqual([token(1), token(3)]);
+  });
+
+  test("details in a shape it does not know cost neither the tickets nor the receipts", async () => {
+    for (let n = 1; n <= 3; n++) await call(registerToken, registration(n));
+    const ids = ["first", "second"];
+    fetcher.mockResolvedValueOnce(Response.json({ data: [
+      { status: "error", details: {} }, ...ids.map((id) => ({ status: "ok", id })),
+    ] }));
+    await call(enqueue, {});
+    expect(await runtime.sweep()).toMatchObject({ dead: 0, retried: 0 });
+    clock += 900_000;
+    fetcher.mockResolvedValueOnce(Response.json({ data: {
+      first: { status: "error", details: { apns: { reason: "x" }, error: 7 } },
+      second: { status: "error", details: { error: "DeviceNotRegistered" } },
+    } }));
+    expect(await runtime.sweep()).toMatchObject({ delivered: 1 });
+    expect(await tokens()).toHaveLength(2);
+  });
+
+  test("no push token is kept in the outbox, and a failing query is not quoted", async () => {
+    await call(registerToken, registration(1));
+    await call(enqueue, {});
+    await runtime.sweep();
+    expect(JSON.stringify(await readOutbox(runtime))).not.toContain("ExpoPushToken");
+    await call(queueApple, {});
+    const quoting: OpsAdapter<Db> = {
+      transaction: () => Promise.reject(Object.assign(new Error("Failed query params: alice"), { cause: Object.assign(new Error("x"), { code: "42P01" }) })),
+    };
+    const broken = createPushServer<Db, Identity>({ adapter: quoting, kinds, expo: { fetch: fetcher } });
+    const meta = { id: crypto.randomUUID(), attempt: 1, enqueue: () => "" };
+    await expect(broken.notify.handler({ kind: "task.completed", to: "alice", data: {} }, meta))
+      .rejects.toThrow(/^Platform database query failed \(SQLSTATE 42P01\)$/);
+  });
+
+  test("signing out releases the phone's Apple tokens with its Expo token, and no one else's", async () => {
+    const apple = (n: number, deviceId: string) => ({
+      provider: "apns-widget" as const, token: String(n).repeat(64), platform: "ios" as const, deviceId,
+    });
+    await call(registerToken, registration(1));
+    await call(registerToken, apple(1, "device-1"));
+    await call(registerToken, apple(2, "device-2"));
+    await call(registerToken, apple(3, "device-1"), bob);
+    await call(unregisterToken, { provider: "expo", token: token(1) }, null);
+    expect(Object.fromEntries((await tokens()).map((row) => [row.token.slice(0, 1), row.user_id])))
+      .toEqual({ 1: null, 2: "alice", 3: "bob", E: null });
   });
 });

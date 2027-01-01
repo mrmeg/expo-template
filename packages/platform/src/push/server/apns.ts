@@ -1,6 +1,7 @@
 import { connect, type ClientHttp2Session } from "node:http2";
 import { defineEffect, PermanentEffectError, type Effect, type OpsAdapter } from "@mrmeg/ops/server";
 import * as z from "zod";
+import { effectQueries } from "./database";
 import type { tableNames } from "./install";
 
 export interface ApnsCredentials {
@@ -150,7 +151,7 @@ export interface AppleOptions {
 
 const permanentReasons = new Set([
   "BadDeviceToken", "Unregistered", "DeviceTokenNotForTopic", "BadTopic", "TopicDisallowed",
-  "InvalidProviderToken", "ExpiredProviderToken", "MissingProviderToken", "PayloadTooLarge", "BadPriority",
+  "InvalidProviderToken", "ExpiredProviderToken", "MissingProviderToken", "BadEnvironmentKeyIdInToken", "PayloadTooLarge", "BadPriority",
 ]);
 
 export function appleEffects<Db>(
@@ -158,6 +159,7 @@ export function appleEffects<Db>(
   tables: ReturnType<typeof tableNames>,
   { credentials, transport = createApnsHttp2Transport(), now = () => new Date() }: AppleOptions,
 ) {
+  const database = effectQueries(adapter);
   const auth = credentials && createApnsAuthToken(credentials, now);
 
   async function send(target: AppleTarget, type: "liveactivity" | "widgets", aps: Record<string, unknown>) {
@@ -182,22 +184,23 @@ export function appleEffects<Db>(
         throw new Error("APNs request failed");
       }
     };
-    const response = await adapter.transaction("plain", async (tx) => {
-      const [row] = await tx.query<{ id: string }>(
-        `select id from ${tables.tokens} where user_id = $1 and token = $2 and provider = $3 for update`,
-        [target.to, token, type === "widgets" ? "apns-widget" : "apns-live-activity"],
-      );
-      if (!row) return null;
-      let result = await post(target.environment);
-      if (result.reason === "BadDeviceToken") {
-        result = await post(target.environment === "production" ? "development" : "production");
-      }
-      if (result.status === 410 || result.reason === "BadDeviceToken") {
-        await tx.query(`delete from ${tables.tokens} where id = $1::uuid and token = $2`, [row.id, token]);
-      }
-      return result;
-    });
-    if (!response || response.status === 200) return;
+    const [row] = await database((query) => query<{ id: string; generation: string }>(
+      `select id, generation from ${tables.tokens} where user_id = $1 and token = $2 and provider = $3`,
+      [target.to, token, type === "widgets" ? "apns-widget" : "apns-live-activity"],
+    ));
+    if (!row) return;
+    let response = await post(target.environment);
+    if (response.reason === "BadDeviceToken") {
+      const other = await post(target.environment === "production" ? "development" : "production");
+      // A key limited to one environment cannot ask the other, so the first answer stands.
+      if (other.reason !== "BadEnvironmentKeyIdInToken") response = other;
+    }
+    if (response.status === 200) return;
+    if (response.status === 410 || response.reason === "BadDeviceToken") {
+      await database((query) => query(
+        `delete from ${tables.tokens} where id = $1::uuid and generation = $2::uuid`, [row.id, row.generation],
+      ));
+    }
     if (response.status === 429 || response.status >= 500) throw new Error(`APNs returned HTTP ${response.status}`);
     const reason = response.reason && permanentReasons.has(response.reason) ? `: ${response.reason}` : "";
     throw new PermanentEffectError(`APNs rejected the request (HTTP ${response.status})${reason}`);

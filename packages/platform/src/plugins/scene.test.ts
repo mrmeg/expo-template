@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { existsSync, readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import withIosSceneLifecycle from "./index.cjs";
 
@@ -83,29 +84,47 @@ test("preserves a manifest and existing delegate and otherwise adds the local so
   expect(readFileSync(filename, "utf8")).toBe("// App-owned delegate");
 });
 
-test("uses the delegate bundled with SDK 57 patch releases", () => {
+// The real files where this repo has them: what the plugin meets on a clean prebuild.
+const expoDir = dirname(require.resolve("expo/package.json"));
+const stockDelegate = execFileSync("tar", ["xzOf", join(expoDir, "template.tgz"), "package/ios/HelloWorld/SceneDelegate.swift"], { encoding: "utf8" });
+const stockAppDelegate = execFileSync("tar", ["xzOf", join(expoDir, "template.tgz"), "package/ios/HelloWorld/AppDelegate.swift"], { encoding: "utf8" });
+
+test.each(["ios/Expo", "ios/AppDelegates"])("sizes the window in a subclass of the delegate in %s", (dir) => {
   const expo = join(root, "node_modules", "expo");
-  mkdirSync(join(expo, "ios", "AppDelegates"), { recursive: true });
-  writeFileSync(join(expo, "package.json"), JSON.stringify({ name: "expo", version: "57.0.35" }));
-  writeFileSync(join(expo, "ios", "AppDelegates", "ExpoAppSceneDelegate.swift"), "");
-  expect(results("plist", {})).toMatchObject({
-    UIApplicationSceneManifest: {
-      UISceneConfigurations: { UIWindowSceneSessionRoleApplication: [
-        expect.objectContaining({ UISceneDelegateClassName: "EXExpoAppSceneDelegate" }),
-      ] },
-    },
-  });
-  results("project", { hasFile: jest.fn() });
-  expect(existsSync(join(root, "ios", "Example", "SceneDelegate.swift"))).toBe(false);
+  mkdirSync(join(expo, dir), { recursive: true });
+  writeFileSync(join(expo, "package.json"), JSON.stringify({ name: "expo" }));
+  writeFileSync(join(expo, dir, "ExpoAppSceneDelegate.swift"), "");
+  const filename = join(root, "ios", "Example", "SceneDelegate.swift");
+  writeFileSync(filename, stockDelegate);
+  const project = { hasFile: () => true };
+  results("project", project);
+  const source = readFileSync(filename, "utf8");
+  expect(source).toContain("class SceneDelegate: ExpoAppSceneDelegate");
+  expect(source).toContain("window.frame = windowScene.coordinateSpace.bounds");
+  results("project", project);
+  expect(readFileSync(filename, "utf8")).toBe(source);
+  expect(mockAddSource).not.toHaveBeenCalled();
+
+  const edited = stockDelegate.replace(/\}\s*$/, "  override func sceneDidBecomeActive(_ scene: UIScene) {}\n}\n");
+  writeFileSync(filename, edited);
+  results("project", project);
+  expect(readFileSync(filename, "utf8")).toBe(edited);
 });
 
-test("uses warm scene callbacks and the imported factory provider on modern Expo", () => {
-  const expo = join(root, "node_modules", "expo");
-  mkdirSync(join(expo, "ios", "Expo"), { recursive: true });
-  writeFileSync(join(expo, "package.json"), JSON.stringify({ name: "expo", version: "58.1.0" }));
-  writeFileSync(join(expo, "ios", "Expo", "ExpoAppSceneDelegate.swift"), "");
-  results("project", { hasFile: () => false });
-  const source = readFileSync(join(root, "ios", "Example", "SceneDelegate.swift"), "utf8");
-  expect(source).toContain("RCTLinkingManager.scene(scene, openURLContexts: [context])");
-  expect(source).not.toContain("protocol ExpoReactNativeFactoryProvider");
+test("the delegate Expo ships still assigns the window before it starts React Native", () => {
+  const upstream = readFileSync(join(expoDir, "ios", "Expo", "ExpoAppSceneDelegate.swift"), "utf8");
+  expect(upstream).toContain("open var window: UIWindow?");
+  expect(upstream.indexOf("self.window = window")).toBeGreaterThan(0);
+  expect(upstream.indexOf("self.window = window")).toBeLessThan(upstream.indexOf("factory.startReactNative("));
+});
+
+test("leaves the template's AppDelegate alone, and a manifest naming Expo's delegate moves to the local one", () => {
+  expect(results("delegate", { contents: stockAppDelegate }).contents).toBe(stockAppDelegate);
+  const scene = (name: string) => ({ UIApplicationSceneManifest: { UISceneConfigurations: {
+    UIWindowSceneSessionRoleApplication: [expect.objectContaining({ UISceneDelegateClassName: name })],
+  } } });
+  const named = { UIApplicationSceneManifest: { UISceneConfigurations: {
+    UIWindowSceneSessionRoleApplication: [{ UISceneDelegateClassName: "EXExpoAppSceneDelegate" }],
+  } } };
+  expect(results("plist", named)).toMatchObject(scene("$(PRODUCT_MODULE_NAME).SceneDelegate"));
 });
