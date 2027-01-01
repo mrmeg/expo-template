@@ -26,7 +26,6 @@
  *   and update link for its platform, read from the package's own tables.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash } from "node:crypto";
 
 import type * as z from "zod";
 
@@ -489,9 +488,10 @@ function stableJson(value: unknown): string {
   return JSON.stringify(sort(normalized));
 }
 
-function journalInput(definition: AnyOperation, raw: unknown): unknown {
+/** What the journal keeps of an input: all of it, or only its digest for `sensitiveInput`. */
+async function journalInput(definition: AnyOperation, raw: unknown): Promise<unknown> {
   if (!definition.sensitiveInput) return raw ?? null;
-  return { sha256: createHash("sha256").update(stableJson(raw)).digest("hex") };
+  return { sha256: await digest(stableJson(raw)) };
 }
 
 /** SHA-256 of a text, hex: what the memory of counted calls keeps instead of the whole input. */
@@ -889,7 +889,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
           if (approving) {
             await store.updateJournal(tx, this.names, approving.id, { status: "done", result: data, inverse, at: state.at });
           } else {
-            await store.insertJournal(tx, this.names, this.journalRow(state, raw, "done", { result: data, inverse }));
+            await store.insertJournal(tx, this.names, await this.journalRow(state, raw, "done", { result: data, inverse }));
           }
           await this.flushEffects(tx, buffer, state.journalId, state.at);
           queued = buffer.map((effect) => effect.id);
@@ -902,12 +902,12 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
     return outcome;
   }
 
-  private journalRow(
+  private async journalRow(
     state: CallState<Id>,
     raw: unknown,
     status: store.JournalStatus,
     extra: { result?: unknown; inverse?: store.StoredInverse | null; expiresAt?: Date; claimed?: boolean } = {},
-  ): store.NewJournalRow {
+  ): Promise<store.NewJournalRow> {
     return {
       id: state.journalId,
       operation: state.definition.name,
@@ -915,7 +915,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       subject: state.subject,
       idempotencyKey: state.key,
       status,
-      input: journalInput(state.definition, raw),
+      input: await journalInput(state.definition, raw),
       result: extra.result,
       inverse: extra.inverse ?? null,
       surface: state.caller.surface,
@@ -928,8 +928,8 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
   }
 
   /** What a repeat of a stored key answers. Null: the stored call failed and may run again (actions). */
-  private replay(definition: AnyOperation, prior: store.JournalRow, raw: unknown): Outcome {
-    const outcome = this.replayOrNull(definition, prior, raw);
+  private async replay(definition: AnyOperation, prior: store.JournalRow, raw: unknown): Promise<Outcome> {
+    const outcome = await this.replayOrNull(definition, prior, raw);
     if (!outcome) {
       const error = (prior.error ?? {}) as { code?: string; details?: unknown };
       throw new OpError(error.code ?? "internal", error.details);
@@ -937,8 +937,8 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
     return outcome;
   }
 
-  private replayOrNull(definition: AnyOperation, prior: store.JournalRow, raw: unknown): Outcome | null {
-    if (stableJson(prior.input) !== stableJson(journalInput(definition, raw))) {
+  private async replayOrNull(definition: AnyOperation, prior: store.JournalRow, raw: unknown): Promise<Outcome | null> {
+    if (stableJson(prior.input) !== stableJson(await journalInput(definition, raw))) {
       throw new OpError(
         "conflict",
         { reason: "idempotency_key_reused" },
@@ -1022,7 +1022,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
             if (prior) return this.replay(state.definition, prior, raw);
           }
           const expiresAt = new Date(state.at.getTime() + this.pendingTtlMs);
-          await store.insertJournal(tx, this.names, this.journalRow(state, raw, "pending", { expiresAt }));
+          await store.insertJournal(tx, this.names, await this.journalRow(state, raw, "pending", { expiresAt }));
           state.log.info("awaiting confirmation");
           return { status: "awaiting_confirmation", journalId: state.journalId, message: AWAITING_CONFIRMATION_MESSAGE };
         }),
@@ -1162,7 +1162,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
           const returned = await scope.run({ kind: "handler" }, () => (impl.handler as AnyHandler)(parsed.data, ctx));
           const { result, inverse } = this.splitUndoable(definition!, returned);
           const data = this.parseOutput(definition!, result);
-          await store.insertJournal(tx, this.names, this.journalRow(state, inv.input, "done", { result: data, inverse }));
+          await store.insertJournal(tx, this.names, await this.journalRow(state, inv.input, "done", { result: data, inverse }));
           await store.updateJournal(tx, this.names, original.id, { status: "undone", undoneBy: state.journalId, at: state.at });
           await this.flushEffects(tx, buffer, state.journalId, state.at);
           queued = buffer.map((effect) => effect.id);
@@ -1197,17 +1197,17 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
           await store.updateJournal(tx, this.names, row.id, { status: "running", claimed: true, at: state.at });
           return { kind: "claimed", journalId: row.id };
         }
-        const inserted = await store.insertJournal(tx, this.names, this.journalRow(state, raw, "running", { claimed: true }), true);
+        const inserted = await store.insertJournal(tx, this.names, await this.journalRow(state, raw, "running", { claimed: true }), true);
         if (inserted) return { kind: "claimed", journalId: state.journalId };
         const prior = await store.findByKey(tx, this.names, definition.name, state.subject, state.key ?? "", { lock: true });
         if (!prior) throw new Error("idempotency key conflict without a row");
         const stale = prior.status === "running" && (prior.claimedAt ?? 0) <= state.at.getTime() - this.actionLeaseMs;
         if (prior.status === "failed" || stale) {
-          if (stableJson(prior.input) !== stableJson(journalInput(definition, raw))) return { kind: "replay", outcome: this.replay(definition, prior, raw) };
+          if (stableJson(prior.input) !== stableJson(await journalInput(definition, raw))) return { kind: "replay", outcome: await this.replay(definition, prior, raw) };
           await store.updateJournal(tx, this.names, prior.id, { status: "running", claimed: true, at: state.at });
           return { kind: "claimed", journalId: prior.id };
         }
-        return { kind: "replay", outcome: this.replay(definition, prior, raw) };
+        return { kind: "replay", outcome: await this.replay(definition, prior, raw) };
       },
     );
     if (claim.kind === "replay") return claim.outcome;

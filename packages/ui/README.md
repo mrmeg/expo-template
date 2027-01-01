@@ -153,8 +153,8 @@ Importable paths: root, `components`, `components/*`, `constants`,
 `dist/*` or a source checkout path. `lib/*` (from 0.48.0) is each module of
 `lib` on its own, such as `lib/i18n` or `lib/mediaTime`, for code that should
 not load the whole `lib` barrel: every module the barrel exports, plus
-`lib/mediaZoom` and `lib/webFullscreen`, which the barrel leaves out. The
-package's other internal modules are not importable.
+`lib/mediaZoom`, `lib/webFullscreen` and (from 0.52.0) `lib/dictationConsent`,
+which the barrel leaves out. The package's other internal modules are not importable.
 
 The package declares `sideEffects`: only `state/themeStore` does work at import
 time (on native it loads the saved theme and starts the OS color-scheme

@@ -174,7 +174,7 @@ describe("@mrmeg/expo-ui lib subpaths", () => {
    * Offered by subpath only: left out of the barrel so that importing `lib`
    * does not load them, and imported by path from outside the package.
    */
-  const SUBPATH_ONLY = ["mediaZoom", "webFullscreen"];
+  const SUBPATH_ONLY = ["dictationConsent", "mediaZoom", "webFullscreen"];
   const offered = [...inBarrel, ...SUBPATH_ONLY].sort();
   const blocked = modules.filter((name) => !offered.includes(name));
   const isBlocked = (name: string) => exportsMap[`./lib/${name}`] === null;
@@ -188,7 +188,7 @@ describe("@mrmeg/expo-ui lib subpaths", () => {
     ["types"],
   ];
 
-  it("offers the barrel's modules and the two subpath-only ones, and nothing else", () => {
+  it("offers the barrel's modules and the subpath-only ones, and nothing else", () => {
     expect(inBarrel.length).toBeGreaterThan(5);
     for (const name of offered) expect(modules).toContain(name);
     // `./lib/*` would hand out every file in the folder. Each module that is

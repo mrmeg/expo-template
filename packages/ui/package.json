@@ -176,6 +176,7 @@
     "./lib/alloRoundFonts": null,
     "./lib/busyState": null,
     "./lib/colorContrast": null,
+    "./lib/dictation": null,
     "./lib/fieldError": null,
     "./lib/flatStyle": null,
     "./lib/floatingMotion": null,
