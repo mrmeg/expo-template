@@ -142,6 +142,15 @@ test.each(["ios", "android"] as const)("%s: over while a permission is being ask
   expect(mockSpeech.start).not.toHaveBeenCalled();
 });
 
+test("a region nobody lists is recognised as the language's nearest, on the phone", async () => {
+  await load("ios").start({ locale: "en-001", askConsent, signal: new AbortController().signal }, events());
+  mockEmit("end");
+  await load("android").start({ locale: "en-DE", askConsent, signal: new AbortController().signal }, events());
+  expect(mockSpeech.start.mock.calls.map(([{ lang, requiresOnDeviceRecognition }]) => [lang, requiresOnDeviceRecognition])).toEqual([["en-US", true], ["en-US", true]]);
+  expect(mockSpeech.requestSpeechRecognizerPermissionsAsync).not.toHaveBeenCalled();
+  expect(askConsent).not.toHaveBeenCalled();
+});
+
 describe("going on after a pause", () => {
   const again = (route: string): RecognizerContext => ({ locale: "en-US", askConsent, signal: new AbortController().signal, route });
 

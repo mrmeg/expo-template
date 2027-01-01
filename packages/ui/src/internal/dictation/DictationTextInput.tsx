@@ -25,7 +25,7 @@ const IDLE: DictationSnapshot = { state: "idle", interim: "", error: null };
 const NUMERIC = /^(?:numeric|decimal|tel|number-pad|decimal-pad|phone-pad|numbers-and-punctuation)$/;
 
 const ERROR_COPY: Readonly<Record<DictationErrorCode, () => string>> = {
-  not_allowed: () => copy("dictation.error.notAllowed", "Allow the microphone in settings to dictate."),
+  not_allowed: () => copy("dictation.error.notAllowed", "Dictation isn't allowed here. You can change that in settings."),
   language_unsupported: () => copy("dictation.error.languageUnsupported", "Dictation doesn't support this language here."),
   model_downloading: () => copy("dictation.error.modelDownloading", "Your phone is getting this language ready. Try again in a few minutes."),
   network: () => copy("dictation.error.network", "Dictation needs a connection right now."),

@@ -6,6 +6,7 @@
  */
 import { Platform } from "react-native";
 import { DictationError, type DictationErrorCode, type DictationRecognizer, type RecognizerContext, type RecognizerEvents, type RecognizerSession } from "../../lib/dictation";
+import { nearestLocale } from "./nearestLocale";
 import { speechModule, type SpeechModule } from "./speechModule";
 
 const ERRORS: Readonly<Record<string, { code?: DictationErrorCode; restart?: boolean } | undefined>> = {
@@ -29,7 +30,7 @@ const androidOnDevice = isAndroid && Number(Platform.Version) >= 33;
 let ended: Promise<void> = Promise.resolve();
 
 async function open(
-  speech: SpeechModule, { locale, signal }: RecognizerContext, route: string, events: RecognizerEvents,
+  speech: SpeechModule, { signal }: RecognizerContext, locale: string, route: string, events: RecognizerEvents,
 ): Promise<RecognizerSession | null> {
   await ended;
   if (signal.aborted) return null;
@@ -96,19 +97,26 @@ async function open(
   });
 }
 
-const sameLocale = (a: string, b: string) => a.replace(/_/g, "-").toLowerCase() === b.replace(/_/g, "-").toLowerCase();
-
 /** Languages whose download was offered since the app started. */
 const offered = new Set<string>();
+
+/** The system's tag for each language dictated so far, so that going on after a pause keeps it. */
+const spoken = new Map<string, string>();
 
 /** "device", or the service that would get the sound. */
 async function androidRoute(speech: SpeechModule, locale: string): Promise<string> {
   if (androidOnDevice && speech.supportsOnDeviceRecognition()) {
     const { locales, installedLocales } = await speech.getSupportedLocales({}).catch(() => ({ locales: [], installedLocales: [] }));
-    if (installedLocales.some((installed) => sameLocale(installed, locale))) return "device";
-    if (!offered.has(locale) && locales.some((supported) => sameLocale(supported, locale))) {
+    const installed = nearestLocale(locale, installedLocales);
+    if (installed) {
+      spoken.set(locale, installed);
+      return "device";
+    }
+    const supported = nearestLocale(locale, locales);
+    if (supported && !offered.has(locale)) {
       offered.add(locale);
-      const { status } = await speech.androidTriggerOfflineModelDownload({ locale }).catch(() => ({ status: "failed" }));
+      spoken.set(locale, supported);
+      const { status } = await speech.androidTriggerOfflineModelDownload({ locale: supported }).catch(() => ({ status: "failed" }));
       if (status === "download_success") return "device";
       if (status !== "failed") throw new DictationError("model_downloading");
     }
@@ -127,9 +135,14 @@ export const recognizer: DictationRecognizer = {
     if (!speech) throw new DictationError("unavailable");
     if (!isAndroid) {
       if (!(await speech.requestMicrophonePermissionsAsync()).granted) throw new DictationError("not_allowed");
+      if (!spoken.has(locale)) {
+        const { locales } = await speech.getSupportedLocales({}).catch(() => ({ locales: [] }));
+        spoken.set(locale, nearestLocale(locale, locales) ?? locale);
+      }
+      const tag = spoken.get(locale)!;
       if (speech.supportsOnDeviceRecognition() && !notOnThisPhone.has(locale) && (!route || route === "device")) {
         try {
-          return await open(speech, context, "device", events);
+          return await open(speech, context, tag, "device", events);
         } catch (error) {
           // iOS says "not allowed" for a language it cannot recognise on the
           // device. The microphone was allowed a moment ago, so it is that.
@@ -141,11 +154,11 @@ export const recognizer: DictationRecognizer = {
         }
       }
       if (!(await speech.requestSpeechRecognizerPermissionsAsync()).granted) throw new DictationError("not_allowed");
-      return open(speech, context, "Apple", events);
+      return open(speech, context, tag, "Apple", events);
     }
     const to = route ?? await androidRoute(speech, locale);
     if (signal.aborted || (to !== "device" && !(await askConsent(to)))) return null;
     if (!(await speech.requestMicrophonePermissionsAsync()).granted) throw new DictationError("not_allowed");
-    return open(speech, context, to, events);
+    return open(speech, context, spoken.get(locale) ?? locale, to, events);
   },
 };

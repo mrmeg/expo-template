@@ -997,7 +997,7 @@ speaks goes through `configureExpoUiI18n` under these keys:
 | `dictation.error.languageUnsupported` | `Dictation doesn't support this language here.` |
 | `dictation.error.modelDownloading` | `Your phone is getting this language ready. Try again in a few minutes.` |
 | `dictation.error.network` | `Dictation needs a connection right now.` |
-| `dictation.error.notAllowed` | `Allow the microphone in settings to dictate.` |
+| `dictation.error.notAllowed` | `Dictation isn't allowed here. You can change that in settings.` |
 | `dictation.error.transcriptionFailed` | `That couldn't be turned into text. Try again.` |
 | `dictation.error.unavailable` | `Dictation isn't available right now.` |
 | `dictation.listening` | `Listening` |
