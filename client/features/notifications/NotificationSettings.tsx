@@ -25,8 +25,11 @@ export function NotificationSettings() {
   const hydrated = useHydrated();
   const authState = useAuthStore((store) => store.state);
 
+  // Before the provider: the browser has its keys from the build and the server
+  // from its environment, so the two can differ and the first render must not ask.
+  if (!hydrated) return <NotificationNotice text={t("notifications.loading")} />;
   if (getAuthProvider() === null) return <NotificationNotice text={t("notifications.notConfigured")} />;
-  if (!hydrated || authState === "loading") return <NotificationNotice text={t("notifications.loading")} />;
+  if (authState === "loading") return <NotificationNotice text={t("notifications.loading")} />;
   if (authState !== "authenticated") {
     return (
       <ItemGroup title={t("notifications.title")}>

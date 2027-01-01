@@ -69,6 +69,7 @@ const BASE: Record<string, Manifest> = {
   analytics: { name: "@fixture/analytics", version: "0.1.0", files: ["dist"] },
   ops: { name: "@fixture/ops", version: "0.1.0", files: ["dist"] },
   email: { name: "@fixture/email", version: "0.1.0", files: ["dist"] },
+  platform: { name: "@fixture/platform", version: "0.1.0", files: ["dist"] },
 };
 
 interface Published {
