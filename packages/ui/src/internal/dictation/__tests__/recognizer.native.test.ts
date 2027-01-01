@@ -26,13 +26,21 @@ const mockSpeech = {
 };
 jest.mock("../speechModule", () => ({ speechModule: () => mockSpeech }));
 
+const mockAppState = {
+  currentState: "active",
+  listeners: new Set<(state: string) => void>(),
+  addEventListener(_type: string, listener: (state: string) => void) {
+    mockAppState.listeners.add(listener);
+    return { remove: () => mockAppState.listeners.delete(listener) };
+  },
+};
 const os = Platform.OS;
 function load(platform: "ios" | "android", version = 35) {
   Object.defineProperty(Platform, "OS", { value: platform, configurable: true });
   Object.defineProperty(Platform, "Version", { value: version, configurable: true });
   let loaded!: typeof import("../recognizer.native");
   jest.isolateModules(() => {
-    jest.doMock("react-native", () => ({ Platform: { OS: platform, Version: version } }));
+    jest.doMock("react-native", () => ({ Platform: { OS: platform, Version: version }, AppState: mockAppState }));
     jest.doMock("../../../lib/dictation", () => ({ DictationError }));
     loaded = require("../recognizer.native");
     jest.dontMock("react-native");
@@ -46,6 +54,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockListeners.clear();
   mockGranted.granted = true;
+  mockAppState.currentState = "active";
   mockSpeech.supportsOnDeviceRecognition.mockReturnValue(true);
   mockSpeech.start.mockImplementation(() => mockEmit("start"));
   askConsent.mockResolvedValue(true);
@@ -140,6 +149,44 @@ test.each(["ios", "android"] as const)("%s: over while a permission is being ask
   mockSpeech.requestMicrophonePermissionsAsync.mockImplementationOnce(async () => { over.abort(); return { granted: true }; });
   expect(await load(platform).start({ locale: "en-US", askConsent, signal: over.signal }, events())).toBeNull();
   expect(mockSpeech.start).not.toHaveBeenCalled();
+});
+
+test.each(["ios", "android"] as const)("%s: words the phone takes back are not kept", async (platform) => {
+  const heard = events();
+  await load(platform).start({ locale: "en-US", askConsent, signal: new AbortController().signal }, heard);
+  mockEmit("result", { isFinal: false, results: [{ transcript: "noise" }] });
+  mockEmit("result", { isFinal: false, results: [] });
+  mockEmit("result", { isFinal: false, results: [{ transcript: "noise" }] });
+  mockEmit("nomatch");
+  expect(heard.onInterim.mock.calls).toEqual([["noise"], [""], ["noise"], [""]]);
+});
+
+describe("Android, whose permission question puts the app in the background", () => {
+  const ask = () => {
+    mockSpeech.requestMicrophonePermissionsAsync.mockImplementationOnce(async () => {
+      mockAppState.currentState = "background";
+      return { granted: true };
+    });
+    return load("android").start({ locale: "en-US", askConsent, signal: new AbortController().signal }, events());
+  };
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test("the microphone opens once the app is back", async () => {
+    const opening = ask();
+    await jest.advanceTimersByTimeAsync(200);
+    expect(mockSpeech.start).not.toHaveBeenCalled();
+    mockAppState.listeners.forEach((listener) => listener("active"));
+    expect(await opening).toMatchObject({ route: "device" });
+    expect(mockAppState.listeners.size).toBe(0);
+  });
+
+  test("and never when the person left instead", async () => {
+    const opening = ask();
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(await opening).toBeNull();
+    expect(mockSpeech.start).not.toHaveBeenCalled();
+  });
 });
 
 test("a region nobody lists is recognised as the language's nearest, on the phone", async () => {

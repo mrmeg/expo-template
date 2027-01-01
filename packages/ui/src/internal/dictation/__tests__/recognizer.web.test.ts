@@ -76,6 +76,7 @@ test("names who hears: the browser's maker", () => {
   expect(browserSpeechService("Mozilla/5.0 Chrome/140.0 Safari/537.36 Edg/140.0")).toBe("Microsoft");
   expect(browserSpeechService("Mozilla/5.0 Chrome/140.0 Safari/537.36")).toBe("Google");
   expect(browserSpeechService("Mozilla/5.0 Version/27.0 Safari/605.1")).toBe("Apple");
+  expect(browserSpeechService("Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 CriOS/140.0 Mobile/15E148 Safari/604.1")).toBe("Apple");
   expect(browserSpeechService("Something else")).toBe("your browser's speech service");
 });
 

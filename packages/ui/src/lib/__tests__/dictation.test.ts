@@ -227,7 +227,25 @@ describe("without one", () => {
     await settle();
     expect(service.transcribe).toHaveBeenCalledWith({ audio: "AAAA", mimeType: "audio/mp4", language: "en-US" });
     expect(heard).toEqual(["Buy milk."]);
-    expect(seen.map(({ state }) => state)).toEqual(["listening", "transcribing", "idle"]);
+    expect(seen.map(({ state }) => state)).toEqual(["starting", "listening", "transcribing", "idle"]);
+  });
+
+  test("a dictation elsewhere does not cost the words of a take that is already sent", async () => {
+    const { recorder } = fakeRecorder();
+    let answer!: (text: string) => void;
+    const first = setup({ recorder, transcribe: { service: "Example", transcribe: () => new Promise((resolve) => { answer = resolve; }) } });
+    first.dictation.toggle();
+    await settle();
+    first.dictation.toggle();
+    await settle();
+    const second = setup({ recognizer: fakeRecognizer().recognizer });
+    second.dictation.toggle();
+    await settle();
+    answer("Buy milk.");
+    await settle();
+    expect(first.heard).toEqual(["Buy milk."]);
+    expect(second.now().state).toBe("listening");
+    second.dictation.cancel();
   });
 
   test("a take ends by itself after a minute", async () => {

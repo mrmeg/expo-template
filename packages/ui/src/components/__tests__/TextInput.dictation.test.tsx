@@ -2,11 +2,11 @@
 import "@/test/mockTheme";
 
 import React, { useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { DictationRecognizer, DictationRecorder, RecognizerEvents } from "../../lib/dictation";
-import { resetDictationConsent } from "../../lib/dictationConsent";
+import { readDictationConsent, resetDictationConsent, saveDictationConsent } from "../../lib/dictationConsent";
 import { TextInput } from "../TextInput";
 
 const mockHas = { recognizer: true, recorder: true };
@@ -20,10 +20,10 @@ const mockSession = { route: "device", stop: jest.fn(), abort: jest.fn() };
 const mockRecognizer: DictationRecognizer = { start: jest.fn(async (_context, events) => { mockHeard = events; return mockSession; }) };
 const mockTake = { stop: jest.fn(async () => ({ audio: "AAAA", mimeType: "audio/mp4" })), cancel: jest.fn() };
 const mockRecorder: DictationRecorder = { start: jest.fn(async () => mockTake) };
-const mockLoad = jest.fn();
+const mockLoad = jest.fn<Promise<void> | void, []>();
 jest.mock("../../internal/dictation/loadEngine", () => ({
   loadDictationEngine: async () => {
-    mockLoad();
+    await mockLoad();
     return {
       createDictation: jest.requireActual("../../lib/dictation").createDictation,
       DictationConsentSheet: jest.requireActual("../../internal/dictation/DictationConsentSheet").DictationConsentSheet,
@@ -108,6 +108,34 @@ describe("dictating", () => {
     expect(onChange.mock.calls.at(-1)).toEqual(["Buy fresh oat milk"]);
   });
 
+  it("follows a caret the person moves between two sentences", async () => {
+    const onChange = jest.fn();
+    await render(<Controlled initial="Buy" onChange={onChange} testID="field" />);
+    await settle();
+    await press("Dictate");
+    const clock = jest.spyOn(Date, "now");
+    await act(async () => mockHeard.onFinal("milk"));
+    // The phone's own echo of the new text is not the person.
+    await fireEvent(screen.getByTestId("field"), "selectionChange", { start: 0, end: 0 });
+    await act(async () => mockHeard.onFinal("and eggs"));
+    expect(onChange).toHaveBeenLastCalledWith("Buy milk and eggs");
+    clock.mockReturnValue(Date.now() + 1_000);
+    await fireEvent(screen.getByTestId("field"), "selectionChange", { start: 3, end: 3 });
+    await act(async () => mockHeard.onFinal("oat"));
+    expect(onChange).toHaveBeenLastCalledWith("Buy oat milk and eggs");
+    clock.mockRestore();
+  });
+
+  it("counts an emoji as iOS does, one character", async () => {
+    const onChange = jest.fn();
+    await render(<Controlled initial="🥛👨‍👩‍👧 today" onChange={onChange} testID="field" />);
+    await settle();
+    await fireEvent(screen.getByTestId("field"), "selectionChange", { start: 2, end: 2 });
+    await press("Dictate");
+    await act(async () => mockHeard.onFinal("milk"));
+    expect(onChange).toHaveBeenLastCalledWith("🥛👨‍👩‍👧 milk today");
+  });
+
   it("keeps to the field's length", async () => {
     const onChange = jest.fn();
     await render(<Controlled initial="Buy" maxLength={8} onChange={onChange} />);
@@ -150,6 +178,93 @@ describe("dictating", () => {
   });
 });
 
+describe("before the microphone is open", () => {
+  /** An engine, a permission or a question that takes its time. */
+  const held = () => {
+    let release!: () => void;
+    return { until: new Promise<void>((resolve) => { release = resolve; }), release: async () => { await act(async () => release()); await settle(); } };
+  };
+  const toBackground = async () => {
+    const listener = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
+    await act(async () => listener("background"));
+  };
+  beforeEach(() => { jest.spyOn(AppState, "addEventListener"); });
+
+  it.each(["disabled", "its service changed", "in the background", "pressed again"])("nothing is recorded when, while the engine loads, the field is %s", async (how) => {
+    mockHas.recognizer = false;
+    await saveDictationConsent("Example", true);
+    const engine = held();
+    mockLoad.mockReturnValueOnce(engine.until);
+    const view = await render(<Controlled transcribe={transcribe} />);
+    await settle();
+    await press("Dictate");
+    if (how === "disabled") await view.rerender(<Controlled transcribe={transcribe} editable={false} />);
+    if (how === "its service changed") await view.rerender(<Controlled transcribe={{ ...transcribe, service: "Other" }} />);
+    if (how === "in the background") await toBackground();
+    if (how === "pressed again") await press("Stop dictating");
+    await engine.release();
+    expect(mockRecorder.start).not.toHaveBeenCalled();
+    await view.rerender(<Controlled transcribe={transcribe} />);
+    await settle();
+    await press("Dictate");
+    expect(mockRecorder.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("a second press calls it off, also before the first one is drawn", async () => {
+    await render(<Controlled />);
+    await settle();
+    const button = screen.getByRole("button", { name: "Dictate" });
+    await act(async () => { button.props.onClick({}); button.props.onClick({}); });
+    await settle();
+    expect(mockRecognizer.start).not.toHaveBeenCalled();
+
+    const permission = held();
+    jest.mocked(mockRecognizer.start).mockImplementationOnce(async () => { await permission.until; return mockSession; });
+    await press("Dictate");
+    await press("Stop dictating");
+    await permission.release();
+    expect(mockRecognizer.start).toHaveBeenCalledTimes(1);
+    expect(mockSession.abort).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Dictate" })).toBeTruthy();
+  });
+
+  it("Android's own question, which hides the app, does not call it off", async () => {
+    const os = jest.replaceProperty(Platform, "OS", "android");
+    try {
+      const permission = held();
+      jest.mocked(mockRecognizer.start).mockImplementationOnce(async () => { await permission.until; return mockSession; });
+      await render(<Controlled />);
+      await settle();
+      await press("Dictate");
+      await toBackground();
+      await permission.release();
+      expect(mockSession.abort).not.toHaveBeenCalled();
+      expect(screen.getByText("Listening")).toBeTruthy();
+    } finally {
+      os.restore();
+    }
+  });
+
+  it("the question goes with the field's button, and saves no answer", async () => {
+    mockHas.recognizer = false;
+    const view = await render(<Controlled transcribe={transcribe} />);
+    await settle();
+    await press("Dictate");
+    expect(screen.getByText("Send your voice to Example?")).toBeTruthy();
+    await view.rerender(<Controlled transcribe={transcribe} editable={false} />);
+    await settle();
+    // The sheet's closing is the native host's; an answer it still gives counts for nothing.
+    await answer("Allow");
+    expect(await readDictationConsent("Example")).toBeUndefined();
+    expect(mockRecorder.start).not.toHaveBeenCalled();
+    await view.rerender(<Controlled transcribe={transcribe} />);
+    await settle();
+    await press("Dictate");
+    await answer("Allow");
+    expect(mockRecorder.start).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a recording sent to a service", () => {
   beforeEach(() => { mockHas.recognizer = false; });
 
@@ -168,6 +283,22 @@ describe("a recording sent to a service", () => {
     expect(onChange).toHaveBeenCalledWith("Buy milk.");
     await press("Dictate");
     expect(mockRecorder.start).toHaveBeenCalledTimes(2);
+  });
+
+  it("the words of a finished recording still come when the app leaves the screen", async () => {
+    const background = jest.spyOn(AppState, "addEventListener");
+    const onChange = jest.fn();
+    let answerText!: (text: string) => void;
+    transcribe.transcribe.mockReturnValueOnce(new Promise((resolve) => { answerText = resolve; }));
+    await saveDictationConsent("Example", true);
+    await render(<Controlled transcribe={transcribe} onChange={onChange} />);
+    await settle();
+    await press("Dictate");
+    await press("Stop dictating");
+    await act(async () => background.mock.calls.at(-1)![1]("background"));
+    await act(async () => answerText("Buy milk."));
+    await settle();
+    expect(onChange).toHaveBeenCalledWith("Buy milk.");
   });
 
   it("refused, nothing is recorded and the button goes, here and in the next field", async () => {

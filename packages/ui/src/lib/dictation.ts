@@ -7,7 +7,7 @@
  * upload happens only where no recogniser exists, never because one failed. And
  * the microphone has one owner: starting a dictation finishes any other.
  */
-export type DictationState = "idle" | "listening" | "transcribing" | "error";
+export type DictationState = "idle" | "starting" | "listening" | "transcribing" | "error";
 
 export type DictationErrorCode =
   /** The microphone, or speech recognition, is not allowed for this app. */
@@ -109,7 +109,7 @@ export interface DictationOptions extends DictationContext {
 }
 
 export interface Dictation {
-  /** Starts, or while listening, stops and keeps what was heard. */
+  /** Starts; while starting, calls it off; while listening, stops and keeps what was heard. */
   toggle(): void;
   /** Ends at once and keeps what was heard. An unsent recording is dropped. */
   finish(): void;
@@ -239,6 +239,8 @@ export function createDictation(options: DictationOptions): Dictation {
     if (!recorded || !transcriber) return;
     take = null;
     clearTimeout(timer);
+    // The microphone is free: a dictation elsewhere does not cost these words.
+    if (owner === self) owner = null;
     report("transcribing");
     try {
       const audio = await recorded.stop();
@@ -259,6 +261,9 @@ export function createDictation(options: DictationOptions): Dictation {
     opening = new AbortController();
     starting = true;
     restarts = 0;
+    report("starting");
+    // Called off by whoever was told.
+    if (!starting) return;
     const { recognizer, recorder, transcribe } = options;
     if (recognizer) void listen(recognizer, run);
     else if (recorder && transcribe) void record(recorder, transcribe, run);

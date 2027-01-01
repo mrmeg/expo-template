@@ -23,7 +23,7 @@ export interface SpeechModule {
   start(options: Record<string, unknown>): void;
   stop(): void;
   abort(): void;
-  addListener(event: "start" | "end", listener: () => void): Subscription;
+  addListener(event: "start" | "end" | "nomatch", listener: () => void): Subscription;
   addListener(event: "result", listener: (event: { isFinal: boolean; results: { transcript: string }[] }) => void): Subscription;
   addListener(event: "error", listener: (event: { error: string; message: string }) => void): Subscription;
 }

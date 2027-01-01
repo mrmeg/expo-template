@@ -24,8 +24,10 @@ const within = <T>(work: Promise<T>, ms: number, otherwise: T): Promise<T> => {
 
 /** Who a browser sends speech to. */
 export function browserSpeechService(userAgent: string): string {
+  // On iOS every browser runs on Apple's engine, whatever its name.
+  if (/(?:CriOS|EdgiOS|FxiOS)\//.test(userAgent)) return "Apple";
   if (/Edg\//.test(userAgent)) return "Microsoft";
-  if (/Chrome\/|CriOS\//.test(userAgent)) return "Google";
+  if (/Chrome\//.test(userAgent)) return "Google";
   if (/Safari\//.test(userAgent)) return "Apple";
   return "your browser's speech service";
 }

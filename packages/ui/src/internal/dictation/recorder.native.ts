@@ -2,6 +2,7 @@
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import { DictationError, type DictationRecorder } from "../../lib/dictation";
+import { inForeground } from "./inForeground";
 
 /** The part of `expo-audio`'s native module a take needs. */
 interface AudioModule {
@@ -49,7 +50,7 @@ export const recorder: DictationRecorder = {
     if (!loaded) throw new DictationError("unavailable");
     const { audio, files } = loaded;
     if (!(await audio.requestRecordingPermissionsAsync()).granted) throw new DictationError("not_allowed");
-    if (signal.aborted) return null;
+    if (signal.aborted || !(await inForeground()) || signal.aborted) return null;
     const recording = new audio.AudioRecorder(OPTIONS);
     const close = async () => {
       try {

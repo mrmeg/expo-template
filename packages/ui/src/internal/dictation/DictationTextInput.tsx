@@ -22,6 +22,7 @@ import { loadDictationEngine, type DictationEngine } from "./loadEngine";
 type TextInputCustomProps = React.ComponentProps<typeof TextInput>;
 
 const IDLE: DictationSnapshot = { state: "idle", interim: "", error: null };
+const CARET_SETTLES_MS = 250;
 const NUMERIC = /^(?:numeric|decimal|tel|number-pad|decimal-pad|phone-pad|numbers-and-punctuation)$/;
 
 const ERROR_COPY: Readonly<Record<DictationErrorCode, () => string>> = {
@@ -42,7 +43,8 @@ interface ConsentRequest {
   open: boolean;
   service: string;
   upload: boolean;
-  answer: (allowed: boolean) => void;
+  /** Null: the question went away unanswered. */
+  answer: (allowed: boolean | null) => void;
 }
 
 export function DictationTextInput({ Field, dictation, transcribe, locale, onDictationError, ...props }: TextInputCustomProps & {
@@ -57,7 +59,11 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
   const editor = useRef<FieldEditor>(null);
   const session = useRef<Dictation | null>(null);
   const mounted = useRef(true);
-  const loading = useRef(false);
+  /** The press that counts. Raised by the next one, and by whatever calls it off while the engine is still loading. */
+  const attempt = useRef(0);
+  /** What the button does now: a second press can come before the first one is drawn. */
+  const current = useRef<DictationSnapshot>(IDLE);
+  const question = useRef<ConsentRequest["answer"] | null>(null);
   /** Where the last words ended: the next ones follow, unless the text or caret changed since. */
   const inserted = useRef<{ text: string; caret: number; from: string; at: number } | null>(null);
 
@@ -67,30 +73,51 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
 
   useEffect(() => {
     if (!offered) return;
-    let current = true;
+    let wanted = true;
     const look = async () => hasRecognizer()
       || (service !== undefined && hasRecorder() && (await readDictationConsent(service)) !== false);
-    look().then((result) => current && setUsable(result), () => current && setUsable(false));
-    return () => { current = false; };
+    look().then((result) => wanted && setUsable(result), () => wanted && setUsable(false));
+    return () => { wanted = false; };
   }, [offered, service]);
+
+  const show = (next: DictationSnapshot) => {
+    current.current = next;
+    setSnapshot(next);
+  };
+  /** Whatever there is so far: an engine on its way, a question, a microphone. */
+  const callOff = () => {
+    session.current?.cancel();
+    attempt.current += 1;
+    question.current?.(null);
+    if (current.current.state === "starting") show(IDLE);
+  };
 
   // No button, no microphone: a field that is disabled, hidden or gone stops listening.
   useEffect(() => {
-    if (!offered) session.current?.cancel();
+    if (!offered) callOff();
   }, [offered]);
   // A recording was allowed for one service: with another, or none, it is dropped.
   useEffect(() => () => {
-    if (!hasRecognizer()) session.current?.cancel();
+    if (!hasRecognizer()) callOff();
   }, [service]);
   useEffect(() => {
     mounted.current = true;
     // In the background, or in another tab, nobody is dictating.
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background") session.current?.finish();
+      if (state !== "background") return;
+      const { state: doing } = current.current;
+      // Already recorded and on its way: nothing listens, and the words still come.
+      if (doing === "transcribing") return;
+      if (doing !== "starting") return session.current?.finish();
+      // Android reports this for its own permission question too. Whether the
+      // app is really gone is looked at before the microphone opens.
+      if (!session.current || Platform.OS !== "android") callOff();
     });
     return () => {
       mounted.current = false;
       subscription.remove();
+      attempt.current += 1;
+      question.current?.(null);
       session.current?.cancel();
       session.current = null;
     };
@@ -100,8 +127,13 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
     const upload = !hasRecognizer();
     if (await readDictationConsent(name)) return true;
     if (!mounted.current) return false;
-    const allowed = await new Promise<boolean>((resolve) => setConsent({ open: true, service: name, upload, answer: resolve }));
+    const allowed = await new Promise<boolean | null>((resolve) => {
+      question.current = resolve;
+      setConsent({ open: true, service: name, upload, answer: resolve });
+    });
+    question.current = null;
     setConsent((request) => request && { ...request, open: false });
+    if (allowed === null) return false;
     // Saying no to a recording ends the offer. A no to the system's own service
     // is for now: the button stays, and asks again.
     if (allowed || upload) await saveDictationConsent(name, allowed);
@@ -129,7 +161,9 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
 
   const report = (next: DictationSnapshot) => {
     if (!mounted.current) return;
-    setSnapshot(next);
+    show(next);
+    // It opened while the app was on its way out.
+    if (next.state === "listening" && AppState.currentState === "background") return session.current?.finish();
     if (!next.error) return;
     onDictationError?.(next.error);
     if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(errorText(next.error.code));
@@ -143,16 +177,19 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
 
   const press = async () => {
     hapticSelection();
-    if (session.current && snapshot.state !== "idle" && snapshot.state !== "error") return session.current.toggle();
-    if (loading.current) return;
-    loading.current = true;
+    const { state: doing } = current.current;
+    if (doing === "starting") return callOff();
+    if (doing !== "idle" && doing !== "error") return session.current?.toggle();
+    const mine = attempt.current += 1;
+    session.current?.cancel();
+    session.current = null;
+    show({ state: "starting", interim: "", error: null });
     try {
       const loaded = engine ?? await loadDictationEngine();
-      if (!mounted.current) return;
+      if (mine !== attempt.current) return;
       setEngine(loaded);
       // Spoken where the caret is now, not where the last dictation ended.
       inserted.current = null;
-      session.current?.cancel();
       session.current = loaded.createDictation({
         locale: locale ?? deviceLocale(),
         recognizer: hasRecognizer() ? loaded.recognizer : null,
@@ -168,39 +205,49 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
         },
         askConsent: (name) => latest.current.askConsent(name),
         onFinal: (words) => latest.current.insert(words),
-        onChange: (next) => latest.current.report(next),
+        onChange: (next) => {
+          if (mine === attempt.current) latest.current.report(next);
+        },
       });
       session.current.toggle();
     } catch (cause) {
-      report({ state: "error", interim: "", error: new DictationError("unavailable", { cause }) });
-    } finally {
-      loading.current = false;
+      if (mine === attempt.current) report({ state: "error", interim: "", error: new DictationError("unavailable", { cause }) });
     }
   };
 
-  const { onChangeText } = props;
+  const { onChangeText, onSelectionChange } = props;
   const handleChangeText = (text: string) => {
-    if (snapshot.state === "error") setSnapshot(IDLE);
+    if (snapshot.state === "error") show(IDLE);
     onChangeText?.(text);
+  };
+  const handleSelectionChange: typeof onSelectionChange = (event) => {
+    onSelectionChange?.(event);
+    const last = inserted.current;
+    const caret = editor.current?.getSelection();
+    // Putting words in moves the caret too, by way of the end on some phones.
+    if (!last || !caret || Date.now() - last.at < CARET_SETTLES_MS) return;
+    if (caret.start !== last.caret || caret.end !== last.caret) inserted.current = null;
   };
 
   const { state, interim, error } = snapshot;
   const showButton = offered && usable;
   const listening = state === "listening";
+  const busy = state === "starting" || state === "transcribing";
   const button = (target?: { hitSlop: Insets; style: ViewStyle }) => (
     <Pressable
       key="dictation"
       onPress={() => void press()}
       disabled={state === "transcribing"}
       accessibilityRole="button"
-      accessibilityLabel={listening ? copy("dictation.stop", "Stop dictating") : copy("dictation.start", "Dictate")}
-      accessibilityState={{ busy: state === "transcribing", selected: listening, disabled: state === "transcribing" }}
+      accessibilityLabel={listening || state === "starting" ? copy("dictation.stop", "Stop dictating") : copy("dictation.start", "Dictate")}
+      aria-busy={busy}
+      accessibilityState={{ selected: listening, disabled: state === "transcribing" }}
       hitSlop={target?.hitSlop}
       style={[styles.button, target?.style]}
       testID="dictation-button"
     >
       <View style={[styles.glyph, listening && { backgroundColor: theme.colors.destructive }]}>
-        {state === "transcribing" ? (
+        {busy ? (
           <ActivityIndicator size="small" color={theme.colors.textDim} />
         ) : (
           <Icon name="mic" size={spacing.iconSm} color={listening ? "destructiveForeground" : "textDim"} decorative />
@@ -230,6 +277,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
         {...props}
         editorRef={editor}
         onChangeText={handleChangeText}
+        onSelectionChange={handleSelectionChange}
         action={showButton ? button : undefined}
         note={showButton && line ? (
           // The newest words stay in view: what does not fit runs off the start.

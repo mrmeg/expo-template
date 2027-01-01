@@ -1352,7 +1352,14 @@ It stays on the device wherever the device can recognise it, and one dictation n
 
 A yes is remembered per service, on this device. A no to `transcribe` is too, and takes the button away; a no to the system's service is for that time only. `resetDictationConsent()` from `@mrmeg/expo-ui/lib/dictationConsent` forgets them, for a privacy setting or a shared device. Say in your privacy policy, and in the stores' data forms, which of these your app uses.
 
-It listens until the person stops, the field goes, or the app leaves the screen. The kit keeps no sound: a recording for `transcribe` is a minute at most, and its file is deleted as soon as it has been read or dropped.
+It listens until the person stops, the field goes or is disabled, or the app leaves the screen. A screen that opens over the field does not take the field away, so turn it off there, or it goes on with its button out of sight:
+
+```tsx
+const focused = useIsFocused(); // expo-router
+<TextInput label="Note" dictation={focused} value={note} onChangeText={setNote} />
+```
+
+A second press while it is still opening calls it off. The kit keeps no sound: a recording for `transcribe` is a minute at most, and its file is deleted as soon as it has been read or dropped.
 
 ### `transcribe`
 

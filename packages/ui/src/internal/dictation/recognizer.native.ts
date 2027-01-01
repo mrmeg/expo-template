@@ -6,6 +6,7 @@
  */
 import { Platform } from "react-native";
 import { DictationError, type DictationErrorCode, type DictationRecognizer, type RecognizerContext, type RecognizerEvents, type RecognizerSession } from "../../lib/dictation";
+import { inForeground } from "./inForeground";
 import { nearestLocale } from "./nearestLocale";
 import { speechModule, type SpeechModule } from "./speechModule";
 
@@ -33,7 +34,7 @@ async function open(
   speech: SpeechModule, { signal }: RecognizerContext, locale: string, route: string, events: RecognizerEvents,
 ): Promise<RecognizerSession | null> {
   await ended;
-  if (signal.aborted) return null;
+  if (signal.aborted || !(await inForeground()) || signal.aborted) return null;
   let settle!: () => void;
   ended = new Promise((resolve) => { settle = resolve; });
   return new Promise<RecognizerSession>((resolve, reject) => {
@@ -70,9 +71,11 @@ async function open(
       }),
       speech.addListener("result", ({ isFinal, results }) => {
         const text = results[0]?.transcript ?? "";
+        // Empty too: the phone can take back what it thought it heard.
         if (isFinal) events.onFinal(text);
-        else if (text) events.onInterim(text);
+        else events.onInterim(text);
       }),
+      speech.addListener("nomatch", () => events.onInterim("")),
       speech.addListener("error", ({ error }) => {
         failure = ERRORS[error] ?? { code: "failed" };
         // A session that never started may send no `end`.
