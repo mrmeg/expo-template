@@ -73,7 +73,7 @@ describeDb("platform on Postgres", () => {
     return result.data;
   }
   async function tokens() {
-    return sql<{ token: string; user_id: string | null }[]>`select token, user_id from ${sql(schema)}.platform_push_tokens order by token`;
+    return sql<{ token: string; user_id: string | null }[]>`select token, user_id from ${sql(schema)}.platform_push_tokens order by token collate "C"`;
   }
   function sendTickets(input: RequestInit | undefined) {
     const messages = JSON.parse(String(input?.body)) as unknown[];
