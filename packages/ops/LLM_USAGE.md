@@ -69,6 +69,9 @@ the package ships no database driver.
   Returning a whole row is fine: unlisted columns are stripped.
 - **Use `ctx.db`, never the app's global `db`,** inside a handler: it is the
   call's transaction. Read the time from `ctx.now()`.
+- Pass `{ delaySeconds }` to `ctx.effects.enqueue` or `meta.enqueue`. A
+  follow-up queued by an effect handler commits with its successful settlement.
+  Throw `PermanentEffectError` with a log-safe reason to skip retries.
 - **Side effects go through the outbox:** `ctx.effects.enqueue(effect, input)`,
   never an email or HTTP call inside the handler (the transaction may retry).
   An effect may run more than once: dedupe on `meta.id`. An outside call whose

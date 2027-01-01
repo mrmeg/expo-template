@@ -651,6 +651,14 @@ answers whatever happened to it.
 
 ## Effects and the outbox
 
+Pass `{ delaySeconds }` to `ctx.effects.enqueue(effect, input, options)` to defer
+eligibility. An effect handler can call `meta.enqueue(effect, input, options)`
+to schedule registered follow-up effects. They become visible to the sweeper
+when the parent settles successfully. The delay starts at settlement for
+follow-ups. Throw `PermanentEffectError` with a safe, loggable reason when
+retrying cannot help.
+
+
 An effect is a side effect that must happen after commit, at least once:
 
 ```ts

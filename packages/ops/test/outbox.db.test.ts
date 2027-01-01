@@ -4,7 +4,7 @@
 import * as z from "zod";
 
 import { defineOperation } from "@mrmeg/ops";
-import { defineEffect, type Runtime } from "@mrmeg/ops/server";
+import { defineEffect, PermanentEffectError, type Runtime } from "@mrmeg/ops/server";
 import { asCaller, readOutbox, refusalOf } from "@mrmeg/ops/testing";
 
 import { cancelEvent, createEvent } from "./app/core/events/definitions";
@@ -42,7 +42,7 @@ describeDb("outbox delivery", () => {
 
   // An effect whose deliveries wait until the test releases them: a slow
   // delivery, or (never released before its lease runs out) a dead process.
-  const held = { attempts: [] as number[], releases: [] as (() => void)[], entered: null as null | (() => void) };
+  const held = { followUp: false, attempts: [] as number[], releases: [] as (() => void)[], entered: null as null | (() => void) };
   const nextEntry = () => new Promise<void>((resolve) => (held.entered = resolve));
   const releaseAll = () => {
     for (const release of held.releases.splice(0)) release();
@@ -56,6 +56,7 @@ describeDb("outbox delivery", () => {
       const released = new Promise<void>((resolve) => held.releases.push(resolve));
       held.entered?.();
       await released;
+      if (held.followUp) meta.enqueue(record, { n: meta.attempt }, { delaySeconds: 5 });
     },
   });
   const enqueueSlow = defineOperation({
@@ -118,6 +119,7 @@ describeDb("outbox delivery", () => {
     probe.failuresLeft = 0;
     probe.delayMs = 0;
     probe.onDeliver = null;
+    held.followUp = false;
     held.attempts = [];
     held.entered = null;
   });
@@ -187,6 +189,38 @@ describeDb("outbox delivery", () => {
       expect((await readOutbox(manual))[0]).toMatchObject({ status: "delivered", attempts: 2, lastError: null });
     });
 
+    test("delays operation effects and discards follow-ups on failure", async () => {
+      let now = Date.now();
+      const parent = defineEffect({
+        name: "probe.parent",
+        input: z.object({}),
+        handler: async (_input, meta) => {
+          meta.enqueue(record, { n: 1 });
+          if (meta.attempt === 1) throw new Error("try again");
+          throw new PermanentEffectError("cannot deliver");
+        },
+      });
+      const delayed = implement(enqueue, (input, ctx) => ({
+        ids: [ctx.effects.enqueue(parent, {}, { delaySeconds: input.count })],
+      }));
+      const rt = createAppRuntime(db.adapter, {
+        logger: quiet,
+        now: () => new Date(now),
+        extraOperations: [delayed],
+        extraEffects: [parent, record],
+        outbox: { backoffMs: () => 0 },
+      });
+      await asCaller(rt, null).call(enqueue, { count: 2 });
+      await rt.idle();
+      expect((await readOutbox(rt))[0]).toMatchObject({ attempts: 0, nextAttemptAt: now + 2_000 });
+      now += 2_000;
+      expect(await rt.sweep({ limit: 1 })).toEqual({ delivered: 0, retried: 1, dead: 0 });
+      expect(await rt.sweep()).toEqual({ delivered: 0, retried: 0, dead: 1 });
+      expect(await readOutbox(rt)).toEqual([
+        expect.objectContaining({ effect: parent.name, status: "dead", attempts: 2, lastError: "cannot deliver" }),
+      ]);
+    });
+
     test("two instances sweeping at once never deliver the same row", async () => {
       const second = db.instance(4);
       const options = { logger: quiet, extraOperations: [enqueueHandler], extraEffects: [record], outbox: { deliverAfterCommit: false } };
@@ -245,6 +279,7 @@ describeDb("outbox delivery", () => {
       const two = clocked(db.instance(2).adapter);
       await asCaller(one, null).call(enqueueSlow, {});
 
+      held.followUp = true;
       let entered = nextEntry();
       const stalled = one.sweep();
       await entered;
@@ -263,6 +298,12 @@ describeDb("outbox delivery", () => {
       releaseAll();
       expect(await second).toEqual({ delivered: 1, retried: 0, dead: 0 });
       expect((await readOutbox(one))[0]).toMatchObject({ status: "delivered", attempts: 2, claimedUntil: null });
+      expect((await readOutbox(one)).filter((row) => row.effect === record.name)).toEqual([
+        expect.objectContaining({ input: { n: 2 }, status: "queued", nextAttemptAt: now + 5_000 }),
+      ]);
+      expect(await one.sweep()).toEqual(empty);
+      now += 5_000;
+      expect(await one.sweep()).toEqual({ delivered: 1, retried: 0, dead: 0 });
     });
 
     test("a crashed delivery still counts its attempt and reaches dead", async () => {

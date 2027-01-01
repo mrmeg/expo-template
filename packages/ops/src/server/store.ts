@@ -238,12 +238,12 @@ function toOutbox(row: Record<string, unknown>): OutboxRow {
 export async function insertOutbox(
   tx: Tx,
   names: Names,
-  row: { id: string; effect: string; input: unknown; journalId: string | null; at: Date },
+  row: { id: string; effect: string; input: unknown; journalId: string | null; at: Date; nextAttemptAt: Date },
 ): Promise<void> {
   await tx.query(
     `insert into ${names.t.outbox} (id, effect, input, status, attempts, next_attempt_at, journal_id, created_at)
-     values ($1::uuid, $2, $3::text::jsonb, 'queued', 0, $4::timestamptz, $5::uuid, $4::timestamptz)`,
-    [row.id, row.effect, json(row.input), iso(row.at), row.journalId],
+     values ($1::uuid, $2, $3::text::jsonb, 'queued', 0, $6::timestamptz, $5::uuid, $4::timestamptz)`,
+    [row.id, row.effect, json(row.input), iso(row.at), row.journalId, iso(row.nextAttemptAt)],
   );
 }
 

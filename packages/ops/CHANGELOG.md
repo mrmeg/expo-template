@@ -3,6 +3,12 @@
 All notable changes to `@mrmeg/ops` are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0]
+
+- Operation and effect handlers can schedule effects with `{ delaySeconds }`.
+- Effects queued by an effect handler commit with its successful settlement.
+- Throw `PermanentEffectError` to mark an effect dead immediately.
+
 ## [0.2.1]
 
 ### Added
