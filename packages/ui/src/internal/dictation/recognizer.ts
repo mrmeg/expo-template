@@ -3,7 +3,7 @@
  * otherwise the browser sends the sound to its maker, so the person is asked
  * first. It never changes from one to the other during a dictation.
  */
-import { DictationError, type DictationErrorCode, type DictationRecognizer, type RecognizerEvents } from "../../lib/dictation";
+import { DictationError, type DictationErrorCode, type DictationRecognizer, type RecognizerContext, type RecognizerEvents, type RecognizerSession } from "../../lib/dictation";
 import { speechRecognitionClass, type WebRecognition, type WebRecognitionClass } from "./webSpeech";
 
 const ERRORS: Readonly<Record<string, { code: DictationErrorCode; restart?: boolean } | undefined>> = {
@@ -42,10 +42,7 @@ async function runsOnDevice(Recognition: WebRecognitionClass, locale: string): P
   return within(Recognition.install(options), 3_000, false);
 }
 
-/** What the last dictation found, so a restart neither asks nor looks again. */
-let chosen: { locale: string; onDevice: boolean } | null = null;
-
-function open(Recognition: WebRecognitionClass, locale: string, onDevice: boolean, events: RecognizerEvents) {
+function open(Recognition: WebRecognitionClass, locale: string, onDevice: boolean, signal: AbortSignal, events: RecognizerEvents) {
   return new Promise<WebRecognition>((resolve, reject) => {
     const recognition = new Recognition();
     recognition.lang = locale;
@@ -65,7 +62,8 @@ function open(Recognition: WebRecognitionClass, locale: string, onDevice: boolea
         if (result.isFinal) events.onFinal(result[0].transcript);
         else interim += result[0].transcript;
       }
-      if (interim) events.onInterim(interim);
+      // Empty too: the browser can take back what it thought it heard.
+      events.onInterim(interim);
     };
     recognition.onerror = ({ error }) => {
       if (error !== "no-speech" && error !== "aborted") failure = ERRORS[error] ?? { code: "failed" };
@@ -75,19 +73,19 @@ function open(Recognition: WebRecognitionClass, locale: string, onDevice: boolea
       if (!started) reject(error ?? new DictationError("unavailable"));
       else events.onEnd(error, { restart: !failure || !!failure.restart });
     };
+    signal.addEventListener("abort", () => recognition.abort());
     recognition.start();
   });
 }
 
 export const recognizer: DictationRecognizer = {
-  async start({ locale, askConsent }, events) {
+  async start({ locale, askConsent, signal, route }: RecognizerContext, events): Promise<RecognizerSession | null> {
     const Recognition = speechRecognitionClass();
     if (!Recognition) throw new DictationError("unavailable");
-    if (chosen?.locale !== locale || !chosen.onDevice) {
-      chosen = { locale, onDevice: await runsOnDevice(Recognition, locale) };
-    }
-    if (!chosen.onDevice && !(await askConsent(browserSpeechService(navigator.userAgent)))) return null;
-    const recognition = await open(Recognition, locale, chosen.onDevice, events);
-    return { stop: () => recognition.stop(), abort: () => recognition.abort() };
+    const onDevice = route ? route === "device" : await runsOnDevice(Recognition, locale);
+    const service = browserSpeechService(navigator.userAgent);
+    if (signal.aborted || (!onDevice && !(await askConsent(service))) || signal.aborted) return null;
+    const recognition = await open(Recognition, locale, onDevice, signal, events);
+    return { route: onDevice ? "device" : service, stop: () => recognition.stop(), abort: () => recognition.abort() };
   },
 };

@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import {
   createDictation, DictationError, insertSpokenText,
-  type DictationOptions, type DictationRecognizer, type DictationRecorder, type DictationSnapshot, type RecognizerEvents,
+  type DictationOptions, type DictationRecognizer, type DictationRecorder, type DictationSnapshot, type RecognizerContext, type RecognizerEvents, type RecognizerSession,
 } from "../dictation";
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -10,7 +10,7 @@ function fakeRecognizer() {
   const sessions: { events: RecognizerEvents; stop: jest.Mock; abort: jest.Mock }[] = [];
   const recognizer: DictationRecognizer = {
     start: jest.fn(async (_context, events) => {
-      const session = { events, stop: jest.fn(), abort: jest.fn() };
+      const session = { route: "device", events, stop: jest.fn(), abort: jest.fn() };
       sessions.push(session);
       return session;
     }),
@@ -121,13 +121,13 @@ describe("with a recogniser", () => {
   });
 
   test("cancelled while the microphone opens, it is closed again and nothing is reported as heard", async () => {
-    let open!: (session: { stop(): void; abort(): void }) => void;
+    let open!: (session: RecognizerSession) => void;
     const abort = jest.fn();
     const { dictation, now, heard } = setup({ recognizer: { start: () => new Promise((resolve) => { open = resolve; }) } });
     dictation.toggle();
     dictation.toggle();
     expect(now().state).toBe("idle");
-    open({ stop: () => {}, abort });
+    open({ route: "device", stop: () => {}, abort });
     await settle();
     expect(abort).toHaveBeenCalledTimes(1);
     expect(heard).toEqual([]);
@@ -145,6 +145,59 @@ describe("with a recogniser", () => {
     jest.useRealTimers();
     expect(heard).toEqual(["last words"]);
     expect(now().state).toBe("idle");
+  });
+});
+
+describe("what a recogniser is told", () => {
+  test("a restart keeps the route of the dictation; the next dictation chooses again", async () => {
+    const { recognizer, sessions } = fakeRecognizer();
+    const { dictation } = setup({ recognizer });
+    const routes = () => (recognizer.start as jest.Mock).mock.calls.map(([context]) => (context as RecognizerContext).route);
+    dictation.toggle();
+    await settle();
+    sessions[0]!.events.onEnd();
+    await settle();
+    sessions[1]!.events.onEnd();
+    await settle();
+    dictation.cancel();
+    dictation.toggle();
+    await settle();
+    expect(routes()).toEqual([undefined, "device", "device", undefined]);
+    dictation.cancel();
+  });
+
+  test.each(["toggle", "finish", "cancel"] as const)("%s while the microphone opens aborts it, without waiting for it to open", async (how) => {
+    let signal!: AbortSignal;
+    const { dictation } = setup({ recognizer: { start: (context) => { signal = context.signal; return new Promise(() => {}); } } });
+    dictation.toggle();
+    expect(signal.aborted).toBe(false);
+    dictation[how]();
+    expect(signal.aborted).toBe(true);
+  });
+
+  test("a stop between two sessions ends at once and aborts the one that is opening", async () => {
+    const { recognizer, sessions } = fakeRecognizer();
+    const { dictation, now } = setup({ recognizer });
+    dictation.toggle();
+    await settle();
+    let signal!: AbortSignal;
+    (recognizer.start as jest.Mock).mockImplementationOnce((context: RecognizerContext) => { signal = context.signal; return new Promise(() => {}); });
+    sessions[0]!.events.onEnd();
+    dictation.toggle();
+    expect(now().state).toBe("idle");
+    expect(signal.aborted).toBe(true);
+  });
+
+  test("words it takes back are not kept", async () => {
+    const { recognizer, sessions } = fakeRecognizer();
+    const { dictation, heard } = setup({ recognizer });
+    dictation.toggle();
+    await settle();
+    sessions[0]!.events.onInterim("noise");
+    sessions[0]!.events.onInterim("");
+    dictation.toggle();
+    sessions[0]!.events.onEnd();
+    expect(heard).toEqual([]);
   });
 });
 
@@ -242,6 +295,7 @@ describe("insertSpokenText", () => {
     ["", at(0), "one\ntwo", {}, "one two", 7],
     ["", at(0), "one\ntwo", { multiline: true }, "one\ntwo", 7],
     ["", at(0), "a😀", { maxLength: 2 }, "a", 1],
+    ["😀 milk", at(1), "oat", {}, "😀 oat milk", 6],
   ])("%j at %j + %j %j", (text, selection, spoken, options, expected, caret) => {
     expect(insertSpokenText(text, selection, spoken, options)).toEqual({ text: expected, caret });
   });

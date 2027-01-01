@@ -1,6 +1,6 @@
 /** The phone's recogniser over a fake `expo-speech-recognition` module: what is asked, and when sound may leave the phone. */
 import { Platform } from "react-native";
-import { DictationError, type RecognizerEvents } from "../../../lib/dictation";
+import { DictationError, type RecognizerContext, type RecognizerEvents } from "../../../lib/dictation";
 
 type Listener = (event?: unknown) => void;
 const mockListeners = new Map<string, Set<Listener>>();
@@ -55,7 +55,7 @@ afterAll(() => Object.defineProperty(Platform, "OS", { value: os, configurable: 
 describe("iOS", () => {
   test("on the device it asks for the microphone only, and hands over words", async () => {
     const heard = events();
-    const session = await load("ios").start({ locale: "en-US", askConsent }, heard);
+    const session = await load("ios").start({ locale: "en-US", askConsent, signal: new AbortController().signal }, heard);
     expect(mockSpeech.start).toHaveBeenCalledWith(expect.objectContaining({ lang: "en-US", requiresOnDeviceRecognition: true, continuous: true }));
     expect(mockSpeech.requestSpeechRecognizerPermissionsAsync).not.toHaveBeenCalled();
     expect(askConsent).not.toHaveBeenCalled();
@@ -73,20 +73,20 @@ describe("iOS", () => {
   test("a language it cannot do on the device goes to Apple only after Apple's own question, and a no ends it", async () => {
     mockSpeech.start.mockImplementationOnce(() => { mockEmit("error", { error: "not-allowed" }); mockEmit("end"); });
     const recognizer = load("ios");
-    await recognizer.start({ locale: "eo", askConsent }, events());
+    await recognizer.start({ locale: "eo", askConsent, signal: new AbortController().signal }, events());
     expect(mockSpeech.start.mock.calls.map(([options]) => options.requiresOnDeviceRecognition)).toEqual([true, false]);
     expect(mockSpeech.requestSpeechRecognizerPermissionsAsync.mock.invocationCallOrder[0])
       .toBeLessThan(mockSpeech.start.mock.invocationCallOrder[1]!);
     mockEmit("end");
 
     mockSpeech.requestSpeechRecognizerPermissionsAsync.mockResolvedValueOnce({ granted: false });
-    await expect(recognizer.start({ locale: "eo", askConsent }, events())).rejects.toMatchObject({ code: "not_allowed" });
+    await expect(recognizer.start({ locale: "eo", askConsent, signal: new AbortController().signal }, events())).rejects.toMatchObject({ code: "not_allowed" });
     expect(mockSpeech.start).toHaveBeenCalledTimes(2);
   });
 
   test("without the microphone nothing starts", async () => {
     mockGranted.granted = false;
-    await expect(load("ios").start({ locale: "en-US", askConsent }, events())).rejects.toMatchObject({ code: "not_allowed" });
+    await expect(load("ios").start({ locale: "en-US", askConsent, signal: new AbortController().signal }, events())).rejects.toMatchObject({ code: "not_allowed" });
     expect(mockSpeech.start).not.toHaveBeenCalled();
   });
 
@@ -99,7 +99,7 @@ describe("iOS", () => {
       ["something-new", [expect.objectContaining({ code: "failed" }), { restart: false }]],
     ] as const) {
       const heard = events();
-      await recognizer.start({ locale: "en-US", askConsent }, heard);
+      await recognizer.start({ locale: "en-US", askConsent, signal: new AbortController().signal }, heard);
       mockEmit("error", { error });
       mockEmit("end");
       expect(heard.onEnd.mock.calls).toEqual([expected]);
@@ -109,11 +109,11 @@ describe("iOS", () => {
   test("a new session waits for the last one's end, and never hears its events", async () => {
     const recognizer = load("ios");
     const first = events();
-    const session = await recognizer.start({ locale: "en-US", askConsent }, first);
+    const session = await recognizer.start({ locale: "en-US", askConsent, signal: new AbortController().signal }, first);
     mockSpeech.abort.mockImplementationOnce(() => []);
     session!.abort();
     const second = events();
-    const opening = recognizer.start({ locale: "en-US", askConsent }, second);
+    const opening = recognizer.start({ locale: "en-US", askConsent, signal: new AbortController().signal }, second);
     await new Promise((resolve) => setImmediate(resolve));
     expect(mockSpeech.start).toHaveBeenCalledTimes(1);
     mockEmit("end");
@@ -123,27 +123,65 @@ describe("iOS", () => {
   });
 });
 
+test.each(["ios", "android"] as const)("%s: over before the system said it started, the microphone is closed", async (platform) => {
+  mockSpeech.start.mockImplementation(() => {});
+  const over = new AbortController();
+  const opening = load(platform).start({ locale: "en-US", askConsent, signal: over.signal }, events());
+  opening.catch(() => {});
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(mockSpeech.start).toHaveBeenCalledTimes(1);
+  over.abort();
+  expect(mockSpeech.abort).toHaveBeenCalledTimes(1);
+  await expect(opening).rejects.toMatchObject({ code: "failed" });
+});
+
+test.each(["ios", "android"] as const)("%s: over while a permission is being asked, the microphone is never opened", async (platform) => {
+  const over = new AbortController();
+  mockSpeech.requestMicrophonePermissionsAsync.mockImplementationOnce(async () => { over.abort(); return { granted: true }; });
+  expect(await load(platform).start({ locale: "en-US", askConsent, signal: over.signal }, events())).toBeNull();
+  expect(mockSpeech.start).not.toHaveBeenCalled();
+});
+
+describe("going on after a pause", () => {
+  const again = (route: string): RecognizerContext => ({ locale: "en-US", askConsent, signal: new AbortController().signal, route });
+
+  test("Android stays on the phone, without looking again, even where the look would fail", async () => {
+    mockSpeech.getSupportedLocales.mockRejectedValue(new Error("busy"));
+    await load("android").start(again("device"), events());
+    expect(mockSpeech.start).toHaveBeenCalledWith(expect.objectContaining({ requiresOnDeviceRecognition: true }));
+    expect(askConsent).not.toHaveBeenCalled();
+    mockSpeech.getSupportedLocales.mockResolvedValue({ locales: ["en-US", "de-DE"], installedLocales: ["en-US"] });
+  });
+
+  test("iOS ends with an error before it turns to Apple", async () => {
+    mockSpeech.start.mockImplementationOnce(() => { mockEmit("error", { error: "not-allowed" }); mockEmit("end"); });
+    await expect(load("ios").start(again("device"), events())).rejects.toMatchObject({ code: "not_allowed" });
+    expect(mockSpeech.start).toHaveBeenCalledTimes(1);
+    expect(mockSpeech.requestSpeechRecognizerPermissionsAsync).not.toHaveBeenCalled();
+  });
+});
+
 describe("Android", () => {
   test("with the language on the phone it stays there, unasked", async () => {
-    await load("android").start({ locale: "en-US", askConsent }, events());
+    await load("android").start({ locale: "en-US", askConsent, signal: new AbortController().signal }, events());
     expect(mockSpeech.start).toHaveBeenCalledWith(expect.objectContaining({ requiresOnDeviceRecognition: true, continuous: true }));
     expect(askConsent).not.toHaveBeenCalled();
   });
 
   test("a language that is not there yet is fetched first; only after that does it ask to send sound away", async () => {
     const recognizer = load("android");
-    await expect(recognizer.start({ locale: "de-DE", askConsent }, events())).rejects.toMatchObject({ code: "model_downloading" });
+    await expect(recognizer.start({ locale: "de-DE", askConsent, signal: new AbortController().signal }, events())).rejects.toMatchObject({ code: "model_downloading" });
     expect(mockSpeech.start).not.toHaveBeenCalled();
     askConsent.mockResolvedValueOnce(false);
-    expect(await recognizer.start({ locale: "de-DE", askConsent }, events())).toBeNull();
+    expect(await recognizer.start({ locale: "de-DE", askConsent, signal: new AbortController().signal }, events())).toBeNull();
     expect(askConsent).toHaveBeenCalledWith("Google");
     expect(mockSpeech.start).not.toHaveBeenCalled();
-    await recognizer.start({ locale: "de-DE", askConsent }, events());
+    await recognizer.start({ locale: "de-DE", askConsent, signal: new AbortController().signal }, events());
     expect(mockSpeech.start).toHaveBeenCalledWith(expect.objectContaining({ requiresOnDeviceRecognition: false }));
   });
 
   test("before Android 13 there is no recognition on the device, so it asks", async () => {
-    await load("android", 32).start({ locale: "en-US", askConsent }, events());
+    await load("android", 32).start({ locale: "en-US", askConsent, signal: new AbortController().signal }, events());
     expect(askConsent).toHaveBeenCalledWith("Google");
     expect(mockSpeech.start).toHaveBeenCalledWith(expect.objectContaining({ requiresOnDeviceRecognition: false, continuous: false }));
   });

@@ -55,6 +55,8 @@ export interface RecognizerEvents {
 }
 
 export interface RecognizerSession {
+  /** Where the sound goes: "device", or the service that gets it. */
+  route: string;
   /** Finish what was heard, then end. */
   stop(): void;
   /** End now and drop what is pending. */
@@ -67,17 +69,28 @@ export interface DictationContext {
   askConsent(service: string): Promise<boolean>;
 }
 
+export interface RecognizerContext extends DictationContext {
+  /**
+   * Aborted when the dictation is over. It can come while the microphone is
+   * opening, before there is a session to abort: open nothing after it, and
+   * close what is opening.
+   */
+  signal: AbortSignal;
+  /** Set when a dictation goes on after a pause: the same route again, or an error. Never another. */
+  route?: string;
+}
+
 export interface DictationRecognizer {
   /** Resolves once the microphone is open, or null when consent was declined. */
-  start(context: DictationContext, events: RecognizerEvents): Promise<RecognizerSession | null>;
+  start(context: RecognizerContext, events: RecognizerEvents): Promise<RecognizerSession | null>;
 }
 
 export interface DictationRecorder {
-  /** Resolves once the microphone is open. */
-  start(): Promise<{
+  /** Resolves once the microphone is open, or null when `signal` was aborted before. */
+  start(signal: AbortSignal): Promise<{
     stop(): Promise<Omit<DictationTake, "language">>;
     cancel(): void;
-  }>;
+  } | null>;
 }
 
 export interface DictationSnapshot {
@@ -127,6 +140,7 @@ export function createDictation(options: DictationOptions): Dictation {
   let session: RecognizerSession | null = null;
   let take: Awaited<ReturnType<DictationRecorder["start"]>> | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let opening = new AbortController();
 
   const report = (next: DictationState, error: DictationError | null = null) => {
     state = next;
@@ -139,6 +153,7 @@ export function createDictation(options: DictationOptions): Dictation {
   };
   const end = (error: DictationError | null = null) => {
     run += 1;
+    opening.abort();
     clearTimeout(timer);
     starting = stopping = false;
     session = null;
@@ -148,13 +163,14 @@ export function createDictation(options: DictationOptions): Dictation {
     report(error ? "error" : "idle", error);
   };
 
-  async function listen(recognizer: DictationRecognizer, current: number): Promise<void> {
+  async function listen(recognizer: DictationRecognizer, current: number, route?: string): Promise<void> {
     let over = false;
+    let used = route;
     const live = () => !over && current === run;
     const events: RecognizerEvents = {
       onInterim: (text) => {
         if (!live()) return;
-        restarts = 0;
+        if (text) restarts = 0;
         interim = text;
         report("listening");
       },
@@ -174,12 +190,16 @@ export function createDictation(options: DictationOptions): Dictation {
         else if (!restart) end(error);
         else if (restarts < MAX_RESTARTS) {
           restarts += 1;
-          void listen(recognizer, current);
+          void listen(recognizer, current, used);
         } else end(error);
       },
     };
     try {
-      const opened = await recognizer.start(options, events);
+      const opened = await recognizer.start(
+        { locale: options.locale, askConsent: options.askConsent, signal: opening.signal, route },
+        events,
+      );
+      used = opened?.route;
       if (!live()) {
         // Ended while the microphone was opening. `over` is a session that came and went.
         if (!over) opened?.abort();
@@ -188,8 +208,7 @@ export function createDictation(options: DictationOptions): Dictation {
       if (!opened) return end();
       starting = false;
       session = opened;
-      if (stopping) opened.stop();
-      else report("listening");
+      report("listening");
     } catch (error) {
       if (current === run) end(asDictationError(error, "failed"));
     }
@@ -202,8 +221,9 @@ export function createDictation(options: DictationOptions): Dictation {
         return;
       }
       if (current !== run) return;
-      const opened = await recorder.start();
-      if (current !== run) return opened.cancel();
+      const opened = await recorder.start(opening.signal);
+      if (current !== run) return opened?.cancel();
+      if (!opened) return end();
       starting = false;
       take = opened;
       timer = setTimeout(() => void send(current), MAX_TAKE_MS);
@@ -236,6 +256,7 @@ export function createDictation(options: DictationOptions): Dictation {
     owner?.finish();
     owner = self;
     run += 1;
+    opening = new AbortController();
     starting = true;
     restarts = 0;
     const { recognizer, recorder, transcribe } = options;
@@ -256,9 +277,10 @@ export function createDictation(options: DictationOptions): Dictation {
       if (starting) leave();
       else if (take) void send(run);
       else if (state === "listening" && !stopping) {
+        // Between two sessions there is nothing more to hear.
+        if (!session) return self.finish();
         stopping = true;
-        // Between two sessions there is nothing to stop: `listen` sees `stopping`.
-        session?.stop();
+        session.stop();
         timer = setTimeout(() => self.finish(), STOP_GRACE_MS);
       } else if (state === "idle" || state === "error") start();
     },
@@ -279,6 +301,12 @@ export interface TextSelection {
   end: number;
 }
 
+/** Within the text, and never between the two halves of an emoji. */
+function wholeCharacter(text: string, offset: number): number {
+  const at = Math.min(Math.max(0, offset), text.length);
+  return /^[\uDC00-\uDFFF]/.test(text.slice(at)) && /[\uD800-\uDBFF]$/.test(text.slice(0, at)) ? at + 1 : at;
+}
+
 /** Written without spaces between words. */
 const UNSPACED = new Set(["ja", "zh", "th", "lo", "km", "my", "yue"]);
 
@@ -293,8 +321,8 @@ export function insertSpokenText(
   spoken: string,
   { maxLength, multiline = false, locale = "" }: { maxLength?: number; multiline?: boolean; locale?: string } = {},
 ): { text: string; caret: number } {
-  const from = Math.min(Math.max(0, Math.min(selection.start, selection.end)), text.length);
-  const to = Math.min(Math.max(0, selection.start, selection.end), text.length);
+  const from = wholeCharacter(text, Math.min(selection.start, selection.end));
+  const to = wholeCharacter(text, Math.max(selection.start, selection.end));
   const before = text.slice(0, from);
   const after = text.slice(to);
   let words = (multiline ? spoken : spoken.replace(/\s+/g, " ")).trim();

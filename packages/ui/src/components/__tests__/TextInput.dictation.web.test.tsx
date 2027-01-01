@@ -3,6 +3,7 @@ import "./forceWebPlatform";
 import "@/test/mockTheme";
 
 import React from "react";
+import { StyleSheet } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { RecognizerEvents } from "../../lib/dictation";
 import { TextInput } from "../TextInput";
@@ -16,7 +17,7 @@ jest.mock("../../internal/dictation/loadEngine", () => ({
   loadDictationEngine: async () => ({
     createDictation: jest.requireActual("../../lib/dictation").createDictation,
     DictationConsentSheet: () => null,
-    recognizer: { start: async (_context: unknown, events: RecognizerEvents) => { mockHeard = events; return { stop() {}, abort() {} }; } },
+    recognizer: { start: async (_context: unknown, events: RecognizerEvents) => { mockHeard = events; return { route: "device", stop() {}, abort() {} }; } },
     recorder: null,
   }),
 }));
@@ -46,4 +47,25 @@ it("types final words after what is there, and keeps the clear button beside it"
   expect(screen.getByText("Listening")).toBeTruthy();
   await act(async () => mockHeard.onFinal("milk"));
   expect(onChangeText).toHaveBeenCalledWith("Buy milk");
+});
+
+it("keeps both of two sentences that come at once, before the app's value has the first", async () => {
+  function Field() {
+    const [value, setValue] = React.useState("Buy");
+    return <TextInput label="Title" dictation value={value} onChangeText={setValue} />;
+  }
+  await render(<Field />);
+  await settle();
+  await fireEvent.press(screen.getByRole("button", { name: "Dictate" }));
+  await settle();
+  await act(async () => { mockHeard.onFinal("milk"); mockHeard.onFinal("and eggs"); });
+  expect(screen.getByLabelText("Title").props.value).toBe("Buy milk and eggs");
+});
+
+it("leaves a field's own padding alone", async () => {
+  await render(<TextInput label="Title" style={{ paddingVertical: 20 }} />);
+  const style = StyleSheet.flatten(screen.getByLabelText("Title").props.style);
+  expect(style.paddingVertical).toBe(20);
+  expect(style).not.toHaveProperty("paddingTop");
+  expect(style).not.toHaveProperty("paddingBottom");
 });

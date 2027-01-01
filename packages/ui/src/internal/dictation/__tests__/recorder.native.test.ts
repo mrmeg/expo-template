@@ -15,6 +15,7 @@ jest.mock("expo-file-system", () => ({ File: function File(uri: string) { return
 
 import { recorder } from "../recorder.native";
 
+const start = async () => (await recorder.start(new AbortController().signal))!;
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 beforeEach(() => jest.clearAllMocks());
 const gone = () => {
@@ -24,25 +25,31 @@ const gone = () => {
 };
 
 it("hands over the sound and deletes the file", async () => {
-  const take = await recorder.start();
+  const take = await start();
   expect(await take.stop()).toEqual({ audio: "AAAA", mimeType: "audio/mp4" });
   gone();
 });
 it("deletes it when dropped, when it cannot be read, and when recording fails to start", async () => {
-  (await recorder.start()).cancel();
+  (await start()).cancel();
   await settle();
   gone();
   jest.clearAllMocks();
   mockRead.mockRejectedValueOnce(new Error("unreadable"));
-  await expect((await recorder.start()).stop()).rejects.toThrow("unreadable");
+  await expect((await start()).stop()).rejects.toThrow("unreadable");
   gone();
   jest.clearAllMocks();
   mockRecording.record.mockImplementationOnce(() => { throw new Error("busy"); });
-  await expect(recorder.start()).rejects.toThrow("busy");
+  await expect(start()).rejects.toThrow("busy");
   gone();
 });
 it("records nothing without the microphone", async () => {
   mockAudio.requestRecordingPermissionsAsync.mockResolvedValueOnce({ granted: false });
-  await expect(recorder.start()).rejects.toMatchObject({ code: "not_allowed" });
+  await expect(start()).rejects.toMatchObject({ code: "not_allowed" });
+  expect(mockRecording.record).not.toHaveBeenCalled();
+});
+it("records nothing when it is over before the microphone was allowed", async () => {
+  const over = new AbortController();
+  over.abort();
+  expect(await recorder.start(over.signal)).toBeNull();
   expect(mockRecording.record).not.toHaveBeenCalled();
 });

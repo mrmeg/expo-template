@@ -16,7 +16,7 @@ jest.mock("../../internal/dictation/availability", () => ({
 }));
 
 let mockHeard: RecognizerEvents;
-const mockSession = { stop: jest.fn(), abort: jest.fn() };
+const mockSession = { route: "device", stop: jest.fn(), abort: jest.fn() };
 const mockRecognizer: DictationRecognizer = { start: jest.fn(async (_context, events) => { mockHeard = events; return mockSession; }) };
 const mockTake = { stop: jest.fn(async () => ({ audio: "AAAA", mimeType: "audio/mp4" })), cancel: jest.fn() };
 const mockRecorder: DictationRecorder = { start: jest.fn(async () => mockTake) };
@@ -181,5 +181,24 @@ describe("a recording sent to a service", () => {
     await render(<Controlled transcribe={transcribe} />);
     await settle();
     expect(screen.queryByTestId("dictation-button")).toBeNull();
+  });
+
+  it("is dropped when the field's service changes or goes, and never reaches another", async () => {
+    const other = { service: "Other", transcribe: jest.fn(async () => "no") };
+    const view = await render(<Controlled transcribe={transcribe} />);
+    await settle();
+    for (const next of [other, undefined]) {
+      await view.rerender(<Controlled transcribe={transcribe} />);
+      await settle();
+      await press("Dictate");
+      if (screen.queryByText("Allow")) await answer("Allow");
+      expect(screen.getByRole("button", { name: "Stop dictating" })).toBeTruthy();
+      mockTake.cancel.mockClear();
+      await view.rerender(<Controlled transcribe={next} />);
+      await settle();
+      expect(mockTake.cancel).toHaveBeenCalledTimes(1);
+    }
+    expect(other.transcribe).not.toHaveBeenCalled();
+    expect(transcribe.transcribe).not.toHaveBeenCalled();
   });
 });

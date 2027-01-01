@@ -14,7 +14,7 @@ class FakeRecognition {
   constructor() { made.push(this); }
   start() { this.onstart?.(); }
   stop() {}
-  abort() {}
+  abort = jest.fn();
 }
 class LocalRecognition extends FakeRecognition {
   static available = jest.fn(async () => "available");
@@ -38,7 +38,7 @@ afterAll(() => { delete (globalThis as { window?: unknown }).window; });
 test("a browser that recognises on its maker's servers asks first, and a no opens nothing", async () => {
   const { recognizer } = load(FakeRecognition);
   const askConsent = jest.fn(async () => false);
-  expect(await recognizer.start({ locale: "en-US", askConsent }, events())).toBeNull();
+  expect(await recognizer.start({ locale: "en-US", askConsent, signal: new AbortController().signal }, events())).toBeNull();
   expect(askConsent).toHaveBeenCalledTimes(1);
   expect(made).toHaveLength(0);
 });
@@ -47,7 +47,7 @@ test("recognised on the device, nobody is asked and the browser is held to it", 
   const { recognizer } = load(LocalRecognition);
   const askConsent = jest.fn(async () => true);
   const heard = events();
-  await recognizer.start({ locale: "en-US", askConsent }, heard);
+  await recognizer.start({ locale: "en-US", askConsent, signal: new AbortController().signal }, heard);
   expect(askConsent).not.toHaveBeenCalled();
   expect(made[0]).toMatchObject({ processLocally: true, lang: "en-US", continuous: true });
   const result = (transcript: string, isFinal: boolean) => ({ isFinal, 0: { transcript } });
@@ -62,11 +62,11 @@ test("recognised on the device, nobody is asked and the browser is held to it", 
 test("a language the browser can add is added, and if that fails it asks", async () => {
   LocalRecognition.available.mockResolvedValue("downloadable");
   const askConsent = jest.fn(async () => true);
-  await load(LocalRecognition).recognizer.start({ locale: "de-DE", askConsent }, events());
+  await load(LocalRecognition).recognizer.start({ locale: "de-DE", askConsent, signal: new AbortController().signal }, events());
   expect(LocalRecognition.install).toHaveBeenCalledWith({ langs: ["de-DE"], processLocally: true });
   expect(askConsent).not.toHaveBeenCalled();
   LocalRecognition.install.mockResolvedValue(false);
-  await load(LocalRecognition).recognizer.start({ locale: "de-DE", askConsent }, events());
+  await load(LocalRecognition).recognizer.start({ locale: "de-DE", askConsent, signal: new AbortController().signal }, events());
   expect(askConsent).toHaveBeenCalledTimes(1);
   expect((made[1] as { processLocally?: boolean }).processLocally).toBe(false);
 });
@@ -90,4 +90,39 @@ test("a page whose server forbids the microphone has no recogniser to offer", ()
   expect(speechRecognitionClass()).toBe(FakeRecognition);
   page.isSecureContext = false;
   expect(speechRecognitionClass()).toBeNull();
+});
+
+test("over before the browser said it started, it is aborted; over during the question, it never starts", async () => {
+  const { recognizer } = load(LocalRecognition);
+  const start = jest.spyOn(FakeRecognition.prototype, "start").mockImplementation(() => {});
+  LocalRecognition.available.mockResolvedValue("available");
+  const over = new AbortController();
+  void recognizer.start({ locale: "en-US", askConsent: async () => true, signal: over.signal }, events());
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(start).toHaveBeenCalledTimes(1);
+  over.abort();
+  expect(made[0]!.abort).toHaveBeenCalledTimes(1);
+  start.mockRestore();
+
+  made.length = 0;
+  const asked = new AbortController();
+  const askConsent = async () => { asked.abort(); return true; };
+  expect(await load(FakeRecognition).recognizer.start({ locale: "en-US", askConsent, signal: asked.signal }, events())).toBeNull();
+  expect(made).toHaveLength(0);
+});
+
+test("going on after a pause it does not look again or change route", async () => {
+  LocalRecognition.available.mockClear();
+  const { recognizer } = load(LocalRecognition);
+  await recognizer.start({ locale: "en-US", askConsent: async () => true, signal: new AbortController().signal, route: "device" }, events());
+  expect(LocalRecognition.available).not.toHaveBeenCalled();
+  expect(made[0]).toMatchObject({ processLocally: true });
+});
+
+test("words the browser takes back are reported as gone", async () => {
+  const heard = events();
+  await load(LocalRecognition).recognizer.start({ locale: "en-US", askConsent: async () => true, signal: new AbortController().signal, route: "device" }, heard);
+  made[0]!.onresult!({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: "noise" } }] });
+  made[0]!.onresult!({ resultIndex: 0, results: [] });
+  expect(heard.onInterim.mock.calls).toEqual([["noise"], [""]]);
 });

@@ -52,6 +52,7 @@ import {
   FieldLabel,
   type FieldExtras,
 } from "../internal/textInput/shared";
+import { fromNativeOffset, toNativeOffset } from "../internal/textInput/characterOffsets";
 import {
   writeNativeText,
   normalizeNativeFontWeight,
@@ -708,14 +709,18 @@ function NativeTextInput({
   const parentOnSelectionChange = rest.onSelectionChange as unknown as ((selection: TextSelection) => void) | undefined;
   useImperativeHandle(editorRef, () => ({
     getText: () => lastTextRef.current,
-    getSelection: () => selectionRef.current,
+    getSelection: () => selectionRef.current && {
+      start: fromNativeOffset(lastTextRef.current, selectionRef.current.start),
+      end: fromNativeOffset(lastTextRef.current, selectionRef.current.end),
+    },
     setText: (text, caret) => {
       writeNativeText(state, text);
       lastTextRef.current = text;
       if (value === undefined) setUncontrolledHasValue(text.length > 0);
       onChangeText?.(text);
       const input = activeInput();
-      if (input?.isFocused()) void Promise.resolve(input.setSelection?.(caret, caret)).catch(() => {});
+      const at = toNativeOffset(text, caret);
+      if (input?.isFocused()) void Promise.resolve(input.setSelection?.(at, at)).catch(() => {});
     },
   }));
   // Given to the native field only when something reads it.

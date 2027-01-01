@@ -44,11 +44,12 @@ const listen = async (audio: AudioModule, on: boolean) => {
 };
 
 export const recorder: DictationRecorder = {
-  async start() {
+  async start(signal) {
     const loaded = load();
     if (!loaded) throw new DictationError("unavailable");
     const { audio, files } = loaded;
     if (!(await audio.requestRecordingPermissionsAsync()).granted) throw new DictationError("not_allowed");
+    if (signal.aborted) return null;
     const recording = new audio.AudioRecorder(OPTIONS);
     const close = async () => {
       try {

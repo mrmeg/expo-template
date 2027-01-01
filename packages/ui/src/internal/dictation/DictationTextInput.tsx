@@ -59,7 +59,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
   const mounted = useRef(true);
   const loading = useRef(false);
   /** Where the last words ended: the next ones follow, unless the text or caret changed since. */
-  const inserted = useRef<{ text: string; caret: number } | null>(null);
+  const inserted = useRef<{ text: string; caret: number; from: string; at: number } | null>(null);
 
   const service = transcribe?.service;
   const offered = !!dictation && hydrated && props.editable !== false && !props.secureTextEntry
@@ -78,6 +78,10 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
   useEffect(() => {
     if (!offered) session.current?.cancel();
   }, [offered]);
+  // A recording was allowed for one service: with another, or none, it is dropped.
+  useEffect(() => () => {
+    if (!hasRecognizer()) session.current?.cancel();
+  }, [service]);
   useEffect(() => {
     mounted.current = true;
     // In the background, or in another tab, nobody is dictating.
@@ -108,8 +112,10 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
   const insert = (words: string) => {
     const field = editor.current;
     if (!field) return;
-    const text = field.getText();
     const last = inserted.current;
+    const shown = field.getText();
+    // Two sentences can come at once, before the app's value has the first.
+    const text = last?.from === shown && Date.now() - last.at < 100 ? last.text : shown;
     const caret = last?.text === text ? { start: last.caret, end: last.caret } : field.getSelection();
     const next = insertSpokenText(text, caret ?? { start: text.length, end: text.length }, words, {
       maxLength: props.maxLength,
@@ -117,7 +123,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
       locale: locale ?? deviceLocale(),
     });
     if (next.text === text) return;
-    inserted.current = next;
+    inserted.current = { ...next, from: shown, at: Date.now() };
     field.setText(next.text, next.caret);
   };
 
@@ -153,7 +159,12 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
         recorder: loaded.recorder,
         transcribe: transcribe && {
           service: transcribe.service,
-          transcribe: (take) => (latest.current.transcribe ?? transcribe).transcribe(take),
+          transcribe: (take) => {
+            // The latest function, as long as it is for whom the person was asked about.
+            const now = latest.current.transcribe;
+            if (now?.service !== transcribe.service) throw new DictationError("unavailable");
+            return now.transcribe(take);
+          },
         },
         askConsent: (name) => latest.current.askConsent(name),
         onFinal: (words) => latest.current.insert(words),

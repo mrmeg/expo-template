@@ -11,25 +11,38 @@ const base64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
 });
 
 export const recorder: DictationRecorder = {
-  async start() {
+  async start(signal) {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } }).catch((cause: unknown) => {
       throw new DictationError((cause as { name?: string } | null)?.name === "NotAllowedError" ? "not_allowed" : "failed", { cause });
     });
     const close = () => stream.getTracks().forEach((track) => track.stop());
+    if (signal.aborted) {
+      close();
+      return null;
+    }
     try {
       const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type));
       const media = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32_000 });
       const parts: Blob[] = [];
       media.ondataavailable = ({ data }) => void parts.push(data);
+      // It can also stop by itself, on an error; the microphone is then let go too.
+      const stopped = new Promise<void>((resolve) => {
+        media.onstop = () => {
+          close();
+          resolve();
+        };
+      });
       media.start();
       return {
-        stop: () => new Promise((resolve, reject) => {
-          media.onstop = () => {
+        async stop() {
+          try {
+            if (media.state !== "inactive") media.stop();
+            await stopped;
+            return { audio: await base64(new Blob(parts)), mimeType: media.mimeType || mimeType || "audio/webm" };
+          } finally {
             close();
-            base64(new Blob(parts)).then((audio) => resolve({ audio, mimeType: media.mimeType || mimeType || "audio/webm" }), reject);
-          };
-          media.stop();
-        }),
+          }
+        },
         cancel: () => {
           if (media.state !== "inactive") media.stop();
           close();

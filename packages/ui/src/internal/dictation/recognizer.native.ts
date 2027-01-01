@@ -5,7 +5,7 @@
  * own question, which says so, and on Android by the consent sheet.
  */
 import { Platform } from "react-native";
-import { DictationError, type DictationErrorCode, type DictationRecognizer, type RecognizerEvents } from "../../lib/dictation";
+import { DictationError, type DictationErrorCode, type DictationRecognizer, type RecognizerContext, type RecognizerEvents, type RecognizerSession } from "../../lib/dictation";
 import { speechModule, type SpeechModule } from "./speechModule";
 
 const ERRORS: Readonly<Record<string, { code?: DictationErrorCode; restart?: boolean } | undefined>> = {
@@ -28,11 +28,14 @@ const androidOnDevice = isAndroid && Number(Platform.Version) >= 33;
 /** The system has one recogniser, and its events do not say which session they are about. */
 let ended: Promise<void> = Promise.resolve();
 
-async function open(speech: SpeechModule, locale: string, onDevice: boolean, events: RecognizerEvents) {
+async function open(
+  speech: SpeechModule, { locale, signal }: RecognizerContext, route: string, events: RecognizerEvents,
+): Promise<RecognizerSession | null> {
   await ended;
+  if (signal.aborted) return null;
   let settle!: () => void;
   ended = new Promise((resolve) => { settle = resolve; });
-  return new Promise<{ stop(): void; abort(): void }>((resolve, reject) => {
+  return new Promise<RecognizerSession>((resolve, reject) => {
     let started = false;
     let failure: { code?: DictationErrorCode; restart?: boolean } | undefined;
     let giveUp: ReturnType<typeof setTimeout> | undefined;
@@ -47,7 +50,8 @@ async function open(speech: SpeechModule, locale: string, onDevice: boolean, eve
       if (!started) reject(error ?? new DictationError("failed"));
       else events.onEnd(error, { restart: !failure || !!failure.restart });
     };
-    const session = {
+    const session: RecognizerSession = {
+      route,
       stop: () => {
         if (!closed) speech.stop();
       },
@@ -75,12 +79,14 @@ async function open(speech: SpeechModule, locale: string, onDevice: boolean, eve
       }),
       speech.addListener("end", close),
     ];
+    // Also before the system says it has started, when nobody has `session` yet.
+    signal.addEventListener("abort", session.abort);
     try {
       speech.start({
         lang: locale,
         interimResults: true,
         continuous: !isAndroid || androidOnDevice,
-        requiresOnDeviceRecognition: onDevice,
+        requiresOnDeviceRecognition: route === "device",
         addsPunctuation: true,
       });
     } catch {
@@ -95,36 +101,39 @@ const sameLocale = (a: string, b: string) => a.replace(/_/g, "-").toLowerCase() 
 /** Languages whose download was offered since the app started. */
 const offered = new Set<string>();
 
-async function androidPlan(speech: SpeechModule, locale: string): Promise<{ onDevice: true } | { onDevice: false; service: string }> {
+/** "device", or the service that would get the sound. */
+async function androidRoute(speech: SpeechModule, locale: string): Promise<string> {
   if (androidOnDevice && speech.supportsOnDeviceRecognition()) {
     const { locales, installedLocales } = await speech.getSupportedLocales({}).catch(() => ({ locales: [], installedLocales: [] }));
-    if (installedLocales.some((installed) => sameLocale(installed, locale))) return { onDevice: true };
+    if (installedLocales.some((installed) => sameLocale(installed, locale))) return "device";
     if (!offered.has(locale) && locales.some((supported) => sameLocale(supported, locale))) {
       offered.add(locale);
       const { status } = await speech.androidTriggerOfflineModelDownload({ locale }).catch(() => ({ status: "failed" }));
-      if (status === "download_success") return { onDevice: true };
+      if (status === "download_success") return "device";
       if (status !== "failed") throw new DictationError("model_downloading");
     }
   }
   const service = speech.getDefaultRecognitionService().packageName;
-  return { onDevice: false, service: service.startsWith("com.google.") ? "Google" : "your phone's speech service" };
+  return service.startsWith("com.google.") ? "Google" : "your phone's speech service";
 }
 
 /** iOS answers "on the device" for the phone's own language only, so another one is found out by trying. */
 const notOnThisPhone = new Set<string>();
 
 export const recognizer: DictationRecognizer = {
-  async start({ locale, askConsent }, events) {
+  async start(context, events) {
+    const { locale, askConsent, signal, route } = context;
     const speech = speechModule();
     if (!speech) throw new DictationError("unavailable");
     if (!isAndroid) {
       if (!(await speech.requestMicrophonePermissionsAsync()).granted) throw new DictationError("not_allowed");
-      if (speech.supportsOnDeviceRecognition() && !notOnThisPhone.has(locale)) {
+      if (speech.supportsOnDeviceRecognition() && !notOnThisPhone.has(locale) && (!route || route === "device")) {
         try {
-          return await open(speech, locale, true, events);
+          return await open(speech, context, "device", events);
         } catch (error) {
           // iOS says "not allowed" for a language it cannot recognise on the
           // device. The microphone was allowed a moment ago, so it is that.
+          if (route || signal.aborted) throw error;
           const code = error instanceof DictationError ? error.code : undefined;
           if (code !== "not_allowed" && code !== "language_unsupported") throw error;
           if (!(await speech.getMicrophonePermissionsAsync()).granted) throw error;
@@ -132,11 +141,11 @@ export const recognizer: DictationRecognizer = {
         }
       }
       if (!(await speech.requestSpeechRecognizerPermissionsAsync()).granted) throw new DictationError("not_allowed");
-      return open(speech, locale, false, events);
+      return open(speech, context, "Apple", events);
     }
-    const plan = await androidPlan(speech, locale);
-    if (!plan.onDevice && !(await askConsent(plan.service))) return null;
+    const to = route ?? await androidRoute(speech, locale);
+    if (signal.aborted || (to !== "device" && !(await askConsent(to)))) return null;
     if (!(await speech.requestMicrophonePermissionsAsync()).granted) throw new DictationError("not_allowed");
-    return open(speech, locale, plan.onDevice, events);
+    return open(speech, context, to, events);
   },
 };
