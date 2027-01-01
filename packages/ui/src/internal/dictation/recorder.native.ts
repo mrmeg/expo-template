@@ -44,8 +44,12 @@ const listen = async (audio: AudioModule, on: boolean) => {
   if (Platform.OS === "ios") await audio.setAudioModeAsync(on ? { allowsRecording: true, playsInSilentMode: true } : { allowsRecording: false });
 };
 
-/** The last take's end. Closing it turns the audio mode off, which must not happen under the next one. */
-let closing: Promise<void> = Promise.resolve();
+/**
+ * Settles when the last take is done with the microphone. One take at a time,
+ * from its audio mode to its cleanup: iOS stops every recorder when the mode
+ * is turned off.
+ */
+let free: Promise<void> = Promise.resolve();
 
 export const recorder: DictationRecorder = {
   async start(signal) {
@@ -53,19 +57,28 @@ export const recorder: DictationRecorder = {
     if (!loaded) throw new DictationError("unavailable");
     const { audio, files } = loaded;
     if (!(await audio.requestRecordingPermissionsAsync()).granted) throw new DictationError("not_allowed");
-    await closing;
-    if (signal.aborted || !(await inForeground()) || signal.aborted) return null;
-    const recording = new audio.AudioRecorder(OPTIONS);
-    const close = () => {
-      const closed = (async () => {
-        try {
-          if (recording.isRecording) await recording.stop();
-        } finally {
-          await listen(audio, false).catch(() => {});
-        }
-      })();
-      closing = closed.catch(() => {});
-      return closed;
+    const previous = free;
+    let release!: () => void;
+    free = new Promise((resolve) => { release = resolve; });
+    await previous;
+    if (signal.aborted || !(await inForeground()) || signal.aborted) {
+      release();
+      return null;
+    }
+    let recording: InstanceType<AudioModule["AudioRecorder"]>;
+    try {
+      recording = new audio.AudioRecorder(OPTIONS);
+    } catch (error) {
+      release();
+      throw error;
+    }
+    const close = async () => {
+      try {
+        if (recording.isRecording) await recording.stop();
+      } finally {
+        await listen(audio, false).catch(() => {});
+        release();
+      }
     };
     const discard = () => {
       try {

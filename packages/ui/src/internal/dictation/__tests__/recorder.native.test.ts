@@ -80,7 +80,27 @@ it("waits for the last take to close, which turns the audio mode off", async () 
   expect(mockRecording.record).toHaveBeenCalledTimes(1);
   closed();
   await sent;
-  await second;
+  const next = await second;
   expect(mockRecording.record).toHaveBeenCalledTimes(2);
   expect(mockAudio.setAudioModeAsync.mock.calls.map(([mode]) => (mode as { allowsRecording: boolean }).allowsRecording)).toEqual([true, false, true]);
+  next!.cancel();
+  await settle();
+});
+it("waits for one that was called off while getting ready, too", async () => {
+  const over = new AbortController();
+  let ready!: () => void;
+  mockRecording.prepareToRecordAsync.mockImplementationOnce(() => new Promise((resolve) => { ready = () => resolve(); }));
+  const first = recorder.start(over.signal);
+  await settle();
+  over.abort();
+  const second = start();
+  await settle();
+  expect(mockRecording.prepareToRecordAsync).toHaveBeenCalledTimes(1);
+  ready();
+  expect(await first).toBeNull();
+  const next = await second;
+  expect(mockAudio.setAudioModeAsync.mock.calls.map(([mode]) => (mode as { allowsRecording: boolean }).allowsRecording)).toEqual([true, false, true]);
+  expect(mockRecording.record).toHaveBeenCalledTimes(1);
+  next!.cancel();
+  await settle();
 });

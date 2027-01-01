@@ -271,6 +271,24 @@ describe("before the microphone is open", () => {
     expect(mockRecorder.start).toHaveBeenCalledTimes(1);
   });
 
+  it("another field that takes over takes the first one's question with it", async () => {
+    mockHas.recognizer = false;
+    await render(<><Controlled label="One" transcribe={transcribe} /><Controlled label="Two" transcribe={{ ...transcribe, service: "Other" }} /></>);
+    await settle();
+    const storage = held();
+    jest.mocked(AsyncStorage.getItem).mockImplementationOnce(async () => { await storage.until; return null; });
+    const [one, two] = screen.getAllByRole("button", { name: "Dictate" });
+    await fireEvent.press(one!);
+    await settle();
+    await fireEvent.press(two!);
+    await settle();
+    await storage.release();
+    expect(screen.queryByText("Send your voice to Example?")).toBeNull();
+    expect(screen.getByText("Send your voice to Other?")).toBeTruthy();
+    await answer("Allow");
+    expect(mockRecorder.start).toHaveBeenCalledTimes(1);
+  });
+
   it("the question goes with the field's button, and saves no answer", async () => {
     mockHas.recognizer = false;
     const view = await render(<Controlled transcribe={transcribe} />);

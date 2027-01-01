@@ -99,7 +99,10 @@ export interface DictationSnapshot {
   error: DictationError | null;
 }
 
-export interface DictationOptions extends DictationContext {
+export interface DictationOptions {
+  locale: string;
+  /** As in `DictationContext`. When `signal` is aborted the dictation is over: take the question away. */
+  askConsent(service: string, signal: AbortSignal): Promise<boolean>;
   recognizer: DictationRecognizer | null;
   /** Used only when `recognizer` is null and `transcribe` is given. */
   recorder?: DictationRecorder | null;
@@ -167,6 +170,7 @@ export function createDictation(options: DictationOptions): Dictation {
     let over = false;
     let used = route;
     const live = () => !over && current === run;
+    const { signal } = opening;
     const events: RecognizerEvents = {
       onInterim: (text) => {
         if (!live()) return;
@@ -196,7 +200,7 @@ export function createDictation(options: DictationOptions): Dictation {
     };
     try {
       const opened = await recognizer.start(
-        { locale: options.locale, askConsent: options.askConsent, signal: opening.signal, route },
+        { locale: options.locale, askConsent: (service) => options.askConsent(service, signal), signal, route },
         events,
       );
       used = opened?.route;
@@ -216,7 +220,7 @@ export function createDictation(options: DictationOptions): Dictation {
 
   async function record(recorder: DictationRecorder, transcriber: DictationTranscriber, current: number): Promise<void> {
     try {
-      if (!(await options.askConsent(transcriber.service))) {
+      if (!(await options.askConsent(transcriber.service, opening.signal))) {
         if (current === run) end();
         return;
       }

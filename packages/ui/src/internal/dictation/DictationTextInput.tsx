@@ -63,7 +63,6 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
   const attempt = useRef(0);
   /** What the button does now: a second press can come before the first one is drawn. */
   const current = useRef<DictationSnapshot>(IDLE);
-  const question = useRef<ConsentRequest["answer"] | null>(null);
   /** Where the last words ended: the next ones follow, unless the text or caret changed since. */
   const inserted = useRef<{ text: string; caret: number; from: string; before: number; at: number } | null>(null);
 
@@ -84,11 +83,10 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
     current.current = next;
     setSnapshot(next);
   };
-  /** Whatever there is so far: an engine on its way, a question, a microphone. */
+  /** Whatever there is so far: an engine on its way, or a session with its question and microphone. */
   const callOff = () => {
     session.current?.cancel();
     attempt.current += 1;
-    question.current?.(null);
     if (current.current.state === "starting") show(IDLE);
   };
 
@@ -117,24 +115,22 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
       mounted.current = false;
       subscription.remove();
       attempt.current += 1;
-      question.current?.(null);
       session.current?.cancel();
       session.current = null;
     };
   }, []);
 
-  const askConsent = async (name: string, mine: number): Promise<boolean> => {
+  const askConsent = async (name: string, signal: AbortSignal): Promise<boolean> => {
     const upload = !hasRecognizer();
     if (await readDictationConsent(name)) return true;
-    // Called off while that was read: the sheet is for the press that counts.
-    if (mine !== attempt.current) return false;
+    // Over while that was read, also because another field took over.
+    if (signal.aborted) return false;
     let answer!: ConsentRequest["answer"];
     const allowed = await new Promise<boolean | null>((resolve) => {
       answer = resolve;
-      question.current = answer;
+      signal.addEventListener("abort", () => answer(null));
       setConsent({ open: true, service: name, upload, answer });
     });
-    if (question.current === answer) question.current = null;
     setConsent((request) => (request?.answer === answer ? { ...request, open: false } : request));
     if (allowed === null) return false;
     // Saying no to a recording ends the offer. A no to the system's own service
@@ -206,7 +202,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
             return now.transcribe(take);
           },
         },
-        askConsent: (name) => latest.current.askConsent(name, mine),
+        askConsent: (name, signal) => latest.current.askConsent(name, signal),
         onFinal: (words) => latest.current.insert(words),
         onChange: (next) => {
           if (mine === attempt.current) latest.current.report(next);

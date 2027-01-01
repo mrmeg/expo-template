@@ -211,7 +211,7 @@ describe("without one", () => {
     const { dictation, now } = setup({ recorder, transcribe: service, askConsent });
     dictation.toggle();
     await settle();
-    expect(askConsent).toHaveBeenCalledWith("Example");
+    expect(askConsent).toHaveBeenCalledWith("Example", expect.any(AbortSignal));
     expect(recorder.start).not.toHaveBeenCalled();
     expect(service.transcribe).not.toHaveBeenCalled();
     expect(now().state).toBe("idle");
