@@ -7,6 +7,8 @@ import type { PushPermission } from "./types";
 
 export type { PushPermission } from "./types";
 
+export function preparePush(): void {}
+
 export function setPushUser(_userId: string | null): void {}
 
 export function startPush(): () => void {

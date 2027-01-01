@@ -135,7 +135,8 @@ export function createPushClient(options: PushClientOptions): PushClient {
   const counted = queue();
   /** A clock reading, raised above the last one used, which a clock set back would otherwise repeat. */
   const nextRevision = () => counted(async () => {
-    const next = Math.max(Date.now(), Number(await storage.getItem(revisionKey) ?? 0) + 1 || 0);
+    const last = Math.max(Number(await storage.getItem(revisionKey) ?? 0) || 0, (await registration())?.revision ?? 0);
+    const next = Math.max(Date.now(), last + 1);
     await storage.setItem(revisionKey, String(next));
     return next;
   });

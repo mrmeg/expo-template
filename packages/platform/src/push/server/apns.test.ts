@@ -114,28 +114,30 @@ test("a phone that changes hands while Apple's first host answers is not asked a
   expect(transport).toHaveBeenCalledTimes(1);
 });
 
-test("the first host's answer does not remove a registration made after it", async () => {
+test("a token registered again between the two hosts is kept, and both are asked about it on the retry", async () => {
   const { credentials } = await testKey();
   let revision = 3;
-  const deleted: unknown[][] = [];
+  const statements: string[] = [];
   const adapter: OpsAdapter<null> = {
-    transaction: async (_mode, fn) => fn({ db: null, query: async <Row>(sql: string, params?: readonly unknown[]) => {
-      if (sql.startsWith("delete")) deleted.push([...params!]);
+    transaction: async (_mode, fn) => fn({ db: null, query: async <Row>(sql: string) => {
+      statements.push(sql);
       return [{ id: "1", generation: "2", revision }] as Row[];
     } }),
   };
-  const send = (second: string) => {
-    revision = 3;
-    const answers = ["BadDeviceToken", second];
-    return appleEffects(adapter, tableNames(), {
-      credentials,
-      transport: async () => {
-        revision = 4;
-        return { status: 400, reason: answers.shift() };
-      },
-    }).widgets.reload.handler({ token: "a".repeat(64), to: "alice", environment: "production" }, { id: "demo", attempt: 1, enqueue: () => "" });
-  };
-  await expect(send("BadEnvironmentKeyIdInToken")).rejects.toThrow("BadDeviceToken");
-  await expect(send("BadDeviceToken")).rejects.toThrow("BadDeviceToken");
-  expect(deleted).toEqual([["1", "2", 3], ["1", "2", 4]]);
+  const origins: string[] = [];
+  const apple = appleEffects(adapter, tableNames(), {
+    credentials,
+    transport: async ({ origin }) => {
+      origins.push(origin);
+      revision = 4;
+      return origins.length < 3 ? { status: 400, reason: "BadDeviceToken" } : { status: 200 };
+    },
+  });
+  const send = () => apple.widgets.reload.handler({ token: "a".repeat(64), to: "alice", environment: "production" }, { id: "demo", attempt: 1, enqueue: () => "" });
+  // Not a PermanentEffectError: the outbox tries again.
+  await expect(send()).rejects.toThrow(new Error("APNs token registered again"));
+  expect(origins).toEqual(["https://api.push.apple.com"]);
+  await send();
+  expect(origins).toEqual(["https://api.push.apple.com", "https://api.push.apple.com", "https://api.sandbox.push.apple.com"]);
+  expect(statements.some((sql) => sql.startsWith("delete"))).toBe(false);
 });

@@ -20,10 +20,12 @@ export function pushHandlers<Db, Id extends OpsIdentity>(
 ) {
   const { implement } = opsFor<Db, Id>();
   const ack = { ok: true } as const;
-  const releaseApple = (query: Query, userId: string, deviceId: string, revision: number, at: Date) => query(
+  /** `userId` null: whoever has them, told by a phone that no longer knows. */
+  const releaseApple = (query: Query, userId: string | null, deviceId: string, revision: number, at: Date) => query(
     `update ${tables.tokens} set user_id = null, generation = gen_random_uuid(), updated_at = $3::timestamptz,
         revision = greatest(revision, $4::bigint)
-      where provider <> 'expo' and user_id = $1 and device_id = $2`,
+      where provider <> 'expo' and user_id is not null and device_id = $2
+        and case when $1::text is null then revision < $4::bigint else user_id = $1 end`,
     [userId, deviceId, at.toISOString(), revision],
   );
   return [
@@ -42,8 +44,10 @@ export function pushHandlers<Db, Id extends OpsIdentity>(
           (id, generation, token, provider, platform, user_id, device_id, locale, app_version, updated_at, revision)
           select $1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz, $11::bigint
           where $4 = 'expo' or not exists (
-            select 1 from ${tables.tokens} as phone where phone.provider = 'expo' and phone.device_id = $7
-              and phone.revision > $11::bigint and phone.user_id is distinct from $6)
+            select 1 from (
+              select user_id, revision from ${tables.tokens} where provider = 'expo' and device_id = $7
+                order by revision desc limit 1
+            ) as phone where phone.revision > $11::bigint and phone.user_id is distinct from $6)
         on conflict (token) do update set
           generation = case when (current.user_id, current.device_id, current.provider)
               is distinct from (excluded.user_id, excluded.device_id, excluded.provider)
@@ -87,6 +91,10 @@ export function pushHandlers<Db, Id extends OpsIdentity>(
             ctx.now().toISOString(), input.revision,
           ],
         );
+        // The same for the phone's Apple tokens, which may have arrived before it.
+        if (input.provider === "expo") {
+          await releaseApple(ctx.query, ctx.identity?.subject ?? null, input.deviceId, input.revision, ctx.now());
+        }
         return ack;
       }
       // The phone's Expo token speaks for the phone: its Live Activity and

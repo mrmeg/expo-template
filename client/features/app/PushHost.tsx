@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useAuthStore } from "@/client/features/auth/stores/authStore";
-import { setPushUser, startPush } from "@/client/lib/push";
+import { preparePush, setPushUser, startPush } from "@/client/lib/push";
 
 /**
  * Tells push who is signed in, then follows taps on notifications. Draws
@@ -16,6 +16,8 @@ export function PushHost() {
   const [read, setRead] = useState(state !== "loading");
   if (!read && state !== "loading") setRead(true);
 
+  // At once: a notification can arrive while the session is being read.
+  useEffect(preparePush, []);
   useEffect(() => {
     if (state !== "loading") setPushUser(userId);
   }, [state, userId]);

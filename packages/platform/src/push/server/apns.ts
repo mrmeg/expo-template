@@ -188,19 +188,18 @@ export function appleEffects<Db>(
       `select id, generation, revision::float8 as revision from ${tables.tokens} where user_id = $1 and token = $2 and provider = $3`,
       [target.to, token, type === "widgets" ? "apns-widget" : "apns-live-activity"],
     )))[0];
-    let row = await owned();
+    const row = await owned();
     if (!row) return;
     let response = await post(target.environment);
     if (response.reason === "BadDeviceToken") {
       // The phone may have changed hands while the first host answered.
       const current = await owned();
       if (!current) return;
+      // Registered again since: neither host has been asked about that one.
+      if (current.generation !== row.generation || current.revision !== row.revision) throw new Error("APNs token registered again");
       const other = await post(target.environment === "production" ? "development" : "production");
       // A key limited to one environment cannot ask the other, so the first answer stands.
-      if (other.reason !== "BadEnvironmentKeyIdInToken") {
-        response = other;
-        row = current;
-      }
+      if (other.reason !== "BadEnvironmentKeyIdInToken") response = other;
     }
     if (response.status === 200) return;
     // Only the registration the answer is about: one made since is a new one.

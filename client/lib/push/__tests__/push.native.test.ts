@@ -73,6 +73,7 @@ beforeEach(async () => {
 test("without an EAS project nothing loads, asks or calls", async () => {
   delete mockExtra.eas;
   const push = load();
+  push.preparePush();
   push.setPushUser("alice");
   push.startPush()();
   await settle();
@@ -193,7 +194,7 @@ test("signed out and saved as nobody's, a phone the server still has as someone'
 
 test("a notification that arrives before the session is read waits for it", async () => {
   const push = load();
-  await push.pushPermission();
+  push.preparePush();
   const shown = handler()(notification("alice"));
   await settle();
   push.setPushUser("alice");

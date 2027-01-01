@@ -261,10 +261,12 @@ test("a kind whose words quote data must say what the push may show", () => {
 });
 
 test("every revision is above the last, for the app's own tokens too and with the clock set back", async () => {
-  const { options, notifications, call } = setup();
+  const { options, notifications, call, values } = setup();
   await notifications.requestPermissionsAsync();
   const clock = jest.spyOn(Date, "now").mockReturnValue(1_000);
   try {
+    values.set("expo-platform:test:registration", JSON.stringify({ userId: "alice", token: "ExpoPushToken[alice-token]", revision: 999 }));
+    clock.mockReturnValue(5);
     const client = createPushClient(options);
     await client.registerForPush();
     clock.mockReturnValue(10);

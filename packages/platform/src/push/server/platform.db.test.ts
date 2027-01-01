@@ -449,6 +449,36 @@ describeDb("platform on Postgres", () => {
     expect(await owners()).toEqual({ E: "bob", c: "bob", d: "alice" });
   });
 
+  test("a release reaches Apple tokens whose phone never got its Expo registration through", async () => {
+    const widget = (letter: string) => ({
+      provider: "apns-widget" as const, token: letter.repeat(64), platform: "ios" as const, deviceId: "device-1", revision: ++revision,
+    });
+    const owners = async () => Object.fromEntries((await tokens()).map((row) => [row.token.slice(0, 1), row.user_id]));
+    for (const leaving of [alice, null]) {
+      const stuck = registration(1);
+      await call(registerToken, widget("a"));
+      await call(registerToken, { ...widget("b"), deviceId: "device-2" });
+      const lateRelease = release(1);
+      await call(unregisterToken, release(1), leaving);
+      await call(registerToken, stuck);
+      expect(await owners()).toEqual({ E: null, a: null, b: "alice" });
+      // The next person's stay, also when an older release arrives after them.
+      await call(registerToken, widget("a"), bob);
+      await call(unregisterToken, lateRelease, null);
+      expect((await owners()).a).toBe("bob");
+      await sql.unsafe("truncate platform_push_tokens");
+    }
+  });
+
+  test("a new Expo token for the same person does not turn away their Apple token that arrives late", async () => {
+    await call(registerToken, registration(1));
+    const late = { provider: "apns-widget" as const, token: "a".repeat(64), platform: "ios" as const, deviceId: "device-1", revision: ++revision };
+    await call(unregisterToken, release(1));
+    await call(registerToken, registration(2, "device-1"));
+    await call(registerToken, late);
+    expect((await tokens()).find((row) => row.token.startsWith("a"))?.user_id).toBe("alice");
+  });
+
   test("a receipt about an earlier registration does not remove the one made since", async () => {
     await call(registerToken, registration(1));
     fetcher.mockResolvedValueOnce(Response.json({ data: [{ status: "ok", id: "one" }] }));

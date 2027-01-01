@@ -196,6 +196,11 @@ function dismissForeign(): void {
     .catch((error) => logDev("Push: could not clear old notifications:", error));
 }
 
+/** From the start of the app: without a handler, one that arrives while it is open is not shown to anyone. */
+export function preparePush(): void {
+  if (projectId) loadNotifications();
+}
+
 /** Who is signed in, once that is known. Registers the device for them if it may already notify. */
 export function setPushUser(next: string | null): void {
   leaving = false;
