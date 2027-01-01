@@ -105,8 +105,11 @@ components you import, with `npx expo install`:
 | `Video`, `MediaViewer` | `expo-video` and `expo-image`, which draws the poster |
 | `AudioPlayer` | `expo-audio` and `expo-image`, which draws the artwork |
 | `MediaGrid`, `MediaSelectionBar`, `MediaControlButton`, `MediaScrubber` | none |
+| `TextInput` with `dictation` | `expo-speech-recognition`; with `transcribe` also `expo-audio` and `expo-file-system` |
 
-`expo-audio` adds native code: rebuild your dev client after installing it.
+`expo-audio` and `expo-speech-recognition` add native code: rebuild your dev
+client after installing one. `TextInput` without `dictation` needs neither; set up
+and privacy are in [TextInput](docs/components/TextInput.md#dictation).
 
 `Glass` (`@mrmeg/expo-ui/components/Glass`) blurs with two more optional peers,
 `expo-blur` and `expo-glass-effect` (Liquid Glass on iOS 26). Without them
@@ -986,6 +989,22 @@ speaks goes through `configureExpoUiI18n` under these keys:
 | `avatar.groupSummary` | `{{count}} avatars` |
 | `carousel.slide` | `Slide {{n}} of {{total}}` |
 | `carousel.status` | `{{n}} of {{total}}` |
+| `dictation.allow` | `Allow` |
+| `dictation.consentService` | `This device can't turn speech into text by itself. While you dictate, what you say is sent to {{service}}, which sends back the text.` |
+| `dictation.consentTitle` | `Send your voice to {{service}}?` |
+| `dictation.consentUpload` | `This device can't turn speech into text by itself. What you say is recorded, for a minute at most, and sent to {{service}}, which sends back the text.` |
+| `dictation.error.failed` | `Dictation stopped. Try again.` |
+| `dictation.error.languageUnsupported` | `Dictation doesn't support this language here.` |
+| `dictation.error.modelDownloading` | `Your phone is getting this language ready. Try again in a few minutes.` |
+| `dictation.error.network` | `Dictation needs a connection right now.` |
+| `dictation.error.notAllowed` | `Allow the microphone in settings to dictate.` |
+| `dictation.error.transcriptionFailed` | `That couldn't be turned into text. Try again.` |
+| `dictation.error.unavailable` | `Dictation isn't available right now.` |
+| `dictation.listening` | `Listening` |
+| `dictation.notNow` | `Not now` |
+| `dictation.start` | `Dictate` |
+| `dictation.stop` | `Stop dictating` |
+| `dictation.transcribing` | `Turning speech into text` |
 | `drawer.close` | `Close` |
 | `drawer.closeDrawer` | `Close drawer` |
 | `drawer.collapseSidebar` | `Collapse sidebar` |
@@ -1542,6 +1561,7 @@ often needed:
 
 - Button presets, hit targets and `minTouchTarget`: [Button](docs/components/Button.md).
 - Native `TextInput` styling, fonts, accessibility and Android blur: [TextInput](docs/components/TextInput.md).
+- Dictation: set-up, where a voice goes, and who is asked: [TextInput](docs/components/TextInput.md#dictation).
 - `BottomSheet` keyboard, taps, `onDismissed` and custom chrome: [BottomSheet](docs/components/BottomSheet.md).
 - `Dialog` on iOS, keyboard ownership and the lazy web overlay engine: [Dialog](docs/components/Dialog.md).
 - `Popover` placement and focus: [Popover](docs/components/Popover.md).

@@ -300,7 +300,7 @@ Check this before writing an app-local primitive. Everything comes from
 | [StyledText](docs/components/StyledText.md) | Theme-aware typography |
 | [Switch](docs/components/Switch.md) | Binary settings |
 | [Tabs](docs/components/Tabs.md) | In-page tabbed views |
-| [TextInput](docs/components/TextInput.md) | Text entry with label, helper/error text, clear, password reveal |
+| [TextInput](docs/components/TextInput.md) | Text entry with label, helper/error text, clear, password reveal, dictation |
 | [ThemeSelector](docs/components/ThemeSelector.md) | System, light or dark switch wired to the theme store |
 | [Toggle](docs/components/Toggle.md), `ToggleIcon` | Pressed/unpressed control |
 | [ToggleGroup](docs/components/ToggleGroup.md) | Single or multi toggle groups |

@@ -416,6 +416,14 @@ export const COMPONENT_DETAILS: Record<string, ComponentDetail> = {
         label: "error",
         render: () => <TextInput size="sm" defaultValue="not-an-email" errorText="Enter a valid email" error />,
       },
+      {
+        label: "dictation",
+        render: () => (
+          <View style={{ minWidth: 220 }}>
+            <TextInput size="sm" multiline dictation placeholder="Type or speak" />
+          </View>
+        ),
+      },
       { label: "disabled", render: () => <TextInput size="sm" defaultValue="Locked" editable={false} /> },
     ],
     usage: `<TextInput

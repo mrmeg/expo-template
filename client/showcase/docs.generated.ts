@@ -259,7 +259,7 @@ export const COMPONENT_PURPOSE: Record<string, ComponentPurpose> = {
     "doc": "packages/ui/docs/components/Tabs.md"
   },
   "TextInput": {
-    "useFor": "Text entry with label, helper/error text, clear, password reveal",
+    "useFor": "Text entry with label, helper/error text, clear, password reveal, dictation",
     "insteadOf": "Raw TextInput plus repeated label/error code",
     "doc": "packages/ui/docs/components/TextInput.md"
   },

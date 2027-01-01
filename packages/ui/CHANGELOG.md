@@ -3,6 +3,23 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.0]
+
+No app code has to change. Nothing asks for the microphone until a field sets `dictation`.
+
+### Added
+
+- **`TextInput` takes `dictation`: a microphone button that types what is said.** On iOS and
+  Android with `expo-speech-recognition` in the build, and in browsers with the Web Speech
+  API. Speech is recognised on the device where the device can; before a voice goes anywhere
+  else, the person is asked, by the name of who receives it. Without a recogniser there is no
+  button, unless the field also has `transcribe`, which gets a recording of up to a minute
+  after its own question. `locale` and `onDictationError` go with it. See
+  [TextInput](docs/components/TextInput.md#dictation).
+- **`resetDictationConsent()`** (`@mrmeg/expo-ui/lib/dictationConsent`) makes dictation ask
+  again.
+- New optional peers: `expo-speech-recognition` and `expo-file-system`.
+
 ## [0.51.0]
 
 No app code has to change.

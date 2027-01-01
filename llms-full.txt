@@ -1310,7 +1310,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.51.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.52.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -1329,8 +1329,8 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.51.0` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.50.0` never picks up 0.51. Then read the lockfile's diff: the install can also
+1. Set the range to `^0.52.0` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.50.0` never picks up 0.52. Then read the lockfile's diff: the install can also
    move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
    caret). That changes the native fingerprint, so put the old version back, or plan a
    build instead of an over-the-air update.
@@ -1523,6 +1523,18 @@ follow the "Consumer migration" sections of the
 - **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
 
 ## Template changes to carry into an existing app
+
+### A microphone in text fields (needs `@mrmeg/expo-ui` 0.52.0)
+
+1. Install `expo-speech-recognition`, and add its plugin with two sentences of your own, as in
+   the template's `app.config.ts`. This is a native change: it needs a new build.
+2. Set `dictation` on fields where people write sentences. Without the package, and in browsers
+   that cannot do it, they stay as they are.
+3. Optional, for devices with no recogniser: take `core/speech/`, `server/speech/`, its line in
+   `server/ops/registry.ts` and `client/lib/ops/useServerTranscriber.ts`, which need
+   `@mrmeg/ops` 0.5.0, and set `OPENAI_API_KEY` on the server.
+4. Say where a voice can go in the privacy policy and the stores' data forms
+   ([where a voice goes](../packages/ui/docs/components/TextInput.md#where-a-voice-goes)).
 
 ### Sign-in with the app's own face (needs `@mrmeg/expo-ui` 0.51.0)
 
@@ -1926,7 +1938,7 @@ Check this before writing an app-local primitive. Everything comes from
 | [StyledText](docs/components/StyledText.md) | Theme-aware typography |
 | [Switch](docs/components/Switch.md) | Binary settings |
 | [Tabs](docs/components/Tabs.md) | In-page tabbed views |
-| [TextInput](docs/components/TextInput.md) | Text entry with label, helper/error text, clear, password reveal |
+| [TextInput](docs/components/TextInput.md) | Text entry with label, helper/error text, clear, password reveal, dictation |
 | [ThemeSelector](docs/components/ThemeSelector.md) | System, light or dark switch wired to the theme store |
 | [Toggle](docs/components/Toggle.md), `ToggleIcon` | Pressed/unpressed control |
 | [ToggleGroup](docs/components/ToggleGroup.md) | Single or multi toggle groups |
@@ -2947,7 +2959,7 @@ A `disabled` `TabsTrigger` cannot be opened. On web the arrow keys still stop on
 # TextInput
 
 - Components: `TextInput`
-- Use for: Text entry with label, helper/error text, clear, password reveal
+- Use for: Text entry with label, helper/error text, clear, password reveal, dictation
 - Instead of: Raw `TextInput` plus repeated label/error code
 
 Inline slots (`leftElement`, `rightElement`, `clearable`, `showSecureEntryToggle`) sit beside the text inside the field on every platform, so text never runs under them; the automatic error icon is web-only. On web, `inputMode="numeric"` drops any change that is not all digits.
@@ -2972,6 +2984,69 @@ On iOS and Android the field is a native host (`@expo/ui`), which shapes what re
   errorText={emailError}
 />
 ```
+
+## Dictation
+
+`dictation` adds a microphone button that types what is said, at the caret. Words still being worked out show in a line under the text; only final ones reach `onChangeText`. Press again to stop.
+
+```tsx
+<TextInput label="Note" multiline dictation value={note} onChangeText={setNote} />
+```
+
+The button appears only where it can work, and never on a secure, disabled or numeric field:
+
+| Where | Needs |
+|---|---|
+| iOS, Android | `expo-speech-recognition` 58 (Expo SDK 58) in the build |
+| Web | A browser with the Web Speech API (Chrome, Edge, Safari), on HTTPS |
+| Anywhere else | `transcribe`, and something to record with: `MediaRecorder` on web, `expo-audio` and `expo-file-system` on native |
+
+Without these the field is the plain one, so it is safe to set everywhere. Add the package and its two permission sentences, then build again:
+
+```sh
+npx expo install expo-speech-recognition
+```
+
+```json
+["expo-speech-recognition", {
+  "microphonePermission": "Lets you speak instead of typing.",
+  "speechRecognitionPermission": "Turns what you say into text with Apple's service when your iPhone can't do it by itself."
+}]
+```
+
+### Where a voice goes
+
+It stays on the device wherever the device can recognise it, and one dictation never changes from there to a service. Before it goes anywhere else, the person is asked:
+
+| Where | On the device | Otherwise |
+|---|---|---|
+| iOS | The phone's own language, on phones that support it. Only the microphone is asked for | Apple's service, after iOS's own question |
+| Android | Android 13 and later, with the language on the phone. The first time it is missing, the phone is asked to fetch it | The phone's speech service (usually Google), after a sheet that names it |
+| Web | Browsers with on-device recognition (`processLocally`) | The browser maker's service, after a sheet that names it |
+| `transcribe` | | Your server, after a sheet that names `service` |
+
+A yes is remembered per service, on this device. A no to `transcribe` is too, and takes the button away; a no to the system's service is for that time only. `resetDictationConsent()` from `@mrmeg/expo-ui/lib/dictationConsent` forgets them, for a privacy setting or a shared device. Say in your privacy policy, and in the stores' data forms, which of these your app uses.
+
+It listens until the person stops, the field goes, or the app leaves the screen. The kit keeps no sound: a recording for `transcribe` is a minute at most, and its file is deleted as soon as it has been read or dropped.
+
+### `transcribe`
+
+For a device with no recogniser. The kit records, and your function returns the text:
+
+```tsx
+<TextInput
+  label="Note"
+  dictation
+  transcribe={{ service: "OpenAI", transcribe: ({ audio, mimeType, language }) => sendToMyServer(audio, mimeType, language) }}
+/>
+```
+
+`audio` is base64. `service` is who receives the voice in the end, as the question names them. Keep the key on your server, and leave `transcribe` out while the server has none, so nobody is offered what would fail. A recogniser that fails does not fall back to this.
+
+- `locale` is what the person speaks, a BCP 47 tag; the device's language by default.
+- `onDictationError` gets a `DictationError` with a `code`. The field already says it in words, so use it for logs, not for a second message.
+- The button's names, the question and the errors are `dictation.*` in `configureExpoUiI18n`.
+- A test that renders a field with `dictation` shows no button under Jest, where no native module exists.
 
 ---
 
@@ -3710,6 +3785,9 @@ the package ships no database driver.
   the app. `internal: true` hides an operation from HTTP and tools.
 - **`invalidates` lists the reads a write makes stale.** Wire a `MutationCache`
   `onSuccess` that invalidates `mutation.meta.invalidates` once (README).
+- **`sensitiveInput: true`** journals only a digest of the input, for a write or
+  an action whose input should not be kept (a token, a recording). Not with
+  confirmation or undo. The result is still journaled: keep private data out of it.
 - **Undo:** an `undoable` handler returns `{ result, inverse: inverse(op, input,
   { resource, id, version }) }`, and the runtime needs `versions[resource]`.
 - **Own SQL against the package's tables** casts JSON as `$1::text::jsonb` and
@@ -5249,6 +5327,14 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 **The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs; every write that changes something also [counts an event](#analytics)); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
 
 **Adding one.** `bun run generate operation <domain.verb> [--kind read|create|update|delete]` writes the definition (`core/<domain>/operations.ts`, appended for an existing domain), a handler (`server/<domain>/<verb>.ts`), a database test, and its registry line; `bun run generate screen <Name> --read <domain.verb>` scaffolds a screen over a read. A released definition only changes by addition: `bun run ops:snapshot:check` (a verify gate) compares `core/index.ts` against `core/operations.snapshot.json`; run `bun run ops:snapshot` on release and commit it.
+
+## Speech To Text
+
+`speech.transcribe` (`core/speech/`, `server/speech/`) turns a recording into text with OpenAI's `gpt-transcribe`, for a text field on a device or in a browser that has no recogniser of its own (`TextInput`'s [`dictation`](../packages/ui/docs/components/TextInput.md#dictation)). It is off without `OPENAI_API_KEY`: `speech.status` then answers `serverFallback: false`, and `useServerTranscriber` (`client/lib/ops/`) gives the field nothing to offer.
+
+- **What leaves the device.** A recording of a minute at most, after the person agreed to send it to OpenAI. It goes through this server to OpenAI and is stored in neither the database nor a log: the operation is `sensitiveInput`, so the journal keeps a digest. The text it became is the operation's result, which the journal does keep, 30 days by default, so that a retry is not charged twice.
+- **Limits.** Signed-in people only, 60 recordings a day each, 2 MB a recording. OpenAI bills each one to your key.
+- **Another service.** `server/speech/transcriber.ts` is the one file that knows OpenAI. Change the name people are asked about with it (`service` in `useServerTranscriber.ts`).
 
 ## Analytics
 

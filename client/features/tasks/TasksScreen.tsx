@@ -24,6 +24,7 @@ import { useScreenViewed } from "@/client/lib/analytics/useScreenViewed";
 import { SITE_NAME } from "@/client/lib/pageSeo";
 import { opsClient } from "@/client/lib/ops/client";
 import { opJournaledMutation } from "@/client/lib/ops/mutations";
+import { useServerTranscriber } from "@/client/lib/ops/useServerTranscriber";
 import {
   BOARD_QUERY_KEY,
   validateTaskDraft,
@@ -194,6 +195,8 @@ function Board({ board }: { board: TasksBoard }) {
     onError: refusalToast,
   });
 
+  const transcribe = useServerTranscriber();
+
   const submit = () => {
     const checked = validateTaskDraft(draft);
     if (!checked.ok) {
@@ -244,6 +247,8 @@ function Board({ board }: { board: TasksBoard }) {
             if (draftError) setDraftError(null);
           }}
           onSubmitEditing={submit}
+          dictation
+          transcribe={transcribe}
           returnKeyType="done"
           errorText={draftError ?? undefined}
           testID="tasks-new-title"

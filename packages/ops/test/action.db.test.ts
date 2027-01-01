@@ -2,14 +2,16 @@
  * @jest-environment node
  */
 import { eq } from "drizzle-orm";
+import * as z from "zod";
 
+import { defineOperation } from "@mrmeg/ops";
 import type { Runtime } from "@mrmeg/ops/server";
 import { asCaller, readJournal, refusalOf } from "@mrmeg/ops/testing";
 
 import { checkout, createEvent } from "./app/core/events/definitions";
 import type { Tx } from "./app/server/db/adapter";
 import { eventPayments, events } from "./app/server/db/schema";
-import type { AppIdentity } from "./app/server/ops";
+import { implement, type AppIdentity } from "./app/server/ops";
 import { createAppRuntime } from "./app/server/registry";
 import { payments } from "./app/server/services";
 import { alice, bob, describeDb, inAnHour, key, openTestDb, type TestDb } from "./app/harness";
@@ -124,6 +126,60 @@ describeDb("actions", () => {
       expect(payments.charges()).toHaveLength(1); // the provider deduped on the same key
       expect(await seatsSold(event.id)).toBe(1); // the record step replayed from its derived key
       expect(await db.db.select().from(eventPayments)).toHaveLength(1);
+    });
+  });
+
+  describe("an action with sensitive input", () => {
+    const input = { sound: "a private recording", language: "en" };
+    const ran: string[] = [];
+    const logged: unknown[] = [];
+    const log = (...entry: unknown[]) => void logged.push(entry);
+    const hear = defineOperation({
+      name: "probe.hear", title: "Hear", kind: "create", action: true, openWorld: true, access: "user", sensitiveInput: true,
+      input: z.object({ sound: z.string(), language: z.string() }), output: z.object({ text: z.string() }),
+    });
+    let sensitive: Runtime<Tx, AppIdentity>;
+    let fail = false;
+
+    beforeAll(() => {
+      sensitive = createAppRuntime(db.adapter, {
+        logger: { info: log, warn: log, error: log },
+        extraOperations: [implement(hear, async (given) => {
+          ran.push(given.sound);
+          if (fail) throw new Error(`could not read ${given.sound}`);
+          return { text: "heard" };
+        })],
+      });
+    });
+    beforeEach(() => {
+      ran.length = 0;
+      logged.length = 0;
+      fail = false;
+    });
+    afterAll(() => sensitive.idle());
+
+    const stored = async () => JSON.stringify(await db.client.unsafe("select * from ops_journal"));
+
+    test("the handler gets it and the journal a digest; a repeat is replayed, and the key is refused for anything else", async () => {
+      const k = key();
+      const first = await asCaller(sensitive, alice).call(hear, input, k);
+      expect(ran).toEqual([input.sound]);
+      expect((await readJournal(sensitive, first.journalId!))?.input).toEqual({ sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
+      expect(await stored()).not.toContain(input.sound);
+      expect(await asCaller(sensitive, alice).call(hear, input, k)).toMatchObject({ replayed: true, data: { text: "heard" } });
+      expect(ran).toHaveLength(1);
+      expect((await refusalOf(asCaller(sensitive, alice).call(hear, { ...input, language: "es" }, k))).code).toBe("conflict");
+    });
+
+    test("a handler that throws it leaves it in neither the journal nor the log, and can be tried again", async () => {
+      const k = key();
+      fail = true;
+      await refusalOf(asCaller(sensitive, alice).call(hear, input, k));
+      expect(logged).not.toHaveLength(0);
+      expect(JSON.stringify(logged)).not.toContain(input.sound);
+      expect(await stored()).not.toContain(input.sound);
+      fail = false;
+      expect(await asCaller(sensitive, alice).call(hear, input, k)).toMatchObject({ status: "done", replayed: false });
     });
   });
 });

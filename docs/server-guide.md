@@ -334,6 +334,14 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 
 **Adding one.** `bun run generate operation <domain.verb> [--kind read|create|update|delete]` writes the definition (`core/<domain>/operations.ts`, appended for an existing domain), a handler (`server/<domain>/<verb>.ts`), a database test, and its registry line; `bun run generate screen <Name> --read <domain.verb>` scaffolds a screen over a read. A released definition only changes by addition: `bun run ops:snapshot:check` (a verify gate) compares `core/index.ts` against `core/operations.snapshot.json`; run `bun run ops:snapshot` on release and commit it.
 
+## Speech To Text
+
+`speech.transcribe` (`core/speech/`, `server/speech/`) turns a recording into text with OpenAI's `gpt-transcribe`, for a text field on a device or in a browser that has no recogniser of its own (`TextInput`'s [`dictation`](../packages/ui/docs/components/TextInput.md#dictation)). It is off without `OPENAI_API_KEY`: `speech.status` then answers `serverFallback: false`, and `useServerTranscriber` (`client/lib/ops/`) gives the field nothing to offer.
+
+- **What leaves the device.** A recording of a minute at most, after the person agreed to send it to OpenAI. It goes through this server to OpenAI and is stored in neither the database nor a log: the operation is `sensitiveInput`, so the journal keeps a digest. The text it became is the operation's result, which the journal does keep, 30 days by default, so that a retry is not charged twice.
+- **Limits.** Signed-in people only, 60 recordings a day each, 2 MB a recording. OpenAI bills each one to your key.
+- **Another service.** `server/speech/transcriber.ts` is the one file that knows OpenAI. Change the name people are asked about with it (`service` in `useServerTranscriber.ts`).
+
 ## Analytics
 
 `@mrmeg/expo-analytics` on the app's own database, so an action is counted once whichever surface made it. `core/analytics/events.ts` holds both maps, and which one a name is in says who sends it:

@@ -293,11 +293,11 @@ export function WebTextInput({
           aria-required={required ?? ariaRequired}
         />
 
-        {/* Right element, clear button or password toggle (`showClearButton` excludes the toggle). */}
         {!!note && (
           <View style={[styles.fieldNote, { left: inputPaddingLeft, right: sizeConfig.paddingHorizontal }]}>{note}</View>
         )}
 
+        {/* Right element, clear button or password toggle (`showClearButton` excludes the toggle). */}
         {!!action && (
           <View style={[styles.rightElements, { bottom: noteHeight }]}>
             {showClearButton && clearButton()}

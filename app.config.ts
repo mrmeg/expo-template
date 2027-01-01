@@ -68,6 +68,17 @@ function basePlugins(): NonNullable<ExpoConfig["plugins"]> {
     "expo-web-browser",
     "expo-localization",
     "expo-secure-store",
+    // The microphone in text fields (`TextInput`'s `dictation`). Each question is
+    // asked when someone first dictates, never at launch. An app without
+    // dictation removes this and the package, and asks for neither.
+    [
+      "expo-speech-recognition",
+      {
+        microphonePermission: "Lets you speak instead of typing.",
+        speechRecognitionPermission:
+          "Turns what you say into text with Apple's service when your iPhone can't do it by itself.",
+      },
+    ],
   ];
 
   // Sentry's config plugins inject sentry-cli into native build phases for

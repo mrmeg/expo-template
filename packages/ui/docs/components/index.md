@@ -53,7 +53,7 @@ the cross-cutting rules (app setup, theme, screen layout) are in
 - [StyledText](StyledText.md): Theme-aware typography. Instead of: Raw `Text` with hardcoded styles.
 - [Switch](Switch.md): Binary settings. Instead of: Custom toggle switches.
 - [Tabs](Tabs.md): In-page tabbed views. Instead of: Custom segmented/tab controls.
-- [TextInput](TextInput.md): Text entry with label, helper/error text, clear, password reveal. Instead of: Raw `TextInput` plus repeated label/error code.
+- [TextInput](TextInput.md): Text entry with label, helper/error text, clear, password reveal, dictation. Instead of: Raw `TextInput` plus repeated label/error code.
 - [ThemeSelector](ThemeSelector.md): System, light or dark switch wired to the theme store. Instead of: Three radio rows or a hand-rolled theme picker.
 - [Toggle](Toggle.md), `ToggleIcon`: Pressed/unpressed control. Instead of: Button with local selected styling.
 - [ToggleGroup](ToggleGroup.md): Single or multi toggle groups. Instead of: Custom segmented controls.

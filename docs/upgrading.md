@@ -5,7 +5,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.51.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.52.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -24,8 +24,8 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.51.0` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.50.0` never picks up 0.51. Then read the lockfile's diff: the install can also
+1. Set the range to `^0.52.0` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.50.0` never picks up 0.52. Then read the lockfile's diff: the install can also
    move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
    caret). That changes the native fingerprint, so put the old version back, or plan a
    build instead of an over-the-air update.
@@ -218,6 +218,18 @@ follow the "Consumer migration" sections of the
 - **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
 
 ## Template changes to carry into an existing app
+
+### A microphone in text fields (needs `@mrmeg/expo-ui` 0.52.0)
+
+1. Install `expo-speech-recognition`, and add its plugin with two sentences of your own, as in
+   the template's `app.config.ts`. This is a native change: it needs a new build.
+2. Set `dictation` on fields where people write sentences. Without the package, and in browsers
+   that cannot do it, they stay as they are.
+3. Optional, for devices with no recogniser: take `core/speech/`, `server/speech/`, its line in
+   `server/ops/registry.ts` and `client/lib/ops/useServerTranscriber.ts`, which need
+   `@mrmeg/ops` 0.5.0, and set `OPENAI_API_KEY` on the server.
+4. Say where a voice can go in the privacy policy and the stores' data forms
+   ([where a voice goes](../packages/ui/docs/components/TextInput.md#where-a-voice-goes)).
 
 ### Sign-in with the app's own face (needs `@mrmeg/expo-ui` 0.51.0)
 

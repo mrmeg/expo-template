@@ -1,6 +1,6 @@
 /**
  * `TextInput` with a microphone button. Light on purpose: what listens, records
- * and asks (`engine.ts`) is fetched when the button is first pressed.
+ * and asks (`dictationEngine.ts`) is fetched when the button is first pressed.
  */
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { AccessibilityInfo, ActivityIndicator, AppState, Platform, Pressable, StyleSheet, View, type Insets, type ViewStyle } from "react-native";
@@ -24,16 +24,16 @@ type TextInputCustomProps = React.ComponentProps<typeof TextInput>;
 const IDLE: DictationSnapshot = { state: "idle", interim: "", error: null };
 const NUMERIC = /^(?:numeric|decimal|tel|number-pad|decimal-pad|phone-pad|numbers-and-punctuation)$/;
 
-const ERROR_COPY: Readonly<Record<DictationErrorCode, string>> = {
-  not_allowed: "Allow the microphone in settings to dictate.",
-  language_unsupported: "Dictation doesn't support this language here.",
-  model_downloading: "Your phone is getting this language ready. Try again in a few minutes.",
-  network: "Dictation needs a connection right now.",
-  transcription_failed: "That couldn't be turned into text. Try again.",
-  unavailable: "Dictation isn't available right now.",
-  failed: "Dictation stopped. Try again.",
+const ERROR_COPY: Readonly<Record<DictationErrorCode, () => string>> = {
+  not_allowed: () => copy("dictation.error.notAllowed", "Allow the microphone in settings to dictate."),
+  language_unsupported: () => copy("dictation.error.languageUnsupported", "Dictation doesn't support this language here."),
+  model_downloading: () => copy("dictation.error.modelDownloading", "Your phone is getting this language ready. Try again in a few minutes."),
+  network: () => copy("dictation.error.network", "Dictation needs a connection right now."),
+  transcription_failed: () => copy("dictation.error.transcriptionFailed", "That couldn't be turned into text. Try again."),
+  unavailable: () => copy("dictation.error.unavailable", "Dictation isn't available right now."),
+  failed: () => copy("dictation.error.failed", "Dictation stopped. Try again."),
 };
-const errorText = (code: DictationErrorCode) => copy(`dictation.error.${code}`, ERROR_COPY[code]);
+const errorText = (code: DictationErrorCode) => ERROR_COPY[code]();
 
 const deviceLocale = () =>
   (Platform.OS === "web" ? navigator.language : undefined) || Intl.DateTimeFormat().resolvedOptions().locale || "en-US";

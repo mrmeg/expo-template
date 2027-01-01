@@ -1,8 +1,21 @@
 /** A take on a phone, with `expo-audio`. The file is deleted as soon as it is read, or dropped. */
 import { Platform } from "react-native";
+import { requireOptionalNativeModule } from "expo";
 import { DictationError, type DictationRecorder } from "../../lib/dictation";
 
-type ExpoAudio = typeof import("expo-audio");
+/** The part of `expo-audio`'s native module a take needs. */
+interface AudioModule {
+  requestRecordingPermissionsAsync(): Promise<{ granted: boolean }>;
+  setAudioModeAsync(mode: { allowsRecording: boolean; playsInSilentMode?: boolean }): Promise<void>;
+  AudioRecorder: new (options: object) => {
+    readonly uri: string | null;
+    readonly isRecording: boolean;
+    prepareToRecordAsync(): Promise<void>;
+    record(): void;
+    stop(): Promise<void>;
+    release(): void;
+  };
+}
 type ExpoFileSystem = typeof import("expo-file-system");
 
 /** Speech needs no more, and a minute stays near 250 kB. */
@@ -11,16 +24,24 @@ const OPTIONS = Platform.OS === "ios"
   ? { ...SOUND, outputFormat: "aac ", audioQuality: 64 }
   : { ...SOUND, outputFormat: "mpeg4", audioEncoder: "aac" };
 
-function load(): { audio: ExpoAudio; files: ExpoFileSystem } | null {
+/**
+ * By name, as `speechModule.ts` does: `TextInput` is in the barrel, which may
+ * not import a media package, or every app would have to install it.
+ */
+function load(): { audio: AudioModule; files: ExpoFileSystem } | null {
+  const audio = requireOptionalNativeModule<AudioModule>("ExpoAudio");
+  if (!audio) return null;
   try {
-    return {
-      audio: require("expo-audio") as ExpoAudio,
-      files: require("expo-file-system") as ExpoFileSystem,
-    };
+    return { audio, files: require("expo-file-system") as ExpoFileSystem };
   } catch {
     return null;
   }
 }
+
+/** iOS records only in a session that says so; Android has no such thing. */
+const listen = async (audio: AudioModule, on: boolean) => {
+  if (Platform.OS === "ios") await audio.setAudioModeAsync(on ? { allowsRecording: true, playsInSilentMode: true } : { allowsRecording: false });
+};
 
 export const recorder: DictationRecorder = {
   async start() {
@@ -28,12 +49,12 @@ export const recorder: DictationRecorder = {
     if (!loaded) throw new DictationError("unavailable");
     const { audio, files } = loaded;
     if (!(await audio.requestRecordingPermissionsAsync()).granted) throw new DictationError("not_allowed");
-    const recording = new audio.AudioModule.AudioRecorder(OPTIONS as never);
+    const recording = new audio.AudioRecorder(OPTIONS);
     const close = async () => {
       try {
         if (recording.isRecording) await recording.stop();
       } finally {
-        await audio.setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+        await listen(audio, false).catch(() => {});
       }
     };
     const discard = () => {
@@ -45,7 +66,7 @@ export const recorder: DictationRecorder = {
       recording.release();
     };
     try {
-      await audio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await listen(audio, true);
       await recording.prepareToRecordAsync();
       recording.record();
     } catch (error) {

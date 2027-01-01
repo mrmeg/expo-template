@@ -4,7 +4,7 @@ import { StyledText } from "../../components/StyledText";
 import { copy } from "../textInput/shared";
 import { translateText } from "../../lib/i18n";
 
-const says = (key: string, fallback: string, service: string) =>
+const t = (key: string, fallback: string, service: string) =>
   translateText(key, fallback, { service }) ?? fallback;
 
 /** Asks before a voice leaves the device. Closing it any other way than "Allow" is a no. */
@@ -20,14 +20,14 @@ export function DictationConsentSheet({ open, service: name, upload, onAnswer }:
       <BottomSheet.Content>
         <BottomSheet.Header>
           <StyledText size="lg" fontWeight="semibold" accessibilityRole="header">
-            {says("dictation.consentTitle", `Send your voice to ${name}?`, name)}
+            {t("dictation.consentTitle", `Send your voice to ${name}?`, name)}
           </StyledText>
         </BottomSheet.Header>
         <BottomSheet.Body>
           <StyledText>
             {upload
-              ? says("dictation.consentUpload", `This device can't turn speech into text by itself. What you say is recorded, for a minute at most, and sent to ${name}, which sends back the text.`, name)
-              : says("dictation.consentService", `This device can't turn speech into text by itself. While you dictate, what you say is sent to ${name}, which sends back the text.`, name)}
+              ? t("dictation.consentUpload", `This device can't turn speech into text by itself. What you say is recorded, for a minute at most, and sent to ${name}, which sends back the text.`, name)
+              : t("dictation.consentService", `This device can't turn speech into text by itself. While you dictate, what you say is sent to ${name}, which sends back the text.`, name)}
           </StyledText>
         </BottomSheet.Body>
         <BottomSheet.Footer>

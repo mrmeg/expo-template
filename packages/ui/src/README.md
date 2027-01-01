@@ -28,6 +28,9 @@ Start at `components/<Name>.tsx`. Three families continue in `internal/`:
 | What the Drawer parts share | `internal/drawer/context.ts` |
 | TextInput API, and the iOS and Android field | `components/TextInput.tsx`, then `components/nativeTextField.*` |
 | TextInput on web | `internal/textInput/WebTextInput.tsx` |
+| Dictation: the button, the line under the text, the question, what ends it | `internal/dictation/DictationTextInput.tsx` |
+| Dictation: states, restarts, when a recording is sent | `lib/dictation.ts`, which imports no React |
+| Dictation: who recognises, and when sound may leave the device | `internal/dictation/recognizer.native.ts` (iOS, Android), `recognizer.ts` (web) |
 | TextInput sizes, styles, colors, and the label and icons both fields draw | `internal/textInput/shared.tsx` |
 | How the native field reads `style` | `internal/textInput/nativeValues.ts` |
 | MediaViewer API, paging, chrome, keys | `components/MediaViewer.tsx` |
