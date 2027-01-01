@@ -6,7 +6,7 @@ import { expoTicketId, expoTransport } from "./expo";
 import type { tableNames } from "./install";
 import { inQuietHours } from "./quietHours";
 
-import { DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "../channels";
+import { categoryIdFor, DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "../channels";
 const BATCH_SIZE = 100;
 const RECEIPT_DELAY_SECONDS = 900;
 const identifier = z.string().min(1).max(256);
@@ -152,6 +152,13 @@ export function notifyEffects<Db>(
       if (Buffer.byteLength(JSON.stringify(data)) > 2048) throw new PermanentEffectError("Notification data exceeds 2048 bytes");
       const users = JSON.stringify(typeof to === "string" ? [to] : [...new Set(to)]);
       const at = now();
+      let collapseId: string | undefined;
+      try {
+        const value = definition.collapseKey?.(data);
+        if (value && Buffer.byteLength(value) <= 64) collapseId = value;
+      } catch {
+        throw new PermanentEffectError("Notification collapse key could not be computed");
+      }
       const messages = await adapter.transaction("plain", async (tx) => {
         const recipients = await tx.query<Recipient>(
           `select r.user_id, preferred.locale, p.enabled,
@@ -188,7 +195,6 @@ export function notifyEffects<Db>(
               and provider = 'expo' and device_id is distinct from $2 order by id`,
           [JSON.stringify([...eligible.keys()]), exceptDeviceId ?? null],
         );
-        const collapseId = definition.collapseKey?.(data);
         return devices.map((device) => {
           const recipient = eligible.get(device.user_id)!;
           const hours = recipient.hours ? JSON.parse(recipient.hours) as QuietHours : null;
@@ -202,8 +208,8 @@ export function notifyEffects<Db>(
             channelId: device.platform === "android"
               ? urgency === "passive" ? PASSIVE_ANDROID_CHANNEL : definition.androidChannel?.id ?? DEFAULT_ANDROID_CHANNEL
               : undefined,
-            categoryId: definition.actions?.length ? kind : undefined,
-            collapseId: collapseId && Buffer.byteLength(collapseId) <= 64 ? collapseId : undefined,
+            categoryId: definition.actions?.length ? categoryIdFor(kind) : undefined,
+            collapseId,
             deliveryId: crypto.randomUUID(),
           };
         });

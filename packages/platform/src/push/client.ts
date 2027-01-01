@@ -1,5 +1,5 @@
 import type { OpsClient } from "@mrmeg/ops/client";
-import { DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "./channels";
+import { categoryIdFor, DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "./channels";
 import { isInAppPath, notificationKinds, type AnyNotification, type NotificationData } from "./kinds";
 import { registerToken, unregisterToken, type PushPlatform } from "./operations";
 
@@ -104,7 +104,7 @@ export function createPushClient(options: PushClientOptions): PushClient {
     }
     for (const kind of kinds.values()) {
       if (!kind.actions?.length) continue;
-      await n.setNotificationCategoryAsync(kind.kind, kind.actions.map((action) => ({
+      await n.setNotificationCategoryAsync(categoryIdFor(kind.kind), kind.actions.map((action) => ({
         identifier: action.id,
         buttonTitle: action.title,
         options: { opensAppToForeground: action.foreground ?? true },

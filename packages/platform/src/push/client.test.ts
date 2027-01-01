@@ -12,7 +12,7 @@ const mark = defineOperation({
 });
 type Data = { id: string };
 const kind = defineNotification<Data>({
-  kind: "task.completed",
+  kind: "task-completed",
   strings: { en: { title: "Done", body: "Task {id}" }, es: { title: "Listo", body: "{id} {miss}" } },
   route: ({ id }) => id,
   actions: [notificationAction<Data, typeof mark>({ id: "mark", title: "Mark", operation: mark, input: ({ id }) => ({ id }) })],
@@ -93,7 +93,7 @@ test("sets up channels and categories, and requests permission only on demand", 
   expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith("notifications-passive", {
     name: "Quiet notifications", importance: 2, sound: null,
   });
-  expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledWith("task.completed", [{
+  expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledWith("task_2dcompleted", [{
     identifier: "mark", buttonTitle: "Mark", options: { opensAppToForeground: true },
   }]);
   expect(await client.requestPermission()).toBe(true);

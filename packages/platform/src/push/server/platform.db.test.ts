@@ -4,7 +4,7 @@ import * as z from "zod";
 import { defineOperation, type AnyOperation, type InputOf } from "@mrmeg/ops";
 import { install as installOps, opsFor, type OpsAdapter, type Runtime } from "@mrmeg/ops/server";
 import { readOutbox } from "@mrmeg/ops/testing";
-import { defineNotification } from "../kinds";
+import { defineNotification, notificationAction } from "../kinds";
 import { inbox, markRead, preferences, registerToken, setPreference, setQuietHours, unregisterToken } from "../operations";
 import { createPushServer } from "./index";
 
@@ -20,6 +20,12 @@ const registration = (n: number, deviceId = `device-${n}`) => ({
 const alice = { subject: "alice" };
 const bob = { subject: "bob" };
 const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+const action = notificationAction<{ task?: string }, typeof markRead>({
+  id: "read-task",
+  title: "Mark read",
+  operation: markRead,
+  input: () => ({ id: "12345678-1234-4000-8000-123456789abc" }),
+});
 const kinds = [
   defineNotification({
     kind: "task.completed",
@@ -27,9 +33,9 @@ const kinds = [
     urgency: "time-sensitive", mutable: true, inbox: true,
   }),
   defineNotification({
-    kind: "security.alert",
+    kind: "security-alert",
     strings: { en: { title: "Security", body: "Check your account" } },
-    urgency: "time-sensitive", mutable: false,
+    urgency: "time-sensitive", mutable: false, actions: [action],
   }),
 ];
 const enqueue = defineOperation({
@@ -177,7 +183,7 @@ describeDb("platform on Postgres", () => {
       kinds: [{ kind: "task.completed", enabled: true }],
       quietHours: { start: "22:00", end: "07:00", timeZone: "America/New_York" },
     });
-    await expect(call(setPreference, { kind: "security.alert", enabled: false })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(call(setPreference, { kind: "security-alert", enabled: false })).rejects.toMatchObject({ code: "invalid_input" });
     await expect(call(setPreference, { kind: "missing", enabled: false })).rejects.toMatchObject({ code: "invalid_input" });
     await call(enqueue, { exceptDeviceId: "device-1" });
     expect(await runtime.sweep()).toMatchObject({ delivered: 2 });
@@ -198,9 +204,9 @@ describeDb("platform on Postgres", () => {
     await runtime.sweep();
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect((await call(inbox, {})).items).toHaveLength(1);
-    await call(enqueue, { kind: "security.alert" });
+    await call(enqueue, { kind: "security-alert" });
     await runtime.sweep();
-    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))[0]).toMatchObject({ interruptionLevel: "time-sensitive" });
+    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))[0]).toMatchObject({ interruptionLevel: "time-sensitive", categoryId: "security_2dalert" });
   });
 
   test("retry after lost fan-out settlement writes one inbox row and sends once", async () => {
