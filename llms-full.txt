@@ -3877,7 +3877,9 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
   `usePush(client)` or call `client.start()` and retain its cleanup.
   Call `requestPermission()` on a user action, `registerForPush()` when
   refreshing an authorized registration, and `unregister(leavingUserId)`
-  during sign-out.
+  during sign-out. That call fails offline, so while signed out also call
+  `unregister()` at launch and on return to the app. On return while signed in,
+  call `registerForPush()` if the device is not registered yet.
 - The settings operations are `preferences`, `setPreference` and
   `setQuietHours`. `preferences` returns `{ kinds, quietHours }`.
   Set `quietHours: null` to clear them. Use `inbox` and `markRead` for
@@ -5298,7 +5300,7 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 
 **Adding a kind.** Declare it in `core/notifications/kinds.ts` with its words per language, the path a tap opens and its Android channel, and add it to `notificationKinds`. Queue it from a handler with `ctx.effects.enqueue(push.notify, { kind, to, data })` (`push` from `server/push/server.ts`), and give it a label in `KIND_LABELS` (`client/features/notifications/NotificationForm.tsx`), or Settings leaves it out. `data` passes through Expo, Apple and Google and shows on a locked screen: only what the words and the path need. `exceptDeviceId` leaves out the phone that made the change, which a screen names with `pushDeviceId()` from `client/lib/push`.
 
-**What it takes.** Sign-in, a database with `bun run db:install` run (the `platform_*` tables), and an EAS project (`EAS_PROJECT_ID`) that holds the Apple key and the Google service account (`eas credentials`), then a new native build: the project id also adds the `expo-notifications` plugin and with it the iOS push entitlement. Without the id nothing loads and nothing asks. Without sign-in or a database the Settings group says it is not set up. Before the tables exist a notification fails, is tried for about two minutes and is dropped; the write that queued it stands.
+**What it takes.** Sign-in, a database with `bun run db:install` run (the `platform_*` tables), and an EAS project (`EAS_PROJECT_ID`) that holds the Apple key and the Google service account (`eas credentials`; without them Expo declines each message and the server logs `InvalidCredentials`), then a new native build: the project id also adds the `expo-notifications` plugin and with it the iOS push entitlement. Without the id nothing loads and nothing asks. Without sign-in or a database the Settings group says it is not set up. Before the tables exist a notification fails, is tried for about two minutes and is dropped; the write that queued it stands.
 
 **On the phone.** Only the button in Settings shows the system's question. `PushHost` (in the root layout) registers a phone that already said yes whenever its person is known, and follows taps once the session has been read. Signing out releases the phone first, for at most three seconds. A release that failed (offline, or a session that ended by itself) is tried again signed out, at the next launch and each return to the app; until one succeeds the phone goes on showing that person's notifications. Returning to the app also registers a phone that was allowed in the system's settings, and choosing another language registers it again. The server checks who owns a token just before sending, and a tap or an action for someone else is dropped. On web `client/lib/push/index.ts` is empty, so no push code is in the bundle; Settings there still holds the person's choices, in a form that downloads only for someone signed in.
 

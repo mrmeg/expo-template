@@ -17,7 +17,9 @@
   `usePush(client)` or call `client.start()` and retain its cleanup.
   Call `requestPermission()` on a user action, `registerForPush()` when
   refreshing an authorized registration, and `unregister(leavingUserId)`
-  during sign-out.
+  during sign-out. That call fails offline, so while signed out also call
+  `unregister()` at launch and on return to the app. On return while signed in,
+  call `registerForPush()` if the device is not registered yet.
 - The settings operations are `preferences`, `setPreference` and
   `setQuietHours`. `preferences` returns `{ kinds, quietHours }`.
   Set `quietHours: null` to clear them. Use `inbox` and `markRead` for

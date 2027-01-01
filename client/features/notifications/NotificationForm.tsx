@@ -154,12 +154,11 @@ function DeviceRow() {
     }
   };
 
-  if (permission === null) return null;
   return (
     <Item>
       <ItemContent>
         <ItemTitle>{t("notifications.device")}</ItemTitle>
-        <ItemDescription>{t(`notifications.permission.${permission}`)}</ItemDescription>
+        <ItemDescription>{t(permission === null ? "notifications.loading" : `notifications.permission.${permission}`)}</ItemDescription>
       </ItemContent>
       {permission === "ask" ? (
         <ItemActions>

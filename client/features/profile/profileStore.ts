@@ -16,7 +16,6 @@ export type ProfilePreferences = {
   publicProfile: boolean;
   analytics: boolean;
   emailNotifications: boolean;
-  pushNotifications: boolean;
   marketingEmails: boolean;
 };
 
@@ -25,7 +24,6 @@ export const DEFAULT_PROFILE_PREFERENCES: ProfilePreferences = {
   publicProfile: false,
   analytics: true,
   emailNotifications: true,
-  pushNotifications: true,
   marketingEmails: false,
 };
 

@@ -289,6 +289,7 @@ describeDb("platform on Postgres", () => {
     expect(await runtime.sweep()).toMatchObject({ delivered: 1 });
     expect(await tokens()).toEqual([{ token: token(3), user_id: "bob" }]);
     expect(JSON.stringify(logger.warn.mock.calls)).not.toContain(token(1));
+    expect(logger.warn).toHaveBeenCalledWith("Expo declined individual notifications", { count: 1, phase: "ticket", errors: ["DeviceNotRegistered"] });
   });
 
   test("fails permanent Expo requests and missing APNs env once, without logging payloads", async () => {

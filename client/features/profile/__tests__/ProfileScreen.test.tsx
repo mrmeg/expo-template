@@ -120,8 +120,8 @@ describe("Profile tab", () => {
     expect(screen.queryByText("Danger zone")).toBeNull();
     expect(screen.queryByText("Delete account")).toBeNull();
     expect(screen.queryByText("Sign out")).toBeNull();
-    // Notifications are real switches bound to the store.
-    expect(screen.getAllByRole("switch")).toHaveLength(3);
+    // The email notifications are real switches bound to the store.
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
   });
 
   it("titles its page on web, where the shell hides the header", async () => {
@@ -145,7 +145,7 @@ describe("Profile tab", () => {
 
     expect(screen.getByText("Public profile")).toBeTruthy();
     expect(screen.getByText("Share analytics")).toBeTruthy();
-    expect(screen.getAllByRole("switch")).toHaveLength(5);
+    expect(screen.getAllByRole("switch")).toHaveLength(4);
 
     // The privacy rows sit above Notifications, so Public profile is the first
     // switch in the tree; flipping it lands in the store.
@@ -159,7 +159,7 @@ describe("Profile tab", () => {
 
     await fireEvent.press(screen.getAllByRole("switch")[0]);
     expect(useProfileStore.getState().emailNotifications).toBe(false);
-    await fireEvent.press(screen.getAllByRole("switch")[2]);
+    await fireEvent.press(screen.getAllByRole("switch")[1]);
     expect(useProfileStore.getState().marketingEmails).toBe(true);
   });
 

@@ -126,6 +126,15 @@ test("opens a cold-start tap once across remounts and rejects foreign actions an
   cleanup();
 });
 
+test("a tap does not wait for a registration that hangs", async () => {
+  const { options, notifications, navigate } = setup();
+  notifications.getPermissionsAsync = () => new Promise(() => {});
+  const client = createPushClient(options);
+  void client.registerForPush();
+  await client.handleResponse(response("tap-while-registering"));
+  expect(navigate).toHaveBeenCalledWith("/tasks/1");
+});
+
 test("rejects route escapes and stays idle on web", async () => {
   const { options, call, navigate } = setup();
   const load = jest.fn();

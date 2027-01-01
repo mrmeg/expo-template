@@ -72,23 +72,30 @@ function record(value: unknown): value is NotificationData {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
+/** Runs one piece of work at a time, in order; a failure does not stop the next. */
+function queue() {
+  let pending = Promise.resolve();
+  return <T>(work: () => Promise<T>): Promise<T> => {
+    const result = pending.then(work);
+    pending = result.then(() => {}, () => {});
+    return result;
+  };
+}
+
 export function createPushClient(options: PushClientOptions): PushClient {
   const { storage, getUserId, opsForUser, platform, projectId } = options;
   const kinds = notificationKinds(options.kinds);
   const registrationKey = `expo-platform:${projectId ?? ""}:registration`;
   const responsesKey = `expo-platform:${projectId ?? ""}:responses`;
   let module: Promise<NotificationsModule | null> | undefined;
-  let pending = Promise.resolve();
   let categories: Promise<void> | undefined;
   const notifications = () => {
     if (platform === "web" || !projectId) return Promise.resolve(null);
     return module ??= Promise.resolve().then(() => options.loadNotifications?.() ?? null);
   };
-  function serialize<T>(work: () => Promise<T>): Promise<T> {
-    const result = pending.then(work);
-    pending = result.then(() => {}, () => {});
-    return result;
-  }
+  const serialize = queue();
+  // Its own queue: a tap does not wait for a registration on a slow connection.
+  const inResponseOrder = queue();
   async function registration(): Promise<Registration | null> {
     const value = JSON.parse(await storage.getItem(registrationKey) ?? "null") as unknown;
     if (!record(value) || !(value.userId === null || typeof value.userId === "string") || typeof value.token !== "string") return null;
@@ -154,7 +161,7 @@ export function createPushClient(options: PushClientOptions): PushClient {
     return true;
   });
 
-  const handleResponse = (response: NotificationResponse) => serialize(async () => {
+  const handleResponse = (response: NotificationResponse) => inResponseOrder(async () => {
     const n = await notifications();
     if (!n) return;
     const request = response.notification.request;

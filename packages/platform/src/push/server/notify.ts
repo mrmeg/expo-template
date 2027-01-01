@@ -1,4 +1,4 @@
-import { defineEffect, PermanentEffectError, type Logger, type OpsAdapter } from "@mrmeg/ops/server";
+import { consoleLogger, defineEffect, PermanentEffectError, type Logger, type OpsAdapter } from "@mrmeg/ops/server";
 import * as z from "zod";
 import { categoryIdFor, DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "../channels";
 import { renderNotification, type NotificationKind, type NotificationUrgency } from "../kinds";
@@ -60,12 +60,15 @@ export function notifyEffects<Db>(
   adapter: OpsAdapter<Db>,
   tables: Tables,
   kinds: ReadonlyMap<string, NotificationKind>,
-  { fetch: fetcher = globalThis.fetch, accessToken, now = () => new Date(), logger }: ExpoOptions,
+  { fetch: fetcher = globalThis.fetch, accessToken, now = () => new Date(), logger = consoleLogger }: ExpoOptions,
 ) {
   const expo = expoTransport(fetcher, accessToken);
   const database = effectQueries(adapter);
-  const warn = (count: number, phase: string) => {
-    if (count > 0) logger?.warn("Expo declined individual notifications", { count, phase });
+  /** Expo's codes say what to fix: `InvalidCredentials` is a project without its Apple or Google key. */
+  const warn = (phase: string, declined: readonly { details?: { error?: string } }[]) => {
+    if (!declined.length) return;
+    const errors = [...new Set(declined.map(({ details }) => details?.error ?? "unknown"))].map((code) => /^\w{1,64}$/.test(code) ? code : "unknown");
+    logger.warn("Expo declined individual notifications", { count: declined.length, phase, errors });
   };
   // A row's token never changes, and its generation does when its owner does.
   const revoke = (targets: readonly Target[]) => database(async (query) => {
@@ -86,9 +89,12 @@ export function notifyEffects<Db>(
         return result?.status === "error" && result.details?.error === "DeviceNotRegistered";
       });
       if (unregistered.length) await revoke(unregistered);
-      warn(rejected.length, "receipt");
+      warn("receipt", rejected.flatMap(({ ticketId }) => {
+        const result = receipts[ticketId];
+        return result?.status === "error" ? [result] : [];
+      }));
       if (missing.length && poll < 3) meta.enqueue(checkReceipts, { tickets: missing, poll: poll + 1 }, { delaySeconds: RECEIPT_DELAY_SECONDS });
-      if (missing.length && poll === 3) logger?.warn("Expo receipts are missing", { count: missing.length });
+      if (missing.length && poll === 3) logger.warn("Expo receipts are missing", { count: missing.length });
     },
   });
 
@@ -132,7 +138,7 @@ export function notifyEffects<Db>(
         const projectOf = new Map(error.tokensByProject.flatMap((tokens, project) => tokens.map((token) => [token, project] as const)));
         const groups = Map.groupBy(valid, ({ row }) => projectOf.get(row.token) ?? -1);
         if (groups.size < 2) throw error;
-        logger?.warn("Expo push tokens belong to more than one project", { count: groups.size });
+        logger.warn("Expo push tokens belong to more than one project", { count: groups.size });
         for (const group of groups.values()) meta.enqueue(deliverExpo, { kind, data, messages: group.map(({ msg }) => msg) });
         return;
       }
@@ -143,10 +149,10 @@ export function notifyEffects<Db>(
         if (ticket.status === "ok") receipts.push({ id, generation, ticketId: ticket.id });
         else if (ticket.details?.error === "DeviceNotRegistered") unregistered.push({ id, generation });
       }
-      warn(tickets.length - receipts.length, "ticket");
+      warn("ticket", tickets.filter((ticket) => ticket.status === "error"));
       if (receipts.length) meta.enqueue(checkReceipts, { tickets: receipts, poll: 0 }, { delaySeconds: RECEIPT_DELAY_SECONDS });
       // The messages are out: failing here would send them again, and the next send finds the same dead tokens.
-      if (unregistered.length) await revoke(unregistered).catch(() => logger?.warn("Could not remove unregistered push tokens", { count: unregistered.length }));
+      if (unregistered.length) await revoke(unregistered).catch(() => logger.warn("Could not remove unregistered push tokens", { count: unregistered.length }));
     },
   });
 
