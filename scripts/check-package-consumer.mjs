@@ -2137,7 +2137,8 @@ const PACKAGES = {
     fixtures: [
       {
         prefix: "expo-platform-consumer-",
-        install: ["install"],
+        // The required ops peer is supplied by its tarball while it is unpublished.
+        install: ["install", "--omit", "peer"],
         extraPackages: { "@mrmeg/ops": "packages/ops" },
         files: ({ tarball, extraTarballs, rootPackage }) => ({
           "package.json": json({
