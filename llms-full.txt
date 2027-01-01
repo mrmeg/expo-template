@@ -1570,6 +1570,20 @@ names beside the colors, and `server/email/brand.ts` builds the email brand from
 3. Follow the package's [changelog](../packages/email/CHANGELOG.md), look at
    `bun run email:preview`, then store the Cognito emails again with `bun run auth:emails`.
 
+### Photos in phone apps (`@mrmeg/expo-media` 0.5.0 and older)
+
+Versions 0.1.0 to 0.5.0 give iOS and Android the browser's image code, so `compressImage` and
+`processAsset` fail there on every photo: the first with `Property 'Image' doesn't exist`, the
+second with "This image could not be read." Tests and the website don't show it. An app is affected if its lockfile has one of these versions and its phone screens call either
+function. `^0.2.1` never reaches the fix in 0.5.1, so the range has to be changed by hand.
+
+1. Take the current version. 0.5.0 replaced the options of `compressImage`; `processAsset` covers
+   the whole path from picked file to upload ([Processing](../packages/media/README.md#processing)).
+2. Send the content type the package returns (`result.contentType`). Do not ask
+   `fetch(fileUri).then((r) => r.blob())` for it: on Android that type can be empty, and the server
+   then refuses the upload.
+3. Pick and upload one photo in the built app on each platform.
+
 ### Media ownership (`@mrmeg/expo-media` 0.8.0)
 
 Before this change, any signed-in user could read, list and delete every user's media:
