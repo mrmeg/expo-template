@@ -43,14 +43,16 @@ import ts from "typescript";
 const root = join(__dirname, "..", "..");
 const tscBin = join(root, "node_modules", "typescript", "bin", "tsc");
 
-const PACKAGES = [
+const PACKAGES: readonly { key: string; dir: string; tscArgs?: string[] }[] = [
   { key: "ui", dir: "packages/ui" },
   { key: "media", dir: "packages/media" },
   { key: "purchases", dir: "packages/purchases" },
   { key: "analytics", dir: "packages/analytics" },
   { key: "ops", dir: "packages/ops" },
   { key: "email", dir: "packages/email" },
-] as const;
+  // Built against the source of `@mrmeg/ops`: its dist, which a real build makes first, may not exist here.
+  { key: "platform", dir: "packages/platform", tscArgs: ["--customConditions", "@mrmeg/source,react-native"] },
+];
 
 /** The repo-only condition that points at `src`; a consumer never sets it. */
 const SOURCE_CONDITION = "@mrmeg/source";
@@ -257,7 +259,7 @@ beforeAll(() => {
     writeFileSync(join(installedDir, "package.json"), JSON.stringify(manifest, null, 2));
 
     const dist = join(installedDir, "dist");
-    execFileSync("node", [tscBin, "-p", join(pkg.dir, "tsconfig.build.json"), "--outDir", dist], {
+    execFileSync("node", [tscBin, "-p", join(pkg.dir, "tsconfig.build.json"), "--outDir", dist, ...(pkg.tscArgs ?? [])], {
       cwd: root,
       stdio: "pipe",
     });
@@ -310,6 +312,7 @@ describe("NodeNext consumer of the built packages", () => {
       "@mrmeg/email",
       "@mrmeg/expo-analytics",
       "@mrmeg/expo-media",
+      "@mrmeg/expo-platform",
       "@mrmeg/expo-purchases",
       "@mrmeg/expo-ui",
       "@mrmeg/ops",
@@ -326,6 +329,8 @@ describe("NodeNext consumer of the built packages", () => {
         "@mrmeg/expo-purchases/server",
         "@mrmeg/expo-analytics/native",
         "@mrmeg/expo-analytics/server",
+        "@mrmeg/expo-platform/push",
+        "@mrmeg/expo-platform/push/server",
         "@mrmeg/ops/server",
         "@mrmeg/ops/react-query",
       ]),

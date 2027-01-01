@@ -532,7 +532,7 @@ describeDb("platform on Postgres", () => {
     await runtime.sweep();
     const [first, second] = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)) as { tag: string; collapseId?: string }[]);
     expect(second).toEqual(first);
-    expect(first!.every(({ tag }) => /^[0-9a-f-]{36}$/.test(tag))).toBe(true);
-    expect(first!.map(({ tag, collapseId }) => collapseId === tag).sort()).toEqual([false, true]);
+    expect(first!.every(({ tag }) => /^expo-platform\/alice\/[0-9a-f-]{36}$/.test(tag))).toBe(true);
+    expect(first!.map(({ tag, collapseId }) => collapseId !== undefined && tag.endsWith(`/${collapseId}`)).sort()).toEqual([false, true]);
   });
 });

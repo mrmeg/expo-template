@@ -11,7 +11,7 @@ const mockAnswers: Promise<void>[] = [];
 const mockCalls: { name: string; auth: string | null; body: Record<string, unknown> }[] = [];
 const mockNotifications = {
   DEFAULT_ACTION_IDENTIFIER: "default",
-  AndroidImportance: { LOW: 2, DEFAULT: 3 },
+  AndroidImportance: { LOW: 2, DEFAULT: 3, HIGH: 4 },
   setNotificationHandler: jest.fn(),
   getPermissionsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),

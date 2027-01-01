@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { defineOperation } from "@mrmeg/ops";
 import * as z from "zod";
+import { notificationTag } from "./channels";
 import { createPushClient, type NotificationsModule, type NotificationResponse, type PushClientOptions } from "./client";
 import { defineNotification, isInAppPath, isNotificationFor, notificationAction, renderNotification } from "./kinds";
 import { registerToken, unregisterToken } from "./operations";
@@ -32,7 +33,7 @@ function setup() {
   const last = jest.fn<NotificationResponse | null, []>(() => null);
   const notifications = {
     DEFAULT_ACTION_IDENTIFIER: "tap",
-    AndroidImportance: { DEFAULT: 3, LOW: 2 },
+    AndroidImportance: { HIGH: 4, DEFAULT: 3, LOW: 2 },
     getPermissionsAsync: async () => ({ granted }),
     requestPermissionsAsync: jest.fn(async () => ({ granted: (granted = true) })),
     getExpoPushTokenAsync: async () => ({ data: currentToken }),
@@ -121,7 +122,7 @@ test("opens a cold-start tap once across remounts and rejects foreign actions an
   await client.handleResponse(response("external", "tap", "//elsewhere.test"));
   expect(navigate).toHaveBeenCalledTimes(1);
   await client.handleResponse(response("valid-action", "mark", "task-1"));
-  expect(call).toHaveBeenCalledWith(mark, { id: "task-1" });
+  expect(call).toHaveBeenCalledWith(mark, { id: "task-1" }, expect.anything());
   expect(signedInClient).toHaveBeenLastCalledWith("alice");
   signIn("bob");
   await client.handleResponse(response("foreign-action", "mark", "task-2"));
@@ -251,6 +252,51 @@ test("a notification is for its recipient only; someone else's are taken off the
   signIn("bob");
   await client.dismissForeign();
   expect(dismissNotificationAsync.mock.calls).toEqual([["one"]]);
+});
+
+test("Android's own drawing of a push keeps no data: its tag says whose it is", async () => {
+  const { options, notifications, signIn } = setup();
+  // As expo-notifications names what Firebase drew while the app was in the background.
+  const drawn = (tag: string) => ({
+    request: { identifier: `expo-notifications://foreign_notifications?tag=${encodeURIComponent(tag)}&id=0`, content: { data: { "android.title": "Done" } } },
+  });
+  const alices = drawn(notificationTag("alice/1", "one"));
+  const bobs = drawn(notificationTag("bob", "two"));
+  const others = [drawn("player"), { request: { identifier: "expo-notifications://foreign_notifications?id=7", content: { data: {} } } }];
+  const dismissNotificationAsync = jest.fn(async () => {});
+  options.loadNotifications = () => ({ ...notifications, getPresentedNotificationsAsync: async () => [alices, bobs, ...others], dismissNotificationAsync });
+  const client = createPushClient(options);
+  signIn("bob");
+  await client.dismissForeign();
+  expect(dismissNotificationAsync.mock.calls).toEqual([[alices.request.identifier]]);
+  signIn(null);
+  dismissNotificationAsync.mockClear();
+  await client.dismissForeign();
+  expect(dismissNotificationAsync.mock.calls).toEqual([[alices.request.identifier], [bobs.request.identifier]]);
+});
+
+test("an action that failed runs when the phone hands it over again, once, under one key", async () => {
+  const { options, call } = setup();
+  call.mockRejectedValueOnce(new Error("offline"));
+  const press = response("pressed", "mark", "task-1");
+  await expect(createPushClient(options).handleResponse(press)).rejects.toThrow("offline");
+  const relaunched = createPushClient(options);
+  await relaunched.handleResponse(press);
+  await relaunched.handleResponse(press);
+  expect(call).toHaveBeenCalledTimes(2);
+  const keys = call.mock.calls.map(([, , rest]) => (rest as { idempotencyKey: string }).idempotencyKey);
+  expect(keys[0]).toMatch(/^[\w:.-]{8,128}$/);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+test("a channel with a time-sensitive kind is made for banners: Android lets nothing raise it later", async () => {
+  const { options, notifications } = setup();
+  const urgent = defineNotification({
+    kind: "alarm", strings: { en: { title: "Alarm", body: "Now" } }, urgency: "time-sensitive", androidChannel: { id: "alarms", name: "Alarms" },
+  });
+  await createPushClient({ ...options, kinds: [urgent, kind] }).syncCategories();
+  expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith("alarms", { name: "Alarms", importance: 4 });
+  expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith("tasks", { name: "Tasks", importance: 3 });
 });
 
 test("a kind whose words quote data must say what the push may show", () => {
