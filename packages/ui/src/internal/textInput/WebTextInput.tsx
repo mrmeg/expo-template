@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   StyleSheet,
   TextInput as RNTextInput,
@@ -29,9 +29,11 @@ import {
   passwordToggleIcon,
   clearIcon,
   FieldLabel,
+  FIELD_NOTE_HEIGHT,
+  type FieldExtras,
 } from "./shared";
 
-type TextInputCustomProps = React.ComponentProps<typeof TextInput>;
+type TextInputCustomProps = React.ComponentProps<typeof TextInput> & FieldExtras;
 
 const NUMERIC_REGEX = /^[0-9]*$/;
 
@@ -85,6 +87,9 @@ export function WebTextInput({
   value,
   multiline,
   editable = true,
+  action,
+  note,
+  editorRef,
   ref,
   ...rest
 }: TextInputCustomProps) {
@@ -139,6 +144,28 @@ export function WebTextInput({
   // on the element itself, after mount.
   const inputRef = useRef<ComponentRef<typeof RNTextInput> | null>(null);
   const composedRef = useMemo(() => composeRefs(inputRef, ref), [ref]);
+  // A field nobody has been in has no caret: the browser would report one at its start.
+  const visited = useRef(false);
+  useImperativeHandle(editorRef, () => {
+    const node = () => inputRef.current as unknown as HTMLInputElement | null;
+    return {
+      getText: () => value ?? node()?.value ?? "",
+      getSelection: () => {
+        const field = node();
+        if (!visited.current || field?.selectionStart == null) return undefined;
+        return { start: field.selectionStart, end: field.selectionEnd ?? field.selectionStart };
+      },
+      setText: (text, caret) => {
+        const field = node();
+        if (value === undefined && field) field.value = text;
+        onChangeText?.(text);
+        // After a controlled value has reached the element, which moves the caret to its end.
+        requestAnimationFrame(() => {
+          if (field && document.activeElement === field) field.setSelectionRange(caret, caret);
+        });
+      },
+    };
+  });
   const statesDisabled = isDisabled && ariaDisabled === undefined;
   useLayoutEffect(() => {
     if (!statesDisabled) return;
@@ -174,12 +201,13 @@ export function WebTextInput({
     hasSecureToggle,
     passwordVisible,
   );
-  const hasRightSlot = !!rightElement || hasSecureToggle || showClearButton;
+  const hasRightSlot = !!rightElement || hasSecureToggle || showClearButton || !!action;
   const showErrorIcon = hasError && !hasRightSlot && !multiline;
 
   const inputPaddingRight = hasRightSlot || showErrorIcon
-    ? sizeConfig.paddingHorizontal + spacing.xl
+    ? sizeConfig.paddingHorizontal + spacing.xl * (action ? 1 + Number(showClearButton) + Number(!!rightElement) : 1)
     : sizeConfig.paddingHorizontal;
+  const noteHeight = note ? FIELD_NOTE_HEIGHT : 0;
 
   const shouldScroll = multiline && rest.scrollEnabled !== false && contentHeight > 100;
 
@@ -216,6 +244,7 @@ export function WebTextInput({
           onChangeText={handleChangeText}
           onFocus={(e) => {
             setFocused(true);
+            visited.current = true;
             onFocus?.(e);
           }}
           onBlur={(e) => {
@@ -238,8 +267,9 @@ export function WebTextInput({
               borderColor,
               color: textColor,
               fontSize: sizeConfig.fontSize,
-              minHeight: multiline ? undefined : sizeConfig.height,
-              paddingVertical: sizeConfig.paddingVertical,
+              minHeight: multiline ? undefined : sizeConfig.height + noteHeight,
+              paddingTop: sizeConfig.paddingVertical,
+              paddingBottom: sizeConfig.paddingVertical + noteHeight,
               paddingLeft: inputPaddingLeft,
               paddingRight: inputPaddingRight,
             },
@@ -264,7 +294,19 @@ export function WebTextInput({
         />
 
         {/* Right element, clear button or password toggle (`showClearButton` excludes the toggle). */}
-        {showClearButton &&
+        {!!note && (
+          <View style={[styles.fieldNote, { left: inputPaddingLeft, right: sizeConfig.paddingHorizontal }]}>{note}</View>
+        )}
+
+        {!!action && (
+          <View style={[styles.rightElements, { bottom: noteHeight }]}>
+            {showClearButton && clearButton()}
+            {rightElement}
+            {action()}
+          </View>
+        )}
+
+        {!action && showClearButton &&
           (rightElement ? (
             <View style={styles.rightElements}>
               {clearButton()}
@@ -274,7 +316,7 @@ export function WebTextInput({
             clearButton(styles.inlineButton)
           ))}
 
-        {!showClearButton && rightElement && !hasSecureToggle && (
+        {!action && !showClearButton && rightElement && !hasSecureToggle && (
           <View style={styles.rightElement}>{rightElement}</View>
         )}
 

@@ -1,6 +1,6 @@
 {
   "name": "@mrmeg/expo-ui",
-  "version": "0.51.0",
+  "version": "0.52.0",
   "private": false,
   "description": "Reusable Expo and React Native UI primitives.",
   "keywords": [
@@ -280,10 +280,12 @@
     "expo": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
     "expo-audio": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
     "expo-blur": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
+    "expo-file-system": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
     "expo-font": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
     "expo-glass-effect": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
     "expo-haptics": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
     "expo-image": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
+    "expo-speech-recognition": ">=58.0.0 <59.0.0",
     "expo-video": ">=56.0.0 <59.0.0 || >=58.0.0-0 <59.0.0",
     "react": ">=19.2.0 <20.0.0",
     "react-dom": ">=19.2.0 <20.0.0",
@@ -304,10 +306,16 @@
     "expo-blur": {
       "optional": true
     },
+    "expo-file-system": {
+      "optional": true
+    },
     "expo-glass-effect": {
       "optional": true
     },
     "expo-image": {
+      "optional": true
+    },
+    "expo-speech-recognition": {
       "optional": true
     },
     "expo-video": {

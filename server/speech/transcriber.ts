@@ -59,7 +59,7 @@ export function iso639(language: string | undefined): string | undefined {
   return code && /^[a-z]{2}$/.test(code) ? code : undefined;
 }
 
-export function openAiTranscriber(apiKey: string, fetchImpl: typeof fetch = (...args) => fetch(...args)): Transcriber {
+export function openAiTranscriber(apiKey: string, fetchImpl: typeof fetch = (url, init) => fetch(url, init)): Transcriber {
   return async ({ bytes, mimeType, extension, language }) => {
     const body = new FormData();
     body.append("model", OPENAI_MODEL);
