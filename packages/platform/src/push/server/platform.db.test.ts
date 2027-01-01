@@ -454,20 +454,36 @@ describeDb("platform on Postgres", () => {
       provider: "apns-widget" as const, token: letter.repeat(64), platform: "ios" as const, deviceId: "device-1", revision: ++revision,
     });
     const owners = async () => Object.fromEntries((await tokens()).map((row) => [row.token.slice(0, 1), row.user_id]));
-    for (const leaving of [alice, null]) {
-      const stuck = registration(1);
-      await call(registerToken, widget("a"));
-      await call(registerToken, { ...widget("b"), deviceId: "device-2" });
-      const lateRelease = release(1);
-      await call(unregisterToken, release(1), leaving);
-      await call(registerToken, stuck);
-      expect(await owners()).toEqual({ E: null, a: null, b: "alice" });
-      // The next person's stay, also when an older release arrives after them.
-      await call(registerToken, widget("a"), bob);
-      await call(unregisterToken, lateRelease, null);
-      expect((await owners()).a).toBe("bob");
-      await sql.unsafe("truncate platform_push_tokens");
-    }
+    const stuck = registration(1);
+    await call(registerToken, widget("a"));
+    await call(registerToken, { ...widget("b"), deviceId: "device-2" });
+    // Without a session, a device id alone detaches nobody's.
+    await call(unregisterToken, release(1), null);
+    expect(await owners()).toEqual({ E: null, a: "alice", b: "alice" });
+    const lateRelease = release(1);
+    await call(unregisterToken, release(1));
+    await call(registerToken, stuck);
+    expect(await owners()).toEqual({ E: null, a: null, b: "alice" });
+    // The next person's stay, also when an older release arrives after them.
+    await call(registerToken, widget("a"), bob);
+    await call(unregisterToken, lateRelease, null);
+    expect((await owners()).a).toBe("bob");
+  });
+
+  test("a release that arrives after the same person signed in again leaves their Apple tokens alone", async () => {
+    const widget = () => ({
+      provider: "apns-widget" as const, token: "a".repeat(64), platform: "ios" as const, deviceId: "device-1", revision: ++revision,
+    });
+    await call(registerToken, widget());
+    const lateRelease = release(1);
+    await call(registerToken, registration(1));
+    await call(registerToken, widget());
+    await call(unregisterToken, lateRelease);
+    expect((await tokens()).map((row) => row.user_id)).toEqual(["alice", "alice"]);
+    // Also when their Expo registration never got through.
+    await sql.unsafe("delete from platform_push_tokens where provider = 'expo'");
+    await call(unregisterToken, lateRelease);
+    expect((await tokens()).find((row) => row.token.startsWith("a"))?.user_id).toBe("alice");
   });
 
   test("a new Expo token for the same person does not turn away their Apple token that arrives late", async () => {

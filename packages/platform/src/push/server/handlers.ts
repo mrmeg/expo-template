@@ -20,12 +20,11 @@ export function pushHandlers<Db, Id extends OpsIdentity>(
 ) {
   const { implement } = opsFor<Db, Id>();
   const ack = { ok: true } as const;
-  /** `userId` null: whoever has them, told by a phone that no longer knows. */
-  const releaseApple = (query: Query, userId: string | null, deviceId: string, revision: number, at: Date) => query(
+  /** Only what was registered before `revision`: a late release leaves a newer sign-in alone. */
+  const releaseApple = (query: Query, userId: string, deviceId: string, revision: number, at: Date) => query(
     `update ${tables.tokens} set user_id = null, generation = gen_random_uuid(), updated_at = $3::timestamptz,
         revision = greatest(revision, $4::bigint)
-      where provider <> 'expo' and user_id is not null and device_id = $2
-        and case when $1::text is null then revision < $4::bigint else user_id = $1 end`,
+      where provider <> 'expo' and user_id = $1 and device_id = $2 and revision < $4::bigint`,
     [userId, deviceId, at.toISOString(), revision],
   );
   return [
@@ -91,9 +90,10 @@ export function pushHandlers<Db, Id extends OpsIdentity>(
             ctx.now().toISOString(), input.revision,
           ],
         );
-        // The same for the phone's Apple tokens, which may have arrived before it.
-        if (input.provider === "expo") {
-          await releaseApple(ctx.query, ctx.identity?.subject ?? null, input.deviceId, input.revision, ctx.now());
+        // The same for this person's Apple tokens, which may have arrived before
+        // it. Not for a caller without a session: a `deviceId` is no credential.
+        if (input.provider === "expo" && ctx.identity) {
+          await releaseApple(ctx.query, ctx.identity.subject, input.deviceId, input.revision, ctx.now());
         }
         return ack;
       }

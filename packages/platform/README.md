@@ -90,7 +90,10 @@ numbers its own; for an Apple token the app registers itself, send
 `await client.nextRevision()`, which counts on from there. Across two
 installation ids there is no such order, so a request still on its way when the
 app's storage was cleared can win over the new installation's. Unregistering
-an Expo token also detaches that person's Live Activity and widget tokens on the same `deviceId`, and so does registering the phone for someone else. An Apple token numbered before
+an Expo token also detaches that person's Live Activity and widget tokens on the same `deviceId`, and so does registering the phone for someone else. A release without
+a session does so only when it finds the Expo registration it names, since a
+`deviceId` is no credential: release Apple tokens the app registered itself by
+presenting them. An Apple token numbered before
 that release or change of hands is not attached when it arrives after it. All return
 the same acknowledgment regardless of the current owner. Registration and
 unregistration journal only an input digest.
