@@ -1,6 +1,8 @@
 import { PermanentEffectError } from "@mrmeg/ops/server";
 import * as z from "zod";
 
+/** Well inside the outbox lease (60 seconds by default), after which another worker sends again. */
+const REQUEST_TIMEOUT_MS = 10_000;
 const EXPO_URL = "https://exp.host/--/api/v2/push";
 // `details` is for reading only: a shape Expo adds later must not cost the other tickets.
 const errorEntry = z.object({
@@ -36,7 +38,20 @@ async function mixedProjectsIn(res: Response): Promise<MixedExpoProjectsError | 
 }
 
 export function expoTransport(fetcher: typeof fetch, accessToken?: string) {
+  /** Ends by itself, also when `fetch` or the body ignores its signal. */
   async function post(path: string, payload: unknown): Promise<unknown> {
+    const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`Expo ${path} request failed`)), REQUEST_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([request(path, payload, signal), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function request(path: string, payload: unknown, signal: AbortSignal): Promise<unknown> {
     let res: Response;
     try {
       res = await fetcher(`${EXPO_URL}/${path}`, {
@@ -47,7 +62,7 @@ export function expoTransport(fetcher: typeof fetch, accessToken?: string) {
           ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(10_000),
+        signal,
         redirect: "error",
       });
     } catch {

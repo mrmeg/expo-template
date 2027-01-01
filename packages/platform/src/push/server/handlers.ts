@@ -1,6 +1,7 @@
 import { opsFor, type OpsIdentity } from "@mrmeg/ops/server";
 import type { NotificationKind } from "../kinds";
 import { inbox, markRead, preferences, registerToken, setPreference, setQuietHours, unregisterToken } from "../operations";
+import type { Query } from "./database";
 import type { tableNames } from "./install";
 
 type InboxRow = {
@@ -19,44 +20,81 @@ export function pushHandlers<Db, Id extends OpsIdentity>(
 ) {
   const { implement } = opsFor<Db, Id>();
   const ack = { ok: true } as const;
+  const releaseApple = (query: Query, userId: string, deviceId: string, revision: number, at: Date) => query(
+    `update ${tables.tokens} set user_id = null, generation = gen_random_uuid(), updated_at = $3::timestamptz,
+        revision = greatest(revision, $4::bigint)
+      where provider <> 'expo' and user_id = $1 and device_id = $2`,
+    [userId, deviceId, at.toISOString(), revision],
+  );
   return [
     implement(registerToken, async (input, ctx) => {
       // A push token is the bearer credential for association. Any owner
       // change invalidates pending delivery references to this token.
-      await ctx.query(
+      const token = input.provider === "expo" ? input.token : input.token.toLowerCase();
+      const owner = ctx.identity?.subject ?? null;
+      const [before] = await ctx.query<{ user_id: string | null; device_id: string }>(
+        `select user_id, device_id from ${tables.tokens} where token = $1 for update`, [token],
+      );
+      const [registered] = await ctx.query(
         `insert into ${tables.tokens} as current
-          (id, generation, token, provider, platform, user_id, device_id, locale, app_version, updated_at)
-          values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz)
+          (id, generation, token, provider, platform, user_id, device_id, locale, app_version, updated_at, revision)
+          values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz, $11::bigint)
         on conflict (token) do update set
           generation = case when (current.user_id, current.device_id, current.provider)
               is distinct from (excluded.user_id, excluded.device_id, excluded.provider)
             then excluded.generation else current.generation end,
           provider = excluded.provider, platform = excluded.platform, user_id = excluded.user_id,
           device_id = excluded.device_id, locale = excluded.locale, app_version = excluded.app_version,
-          updated_at = excluded.updated_at`,
+          updated_at = excluded.updated_at, revision = excluded.revision
+          where current.device_id <> excluded.device_id or current.revision < excluded.revision
+        returning id`,
         [
-          crypto.randomUUID(), crypto.randomUUID(), input.provider === "expo" ? input.token : input.token.toLowerCase(),
-          input.provider, input.platform, ctx.identity?.subject ?? null, input.deviceId, input.locale ?? null,
-          input.appVersion ?? null, ctx.now().toISOString(),
+          crypto.randomUUID(), crypto.randomUUID(), token,
+          input.provider, input.platform, owner, input.deviceId, input.locale ?? null,
+          input.appVersion ?? null, ctx.now().toISOString(), input.revision,
         ],
       );
+      // The last person's Live Activity and widget tokens go with the phone.
+      if (registered && input.provider === "expo" && before?.user_id && before.user_id !== owner) {
+        await releaseApple(ctx.query, before.user_id, before.device_id, input.revision, ctx.now());
+      }
       return ack;
     }),
     implement(unregisterToken, async (input, ctx) => {
       const token = input.provider === "expo" ? input.token : input.token.toLowerCase();
       const [released] = await ctx.query<{ id: string; user_id: string; device_id: string }>(
         `select id, user_id, device_id from ${tables.tokens}
-          where token = $1 and provider = $2 and user_id is not null and ($3::text is null or user_id = $3) for update`,
-        [token, input.provider, ctx.identity?.subject ?? null],
+          where token = $1 and provider = $2 and user_id is not null and ($3::text is null or user_id = $3)
+            and device_id = $4 and revision < $5::bigint for update`,
+        [token, input.provider, ctx.identity?.subject ?? null, input.deviceId, input.revision],
       );
-      if (!released) return ack;
+      if (!released) {
+        // Remembered although there is nothing to release: the registration it
+        // follows may still be on its way, and must not attach the phone again.
+        await ctx.query(
+          `insert into ${tables.tokens} as current
+            (id, generation, token, provider, platform, user_id, device_id, updated_at, revision)
+            values ($1::uuid, $2::uuid, $3, $4, $5, null, $6, $7::timestamptz, $8::bigint)
+          on conflict (token) do update set revision = excluded.revision
+            where current.user_id is null and current.device_id = excluded.device_id and current.revision < excluded.revision`,
+          [
+            crypto.randomUUID(), crypto.randomUUID(), token, input.provider, input.platform, input.deviceId,
+            ctx.now().toISOString(), input.revision,
+          ],
+        );
+        return ack;
+      }
       // The phone's Expo token speaks for the phone: its Live Activity and
       // widget tokens stop belonging to this person with it.
       await ctx.query(
-        `update ${tables.tokens} set user_id = null, generation = gen_random_uuid(), updated_at = $4::timestamptz
-          where id = $1::uuid or ($5 and provider <> 'expo' and user_id = $2 and device_id = $3)`,
-        [released.id, released.user_id, released.device_id, ctx.now().toISOString(), input.provider === "expo"],
+        `update ${tables.tokens} set user_id = null, generation = gen_random_uuid(), updated_at = $2::timestamptz,
+            revision = $3::bigint
+          where id = $1::uuid`,
+        [released.id, ctx.now().toISOString(), input.revision],
       );
+      if (input.provider === "expo") {
+        await releaseApple(ctx.query, released.user_id, released.device_id, input.revision, ctx.now());
+      }
       return ack;
     }),
     implement(preferences, async (_input, ctx) => {

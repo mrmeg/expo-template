@@ -22,8 +22,8 @@ receive JSON data, which may outlive the app version that declared the kind.
 import { defineNotification } from "@mrmeg/expo-platform/push";
 
 export const taskCompleted = defineNotification<{ title: string }>({
-  kind: "task.completed",
-  strings: { en: { title: "Task completed", body: "{title}" } },
+  kind: "task.completed",  strings: { en: { title: "Task completed", body: "{title}" } },
+  push: { strings: { en: { title: "Task completed", body: "Open the app to see which one." } }, data: () => ({}) },
   route: () => "/tasks",
   urgency: "active",
   mutable: true,
@@ -56,8 +56,16 @@ ctx.effects.enqueue(push.notify, {
 
 `exceptDeviceId` leaves out the installation that made the change: the
 `deviceId` the app gave its push client, sent along in the operation's input.
-`to` accepts a single user ID or up to 1,000. Send only data appropriate
-for the device and lock screen. `defaultOn` and `mutable` default to `true`.
+`to` accepts a single user ID or up to 1,000. 
+
+`strings` are the inbox's words, shown to their owner only. The push itself
+passes through Expo, Apple and Google and is drawn by the phone without asking
+the app, and one accepted for Alice can still arrive after Bob has signed in on
+that phone. So a kind whose `strings` quote `{data}` must declare `push`: other
+words and, with `push.data`, fewer fields. `push: "full"` sends everything, for
+content that may be read by whoever holds the phone.
+
+ `defaultOn` and `mutable` default to `true`.
 Only declared mutable kinds appear in `preferences` or accept
 `setPreference`. Quiet hours use local wall time in an IANA time zone, allow
 overnight windows and are disabled when start equals end. Quiet hours downgrade
@@ -73,10 +81,13 @@ The push HTTP adapter needs a trusted client address for rate limiting. Public
 token mutations allow 30 requests per operation and address per minute by
 default. Use the ops limiter configuration for a shared rate limiter when the
 server has multiple replicas. A caller that presents a token can associate or
-detach it. Keep it private. Signed-in unregister only detaches that subject's
-token. Signed-out unregister detaches by exact token and provider. Unregistering
-an Expo token also detaches that person's Live Activity and widget tokens on the
-same `deviceId`. Both return
+detach it. Keep it private. Signed-in unregister only
+detaches that subject's token. Signed-out unregister detaches by exact token,
+provider and `deviceId`. Both, and registration, carry a `revision`: the server
+ignores one that is not later than what it last heard from that installation, so
+a request that arrives late cannot undo the next person's. `createPushClient`
+numbers its own; for the Apple tokens an app registers itself, send `Date.now()`. Unregistering
+an Expo token also detaches that person's Live Activity and widget tokens on the same `deviceId`, and so does registering the phone for someone else. All return
 the same acknowledgment regardless of the current owner. Registration and
 unregistration journal only an input digest.
 
@@ -84,12 +95,18 @@ The fan-out effect records an optional inbox row per user and stages one
 delivery effect per 100 Expo messages. Each delivery rechecks token ownership
 and makes one Expo request for the surviving devices, with no transaction open
 while it waits. A device that changes owner during the request may still show
-the message, but a tap opens nothing for another person. Unrelated successful
+the message, in the words of `push`; while the app is open `isNotificationFor`
+keeps it off the screen, and a tap opens nothing for another person. Unrelated successful
 batches stay delivered if another batch retries. If tokens of several Expo
-projects are mixed, each project's go out as their own batch. Provider requests can time out
-after acceptance, so Expo's at-least-once boundary can still produce a
-duplicate. Receipt polling starts 15 minutes after acceptance and removes a token
-only when its ownership generation still matches. Set
+projects are mixed, each project's go out as their own batch. Provider
+requests can time out after acceptance, so Expo's at-least-once boundary can
+still send twice; the second replaces the first on the phone. An Expo request is
+given up after 10 seconds and an APNs effect makes at most two of 10 seconds:
+keep the runtime's `outbox.leaseMs` above 30 seconds (it is 60 by default), or a
+second worker sends while the first still waits. Receipt polling starts 15 minutes after acceptance and removes a token
+only when it has not been registered again since. A device that has not
+registered for 90 days (`expo.staleAfterDays`) gets nothing until it does.
+Live Activity and widget effects keep the Apple token they address in the outbox. Set
 `EXPO_ACCESS_TOKEN` if the app enables Expo push security. Each server instance
 serves one Expo project.
 
@@ -108,14 +125,19 @@ during sign-out, before another account can register on the same installation.
 It uses the token persisted at registration, even if the OS has since issued a
 different token. If that call fails, as it does offline, the registration stays
 saved and the server keeps notifying the person who left: call `unregister()`
-without an argument while signed out, at launch and on return to the app, until
-it succeeds. `syncCategories()` creates the action categories and Android
+without an argument while signed out, at launch, on return to the app and on a
+timer, until it succeeds. With nothing saved (cleared storage) and permission
+given, that call makes the phone nobody's. Keep `deviceId` in the same storage.
+Each request is given up after 10 seconds. `syncCategories()` creates the action categories and Android
 channels and runs before registration or permission requests. The web client
 stays idle and its entry keeps Expo Notifications out of the browser module graph.
 
 On Android, passive messages use the low-importance silent channel. On iOS
-they request passive interruption and omit sound. Foreground presentation can
-be configured by the app's Expo notification handler.
+they request passive interruption and omit sound. Foreground presentation is
+the app's Expo notification handler: show nothing when
+`isNotificationFor(userId, request.content.data)` is false. Call
+`dismissForeign()` when the person changes and on return to the app, to take the
+last one's notifications off the lock screen.
 
 ## APNs effects
 

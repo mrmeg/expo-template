@@ -2,7 +2,7 @@
 import { defineOperation } from "@mrmeg/ops";
 import * as z from "zod";
 import { createPushClient, type NotificationsModule, type NotificationResponse, type PushClientOptions } from "./client";
-import { defineNotification, isInAppPath, notificationAction, renderNotification } from "./kinds";
+import { defineNotification, isInAppPath, isNotificationFor, notificationAction, renderNotification } from "./kinds";
 import { registerToken, unregisterToken } from "./operations";
 import { inQuietHours } from "./server/quietHours";
 
@@ -14,6 +14,7 @@ type Data = { id: string };
 const kind = defineNotification<Data>({
   kind: "task-completed",
   strings: { en: { title: "Done", body: "Task {id}" }, es: { title: "Listo", body: "{id} {miss}" } },
+  push: "full",
   route: ({ id }) => id,
   actions: [notificationAction<Data, typeof mark>({ id: "mark", title: "Mark", operation: mark, input: ({ id }) => ({ id }) })],
   androidChannel: { id: "tasks", name: "Tasks" },
@@ -21,7 +22,7 @@ const kind = defineNotification<Data>({
 
 function setup() {
   const values = new Map<string, string>();
-  const call = jest.fn<Promise<object>, [unknown, unknown]>(async () => ({}));
+  const call = jest.fn<Promise<object>, [unknown, unknown, unknown?]>(async () => ({}));
   const signedInClient = jest.fn<ReturnType<PushClientOptions["opsForUser"]>, [string | null]>(() => ({ call }) as ReturnType<PushClientOptions["opsForUser"]>);
   const navigate = jest.fn();
   let granted = false;
@@ -51,7 +52,7 @@ function setup() {
     },
   };
   return {
-    options, notifications, call, navigate, signedInClient, last, remove,
+    values, options, notifications, call, navigate, signedInClient, last, remove,
     signIn: (id: string | null) => { userId = id; },
     rotateToken: () => { currentToken = "ExpoPushToken[replacement]"; },
   };
@@ -97,11 +98,13 @@ test("sets up channels and categories, and requests permission only on demand", 
     identifier: "mark", buttonTitle: "Mark", options: { opensAppToForeground: true },
   }]);
   expect(await client.requestPermission()).toBe(true);
-  expect(call).toHaveBeenCalledWith(registerToken, expect.objectContaining({ token: "ExpoPushToken[alice-token]" }));
+  expect(call).toHaveBeenCalledWith(registerToken, expect.objectContaining({ token: "ExpoPushToken[alice-token]" }), expect.anything());
   rotateToken();
   signIn(null);
   await client.unregister("alice");
-  expect(call).toHaveBeenLastCalledWith(unregisterToken, { provider: "expo", token: "ExpoPushToken[alice-token]" });
+  expect(call).toHaveBeenLastCalledWith(
+    unregisterToken, expect.objectContaining({ provider: "expo", token: "ExpoPushToken[alice-token]", deviceId: "device" }), expect.anything(),
+  );
 });
 
 test("opens a cold-start tap once across remounts and rejects foreign actions and external routes", async () => {
@@ -151,4 +154,108 @@ test("rejects route escapes and stays idle on web", async () => {
   expect(load).not.toHaveBeenCalled();
   expect(call).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();
+});
+
+const revisionOf = (call: jest.Mock, n: number) => (call.mock.calls[n]![1] as { revision: number }).revision;
+const savedOwner = (values: Map<string, string>) => (JSON.parse(values.get("expo-platform:test:registration")!) as { userId: string | null }).userId;
+
+test("a release that answers after the next person registered leaves their registration alone", async () => {
+  const { options, notifications, call, signIn, values } = setup();
+  await notifications.requestPermissionsAsync();
+  const first = createPushClient(options);
+  await first.registerForPush();
+  signIn(null);
+  let answer!: () => void;
+  call.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve({}); }));
+  const late = first.unregister();
+  while (call.mock.calls.length < 2) await new Promise((resolve) => setImmediate(resolve));
+  signIn("bob");
+  // Another launch over the same storage.
+  expect(await createPushClient(options).registerForPush()).toBe(true);
+  answer();
+  await late;
+  expect(savedOwner(values)).toBe("bob");
+  const register = call.mock.calls.findLastIndex(([operation]) => operation === registerToken);
+  expect(revisionOf(call, register)).toBeGreaterThan(revisionOf(call, 1));
+});
+
+test("a registration whose answer was lost is still released", async () => {
+  const { options, notifications, call, signIn, values } = setup();
+  await notifications.requestPermissionsAsync();
+  call.mockRejectedValueOnce(new Error("connection lost"));
+  await expect(createPushClient(options).registerForPush()).rejects.toThrow("connection lost");
+  signIn(null);
+  await createPushClient(options).unregister();
+  expect(call).toHaveBeenLastCalledWith(unregisterToken, expect.objectContaining({ token: "ExpoPushToken[alice-token]" }), expect.anything());
+  expect(savedOwner(values)).toBeNull();
+  await createPushClient(options).unregister();
+  expect(call).toHaveBeenCalledTimes(2);
+});
+
+test("signed out with nothing saved, a phone that may notify is made nobody's, once", async () => {
+  const { options, notifications, call, signedInClient, signIn } = setup();
+  signIn(null);
+  await createPushClient(options).unregister();
+  expect(call).not.toHaveBeenCalled();
+  await notifications.requestPermissionsAsync();
+  await createPushClient(options).unregister();
+  await createPushClient(options).unregister();
+  expect(call.mock.calls.map(([operation]) => operation)).toEqual([registerToken]);
+  expect(signedInClient).toHaveBeenLastCalledWith(null);
+});
+
+test("the last person is released although the next one's phone token cannot be read", async () => {
+  const { options, notifications, call, signIn, values } = setup();
+  await notifications.requestPermissionsAsync();
+  await createPushClient(options).registerForPush();
+  signIn("bob");
+  notifications.getExpoPushTokenAsync = async () => { throw new Error("Expo is down"); };
+  await expect(createPushClient(options).registerForPush()).rejects.toThrow("Expo is down");
+  expect(call.mock.calls.map(([operation]) => operation)).toEqual([registerToken, unregisterToken]);
+  expect(savedOwner(values)).toBeNull();
+});
+
+test("a request that hangs is given up, and the release behind it goes out", async () => {
+  const { options, notifications, call, signIn } = setup();
+  await notifications.requestPermissionsAsync();
+  jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick", "queueMicrotask"] });
+  try {
+    call.mockImplementationOnce(() => new Promise(() => {}));
+    const client = createPushClient(options);
+    const stuck = expect(client.registerForPush()).rejects.toThrow("timed out");
+    while (!call.mock.calls.length) await new Promise((resolve) => setImmediate(resolve));
+    signIn(null);
+    const release = client.unregister();
+    await jest.advanceTimersByTimeAsync(10_000);
+    await stuck;
+    expect((call.mock.calls[0]![2] as { signal: AbortSignal }).signal.aborted).toBe(true);
+    await release;
+    expect(call).toHaveBeenLastCalledWith(unregisterToken, expect.anything(), expect.anything());
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("a notification is for its recipient only; someone else's are taken off the screen", async () => {
+  const { options, notifications, signIn } = setup();
+  const alices = response("one").notification;
+  const local = { request: { identifier: "local", content: { data: {} } } };
+  expect(isNotificationFor("alice", alices.request.content.data)).toBe(true);
+  for (const user of ["bob", null, undefined]) expect(isNotificationFor(user, alices.request.content.data)).toBe(false);
+  expect(isNotificationFor(null, local.request.content.data)).toBe(true);
+  const dismissNotificationAsync = jest.fn(async () => {});
+  options.loadNotifications = () => ({ ...notifications, getPresentedNotificationsAsync: async () => [alices, local], dismissNotificationAsync });
+  const client = createPushClient(options);
+  await client.dismissForeign();
+  expect(dismissNotificationAsync).not.toHaveBeenCalled();
+  signIn("bob");
+  await client.dismissForeign();
+  expect(dismissNotificationAsync.mock.calls).toEqual([["one"]]);
+});
+
+test("a kind whose words quote data must say what the push may show", () => {
+  const strings = { en: { title: "Done", body: "{title}" } };
+  expect(() => defineNotification({ kind: "quoting", strings })).toThrow("needs `push`");
+  expect(() => defineNotification({ kind: "quoting", strings, push: { strings: {} } })).toThrow("localized strings");
+  expect(defineNotification({ kind: "quoting", strings, push: { strings: { en: { title: "Done", body: "" } } } }).kind).toBe("quoting");
 });

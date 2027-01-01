@@ -97,3 +97,19 @@ test("a dead token is removed although the key cannot ask the other environment"
     .rejects.toThrow("BadDeviceToken");
   expect(queries.at(-1)).toMatch(/^delete from/);
 });
+
+test("a phone that changes hands while Apple's first host answers is not asked about on the second", async () => {
+  const { credentials } = await testKey();
+  let owner = "alice";
+  const adapter: OpsAdapter<null> = {
+    transaction: async (_mode, fn) => fn({ db: null, query: async <Row>(_sql: string, params?: readonly unknown[]) =>
+      (params?.[0] === owner ? [{ id: "1", generation: "2", revision: 3 }] : []) as Row[] }),
+  };
+  const transport = jest.fn(async () => {
+    owner = "bob";
+    return { status: 400, reason: "BadDeviceToken" };
+  });
+  const apple = appleEffects(adapter, tableNames(), { credentials, transport });
+  await apple.widgets.reload.handler({ token: "a".repeat(64), to: "alice", environment: "production" }, { id: "demo", attempt: 1, enqueue: () => "" });
+  expect(transport).toHaveBeenCalledTimes(1);
+});

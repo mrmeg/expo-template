@@ -59,6 +59,7 @@ export async function install<Db>(adapter: OpsAdapter<Db>, placement: PlacementO
     await query(`create table ${tables.tokens} (
       id uuid primary key,
       generation uuid not null,
+      revision bigint not null,
       token text not null unique,
       provider text not null check (provider in ('expo', 'apns-live-activity', 'apns-widget')),
       platform text not null check (platform in ('ios', 'android')),

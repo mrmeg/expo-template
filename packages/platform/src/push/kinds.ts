@@ -31,7 +31,21 @@ export interface NotificationKind<Data = NotificationData> {
   readonly ttlSeconds?: number;
   readonly androidChannel?: { id: string; name: string };
   readonly inbox?: boolean;
+  /**
+   * What goes through Expo, Apple and Google and shows on a lock screen, which
+   * may by then be in someone else's hands: a push accepted for one person can
+   * still arrive after the phone has changed accounts. Required when `strings`
+   * quote `data`: other words for the push (and, with `data`, fewer fields), or
+   * `"full"` to send it all. The inbox keeps `strings`, for its owner only.
+   */
+  readonly push?: "full" | {
+    readonly strings: Readonly<Record<string, NotificationStrings>>;
+    data?(data: Data): NotificationData;
+  };
 }
+
+const quotesData = (strings: Readonly<Record<string, NotificationStrings>>) =>
+  Object.values(strings).some(({ title, body }) => /\{[a-zA-Z0-9_]+\}/.test(title + body));
 
 // A registry can contain disparate data shapes. Runtime payloads are untrusted;
 // route and action functions must tolerate stale or malformed data.
@@ -40,6 +54,12 @@ export type AnyNotification = NotificationKind<never>;
 export function defineNotification<Data = NotificationData>(definition: NotificationKind<Data>): NotificationKind<Data> {
   if (!/^[a-zA-Z][\w.-]{0,79}$/.test(definition.kind)) throw new Error("Invalid notification kind");
   if (Object.keys(definition.strings).length === 0) throw new Error("A notification kind needs localized strings");
+  if (!definition.push && quotesData(definition.strings)) {
+    throw new Error("A notification kind whose strings quote data needs `push`: what may show on a lock screen");
+  }
+  if (typeof definition.push === "object" && Object.keys(definition.push.strings).length === 0) {
+    throw new Error("A notification kind needs localized strings");
+  }
   const ttl = definition.ttlSeconds;
   if (ttl !== undefined && !(Number.isInteger(ttl) && ttl >= 0 && ttl <= 28 * 86_400)) throw new Error("ttlSeconds must be 0 to 28 days");
   return Object.freeze(definition);
@@ -71,6 +91,21 @@ export function renderNotification(
     return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "";
   });
   return { title: render(selected.title), body: render(selected.body) };
+}
+
+/** The words and data of the push itself; `renderNotification` has the inbox's. */
+export function renderPush(definition: NotificationKind, data: NotificationData, locale?: string | null): NotificationStrings {
+  return renderNotification(typeof definition.push === "object" ? definition.push : definition, data, locale);
+}
+
+/**
+ * Whether a notification that arrived is for this person. One without an owner
+ * (the app's own local notifications) is for anyone. Ask it in the app's
+ * notification handler, and show nothing when it says no.
+ */
+export function isNotificationFor(userId: string | null | undefined, data: unknown): boolean {
+  const push = (data as { platformPush?: { recipientId?: unknown } } | null | undefined)?.platformPush;
+  return !push || (typeof userId === "string" && push.recipientId === userId);
 }
 
 export function isInAppPath(path: unknown): path is string {

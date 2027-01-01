@@ -186,7 +186,7 @@ import time, so a bad definition never reaches its first call.
 | `offline` | `"queue"`: metadata for an app's offline queue. Only a write not tagged `money`. |
 | `action` | An action: no transaction, may call outside services, runs operations with `ctx.run`. See [Actions](#actions). |
 | `internal` | Not served over HTTP or listed as a tool: reachable only through `ctx.run`. |
-| `sensitiveInput` | Store only a digest of the input in the journal and suppress unexpected error details in logs. Available for transactional writes without confirmation or undo. |
+| `sensitiveInput` | Store only a digest of the input in the journal and suppress unexpected error details in logs. Available for transactional writes without confirmation or undo, and not with `offline`, whose queue keeps the input on the device. |
 | `rateLimit` | `{ per: "user" \| "ip", limit, windowSeconds }`: calls allowed per signed-in user or per client address in a window. See [Rate limits](#rate-limits). |
 
 `InputOf<typeof def>`, `ParsedInputOf`, `OutputOf`, `CodesOf` and

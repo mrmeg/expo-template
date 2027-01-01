@@ -10,13 +10,21 @@ const expoToken = z.string().max(256).regex(/^(?:Expo|Exponent)PushToken\[[a-zA-
 const appleToken = z.string().min(32).max(256).regex(/^(?:[0-9a-fA-F]{2})+$/);
 const deviceId = z.string().min(1).max(128).regex(/^[a-zA-Z0-9._:-]+$/);
 const locale = z.string().min(2).max(48).regex(/^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$/);
+/**
+ * Numbers a device's registrations and releases in the order it made them, so
+ * one that arrives late changes nothing. Later is greater: a clock reading in
+ * milliseconds, raised above the last one used.
+ */
+const revision = z.number().int().nonnegative();
+const binding = { deviceId, revision };
+const ios = z.literal("ios");
 const tokenKey = z.discriminatedUnion("provider", [
-  z.object({ provider: z.literal("expo"), token: expoToken }),
-  z.object({ provider: z.literal("apns-live-activity"), token: appleToken }),
-  z.object({ provider: z.literal("apns-widget"), token: appleToken }),
+  z.object({ provider: z.literal("expo"), token: expoToken, platform, ...binding }),
+  z.object({ provider: z.literal("apns-live-activity"), token: appleToken, platform: ios, ...binding }),
+  z.object({ provider: z.literal("apns-widget"), token: appleToken, platform: ios, ...binding }),
 ]);
 const tokenDetails = {
-  deviceId,
+  ...binding,
   locale: locale.optional(),
   appVersion: z.string().min(1).max(64).optional(),
 };
@@ -49,8 +57,8 @@ export const registerToken = defineOperation({
   title: "Register a push token",
   input: z.discriminatedUnion("provider", [
     z.object({ provider: z.literal("expo"), token: expoToken, platform, ...tokenDetails }),
-    z.object({ provider: z.literal("apns-live-activity"), token: appleToken, platform: z.literal("ios"), ...tokenDetails }),
-    z.object({ provider: z.literal("apns-widget"), token: appleToken, platform: z.literal("ios"), ...tokenDetails }),
+    z.object({ provider: z.literal("apns-live-activity"), token: appleToken, platform: ios, ...tokenDetails }),
+    z.object({ provider: z.literal("apns-widget"), token: appleToken, platform: ios, ...tokenDetails }),
   ]),
   output: ack,
 });

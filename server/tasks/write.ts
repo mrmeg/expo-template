@@ -52,7 +52,7 @@ export const completeTaskHandler = implement(completeTask, async (input, ctx) =>
   ctx.effects.enqueue(push.notify, {
     kind: taskCompletedNotification.kind,
     to: subject,
-    data: { taskId: after!.id, title: after!.title },
+    data: { taskId: after!.id },
     exceptDeviceId: input.deviceId,
   });
   track(ctx, "task_completed", { task_id: after!.id });

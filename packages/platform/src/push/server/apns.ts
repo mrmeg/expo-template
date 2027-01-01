@@ -184,21 +184,27 @@ export function appleEffects<Db>(
         throw new Error("APNs request failed");
       }
     };
-    const [row] = await database((query) => query<{ id: string; generation: string }>(
-      `select id, generation from ${tables.tokens} where user_id = $1 and token = $2 and provider = $3`,
+    const owned = async () => (await database((query) => query<{ id: string; generation: string; revision: number }>(
+      `select id, generation, revision::float8 as revision from ${tables.tokens} where user_id = $1 and token = $2 and provider = $3`,
       [target.to, token, type === "widgets" ? "apns-widget" : "apns-live-activity"],
-    ));
+    )))[0];
+    let row = await owned();
     if (!row) return;
     let response = await post(target.environment);
     if (response.reason === "BadDeviceToken") {
+      // The phone may have changed hands while the first host answered.
+      row = await owned();
+      if (!row) return;
       const other = await post(target.environment === "production" ? "development" : "production");
       // A key limited to one environment cannot ask the other, so the first answer stands.
       if (other.reason !== "BadEnvironmentKeyIdInToken") response = other;
     }
     if (response.status === 200) return;
     if (response.status === 410 || response.reason === "BadDeviceToken") {
+      const { id, generation, revision } = row;
       await database((query) => query(
-        `delete from ${tables.tokens} where id = $1::uuid and generation = $2::uuid`, [row.id, row.generation],
+        `delete from ${tables.tokens} where id = $1::uuid and generation = $2::uuid and revision = $3::bigint`,
+        [id, generation, revision],
       ));
     }
     if (response.status === 429 || response.status >= 500) throw new Error(`APNs returned HTTP ${response.status}`);

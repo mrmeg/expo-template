@@ -13,6 +13,10 @@ export function startPush(): () => void {
   return () => {};
 }
 
+export function onPushChange(_listener: () => void): () => void {
+  return () => {};
+}
+
 export async function pushPermission(): Promise<PushPermission> {
   return "unavailable";
 }

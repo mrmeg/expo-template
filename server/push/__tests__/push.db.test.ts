@@ -46,7 +46,7 @@ describeDb("push notifications", () => {
 
   const as = (identity: typeof alice) => asCaller(runtime, identity);
   const register = (identity: typeof alice, token: string, deviceId: string, locale: string) =>
-    as(identity).data(pushRegisterToken, { provider: "expo", token, deviceId, platform: "ios", locale }, key());
+    as(identity).data(pushRegisterToken, { provider: "expo", token, deviceId, platform: "ios", locale, revision: Date.now() }, key());
   const complete = async (deviceId?: string) => {
     const task = await as(alice).data(createTask, { title: "Water the plants" }, key());
     await as(alice).call(completeTask, { id: task.id, deviceId });
@@ -60,9 +60,10 @@ describeDb("push notifications", () => {
     expect(sent[0]).toMatchObject({
       to: TOKENS.tablet,
       title: "Task completed",
-      body: "Water the plants",
       data: { platformPush: { kind: "task.completed", recipientId: alice.subject } },
     });
+    // What she wrote never leaves for Expo, Apple or a lock screen.
+    expect(JSON.stringify(sent)).not.toContain("Water the plants");
   });
 
   test("completed elsewhere, it reaches every device of the owner and nobody else's", async () => {

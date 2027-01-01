@@ -18,6 +18,8 @@ const mockNotifications = {
   setNotificationChannelAsync: jest.fn(),
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   getLastNotificationResponse: jest.fn(() => null),
+  getPresentedNotificationsAsync: jest.fn(async (): Promise<unknown[]> => []),
+  dismissNotificationAsync: jest.fn(async () => {}),
 };
 
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { version: "1.0.0", extra: mockExtra } } }));
@@ -146,6 +148,59 @@ test("the next person is registered although the phone's token changed since the
     { name: "push.unregisterToken", auth: null, body: { token: "ExponentPushToken[abc]" } },
     { name: "push.registerToken", auth: `Bearer ${jwt("bob")}`, body: { token: "ExponentPushToken[new]" } },
   ]);
+});
+
+const notification = (recipientId: string) => ({
+  request: { identifier: `for-${recipientId}`, content: { data: { platformPush: { kind: "task.completed", recipientId, data: {} } } } },
+});
+
+test("while the app is open, only the signed-in person's notifications show, and a stray one is reported", async () => {
+  const push = load();
+  push.setPushUser("alice");
+  await settle();
+  const { handleNotification } = mockNotifications.setNotificationHandler.mock.calls[0]![0] as {
+    handleNotification(value: unknown): Promise<{ shouldShowBanner: boolean; shouldShowList: boolean }>;
+  };
+  expect(await handleNotification(notification("alice"))).toMatchObject({ shouldShowBanner: true, shouldShowList: true });
+  expect(mockCalls).toHaveLength(1);
+  expect(await handleNotification(notification("bob"))).toMatchObject({ shouldShowBanner: false, shouldShowList: false });
+  await settle();
+  expect(mockCalls.map(({ name }) => name)).toEqual(["push.registerToken", "push.registerToken"]);
+  push.setPushUser(null);
+  expect(await handleNotification(notification("alice"))).toMatchObject({ shouldShowBanner: false });
+  await settle();
+});
+
+test("the last person's notifications leave the lock screen with them", async () => {
+  mockNotifications.getPresentedNotificationsAsync.mockResolvedValue([notification("alice")]);
+  const push = load();
+  push.setPushUser("alice");
+  await settle();
+  expect(mockNotifications.dismissNotificationAsync).not.toHaveBeenCalled();
+  push.setPushUser(null);
+  await settle();
+  expect(mockNotifications.dismissNotificationAsync).toHaveBeenCalledWith("for-alice");
+  mockNotifications.getPresentedNotificationsAsync.mockResolvedValue([]);
+});
+
+test("a failed registration is not called on, and is tried again by itself", async () => {
+  const later = jest.spyOn(global, "setTimeout");
+  mockOffline.current = true;
+  const push = load();
+  const changed = jest.fn();
+  push.onPushChange(changed);
+  push.setPushUser("alice");
+  await settle();
+  expect(await push.pushPermission()).toBe("unregistered");
+  expect(changed).toHaveBeenCalledTimes(1);
+  mockOffline.current = false;
+  const again = later.mock.calls.find(([, ms]) => ms === 5_000)![0] as () => void;
+  later.mockRestore();
+  again();
+  await settle();
+  expect(mockCalls.map(({ name }) => name)).toEqual(["push.registerToken"]);
+  expect(await push.pushPermission()).toBe("granted");
+  expect(changed).toHaveBeenCalledTimes(2);
 });
 
 describe("while the app is open", () => {

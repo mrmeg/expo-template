@@ -15,7 +15,7 @@ import { router, type Href } from "expo-router";
 import i18next from "i18next";
 import { AppState, Platform } from "react-native";
 
-import { createPushClient, type PushClient } from "@mrmeg/expo-platform/push";
+import { createPushClient, isNotificationFor, type PushClient } from "@mrmeg/expo-platform/push";
 
 import { getAuthToken } from "@/client/lib/api/authToken";
 import { tokenSubject } from "@/client/lib/analytics/tokenSubject";
@@ -30,6 +30,9 @@ export type { PushPermission } from "./types";
 const DEVICE_ID_KEY = "push.deviceId";
 /** Signing out never waits longer than this for the server to forget the device. */
 const RELEASE_TIMEOUT_MS = 3_000;
+/** After a failure: 5 seconds, then twice as long each time, up to 5 minutes. */
+const RETRY_MS = 5_000;
+const MAX_RETRY_MS = 300_000;
 
 const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
 
@@ -39,6 +42,11 @@ let userId: string | null | undefined;
 let synced = false;
 /** Between `releasePush()` and the next `setPushUser()`: the person is leaving. */
 let leaving = false;
+/** The last try to tell the server failed; another is on its way. */
+let failed = false;
+let failures = 0;
+let retry: ReturnType<typeof setTimeout> | undefined;
+const listeners = new Set<() => void>();
 let deviceId: Promise<string> | undefined;
 let client: Promise<PushClient> | undefined;
 
@@ -50,12 +58,15 @@ function loadNotifications(): Notifications {
   const loaded = require("expo-notifications") as Notifications;
   // One that arrives while the app is open still shows, without a sound.
   loaded.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async ({ request }) => {
+      const mine = isNotificationFor(userId, request.content.data);
+      // The server still has this phone as someone else's: tell it again.
+      if (!mine && userId !== undefined) {
+        synced = false;
+        syncDevice();
+      }
+      return { shouldShowBanner: mine, shouldShowList: mine, shouldPlaySound: false, shouldSetBadge: false };
+    },
   });
   return notifications = loaded;
 }
@@ -110,28 +121,68 @@ function pushClient(): Promise<PushClient> {
   });
 }
 
+function setFailed(next: boolean): void {
+  if (!next) failures = 0;
+  if (failed === next) return;
+  failed = next;
+  for (const listener of listeners) listener();
+}
+
+function tryLater(): void {
+  setFailed(true);
+  clearTimeout(retry);
+  retry = setTimeout(syncDevice, Math.min(RETRY_MS * 2 ** failures++, MAX_RETRY_MS));
+}
+
 /**
  * Tell the server whose device this is, if it has not been told. Signed out,
- * that also retries a release that failed: after an offline sign-out the saved
- * registration is still the last person's, and they would go on being notified.
+ * that also finishes a release that failed: after an offline sign-out the saved
+ * registration is still the last person's, and they would go on being
+ * notified. A failure is tried again while the app is open, without waiting
+ * for the person to leave it and come back.
  */
 function syncDevice(): void {
+  clearTimeout(retry);
   if (!projectId || userId === undefined || synced || leaving) return;
   const person = userId;
   void pushClient()
     .then(async (push) => {
       const done = person === null ? await push.unregister().then(() => true) : await push.registerForPush();
-      if (person === userId && !leaving) synced = done;
+      if (person !== userId || leaving) return;
+      synced = done;
+      setFailed(false);
     })
-    .catch((error) => logDev("Push: could not update this device:", error));
+    .catch((error) => {
+      logDev("Push: could not update this device:", error);
+      if (person !== userId || leaving) return;
+      tryLater();
+    });
+}
+
+/** Someone else's notifications do not stay on this phone's lock screen. */
+function dismissForeign(): void {
+  if (!projectId || userId === undefined) return;
+  void pushClient()
+    .then((push) => push.dismissForeign())
+    .catch((error) => logDev("Push: could not clear old notifications:", error));
 }
 
 /** Who is signed in, once that is known. Registers the device for them if it may already notify. */
 export function setPushUser(next: string | null): void {
   leaving = false;
-  if (userId !== next) synced = false;
+  if (userId !== next) {
+    synced = false;
+    setFailed(false);
+  }
   userId = next;
   syncDevice();
+  dismissForeign();
+}
+
+/** Calls back when `pushPermission()` may answer differently. */
+export function onPushChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 /**
@@ -150,7 +201,9 @@ export function startPush(): () => void {
     })
     .catch((error) => logDev("Push: could not start:", error));
   const appState = AppState.addEventListener("change", (state) => {
-    if (state === "active") syncDevice();
+    if (state !== "active") return;
+    syncDevice();
+    dismissForeign();
   });
   const onLanguage = () => {
     if (!userId) return;
@@ -160,6 +213,7 @@ export function startPush(): () => void {
   i18next.on("languageChanged", onLanguage);
   return () => {
     stopped = true;
+    clearTimeout(retry);
     stop?.();
     appState.remove();
     i18next.off("languageChanged", onLanguage);
@@ -169,14 +223,20 @@ export function startPush(): () => void {
 export async function pushPermission(): Promise<PushPermission> {
   if (!projectId) return "unavailable";
   const status = await loadNotifications().getPermissionsAsync();
-  if (status.granted) return "granted";
+  if (status.granted) return failed ? "unregistered" : "granted";
   return status.canAskAgain ? "ask" : "blocked";
 }
 
 /** The system's question. Call it from a press only. Throws when the device cannot be registered. */
 export async function requestPushPermission(): Promise<PushPermission> {
   if (!projectId) return "unavailable";
-  synced = await (await pushClient()).requestPermission();
+  try {
+    synced = await (await pushClient()).requestPermission();
+    setFailed(false);
+  } catch (error) {
+    tryLater();
+    throw error;
+  }
   return pushPermission();
 }
 
@@ -186,6 +246,7 @@ export async function releasePush(): Promise<void> {
   const person = userId;
   leaving = true;
   synced = false;
+  clearTimeout(retry);
   const release = pushClient()
     .then((push) => push.unregister(person))
     .catch((error) => logDev("Push: could not release this device:", error));

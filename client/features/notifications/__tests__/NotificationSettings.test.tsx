@@ -27,6 +27,7 @@ jest.mock("@/client/features/auth/stores/authStore", () => ({
   useAuthStore: (select: (store: { state: string }) => unknown) => select({ state: mockAuth.current }),
 }));
 jest.mock("@/client/lib/push", () => ({
+  onPushChange: () => () => {},
   pushPermission: () => mockPermission(),
   requestPushPermission: () => mockRequest(),
 }));
@@ -109,6 +110,15 @@ test("a phone that cannot be registered says so", async () => {
   await renderGroup();
   await fireEvent.press(await screen.findByTestId("notifications-allow"));
   await waitFor(() => expect(mockNotify).toHaveBeenCalledWith("notifications.registerFailed"));
+});
+
+test("allowed but not registered, it does not say on, and offers to try again", async () => {
+  mockPermission.mockResolvedValue("unregistered");
+  mockRequest.mockResolvedValue("granted");
+  await renderGroup();
+  expect(await screen.findByText("notifications.permission.unregistered")).toBeTruthy();
+  await fireEvent.press(screen.getByText("notifications.tryAgain"));
+  expect(await screen.findByText("notifications.permission.granted")).toBeTruthy();
 });
 
 test("turning a kind off saves it, and a kind this build does not know is left out", async () => {

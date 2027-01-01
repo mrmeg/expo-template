@@ -1,6 +1,6 @@
 import type { OpsClient } from "@mrmeg/ops/client";
 import { categoryIdFor, DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "./channels";
-import { isInAppPath, notificationKinds, type AnyNotification, type NotificationData } from "./kinds";
+import { isInAppPath, isNotificationFor, notificationKinds, type AnyNotification, type NotificationData } from "./kinds";
 import { registerToken, unregisterToken, type PushPlatform } from "./operations";
 
 export interface PushStorage {
@@ -27,6 +27,8 @@ export interface NotificationsModule {
   }[]): Promise<unknown>;
   setNotificationChannelAsync(id: string, channel: { name: string; importance: number; sound?: null }): Promise<unknown>;
   addNotificationResponseReceivedListener(listener: (response: NotificationResponse) => void): { remove(): void };
+  getPresentedNotificationsAsync?: () => Promise<NotificationResponse["notification"][]>;
+  dismissNotificationAsync?: (identifier: string) => Promise<void>;
   getLastNotificationResponse?: () => NotificationResponse | null;
   getLastNotificationResponseAsync?: () => Promise<NotificationResponse | null>;
 }
@@ -34,6 +36,7 @@ export interface NotificationsModule {
 export interface PushClientOptions {
   platform: PushPlatform | "web";
   projectId?: string;
+  /** This installation's id. Keep it in `storage`, so that losing one loses both. */
   deviceId: string;
   getLocale?: () => string | undefined;
   appVersion?: string;
@@ -56,16 +59,41 @@ export interface PushClient {
   /**
    * Take the device from `leavingUserId`. Without an argument, while signed
    * out: from whoever was registered last, for a sign-out that did not reach
-   * the server. The registration stays saved until the server has answered.
+   * the server; when nothing is saved to say who (the app's storage was
+   * cleared), from anyone. The registration stays saved until the server has
+   * answered, so call it again after a failure.
    */
   unregister(leavingUserId?: string | null): Promise<void>;
+  /** Take notifications for anyone but the current person off the lock screen and the notification list. */
+  dismissForeign(): Promise<void>;
   handleResponse(response: NotificationResponse): Promise<void>;
   start(): () => void;
 }
 
+/** What the server was last told, or was being told when the app stopped. `userId: null` is nobody's. */
 interface Registration {
   userId: string | null;
   token: string;
+  revision: number;
+}
+
+/** No step of a registration or release may hold up the ones behind it for longer. */
+const STEP_TIMEOUT_MS = 10_000;
+
+async function timed<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("Push registration timed out"));
+      controller.abort();
+    }, STEP_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([work(controller.signal), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function record(value: unknown): value is NotificationData {
@@ -99,7 +127,30 @@ export function createPushClient(options: PushClientOptions): PushClient {
   async function registration(): Promise<Registration | null> {
     const value = JSON.parse(await storage.getItem(registrationKey) ?? "null") as unknown;
     if (!record(value) || !(value.userId === null || typeof value.userId === "string") || typeof value.token !== "string") return null;
-    return { userId: value.userId, token: value.token };
+    return { userId: value.userId, token: value.token, revision: typeof value.revision === "number" ? value.revision : 0 };
+  }
+  /**
+   * Save first, then tell the server. An answer that never came still leaves
+   * the owner here to release, and the next call, from this launch or another,
+   * takes a later revision, so the server can refuse whichever arrives late.
+   */
+  async function claim(userId: string | null, token: string): Promise<Registration> {
+    const last = (await registration())?.revision ?? 0;
+    const next = { userId, token, revision: Math.max(Date.now(), last + 1) };
+    await storage.setItem(registrationKey, JSON.stringify(next));
+    return next;
+  }
+  /** `as` is who asks: the person leaving, or null once their session is gone. */
+  async function release(saved: Registration, as: string | null) {
+    if (platform === "web") return;
+    const { revision, token } = await claim(saved.userId, saved.token);
+    await timed((signal) => opsForUser(as).call(
+      unregisterToken, { provider: "expo", token, deviceId: options.deviceId, platform, revision }, { signal },
+    ));
+    // Unless someone else has registered since.
+    if ((await registration())?.revision === revision) {
+      await storage.setItem(registrationKey, JSON.stringify({ userId: null, token, revision }));
+    }
   }
   async function sync(n: NotificationsModule) {
     if (platform === "android") {
@@ -133,33 +184,37 @@ export function createPushClient(options: PushClientOptions): PushClient {
     }));
   }
 
-  const register = (prompt: boolean, userId: string | null) => serialize(async () => {
+  async function register(prompt: boolean, userId: string | null): Promise<boolean> {
     const n = await notifications();
     if (!n || !projectId || platform === "web" || userId !== getUserId()) return false;
     await syncCategories();
+    // First of all the last person's: the steps below can fail or be refused.
+    // Their credential is gone, so this is signed out. The registration itself
+    // takes the phone from them too, so a failure here stops nothing.
+    const last = await registration();
+    if (last && last.userId !== null && last.userId !== userId) await release(last, null).catch(() => {});
     const settings = await n.getPermissionsAsync();
     if (!settings.granted && (!prompt || !(await n.requestPermissionsAsync()).granted)) return false;
-    const { data: token } = await n.getExpoPushTokenAsync({ projectId });
+    const { data: token } = await timed(() => n.getExpoPushTokenAsync({ projectId }));
     if (userId !== getUserId()) return false;
     const old = await registration();
-    if (userId !== getUserId()) return false;
-    if (old && old.token !== token) {
-      // The credential of someone who left is gone, so their token is detached
-      // signed out. The OS retired it either way: failing here blocks nobody.
-      await (async () => opsForUser(old.userId === userId ? userId : null).call(unregisterToken, { provider: "expo", token: old.token }))().catch(() => {});
+    if (old && old.userId !== null && old.token !== token) {
+      // The OS retired the old token: failing to say so blocks nobody.
+      await release(old, old.userId === userId ? userId : null).catch(() => {});
     }
     if (userId !== getUserId()) return false;
-    await opsForUser(userId).call(registerToken, {
+    const { revision } = await claim(userId, token);
+    await timed((signal) => opsForUser(userId).call(registerToken, {
       provider: "expo",
       token,
       deviceId: options.deviceId,
       platform,
+      revision,
       locale: options.getLocale?.(),
       appVersion: options.appVersion,
-    });
-    await storage.setItem(registrationKey, JSON.stringify({ userId, token }));
-    return true;
-  });
+    }, { signal }));
+    return userId === getUserId();
+  }
 
   const handleResponse = (response: NotificationResponse) => inResponseOrder(async () => {
     const n = await notifications();
@@ -188,17 +243,34 @@ export function createPushClient(options: PushClientOptions): PushClient {
 
   return {
     syncCategories,
-    registerForPush: () => register(false, getUserId()),
-    requestPermission: () => register(true, getUserId()),
+    registerForPush: () => {
+      const userId = getUserId();
+      return serialize(() => register(false, userId));
+    },
+    requestPermission: () => {
+      const userId = getUserId();
+      return serialize(() => register(true, userId));
+    },
     unregister: (leavingUserId) => serialize(async () => {
       if (platform === "web" || !projectId) return;
-      const saved = await registration();
-      if (!saved || (leavingUserId !== undefined && saved.userId !== leavingUserId)) return;
       const identity = getUserId();
       if (identity !== null && identity !== leavingUserId) return;
-      await opsForUser(identity).call(unregisterToken, { provider: "expo", token: saved.token });
-      await storage.removeItem(registrationKey);
+      const saved = await registration();
+      if (!saved && leavingUserId === undefined) {
+        // Nothing says whose this phone was. If it may notify, it is made nobody's.
+        await register(false, null);
+        return;
+      }
+      if (!saved || saved.userId === null || (leavingUserId !== undefined && saved.userId !== leavingUserId)) return;
+      await release(saved, identity);
     }),
+    dismissForeign: async () => {
+      const n = await notifications();
+      if (!n?.getPresentedNotificationsAsync || !n.dismissNotificationAsync) return;
+      for (const { request } of await n.getPresentedNotificationsAsync()) {
+        if (!isNotificationFor(getUserId(), request.content.data)) await n.dismissNotificationAsync(request.identifier);
+      }
+    },
     handleResponse,
     start: () => {
       let stopped = false;

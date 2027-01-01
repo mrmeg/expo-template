@@ -14,8 +14,12 @@ type Identity = { subject: string };
 type Db = postgres.TransactionSql;
 const nowInQuietHours = Date.parse("2026-11-01T06:30:00Z");
 const token = (n: number) => `ExpoPushToken[device_${n}]`;
+let revision = 1;
 const registration = (n: number, deviceId = `device-${n}`) => ({
-  provider: "expo" as const, token: token(n), platform: "ios" as const, deviceId, locale: "es-MX",
+  provider: "expo" as const, revision: ++revision, token: token(n), platform: "ios" as const, deviceId, locale: "es-MX",
+});
+const release = (n: number, deviceId = `device-${n}`) => ({
+  provider: "expo" as const, token: token(n), platform: "ios" as const, deviceId, revision: ++revision,
 });
 const alice = { subject: "alice" };
 const bob = { subject: "bob" };
@@ -31,6 +35,10 @@ const kinds = [
     kind: "task.completed",
     strings: { en: { title: "Completed", body: "{task}" }, es: { title: "Listo", body: "{task}" } },
     urgency: "time-sensitive", mutable: true, inbox: true,
+    push: {
+      strings: { en: { title: "Completed", body: "Open the app" }, es: { title: "Listo", body: "Abre la app" } },
+      data: () => ({ from: "push" }),
+    },
   }),
   defineNotification({
     kind: "security-alert",
@@ -152,17 +160,18 @@ describeDb("platform on Postgres", () => {
     expect(await tokens()).toEqual([{ token: token(1), user_id: null }]);
     await call(registerToken, registration(1));
     await call(registerToken, registration(1), bob);
-    expect(await call(unregisterToken, { provider: "expo", token: token(1) }, alice)).toEqual({ ok: true });
+    expect(await call(unregisterToken, release(1), alice)).toEqual({ ok: true });
     expect(await tokens()).toEqual([{ token: token(1), user_id: "bob" }]);
-    expect(await call(unregisterToken, { provider: "expo", token: token(99) }, null)).toEqual({ ok: true });
-    expect(await call(unregisterToken, { provider: "expo", token: token(1) }, null)).toEqual({ ok: true });
-    expect(await tokens()).toEqual([{ token: token(1), user_id: null }]);
+    expect(await call(unregisterToken, release(99), null)).toEqual({ ok: true });
+    expect(await call(unregisterToken, release(1), null)).toEqual({ ok: true });
+    expect(await tokens()).toEqual([{ token: token(1), user_id: null }, { token: token(99), user_id: null }]);
     await call(registerToken, registration(1));
     await call(registerToken, registration(1), null);
-    expect(await tokens()).toEqual([{ token: token(1), user_id: null }]);
+    expect((await tokens())[0]).toEqual({ token: token(1), user_id: null });
     const request = { identity: null, clientIp: "198.51.100.2", idempotencyKey: "stable-request" };
-    const first = await runtime.call(registerToken, registration(2), request);
-    const replay = await runtime.call(registerToken, registration(2), request);
+    const second = registration(2);
+    const first = await runtime.call(registerToken, second, request);
+    const replay = await runtime.call(registerToken, second, request);
     expect(first).toMatchObject({ replayed: false });
     expect(replay).toMatchObject({ replayed: true });
     await expect(runtime.call(registerToken, registration(3), request)).rejects.toMatchObject({ code: "conflict" });
@@ -189,12 +198,13 @@ describeDb("platform on Postgres", () => {
     expect(await runtime.sweep()).toMatchObject({ delivered: 2 });
     const messages = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body));
     expect(messages).toMatchObject([{
-      to: token(2), title: "Listo", body: "Research", interruptionLevel: "passive",
-      data: { platformPush: { recipientId: "alice", kind: "task.completed" } }, ttl: 86_400,
+      to: token(2), title: "Listo", body: "Abre la app", interruptionLevel: "passive",
+      data: { platformPush: { recipientId: "alice", kind: "task.completed", data: { from: "push" } } }, ttl: 86_400,
     }]);
+    expect(JSON.stringify(messages)).not.toContain("Research");
     expect(messages[0]).not.toHaveProperty("sound");
     const { items: [item] } = await call(inbox, {});
-    expect(item).toMatchObject({ title: "Listo", read: false });
+    expect(item).toMatchObject({ title: "Listo", body: "Research", data: { task: "Research" }, read: false });
     await call(markRead, { id: item!.id }, bob);
     expect((await call(inbox, {})).items[0]?.read).toBe(false);
     await call(markRead, { id: item!.id });
@@ -380,14 +390,80 @@ describeDb("platform on Postgres", () => {
 
   test("signing out releases the phone's Apple tokens with its Expo token, and no one else's", async () => {
     const apple = (n: number, deviceId: string) => ({
-      provider: "apns-widget" as const, token: String(n).repeat(64), platform: "ios" as const, deviceId,
+      provider: "apns-widget" as const, token: String(n).repeat(64), platform: "ios" as const, deviceId, revision: ++revision,
     });
     await call(registerToken, registration(1));
     await call(registerToken, apple(1, "device-1"));
     await call(registerToken, apple(2, "device-2"));
     await call(registerToken, apple(3, "device-1"), bob);
-    await call(unregisterToken, { provider: "expo", token: token(1) }, null);
+    await call(unregisterToken, release(1), null);
     expect(Object.fromEntries((await tokens()).map((row) => [row.token.slice(0, 1), row.user_id])))
       .toEqual({ 1: null, 2: "alice", 3: "bob", E: null });
+  });
+
+  test("a release or a registration that arrives late changes nothing", async () => {
+    await call(registerToken, registration(1));
+    const lateRelease = release(1);
+    const lateRegistration = registration(1);
+    await call(registerToken, registration(1), bob);
+    await call(unregisterToken, lateRelease, null);
+    await call(registerToken, lateRegistration, alice);
+    expect(await tokens()).toEqual([{ token: token(1), user_id: "bob" }]);
+
+    // Given up by the phone, released, and only then received.
+    const abandoned = registration(2);
+    await call(unregisterToken, release(2), null);
+    await call(registerToken, abandoned, alice);
+    expect((await tokens())[1]).toEqual({ token: token(2), user_id: null });
+    await call(registerToken, registration(2), bob);
+    expect((await tokens())[1]).toEqual({ token: token(2), user_id: "bob" });
+  });
+
+  test("the next person's registration takes the last one's Apple tokens from the phone too", async () => {
+    await call(registerToken, registration(1));
+    await call(registerToken, { provider: "apns-widget", token: "a".repeat(64), platform: "ios", deviceId: "device-1", revision: ++revision });
+    await call(registerToken, registration(1), bob);
+    expect(await tokens()).toEqual([{ token: token(1), user_id: "bob" }, { token: "a".repeat(64), user_id: null }]);
+  });
+
+  test("a receipt about an earlier registration does not remove the one made since", async () => {
+    await call(registerToken, registration(1));
+    fetcher.mockResolvedValueOnce(Response.json({ data: [{ status: "ok", id: "one" }] }));
+    await call(enqueue, {});
+    await runtime.sweep();
+    clock += 900_000;
+    fetcher.mockImplementationOnce(async () => {
+      await call(registerToken, registration(1));
+      return Response.json({ data: { one: { status: "error", details: { error: "DeviceNotRegistered" } } } });
+    });
+    await runtime.sweep();
+    expect(await tokens()).toEqual([{ token: token(1), user_id: "alice" }]);
+  });
+
+  test("a phone that has not registered for 90 days gets nothing until it does", async () => {
+    await call(registerToken, registration(1));
+    clock += 91 * 86_400_000;
+    await call(enqueue, {});
+    await runtime.sweep();
+    expect(fetcher).not.toHaveBeenCalled();
+    await call(registerToken, registration(1));
+    await call(enqueue, {});
+    await runtime.sweep();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  test("a delivery sent twice replaces itself on the phone", async () => {
+    await call(registerToken, registration(1));
+    await call(registerToken, { ...registration(2), platform: "android" });
+    await call(enqueue, {});
+    await runtime.sweep({ limit: 1 });
+    failSettlement = true;
+    await expect(runtime.sweep()).rejects.toThrow("simulated lost settlement");
+    clock += 30_001;
+    await runtime.sweep();
+    const [first, second] = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)) as { tag: string; collapseId?: string }[]);
+    expect(second).toEqual(first);
+    expect(first!.every(({ tag }) => /^[0-9a-f-]{36}$/.test(tag))).toBe(true);
+    expect(first!.map(({ tag, collapseId }) => collapseId === tag).sort()).toEqual([false, true]);
   });
 });

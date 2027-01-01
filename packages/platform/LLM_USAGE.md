@@ -9,8 +9,9 @@
   to the runtime and start the outbox sweeper. Pass the app's trusted IP
   resolver to `createHttpHandler`.
 - Queue `push.notify` with `{ kind, to, data, exceptDeviceId? }` from the
-  operation that changes the underlying state. Send JSON data suitable for the
-  recipient's lock screen. Use `exceptDeviceId` when the initiating device
+  operation that changes the underlying state. A kind whose
+  `strings` quote data declares `push`: the words (and data) for a lock screen
+  that may be someone else's by the time it arrives. Use `exceptDeviceId` when the initiating device
   already shows the change.
 - Create the native client once with `createPushClient(options)`. Supply
   `opsForUser(subject)` bound to that subject's credential. Mount

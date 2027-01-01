@@ -11,7 +11,7 @@ import { Switch } from "@mrmeg/expo-ui/components/Switch";
 import { notify } from "@mrmeg/expo-ui/state";
 
 import { opsClient } from "@/client/lib/ops/client";
-import { pushPermission, requestPushPermission, type PushPermission } from "@/client/lib/push";
+import { onPushChange, pushPermission, requestPushPermission, type PushPermission } from "@/client/lib/push";
 import { defaultQuietHours, formatWallTime } from "@/client/logic/notifications/quietHours";
 import { pushPreferences, pushSetPreference, pushSetQuietHours } from "@/core/notifications/operations";
 
@@ -132,12 +132,15 @@ function DeviceRow() {
       pushPermission().then((value) => current && setPermission(value), () => current && setPermission("unavailable"));
     };
     read();
+    // The phone was registered after all, or could not be.
+    const unlisten = onPushChange(read);
     // Back from the system's settings, where it may have changed.
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") read();
     });
     return () => {
       current = false;
+      unlisten();
       subscription.remove();
     };
   }, []);
@@ -160,9 +163,16 @@ function DeviceRow() {
         <ItemTitle>{t("notifications.device")}</ItemTitle>
         <ItemDescription>{t(permission === null ? "notifications.loading" : `notifications.permission.${permission}`)}</ItemDescription>
       </ItemContent>
-      {permission === "ask" ? (
+      {permission === "ask" || permission === "unregistered" ? (
         <ItemActions>
-          <Button size="sm" text={t("notifications.allow")} loading={asking} onPress={() => void ask()} testID="notifications-allow" />
+          <Button
+            size="sm"
+            preset={permission === "ask" ? "default" : "outline"}
+            text={t(permission === "ask" ? "notifications.allow" : "notifications.tryAgain")}
+            loading={asking}
+            onPress={() => void ask()}
+            testID="notifications-allow"
+          />
         </ItemActions>
       ) : permission === "blocked" ? (
         <ItemActions>
