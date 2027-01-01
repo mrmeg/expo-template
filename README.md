@@ -250,6 +250,24 @@ own database. With a database, operations count domain events (`task_completed`)
 on the server whether or not the flag is set:
 [`docs/server-guide.md`](docs/server-guide.md#analytics).
 
+### Dictation
+
+The Tasks demo's title field has a microphone (`TextInput`'s `dictation`).
+What leaves the device depends on where it runs:
+
+| Where | Who hears it |
+|---|---|
+| A phone or browser that recognises the language itself | Nobody: it stays on the device |
+| iOS, for a language the phone cannot do | Apple, after iOS asks |
+| Android and web without on-device recognition | The system's or browser's service, such as Google, after the app asks |
+| No recogniser at all | No microphone button, unless `OPENAI_API_KEY` is set: then OpenAI, through this app's server, after the app asks |
+
+No recording is kept. The text OpenAI returns stays in the operations journal for
+30 days. An app that wants none of this removes the `expo-speech-recognition`
+plugin and package and the two props. Details:
+[`TextInput`](packages/ui/docs/components/TextInput.md#dictation) and
+[the server side](docs/server-guide.md#speech-to-text).
+
 ### Email
 
 `@mrmeg/email` renders branded HTML and plain-text email from one brand object

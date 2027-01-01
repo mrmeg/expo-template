@@ -1825,6 +1825,11 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   the row's `ItemTitle` as its accessible name; pass `accessibilityLabel` only
   when the title is the wrong name.
 - Forms: fields span the column, grouped under section headers.
+- `TextInput dictation` is for fields where people write sentences (a note, a
+  message, a task), not names, codes, emails or search. It needs the optional
+  peer `expo-speech-recognition` on native, and may send a voice to a service
+  after asking: read [where a voice goes](docs/components/TextInput.md#where-a-voice-goes)
+  before you turn it on, and never skip or reword away the question.
 - Primary content (photos, QR codes, maps, media, charts) sizes to the column
   (`width: "100%"` with `aspectRatio`, or a size computed from the column)
   rather than floating at a fixed size in whitespace. A photo library is a grid
