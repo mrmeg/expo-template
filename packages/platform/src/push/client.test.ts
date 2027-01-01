@@ -259,3 +259,19 @@ test("a kind whose words quote data must say what the push may show", () => {
   expect(() => defineNotification({ kind: "quoting", strings, push: { strings: {} } })).toThrow("localized strings");
   expect(defineNotification({ kind: "quoting", strings, push: { strings: { en: { title: "Done", body: "" } } } }).kind).toBe("quoting");
 });
+
+test("every revision is above the last, for the app's own tokens too and with the clock set back", async () => {
+  const { options, notifications, call } = setup();
+  await notifications.requestPermissionsAsync();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(1_000);
+  try {
+    const client = createPushClient(options);
+    await client.registerForPush();
+    clock.mockReturnValue(10);
+    const own = await Promise.all([client.nextRevision(), client.nextRevision()]);
+    await createPushClient(options).registerForPush();
+    expect([revisionOf(call, 0), ...own, revisionOf(call, 1)]).toEqual([1_000, 1_001, 1_002, 1_003]);
+  } finally {
+    clock.mockRestore();
+  }
+});

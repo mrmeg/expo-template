@@ -6,6 +6,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 const mockExtra: { eas?: { projectId: string } } = {};
 const mockToken = { current: "" };
 const mockOffline = { current: false };
+/** What the next calls wait for, in order, before they answer or fail. */
+const mockAnswers: Promise<void>[] = [];
 const mockCalls: { name: string; auth: string | null; body: Record<string, unknown> }[] = [];
 const mockNotifications = {
   DEFAULT_ACTION_IDENTIFIER: "default",
@@ -40,6 +42,7 @@ jest.mock("@/client/lib/ops/client", () => {
           auth: new Headers(init.headers).get("authorization"),
           body: JSON.parse(String(init.body)),
         });
+        await mockAnswers.shift();
         return Response.json({ data: { ok: true }, journalId: null });
       },
     }),
@@ -57,6 +60,7 @@ const load = () => {
 beforeEach(async () => {
   jest.clearAllMocks();
   mockCalls.length = 0;
+  mockAnswers.length = 0;
   mockExtra.eas = { projectId: "project" };
   mockOffline.current = false;
   mockToken.current = jwt("alice");
@@ -171,6 +175,32 @@ test("while the app is open, only the signed-in person's notifications show, and
   await settle();
 });
 
+type Handler = (value: unknown) => Promise<{ shouldShowBanner: boolean }>;
+const handler = () => (mockNotifications.setNotificationHandler.mock.calls.at(-1)![0] as { handleNotification: Handler }).handleNotification;
+
+test("signed out and saved as nobody's, a phone the server still has as someone's is made nobody's again", async () => {
+  const push = load();
+  push.setPushUser("alice");
+  await settle();
+  await push.releasePush();
+  push.setPushUser(null);
+  await settle();
+  mockCalls.length = 0;
+  expect(await handler()(notification("alice"))).toMatchObject({ shouldShowBanner: false });
+  await settle();
+  expect(mockCalls).toMatchObject([{ name: "push.registerToken", auth: null, body: { deviceId: "device-1" } }]);
+});
+
+test("a notification that arrives before the session is read waits for it", async () => {
+  const push = load();
+  await push.pushPermission();
+  const shown = handler()(notification("alice"));
+  await settle();
+  push.setPushUser("alice");
+  expect(await shown).toMatchObject({ shouldShowBanner: true });
+  await settle();
+});
+
 test("the last person's notifications leave the lock screen with them", async () => {
   mockNotifications.getPresentedNotificationsAsync.mockResolvedValue([notification("alice")]);
   const push = load();
@@ -264,6 +294,29 @@ describe("while the app is open", () => {
     await push.releasePush();
     await comeBack();
     expect(mockCalls.map(({ name }) => name)).toEqual(["push.registerToken", "push.unregisterToken"]);
+    stop();
+  });
+
+  test("a registration that succeeds does not hide a newer one that failed", async () => {
+    const later = jest.spyOn(global, "setTimeout");
+    const { push, language } = loadWithAppState();
+    await language.init({ lng: "en", resources: {} });
+    let answer!: () => void;
+    mockAnswers.push(new Promise((resolve) => { answer = resolve; }), Promise.reject(new TypeError("Network request failed")));
+    push.setPushUser("alice");
+    const stop = push.startPush();
+    await settle();
+    await language.changeLanguage("es");
+    answer();
+    await settle();
+    expect(mockCalls.map(({ body }) => body.locale)).toEqual(["en", "es"]);
+    expect(await push.pushPermission()).toBe("unregistered");
+    const again = later.mock.calls.find(([, ms]) => ms === 5_000)![0] as () => void;
+    later.mockRestore();
+    again();
+    await settle();
+    expect(mockCalls.map(({ body }) => body.locale)).toEqual(["en", "es", "es"]);
+    expect(await push.pushPermission()).toBe("granted");
     stop();
   });
 });

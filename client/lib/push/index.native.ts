@@ -33,6 +33,8 @@ const RELEASE_TIMEOUT_MS = 3_000;
 /** After a failure: 5 seconds, then twice as long each time, up to 5 minutes. */
 const RETRY_MS = 5_000;
 const MAX_RETRY_MS = 300_000;
+/** Expo drops a notification its handler has not answered for in 3 seconds. */
+const IDENTIFY_MS = 2_000;
 
 const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
 
@@ -40,6 +42,10 @@ const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectI
 let userId: string | null | undefined;
 /** Set once the server has this device as `userId` has it, so it is not told again. */
 let synced = false;
+/** The newest try to tell the server. An older one that answers later decides nothing. */
+let attempt = 0;
+/** Someone else's notification arrived, so the server has this phone wrong whatever is saved here. */
+let stray = false;
 /** Between `releasePush()` and the next `setPushUser()`: the person is leaving. */
 let leaving = false;
 /** The last try to tell the server failed; another is on its way. */
@@ -49,6 +55,16 @@ let retry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 let deviceId: Promise<string> | undefined;
 let client: Promise<PushClient> | undefined;
+let identify!: () => void;
+/** Settles with the first `setPushUser`. */
+const identified = new Promise<void>((resolve) => { identify = resolve; });
+
+/** When `work` is done, or after `ms` without it. */
+async function settled(work: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([work, new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); })]);
+  clearTimeout(timer);
+}
 
 type Notifications = typeof import("expo-notifications");
 let notifications: Notifications | undefined;
@@ -59,10 +75,13 @@ function loadNotifications(): Notifications {
   // One that arrives while the app is open still shows, without a sound.
   loaded.setNotificationHandler({
     handleNotification: async ({ request }) => {
+      // At launch the session may still be on its way: whose it is can wait a moment.
+      if (userId === undefined && !isNotificationFor(userId, request.content.data)) await settled(identified, IDENTIFY_MS);
       const mine = isNotificationFor(userId, request.content.data);
       // The server still has this phone as someone else's: tell it again.
       if (!mine && userId !== undefined) {
         synced = false;
+        stray = true;
         syncDevice();
       }
       return { shouldShowBanner: mine, shouldShowList: mine, shouldPlaySound: false, shouldSetBadge: false };
@@ -129,6 +148,7 @@ function setFailed(next: boolean): void {
 }
 
 function tryLater(): void {
+  synced = false;
   setFailed(true);
   clearTimeout(retry);
   retry = setTimeout(syncDevice, Math.min(RETRY_MS * 2 ** failures++, MAX_RETRY_MS));
@@ -140,21 +160,30 @@ function tryLater(): void {
  * registration is still the last person's, and they would go on being
  * notified. A failure is tried again while the app is open, without waiting
  * for the person to leave it and come back.
+ *
+ * Tries can overlap (a return to the app, another language), and only the
+ * newest one's answer counts: the older success says nothing about what the
+ * newer one failed to tell.
  */
 function syncDevice(): void {
   clearTimeout(retry);
   if (!projectId || userId === undefined || synced || leaving) return;
   const person = userId;
+  const mine = ++attempt;
+  const wrong = stray;
   void pushClient()
     .then(async (push) => {
-      const done = person === null ? await push.unregister().then(() => true) : await push.registerForPush();
-      if (person !== userId || leaving) return;
+      // Signed out, `unregister` stops at a phone that is saved as nobody's.
+      // When the server shows otherwise, registering it for nobody corrects that.
+      const done = person === null && !wrong ? await push.unregister().then(() => true) : await push.registerForPush();
+      if (mine !== attempt || person !== userId || leaving) return;
       synced = done;
+      if (done) stray = false;
       setFailed(false);
     })
     .catch((error) => {
       logDev("Push: could not update this device:", error);
-      if (person !== userId || leaving) return;
+      if (mine !== attempt || person !== userId || leaving) return;
       tryLater();
     });
 }
@@ -175,6 +204,7 @@ export function setPushUser(next: string | null): void {
     setFailed(false);
   }
   userId = next;
+  identify();
   syncDevice();
   dismissForeign();
 }
@@ -230,11 +260,15 @@ export async function pushPermission(): Promise<PushPermission> {
 /** The system's question. Call it from a press only. Throws when the device cannot be registered. */
 export async function requestPushPermission(): Promise<PushPermission> {
   if (!projectId) return "unavailable";
+  const mine = ++attempt;
   try {
-    synced = await (await pushClient()).requestPermission();
-    setFailed(false);
+    const done = await (await pushClient()).requestPermission();
+    if (mine === attempt) {
+      synced = done;
+      setFailed(false);
+    }
   } catch (error) {
-    tryLater();
+    if (mine === attempt) tryLater();
     throw error;
   }
   return pushPermission();
@@ -245,14 +279,13 @@ export async function releasePush(): Promise<void> {
   if (!projectId || !userId) return;
   const person = userId;
   leaving = true;
+  attempt++;
   synced = false;
   clearTimeout(retry);
   const release = pushClient()
     .then((push) => push.unregister(person))
     .catch((error) => logDev("Push: could not release this device:", error));
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([release, new Promise<void>((resolve) => { timer = setTimeout(resolve, RELEASE_TIMEOUT_MS); })]);
-  clearTimeout(timer);
+  await settled(release, RELEASE_TIMEOUT_MS);
 }
 
 /** This installation's id, for a write that notifies the person's other devices. */

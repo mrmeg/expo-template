@@ -86,8 +86,12 @@ detaches that subject's token. Signed-out unregister detaches by exact token,
 provider and `deviceId`. Both, and registration, carry a `revision`: the server
 ignores one that is not later than what it last heard from that installation, so
 a request that arrives late cannot undo the next person's. `createPushClient`
-numbers its own; for the Apple tokens an app registers itself, send `Date.now()`. Unregistering
-an Expo token also detaches that person's Live Activity and widget tokens on the same `deviceId`, and so does registering the phone for someone else. All return
+numbers its own; for an Apple token the app registers itself, send
+`await client.nextRevision()`, which counts on from there. Across two
+installation ids there is no such order, so a request still on its way when the
+app's storage was cleared can win over the new installation's. Unregistering
+an Expo token also detaches that person's Live Activity and widget tokens on the same `deviceId`, and so does registering the phone for someone else. An Apple token numbered before
+that release or change of hands is not attached when it arrives after it. All return
 the same acknowledgment regardless of the current owner. Registration and
 unregistration journal only an input digest.
 

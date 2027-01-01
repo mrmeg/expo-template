@@ -426,6 +426,29 @@ describeDb("platform on Postgres", () => {
     expect(await tokens()).toEqual([{ token: token(1), user_id: "bob" }, { token: "a".repeat(64), user_id: null }]);
   });
 
+  test("an Apple token that arrives after its phone was released or changed hands attaches nobody", async () => {
+    const apple = (letter: string) => ({
+      provider: "apns-widget" as const, token: letter.repeat(64), platform: "ios" as const, deviceId: "device-1", revision: ++revision,
+    });
+    const owners = async () => Object.fromEntries((await tokens()).map((row) => [row.token.slice(0, 1), row.user_id]));
+    await call(registerToken, registration(1));
+    const beforeRelease = apple("a");
+    await call(unregisterToken, release(1));
+    expect(await call(registerToken, beforeRelease)).toEqual({ ok: true });
+    expect(await owners()).toEqual({ E: null });
+
+    const beforeBob = apple("b");
+    await call(registerToken, registration(1), bob);
+    await call(registerToken, beforeBob);
+    expect(await owners()).toEqual({ E: "bob" });
+    // His own may arrive in any order, and a later one of anyone's counts.
+    const bobs = apple("c");
+    await call(registerToken, registration(1), bob);
+    await call(registerToken, bobs, bob);
+    await call(registerToken, apple("d"));
+    expect(await owners()).toEqual({ E: "bob", c: "bob", d: "alice" });
+  });
+
   test("a receipt about an earlier registration does not remove the one made since", async () => {
     await call(registerToken, registration(1));
     fetcher.mockResolvedValueOnce(Response.json({ data: [{ status: "ok", id: "one" }] }));

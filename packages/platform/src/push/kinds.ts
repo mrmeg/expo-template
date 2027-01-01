@@ -36,7 +36,9 @@ export interface NotificationKind<Data = NotificationData> {
    * may by then be in someone else's hands: a push accepted for one person can
    * still arrive after the phone has changed accounts. Required when `strings`
    * quote `data`: other words for the push (and, with `data`, fewer fields), or
-   * `"full"` to send it all. The inbox keeps `strings`, for its owner only.
+   * `"full"` to send it all. A tap has only what was sent: `route` and the
+   * actions' `input` get what `data` returned, not the fields it left out.
+   * The inbox keeps `strings`, for its owner only.
    */
   readonly push?: "full" | {
     readonly strings: Readonly<Record<string, NotificationStrings>>;

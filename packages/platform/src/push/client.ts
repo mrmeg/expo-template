@@ -66,6 +66,13 @@ export interface PushClient {
   unregister(leavingUserId?: string | null): Promise<void>;
   /** Take notifications for anyone but the current person off the lock screen and the notification list. */
   dismissForeign(): Promise<void>;
+  /**
+   * The `revision` for a Live Activity or widget token the app registers or
+   * releases itself. They share the phone's one count with its Expo token,
+   * because releasing that one releases them: numbered apart, the server could
+   * take a new registration for one that came late.
+   */
+  nextRevision(): Promise<number>;
   handleResponse(response: NotificationResponse): Promise<void>;
   start(): () => void;
 }
@@ -115,6 +122,7 @@ export function createPushClient(options: PushClientOptions): PushClient {
   const kinds = notificationKinds(options.kinds);
   const registrationKey = `expo-platform:${projectId ?? ""}:registration`;
   const responsesKey = `expo-platform:${projectId ?? ""}:responses`;
+  const revisionKey = `expo-platform:${projectId ?? ""}:revision`;
   let module: Promise<NotificationsModule | null> | undefined;
   let categories: Promise<void> | undefined;
   const notifications = () => {
@@ -124,6 +132,13 @@ export function createPushClient(options: PushClientOptions): PushClient {
   const serialize = queue();
   // Its own queue: a tap does not wait for a registration on a slow connection.
   const inResponseOrder = queue();
+  const counted = queue();
+  /** A clock reading, raised above the last one used, which a clock set back would otherwise repeat. */
+  const nextRevision = () => counted(async () => {
+    const next = Math.max(Date.now(), Number(await storage.getItem(revisionKey) ?? 0) + 1 || 0);
+    await storage.setItem(revisionKey, String(next));
+    return next;
+  });
   async function registration(): Promise<Registration | null> {
     const value = JSON.parse(await storage.getItem(registrationKey) ?? "null") as unknown;
     if (!record(value) || !(value.userId === null || typeof value.userId === "string") || typeof value.token !== "string") return null;
@@ -135,8 +150,7 @@ export function createPushClient(options: PushClientOptions): PushClient {
    * takes a later revision, so the server can refuse whichever arrives late.
    */
   async function claim(userId: string | null, token: string): Promise<Registration> {
-    const last = (await registration())?.revision ?? 0;
-    const next = { userId, token, revision: Math.max(Date.now(), last + 1) };
+    const next = { userId, token, revision: await nextRevision() };
     await storage.setItem(registrationKey, JSON.stringify(next));
     return next;
   }
@@ -271,6 +285,7 @@ export function createPushClient(options: PushClientOptions): PushClient {
         if (!isNotificationFor(getUserId(), request.content.data)) await n.dismissNotificationAsync(request.identifier);
       }
     },
+    nextRevision,
     handleResponse,
     start: () => {
       let stopped = false;
