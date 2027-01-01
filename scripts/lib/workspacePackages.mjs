@@ -20,6 +20,7 @@ export const WORKSPACE_PACKAGES = {
   analytics: { dir: "packages/analytics" },
   ops: { dir: "packages/ops" },
   email: { dir: "packages/email" },
+  platform: { dir: "packages/platform" },
 };
 
 /** Short names in table order: the order gates and plans run in. */

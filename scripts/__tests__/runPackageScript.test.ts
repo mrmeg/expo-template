@@ -41,7 +41,7 @@ function resolve(args: string[]): { status: number; stdout: string; stderr: stri
 
 const print = (args: string[]) => resolve(["--print", ...args]).stdout.trim();
 
-const PACKAGE_SLUGS = ["ui", "media", "purchases", "lint", "metro", "analytics", "ops", "email"];
+const PACKAGE_SLUGS = ["ui", "media", "purchases", "lint", "metro", "analytics", "ops", "email", "platform"];
 /** The packages that predate `pkg` and keep root aliases; later packages have none. */
 const SHIM_PACKAGES = ["ui", "media", "purchases", "lint"];
 const TASK_NAMES = ["typecheck", "test", "build", "pack", "consumer-smoke", "release"];
@@ -110,6 +110,12 @@ const EXPECTED: Record<string, string> = {
   "email pack": "bun run --cwd packages/email publish:dry-run",
   "email consumer-smoke": "node scripts/check-package-consumer.mjs email",
   "email release": "node scripts/release-package.mjs email",
+  "platform typecheck": "bun run --cwd packages/platform typecheck",
+  "platform test": "bun run --cwd packages/platform test",
+  "platform build": "bun run --cwd packages/platform build",
+  "platform pack": "bun run --cwd packages/platform publish:dry-run",
+  "platform consumer-smoke": "node scripts/check-package-consumer.mjs platform",
+  "platform release": "node scripts/release-package.mjs platform",
 };
 
 describe("run-package-script resolves every package task", () => {
@@ -154,7 +160,7 @@ describe("run-package-script argument validation", () => {
 
     expect(result.status).toBe(1);
     expect(`${result.stdout}${result.stderr}`).toMatch(/unknown package "nope"/i);
-    expect(`${result.stdout}${result.stderr}`).toContain("analytics, email, lint, media, metro, ops, purchases, ui");
+    expect(`${result.stdout}${result.stderr}`).toContain("analytics, email, lint, media, metro, ops, platform, purchases, ui");
   });
 
   it("rejects an unknown task and names the valid ones", () => {

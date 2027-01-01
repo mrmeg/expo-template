@@ -220,6 +220,30 @@
         "eslint",
       ],
     },
+    "packages/platform": {
+      "name": "@mrmeg/expo-platform",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "postgres": "^4.3.0",
+        "typescript": "~6.0.3",
+      },
+      "peerDependencies": {
+        "@mrmeg/ops": "^0.4.0",
+        "expo": "*",
+        "expo-notifications": "*",
+        "react": ">=19",
+        "react-native": "*",
+      },
+      "optionalPeers": [
+        "expo",
+        "expo-notifications",
+        "react",
+        "react-native",
+      ],
+    },
     "packages/purchases": {
       "name": "@mrmeg/expo-purchases",
       "version": "0.1.0",
@@ -898,6 +922,8 @@
     "@mrmeg/expo-media": ["@mrmeg/expo-media@workspace:packages/media"],
 
     "@mrmeg/expo-metro": ["@mrmeg/expo-metro@workspace:packages/metro"],
+
+    "@mrmeg/expo-platform": ["@mrmeg/expo-platform@workspace:packages/platform"],
 
     "@mrmeg/expo-purchases": ["@mrmeg/expo-purchases@workspace:packages/purchases"],
 

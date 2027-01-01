@@ -31,10 +31,11 @@ Sections, in order:
 9. @mrmeg/expo-analytics Usage — import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API
 10. @mrmeg/ops Usage — import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs
 11. @mrmeg/email Usage — imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms
-12. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
-13. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command
-14. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
-15. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
+12. @mrmeg/expo-platform Usage — push registration, notification kinds, server delivery, app links, calendar export and iOS scene support
+13. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
+14. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command
+15. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
+16. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
 
 ---
 
@@ -3692,6 +3693,12 @@ the package ships no database driver.
   Returning a whole row is fine: unlisted columns are stripped.
 - **Use `ctx.db`, never the app's global `db`,** inside a handler: it is the
   call's transaction. Read the time from `ctx.now()`.
+- Pass `{ delaySeconds }` to `ctx.effects.enqueue` or `meta.enqueue`. A
+  follow-up queued by an effect handler commits with its successful settlement.
+  Throw `PermanentEffectError` with a log-safe reason to skip retries.
+- Use `ctx.query(sql, params)` for portable SQL in a handler's transaction.
+  Mark transactional writes without confirmation or undo as `sensitiveInput`
+  if their operation journals should store only an input digest.
 - **Side effects go through the outbox:** `ctx.effects.enqueue(effect, input)`,
   never an email or HTTP call inside the handler (the transaction may retry).
   An effect may run more than once: dedupe on `meta.id`. An outside call whose
@@ -3845,6 +3852,39 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
 - Amounts and dates are preformatted strings in the reader's locale.
 - The package sends nothing and keeps no log: retries, suppression and storage
   belong to the app's transport.
+
+---
+
+<!-- Source: packages/platform/LLM_USAGE.md -->
+<!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/platform/LLM_USAGE.md -->
+
+# Using @mrmeg/expo-platform
+
+- Import `defineNotification`, `notificationAction` and the push operation
+  definitions from `@mrmeg/expo-platform/push`. Place definitions in core
+  and server bindings in the server layer.
+- Pass the app's ops adapter and kinds to
+  `createPushServer({ adapter, kinds })` from `@mrmeg/expo-platform/push/server`.
+  Run `await push.install()`. Add `...push.operations` and `...push.effects`
+  to the runtime and start the outbox sweeper. Pass the app's trusted IP
+  resolver to `createHttpHandler`.
+- Queue `push.notify` with `{ kind, to, data, exceptDeviceId? }` from the
+  operation that changes the underlying state. Send JSON data suitable for the
+  recipient's lock screen. Use `exceptDeviceId` when the initiating device
+  already shows the change.
+- Create the native client once with `createPushClient(options)`. Supply
+  `opsForUser(subject)` bound to that subject's credential. Mount
+  `usePush(client)` or call `client.start()` and retain its cleanup.
+  Call `requestPermission()` on a user action, `registerForPush()` when
+  refreshing an authorized registration, and `unregister(leavingUserId)`
+  during sign-out.
+- The settings operations are `preferences`, `setPreference` and
+  `setQuietHours`. `preferences` returns `{ kinds, quietHours }`.
+  Set `quietHours: null` to clear them. Use `inbox` and `markRead` for
+  optional inbox rows.
+- Import `createWellKnownHandler` from `/links`, `buildIcs` from
+  `/calendar`, and use `"@mrmeg/expo-platform/plugins"` in Expo config.
+  See the [README](README.md) for APNs credentials, effect inputs and calendar rules.
 
 ---
 

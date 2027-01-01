@@ -57,7 +57,7 @@ stops matching `bun run verify --list`. Rerun any gate on its own as
 | 15 | `gen --check` | Every generated artifact is fresh: icon builtins and Lucide snapshot, app and tab icon modules, template and block registries, `@mrmeg/expo-ui` component docs (`LLM_USAGE.md` index, `docs/components/index.md`, `llms-full.md`), `llms-full.txt` / `llms-examples.txt`. Fix with `bun run gen` |
 | 16 | `ops:snapshot:check` | Released operation definitions (`core/index.ts`) changed only by addition against `core/operations.snapshot.json`; rewrite it with `bun run ops:snapshot` on release |
 | 17 | `docs:versions:check` | In `README.md`, `AGENTS.md` and `llms.txt`: version claims match `package.json`, the counts of component families, screen templates and blocks match their folders, `README.md` and `llms.txt` name every workspace package, and `README.md` and `AGENTS.md` link every `docs/*.md` |
-| 18 | `test:ci` | `jest --ci --forceExit`, no coverage (`bun run test:coverage` when you want the report). `--forceExit` because some suites leave timers that hold a single-worker run open for minutes. The app's, `@mrmeg/expo-analytics`' and `@mrmeg/ops`' database suites (`*.db.test.ts`) skip unless `TEMPLATE_TEST_DATABASE_URL`, `ANALYTICS_TEST_DATABASE_URL` and `OPS_TEST_DATABASE_URL` are set; CI sets all three with `REQUIRE_TEST_DB=1`, so there they fail instead of skipping (`bun run db:local` starts a local scratch Postgres for the app's, `packages/ops/scripts/pg.sh up` one for the packages') |
+| 18 | `test:ci` | `jest --ci --forceExit`, no coverage (`bun run test:coverage` when you want the report). `--forceExit` because some suites leave timers that hold a single-worker run open for minutes. The app, analytics, ops and platform database suites (`*.db.test.ts`) skip unless `TEMPLATE_TEST_DATABASE_URL`, `ANALYTICS_TEST_DATABASE_URL`, `OPS_TEST_DATABASE_URL` and `PLATFORM_TEST_DATABASE_URL` are set; CI sets all four with `REQUIRE_TEST_DB=1`, so there they fail instead of skipping (`bun run db:local` starts a local scratch Postgres for the app's, `packages/ops/scripts/pg.sh up` one for the packages') |
 <!-- verify-gates:end -->
 
 `bun run verify --bail` stops at the first failure; `--max-workers <n>` caps
@@ -66,7 +66,7 @@ jest's workers on a shared machine.
 ## Packages
 
 Package tasks run through one runner, for every package in
-`scripts/lib/workspacePackages.mjs` (`ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email`):
+`scripts/lib/workspacePackages.mjs` (`ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email`, `platform`):
 
 ```bash
 bun run pkg <package> typecheck|test|build|pack|consumer-smoke|release
@@ -75,7 +75,7 @@ bun run pkg ui release -- --patch            # bump + every gate, no publish
 
 The older `<package>:<task>` root scripts remain as shims over the same runner
 for automation outside this repo (packages added since, `metro`,
-`analytics`, `ops` and `email`, have none); docs and scripts in the repo use `pkg`.
+`analytics`, `ops`, `email` and `platform` have none); docs and scripts in the repo use `pkg`.
 
 `release` bumps the version, runs the package's gates, packs one tarball, and
 runs the consumer smoke against it; `--publish` then publishes that tarball.
@@ -99,7 +99,7 @@ bun run test:coverage                    # the same run with a coverage report
 
 - Tests live in `__tests__/` directories next to source, or as `*.test.ts(x)` siblings.
 - `bun run verify` runs the suite as its last gate.
-- Coverage (`bun run test:coverage`) spans `client/**`, `app/api/**`, `server/**`, `shared/**`, `packages/ui/src/**`, `packages/media/src/**`, `packages/purchases/src/**`, `packages/analytics/src/**`, `packages/ops/src/**`, and `packages/email/src/**`, so route-level seams (CORS, rate limiting, auth bootstrap, media storage, billing) stay observable — not just UI code.
+- Coverage (`bun run test:coverage`) spans `client/**`, `app/api/**`, `server/**`, `shared/**`, `packages/ui/src/**`, `packages/media/src/**`, `packages/purchases/src/**`, `packages/analytics/src/**`, `packages/ops/src/**`, `packages/email/src/**` and `packages/platform/src/**`, so route-level seams (CORS, rate limiting, auth bootstrap, media storage, billing) stay observable — not just UI code.
 - Need a stable theme without mounting providers? `import "@/test/mockTheme";` at the top of the file mocks `useTheme` with a fixed light-scheme palette.
 - Keep coverage on reusable surfaces: design-system primitives (Card, Badge, EmptyState, Skeleton, RadioGroup, …), the form primitive trio (`FormProvider` + `FormTextInput` + `FormCheckbox`), and screen templates (Welcome, Error, List, …). Avoid snapshot-only tests — assert visible behaviour or interaction outcomes.
 

@@ -1,0 +1,95 @@
+{
+  "name": "@mrmeg/expo-platform",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Expo push notifications, app link associations, calendar files and iOS scene lifecycle.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrmeg/expo-template.git",
+    "directory": "packages/platform"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LLM_USAGE.md",
+    "LICENSE"
+  ],
+  "exports": {
+    "./push": {
+      "@mrmeg/source": {
+        "browser": "./src/push/index.ts",
+        "react-native": "./src/push/index.native.ts",
+        "default": "./src/push/index.ts"
+      },
+      "types": "./dist/push/index.d.ts",
+      "browser": "./dist/push/index.js",
+      "react-native": "./dist/push/index.native.js",
+      "default": "./dist/push/index.js"
+    },
+    "./push/server": {
+      "@mrmeg/source": "./src/push/server/index.ts",
+      "types": "./dist/push/server/index.d.ts",
+      "default": "./dist/push/server/index.js"
+    },
+    "./links": {
+      "@mrmeg/source": "./src/links.ts",
+      "types": "./dist/links.d.ts",
+      "default": "./dist/links.js"
+    },
+    "./calendar": {
+      "@mrmeg/source": "./src/calendar.ts",
+      "types": "./dist/calendar.d.ts",
+      "default": "./dist/calendar.js"
+    },
+    "./plugins": {
+      "@mrmeg/source": {
+        "types": "./src/plugins/index.d.cts",
+        "node": "./src/plugins/index.cjs"
+      },
+      "types": "./dist/plugins/index.d.cts",
+      "node": "./dist/plugins/index.cjs"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "jest --config ../../jest.config.js packages/platform/src --runInBand --watchman=false",
+    "test:db": "REQUIRE_TEST_DB=1 jest --config ../../jest.config.js --runInBand --watchman=false --testPathPatterns 'packages/platform/src/.*\\.db\\.test\\.ts$'",
+    "build": "bun run --cwd ../ops build && rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/fix-package-esm.mjs platform && mkdir -p dist/plugins && cp src/plugins/index.cjs src/plugins/index.d.cts dist/plugins/",
+    "publish:dry-run": "bun pm pack --dry-run"
+  },
+  "peerDependencies": {
+    "@mrmeg/ops": "^0.4.0",
+    "expo": "*",
+    "expo-notifications": "*",
+    "react": ">=19",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    },
+    "expo-notifications": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "postgres": "^4.3.0",
+    "typescript": "~6.0.3"
+  }
+}

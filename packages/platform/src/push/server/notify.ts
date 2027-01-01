@@ -1,0 +1,217 @@
+import { defineEffect, PermanentEffectError, type Logger, type OpsAdapter, type OpsTx } from "@mrmeg/ops/server";
+import * as z from "zod";
+import { renderNotification, type NotificationKind, type NotificationUrgency } from "../kinds";
+import type { PushPlatform, QuietHours } from "../operations";
+import { expoTicketId, expoTransport } from "./expo";
+import type { tableNames } from "./install";
+import { inQuietHours } from "./quietHours";
+
+import { DEFAULT_ANDROID_CHANNEL, PASSIVE_ANDROID_CHANNEL } from "../channels";
+const BATCH_SIZE = 100;
+const RECEIPT_DELAY_SECONDS = 900;
+const identifier = z.string().min(1).max(256);
+const dataSchema = z.record(z.string(), z.json());
+const notifyInput = z.object({
+  kind: z.string().min(1).max(80),
+  to: z.union([identifier, z.array(identifier).min(1).max(1000)]),
+  data: dataSchema,
+  exceptDeviceId: z.string().min(1).max(128).optional(),
+});
+export type NotifyInput = z.input<typeof notifyInput>;
+
+type Tables = ReturnType<typeof tableNames>;
+type Query = OpsTx<unknown>["query"];
+type Target = { id: string; generation: string; token: string };
+type Device = Omit<Target, "token"> & { user_id: string; platform: PushPlatform; locale: string | null; device_id: string };
+type Recipient = {
+  user_id: string;
+  locale: string | null;
+  enabled: boolean | null;
+  hours: QuietHours | null;
+};
+const targetReference = z.object({ id: z.uuid(), generation: z.uuid() });
+const message = targetReference.extend({
+  userId: identifier,
+  title: z.string(),
+  body: z.string(),
+  urgency: z.enum(["passive", "active", "time-sensitive"]),
+  channelId: z.string().optional(),
+  collapseId: z.string().optional(),
+  categoryId: z.string().optional(),
+  deliveryId: z.uuid(),
+});
+const receiptTarget = targetReference.extend({ ticketId: expoTicketId, token: z.string().max(256) });
+
+function urgencyFor(definition: NotificationKind, at: Date, hours: QuietHours | null): NotificationUrgency {
+  const urgency = definition.urgency ?? "active";
+  if (urgency === "time-sensitive" && definition.mutable === false) return urgency;
+  return inQuietHours(at, hours) ? "passive" : urgency;
+}
+
+export interface ExpoOptions {
+  fetch?: typeof fetch;
+  accessToken?: string;
+  now?: () => Date;
+  logger?: Pick<Logger, "warn">;
+}
+
+export function notifyEffects<Db>(
+  adapter: OpsAdapter<Db>,
+  tables: Tables,
+  kinds: ReadonlyMap<string, NotificationKind>,
+  { fetch: fetcher = globalThis.fetch, accessToken, now = () => new Date(), logger }: ExpoOptions,
+) {
+  const expo = expoTransport(fetcher, accessToken);
+  const warn = (count: number, phase: string) => {
+    if (count > 0) logger?.warn("Expo declined individual notifications", { count, phase });
+  };
+  const revoke = (query: Query, target: Target) => query(
+    `delete from ${tables.tokens} where id = $1::uuid and generation = $2::uuid and token = $3`,
+    [target.id, target.generation, target.token],
+  );
+
+  const checkReceipts = defineEffect({
+    name: "push.checkReceipts",
+    input: z.object({ tickets: z.array(receiptTarget).min(1).max(BATCH_SIZE), poll: z.number().int().min(0).max(3) }),
+    handler: async ({ tickets, poll }, meta) => {
+      const receipts = await expo.receipts(tickets.map(({ ticketId }) => ticketId));
+      const missing = tickets.filter(({ ticketId }) => !Object.hasOwn(receipts, ticketId));
+      const rejected = tickets.filter(({ ticketId }) => receipts[ticketId]?.status === "error");
+      if (rejected.length) {
+        await adapter.transaction("plain", async (tx) => {
+          for (const target of rejected) {
+            const result = receipts[target.ticketId];
+            if (result?.status === "error" && result.details?.error === "DeviceNotRegistered") {
+              await revoke((sql, params) => tx.query(sql, params), target);
+            }
+          }
+        });
+      }
+      warn(rejected.length, "receipt");
+      if (missing.length && poll < 3) meta.enqueue(checkReceipts, { tickets: missing, poll: poll + 1 }, { delaySeconds: RECEIPT_DELAY_SECONDS });
+      if (missing.length && poll === 3) logger?.warn("Expo receipts are missing", { count: missing.length });
+    },
+  });
+
+  const deliverExpo = defineEffect({
+    name: "push.deliverExpo",
+    input: z.object({ kind: z.string(), data: dataSchema, messages: z.array(message).min(1).max(BATCH_SIZE) }),
+    handler: async ({ kind, data, messages }, meta) => {
+      const result = await adapter.transaction("plain", async (tx) => {
+        // Keep the ownership check and send ordered against token registration.
+        // The request has a timeout and the batch locks in id order.
+        const rows = await tx.query<Target & { user_id: string }>(
+          `select id, generation, token, user_id from ${tables.tokens}
+            where id in (select value::uuid from jsonb_array_elements_text($1::text::jsonb))
+              and provider = 'expo' order by id for update`,
+          [JSON.stringify(messages.map(({ id }) => id))],
+        );
+        const current = new Map(rows.map((row) => [row.id, row]));
+        const valid = messages.flatMap((msg) => {
+          const row = current.get(msg.id);
+          return row?.user_id === msg.userId && row.generation === msg.generation ? [{ msg, row }] : [];
+        });
+        const receipts: z.input<typeof receiptTarget>[] = [];
+        if (!valid.length) return { receipts, rejected: 0 };
+        const tickets = await expo.send(valid.map(({ msg, row }) => ({
+          to: row.token,
+          title: msg.title,
+          body: msg.body,
+          data: { platformPush: { kind, data, recipientId: msg.userId, deliveryId: msg.deliveryId } },
+          ttl: 3600,
+          priority: msg.urgency === "passive" ? "normal" : "high",
+          interruptionLevel: msg.urgency,
+          ...(msg.urgency !== "passive" ? { sound: "default" } : {}),
+          channelId: msg.channelId,
+          categoryId: msg.categoryId,
+          collapseId: msg.collapseId,
+        })));
+        let rejected = 0;
+        for (const [i, ticket] of tickets.entries()) {
+          const row = valid[i]!.row;
+          if (ticket.status === "ok") {
+            receipts.push({ id: row.id, generation: row.generation, token: row.token, ticketId: ticket.id });
+          } else {
+            rejected += 1;
+            if (ticket.details?.error === "DeviceNotRegistered") await revoke((sql, params) => tx.query(sql, params), row);
+          }
+        }
+        return { receipts, rejected };
+      });
+      warn(result.rejected, "ticket");
+      if (result.receipts.length) meta.enqueue(checkReceipts, { tickets: result.receipts, poll: 0 }, { delaySeconds: RECEIPT_DELAY_SECONDS });
+    },
+  });
+
+  const notify = defineEffect({
+    name: "push.notify",
+    input: notifyInput,
+    handler: async ({ kind, to, data, exceptDeviceId }, meta) => {
+      const definition = kinds.get(kind);
+      if (!definition) throw new PermanentEffectError("Notification kind is not declared");
+      if (Buffer.byteLength(JSON.stringify(data)) > 2048) throw new PermanentEffectError("Notification data exceeds 2048 bytes");
+      const users = JSON.stringify(typeof to === "string" ? [to] : [...new Set(to)]);
+      const at = now();
+      const messages = await adapter.transaction("plain", async (tx) => {
+        const recipients = await tx.query<Recipient>(
+          `select r.user_id, preferred.locale, p.enabled,
+                  case when q.user_id is not null then
+                    json_build_object('start', q.start_time, 'end', q.end_time, 'timeZone', q.time_zone)
+                  end as hours
+             from jsonb_array_elements_text($1::text::jsonb) as r(user_id)
+             left join lateral (
+               select locale from ${tables.tokens} t where t.user_id = r.user_id and t.locale is not null
+               order by t.updated_at desc, t.id limit 1
+             ) preferred on true
+             left join ${tables.preferences} p on p.user_id = r.user_id and p.kind = $2
+             left join ${tables.quietHours} q on q.user_id = r.user_id`,
+          [users, kind],
+        );
+        const eligible = new Map(recipients.filter(({ enabled }) =>
+          (definition.mutable === false ? undefined : enabled) ?? definition.defaultOn ?? true,
+        ).map((row) => [row.user_id, row]));
+        if (!eligible.size) return [];
+        if (definition.inbox) {
+          for (const [userId, { locale }] of eligible) {
+            const { title, body } = renderNotification(definition, data, locale);
+            await tx.query(
+              `insert into ${tables.inbox} (id, outbox_id, user_id, kind, title, body, data)
+                 values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::text::jsonb)
+                 on conflict (outbox_id, user_id) do nothing`,
+              [crypto.randomUUID(), meta.id, userId, kind, title, body, JSON.stringify(data)],
+            );
+          }
+        }
+        const devices = await tx.query<Device>(
+          `select id, generation, user_id, platform, locale, device_id from ${tables.tokens}
+            where user_id in (select jsonb_array_elements_text($1::text::jsonb))
+              and provider = 'expo' and device_id is distinct from $2 order by id`,
+          [JSON.stringify([...eligible.keys()]), exceptDeviceId ?? null],
+        );
+        const collapseId = definition.collapseKey?.(data);
+        return devices.map((device) => {
+          const recipient = eligible.get(device.user_id)!;
+          const urgency = urgencyFor(definition, at, recipient.hours);
+          return {
+            id: device.id,
+            generation: device.generation,
+            userId: device.user_id,
+            ...renderNotification(definition, data, device.locale ?? recipient.locale),
+            urgency,
+            channelId: device.platform === "android"
+              ? urgency === "passive" ? PASSIVE_ANDROID_CHANNEL : definition.androidChannel?.id ?? DEFAULT_ANDROID_CHANNEL
+              : undefined,
+            categoryId: definition.actions?.length ? kind : undefined,
+            collapseId: collapseId && Buffer.byteLength(collapseId) <= 64 ? collapseId : undefined,
+            deliveryId: crypto.randomUUID(),
+          };
+        });
+      });
+      for (let offset = 0; offset < messages.length; offset += BATCH_SIZE) {
+        meta.enqueue(deliverExpo, { kind, data, messages: messages.slice(offset, offset + BATCH_SIZE) });
+      }
+    },
+  });
+
+  return { notify, deliverExpo, checkReceipts };
+}

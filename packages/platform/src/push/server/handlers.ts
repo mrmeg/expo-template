@@ -1,0 +1,119 @@
+import { opsFor, type OpsIdentity } from "@mrmeg/ops/server";
+import type { NotificationKind } from "../kinds";
+import { inbox, markRead, preferences, registerToken, setPreference, setQuietHours, unregisterToken } from "../operations";
+import type { tableNames } from "./install";
+
+type InboxRow = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  data: string;
+  read: boolean;
+  created_at: number;
+};
+
+export function pushHandlers<Db, Id extends OpsIdentity>(
+  tables: ReturnType<typeof tableNames>,
+  kinds: ReadonlyMap<string, NotificationKind>,
+) {
+  const { implement } = opsFor<Db, Id>();
+  const ack = { ok: true } as const;
+  return [
+    implement(registerToken, async (input, ctx) => {
+      // A push token is the bearer credential for association. Any owner
+      // change invalidates pending delivery references to this token.
+      await ctx.query(
+        `insert into ${tables.tokens} as current
+          (id, generation, token, provider, platform, user_id, device_id, locale, app_version, updated_at)
+          values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz)
+        on conflict (token) do update set
+          generation = case when (current.user_id, current.device_id, current.provider)
+              is distinct from (excluded.user_id, excluded.device_id, excluded.provider)
+            then excluded.generation else current.generation end,
+          provider = excluded.provider, platform = excluded.platform, user_id = excluded.user_id,
+          device_id = excluded.device_id, locale = excluded.locale, app_version = excluded.app_version,
+          updated_at = excluded.updated_at`,
+        [
+          crypto.randomUUID(), crypto.randomUUID(), input.provider === "expo" ? input.token : input.token.toLowerCase(),
+          input.provider, input.platform, ctx.identity?.subject ?? null, input.deviceId, input.locale ?? null,
+          input.appVersion ?? null, ctx.now().toISOString(),
+        ],
+      );
+      return ack;
+    }),
+    implement(unregisterToken, async (input, ctx) => {
+      await ctx.query(
+        `update ${tables.tokens}
+            set user_id = null, generation = $3::uuid, updated_at = $4::timestamptz
+          where token = $1 and provider = $2 and user_id is not null and ($5::text is null or user_id = $5)`,
+        [input.provider === "expo" ? input.token : input.token.toLowerCase(), input.provider, crypto.randomUUID(),
+          ctx.now().toISOString(), ctx.identity?.subject ?? null],
+      );
+      return ack;
+    }),
+    implement(preferences, async (_input, ctx) => {
+      const rows = await ctx.query<{ kind: string; enabled: boolean }>(
+        `select kind, enabled from ${tables.preferences} where user_id = $1`, [ctx.identity.subject],
+      );
+      const saved = new Map(rows.map(({ kind, enabled }) => [kind, enabled]));
+      const [quietHours] = await ctx.query<{ start: string; end: string; timeZone: string }>(
+        `select start_time as start, end_time as end, time_zone as "timeZone" from ${tables.quietHours} where user_id = $1`,
+        [ctx.identity.subject],
+      );
+      return {
+        kinds: [...kinds.values()].filter((kind) => kind.mutable !== false)
+          .map(({ kind, defaultOn }) => ({ kind, enabled: saved.get(kind) ?? defaultOn ?? true })),
+        quietHours: quietHours ?? null,
+      };
+    }),
+    implement(setPreference, async ({ kind, enabled }, ctx) => {
+      const definition = kinds.get(kind);
+      if (!definition || definition.mutable === false) throw ctx.refuse("invalid_input");
+      await ctx.query(
+        `insert into ${tables.preferences} (user_id, kind, enabled) values ($1, $2, $3)
+         on conflict (user_id, kind) do update set enabled = excluded.enabled`,
+        [ctx.identity.subject, kind, enabled],
+      );
+      return ack;
+    }),
+    implement(setQuietHours, async ({ quietHours }, ctx) => {
+      if (quietHours) {
+        await ctx.query(
+          `insert into ${tables.quietHours} (user_id, start_time, end_time, time_zone) values ($1, $2, $3, $4)
+           on conflict (user_id) do update set start_time = excluded.start_time, end_time = excluded.end_time,
+             time_zone = excluded.time_zone`,
+          [ctx.identity.subject, quietHours.start, quietHours.end, quietHours.timeZone],
+        );
+      } else {
+        await ctx.query(`delete from ${tables.quietHours} where user_id = $1`, [ctx.identity.subject]);
+      }
+      return ack;
+    }),
+    implement(inbox, async ({ before, limit }, ctx) => {
+      const rows = await ctx.query<InboxRow>(
+        `select id, kind, title, body, data::text, read_at is not null as read,
+            (extract(epoch from created_at) * 1000)::float8 as created_at
+           from ${tables.inbox}
+          where user_id = $1 and ($2::uuid is null or (created_at, id) < (
+            select created_at, id from ${tables.inbox} where id = $2 and user_id = $1
+          ))
+          order by created_at desc, id desc limit $3`,
+        [ctx.identity.subject, before ?? null, limit + 1],
+      );
+      const items = rows.slice(0, limit).map(({ created_at, data, ...row }) => ({
+        ...row,
+        createdAt: new Date(created_at).toISOString(),
+        data: JSON.parse(data) as Record<string, unknown>,
+      }));
+      return { items, nextCursor: rows.length > limit ? items.at(-1)!.id : null };
+    }),
+    implement(markRead, async ({ id }, ctx) => {
+      await ctx.query(
+        `update ${tables.inbox} set read_at = $3::timestamptz where user_id = $1 and id = $2::uuid and read_at is null`,
+        [ctx.identity.subject, id, ctx.now().toISOString()],
+      );
+      return ack;
+    }),
+  ] as const;
+}

@@ -1,0 +1,302 @@
+/** @jest-environment node */
+import postgres from "postgres";
+import * as z from "zod";
+import { defineOperation, type AnyOperation, type InputOf } from "@mrmeg/ops";
+import { install as installOps, opsFor, type OpsAdapter, type Runtime } from "@mrmeg/ops/server";
+import { readOutbox } from "@mrmeg/ops/testing";
+import { defineNotification } from "../kinds";
+import { inbox, markRead, preferences, registerToken, setPreference, setQuietHours, unregisterToken } from "../operations";
+import { createPushServer } from "./index";
+
+const url = process.env.PLATFORM_TEST_DATABASE_URL;
+const describeDb = url || process.env.REQUIRE_TEST_DB === "1" ? describe : describe.skip;
+type Identity = { subject: string };
+type Db = postgres.TransactionSql;
+const nowInQuietHours = Date.parse("2026-11-01T06:30:00Z");
+const token = (n: number) => `ExpoPushToken[device_${n}]`;
+const registration = (n: number, deviceId = `device-${n}`) => ({
+  provider: "expo" as const, token: token(n), platform: "ios" as const, deviceId, locale: "es-MX",
+});
+const alice = { subject: "alice" };
+const bob = { subject: "bob" };
+const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+const kinds = [
+  defineNotification({
+    kind: "task.completed",
+    strings: { en: { title: "Completed", body: "{task}" }, es: { title: "Listo", body: "{task}" } },
+    urgency: "time-sensitive", mutable: true, inbox: true,
+  }),
+  defineNotification({
+    kind: "security.alert",
+    strings: { en: { title: "Security", body: "Check your account" } },
+    urgency: "time-sensitive", mutable: false,
+  }),
+];
+const enqueue = defineOperation({
+  name: "test.notify", title: "Queue a notification", kind: "update", access: "user", openWorld: false,
+  input: z.object({ kind: z.string().default("task.completed"), exceptDeviceId: z.string().optional() }),
+  output: z.object({ id: z.uuid() }),
+});
+const queueApple = defineOperation({
+  name: "test.apple", title: "Queue a widget reload", kind: "update", access: "user", openWorld: false,
+  input: z.object({}), output: z.object({ id: z.uuid() }),
+});
+const { createRuntime, implement } = opsFor<Db, Identity>();
+
+describeDb("platform on Postgres", () => {
+  let sql: postgres.Sql;
+  let adapter: OpsAdapter<Db>;
+  let server: ReturnType<typeof createPushServer<Db, Identity>>;
+  let runtime: Runtime<Db, Identity>;
+  let schema: string;
+  let clock: number;
+  let failSettlement: boolean;
+  const fetcher = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>();
+
+  async function call<C extends AnyOperation>(definition: C, input: InputOf<C>, identity: Identity | null = alice, clientIp = "127.0.0.1") {
+    const result = await runtime.call(definition, input, { identity, clientIp });
+    if (result.status !== "done") throw new Error("Unexpected confirmation");
+    return result.data;
+  }
+  async function tokens() {
+    return sql<{ token: string; user_id: string | null }[]>`select token, user_id from ${sql(schema)}.platform_push_tokens order by token`;
+  }
+  function sendTickets(input: RequestInit | undefined) {
+    const messages = JSON.parse(String(input?.body)) as unknown[];
+    return Response.json({ data: messages.map(() => ({ status: "ok", id: crypto.randomUUID() })) });
+  }
+
+  beforeAll(async () => {
+    if (!url) throw new Error("REQUIRE_TEST_DB=1 needs PLATFORM_TEST_DATABASE_URL");
+    const parsed = new URL(url);
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname) || !/test/i.test(parsed.pathname)) {
+      throw new Error("PLATFORM_TEST_DATABASE_URL must point to a local test database");
+    }
+    schema = `platform_test_${crypto.randomUUID().replace(/-/g, "")}`;
+    sql = postgres(url, { max: 6, connection: { search_path: schema }, onnotice: () => {} });
+    await sql`create schema ${sql(schema)}`;
+    const isolation = { read: "isolation level repeatable read read only", write: "isolation level serializable", plain: "isolation level read committed" };
+    adapter = {
+      async transaction(mode, fn) {
+        return await sql.begin(isolation[mode], (db) => fn({
+          db,
+          async query<Row>(text: string, params = []) {
+            if (failSettlement && text.trimStart().startsWith("update") && text.includes("ops_outbox") && text.includes("delivered_at")) {
+              failSettlement = false;
+              throw new Error("simulated lost settlement");
+            }
+            return await db.unsafe(text, [...params]) as unknown as Row[];
+          },
+        })) as Awaited<ReturnType<typeof fn>>;
+      },
+    };
+    await installOps(adapter);
+    server = createPushServer<Db, Identity>({
+      adapter, kinds,
+      expo: { fetch: fetcher, now: () => new Date(clock), accessToken: "test-access", logger },
+      apple: { credentials: undefined },
+    });
+    await server.install();
+  });
+  afterAll(async () => {
+    if (sql) {
+      await sql`drop schema ${sql(schema)} cascade`;
+      await sql.end();
+    }
+  });
+  beforeEach(async () => {
+    clock = nowInQuietHours;
+    failSettlement = false;
+    fetcher.mockReset();
+    fetcher.mockImplementation(async (_url, init) => sendTickets(init));
+    for (const log of [logger.info, logger.warn, logger.error]) log.mockClear();
+    await sql.unsafe("truncate platform_push_tokens, platform_notification_prefs, platform_quiet_hours, platform_inbox, ops_outbox, ops_journal");
+    runtime = createRuntime({
+      adapter, logger, now: () => new Date(clock),
+      outbox: { deliverAfterCommit: false, backoffMs: () => 1000, leaseMs: 30_000 },
+      effects: server.effects,
+      operations: [
+        ...server.operations,
+        implement(enqueue, async ({ kind, exceptDeviceId }, ctx) => ({
+          id: ctx.effects.enqueue(server.notify, { kind, exceptDeviceId, to: [ctx.identity.subject, ctx.identity.subject], data: { task: "Research" } }),
+        })),
+        implement(queueApple, async (_input, ctx) => ({
+          id: ctx.effects.enqueue(server.widgets.reload, { to: ctx.identity.subject, token: "a".repeat(64) }),
+        })),
+      ],
+    });
+  });
+
+  test("installs idempotently and leaves foreign names untouched", async () => {
+    expect(await server.install()).toMatchObject({ version: 1, applied: [] });
+    expect(await server.status()).toMatchObject({ installed: true, version: 1 });
+    await sql.unsafe("create table foreign_inbox (id text)");
+    const other = createPushServer({ adapter, kinds, prefix: "foreign_", schema });
+    await expect(other.install()).rejects.toThrow("already in use");
+    expect(await other.uninstall()).toMatchObject({ skipped: [`"${schema}"."foreign_inbox"`], dropped: [] });
+    await sql.unsafe("drop table foreign_inbox");
+    const alternate = createPushServer({ adapter, kinds, prefix: "custom_", schema });
+    expect(await alternate.install()).toMatchObject({ applied: [1] });
+    expect((await alternate.uninstall()).dropped).toHaveLength(4);
+    expect(await alternate.status()).toMatchObject({ installed: false });
+  });
+
+  test("transfers a token, detaches while signed out, limits public abuse, and returns uniform acknowledgments", async () => {
+    expect(await call(registerToken, registration(1), null)).toEqual({ ok: true });
+    expect(await tokens()).toEqual([{ token: token(1), user_id: null }]);
+    await call(registerToken, registration(1));
+    await call(registerToken, registration(1), bob);
+    expect(await call(unregisterToken, { provider: "expo", token: token(1) }, alice)).toEqual({ ok: true });
+    expect(await tokens()).toEqual([{ token: token(1), user_id: "bob" }]);
+    expect(await call(unregisterToken, { provider: "expo", token: token(99) }, null)).toEqual({ ok: true });
+    expect(await call(unregisterToken, { provider: "expo", token: token(1) }, null)).toEqual({ ok: true });
+    expect(await tokens()).toEqual([{ token: token(1), user_id: null }]);
+    await call(registerToken, registration(1));
+    await call(registerToken, registration(1), null);
+    expect(await tokens()).toEqual([{ token: token(1), user_id: null }]);
+    const request = { identity: null, clientIp: "198.51.100.2", idempotencyKey: "stable-request" };
+    const first = await runtime.call(registerToken, registration(2), request);
+    const replay = await runtime.call(registerToken, registration(2), request);
+    expect(first).toMatchObject({ replayed: false });
+    expect(replay).toMatchObject({ replayed: true });
+    await expect(runtime.call(registerToken, registration(3), request)).rejects.toMatchObject({ code: "conflict" });
+    const journal = await sql.unsafe("select input::text from ops_journal where operation = 'push.registerToken'");
+    expect(JSON.stringify(journal)).not.toContain("ExpoPushToken");
+    const bad = { ...registration(1), token: "not-an-expo-token" };
+    for (let i = 0; i < 30; i++) {
+      await expect(call(registerToken, bad, null, "198.51.100.1")).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    await expect(call(registerToken, registration(1), null, "198.51.100.1")).rejects.toMatchObject({ code: "rate_limited" });
+  });
+
+  test("combines mutable preferences and quiet hours, excludes the originating device, and records a localized inbox item", async () => {
+    await call(registerToken, registration(1));
+    await call(registerToken, registration(2));
+    await call(setQuietHours, { quietHours: { start: "22:00", end: "07:00", timeZone: "America/New_York" } });
+    expect(await call(preferences, {})).toEqual({
+      kinds: [{ kind: "task.completed", enabled: true }],
+      quietHours: { start: "22:00", end: "07:00", timeZone: "America/New_York" },
+    });
+    await expect(call(setPreference, { kind: "security.alert", enabled: false })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(call(setPreference, { kind: "missing", enabled: false })).rejects.toMatchObject({ code: "invalid_input" });
+    await call(enqueue, { exceptDeviceId: "device-1" });
+    expect(await runtime.sweep()).toMatchObject({ delivered: 2 });
+    const messages = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body));
+    expect(messages).toMatchObject([{
+      to: token(2), title: "Listo", body: "Research", interruptionLevel: "passive",
+      data: { platformPush: { recipientId: "alice", kind: "task.completed" } },
+    }]);
+    expect(messages[0]).not.toHaveProperty("sound");
+    const { items: [item] } = await call(inbox, {});
+    expect(item).toMatchObject({ title: "Listo", read: false });
+    await call(markRead, { id: item!.id }, bob);
+    expect((await call(inbox, {})).items[0]?.read).toBe(false);
+    await call(markRead, { id: item!.id });
+    expect((await call(inbox, {})).items[0]?.read).toBe(true);
+    await call(setPreference, { kind: "task.completed", enabled: false });
+    await call(enqueue, {});
+    await runtime.sweep();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect((await call(inbox, {})).items).toHaveLength(1);
+    await call(enqueue, { kind: "security.alert" });
+    await runtime.sweep();
+    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))[0]).toMatchObject({ interruptionLevel: "time-sensitive" });
+  });
+
+  test("retry after lost fan-out settlement writes one inbox row and sends once", async () => {
+    await call(registerToken, registration(1));
+    await call(enqueue, {});
+    failSettlement = true;
+    await expect(runtime.sweep()).rejects.toThrow("simulated lost settlement");
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await call(inbox, {})).items).toHaveLength(1);
+    clock += 30_001;
+    expect(await runtime.sweep()).toMatchObject({ delivered: 2 });
+    expect((await call(inbox, {})).items).toHaveLength(1);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(await runtime.sweep()).toMatchObject({ delivered: 0 });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  test("drops fan-out messages after a token transfers or returns to its old owner", async () => {
+    await call(registerToken, registration(1));
+    await call(registerToken, registration(2));
+    await call(enqueue, {});
+    await runtime.sweep({ limit: 1 });
+    await call(registerToken, registration(1), bob);
+    await call(registerToken, registration(2), bob);
+    await call(registerToken, registration(2), alice);
+    expect(await runtime.sweep()).toMatchObject({ delivered: 1 });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  test("isolates a 429 and 5xx retry to its own batch after a 101-device fan-out", async () => {
+    for (let n = 0; n < 101; n++) {
+      await call(registerToken, registration(n), alice, `198.51.100.${Math.floor(n / 25) + 1}`);
+    }
+    const attempts: string[][] = [];
+    let smallAttempt = 0;
+    fetcher.mockImplementation(async (_url, init) => {
+      const messages = JSON.parse(String(init?.body)) as { to: string }[];
+      attempts.push(messages.map(({ to }) => to));
+      if (messages.length === 1 && smallAttempt++ < 2) {
+        return new Response("provider error", { status: smallAttempt === 1 ? 429 : 503 });
+      }
+      return sendTickets(init);
+    });
+    await call(enqueue, {});
+    expect(await runtime.sweep()).toMatchObject({ delivered: 2, retried: 1 });
+    clock += 1000;
+    expect(await runtime.sweep()).toMatchObject({ delivered: 0, retried: 1 });
+    clock += 1000;
+    expect(await runtime.sweep()).toMatchObject({ delivered: 1, retried: 0 });
+    expect(attempts.map((batch) => batch.length).sort()).toEqual([1, 1, 1, 100]);
+    expect(new Set(attempts.filter((batch) => batch.length === 1).flat()).size).toBe(1);
+    expect((await readOutbox(runtime)).filter(({ effect }) => effect === "push.checkReceipts")).toHaveLength(2);
+  });
+
+  test("cleans up tokens from tickets and delayed receipts without revoking a transferred token", async () => {
+    for (let n = 1; n <= 3; n++) await call(registerToken, registration(n));
+    const ids = new Map<string, string>();
+    fetcher.mockImplementationOnce(async (_url, init) => Response.json({
+      data: (JSON.parse(String(init?.body)) as { to: string }[]).map(({ to }) => {
+        if (to === token(1)) return { status: "error", details: { error: "DeviceNotRegistered" }, message: to };
+        const id = crypto.randomUUID();
+        ids.set(to, id);
+        return { status: "ok", id };
+      }),
+    }));
+    await call(enqueue, {});
+    await runtime.sweep();
+    expect(await tokens()).toEqual([{ token: token(2), user_id: "alice" }, { token: token(3), user_id: "alice" }]);
+    await call(registerToken, registration(3), bob);
+    clock += 899_999;
+    expect(await runtime.sweep()).toMatchObject({ delivered: 0 });
+    clock += 1;
+    fetcher.mockImplementationOnce(async (url, init) => {
+      expect(String(url)).toContain("getReceipts");
+      expect(JSON.parse(String(init?.body)).ids.sort()).toEqual([...ids.values()].sort());
+      return Response.json({
+        data: Object.fromEntries([...ids.values()].map((id) => [id, { status: "error", details: { error: "DeviceNotRegistered" } }])),
+      });
+    });
+    expect(await runtime.sweep()).toMatchObject({ delivered: 1 });
+    expect(await tokens()).toEqual([{ token: token(3), user_id: "bob" }]);
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain(token(1));
+  });
+
+  test("fails permanent Expo requests and missing APNs env once, without logging payloads", async () => {
+    await call(registerToken, registration(1));
+    await call(enqueue, {});
+    await call(queueApple, {});
+    fetcher.mockResolvedValueOnce(new Response(token(1), { status: 400 }));
+    expect(await runtime.sweep()).toMatchObject({ delivered: 1, retried: 0, dead: 2 });
+    const failed = (await readOutbox(runtime)).filter(({ status }) => status === "dead");
+    expect(failed).toEqual(expect.arrayContaining([
+      expect.objectContaining({ attempts: 1, lastError: "APNs is not configured" }),
+      expect.objectContaining({ attempts: 1, lastError: "Expo send rejected the request (HTTP 400)" }),
+    ]));
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain(token(1));
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain("Research");
+  });
+});

@@ -1,0 +1,143 @@
+# @mrmeg/expo-platform
+
+**Status:** not on npm yet. This package requires `@mrmeg/ops` 0.4.
+
+| Entry | Exports |
+| --- | --- |
+| `@mrmeg/expo-platform/push` | Notification kinds and actions, the seven push operation definitions, the injectable push client and a React hook |
+| `@mrmeg/expo-platform/push/server` | Postgres setup, operation handlers, Expo delivery and receipts, and APNs effects |
+| `@mrmeg/expo-platform/links` | Apple App Site Association and Android Digital Asset Links handler |
+| `@mrmeg/expo-platform/calendar` | RFC 5545 calendar builder |
+| `@mrmeg/expo-platform/plugins` | Node CommonJS config plugin for iOS scenes |
+
+## Push setup
+
+Declare notification kinds in the app's core. Use a stable kind name and stable
+action IDs. Translators can use `{name}` placeholders for scalar fields from
+the payload. The server falls back from the full locale to its language, then
+to English, then to the first declared locale. On-device routes and actions
+receive JSON data, which may outlive the app version that declared the kind.
+
+```ts
+import { defineNotification } from "@mrmeg/expo-platform/push";
+
+export const taskCompleted = defineNotification<{ title: string }>({
+  kind: "task.completed",
+  strings: { en: { title: "Task completed", body: "{title}" } },
+  route: () => "/tasks",
+  urgency: "active",
+  mutable: true,
+  defaultOn: true,
+  inbox: true,
+  androidChannel: { id: "tasks", name: "Tasks" },
+});
+```
+
+On the server, call `createPushServer({ adapter, kinds: [taskCompleted] })` with
+the same Postgres adapter used by ops. Run `push.install()` alongside the ops
+schema setup. Register `...push.operations` and `...push.effects` with the runtime
+and start its sweeper. Tables use the current schema by default. To select
+another existing schema or table namespace, pass `schema` or `prefix`. The four
+tables default to `platform_push_tokens`, `platform_notification_prefs`,
+`platform_quiet_hours` and `platform_inbox`. `status()` inspects package-owned
+tables and `uninstall()` drops only those tables.
+
+In an operation handler, enqueue the push after a state change. The write and
+outbox entry commit together.
+
+```ts
+ctx.effects.enqueue(push.notify, {
+  kind: taskCompleted.kind,
+  to: task.ownerId,
+  data: { title: task.title },
+  exceptDeviceId: ctx.caller.connectionId,
+});
+```
+
+`to` accepts a single user ID or up to 1,000. Send only data appropriate
+for the device and lock screen. `defaultOn` and `mutable` default to `true`.
+Only declared mutable kinds appear in `preferences` or accept
+`setPreference`. Quiet hours use local wall time in an IANA time zone, allow
+overnight windows and are disabled when start equals end. Quiet hours downgrade
+alerts and mutable time-sensitive kinds to passive. An immutable time-sensitive
+kind keeps its urgency.
+
+The push HTTP adapter needs a trusted client address for rate limiting. Public
+token mutations allow 30 requests per operation and address per minute by
+default. Use the ops limiter configuration for a shared rate limiter when the
+server has multiple replicas. A caller that presents a token can associate or
+detach it. Keep it private. Signed-in unregister only detaches that subject's
+token. Signed-out unregister detaches by exact token and provider. Both return
+the same acknowledgment regardless of the current owner. Registration and
+unregistration journal only an input digest.
+
+The fan-out effect records an optional inbox row per user and stages one
+delivery effect per 100 Expo messages. Each delivery rechecks token ownership
+and makes one Expo request for the surviving devices. Unrelated successful
+batches stay delivered if another batch retries. Provider requests can time out
+after acceptance, so Expo's at-least-once boundary can still produce a
+duplicate. Receipt polling starts 15 minutes after acceptance and removes a token
+only when its exact value and ownership generation still match. Set
+`EXPO_ACCESS_TOKEN` if the app enables Expo push security. Each server instance
+serves one Expo project.
+
+## Native app
+
+Install `expo-notifications` and add its config plugin to the Expo app. Supply
+the EAS project ID, the stable installation device ID, storage, navigation and
+an ops client factory to `createPushClient`. Bind each returned ops client to
+the credential for the supplied subject. Start the response listener once
+authentication and navigation have initialized. `usePush(client)` subscribes
+for a React component and cleans up on unmount.
+
+`registerForPush()` can refresh an existing registration after sign-in or app
+start. Only `requestPermission()` prompts. Call `unregister(leavingUserId)`
+during sign-out, before another account can register on the same installation.
+It uses the token persisted at registration, even if the OS has since issued a
+different token. `syncCategories()` creates the action categories and Android
+channels and runs before registration or permission requests. The web client
+stays idle and its entry keeps Expo Notifications out of the browser module graph.
+
+On Android, passive messages use the low-importance silent channel. On iOS
+they request passive interruption and omit sound. Foreground presentation can
+be configured by the app's Expo notification handler.
+
+## APNs effects
+
+Set `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8` and `APNS_BUNDLE_ID` or pass
+`apple.credentials`. Register native Apple tokens with provider
+`apns-live-activity` or `apns-widget`. Each effect expects a target
+`{ to, token, environment?, collapseId?, expiration?, priority? }` and checks
+that the token belongs to that user and provider. Start, update and end accept
+`contentState` and optional `staleDate`. Start also takes `attributesType`,
+`attributes` and `alert: { title, body }`. End accepts `dismissalDate`.
+The widget reload effect accepts the target alone. Time fields are Unix seconds.
+
+Missing credentials cause a permanent failure with one log entry per dead
+effect. APNs authentication uses ES256 and caches the JWT for 50 minutes.
+The default transport uses `node:http2` on Node and Bun. Bun 1.3.14's default
+fetch does not negotiate HTTP/2 with APNs. The HTTP/2 transport and Expo fetch
+can be injected in tests. [Apple provider authentication](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns) · [Bun HTTP/2 fetch](https://bun.com/blog/release-notes/bun-v1.3.14)
+
+## Links, calendar and iOS scenes
+
+- `createWellKnownHandler({ ios, android })` accepts either platform's
+  configuration. Apple `paths` accepts path strings and ordered
+  `{ path, exclude }` entries. Supply Android signing certificate SHA-256
+  fingerprints with 32 colon-separated hexadecimal bytes. Mount before
+  redirects or an app catch-all. Missing configuration returns an empty 404.
+- `buildIcs(events, { stamp, productId, defaultDurationMinutes })` uses a
+  caller-supplied stable `uid` per event. All-day `end` is the last included
+  day. Timed values accept Date objects or ISO timestamps with offsets.
+  Pass `timeZone` with a local ISO wall time to convert it to UTC. A repeated
+  DST time uses its earlier instant and a skipped wall time raises an error.
+- Add `"@mrmeg/expo-platform/plugins"` to the Expo app's config plugins for
+  prebuild. The CommonJS entry also exposes `withIosSceneLifecycle`. It
+  preserves an existing scene manifest and app-owned SceneDelegate, rewrites
+  legacy Swift AppDelegates using explicit anchors and adds a delegate where
+  needed. Modern React Native uses scene callbacks for warm links. The
+  generated delegate sizes and shows the window before React Native measures.
+
+Run `bun run pkg platform test` for the unit suites. For database suites set
+`PLATFORM_TEST_DATABASE_URL` to a local test database and run
+`bun run --cwd packages/platform test:db`.

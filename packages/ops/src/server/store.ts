@@ -242,8 +242,8 @@ export async function insertOutbox(
 ): Promise<void> {
   await tx.query(
     `insert into ${names.t.outbox} (id, effect, input, status, attempts, next_attempt_at, journal_id, created_at)
-     values ($1::uuid, $2, $3::text::jsonb, 'queued', 0, $6::timestamptz, $5::uuid, $4::timestamptz)`,
-    [row.id, row.effect, json(row.input), iso(row.at), row.journalId, iso(row.nextAttemptAt)],
+     values ($1::uuid, $2, $3::text::jsonb, 'queued', 0, to_timestamp($6::double precision / 1000), $5::uuid, $4::timestamptz)`,
+    [row.id, row.effect, json(row.input), iso(row.at), row.journalId, row.nextAttemptAt.getTime()],
   );
 }
 

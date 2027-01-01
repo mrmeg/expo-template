@@ -46,7 +46,7 @@ tree and stay off until their env is set, so a fresh clone runs with no `.env`.
   [`llms-full.txt`](llms-full.txt) is one fetch, and the design-system lint
   rules name the token, variant or component to use instead.
 
-The reusable parts are eight workspace packages under `packages/`:
+The reusable parts are nine workspace packages under `packages/`:
 
 | Package | What it is for | On npm | Used by this app |
 |---|---|---|---|
@@ -55,6 +55,7 @@ The reusable parts are eight workspace packages under `packages/`:
 | [`@mrmeg/expo-metro`](packages/metro/README.md) | `withBundleOptimizations` for `metro.config.js`: tree shaking on every build, a zod locale stub; `expo-export-check` fails CI when an export lost code the app needs | Yes | Yes |
 | [`@mrmeg/expo-analytics`](packages/analytics/README.md) | First-party analytics on your own Postgres: trackers, ingest, reports, a dashboard | Yes | Yes |
 | [`@mrmeg/ops`](packages/ops/README.md) | Operation definitions and their transactional runtime | Not yet | Yes |
+| [`@mrmeg/expo-platform`](packages/platform/README.md) | Push notifications, app link associations, calendar files and iOS scene lifecycle | Not yet | No |
 | [`@mrmeg/email`](packages/email/README.md) | Branded HTML and plain-text email as pure functions; it sends nothing | Yes | Yes |
 | [`@mrmeg/expo-purchases`](packages/purchases/README.md) | RevenueCat client, entitlement state, paywall gating, webhook helpers | Not yet | No |
 | [`@mrmeg/eslint-plugin-expo-ui`](packages/lint/README.md) | The design-system rules as ESLint diagnostics | Not yet | Yes |
@@ -342,7 +343,7 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run verify` | Every quality gate, in order — exactly what CI's `validate` job runs; the list is in [`CONTRIBUTING.md#verify-gates`](CONTRIBUTING.md#verify-gates) |
 | `bun run gen` | Regenerate every generated artifact (icon, template, and block registries, LLM docs); `--check` fails on a stale one |
 | `bun run docs:versions:check` | Hold the versions, counts, package list and docs index in `README.md`, `AGENTS.md` and `llms.txt` to the code |
-| `bun run pkg <package> <task>` | A workspace package task: `typecheck`, `test`, `build`, `pack`, `consumer-smoke`, `release` for `ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email` — see [Publishing packages](#publishing-packages) |
+| `bun run pkg <package> <task>` | A workspace package task: `typecheck`, `test`, `build`, `pack`, `consumer-smoke`, `release` for `ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email`, `platform` — see [Publishing packages](#publishing-packages) |
 | `bun run test:ci` | `jest --ci --forceExit` (`bun run test:coverage` adds the coverage report) |
 | `bun run e2e` | Maestro native smoke suite — see `docs/e2e.md` |
 | `bun run export-check` | Fail when tree shaking dropped code named in `export-checks.json` from the web export |
@@ -394,6 +395,7 @@ rules (`bun run lint:layers`) and the request path are in
 /packages/metro               # @mrmeg/expo-metro: Metro config wrapper, export check
 /packages/analytics           # @mrmeg/expo-analytics: self-hosted analytics
 /packages/ops                 # @mrmeg/ops: operation definitions and their runtime
+/packages/platform            # @mrmeg/expo-platform: push, links, calendar, scene lifecycle
 /packages/email               # @mrmeg/email: branded email (blocks, templates, Cognito, SES input)
 /packages/purchases           # @mrmeg/expo-purchases: RevenueCat purchases (not used by the app)
 /packages/lint                # @mrmeg/eslint-plugin-expo-ui: design-system ESLint rules
@@ -556,7 +558,7 @@ bun run test:coverage                  # the same run with a coverage report
 
 Coverage (`bun run test:coverage`) spans `client/**`, `app/api/**`,
 `server/**`, `shared/**`, `packages/ui/src/**`, `packages/media/src/**`,
-`packages/purchases/src/**`, `packages/analytics/src/**`, `packages/ops/src/**`, and `packages/email/src/**`, so a coverage run shows the route-level seams (CORS,
+`packages/purchases/src/**`, `packages/analytics/src/**`, `packages/ops/src/**`, `packages/email/src/**` and `packages/platform/src/**`, so a coverage run shows the route-level seams (CORS,
 rate limiting, auth bootstrap, media storage, billing) and the packaged UI. CI
 does not collect it. The lint plugin's own suites live in
 `packages/lint/__tests__` and run with the rest of jest.
@@ -613,7 +615,7 @@ installed release. Config block, settings, and the resolution order are in
 
 ## Publishing packages
 
-Every workspace package (`ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email`) has the same tasks:
+Every workspace package (`ui`, `media`, `purchases`, `lint`, `metro`, `analytics`, `ops`, `email`, `platform`) has the same tasks:
 
 ```bash
 bun run pkg ui typecheck
@@ -695,7 +697,7 @@ jobs, no app credentials required:
 `analytics`, `media`, `purchases`, and `ui` into Expo SDK consumer profiles on
 the same events, for changes under those package directories or the
 compatibility tooling. `.github/workflows/release-smoke.yml` runs the smoke test
-a publish starts with (`bun run pkg <package> consumer-smoke`) for all eight
+a publish starts with (`bun run pkg <package> consumer-smoke`) for all nine
 packages on pull requests that touch one, so a package that would fail to publish
 fails before it merges. Publishing is
 `.github/workflows/publish-packages.yml` ([Publishing packages](#publishing-packages)).

@@ -84,7 +84,7 @@ export default [
   // `ffmpegWorker.js`) and their Jest suites need those globals, not a
   // browser's.
   {
-    files: ["server/**/*.js"],
+    files: ["server/**/*.js", "packages/platform/src/plugins/**/*.cjs"],
     languageOptions: {
       sourceType: "commonjs",
       globals: { ...globals.node },
