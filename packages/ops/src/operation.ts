@@ -237,7 +237,7 @@ export function defineOperation<const D extends OperationDef>(checked: D & DefCh
     if (def.kind !== "read" || def.access !== "public") fail(name, "only a public read may declare a cache lifetime");
     if (!Number.isInteger(def.cache.maxAge) || def.cache.maxAge < 0) fail(name, "cache.maxAge must be whole seconds");
   }
-  if (def.sensitiveInput && (def.kind === "read" || def.action || def.confirm || def.undoable)) {
+  if (def.sensitiveInput && (def.kind === "read" || def.action || def.confirm === "outside-app" || def.undoable)) {
     fail(name, "sensitiveInput requires a transactional write without confirmation or undo");
   }
   if (def.action && def.undoable) fail(name, "an action cannot be undoable (undo the operations it ran instead)");
