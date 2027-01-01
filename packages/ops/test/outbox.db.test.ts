@@ -189,6 +189,23 @@ describeDb("outbox delivery", () => {
       expect((await readOutbox(manual))[0]).toMatchObject({ status: "delivered", attempts: 2, lastError: null });
     });
 
+    test("what an in-process delivery queues goes out at once, and a delayed one waits", async () => {
+      const fanOut = defineEffect({
+        name: "probe.fanOut",
+        input: z.object({}),
+        handler: async (_input, meta) => {
+          meta.enqueue(record, { n: 1 });
+          meta.enqueue(record, { n: 2 }, { delaySeconds: 60 });
+        },
+      });
+      const start = implement(enqueue, async (_input, ctx) => ({ ids: [ctx.effects.enqueue(fanOut, {})] }));
+      const rt = createAppRuntime(db.adapter, { logger: quiet, extraOperations: [start], extraEffects: [fanOut, record] });
+      await asCaller(rt, null).call(enqueue, { count: 1 });
+      await rt.idle();
+      const rows = (await readOutbox(rt)).filter((row) => row.effect === "probe.record");
+      expect(rows.map((row) => [(row.input as { n: number }).n, row.status]).sort()).toEqual([[1, "delivered"], [2, "queued"]]);
+    });
+
     test("delays operation effects and discards follow-ups on failure", async () => {
       let now = Date.now();
       const parent = defineEffect({

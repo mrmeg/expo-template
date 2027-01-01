@@ -23,6 +23,7 @@ import { track } from "@/client/lib/analytics";
 import { useScreenViewed } from "@/client/lib/analytics/useScreenViewed";
 import { SITE_NAME } from "@/client/lib/pageSeo";
 import { opsClient } from "@/client/lib/ops/client";
+import { pushDeviceId } from "@/client/lib/push";
 import { opJournaledMutation } from "@/client/lib/ops/mutations";
 import {
   BOARD_QUERY_KEY,
@@ -154,8 +155,11 @@ function Board({ board }: { board: TasksBoard }) {
       .catch(refusalToast);
   };
 
+  const completing = opJournaledMutation(opsClient, completeTask);
   const complete = useMutation({
-    ...opJournaledMutation(opsClient, completeTask),
+    ...completing,
+    // Named so the notification goes to the person's other devices only.
+    mutationFn: async ({ id }: { id: string }) => completing.mutationFn({ id, deviceId: await pushDeviceId() }),
     onMutate: ({ id }) => patchBoard((current) => withTaskDone(current, id, new Date().toISOString())),
     onError: (error, _input, context) => {
       restore(context);

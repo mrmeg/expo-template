@@ -11,12 +11,14 @@
  * The suites create and drop schemas, so the harness refuses a URL whose host
  * is not loopback or whose database name lacks "test". Each `openTestDb()`
  * gets its own schema (through `search_path`), migrated (`server/db/migrate.ts`)
- * and with the `@mrmeg/ops` and `@mrmeg/expo-analytics` tables installed, dropped on close.
+ * and with the `@mrmeg/ops`, `@mrmeg/expo-platform` and `@mrmeg/expo-analytics` tables installed, dropped on close.
  * `bun run db:local` starts a scratch cluster and prints a URL for it.
  */
 import { sql } from "drizzle-orm";
 
 import { fromDrizzle, install, type OpsAdapter } from "@mrmeg/ops/server";
+
+import { install as installPush } from "@mrmeg/expo-platform/push/server";
 
 import { createAppAnalytics } from "@/server/analytics/server";
 import { connectDatabase, type DatabaseHandle } from "@/server/db/client";
@@ -85,6 +87,7 @@ export async function openTestDb(options: { max?: number } = {}): Promise<TestDb
   await migrate(handle.client);
   const adapter = fromDrizzle(handle.db, { sql });
   await install(adapter);
+  await installPush(adapter);
   await createAppAnalytics(handle).install();
 
   return {
@@ -92,7 +95,7 @@ export async function openTestDb(options: { max?: number } = {}): Promise<TestDb
     schema,
     adapter,
     async reset() {
-      await handle.client.unsafe("truncate tasks, ops_journal, ops_outbox, ops_flags, ops_settings, analytics_events, analytics_sessions, analytics_users cascade");
+      await handle.client.unsafe("truncate tasks, ops_journal, ops_outbox, ops_flags, ops_settings, analytics_events, analytics_sessions, analytics_users, platform_push_tokens, platform_notification_prefs, platform_quiet_hours, platform_inbox cascade");
     },
     async close() {
       await handle.client.unsafe(`drop schema "${schema}" cascade`);

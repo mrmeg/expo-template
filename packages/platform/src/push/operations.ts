@@ -80,6 +80,7 @@ export const setPreference = defineOperation({
   title: "Set a notification preference",
   input: z.object({ kind: kindName, enabled: z.boolean() }),
   output: ack,
+  invalidates: [preferences],
 });
 
 export const setQuietHours = defineOperation({
@@ -88,6 +89,7 @@ export const setQuietHours = defineOperation({
   title: "Set quiet hours",
   input: z.object({ quietHours: quietHoursSchema.nullable() }),
   output: ack,
+  invalidates: [preferences],
 });
 
 const inboxItem = z.object({
@@ -115,6 +117,7 @@ export const markRead = defineOperation({
   title: "Mark a notification read",
   input: z.object({ id: z.uuid() }),
   output: ack,
+  invalidates: [inbox],
 });
 
 export const pushOperations = [registerToken, unregisterToken, preferences, setPreference, setQuietHours, inbox, markRead] as const;

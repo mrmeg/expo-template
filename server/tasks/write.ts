@@ -4,9 +4,11 @@ import type { OutputOf } from "@mrmeg/ops";
 import { inverse } from "@mrmeg/ops/server";
 
 import { addSampleTasks, completeTask, createTask, removeTask, reopenTask } from "@/core/tasks/operations";
+import { taskCompletedNotification } from "@/core/notifications/kinds";
 import { track } from "@/server/analytics/track";
 import { tasks } from "@/server/db/schema";
 import { implement } from "@/server/ops/ops";
+import { push } from "@/server/push/server";
 
 import { taskCompleted } from "./effects";
 import { loadOwnTask, toTaskRow } from "./shared";
@@ -24,7 +26,8 @@ export const createTaskHandler = implement(createTask, async (input, ctx) => {
 });
 
 /**
- * Open to done, queueing `tasks.completed`. Its inverse is `tasks.reopen`,
+ * Open to done, queueing `tasks.completed` and the notification to the owner's
+ * other devices. Its inverse is `tasks.reopen`,
  * guarded by the version this call left, so undo puts it back only while
  * nothing else has changed the task since. Completing a done task changes
  * nothing, and so does undoing that.
@@ -46,6 +49,12 @@ export const completeTaskHandler = implement(completeTask, async (input, ctx) =>
     .where(and(eq(tasks.id, before.id), eq(tasks.ownerId, subject)))
     .returning();
   ctx.effects.enqueue(taskCompleted, { taskId: after!.id, ownerId: subject });
+  ctx.effects.enqueue(push.notify, {
+    kind: taskCompletedNotification.kind,
+    to: subject,
+    data: { taskId: after!.id, title: after!.title },
+    exceptDeviceId: input.deviceId,
+  });
   track(ctx, "task_completed", { task_id: after!.id });
   return {
     result: toTaskRow(after!, subject),

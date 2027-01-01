@@ -49,7 +49,8 @@ const DEFAULT_IGNORES = ["**/__tests__/**", "**/*.test.*", "**/*.spec.*"];
  * directory); `aliases` (default `{ "@/": "" }`) maps import aliases to
  * folders, so `@/server/db` is seen as `server/db`; `loaderFiles` (default
  * `["loader.ts", "*.loader.ts"]`) names the web loader modules that may
- * import `server/`.
+ * import `server/`; `corePackages` (default none) names package entries
+ * `core/` may import besides zod and `@mrmeg/ops`.
  */
 export function opsLint(options: OpsLintOptions = {}): Linter.Config[] {
   const layers: LayerOptions = {
@@ -57,6 +58,7 @@ export function opsLint(options: OpsLintOptions = {}): Linter.Config[] {
     ...Object.fromEntries(Object.keys(DEFAULT_FOLDERS).flatMap((key) => (options[key as keyof LayerFolders] ? [[key, options[key as keyof LayerFolders]]] : []))),
     aliases: options.aliases ?? DEFAULT_ALIASES,
     loaderFiles: options.loaderFiles ?? [...DEFAULT_LOADER_FILES],
+    ...(options.corePackages ? { corePackages: options.corePackages } : {}),
     ...(options.root ? { root: options.root } : {}),
   };
   return [

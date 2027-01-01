@@ -18,6 +18,7 @@ import { fromDrizzle, type OpsAdapter, type Runtime, type RuntimeOptions } from 
 import { startAnalyticsPruning } from "@/server/analytics/prune";
 import { getAnalyticsServer } from "@/server/analytics/server";
 import { getDatabase, type DatabaseHandle } from "@/server/db/client";
+import { pushTarget } from "@/server/push/server";
 
 import { createRuntime, type AppIdentity, type Tx } from "./ops";
 import { effects, operations, versions } from "./registry";
@@ -48,11 +49,15 @@ export const instrument: NonNullable<RuntimeOptions<Tx, AppIdentity>["instrument
   return startSpan({ name: span.name, op: `ops.${span.kind}`, attributes: { "ops.surface": span.surface } }, run);
 };
 
-/** The app's runtime over any adapter: the database suites build theirs with this. */
+/**
+ * The app's runtime over any adapter: the database suites build theirs with
+ * this. Push deliveries then read their tables through the same adapter.
+ */
 export function createAppRuntime(
   adapter: OpsAdapter<Tx>,
   options: Partial<Omit<RuntimeOptions<Tx, AppIdentity>, "adapter">> = {},
 ): AppRuntime {
+  pushTarget.adapter = adapter;
   return createRuntime({ adapter, operations, effects, versions, authorize, instrument, ...options });
 }
 

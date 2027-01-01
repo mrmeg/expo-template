@@ -115,5 +115,5 @@ export default [
   // `@mrmeg/ops` root only), `client/logic/` framework-free client code,
   // `server/` handlers and the runtime, `client/` and `app/` views that never
   // value-import `server/`. After the TypeScript parser block, which it needs.
-  ...opsLint(),
+  ...opsLint({ corePackages: ["@mrmeg/expo-platform/push"] }),
 ];

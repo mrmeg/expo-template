@@ -50,10 +50,12 @@ ctx.effects.enqueue(push.notify, {
   kind: taskCompleted.kind,
   to: task.ownerId,
   data: { title: task.title },
-  exceptDeviceId: ctx.caller.connectionId,
+  exceptDeviceId: input.deviceId,
 });
 ```
 
+`exceptDeviceId` leaves out the installation that made the change: the
+`deviceId` the app gave its push client, sent along in the operation's input.
 `to` accepts a single user ID or up to 1,000. Send only data appropriate
 for the device and lock screen. `defaultOn` and `mutable` default to `true`.
 Only declared mutable kinds appear in `preferences` or accept

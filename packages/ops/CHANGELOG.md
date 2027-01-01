@@ -10,6 +10,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Throw `PermanentEffectError` to mark an effect dead immediately.
 - Use `sensitiveInput: true` to journal only an input digest for a transactional write.
 - `ctx.query(sql, params)` lets portable handlers use the adapter on the current transaction.
+- `./eslint`: an API route outside `app/api/` (`app/.well-known/[...file]+api.ts`) counts as server code.
+- `./eslint`: `corePackages` names package entries of definitions that `core/` may import, such as `@mrmeg/expo-platform/push`.
 
 ## [0.2.1]
 

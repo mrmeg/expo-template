@@ -32,7 +32,7 @@ function readSentryNativeUploadConfig(): { organization: string; project: string
   return { organization, project };
 }
 
-function basePlugins(): NonNullable<ExpoConfig["plugins"]> {
+function basePlugins({ push }: { push: boolean }): NonNullable<ExpoConfig["plugins"]> {
   const plugins: NonNullable<ExpoConfig["plugins"]> = [
     [
       "expo-router",
@@ -69,6 +69,11 @@ function basePlugins(): NonNullable<ExpoConfig["plugins"]> {
     "expo-localization",
     "expo-secure-store",
   ];
+
+  // Push is off without an EAS project (client/lib/push), and its plugin adds the
+  // push entitlement, which an iOS device build cannot be signed with until the
+  // app id has that capability. So it comes with the project, not before.
+  if (push) plugins.push("expo-notifications");
 
   // Sentry's config plugins inject sentry-cli into native build phases for
   // debug-symbol and source-map upload. We only register them when the upload
@@ -131,7 +136,7 @@ export default function appConfig(_: ConfigContext): ExpoConfig {
       output: "server",
       favicon: "./assets/images/favicon.png",
     },
-    plugins: basePlugins(),
+    plugins: basePlugins({ push: Boolean(easProjectId) }),
     experiments: {
       typedRoutes: true,
       reactCompiler: true,

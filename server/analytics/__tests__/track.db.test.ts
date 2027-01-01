@@ -132,8 +132,8 @@ describeDb("analytics events", () => {
     const id = crypto.randomUUID();
     const occurredAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const input = { name: "task_completed", userId: alice.subject, properties: { surface: "app" }, occurredAt };
-    await analyticsTrack.handler(input, { id, attempt: 1 });
-    await analyticsTrack.handler(input, { id, attempt: 2 });
+    await analyticsTrack.handler(input, { id, attempt: 1, enqueue: () => "" });
+    await analyticsTrack.handler(input, { id, attempt: 2, enqueue: () => "" });
 
     const rows = await db.client`select id, occurred_at from analytics_events`;
     expect(rows).toHaveLength(1);

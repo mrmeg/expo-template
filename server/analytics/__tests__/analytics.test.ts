@@ -45,7 +45,7 @@ test("a delivery with nowhere to go is not an error", async () => {
   await expect(
     analyticsTrack.handler(
       { name: "task_created", userId: null, properties: {}, occurredAt: new Date().toISOString() },
-      { id: crypto.randomUUID(), attempt: 1 },
+      { id: crypto.randomUUID(), attempt: 1, enqueue: () => "" },
     ),
   ).resolves.toBeUndefined();
 });

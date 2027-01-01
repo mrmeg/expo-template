@@ -86,7 +86,11 @@ export const completeTask = defineOperation({
   access: "user",
   surfaces: ["assistant"],
   undoable: true,
-  input: z.object({ id: z.uuid() }),
+  input: z.object({
+    id: z.uuid(),
+    /** The phone this was done on (`client/lib/push`): the notification goes to the person's other devices. */
+    deviceId: z.string().min(1).max(128).optional(),
+  }),
   output: taskRow,
   errors: { task_not_found: TASK_NOT_FOUND },
   invalidates: [tasksBoard],

@@ -1405,6 +1405,9 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       });
       return dead ? "dead" : "retried";
     }
+    // What this delivery queued goes out at once, as after a call's own commit.
+    // A sweep (no id) takes those rows on its next turn instead.
+    if (id) this.afterCommit(buffer.map((child) => child.id));
     return "delivered";
   }
 

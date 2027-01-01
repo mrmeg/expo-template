@@ -29,6 +29,7 @@ import { setupSentry } from "@/client/lib/sentry";
 import { startAnalytics } from "@/client/lib/analytics";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
 import { FIRST_RUN_PAGES } from "@/client/features/app/firstRun";
+import { PushHost } from "@/client/features/app/PushHost";
 import { SignInPromptHost } from "@/client/features/app/SignInPromptHost";
 import { useSafariThemeColorSync } from "@/client/features/app/safariThemeColor";
 import { useClearCacheOnUserChange } from "@/client/features/app/useClearCacheOnUserChange";
@@ -162,6 +163,7 @@ function RootLayoutContent() {
             screen that reads that record renders below it. */}
         <RouteIdentityObserver />
         <RouteSeo />
+        <PushHost />
         <SafeAreaProvider initialMetrics={ssrInitialMetrics}>
           {/* Same width the frame above was built from, so useDimensions'
               responsive branches agree with the safe-area layout instead of

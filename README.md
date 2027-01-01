@@ -237,7 +237,7 @@ state.
 ```bash
 bun run db:local      # A scratch Postgres (pg_ctl, no Docker); prints DATABASE_URL
 bun run db:migrate    # Apply the migrations under drizzle/
-bun run db:install    # Create or upgrade the operations and analytics tables
+bun run db:install    # Create or upgrade the operations, push and analytics tables
 ```
 
 One schema and one login role per app, and nothing migrates on boot:
@@ -332,7 +332,7 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run build` | Production web export → `dist/` (client bundle + server output), tree-shaken |
 | `bun run start` | Run the Bun production server (`server.bun.ts`); Bun loads `.env` itself |
 | `bun run db:local` | Start a scratch Postgres (`pg_ctl`, no Docker) under the ignored `.pg/` and print its `DATABASE_URL` and `TEMPLATE_TEST_DATABASE_URL`; `down`, `status`, `destroy` |
-| `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops` and `@mrmeg/expo-analytics` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
+| `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops`, `@mrmeg/expo-platform` and `@mrmeg/expo-analytics` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
 | `bun run ops:snapshot` / `ops:snapshot:check` | Write / check `core/operations.snapshot.json`: released operation definitions change only by addition |
 | `bun run email:preview` | Render every `@mrmeg/email` template with the starter's brand into `.email-preview/` (open `index.html`) |
 | `bun run auth:emails` | Render the Cognito emails with the starter's brand and store them on the user pool; `--dry-run` makes no AWS call; `--app-url https://…` sets the public origin when `.env` holds localhost |
