@@ -2,7 +2,7 @@
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import { DictationError, type DictationRecorder } from "../../lib/dictation";
-import { inForeground } from "./inForeground";
+import { inForeground, isAway } from "./inForeground";
 
 /** The part of `expo-audio`'s native module a take needs. */
 interface AudioModule {
@@ -44,20 +44,28 @@ const listen = async (audio: AudioModule, on: boolean) => {
   if (Platform.OS === "ios") await audio.setAudioModeAsync(on ? { allowsRecording: true, playsInSilentMode: true } : { allowsRecording: false });
 };
 
+/** The last take's end. Closing it turns the audio mode off, which must not happen under the next one. */
+let closing: Promise<void> = Promise.resolve();
+
 export const recorder: DictationRecorder = {
   async start(signal) {
     const loaded = load();
     if (!loaded) throw new DictationError("unavailable");
     const { audio, files } = loaded;
     if (!(await audio.requestRecordingPermissionsAsync()).granted) throw new DictationError("not_allowed");
+    await closing;
     if (signal.aborted || !(await inForeground()) || signal.aborted) return null;
     const recording = new audio.AudioRecorder(OPTIONS);
-    const close = async () => {
-      try {
-        if (recording.isRecording) await recording.stop();
-      } finally {
-        await listen(audio, false).catch(() => {});
-      }
+    const close = () => {
+      const closed = (async () => {
+        try {
+          if (recording.isRecording) await recording.stop();
+        } finally {
+          await listen(audio, false).catch(() => {});
+        }
+      })();
+      closing = closed.catch(() => {});
+      return closed;
     };
     const discard = () => {
       try {
@@ -70,6 +78,12 @@ export const recorder: DictationRecorder = {
     try {
       await listen(audio, true);
       await recording.prepareToRecordAsync();
+      // Called off, or the app left, while it was getting ready.
+      if (signal.aborted || isAway()) {
+        await close().catch(() => {});
+        discard();
+        return null;
+      }
       recording.record();
     } catch (error) {
       await close().catch(() => {});

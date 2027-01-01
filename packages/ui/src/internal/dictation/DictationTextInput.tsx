@@ -65,7 +65,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
   const current = useRef<DictationSnapshot>(IDLE);
   const question = useRef<ConsentRequest["answer"] | null>(null);
   /** Where the last words ended: the next ones follow, unless the text or caret changed since. */
-  const inserted = useRef<{ text: string; caret: number; from: string; at: number } | null>(null);
+  const inserted = useRef<{ text: string; caret: number; from: string; before: number; at: number } | null>(null);
 
   const service = transcribe?.service;
   const offered = !!dictation && hydrated && props.editable !== false && !props.secureTextEntry
@@ -123,16 +123,19 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
     };
   }, []);
 
-  const askConsent = async (name: string): Promise<boolean> => {
+  const askConsent = async (name: string, mine: number): Promise<boolean> => {
     const upload = !hasRecognizer();
     if (await readDictationConsent(name)) return true;
-    if (!mounted.current) return false;
+    // Called off while that was read: the sheet is for the press that counts.
+    if (mine !== attempt.current) return false;
+    let answer!: ConsentRequest["answer"];
     const allowed = await new Promise<boolean | null>((resolve) => {
-      question.current = resolve;
-      setConsent({ open: true, service: name, upload, answer: resolve });
+      answer = resolve;
+      question.current = answer;
+      setConsent({ open: true, service: name, upload, answer });
     });
-    question.current = null;
-    setConsent((request) => request && { ...request, open: false });
+    if (question.current === answer) question.current = null;
+    setConsent((request) => (request?.answer === answer ? { ...request, open: false } : request));
     if (allowed === null) return false;
     // Saying no to a recording ends the offer. A no to the system's own service
     // is for now: the button stays, and asks again.
@@ -155,7 +158,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
       locale: locale ?? deviceLocale(),
     });
     if (next.text === text) return;
-    inserted.current = { ...next, from: shown, at: Date.now() };
+    inserted.current = { ...next, from: shown, before: caret?.start ?? text.length, at: Date.now() };
     field.setText(next.text, next.caret);
   };
 
@@ -203,7 +206,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
             return now.transcribe(take);
           },
         },
-        askConsent: (name) => latest.current.askConsent(name),
+        askConsent: (name) => latest.current.askConsent(name, mine),
         onFinal: (words) => latest.current.insert(words),
         onChange: (next) => {
           if (mine === attempt.current) latest.current.report(next);
@@ -224,9 +227,11 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
     onSelectionChange?.(event);
     const last = inserted.current;
     const caret = editor.current?.getSelection();
-    // Putting words in moves the caret too, by way of the end on some phones.
-    if (!last || !caret || Date.now() - last.at < CARET_SETTLES_MS) return;
-    if (caret.start !== last.caret || caret.end !== last.caret) inserted.current = null;
+    if (!last || !caret || (caret.start === last.caret && caret.end === last.caret)) return;
+    // Putting words in moves the caret too, and a phone may take it by way of
+    // either end or where it was. Any other place is the person's.
+    const echo = caret.start === caret.end && [0, last.before, last.text.length].includes(caret.start);
+    if (!echo || Date.now() - last.at >= CARET_SETTLES_MS) inserted.current = null;
   };
 
   const { state, interim, error } = snapshot;

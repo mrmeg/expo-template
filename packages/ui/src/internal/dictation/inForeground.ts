@@ -3,6 +3,8 @@ import { AppState } from "react-native";
 /** From a permission's answer until the app is in front again. */
 const RETURN_MS = 1_000;
 
+export const isAway = () => AppState.currentState === "background";
+
 /**
  * False when the app is not on the screen, where no microphone may open.
  * Android counts an app as gone while the system's permission question covers
@@ -10,7 +12,7 @@ const RETURN_MS = 1_000;
  * waited for.
  */
 export function inForeground(): Promise<boolean> {
-  if (AppState.currentState !== "background") return Promise.resolve(true);
+  if (!isAway()) return Promise.resolve(true);
   return new Promise((resolve) => {
     const done = (back: boolean) => {
       clearTimeout(timer);

@@ -13,6 +13,7 @@ const mockRead = jest.fn(async () => "AAAA");
 jest.mock("expo", () => ({ requireOptionalNativeModule: (name: string) => (name === "ExpoAudio" ? mockAudio : null) }));
 jest.mock("expo-file-system", () => ({ File: function File(uri: string) { return { base64: mockRead, delete: () => mockDelete(uri) }; } }));
 
+import { AppState } from "react-native";
 import { recorder } from "../recorder.native";
 
 const start = async () => (await recorder.start(new AbortController().signal))!;
@@ -52,4 +53,34 @@ it("records nothing when it is over before the microphone was allowed", async ()
   over.abort();
   expect(await recorder.start(over.signal)).toBeNull();
   expect(mockRecording.record).not.toHaveBeenCalled();
+});
+it.each(["called off", "left behind"])("records nothing when it is %s while getting ready", async (how) => {
+  const over = new AbortController();
+  const state = Object.getOwnPropertyDescriptor(AppState, "currentState")!;
+  const appIs = (value: string) => Object.defineProperty(AppState, "currentState", { value, configurable: true });
+  appIs("active");
+  mockRecording.isRecording = false;
+  mockRecording.prepareToRecordAsync.mockImplementationOnce(async () => {
+    if (how === "called off") over.abort();
+    else appIs("background");
+  });
+  expect(await recorder.start(over.signal)).toBeNull();
+  expect(mockRecording.record).not.toHaveBeenCalled();
+  gone();
+  Object.defineProperty(AppState, "currentState", state);
+  mockRecording.isRecording = true;
+});
+it("waits for the last take to close, which turns the audio mode off", async () => {
+  const first = await start();
+  let closed!: () => void;
+  mockRecording.stop.mockImplementationOnce(() => new Promise((resolve) => { closed = resolve; }));
+  const sent = first.stop();
+  const second = start();
+  await settle();
+  expect(mockRecording.record).toHaveBeenCalledTimes(1);
+  closed();
+  await sent;
+  await second;
+  expect(mockRecording.record).toHaveBeenCalledTimes(2);
+  expect(mockAudio.setAudioModeAsync.mock.calls.map(([mode]) => (mode as { allowsRecording: boolean }).allowsRecording)).toEqual([true, false, true]);
 });

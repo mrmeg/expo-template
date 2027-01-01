@@ -126,6 +126,17 @@ describe("dictating", () => {
     clock.mockRestore();
   });
 
+  it("follows one moved right after the words went in", async () => {
+    const onChange = jest.fn();
+    await render(<Controlled initial="Buy and cook" onChange={onChange} testID="field" />);
+    await settle();
+    await press("Dictate");
+    await act(async () => mockHeard.onFinal("milk"));
+    await fireEvent(screen.getByTestId("field"), "selectionChange", { start: 3, end: 3 });
+    await act(async () => mockHeard.onFinal("oat"));
+    expect(onChange).toHaveBeenLastCalledWith("Buy oat and cook milk");
+  });
+
   it("counts an emoji as iOS does, one character", async () => {
     const onChange = jest.fn();
     await render(<Controlled initial="🥛👨‍👩‍👧 today" onChange={onChange} testID="field" />);
@@ -243,6 +254,21 @@ describe("before the microphone is open", () => {
     } finally {
       os.restore();
     }
+  });
+
+  it("a question still on its way is not asked once called off, nor in place of the next one", async () => {
+    mockHas.recognizer = false;
+    await render(<Controlled transcribe={transcribe} />);
+    await settle();
+    const storage = held();
+    jest.mocked(AsyncStorage.getItem).mockImplementationOnce(async () => { await storage.until; return null; });
+    await press("Dictate");
+    await press("Stop dictating");
+    await storage.release();
+    expect(screen.queryByText("Send your voice to Example?")).toBeNull();
+    await press("Dictate");
+    await answer("Allow");
+    expect(mockRecorder.start).toHaveBeenCalledTimes(1);
   });
 
   it("the question goes with the field's button, and saves no answer", async () => {
