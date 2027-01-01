@@ -26,6 +26,7 @@
  *   and update link for its platform, read from the package's own tables.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 
 import type * as z from "zod";
 
@@ -488,6 +489,11 @@ function stableJson(value: unknown): string {
   return JSON.stringify(sort(normalized));
 }
 
+function journalInput(definition: AnyOperation, raw: unknown): unknown {
+  if (!definition.sensitiveInput) return raw ?? null;
+  return { sha256: createHash("sha256").update(stableJson(raw)).digest("hex") };
+}
+
 /** SHA-256 of a text, hex: what the memory of counted calls keeps instead of the whole input. */
 async function digest(text: string): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -909,7 +915,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       subject: state.subject,
       idempotencyKey: state.key,
       status,
-      input: raw ?? null,
+      input: journalInput(state.definition, raw),
       result: extra.result,
       inverse: extra.inverse ?? null,
       surface: state.caller.surface,
@@ -932,7 +938,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
   }
 
   private replayOrNull(definition: AnyOperation, prior: store.JournalRow, raw: unknown): Outcome | null {
-    if (stableJson(prior.input) !== stableJson(raw)) {
+    if (stableJson(prior.input) !== stableJson(journalInput(definition, raw))) {
       throw new OpError(
         "conflict",
         { reason: "idempotency_key_reused" },
@@ -1197,7 +1203,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
         if (!prior) throw new Error("idempotency key conflict without a row");
         const stale = prior.status === "running" && (prior.claimedAt ?? 0) <= state.at.getTime() - this.actionLeaseMs;
         if (prior.status === "failed" || stale) {
-          if (stableJson(prior.input) !== stableJson(raw)) return { kind: "replay", outcome: this.replay(definition, prior, raw) };
+          if (stableJson(prior.input) !== stableJson(journalInput(definition, raw))) return { kind: "replay", outcome: this.replay(definition, prior, raw) };
           await store.updateJournal(tx, this.names, prior.id, { status: "running", claimed: true, at: state.at });
           return { kind: "claimed", journalId: prior.id };
         }
@@ -1452,7 +1458,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       return new OpError("internal", { reference });
     }
     const reference = crypto.randomUUID();
-    log.error("operation failed", { reference, ...describeError(error) });
+    log.error("operation failed", { reference, ...(definition?.sensitiveInput ? {} : describeError(error)) });
     return new OpError("internal", { reference });
   }
 }

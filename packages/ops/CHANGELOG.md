@@ -3,6 +3,18 @@
 All notable changes to `@mrmeg/ops` are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0]
+
+0.3.0 (the offline queue) and 0.4.0 (delayed effects, `sensitiveInput` for
+transactional writes) are separate pull requests that merge first.
+
+### Added
+
+- `sensitiveInput: true` also works on an action. The journal keeps a SHA-256 of
+  the input instead of the input, so a repeat of the key still replays and a
+  key reused with other input is still a conflict. The result is journaled as
+  before.
+
 ## [0.2.1]
 
 ### Added

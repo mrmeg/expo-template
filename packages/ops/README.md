@@ -185,6 +185,7 @@ import time, so a bad definition never reaches its first call.
 | `invalidates` | The read definitions this write makes stale: `[listEvents, getEvent]`. Writes only. See [React Query](#react-query). |
 | `offline` | `"queue"`: metadata for an app's offline queue. Only a write not tagged `money`. |
 | `action` | An action: no transaction, may call outside services, runs operations with `ctx.run`. See [Actions](#actions). |
+| `sensitiveInput` | Store only a digest of the input in the journal and suppress unexpected error details in logs. Available for writes and actions without confirmation or undo. The result is still journaled. |
 | `internal` | Not served over HTTP or listed as a tool: reachable only through `ctx.run`. |
 | `rateLimit` | `{ per: "user" \| "ip", limit, windowSeconds }`: calls allowed per signed-in user or per client address in a window. See [Rate limits](#rate-limits). |
 

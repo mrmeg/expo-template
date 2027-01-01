@@ -7,12 +7,14 @@
  * marker and its implementation above the second. Keep both markers.
  */
 import { analyticsTrack } from "@/server/analytics/track";
+import { speechOperations } from "@/server/speech";
 import { tasksEffects, tasksOperations, tasksVersions } from "@/server/tasks";
 
 import type { Tx } from "./ops";
 // generate:operation-imports
 
 export const operations = [
+  ...speechOperations,
   ...tasksOperations,
   // generate:operations
 ];
