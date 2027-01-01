@@ -43,9 +43,9 @@ describeDb("speech operations", () => {
   });
 
   test("status says whether there is a key, to anyone", async () => {
-    expect(await asCaller(runtime, null).data(speechStatus, {})).toEqual({ serverFallback: true });
+    expect(await asCaller(runtime, null).data(speechStatus, {})).toEqual({ serverFallback: true, textKeptDays: 30 });
     delete process.env.OPENAI_API_KEY;
-    expect(await asCaller(runtime, null).data(speechStatus, {})).toEqual({ serverFallback: false });
+    expect(await asCaller(runtime, null).data(speechStatus, {})).toEqual({ serverFallback: false, textKeptDays: 30 });
   });
 
   test("transcribes a take, and neither the journal nor the log holds the recording", async () => {
@@ -64,6 +64,19 @@ describeDb("speech operations", () => {
     expect(openAi).toHaveBeenCalledTimes(1);
     const reused = await refusalOf(asCaller(runtime, alice).call(transcribeSpeech, { ...TAKE, language: "es" }, k));
     expect(reused.code).toBe("conflict");
+  });
+
+  test("the text is gone from the journal after the days people are told", async () => {
+    let at = Date.now();
+    runtime = createAppRuntime(db.adapter, { logger, now: () => new Date(at) });
+    const { journalId } = await asCaller(runtime, alice).call(transcribeSpeech, TAKE, key());
+    const { textKeptDays } = await asCaller(runtime, null).data(speechStatus, {});
+    at += textKeptDays! * 86_400_000 - 60_000;
+    await runtime.prune();
+    expect(await readJournal(runtime, journalId!)).toBeTruthy();
+    at += 120_000;
+    await runtime.prune();
+    expect(await readJournal(runtime, journalId!)).toBeFalsy();
   });
 
   test("a failed take can be sent again with its key, and the failure keeps no recording", async () => {

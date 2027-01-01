@@ -20,13 +20,15 @@ type Transcriber = NonNullable<React.ComponentProps<typeof TextInput>["transcrib
 export function useServerTranscriber(): Transcriber | undefined {
   const { data } = useQuery({ ...opQuery(opsClient, speechStatus, {}), staleTime: Infinity, retry: false });
   const available = data?.serverFallback === true;
+  const textKeptDays = data?.textKeptDays;
   return useMemo(
     () => available
       ? {
           service: "OpenAI",
+          textKeptDays,
           transcribe: async (take) => (await opsClient.call(transcribeSpeech, take)).text,
         }
       : undefined,
-    [available],
+    [available, textKeptDays],
   );
 }

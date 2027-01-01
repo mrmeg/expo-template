@@ -21,6 +21,7 @@ import { getDatabase, type DatabaseHandle } from "@/server/db/client";
 
 import { createRuntime, type AppIdentity, type Tx } from "./ops";
 import { effects, operations, versions } from "./registry";
+import { JOURNAL_DAYS } from "./retention";
 
 export type AppRuntime = Runtime<Tx, AppIdentity>;
 
@@ -53,7 +54,7 @@ export function createAppRuntime(
   adapter: OpsAdapter<Tx>,
   options: Partial<Omit<RuntimeOptions<Tx, AppIdentity>, "adapter">> = {},
 ): AppRuntime {
-  return createRuntime({ adapter, operations, effects, versions, authorize, instrument, ...options });
+  return createRuntime({ adapter, operations, effects, versions, authorize, instrument, retention: { journalMs: JOURNAL_DAYS * 86_400_000 }, ...options });
 }
 
 const RUNTIME = Symbol.for("template.opsRuntime");

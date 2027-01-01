@@ -991,6 +991,7 @@ speaks goes through `configureExpoUiI18n` under these keys:
 | `carousel.status` | `{{n}} of {{total}}` |
 | `dictation.allow` | `Allow` |
 | `dictation.consentService` | `This device can't turn speech into text by itself. While you dictate, what you say is sent to {{service}}, which sends back the text.` |
+| `dictation.consentTextKept` | `The app keeps the text in its operations journal for {{count}} days.` |
 | `dictation.consentTitle` | `Send your voice to {{service}}?` |
 | `dictation.consentUpload` | `This device can't turn speech into text by itself. What you say is recorded, for a minute at most, and sent to {{service}}, which sends back the text.` |
 | `dictation.error.failed` | `Dictation stopped. Try again.` |

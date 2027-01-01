@@ -43,6 +43,7 @@ interface ConsentRequest {
   open: boolean;
   service: string;
   upload: boolean;
+  textKeptDays?: number;
   /** Null: the question went away unanswered. */
   answer: (allowed: boolean | null) => void;
 }
@@ -129,7 +130,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
     const allowed = await new Promise<boolean | null>((resolve) => {
       answer = resolve;
       signal.addEventListener("abort", () => answer(null));
-      setConsent({ open: true, service: name, upload, answer });
+      setConsent({ open: true, service: name, upload, textKeptDays: upload ? transcribe?.textKeptDays : undefined, answer });
     });
     setConsent((request) => (request?.answer === answer ? { ...request, open: false } : request));
     if (allowed === null) return false;
@@ -297,7 +298,7 @@ export function DictationTextInput({ Field, dictation, transcribe, locale, onDic
       />
       <WebStatus>{error ? errorText(error.code) : null}</WebStatus>
       {Sheet && consent ? (
-        <Sheet open={consent.open} service={consent.service} upload={consent.upload} onAnswer={consent.answer} />
+        <Sheet open={consent.open} service={consent.service} upload={consent.upload} textKeptDays={consent.textKeptDays} onAnswer={consent.answer} />
       ) : null}
     </>
   );

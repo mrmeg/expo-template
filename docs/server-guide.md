@@ -338,7 +338,7 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 
 `speech.transcribe` (`core/speech/`, `server/speech/`) turns a recording into text with OpenAI's `gpt-transcribe`, for a text field on a device or in a browser that has no recogniser of its own (`TextInput`'s [`dictation`](../packages/ui/docs/components/TextInput.md#dictation)). It is off without `OPENAI_API_KEY`: `speech.status` then answers `serverFallback: false`, and `useServerTranscriber` (`client/lib/ops/`) gives the field nothing to offer.
 
-- **What leaves the device.** A recording of a minute at most, after the person agreed to send it to OpenAI. It goes through this server to OpenAI and is stored in neither the database nor a log: the operation is `sensitiveInput`, so the journal keeps a digest. The text it became is the operation's result, which the journal does keep, 30 days by default, so that a retry is not charged twice.
+- **What leaves the device.** A recording of a minute at most, after the person agreed to send it to OpenAI. It goes through this server to OpenAI and is stored in neither the database nor a log: the operation is `sensitiveInput`, so the journal keeps a digest. The text it became is the operation's result, which the journal does keep, 30 days (`JOURNAL_DAYS` in `server/ops/retention.ts`), so that a retry is not charged twice. `speech.status` reports that number and the dictation sheet says it before the person agrees.
 - **Limits.** Signed-in people only, 60 recordings a day each, 2 MB a recording. OpenAI bills each one to your key.
 - **Another service.** `server/speech/transcriber.ts` is the one file that knows OpenAI. Change the name people are asked about with it (`service` in `useServerTranscriber.ts`).
 

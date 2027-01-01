@@ -94,7 +94,7 @@ For a device with no recogniser. The kit records, and your function returns the 
 />
 ```
 
-`audio` is base64. `service` is who receives the voice in the end, as the question names them. Keep the key on your server, and leave `transcribe` out while the server has none, so nobody is offered what would fail. A recogniser that fails does not fall back to this.
+`audio` is base64. `service` is who receives the voice in the end, as the question names them. If your server keeps the text (`@mrmeg/ops` does, 30 days), set `textKeptDays`: the sheet says so. Keep the key on your server, and leave `transcribe` out while the server has none, so nobody is offered what would fail. A recogniser that fails does not fall back to this.
 
 - `locale` is what the person speaks, a BCP 47 tag; the device's language by default.
 - `onDictationError` gets a `DictationError` with a `code`. The field already says it in words, so use it for logs, not for a second message.

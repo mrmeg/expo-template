@@ -43,6 +43,11 @@ export interface DictationTake {
 export interface DictationTranscriber {
   /** Who receives the recording, as the consent sheet names them: "OpenAI". */
   service: string;
+  /**
+   * How many days your server keeps the text, which the consent sheet then
+   * says. Leave it out when the text is not kept.
+   */
+  textKeptDays?: number;
   transcribe(take: DictationTake): Promise<string>;
 }
 

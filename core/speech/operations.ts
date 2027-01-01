@@ -18,7 +18,11 @@ export const speechStatus = defineOperation({
   openWorld: false,
   access: "public",
   input: z.object({}),
-  output: z.object({ serverFallback: z.boolean() }),
+  output: z.object({
+    serverFallback: z.boolean(),
+    /** How long the journal keeps what `speech.transcribe` returned: people are told before they agree. Left out when it keeps nothing. */
+    textKeptDays: z.number().int().positive().optional(),
+  }),
 });
 
 /**

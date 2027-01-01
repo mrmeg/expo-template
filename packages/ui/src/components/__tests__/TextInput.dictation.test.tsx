@@ -312,6 +312,15 @@ describe("before the microphone is open", () => {
 describe("a recording sent to a service", () => {
   beforeEach(() => { mockHas.recognizer = false; });
 
+  it.each([[30, "for 30 days."], [1, "for 1 day."], [undefined, null]])("says how long the app keeps the text, only if it does: %s", async (textKeptDays, said) => {
+    await render(<Controlled transcribe={{ ...transcribe, textKeptDays }} />);
+    await settle();
+    await press("Dictate");
+    expect(screen.getByText(/sent to Example/)).toBeTruthy();
+    if (said) expect(screen.getByText(new RegExp(`The app keeps the text in its operations journal ${said}`))).toBeTruthy();
+    else expect(screen.queryByText(/keeps the text/)).toBeNull();
+  });
+
   it("names the service first; allowed once, it is not asked again", async () => {
     const onChange = jest.fn();
     await render(<Controlled transcribe={transcribe} onChange={onChange} />);

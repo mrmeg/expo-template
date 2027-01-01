@@ -1,10 +1,11 @@
 /** The speech domain's implementations, for `server/ops/registry.ts`. */
 import { MAX_AUDIO_BYTES, speechStatus, transcribeSpeech } from "@/core/speech/operations";
 import { implement } from "@/server/ops/ops";
+import { JOURNAL_DAYS } from "@/server/ops/retention";
 
 import { audioFormat, getTranscriber, iso639, TranscriptionError } from "./transcriber";
 
-export const speechStatusHandler = implement(speechStatus, async () => ({ serverFallback: getTranscriber() !== null }));
+export const speechStatusHandler = implement(speechStatus, async () => ({ serverFallback: getTranscriber() !== null, textKeptDays: JOURNAL_DAYS }));
 
 export const transcribeSpeechHandler = implement(transcribeSpeech, async (input, ctx) => {
   const transcribe = getTranscriber();

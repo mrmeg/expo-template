@@ -14,7 +14,8 @@ No app code has to change. Nothing asks for the microphone until a field sets `d
   API. Speech is recognised on the device where the device can; before a voice goes anywhere
   else, the person is asked, by the name of who receives it. Without a recogniser there is no
   button, unless the field also has `transcribe`, which gets a recording of up to a minute
-  after its own question. `locale` and `onDictationError` go with it. See
+  after its own question. That question also says for how many days the app keeps the text,
+  when `transcribe` has `textKeptDays`. `locale` and `onDictationError` go with it. See
   [TextInput](docs/components/TextInput.md#dictation).
 - **`resetDictationConsent()`** (`@mrmeg/expo-ui/lib/dictationConsent`) makes dictation ask
   again.

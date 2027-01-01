@@ -177,7 +177,7 @@ describe("the board", () => {
   });
 
   it.each([
-    ["has a key", () => ok({ serverFallback: true }), "OpenAI"],
+    ["has a key", () => ok({ serverFallback: true, textKeptDays: 30 }), "OpenAI"],
     ["has none", () => ok({ serverFallback: false }), undefined],
     ["can't be asked", () => ({ status: 500, body: { error: { code: "internal", message: "No." } } }), undefined],
   ])("dictation may send a recording only when the server %s", async (_name, status, service) => {
@@ -189,6 +189,7 @@ describe("the board", () => {
     await waitFor(() => expect(mockRequests.some(({ name }) => name === "speech.status")).toBe(true));
     await waitFor(() => expect(mockTranscribe.current?.service).toBe(service));
     if (!service) return;
+    expect(mockTranscribe.current).toMatchObject({ textKeptDays: 30 });
     const take = { audio: "AAAA", mimeType: "audio/mp4", language: "en-US" };
     expect(await mockTranscribe.current!.transcribe(take)).toBe("Call mum");
     expect(mockRequests.at(-1)).toEqual({ name: "speech.transcribe", method: "POST", body: take });
