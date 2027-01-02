@@ -91,6 +91,8 @@ export interface OperationDef {
   readonly offline?: OfflineMode;
   /** Calls allowed per user or per client address in a window, checked before the transaction opens. */
   readonly rateLimit?: RateLimit;
+  /** Journal only a digest of the input for a transactional write without confirmation or undo. */
+  readonly sensitiveInput?: true;
 }
 
 export type Operation<D extends OperationDef = OperationDef> = D & {
@@ -235,6 +237,11 @@ export function defineOperation<const D extends OperationDef>(checked: D & DefCh
     if (def.kind !== "read" || def.access !== "public") fail(name, "only a public read may declare a cache lifetime");
     if (!Number.isInteger(def.cache.maxAge) || def.cache.maxAge < 0) fail(name, "cache.maxAge must be whole seconds");
   }
+  if (def.sensitiveInput && (def.kind === "read" || def.action || def.confirm === "outside-app" || def.undoable)) {
+    fail(name, "sensitiveInput requires a transactional write without confirmation or undo");
+  }
+  // The offline queue keeps the input on the device as it was typed.
+  if (def.sensitiveInput && def.offline !== undefined) fail(name, "sensitiveInput cannot be queued offline");
   if (def.action && def.undoable) fail(name, "an action cannot be undoable (undo the operations it ran instead)");
   const access: unknown = def.access;
   const role = typeof access === "object" && access !== null ? (access as { role?: unknown }).role : undefined;

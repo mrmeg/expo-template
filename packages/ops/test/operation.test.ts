@@ -50,6 +50,7 @@ describe("defineOperation", () => {
     [{ ...base, name: "items.x", invalidates: [{ name: "items.list", kind: "read" }] }, "invalidates lists definitions from defineOperation()"],
     [{ ...base, name: "items.top", kind: "read", offline: "queue" }, "a read cannot be queued offline"],
     [{ ...base, name: "items.pay", tags: ["money"], offline: "queue" }, "a definition tagged money cannot be queued offline"],
+    [{ ...base, name: "items.x", sensitiveInput: true, offline: "queue" }, "sensitiveInput cannot be queued offline"],
     [{ ...base, name: "items.x", offline: "later" }, 'offline must be "queue"'],
   ])("rejects %#", (def, message) => {
     expect(unchecked(def)).toThrow(message);

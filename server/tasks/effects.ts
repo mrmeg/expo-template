@@ -14,8 +14,9 @@ export const taskEvents = {
 };
 
 /**
- * Queued by `tasks.complete` when a task goes from open to done. It only logs
- * for now; a push or a streak counter would hang off it, keyed on `meta.id`.
+ * Queued by `tasks.complete` when a task goes from open to done. It only logs;
+ * a streak counter would hang off it, keyed on `meta.id`. The push is its own
+ * effect (`server/push/server.ts`).
  */
 export const taskCompleted = defineEffect({
   name: "tasks.completed",

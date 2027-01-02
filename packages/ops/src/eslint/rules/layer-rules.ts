@@ -1,8 +1,8 @@
 /**
  * The import rules between layers:
  *
- * - `ops/core-imports`: `core/` imports only zod, the `@mrmeg/ops` root entry
- *   and relative paths inside `core/`.
+ * - `ops/core-imports`: `core/` imports only zod, the `@mrmeg/ops` root entry,
+ *   the entries named by `corePackages` and relative paths inside `core/`.
  * - `ops/client-logic-imports`: `client/logic/` imports no framework.
  * - `ops/no-server-in-client`: `client/` and non-API `app/` files make no
  *   value import from `server/` (a type-only import is fine), except a web
@@ -58,7 +58,7 @@ type CoreProblem = "outside" | "opsEntry" | "aliasInCore";
 function coreProblem(layers: ResolvedLayers, fromPath: string, source: string): CoreProblem | null {
   const target = importTarget(layers, fromPath, source);
   if (target.kind === "package") {
-    if (isPackage(source, "zod") || source === "@mrmeg/ops") return null;
+    if (isPackage(source, "zod") || source === "@mrmeg/ops" || layers.corePackages.includes(source)) return null;
     return isPackage(source, "@mrmeg/ops") ? "opsEntry" : "outside";
   }
   if (!inFolder(target.path, layers.folders.core)) return "outside";

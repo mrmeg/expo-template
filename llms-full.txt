@@ -31,10 +31,11 @@ Sections, in order:
 9. @mrmeg/expo-analytics Usage — import paths, server setup and mounting, web and native trackers, identity and admin rules, revenue rows, reports and query API
 10. @mrmeg/ops Usage — import paths, setup in six steps, the rules for definitions and handlers: no server imports in definitions, no nested calls, refusals, ISO dates, exact outputs
 11. @mrmeg/email Usage — imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms
-12. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
-13. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command
-14. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
-15. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
+12. @mrmeg/expo-platform Usage — push registration, notification kinds, server delivery, app links, calendar export and iOS scene support
+13. @mrmeg/eslint-plugin-expo-ui — design-system ESLint rules, CLI, settings, style contracts, adopting the plugin in another project, troubleshooting
+14. @mrmeg/expo-metro — withBundleOptimizations: tree-shaking env flags, zod locale stub, composing with Sentry and Reanimated wrappers, opting out, the expo-export-check command
+15. Expo Server Guide — server output config, API routes, data loaders, middleware, server entries, replication checklist
+16. Examples Index — fetchable raw URLs for demo routes, screen templates, component source, form wrappers, server stack
 
 ---
 
@@ -3750,6 +3751,12 @@ the package ships no database driver.
   Returning a whole row is fine: unlisted columns are stripped.
 - **Use `ctx.db`, never the app's global `db`,** inside a handler: it is the
   call's transaction. Read the time from `ctx.now()`.
+- Pass `{ delaySeconds }` to `ctx.effects.enqueue` or `meta.enqueue`. A
+  follow-up queued by an effect handler commits with its successful settlement.
+  Throw `PermanentEffectError` with a log-safe reason to skip retries.
+- Use `ctx.query(sql, params)` for portable SQL in a handler's transaction.
+  Mark transactional writes without confirmation or undo as `sensitiveInput`
+  if their operation journals should store only an input digest.
 - **Side effects go through the outbox:** `ctx.effects.enqueue(effect, input)`,
   never an email or HTTP call inside the handler (the transaction may retry).
   An effect may run more than once: dedupe on `meta.id`. An outside call whose
@@ -3903,6 +3910,42 @@ React: it runs in Node, Bun, Convex, Cloudflare Workers and Lambda.
 - Amounts and dates are preformatted strings in the reader's locale.
 - The package sends nothing and keeps no log: retries, suppression and storage
   belong to the app's transport.
+
+---
+
+<!-- Source: packages/platform/LLM_USAGE.md -->
+<!-- Raw: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/platform/LLM_USAGE.md -->
+
+# Using @mrmeg/expo-platform
+
+- Import `defineNotification`, `notificationAction` and the push operation
+  definitions from `@mrmeg/expo-platform/push`. Place definitions in core
+  and server bindings in the server layer.
+- Pass the app's ops adapter and kinds to
+  `createPushServer({ adapter, kinds })` from `@mrmeg/expo-platform/push/server`.
+  Run `await push.install()`. Add `...push.operations` and `...push.effects`
+  to the runtime and start the outbox sweeper. Pass the app's trusted IP
+  resolver to `createHttpHandler`.
+- Queue `push.notify` with `{ kind, to, data, exceptDeviceId? }` from the
+  operation that changes the underlying state. A kind whose
+  `strings` quote data declares `push`: the words (and data) for a lock screen
+  that may be someone else's by the time it arrives. Use `exceptDeviceId` when the initiating device
+  already shows the change.
+- Create the native client once with `createPushClient(options)`. Supply
+  `opsForUser(subject)` bound to that subject's credential. Mount
+  `usePush(client)` or call `client.start()` and retain its cleanup.
+  Call `requestPermission()` on a user action, `registerForPush()` when
+  refreshing an authorized registration, and `unregister(leavingUserId)`
+  during sign-out. That call fails offline, so while signed out also call
+  `unregister()` at launch and on return to the app. On return while signed in,
+  call `registerForPush()` if the device is not registered yet.
+- The settings operations are `preferences`, `setPreference` and
+  `setQuietHours`. `preferences` returns `{ kinds, quietHours }`.
+  Set `quietHours: null` to clear them. Use `inbox` and `markRead` for
+  optional inbox rows.
+- Import `createWellKnownHandler` from `/links`, `buildIcs` from
+  `/calendar`, and use `"@mrmeg/expo-platform/plugins"` in Expo config.
+  See the [README](README.md) for APNs credentials, effect inputs and calendar rules.
 
 ---
 
@@ -5004,6 +5047,8 @@ Reference for replicating this template's server stack — server-rendered web o
 | Database (Postgres, off without `DATABASE_URL`) | `server/db/client.ts`, `server/db/schema.ts`, `server/db/migrate.ts`, `drizzle/`, `drizzle.config.ts`, `scripts/db.ts`, `scripts/db-local.sh` |
 | Operations: definitions, handlers, runtime, route | `core/` (`core/tasks/operations.ts`), `server/tasks/`, `server/ops/` (`ops.ts`, `identity.ts`, `registry.ts`, `runtime.ts`, `http.ts`, `loader.ts`), `app/api/ops/[...op]+api.ts` |
 | Operations on the client | `client/lib/ops/` (`client.ts`, `mutations.ts`, `updateRequired.ts`), `client/logic/tasks/`, `client/features/tasks/`, `client/features/app/UpdateRequiredGate.tsx` |
+| Push | `core/notifications/`, `server/push/server.ts`, `client/lib/push/`, `client/features/notifications/` |
+| App links | `server/links/wellKnown.ts`, `app/.well-known/[...wellKnown]+api.ts` |
 | Analytics | `core/analytics/events.ts`, `server/analytics/` (`server.ts`, `track.ts`, `http.ts`), `app/api/analytics/[...path]+api.ts`, `client/lib/analytics/` |
 | Database suites | `test/db.ts` (harness), `server/**/__tests__/*.db.test.ts` |
 
@@ -5279,7 +5324,7 @@ Postgres, off without env like auth, billing and media. `server/db/client.ts` bu
 | `bun run db:local` | A scratch cluster (`initdb` + `pg_ctl` from Homebrew, no Docker) in the ignored `.pg/`, on `127.0.0.1:54481` with no Unix socket; prints `DATABASE_URL` (database `template`) and `TEMPLATE_TEST_DATABASE_URL` (`template_test`). `down`, `status`, `destroy`, `url`, `test-url` |
 | `bunx drizzle-kit generate --name <change>` | A migration under `drizzle/` from `server/db/schema.ts` (`drizzle.config.ts`); needs no database |
 | `bun run db:migrate` | Apply pending migrations in one transaction under an advisory lock (`server/db/migrate.ts`) |
-| `bun run db:install` | Create or upgrade the tables of `@mrmeg/ops` and `@mrmeg/expo-analytics` (each package's `install()`); idempotent, safe on every deploy |
+| `bun run db:install` | Create or upgrade the tables of `@mrmeg/ops`, `@mrmeg/expo-platform` and `@mrmeg/expo-analytics` (each package's `install()`); idempotent, safe on every deploy |
 
 Nothing migrates or installs on boot: run both on deploy, before the new server takes traffic. The database suites (`*.db.test.ts`, harness `test/db.ts`) run against `TEMPLATE_TEST_DATABASE_URL`, each in a throwaway schema it migrates and installs; they skip without it, fail without it under `REQUIRE_TEST_DB=1` (CI), and refuse a non-loopback host or a database name without `test`.
 
@@ -5289,7 +5334,7 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 
 | Layer | Holds | Here |
 |---|---|---|
-| `core/` | Definitions and pure rules; imports only zod, the `@mrmeg/ops` root and `core/` by relative path, so an Exact app can depend on it by path (`@template/core`) | `core/tasks/operations.ts`, `core/index.ts` (the registry the snapshot reads) |
+| `core/` | Definitions and pure rules; imports only zod, the `@mrmeg/ops` root, `@mrmeg/expo-platform/push` (`corePackages`) and `core/` by relative path, so an Exact app can depend on it by path (`@template/core`) | `core/tasks/operations.ts`, `core/index.ts` (the registry the snapshot reads) |
 | `server/` | Handlers (`implement`), the runtime, the database | `server/tasks/`, `server/ops/`, `server/db/` |
 | `client/logic/` | Framework-free client code | `client/logic/tasks/board.ts`: draft validation from `tasks.create`'s input schema, the optimistic patch for complete and reopen, which state the screen shows |
 | `client/`, `app/` | Views and bindings; `server/` for types only | `client/features/tasks/`, `client/lib/ops/`, `app/(main)/(demos)/tasks.tsx` |
@@ -5304,9 +5349,21 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 
 **The client.** `client/lib/ops/client.ts` is the one `createOpsClient`: request URLs resolve like every `/api/*` request (`client/lib/api/apiOrigin.ts`), the token comes from `client/lib/api/authToken.ts`, `X-App-Version` and `X-App-Platform` drive the minimum-version gate, and answers are checked against their definition in development. `createQueryClient` (`client/lib/queryClient.ts`) has a `MutationCache` that invalidates each successful mutation's `meta.invalidates`, which `opMutation` fills from the write's `invalidates`. `opJournaledMutation` (`client/lib/ops/mutations.ts`) keeps the journal id for `opsClient.undo(journalId)`. The first `update_required` refusal sets `client/lib/ops/updateRequired.ts`, and `UpdateRequiredGate` covers the app with an update screen linking to `updateUrl` from `app.config`; the gate imports the client only then, so the eager bundle stays free of it.
 
-**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs; every write that changes something also [counts an event](#analytics)); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
+**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs, and [a notification](#push-notifications); every write that changes something also [counts an event](#analytics)); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
 
 **Adding one.** `bun run generate operation <domain.verb> [--kind read|create|update|delete]` writes the definition (`core/<domain>/operations.ts`, appended for an existing domain), a handler (`server/<domain>/<verb>.ts`), a database test, and its registry line; `bun run generate screen <Name> --read <domain.verb>` scaffolds a screen over a read. A released definition only changes by addition: `bun run ops:snapshot:check` (a verify gate) compares `core/index.ts` against `core/operations.snapshot.json`; run `bun run ops:snapshot` on release and commit it.
+
+## Push Notifications
+
+`@mrmeg/expo-platform` over the operations runtime: a handler queues `push.notify`, so a notification goes out only if its write commits. `tasks.complete` is the worked example: it tells the owner's other devices.
+
+**Adding a kind.** Declare it in `core/notifications/kinds.ts` with its words per language, the path a tap opens and its Android channel, and add it to `notificationKinds`. Queue it from a handler with `ctx.effects.enqueue(push.notify, { kind, to, data })` (`push` from `server/push/server.ts`), and give it a label in `KIND_LABELS` (`client/features/notifications/NotificationForm.tsx`), or Settings leaves it out. `data` passes through Expo, Apple and Google and can arrive after the phone has changed accounts: ids only, no words a person wrote. A kind whose words quote `data` must say in `push` what the lock screen may show. `exceptDeviceId` leaves out the phone that made the change, which a screen names with `pushDeviceId()` from `client/lib/push`.
+
+**What it takes.** Sign-in, a database with `bun run db:install` run (the `platform_*` tables), and an EAS project (`EAS_PROJECT_ID`) that holds the Apple key and the Google service account (`eas credentials`; without them Expo declines each message and the server logs `InvalidCredentials`), for Android also Firebase's `google-services.json` (`GOOGLE_SERVICES_JSON` holds its path, a file variable on EAS; without it an Android phone gets no token and Settings keeps saying it could not be registered), then a new native build: the project id also adds the `expo-notifications` plugin and with it the iOS push entitlement. Without the id nothing loads and nothing asks. Without sign-in or a database the Settings group says it is not set up. Before the tables exist a notification fails, is tried for about two minutes and is dropped; the write that queued it stands.
+
+**On the phone.** Only the button in Settings shows the system's question. `PushHost` (in the root layout) registers a phone that already said yes whenever its person is known, and follows taps once the session has been read. Opened offline, when the session cannot be read, it waits: nobody is signed out, and the tap is followed once the person is known. Signing out releases the phone first, for at most three seconds. A release that failed (offline, or a session that ended by itself) is tried again signed out: after 5 seconds and then less often while the app is open, at the next launch and at each return to the app. Until one succeeds the server goes on sending that person's notifications; with the app open they are not shown, and in the background they say only what `push` allows. Registrations and releases are numbered, so one that arrives late changes nothing, and a phone that has not registered for 90 days is sent nothing. Settings says so when a phone is allowed but could not be registered, and offers to try again. Returning to the app also registers a phone that was allowed in the system's settings, and choosing another language registers it again. The server checks who owns a token just before sending, and a tap or an action for someone else is dropped. On web `client/lib/push/index.ts` is empty, so no push code is in the bundle; Settings there still holds the person's choices, in a form that downloads only for someone signed in.
+
+**App links.** `APPLE_TEAM_ID` and `ANDROID_CERT_SHA256` turn on `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` for the ids in `app.identity.js`; blank, both answer 404. The app side (`ios.associatedDomains`, an Android `intentFilters` entry with `autoVerify`) is the app's own.
 
 ## Analytics
 

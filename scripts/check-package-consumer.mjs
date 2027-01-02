@@ -13,7 +13,7 @@
  * approved is the file `npm publish` uploads.
  *
  * Usage:
- *   node scripts/check-package-consumer.mjs <analytics|email|lint|media|metro|ops|purchases|ui> [--tarball <path>]
+ *   node scripts/check-package-consumer.mjs <analytics|email|lint|media|metro|ops|platform|purchases|ui> [--tarball <path>]
  */
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -2128,10 +2128,115 @@ const PACKAGES = {
       },
     ],
   },
+  platform: {
+    dir: "packages/platform",
+    packageName: "@mrmeg/expo-platform",
+    exportChecks: ["push", "push/server", "links", "calendar", "plugins"].map((entry) => ({
+      entrypoint: `@mrmeg/expo-platform/${entry}`,
+      key: `./${entry}`,
+    })),
+    requiredDocs: ["README.md", "CHANGELOG.md", "LICENSE", "LLM_USAGE.md"],
+    fixtures: [
+      {
+        prefix: "expo-platform-consumer-",
+        // The required ops peer is supplied by its tarball while it is unpublished.
+        install: ["install", "--omit", "peer"],
+        extraPackages: { "@mrmeg/ops": "packages/ops" },
+        files: ({ tarball, extraTarballs, rootPackage }) => ({
+          "package.json": json({
+            name: "expo-platform-consumer-smoke",
+            private: true,
+            type: "module",
+            dependencies: { "@mrmeg/expo-platform": tarball, "@mrmeg/ops": extraTarballs["@mrmeg/ops"] },
+            overrides: { "@mrmeg/ops": extraTarballs["@mrmeg/ops"] },
+            devDependencies: {
+              typescript: rootPackage.devDependencies.typescript,
+              "@types/node": rootPackage.devDependencies["@types/node"],
+            },
+          }),
+          "tsconfig.json": json({
+            compilerOptions: {
+              strict: true,
+              module: "ESNext",
+              moduleResolution: "Bundler",
+              target: "ES2022",
+              skipLibCheck: true,
+              noEmit: true,
+            },
+            include: ["types.ts"],
+          }),
+          "runtime.mjs": `
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { defineNotification, pushOperations } from "@mrmeg/expo-platform/push";
+import { createPushServer, inQuietHours } from "@mrmeg/expo-platform/push/server";
+import { createWellKnownHandler } from "@mrmeg/expo-platform/links";
+import { buildIcs } from "@mrmeg/expo-platform/calendar";
+
+const require = createRequire(import.meta.url);
+const plugin = require("@mrmeg/expo-platform/plugins");
+assert.equal(plugin, plugin.withIosSceneLifecycle);
+assert.equal(typeof plugin, "function");
+const kind = defineNotification({ kind: "demo.notice", strings: { en: { title: "Demo", body: "Hello" } } });
+assert.equal(pushOperations.length, 7);
+const server = createPushServer({ adapter: { transaction() { throw new Error("unexpected DB call"); } }, kinds: [kind] });
+assert.equal(server.notify.name, "push.notify");
+assert.equal(inQuietHours(new Date(0), null), false);
+assert.equal(createWellKnownHandler()(new Request("https://example.com/.well-known/assetlinks.json")).status, 404);
+assert.match(buildIcs([{ uid: "smoke@example.com", title: "Demo", allDay: true, start: "2026-01-01" }]), /DTEND;VALUE=DATE:20260102/);
+console.log("platform consumer: all five entry points load without optional peers");
+`,
+          "web.ts": 'import { createPushClient } from "@mrmeg/expo-platform/push"; console.log(createPushClient);',
+          "build-web.ts": `
+import assert from "node:assert/strict";
+const result = await Bun.build({
+  entrypoints: ["./web.ts"],
+  conditions: ["browser", "react-native"],
+  target: "browser",
+  external: ["react"],
+});
+assert.equal(result.success, true);
+assert.doesNotMatch(await result.outputs[0].text(), /expo-notifications|index\\.native/);
+console.log("platform consumer: browser build excludes the native notification peer");
+`,
+          "types.ts": `
+import { defineNotification, createPushClient } from "@mrmeg/expo-platform/push";
+import { createPushServer, type NotifyInput } from "@mrmeg/expo-platform/push/server";
+import { createWellKnownHandler } from "@mrmeg/expo-platform/links";
+import { buildIcs, type CalendarEvent } from "@mrmeg/expo-platform/calendar";
+import type { OpsAdapter } from "@mrmeg/ops/server";
+
+type Data = { taskId: string };
+const notice = defineNotification<Data>({
+  kind: "task.completed",
+  route: ({ taskId }) => "/tasks/" + taskId,
+  strings: { en: { title: "Task completed", body: "{taskId}" } },
+});
+declare const adapter: OpsAdapter<unknown>;
+const server = createPushServer({ adapter, kinds: [notice] });
+const input: NotifyInput = { kind: notice.kind, to: "user-id", data: { taskId: "one" } };
+server.notify.input.parse(input);
+const event: CalendarEvent = { uid: "event@example.com", title: "Event", start: new Date() };
+buildIcs([event]);
+void createPushClient;
+void createWellKnownHandler;
+`,
+        }),
+        steps: [
+          { kind: "assert-surface" },
+          { kind: "run", command: "node", args: ["--conditions=react-native", "--conditions=browser", "runtime.mjs"], expectStdout: "platform consumer: all five entry points load without optional peers" },
+          { kind: "run", command: "bun", args: ["runtime.mjs"], expectStdout: "platform consumer: all five entry points load without optional peers" },
+          { kind: "run", command: "bun", args: ["build-web.ts"], expectStdout: "platform consumer: browser build excludes the native notification peer" },
+          { kind: "run", command: "bun", args: ["x", "tsc", "-p", "tsconfig.json"] },
+        ],
+      },
+    ],
+  },
+
 };
 
 const packageNames = Object.keys(PACKAGES).sort();
-const USAGE = "Usage: node scripts/check-package-consumer.mjs <analytics|email|lint|media|metro|ops|purchases|ui> [--tarball <path>]";
+const USAGE = "Usage: node scripts/check-package-consumer.mjs <analytics|email|lint|media|metro|ops|platform|purchases|ui> [--tarball <path>]";
 const [packageName, ...options] = process.argv.slice(2);
 const target = PACKAGES[packageName];
 

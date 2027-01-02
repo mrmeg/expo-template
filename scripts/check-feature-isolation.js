@@ -41,6 +41,11 @@ const ALLOWED_DEPENDENCIES = {
       "Account flows — the profile sheets and capability hook call `useAuth` and the provider gate for password reset, social linking, and deletion. They never render auth screens.",
   },
   auth: { allowed: [], reason: "Self-contained." },
+  notifications: {
+    allowed: ["auth"],
+    reason:
+      "Identity-only — the Settings group reads whether an auth provider is configured and whether the viewer is signed in, and asks for the sign-in with `openSignIn`. It renders no auth UI.",
+  },
   onboarding: { allowed: [], reason: "Self-contained." },
   media: { allowed: [], reason: "Self-contained." },
   i18n: { allowed: [], reason: "Self-contained." },

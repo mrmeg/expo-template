@@ -3,7 +3,7 @@
  * The app's database chores, against `DATABASE_URL`:
  *
  *   bun run db:migrate   apply drizzle/ migrations (server/db/migrate.ts) in the connection's schema
- *   bun run db:install   create or upgrade the tables of @mrmeg/ops (ops_*) and @mrmeg/expo-analytics (analytics_*)
+ *   bun run db:install   create or upgrade the tables of @mrmeg/ops (ops_*), @mrmeg/expo-analytics (analytics_*) and @mrmeg/expo-platform (platform_*)
  *
  * Both are idempotent. Run them after `bun run db:local` for a scratch cluster,
  * or with a deployment's `DATABASE_URL` (one schema and one login role per app:
@@ -45,6 +45,11 @@ async function main(): Promise<void> {
       const result = await install(fromDrizzle(database.db, { sql }));
       console.log(
         `db:install: @mrmeg/ops tables at version ${result.version} (applied now: ${result.applied.length ? result.applied.join(", ") : "none"})`,
+      );
+      const { install: installPush } = await import("@mrmeg/expo-platform/push/server");
+      const push = await installPush(fromDrizzle(database.db, { sql }));
+      console.log(
+        `db:install: @mrmeg/expo-platform tables at version ${push.version} (applied now: ${push.applied.length ? push.applied.join(", ") : "none"})`,
       );
       const { createAppAnalytics } = await import("../server/analytics/server");
       const analytics = await createAppAnalytics(database).install();

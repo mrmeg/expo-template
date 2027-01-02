@@ -21,9 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    # Postgres for the app's, `@mrmeg/expo-analytics`' and `@mrmeg/ops`' database
+    # Postgres for the app, analytics, ops and platform database
     # suites (`*.db.test.ts`), which skip without TEMPLATE_TEST_DATABASE_URL,
-    # ANALYTICS_TEST_DATABASE_URL and OPS_TEST_DATABASE_URL. All three use the
+    # ANALYTICS_TEST_DATABASE_URL, OPS_TEST_DATABASE_URL and PLATFORM_TEST_DATABASE_URL. They use the
     # one service database; each suite works in its own throwaway schema, and
     # every harness refuses a non-loopback host or a database name without "test".
     services:
@@ -56,13 +56,14 @@ jobs:
         run: bun install --frozen-lockfile
 
       # REQUIRE_TEST_DB=1 turns a missing database into a failure instead of a
-      # skip. Only the database harnesses (test/db.ts and the analytics and ops
-      # ones) read it, so it is safe for the whole run.
+      # skip. Only the database harnesses (test/db.ts and the analytics, ops and
+      # platform ones) read it, so it is safe for the whole run.
       - name: Verify
         env:
           TEMPLATE_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/analytics_test
           ANALYTICS_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/analytics_test
           OPS_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/analytics_test
+          PLATFORM_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/analytics_test
           REQUIRE_TEST_DB: "1"
         run: bun run verify
 

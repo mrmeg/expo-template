@@ -7,6 +7,8 @@ export {
   SETTING_CACHE_MS,
   consoleLogger,
   defineEffect,
+  PermanentEffectError,
+  type EnqueueOptions,
   inverse,
   opsFor,
   type AccessRequirement,

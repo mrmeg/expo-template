@@ -95,7 +95,6 @@ function ProfileScreen() {
   const publicProfile = useProfileStore((s) => s.publicProfile);
   const analytics = useProfileStore((s) => s.analytics);
   const emailNotifications = useProfileStore((s) => s.emailNotifications);
-  const pushNotifications = useProfileStore((s) => s.pushNotifications);
   const marketingEmails = useProfileStore((s) => s.marketingEmails);
   const setPreference = useProfileStore((s) => s.setPreference);
 
@@ -321,7 +320,7 @@ function ProfileScreen() {
             </Collapsible>
           </View>
 
-          <ItemGroup title="Notifications">
+          <ItemGroup title="Email">
             <Item>
               <ItemContent>
                 <ItemTitle>Email notifications</ItemTitle>
@@ -330,17 +329,6 @@ function ProfileScreen() {
                 <Switch
                   checked={emailNotifications}
                   onCheckedChange={(value) => setPreference("emailNotifications", value)}
-                />
-              </ItemActions>
-            </Item>
-            <Item>
-              <ItemContent>
-                <ItemTitle>Push notifications</ItemTitle>
-              </ItemContent>
-              <ItemActions>
-                <Switch
-                  checked={pushNotifications}
-                  onCheckedChange={(value) => setPreference("pushNotifications", value)}
                 />
               </ItemActions>
             </Item>

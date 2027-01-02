@@ -3,7 +3,7 @@
  * (a verify gate) lints `app/`, `client/`, `core/` and `server/` with this
  * config and nothing else, so no other rule's findings ride along.
  *
- * `core/` takes only zod and the `@mrmeg/ops` root, `client/logic/` no
+ * `core/` takes only zod, the `@mrmeg/ops` root and `@mrmeg/expo-platform/push`, `client/logic/` no
  * framework, `server/` nothing from `client/` or a non-API `app/` file, and
  * `client/` and non-API `app/` files no value import from `server/`, except a
  * web loader module (`loader.ts`, `*.loader.ts`), which runs only on the
@@ -38,5 +38,5 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
-  ...opsLint(),
+  ...opsLint({ corePackages: ["@mrmeg/expo-platform/push"] }),
 ];

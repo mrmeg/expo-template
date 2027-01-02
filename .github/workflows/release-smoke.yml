@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [analytics, email, lint, media, metro, ops, purchases, ui]
+        package: [analytics, email, lint, media, metro, ops, platform, purchases, ui]
 
     steps:
       - uses: actions/checkout@v7

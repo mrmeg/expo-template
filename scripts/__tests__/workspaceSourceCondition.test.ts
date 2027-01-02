@@ -31,6 +31,7 @@ const PACKAGES = [
   { dir: "packages/analytics", name: "@mrmeg/expo-analytics" },
   { dir: "packages/ops", name: "@mrmeg/ops" },
   { dir: "packages/email", name: "@mrmeg/email" },
+  { dir: "packages/platform", name: "@mrmeg/expo-platform" },
 ];
 
 function readExports(dir: string): ExportsMap {
@@ -251,5 +252,23 @@ describe("@mrmeg/expo-media FFmpeg worker subpath", () => {
       "cp src/processing/videoConversion/ffmpeg-worker.js dist/processing/videoConversion/ffmpeg-worker.js",
     );
     expect(manifest.files).toContain("dist");
+  });
+});
+
+
+describe("@mrmeg/expo-platform platform entry points", () => {
+  const exportsMap = readExports("packages/platform");
+
+  it("keeps the browser entry ahead of native in both workspace and package consumers", () => {
+    expect(resolveSubpath(exportsMap, "./push", [SOURCE_CONDITION, "react-native"])).toBe("./src/push/index.native.ts");
+    expect(resolveSubpath(exportsMap, "./push", [SOURCE_CONDITION, "browser", "react-native"])).toBe("./src/push/index.ts");
+    expect(resolveSubpath(exportsMap, "./push", ["react-native"])).toBe("./dist/push/index.native.js");
+    expect(resolveSubpath(exportsMap, "./push", ["browser", "react-native"])).toBe("./dist/push/index.js");
+  });
+
+  it("keeps the plugin out of browser resolution", () => {
+    expect(resolveSubpath(exportsMap, "./plugins", [SOURCE_CONDITION, "browser"])).toBeNull();
+    expect(resolveSubpath(exportsMap, "./plugins", [SOURCE_CONDITION, "node"])).toBe("./src/plugins/index.cjs");
+    expect(resolveSubpath(exportsMap, "./plugins", ["node"])).toBe("./dist/plugins/index.cjs");
   });
 });

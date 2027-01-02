@@ -3,6 +3,17 @@
 All notable changes to `@mrmeg/ops` are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0]
+
+- Operation and effect handlers can schedule effects with `{ delaySeconds }`.
+- Effects queued by an effect handler commit with its successful settlement.
+- An effect handler's second argument has a new `enqueue`, so a test that calls a handler with a hand-written `{ id, attempt }` adds `enqueue: () => ""`.
+- Throw `PermanentEffectError` to mark an effect dead immediately.
+- Use `sensitiveInput: true` to journal only an input digest for a transactional write. It cannot be combined with `offline: "queue"`.
+- `ctx.query(sql, params)` lets portable handlers use the adapter on the current transaction.
+- `./eslint`: an API route outside `app/api/` (`app/.well-known/[...file]+api.ts`) counts as server code.
+- `./eslint`: `corePackages` names package entries of definitions that `core/` may import, such as `@mrmeg/expo-platform/push`.
+
 ## [0.2.1]
 
 ### Added

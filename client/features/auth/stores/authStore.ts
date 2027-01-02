@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { getAuthClient } from "../provider";
 import { rememberSignedIn } from "./sessionHint";
 import { resetAnalytics, setAnalyticsUser } from "@/client/lib/analytics";
+import { releasePush } from "@/client/lib/push";
 import { logDev } from "@/client/lib/devtools";
 
 export interface User {
@@ -166,20 +167,23 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       try {
         set({ state: "loading", error: null });
         const client = await getAuthClient();
-        // While the token still works: the last events belong to this person.
-        await resetAnalytics();
+        // While the token still works: the last events and this device's
+        // notifications belong to this person.
+        await Promise.all([resetAnalytics(), releasePush()]);
         await client?.signOut();
         sessionsEnded += 1;
         set({
           user: null,
           state: "unauthenticated",
           error: null,
+          sessionUnread: false,
           pendingVerificationEmail: null,
         });
       } catch (error) {
         console.error("Sign out error:", error);
         set({
           state: "unauthenticated",
+          sessionUnread: false,
           error: error instanceof Error ? error.message : "Sign out failed",
         });
       }
@@ -190,6 +194,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         user,
         state: user ? "authenticated" : "unauthenticated",
         error: null,
+        sessionUnread: false,
       });
     },
 

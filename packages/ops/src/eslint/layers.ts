@@ -35,6 +35,12 @@ export interface LayerOptions extends Partial<LayerFolders> {
    * suffix (`*.loader.ts`). Default `["loader.ts", "*.loader.ts"]`.
    */
   loaderFiles?: string[];
+  /**
+   * Package entries, by exact name, that `core/` may import besides zod and
+   * `@mrmeg/ops`: packages of definitions that load anywhere, such as
+   * `@mrmeg/expo-platform/push`. Default none.
+   */
+  corePackages?: string[];
 }
 
 export const DEFAULT_FOLDERS: LayerFolders = {
@@ -64,6 +70,7 @@ export const LAYER_OPTIONS_SCHEMA = [
       server: { type: "string" },
       aliases: { type: "object", additionalProperties: { type: "string" } },
       loaderFiles: { type: "array", items: { type: "string" } },
+      corePackages: { type: "array", items: { type: "string" } },
     },
     additionalProperties: false,
   },
@@ -107,6 +114,7 @@ export interface ResolvedLayers {
   root: string;
   aliases: [prefix: string, target: string][];
   loaderFiles: readonly string[];
+  corePackages: readonly string[];
 }
 
 export function resolveLayers(options: LayerOptions | undefined, cwd: string): ResolvedLayers {
@@ -120,7 +128,13 @@ export function resolveLayers(options: LayerOptions | undefined, cwd: string): R
   const aliases = Object.entries(options?.aliases ?? DEFAULT_ALIASES)
     // Longest prefix first, so `@/core/` would win over `@/`.
     .sort(([a], [b]) => b.length - a.length);
-  return { folders, root, aliases, loaderFiles: options?.loaderFiles ?? DEFAULT_LOADER_FILES };
+  return {
+    folders,
+    root,
+    aliases,
+    loaderFiles: options?.loaderFiles ?? DEFAULT_LOADER_FILES,
+    corePackages: options?.corePackages ?? [],
+  };
 }
 
 /** True when the file (a path relative to the root) is a web loader module by its name. */
@@ -142,10 +156,15 @@ export function inFolder(path: string | null, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`);
 }
 
-/** `app/` files that run on the server: API routes and the route middleware. */
+/**
+ * `app/` files that run on the server: the API folder, any other API route
+ * (Expo Router names them `+api`, as in `app/.well-known/[...file]+api.ts`)
+ * and the route middleware.
+ */
 export function isAppServerFile(layers: ResolvedLayers, path: string | null): boolean {
   if (path === null) return false;
-  return inFolder(path, layers.folders.appApi) || path.startsWith(`${layers.folders.app}/+middleware.`);
+  const inApp = inFolder(path, layers.folders.app);
+  return inFolder(path, layers.folders.appApi) || (inApp && /\+api\.[cm]?[jt]sx?$/.test(path)) || path.startsWith(`${layers.folders.app}/+middleware.`);
 }
 
 /** A non-API file under `app/`: a route, a layout, a view. */

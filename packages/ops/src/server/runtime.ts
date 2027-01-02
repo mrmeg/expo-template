@@ -26,6 +26,7 @@
  *   and update link for its platform, read from the package's own tables.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 
 import type * as z from "zod";
 
@@ -110,7 +111,7 @@ export function inverse<C extends AnyOperation>(operation: C, input: InputOf<C>,
   return { operation, input, guard };
 }
 
-export interface EffectMeta {
+export interface EffectMeta extends Effects {
   /** The outbox row id: stable across retries, pass it to the provider as its idempotency key. */
   readonly id: string;
   readonly attempt: number;
@@ -135,9 +136,18 @@ export function defineEffect<I extends z.ZodType>(def: {
   return Object.freeze({ ...def, "~ops": "effect" as const });
 }
 
+export interface EnqueueOptions {
+  readonly delaySeconds?: number;
+}
+
+/** A permanent delivery failure. Use a safe reason: it is stored and logged. */
+export class PermanentEffectError extends Error {
+  override readonly name = "PermanentEffectError";
+}
+
 export interface Effects {
   /** Queue an effect in this transaction; it is delivered after commit, at least once. Returns the outbox row id. */
-  enqueue<I extends z.ZodType>(effect: Effect<I>, input: z.input<I>): string;
+  enqueue<I extends z.ZodType>(effect: Effect<I>, input: z.input<I>, options?: EnqueueOptions): string;
 }
 
 /** Feature flags as a handler sees them: evaluated for this call's caller. */
@@ -173,6 +183,8 @@ export type HandlerRefusal<C> = CodesOf<C> | HandlerBuiltinCode;
 
 export interface OpContext<C extends AnyOperation, Db, Id> {
   readonly db: Db;
+  /** Parameterized SQL on the same transaction, for portable package handlers. */
+  readonly query: OpsTx<Db>["query"];
   readonly identity: IdentityFor<C, Id>;
   readonly caller: Caller;
   /** The time of the call, fixed for its whole run. */
@@ -434,6 +446,7 @@ interface QueuedEffect {
   id: string;
   effect: string;
   input: unknown;
+  delayMs: number;
 }
 
 class OutputMismatch extends Error {
@@ -486,6 +499,11 @@ function stableJson(value: unknown): string {
           )
         : v;
   return JSON.stringify(sort(normalized));
+}
+
+function journalInput(definition: AnyOperation, raw: unknown): unknown {
+  if (!definition.sensitiveInput) return raw ?? null;
+  return { sha256: createHash("sha256").update(stableJson(raw)).digest("hex") };
 }
 
 /** SHA-256 of a text, hex: what the memory of counted calls keeps instead of the whole input. */
@@ -909,7 +927,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       subject: state.subject,
       idempotencyKey: state.key,
       status,
-      input: raw ?? null,
+      input: journalInput(state.definition, raw),
       result: extra.result,
       inverse: extra.inverse ?? null,
       surface: state.caller.surface,
@@ -932,7 +950,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
   }
 
   private replayOrNull(definition: AnyOperation, prior: store.JournalRow, raw: unknown): Outcome | null {
-    if (stableJson(prior.input) !== stableJson(raw)) {
+    if (stableJson(prior.input) !== stableJson(journalInput(definition, raw))) {
       throw new OpError(
         "conflict",
         { reason: "idempotency_key_reused" },
@@ -982,6 +1000,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
   private opContext(state: CallState<Id>, tx: OpsTx<Db>, buffer: QueuedEffect[] | null): OpContext<AnyOperation, Db, Id> {
     return {
       db: tx.db,
+      query: (text, params) => tx.query(text, params),
       identity: state.identity as Id,
       caller: state.caller,
       now: () => state.at,
@@ -989,14 +1008,9 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       journalId: state.definition.kind === "read" ? null : state.journalId,
       flags: this.flagReader(state.subject, (name) => flagStore.readFlag(tx, this.names, name)),
       effects: {
-        enqueue: (effect, input) => {
+        enqueue: (effect, input, options) => {
           if (!buffer) throw new Error(`${state.definition.name} is a read and cannot queue effects`);
-          if (this.effects.get(effect.name) !== effect) throw new Error(`effect ${effect.name} is not registered with the runtime`);
-          const checked = effect.input.safeParse(input);
-          if (!checked.success) throw new OutputMismatch(`effect ${effect.name} (input)`, checked.error.issues);
-          const id = crypto.randomUUID();
-          buffer.push({ id, effect: effect.name, input });
-          return id;
+          return this.bufferEffect(buffer, effect, input, options);
         },
       },
       refuse: (code, details) => new OpError(code, details, refusalMessage(state.definition, code)),
@@ -1255,9 +1269,26 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
 
   // --- outbox ---
 
-  private async flushEffects(tx: OpsTx<Db>, buffer: QueuedEffect[], journalId: string, at: Date): Promise<void> {
+  private bufferEffect<I extends z.ZodType>(
+    buffer: QueuedEffect[],
+    effect: Effect<I>,
+    input: z.input<I>,
+    { delaySeconds = 0 }: EnqueueOptions = {},
+  ): string {
+    if (!Number.isFinite(delaySeconds) || delaySeconds < 0) throw new RangeError("delaySeconds must be finite and nonnegative");
+    if (this.effects.get(effect.name) !== effect) throw new Error(`effect ${effect.name} is not registered with the runtime`);
+    const checked = effect.input.safeParse(input);
+    if (!checked.success) throw new OutputMismatch(`effect ${effect.name} (input)`, checked.error.issues);
+    const id = crypto.randomUUID();
+    buffer.push({ id, effect: effect.name, input, delayMs: Math.ceil(delaySeconds * 1000) });
+    return id;
+  }
+
+  private async flushEffects(tx: OpsTx<Db>, buffer: QueuedEffect[], journalId: string | null, at: Date): Promise<void> {
     for (const effect of buffer) {
-      await store.insertOutbox(tx, this.names, { id: effect.id, effect: effect.effect, input: effect.input, journalId, at });
+      // Saturate at the last JavaScript date for very large finite delays.
+      const nextAttemptAt = new Date(Math.min(8.64e15, at.getTime() + effect.delayMs));
+      await store.insertOutbox(tx, this.names, { ...effect, journalId, at, nextAttemptAt });
     }
   }
 
@@ -1332,26 +1363,35 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
     }
     const { row, effect, maxAttempts } = claim;
     const attempt = row.attempts;
+    const buffer: QueuedEffect[] = [];
     let failure: string | null = null;
+    let permanent = false;
     try {
       if (!effect) throw new Error(`no effect named ${row.effect} is registered`);
       const input = effect.input.parse(row.input);
-      await scope.exit(() => effect.handler(input, { id: row.id, attempt }));
+      await scope.exit(() => effect.handler(input, {
+        id: row.id,
+        attempt,
+        enqueue: (child, value, options) => this.bufferEffect(buffer, child, value, options),
+      }));
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
+      permanent = error instanceof PermanentEffectError;
     }
     const at = this.now();
-    const dead = failure !== null && attempt >= maxAttempts;
+    const dead = failure !== null && (permanent || attempt >= maxAttempts);
     const status = failure === null ? "delivered" : dead ? "dead" : "queued";
-    const settled = await this.adapter.transaction("plain", (tx) =>
-      store.settleOutbox(tx, this.names, row.id, {
+    const settled = await this.adapter.transaction("plain", async (tx) => {
+      const updated = await store.settleOutbox(tx, this.names, row.id, {
         claimedAttempts: attempt,
         status,
         lastError: failure,
         nextAttemptAt: failure === null ? at : new Date(at.getTime() + this.backoffMs(attempt)),
         at,
-      }),
-    );
+      });
+      if (updated && failure === null) await this.flushEffects(tx, buffer, row.journalId, at);
+      return updated;
+    });
     if (!settled) {
       this.logger.warn("delivery finished after its lease ran out; the row was claimed again", { effect: row.effect, outboxId: row.id, attempt });
       return "lost";
@@ -1365,6 +1405,9 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       });
       return dead ? "dead" : "retried";
     }
+    // What this delivery queued goes out at once, as after a call's own commit.
+    // A sweep (no id) takes those rows on its next turn instead.
+    if (id) this.afterCommit(buffer.map((child) => child.id));
     return "delivered";
   }
 
@@ -1452,7 +1495,7 @@ class OpsRuntime<Db, Id extends OpsIdentity> implements Runtime<Db, Id> {
       return new OpError("internal", { reference });
     }
     const reference = crypto.randomUUID();
-    log.error("operation failed", { reference, ...describeError(error) });
+    log.error("operation failed", { reference, ...(definition?.sensitiveInput ? {} : describeError(error)) });
     return new OpError("internal", { reference });
   }
 }

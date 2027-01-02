@@ -62,7 +62,6 @@ describe("useProfileStore", () => {
       publicProfile: false,
       analytics: true,
       emailNotifications: true,
-      pushNotifications: true,
       marketingEmails: false,
     });
     for (const [key, value] of Object.entries(DEFAULT_PROFILE_PREFERENCES)) {
@@ -73,13 +72,13 @@ describe("useProfileStore", () => {
 
   it("setPreference updates state and persists the whole preferences object on native", async () => {
     useProfileStore.getState().setPreference("marketingEmails", true);
-    useProfileStore.getState().setPreference("pushNotifications", false);
+    useProfileStore.getState().setPreference("analytics", false);
 
     expect(useProfileStore.getState().marketingEmails).toBe(true);
-    expect(useProfileStore.getState().pushNotifications).toBe(false);
+    expect(useProfileStore.getState().analytics).toBe(false);
     await Promise.resolve();
     const saved = JSON.parse((await AsyncStorage.getItem(PROFILE_STORAGE_KEY)) ?? "{}");
-    expect(saved).toEqual({ ...DEFAULT_PROFILE_PREFERENCES, marketingEmails: true, pushNotifications: false });
+    expect(saved).toEqual({ ...DEFAULT_PROFILE_PREFERENCES, marketingEmails: true, analytics: false });
   });
 
   it("setDisplayName persists on web under the same key", () => {

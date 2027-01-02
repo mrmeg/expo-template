@@ -7,6 +7,7 @@
  * marker and its implementation above the second. Keep both markers.
  */
 import { analyticsTrack } from "@/server/analytics/track";
+import { push } from "@/server/push/server";
 import { tasksEffects, tasksOperations, tasksVersions } from "@/server/tasks";
 
 import type { Tx } from "./ops";
@@ -14,10 +15,11 @@ import type { Tx } from "./ops";
 
 export const operations = [
   ...tasksOperations,
+  ...push.operations,
   // generate:operations
 ];
 
-export const effects = [analyticsTrack, ...tasksEffects];
+export const effects = [analyticsTrack, ...tasksEffects, ...push.effects];
 
 export const versions: { readonly [resource: string]: (db: Tx, id: string) => Promise<number | null> } = {
   ...tasksVersions,

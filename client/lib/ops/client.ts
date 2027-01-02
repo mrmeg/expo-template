@@ -30,15 +30,15 @@ import { notifyUpdateRequired } from "./updateRequired";
 /** `fetch` against the API origin; `resolveApiUrl` throws (no request) on a native release build without one. */
 export const apiFetch: FetchLike = (url, init) => fetch(resolveApiUrl(url), init);
 
-/** The app's client; tests pass their own `fetch` (and `retries: 0`). */
-export function createAppOpsClient(options: Pick<OpsClientOptions, "fetch" | "retries"> = {}): OpsClient {
+/** The app's client; tests pass their own `fetch` (and `retries: 0`), push a token bound to one person. */
+export function createAppOpsClient(options: Pick<OpsClientOptions, "fetch" | "retries" | "getToken"> = {}): OpsClient {
   return createOpsClient({
     // Paths only: `apiFetch` adds the origin per request, so a test or a
     // config change never leaves a stale origin baked in.
     baseUrl: "",
     fetch: options.fetch ?? apiFetch,
     ...(options.retries === undefined ? {} : { retries: options.retries }),
-    getToken: getAuthToken,
+    getToken: options.getToken ?? getAuthToken,
     appVersion: Constants.expoConfig?.version,
     platform: Platform.OS,
     validateOutput: __DEV__,

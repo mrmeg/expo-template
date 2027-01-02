@@ -1,6 +1,6 @@
 ## Project Guidance
 
-Bun-managed Expo template with eight reusable workspace packages. Code directly
+Bun-managed Expo template with nine reusable workspace packages. Code directly
 unless the user asks for a plan.
 
 ### How To Work
@@ -37,6 +37,7 @@ unless the user asks for a plan.
 | Purchases Package | [`packages/purchases/README.md`](packages/purchases/README.md) | `@mrmeg/expo-purchases` RevenueCat client, entitlement store, gating, pure webhook/ledger helpers, setup and store-review checklists |
 | Analytics Package | [`packages/analytics/README.md`](packages/analytics/README.md) | `@mrmeg/expo-analytics` web and native trackers, ingest server, installable Postgres tables, metric definitions, privacy, dashboard and query API, CLI |
 | Ops Package | [`packages/ops/README.md`](packages/ops/README.md) | `@mrmeg/ops` operation definitions, `implement` and the transactional runtime (journal, undo, confirmation, outbox by lease, pruning), roles and tenants via `authorize`, `fromDrizzle` / `fromBunSql`, HTTP routes, client, React Query, assistant tools, flags and settings, the version gate, rate limits, the ESLint config and `ops-snapshot`, scratch Postgres for its database suites |
+| Platform Package | [`packages/platform/README.md`](packages/platform/README.md) | Push definitions and handlers, app link associations, calendar files and iOS scene lifecycle |
 | Email Package | [`packages/email/README.md`](packages/email/README.md) | `@mrmeg/email` brand and its checks, blocks, `renderEmail` and what it refuses, the thirteen default templates, sending with SES v2 and `fetch`, the Cognito templates and code detection, `mrmeg-email preview`, rules for email words |
 | Lint Package | [`packages/lint/README.md`](packages/lint/README.md) | `@mrmeg/eslint-plugin-expo-ui` rules, CLI (`bun lint:ui`), settings, style contracts, adoption in other projects, troubleshooting, release |
 | Metro Package | [`packages/metro/README.md`](packages/metro/README.md) | `@mrmeg/expo-metro` `withBundleOptimizations`: tree-shaking env flags, zod locale stub, composing with other resolver wrappers, opting out; `barrel-imports`; `expo-export-check` and how to pick a marker |
@@ -68,7 +69,7 @@ unless the user asks for a plan.
 
 ### Project Notes
 
-- Use the scripts in `package.json` rather than generic Expo or npm commands: they carry this repo's setup (`bun run start` is the Bun production server, not `expo start`; `bun run build` raises Node's heap and precompresses the output). Package tasks are `bun run pkg <ui|media|purchases|lint|metro|analytics|ops|email> <typecheck|test|build|pack|consumer-smoke|release>`; publishing is in [`README.md#publishing-packages`](README.md#publishing-packages).
+- Use the scripts in `package.json` rather than generic Expo or npm commands: they carry this repo's setup (`bun run start` is the Bun production server, not `expo start`; `bun run build` raises Node's heap and precompresses the output). Package tasks are `bun run pkg <ui|media|purchases|lint|metro|analytics|ops|email|platform> <typecheck|test|build|pack|consumer-smoke|release>`; publishing is in [`README.md#publishing-packages`](README.md#publishing-packages).
 - Quote route paths in shell commands (`'app/(main)/(tabs)/index.tsx'`), since zsh treats parentheses and brackets as glob syntax.
 - The design-system lint rules apply to `app/`, `client/` and `shared/`, but `bun run lint`, the verify gate, lints only `app/`, `core/`, `client/logic/` and `server/`. The rest of `client/` and all of `shared/` are checked only by `bun lint:ui`, so run `bun lint:ui --changed` after UI edits. Use the token, variant or component a message names. A disable comment needs a `-- reason`; nothing checks that, but without one the next agent cannot tell a deliberate exception from a mistake.
 - App UI follows the screen layout in [`packages/ui/LLM_USAGE.md`](packages/ui/LLM_USAGE.md#screen-layout) and the copy and motion rules in [`docs/brand.md`](docs/brand.md#copy-and-motion). No check covers copy: sentence case, no em dashes in UI strings (a lone `"—"` stays as the empty-value placeholder), and no invented testimonials, ratings, deltas or metrics in demos, where sample figures say they are samples.

@@ -32,7 +32,7 @@ function readSentryNativeUploadConfig(): { organization: string; project: string
   return { organization, project };
 }
 
-function basePlugins(): NonNullable<ExpoConfig["plugins"]> {
+function basePlugins({ push }: { push: boolean }): NonNullable<ExpoConfig["plugins"]> {
   const plugins: NonNullable<ExpoConfig["plugins"]> = [
     [
       "expo-router",
@@ -70,6 +70,11 @@ function basePlugins(): NonNullable<ExpoConfig["plugins"]> {
     "expo-secure-store",
   ];
 
+  // Push is off without an EAS project (client/lib/push), and its plugin adds the
+  // push entitlement, which an iOS device build cannot be signed with until the
+  // app id has that capability. So it comes with the project, not before.
+  if (push) plugins.push("expo-notifications");
+
   // Sentry's config plugins inject sentry-cli into native build phases for
   // debug-symbol and source-map upload. We only register them when the upload
   // credentials are present so the template builds clean before Sentry is
@@ -96,6 +101,8 @@ export default function appConfig(_: ConfigContext): ExpoConfig {
   const buildNodeHeapMb = resolveBuildNodeHeapMb();
   const buildNodeOptions = `--max-old-space-size=${buildNodeHeapMb}`;
   const easProjectId = readOptionalEnv("EAS_PROJECT_ID");
+  // Without Firebase's file an Android build gets no push token.
+  const googleServicesFile = readOptionalEnv("GOOGLE_SERVICES_JSON");
 
   let config: ExpoConfig = {
     name: identity.name,
@@ -125,13 +132,14 @@ export default function appConfig(_: ConfigContext): ExpoConfig {
         backgroundColor: "#0A0A0A",
       },
       package: identity.androidPackage,
+      ...(googleServicesFile ? { googleServicesFile } : {}),
     },
     web: {
       bundler: "metro",
       output: "server",
       favicon: "./assets/images/favicon.png",
     },
-    plugins: basePlugins(),
+    plugins: basePlugins({ push: Boolean(easProjectId) }),
     experiments: {
       typedRoutes: true,
       reactCompiler: true,

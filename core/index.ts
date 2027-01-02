@@ -4,4 +4,5 @@
  * (`core/operations.snapshot.json`). `bun run generate operation` adds a
  * domain's line here.
  */
+export * from "./notifications/operations";
 export * from "./tasks/operations";

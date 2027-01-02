@@ -76,6 +76,7 @@ module.exports = {
     "packages/analytics/src/**/*.{ts,tsx}",
     "packages/ops/src/**/*.{ts,tsx}",
     "packages/email/src/**/*.ts",
+    "packages/platform/src/**/*.{ts,cjs}",
     "!client/**/*.d.ts",
     "!client/**/index.ts",
     "!app/api/**/index.ts",

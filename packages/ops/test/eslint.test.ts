@@ -39,6 +39,8 @@ describe("ops/core-imports", () => {
       inFile(file, 'import { money } from "./money";'),
       inFile(file, 'import { slots } from "../calendar/slots";'),
       inFile(file, 'export * from "./money";'),
+      // A package of definitions the app names, by its exact entry.
+      { ...inFile(file, 'import { defineNotification } from "@mrmeg/expo-platform/push";'), options: [{ root: ROOT, corePackages: ["@mrmeg/expo-platform/push"] }] },
       // Other layers are other rules' business.
       inFile("server/events/handlers.ts", 'import { db } from "../db"; import { implement } from "@mrmeg/ops/server";'),
       inFile("client/logic/events.ts", 'import { createOpsClient } from "@mrmeg/ops/client";'),
@@ -50,6 +52,11 @@ describe("ops/core-imports", () => {
       { ...inFile(file, 'import { db } from "../../server/db";'), errors: [{ message: outside("../../server/db") }] },
       { ...inFile(file, 'import type { Tx } from "../../server/db";'), errors: [{ messageId: "outside" }] },
       { ...inFile(file, 'import { format } from "date-fns";'), errors: [{ messageId: "outside" }] },
+      {
+        ...inFile(file, 'import { push } from "@mrmeg/expo-platform/push/server";'),
+        options: [{ root: ROOT, corePackages: ["@mrmeg/expo-platform/push"] }],
+        errors: [{ messageId: "outside" }],
+      },
       { ...inFile(file, 'import { Button } from "../../client/ui";'), errors: [{ messageId: "outside" }] },
       { ...inFile(file, 'import { x } from "../../core-extras/x";'), errors: [{ messageId: "outside" }] },
       { ...inFile(file, 'export { db } from "../../server/db";'), errors: [{ messageId: "outside" }] },
@@ -145,6 +152,8 @@ describe("ops/no-server-in-client", () => {
       // API routes and the route middleware run on the server.
       inFile("app/api/ops/[...op]+api.ts", 'import { handler } from "@/server/ops/runtime";'),
       inFile("app/+middleware.ts", 'import { applyCorsHeaders } from "@/server/api/shared/cors";'),
+      // An API route outside app/api/ runs on the server too.
+      inFile("app/.well-known/[...file]+api.ts", 'import { handle } from "@/server/links/wellKnown";'),
       inFile("server/ops/runtime.ts", 'import { db } from "../db/client";'),
       inFile("core/tasks/operations.ts", 'import { db } from "../../server/db";'),
       inFile("shared/media.ts", 'import { bucket } from "../server/media";'),

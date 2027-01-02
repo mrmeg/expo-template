@@ -9,7 +9,7 @@
  * compiles, and so does every wrong call to it.
  *
  * This builds `@mrmeg/expo-ui`, `@mrmeg/expo-media`, `@mrmeg/expo-purchases`,
- * `@mrmeg/expo-analytics`, `@mrmeg/ops` and `@mrmeg/email` the way their `build` scripts do (`tsc -p
+ * `@mrmeg/expo-analytics`, `@mrmeg/ops`, `@mrmeg/email` and `@mrmeg/expo-platform` the way their `build` scripts do (`tsc -p
  * tsconfig.build.json`, then
  * `scripts/fix-package-esm.mjs`), installs each under a throwaway project's
  * `node_modules` with its real `package.json`, and type-checks an ESM entry that
@@ -26,6 +26,7 @@
  */
 import { execFileSync } from "child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -43,14 +44,22 @@ import ts from "typescript";
 const root = join(__dirname, "..", "..");
 const tscBin = join(root, "node_modules", "typescript", "bin", "tsc");
 
-const PACKAGES = [
+const PACKAGES: readonly { key: string; dir: string; tscArgs?: string[]; copied?: string[] }[] = [
   { key: "ui", dir: "packages/ui" },
   { key: "media", dir: "packages/media" },
   { key: "purchases", dir: "packages/purchases" },
   { key: "analytics", dir: "packages/analytics" },
   { key: "ops", dir: "packages/ops" },
   { key: "email", dir: "packages/email" },
-] as const;
+  // Built against the source of `@mrmeg/ops`: its dist, which a real build makes first, may not exist here.
+  // `copied`: what its `build` script copies from src after tsc, which emits nothing for them.
+  {
+    key: "platform",
+    dir: "packages/platform",
+    tscArgs: ["--customConditions", "@mrmeg/source,react-native"],
+    copied: ["plugins/index.cjs", "plugins/index.d.cts"],
+  },
+];
 
 /** The repo-only condition that points at `src`; a consumer never sets it. */
 const SOURCE_CONDITION = "@mrmeg/source";
@@ -257,7 +266,7 @@ beforeAll(() => {
     writeFileSync(join(installedDir, "package.json"), JSON.stringify(manifest, null, 2));
 
     const dist = join(installedDir, "dist");
-    execFileSync("node", [tscBin, "-p", join(pkg.dir, "tsconfig.build.json"), "--outDir", dist], {
+    execFileSync("node", [tscBin, "-p", join(pkg.dir, "tsconfig.build.json"), "--outDir", dist, ...(pkg.tscArgs ?? [])], {
       cwd: root,
       stdio: "pipe",
     });
@@ -265,6 +274,8 @@ beforeAll(() => {
       cwd: root,
       stdio: "pipe",
     });
+
+    for (const file of pkg.copied ?? []) cpSync(join(root, pkg.dir, "src", file), join(dist, file));
 
     for (const specifier of entryPointsOf(manifest, installedDir)) {
       entryPoints.push({ specifier, packageName: manifest.name });
@@ -310,6 +321,7 @@ describe("NodeNext consumer of the built packages", () => {
       "@mrmeg/email",
       "@mrmeg/expo-analytics",
       "@mrmeg/expo-media",
+      "@mrmeg/expo-platform",
       "@mrmeg/expo-purchases",
       "@mrmeg/expo-ui",
       "@mrmeg/ops",
@@ -326,6 +338,9 @@ describe("NodeNext consumer of the built packages", () => {
         "@mrmeg/expo-purchases/server",
         "@mrmeg/expo-analytics/native",
         "@mrmeg/expo-analytics/server",
+        "@mrmeg/expo-platform/plugins",
+        "@mrmeg/expo-platform/push",
+        "@mrmeg/expo-platform/push/server",
         "@mrmeg/ops/server",
         "@mrmeg/ops/react-query",
       ]),

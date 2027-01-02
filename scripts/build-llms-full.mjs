@@ -81,6 +81,12 @@ const sources = [
     summary:
       "imports, setup in four steps, the rules: blocks not hand-written HTML, https links only, bulk mail needs unsubscribe and an address, email words, contact forms",
   },
+
+  {
+    path: "packages/platform/LLM_USAGE.md",
+    title: "@mrmeg/expo-platform Usage",
+    summary: "push registration, notification kinds, server delivery, app links, calendar export and iOS scene support",
+  },
   {
     path: "packages/lint/README.md",
     title: "@mrmeg/eslint-plugin-expo-ui",
