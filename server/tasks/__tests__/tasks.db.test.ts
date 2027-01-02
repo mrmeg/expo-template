@@ -66,12 +66,12 @@ describeDb("tasks operations", () => {
       expect(full.open.tasks.map((task) => task.title)).toEqual(["Water the plants", "Book the dentist"]);
       expect(full.done).toEqual({
         count: 1,
-        tasks: [{ id: third.id, title: "Renew passport", doneAt: expect.any(String), canEdit: true }],
+        tasks: [{ id: third.id, title: "Renew passport", doneAt: expect.any(String), canEdit: true, version: 2 }],
       });
       expect(new Date(full.done.tasks[0]!.doneAt!).toISOString()).toBe(full.done.tasks[0]!.doneAt);
 
       const capped = await as(alice).data(tasksBoard, { limit: 1 });
-      expect(capped.open).toEqual({ count: 2, tasks: [{ id: first.id, title: "Water the plants", doneAt: null, canEdit: true }] });
+      expect(capped.open).toEqual({ count: 2, tasks: [{ id: first.id, title: "Water the plants", doneAt: null, canEdit: true, version: 1 }] });
     });
 
     test("is signed-in only", async () => {
@@ -82,7 +82,7 @@ describeDb("tasks operations", () => {
   describe("tasks.create", () => {
     test("adds an open task owned by the caller, trimmed", async () => {
       const task = await add("  Call mum  ");
-      expect(task).toEqual({ id: expect.any(String), title: "Call mum", doneAt: null, canEdit: true });
+      expect(task).toEqual({ id: expect.any(String), title: "Call mum", doneAt: null, canEdit: true, version: 1 });
       const [row] = await db.client`select owner_id, version from tasks where id = ${task.id}`;
       expect(row).toEqual({ owner_id: alice.subject, version: 1 });
     });
@@ -95,6 +95,16 @@ describeDb("tasks operations", () => {
       expect(again).toMatchObject({ status: "done", replayed: true });
       expect(again.status === "done" && again.data).toEqual(first.status === "done" && first.data);
       expect((await board()).open.count).toBe(1);
+    });
+
+    test("takes the id the app made, once: a second task under it is refused, whoever sends it", async () => {
+      const id = crypto.randomUUID();
+      expect((await as(alice).data(createTask, { id, title: "Made offline" }, key())).id).toBe(id);
+      for (const identity of [alice, bob]) {
+        expect((await refusalOf(as(identity).call(createTask, { id, title: "Again" }, key()))).code).toBe("task_exists");
+      }
+      expect((await board()).open.tasks.map((task) => task.title)).toEqual(["Made offline"]);
+      expect((await board(bob)).open.count).toBe(0);
     });
 
     test("refuses a blank or over-long title before the handler runs", async () => {
@@ -160,6 +170,23 @@ describeDb("tasks operations", () => {
       const open = await add("Still open");
       const reopened = await as(alice).call(reopenTask, { id: open.id });
       expect(reopened.status === "done" && reopened.data.doneAt).toBeNull();
+    });
+
+    test("a change that rests on an older version is refused, and leaves the task alone", async () => {
+      const task = await add("Buy milk");
+      await as(alice).call(completeTask, { id: task.id, expectedVersion: 1 });
+      await as(alice).call(reopenTask, { id: task.id, expectedVersion: 2 });
+      const refusal = await refusalOf(as(alice).call(completeTask, { id: task.id, expectedVersion: 1 }));
+      expect([refusal.code, refusal.message]).toEqual(["task_changed", "This task changed since you last saw it. Check it, then try again."]);
+      const [row] = (await board()).open.tasks;
+      expect(row).toMatchObject({ id: task.id, doneAt: null, version: 3 });
+      expect((await as(alice).data(completeTask, { id: task.id, expectedVersion: 3 })).version).toBe(4);
+    });
+
+    test("a change that is already made is no conflict, whatever version it rests on", async () => {
+      const task = await add("Feed the cat");
+      await as(alice).call(completeTask, { id: task.id });
+      expect(await as(alice).data(completeTask, { id: task.id, expectedVersion: 1 })).toMatchObject({ version: 2, doneAt: expect.any(String) });
     });
 
     test("a missing task is task_not_found, with its sentence", async () => {

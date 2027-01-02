@@ -27,6 +27,7 @@ export function toTaskRow(row: TaskRow, subject: string) {
     title: row.title,
     doneAt: row.doneAt ? row.doneAt.toISOString() : null,
     canEdit: row.ownerId === subject,
+    version: row.version,
   };
 }
 

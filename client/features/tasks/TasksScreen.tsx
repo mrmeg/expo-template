@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { Stack, useLoaderData } from "expo-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { opMutation } from "@mrmeg/ops/react-query";
+import { randomUUID } from "expo-crypto";
+import type { InputOf } from "@mrmeg/ops";
+import { opMutation, opQueuedMutation } from "@mrmeg/ops/react-query";
 import { Button } from "@mrmeg/expo-ui/components/Button";
 import { Checkbox } from "@mrmeg/expo-ui/components/Checkbox";
 import { EmptyState } from "@mrmeg/expo-ui/components/EmptyState";
@@ -23,12 +25,13 @@ import { track } from "@/client/lib/analytics";
 import { useScreenViewed } from "@/client/lib/analytics/useScreenViewed";
 import { SITE_NAME } from "@/client/lib/pageSeo";
 import { opsClient } from "@/client/lib/ops/client";
-import { opJournaledMutation } from "@/client/lib/ops/mutations";
+import { startOfflineSync } from "@/client/features/offline/offlineStore";
+import { offlineQueue, useOfflineQueue } from "@/client/features/offline/queue";
+import { withWaitingWrites } from "@/client/logic/tasks/waiting";
 import {
   BOARD_QUERY_KEY,
   validateTaskDraft,
   withoutTask,
-  withTaskDone,
   type TaskRowView,
   type TasksBoard,
   type TasksView,
@@ -41,7 +44,9 @@ import { useTasksBoard } from "./useTasksBoard";
  * The Tasks demo: one domain built on operations end to end. Every read and
  * write is an operation in `core/tasks/operations.ts`, served by
  * `/api/ops` (`server/tasks/`); the web loader runs `tasks.board`
- * in-process. Complete offers Undo (`opsClient.undo(journalId)`).
+ * in-process. Complete offers Undo (`opsClient.undo(journalId)`). Add, complete
+ * and reopen wait on the device when the server cannot be reached
+ * (`client/features/offline/queue.ts`); remove fails at once.
  *
  * The loader only has a source on web (see `ServerAlphaDemoScreen`), so native
  * never calls `useLoaderData`; `Platform.OS` is constant, so the branch is
@@ -122,11 +127,29 @@ function TasksState({ view, onRetry }: { view: TasksView; onRetry: () => void })
   }
 }
 
-function Board({ board }: { board: TasksBoard }) {
+const QUEUED_NAMES: ReadonlySet<string> = new Set([createTask.name, completeTask.name, reopenTask.name]);
+
+/** Writes on their way to the server, drawn as done at once. */
+function useWritesInFlight() {
+  return useMutationState({
+    filters: { status: "pending", predicate: ({ options }) => QUEUED_NAMES.has(String(options.mutationKey?.[0])) },
+    select: ({ options, state }) => ({
+      name: String(options.mutationKey?.[0]),
+      input: state.variables,
+      createdAt: new Date(state.submittedAt).toISOString(),
+    }),
+  });
+}
+
+function Board({ board: saved }: { board: TasksBoard }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
   const [draftError, setDraftError] = useState<string | null>(null);
+  useEffect(startOfflineSync, []);
+
+  const { board: withQueued, waiting } = withWaitingWrites(saved, useOfflineQueue().pending);
+  const { board } = withWaitingWrites(withQueued, useWritesInFlight());
 
   /** Apply an optimistic change to the cached board; the returned board puts it back. */
   const patchBoard = async (change: (current: TasksBoard) => TasksBoard) => {
@@ -140,8 +163,24 @@ function Board({ board }: { board: TasksBoard }) {
   };
   const refusalToast = (error: Error) => notify.error(error.message);
 
+  /** A write that waits if it must. Once saved it goes into the cached board, since the refetch after it may fail. */
+  const queued = <C extends typeof createTask | typeof completeTask | typeof reopenTask>(definition: C) => {
+    const options = opQueuedMutation(offlineQueue, definition);
+    return {
+      ...options,
+      mutationFn: async (input: InputOf<C>) => {
+        const createdAt = new Date().toISOString();
+        const result = await options.mutationFn(input);
+        if (!result.queued) {
+          queryClient.setQueryData<TasksBoard>(BOARD_QUERY_KEY, (current) => current && withWaitingWrites(current, [{ name: definition.name, input, createdAt }]).board);
+        }
+        return result;
+      },
+    };
+  };
+
   const create = useMutation({
-    ...opMutation(opsClient, createTask),
+    ...queued(createTask),
     onSuccess: () => setDraft(""),
     onError: refusalToast,
   });
@@ -155,13 +194,12 @@ function Board({ board }: { board: TasksBoard }) {
   };
 
   const complete = useMutation({
-    ...opJournaledMutation(opsClient, completeTask),
-    onMutate: ({ id }) => patchBoard((current) => withTaskDone(current, id, new Date().toISOString())),
-    onError: (error, _input, context) => {
-      restore(context);
-      refusalToast(error);
-    },
-    onSuccess: ({ journalId }) => {
+    ...queued(completeTask),
+    onError: refusalToast,
+    onSuccess: (result) => {
+      // Waiting: the row says so, and there is nothing on the server to undo yet.
+      if (result.queued) return;
+      const { journalId } = result;
       notify({
         type: "success",
         title: t("tasks.completed"),
@@ -171,14 +209,7 @@ function Board({ board }: { board: TasksBoard }) {
     },
   });
 
-  const reopen = useMutation({
-    ...opJournaledMutation(opsClient, reopenTask),
-    onMutate: ({ id }) => patchBoard((current) => withTaskDone(current, id, null)),
-    onError: (error, _input, context) => {
-      restore(context);
-      refusalToast(error);
-    },
-  });
+  const reopen = useMutation({ ...queued(reopenTask), onError: refusalToast });
 
   const remove = useMutation({
     ...opMutation(opsClient, removeTask),
@@ -201,7 +232,7 @@ function Board({ board }: { board: TasksBoard }) {
       return;
     }
     setDraftError(null);
-    create.mutate(checked.input);
+    create.mutate({ ...checked.input, id: randomUUID() });
   };
 
   const row = (task: TaskRowView) => (
@@ -210,12 +241,13 @@ function Board({ board }: { board: TasksBoard }) {
         <ItemTitle>{task.title}</ItemTitle>
         {/* The controls below are disabled for this row: say why. */}
         {task.canEdit ? null : <ItemDescription>{t("tasks.notYours")}</ItemDescription>}
+        {waiting.has(task.id) ? <ItemDescription>{t("offline.waitingToSend")}</ItemDescription> : null}
       </ItemContent>
       <ItemActions>
         <Checkbox
           checked={task.doneAt !== null}
           disabled={!task.canEdit}
-          onCheckedChange={(checked) => (checked ? complete : reopen).mutate({ id: task.id })}
+          onCheckedChange={(checked) => (checked ? complete : reopen).mutate({ id: task.id, expectedVersion: task.version })}
         />
         <IconButton
           icon="trash"

@@ -120,6 +120,7 @@ const PAGES = new Map<string, PageSeo>([
     "/server-alpha",
     page("Expo Router server alpha", "A template baseline for Expo Router API routes, middleware, and data loaders."),
   ],
+  ["/sync-issues", { ...page("Couldn't sync", "Changes made on this device that have not been saved yet."), noindex: true }],
   [
     "/tasks",
     page(

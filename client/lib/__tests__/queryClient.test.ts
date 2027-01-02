@@ -4,7 +4,8 @@ import { QueryObserver } from "@tanstack/react-query";
 import { createQueryClient } from "../queryClient";
 
 const THIRTY_MINUTES = 30 * 60 * 1000;
-const TEN_MINUTES = 10 * 60 * 1000;
+// Jest runs as iOS, where a read stays as long as its saved copy may be shown.
+const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 const originalWindow = globalThis.window;
 
 function setWindow(value: unknown) {
@@ -92,7 +93,7 @@ describe("createQueryClient", () => {
         gcTime: THIRTY_MINUTES,
       });
 
-      expect(byDefault.gcTime).toBe(TEN_MINUTES);
+      expect(byDefault.gcTime).toBe(SEVEN_DAYS);
       expect(explicit.gcTime).toBe(THIRTY_MINUTES);
       expect(longTimers(setTimeoutSpy).length).toBeGreaterThan(0);
 

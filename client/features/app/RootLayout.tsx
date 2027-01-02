@@ -32,6 +32,9 @@ import { FIRST_RUN_PAGES } from "@/client/features/app/firstRun";
 import { SignInPromptHost } from "@/client/features/app/SignInPromptHost";
 import { useSafariThemeColorSync } from "@/client/features/app/safariThemeColor";
 import { useClearCacheOnUserChange } from "@/client/features/app/useClearCacheOnUserChange";
+import { useRereadSession } from "@/client/features/app/useRereadSession";
+import { OfflineSyncHost } from "@/client/features/offline/OfflineSyncHost";
+import { useSavedReads } from "@/client/features/offline/savedReads";
 import { useAppStyle } from "@/client/features/app/appStyleStore";
 import { SsrStyleFlush } from "@/client/features/app/SsrStyleFlush";
 import {
@@ -97,6 +100,8 @@ function RootLayoutContent() {
 
   const [queryClient] = useState(createQueryClient);
   useClearCacheOnUserChange(queryClient);
+  useSavedReads(queryClient);
+  useRereadSession(queryClient);
   const { scheme } = useTheme();
   // The kit's serif preset: Newsreader instead of single-face Georgia. Native
   // registers the five files from client/lib/fonts; web gets the stylesheet
@@ -162,6 +167,7 @@ function RootLayoutContent() {
             screen that reads that record renders below it. */}
         <RouteIdentityObserver />
         <RouteSeo />
+        <OfflineSyncHost />
         <SafeAreaProvider initialMetrics={ssrInitialMetrics}>
           {/* Same width the frame above was built from, so useDimensions'
               responsive branches agree with the safe-area layout instead of

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { isOpError } from "@mrmeg/ops";
+import { isOpError, UNREACHABLE, UNREACHABLE_MESSAGE } from "@mrmeg/ops";
 import { opQuery } from "@mrmeg/ops/react-query";
 import { useHydrated } from "@mrmeg/expo-ui/hooks";
 
@@ -35,6 +35,7 @@ function refusalOf(error: unknown): Refusal {
 export function useTasksBoard(loaded: TasksLoaderData | null): { view: TasksView; refetch: () => void } {
   const authConfigured = getAuthProvider() !== null;
   const authState = useAuthStore((store) => store.state);
+  const sessionUnread = useAuthStore((store) => store.sessionUnread);
   const hydrated = useHydrated();
   // Before the session is read, a visitor who was not signed in last time is
   // told to sign in, on the server too, and anyone else sees the skeleton.
@@ -73,8 +74,16 @@ export function useTasksBoard(loaded: TasksLoaderData | null): { view: TasksView
   });
 
   const queried = query.dataUpdatedAt > 0 || query.errorUpdatedAt > 0;
-  const clientRefusal = refusalOf(query.error);
+  const refused = refusalOf(query.error);
+  // Opened as the person last here, whose token could not be refreshed yet: the
+  // server not knowing them says nothing about them. It is asked again once the
+  // session was read (`useRereadSession`).
+  const noToken = sessionUnread && session === "signed_in" && refused?.code === "unauthenticated";
+  const clientRefusal: Refusal = noToken ? { code: UNREACHABLE, message: UNREACHABLE_MESSAGE } : refused;
+  // Offline and nothing saved: the read is paused, not failed.
+  const paused = query.fetchStatus === "paused" && query.data === undefined;
   const refusal: Refusal = clientRefusal
+    ?? (paused ? { code: UNREACHABLE, message: UNREACHABLE_MESSAGE } : null)
     ?? (queried || query.data !== undefined
       ? null
       : loaderWaitsForSession && session !== "signed_out"
@@ -83,9 +92,14 @@ export function useTasksBoard(loaded: TasksLoaderData | null): { view: TasksView
 
   const { refetch } = query;
   const unauthenticated = clientRefusal?.code === "unauthenticated";
+  const askedAgain = useRef(false);
   useEffect(() => {
-    // Signed in since the server said otherwise: read again with the token.
-    if (session === "signed_in" && unauthenticated) void refetch();
+    if (session !== "signed_in") askedAgain.current = false;
+    // Signed in since the server said otherwise: read again with the token, once.
+    else if (unauthenticated && !askedAgain.current) {
+      askedAgain.current = true;
+      void refetch();
+    }
   }, [session, unauthenticated, refetch]);
 
   return {

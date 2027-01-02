@@ -25,9 +25,9 @@ const path = require("path");
  */
 const ALLOWED_DEPENDENCIES = {
   app: {
-    allowed: ["auth", "i18n", "keyboard", "onboarding"],
+    allowed: ["auth", "i18n", "keyboard", "offline", "onboarding"],
     reason:
-      "Shell composition layer — root startup owns auth, i18n bootstrap, keyboard provider wiring, and onboarding gates.",
+      "Shell composition layer — root startup owns auth, i18n bootstrap, keyboard provider wiring, onboarding gates, and starts the saved reads and the offline queue.",
   },
   billing: {
     allowed: ["auth"],
@@ -47,10 +47,15 @@ const ALLOWED_DEPENDENCIES = {
   navigation: { allowed: [], reason: "Self-contained." },
   keyboard: { allowed: [], reason: "Self-contained." },
   "server-alpha": { allowed: [], reason: "Self-contained server/demo route pattern." },
-  tasks: {
+  offline: {
     allowed: ["auth"],
     reason:
-      "Identity-only — the Tasks demo reads whether an auth provider is configured and whether the viewer is signed in (`getAuthProvider`, `useAuthStore`) to pick its signed-out state, and asks for the sign-in with `openSignIn`. It renders no auth UI.",
+      "Identity-only — saved reads and waiting writes belong to the person signed in, so they follow `useAuthStore`. It renders no auth UI.",
+  },
+  tasks: {
+    allowed: ["auth", "offline"],
+    reason:
+      "Identity-only — the Tasks demo reads whether an auth provider is configured and whether the viewer is signed in (`getAuthProvider`, `useAuthStore`) to pick its signed-out state, and asks for the sign-in with `openSignIn`. It renders no auth UI. Its writes go through the offline queue.",
   },
 };
 

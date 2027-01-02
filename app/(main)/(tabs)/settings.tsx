@@ -24,6 +24,7 @@ import Config from "@/client/config";
 import type { Theme } from "@mrmeg/expo-ui/constants";
 import { Screen } from "@mrmeg/expo-ui/components/Screen";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
+import { SyncIssuesRow } from "@/client/features/offline/SyncIssuesRow";
 import { PageHeading } from "@/client/features/navigation/PageHeading";
 import { IS_GALLERY_APP, stackScreenOf } from "@/client/features/navigation/navDestinations";
 import { tabScreenEdges, tabTitleFor, useTabHeaderTitle, useTabScrollProps } from "@/client/features/navigation/tabTitle";
@@ -88,6 +89,7 @@ export default function SettingsRoute() {
             Each preference is one row with its control trailing. */}
         <View style={styles.column}>
           <PageHeading screen={stackScreenOf("settings")} title={tabTitleFor("settings")} style={styles.pageHeading} />
+          <SyncIssuesRow />
           <ItemGroup title={t("settings.preferences")}>
             <Item>
               <ItemContent>

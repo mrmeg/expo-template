@@ -49,6 +49,15 @@ export function withTaskDone(board: TasksBoard, id: string, doneAt: string | nul
   return doneAt === null ? { open: nextTo, done: nextFrom } : { open: nextFrom, done: nextTo };
 }
 
+/** The board with one task's version raised, as the server does on every change. */
+export function withNextVersion(board: TasksBoard, id: string): TasksBoard {
+  const section = (part: TasksBoard["open"]) => ({
+    ...part,
+    tasks: part.tasks.map((task) => (task.id === id ? { ...task, version: task.version + 1 } : task)),
+  });
+  return { open: section(board.open), done: section(board.done) };
+}
+
 /** The board without one task (an optimistic remove). */
 export function withoutTask(board: TasksBoard, id: string): TasksBoard {
   const drop = (section: TasksBoard["open"]) =>

@@ -17,10 +17,12 @@ export const createTaskHandler = implement(createTask, async (input, ctx) => {
   const now = ctx.now();
   const [row] = await ctx.db
     .insert(tasks)
-    .values({ ownerId: ctx.identity.subject, title: input.title, createdAt: now, updatedAt: now })
+    .values({ ...(input.id ? { id: input.id } : {}), ownerId: ctx.identity.subject, title: input.title, createdAt: now, updatedAt: now })
+    .onConflictDoNothing({ target: tasks.id })
     .returning();
-  track(ctx, "task_created", { task_id: row!.id });
-  return toTaskRow(row!, ctx.identity.subject);
+  if (!row) throw ctx.refuse("task_exists");
+  track(ctx, "task_created", { task_id: row.id });
+  return toTaskRow(row, ctx.identity.subject);
 });
 
 /**
@@ -39,6 +41,8 @@ export const completeTaskHandler = implement(completeTask, async (input, ctx) =>
       inverse: inverse(completeTask, { id: before.id }, { resource: RESOURCE, id: before.id, version: before.version }),
     };
   }
+  // After the check above: a task that is already so needs no refusal.
+  if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) throw ctx.refuse("task_changed");
   const now = ctx.now();
   const [after] = await ctx.db
     .update(tasks)
@@ -64,6 +68,7 @@ export const reopenTaskHandler = implement(reopenTask, async (input, ctx) => {
       inverse: inverse(reopenTask, { id: before.id }, { resource: RESOURCE, id: before.id, version: before.version }),
     };
   }
+  if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) throw ctx.refuse("task_changed");
   const [after] = await ctx.db
     .update(tasks)
     .set({ doneAt: null, updatedAt: ctx.now(), version: sql`${tasks.version} + 1` })

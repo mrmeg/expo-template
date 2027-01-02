@@ -16,6 +16,15 @@ import { defineOperation } from "@mrmeg/ops";
 
 /** The one sentence every write on a missing task answers with. */
 const TASK_NOT_FOUND = "That task no longer exists. Refresh your list.";
+/** A queued change that rested on an older version of the task. */
+const TASK_CHANGED = "This task changed since you last saw it. Check it, then try again.";
+
+/**
+ * The version of the task the person was looking at. A write that may be sent
+ * long after it was made (`offline: "queue"`) carries it, so it is refused
+ * rather than laid over somebody's later change.
+ */
+const expectedVersion = z.number().int().min(1).optional();
 
 /** What a task's title may be, everywhere it is entered. */
 export const taskTitle = z.string().trim().min(1).max(200);
@@ -28,6 +37,8 @@ export const taskRow = z.object({
   doneAt: z.iso.datetime().nullable(),
   /** Whether this caller may complete, reopen or remove it. */
   canEdit: z.boolean(),
+  /** Goes up by one with every change; sent back as `expectedVersion`. */
+  version: z.number().int(),
 });
 
 const taskSection = z.object({
@@ -56,8 +67,14 @@ export const createTask = defineOperation({
   kind: "create",
   openWorld: false,
   access: "user",
-  input: z.object({ title: taskTitle }),
+  offline: "queue",
+  input: z.object({
+    title: taskTitle,
+    /** Made by the app, so a task can be completed before it was ever sent. */
+    id: z.uuid().optional(),
+  }),
   output: taskRow,
+  errors: { task_exists: "That task was already added. Refresh your list." },
   invalidates: [tasksBoard],
 });
 
@@ -71,9 +88,10 @@ export const reopenTask = defineOperation({
   access: "user",
   surfaces: ["assistant"],
   undoable: true,
-  input: z.object({ id: z.uuid() }),
+  offline: "queue",
+  input: z.object({ id: z.uuid(), expectedVersion }),
   output: taskRow,
-  errors: { task_not_found: TASK_NOT_FOUND },
+  errors: { task_not_found: TASK_NOT_FOUND, task_changed: TASK_CHANGED },
   invalidates: [tasksBoard],
 });
 
@@ -86,9 +104,10 @@ export const completeTask = defineOperation({
   access: "user",
   surfaces: ["assistant"],
   undoable: true,
-  input: z.object({ id: z.uuid() }),
+  offline: "queue",
+  input: z.object({ id: z.uuid(), expectedVersion }),
   output: taskRow,
-  errors: { task_not_found: TASK_NOT_FOUND },
+  errors: { task_not_found: TASK_NOT_FOUND, task_changed: TASK_CHANGED },
   invalidates: [tasksBoard],
 });
 

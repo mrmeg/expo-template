@@ -232,7 +232,7 @@ export function authPruneSpec(provider: AuthProvider): AuthPruneSpec {
     return {
       provider,
       label: "Clerk",
-      packages: ["@clerk/clerk-expo", "@clerk/backend", "expo-auth-session", "expo-crypto"],
+      packages: ["@clerk/clerk-expo", "@clerk/backend", "expo-auth-session"],
       stubs: clerkStubs(),
       tests: [
         `${PROVIDER_DIR}/__tests__/clerkClient.test.ts`,

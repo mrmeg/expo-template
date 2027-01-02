@@ -82,6 +82,7 @@ describe("import guard", () => {
     expect(sources.filter(({ path }) => PORTABLE(path)).map(({ path }) => path).sort()).toEqual([
       "app-config.ts",
       "client/index.ts",
+      "client/offline.ts",
       "errors.ts",
       "index.ts",
       "operation.ts",
