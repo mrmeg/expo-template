@@ -85,7 +85,12 @@ describe("ButtonRow", () => {
   it("is a row from the start when the buttons fit", async () => {
     mockRow = { needed: 200, available: 300 };
     await render(row);
-    expect(styleOf(screen.getByTestId("row"))).toMatchObject({ flexDirection: "row", justifyContent: "flex-start" });
+    expect(styleOf(screen.getByTestId("row"))).toMatchObject({
+      flexDirection: "row",
+      justifyContent: "flex-start",
+      // On a phone a centered row without it grows past its parent and never stacks.
+      maxWidth: "100%",
+    });
   });
 
   it("is a column of full-width buttons in the written order when they do not", async () => {

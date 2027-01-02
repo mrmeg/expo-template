@@ -91,7 +91,8 @@ export function FooterLayout({
 }
 
 const styles = /*#__PURE__*/ StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm },
+  // Native: in a parent that centers it, a row grows as wide as its buttons and past the parent, and would seem to fit.
+  row: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm, maxWidth: "100%" },
   // As wide as the parent whatever its `alignItems`, or under `center` the column would not see that there is
   // room again. (A parent that is itself as wide as the column still hides it until the window or the words change.)
   column: { flexDirection: "column", alignItems: "stretch", alignSelf: "stretch", justifyContent: "flex-start" },
