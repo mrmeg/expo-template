@@ -512,10 +512,6 @@ const createStyles = (theme: Theme) =>
       marginTop: spacing.sm,
       marginBottom: spacing.xs,
     },
-    // The row wraps: at a large text size the two labels are wider than the
-    // screen together, so Create account takes its own line under Reset
-    // instead of running off the edge. Each button starts at its label's
-    // width and they share spare room one to two.
     buttonRow: {
       marginTop: spacing.lg,
     },
