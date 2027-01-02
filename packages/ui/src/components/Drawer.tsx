@@ -103,6 +103,12 @@ interface DrawerProps {
   expanded?: boolean;
   /** Callback when rail expanded state changes */
   onExpandedChange?: (expanded: boolean) => void;
+  /**
+   * The view that gets the focus back when an overlay drawer closes, for one
+   * that the app opens without a `Drawer.Trigger`: pass the ref of the button
+   * that opened it. It wins over the trigger.
+   */
+  returnFocusRef?: React.RefObject<unknown>;
   /** Children components */
   children: React.ReactNode;
 }
@@ -209,6 +215,7 @@ function DrawerRoot({
   defaultExpanded = false,
   expanded: controlledExpanded,
   onExpandedChange: controlledOnExpandedChange,
+  returnFocusRef,
   children,
 }: DrawerProps) {
   // Resolved in the body rather than as a default parameter: the React
@@ -238,6 +245,7 @@ function DrawerRoot({
     onOpenChange,
     toggle,
     triggerRef,
+    returnFocusRef,
     side,
     width: parsedWidth,
     closeOnBackdropPress,
@@ -439,7 +447,7 @@ function DrawerHeader({
             <View style={{ flex: 1, minWidth: 0 }}>
               {typeof title === "string" || typeof title === "number" ? (
                 <SansSerifBoldText
-                  numberOfLines={1}
+                  numberOfLines={2}
                   selectable={false}
                   style={{ fontSize: 16, lineHeight: 20 }}
                 >

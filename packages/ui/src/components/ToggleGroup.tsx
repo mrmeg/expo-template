@@ -193,6 +193,8 @@ function ToggleGroup({
             styles.chipRow
           : {
             flexDirection: "row",
+            // Large text can make the items wider than the screen.
+            flexWrap: "wrap",
             alignItems: "center",
             borderRadius: spacing.radiusMd,
             // No shadow on Android - causes text background artifact

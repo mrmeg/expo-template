@@ -40,10 +40,13 @@ Code several components share lives in `lib/`, except the video helpers:
 | To change | Open |
 | --- | --- |
 | The layer a modal overlay draws in, and what TalkBack may not reach behind it | `lib/modalLayer.tsx`; the page's side is in `UIProvider` |
-| A Drawer's screen-reader focus on open and close | `lib/screenReaderFocus.ts` |
+| A Drawer's screen-reader focus on open and close, and `returnFocusRef` on phones | `lib/screenReaderFocus.ts` |
+| `returnFocusRef` on web | `lib/webModalFocus.ts` |
 | How a menu, select or popover fades and scales, and its touch layers | `lib/floatingMotion.ts` |
 | Menu and select rows: fill, padding, disabled look, close on press | `lib/menuItemHighlight.ts` |
 | Dialog and AlertDialog together: surface, layers, title, description | The shared parts at the top of `components/Dialog.tsx` |
+| What of a dialog scrolls when it is too tall | `internal/dialog/CardLayout.tsx`, its sums in `fit.ts` |
+| A dialog's buttons as a row or a column | `internal/dialog/FooterLayout.tsx` |
 | The fading controls and screen-reader check of Video and MediaViewer | `components/videoPlayback.tsx` |
 | Contrast math | `lib/colorContrast.ts`; `hooks/useTheme.ts` wraps it for apps |
 

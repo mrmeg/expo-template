@@ -26,6 +26,7 @@ import { StyledText } from "./StyledText";
 import { resolveRawColor, type ResolvedContrast, type Theme, type ThemeColors } from "../constants/colors";
 import { MIN_GRAPHIC_CONTRAST, parseRgb, shiftToContrast, toHex } from "../lib/colorContrast";
 import { translateText } from "../lib/i18n";
+import { useLargeText } from "../lib/largeText";
 import { createThemedStyles } from "../lib/themedStyles";
 import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { shouldUseNativeDriver } from "../lib/animations";
@@ -199,6 +200,7 @@ export const Notification = () => {
   // app's SafeAreaProvider (or inside a Modal) used to fall back to 20 pt and
   // sit under the Dynamic Island.
   const insets = useWindowInsets();
+  const largeText = useLargeText();
   // Read the store through zustand's `useStore`, not by calling
   // `globalUIStore()` directly: the React Compiler recognizes hooks by their
   // `use` prefix, so it treated that call as a plain function, cached its
@@ -410,6 +412,7 @@ export const Notification = () => {
         styles.toast,
         { borderRadius: radius },
         !showClose && !action && styles.toastTextOnly,
+        largeText && styles.toastLargeText,
         // Shadow in light, border in dark and more contrast.
         overlayEdge("elevated"),
       ]}>
@@ -441,14 +444,14 @@ export const Notification = () => {
         </View>
 
         {(!!action || showClose) && (
-          <View style={styles.actions}>
+          <View style={[styles.actions, largeText && styles.actionsLargeText]}>
             {!!action && (
               <Button
                 preset="secondary"
                 size="sm"
                 text={action.label}
                 onPress={handleActionPress}
-                style={styles.action}
+                style={largeText ? undefined : styles.action}
               />
             )}
             {showClose && (
@@ -525,6 +528,14 @@ const createStyles = (theme: Theme) => StyleSheet.create({
   },
   action: {
     maxWidth: 160,
+  },
+  // Beside large text the buttons would leave it room for a few letters a line.
+  toastLargeText: {
+    flexWrap: "wrap",
+  },
+  actionsLargeText: {
+    width: "100%",
+    justifyContent: "flex-end",
   },
 });
 

@@ -34,6 +34,9 @@ const SIZE_CONFIGS = {
   md: { height: 36, paddingHorizontal: spacing.md, fontSize: 13, iconSize: spacing.iconMd },
 };
 
+/** How far a label grows with the system text size: the tabs share one row, which does not. */
+const MAX_LABEL_SCALE = 1.2;
+
 // ============================================================================
 // Context
 // ============================================================================
@@ -326,6 +329,9 @@ function TabsTriggerText({ style, numberOfLines = 1, ...props }: React.Component
   return (
     <StyledText
       selectable={false}
+      // At the largest text sizes the labels were cut to a letter. Shrinking them
+      // to fit is no way out: React Native ignores `minimumFontScale`, down to 4 pt.
+      maxFontSizeMultiplier={MAX_LABEL_SCALE}
       numberOfLines={numberOfLines}
       style={[{ fontSize, flexShrink: 1 }, style]}
       {...props}

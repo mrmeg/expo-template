@@ -144,7 +144,7 @@ describe("ToggleGroup variant=\"chip\"", () => {
 });
 
 describe("the existing variants keep their joined segments", () => {
-  it("default: corners only on the ends, no wrap", async () => {
+  it("default: corners only on the ends, and no gap where a row too wide goes on", async () => {
     await render(
       <ToggleGroup type="single" value="a" onValueChange={() => {}} testID="group">
         <ToggleGroupItem value="a" testID="a"><Text>A</Text></ToggleGroupItem>
@@ -153,7 +153,7 @@ describe("the existing variants keep their joined segments", () => {
       </ToggleGroup>,
     );
 
-    expect(flat(screen.getByTestId("group")).flexWrap).toBeUndefined();
+    expect(flat(screen.getByTestId("group")).gap).toBeUndefined();
     expect(flat(screen.getByTestId("a")).borderTopLeftRadius).toBe(spacing.radiusMd);
     expect(flat(screen.getByTestId("a")).borderTopRightRadius).toBeUndefined();
     expect(flat(screen.getByTestId("b")).borderRadius).toBe(0);

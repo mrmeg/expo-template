@@ -1,5 +1,5 @@
 import * as React from "react";
-import { GestureResponderEvent, Modal, Platform, StyleSheet, View, ViewProps, type StyleProp, type ViewStyle } from "react-native";
+import { GestureResponderEvent, Modal, Platform, StyleSheet, useWindowDimensions, View, ViewProps, type DimensionValue, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import * as DialogPrimitive from "./overlayPrimitives/dialog";
 import * as AlertDialogPrimitive from "./overlayPrimitives/alertDialog";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
@@ -23,6 +23,12 @@ import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { webFixedFill } from "../lib/webDocumentScroll";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
+import { composeRefs } from "../lib/composeRefs";
+import { useReturnFocus } from "../lib/screenReaderFocus";
+import { useWebReturnFocus } from "../lib/webModalFocus";
+import { CardLayout, HeaderLayout, laysItselfOut, splitCardStyle } from "../internal/dialog/CardLayout";
+import { FooterLayout } from "../internal/dialog/FooterLayout";
+import { createPartOf } from "../internal/dialog/parts";
 
 // ============================================================================
 // Presentation
@@ -249,12 +255,70 @@ function useDialogMotion(open: boolean, overlayColor: string) {
   return { mounted, onTransitionEnd, backdropStyle, cardStyle };
 }
 
+/** The card's share of the safe area's height. */
+const CARD_HEIGHT = 0.85;
+
+/**
+ * The most a card's children may take, for `CardLayout`: `sizer`'s share of the
+ * centered container, which the keyboard makes shorter, without the card's
+ * border, or what the app's own `style` allows if that is less.
+ */
+function useDialogHeight(card: ViewStyle, safeAreaPadding: ViewStyle | null) {
+  const { height: windowHeight } = useWindowDimensions();
+  // Until the container of this window has been laid out, it is the window.
+  const [container, setContainer] = React.useState({ windowHeight, height: windowHeight });
+  const height = container.windowHeight === windowHeight ? container.height : windowHeight;
+  const padding = Number(safeAreaPadding?.paddingTop ?? 0) + Number(safeAreaPadding?.paddingBottom ?? 0);
+  const limits = [card.maxHeight, card.height].filter((limit) => typeof limit === "number");
+  const maxHeight = Math.min(Math.floor((height - padding) * CARD_HEIGHT), ...limits);
+  const onContainerLayout = (event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.height;
+    if (next !== height) setContainer({ windowHeight, height: next });
+  };
+  return { maxHeight, available: maxHeight - 2 * (card.borderWidth ?? 0), onContainerLayout };
+}
+
+/** An app's `maxHeight` of `50vh` holds too. A percentage has no height to be one of here. */
+function webMaxHeight(own: ViewStyle["maxHeight"], most: number) {
+  return typeof own === "string" && !own.endsWith("%") && own !== "auto" ? (`min(${own}, ${most}px)` as DimensionValue) : most;
+}
+
+/**
+ * Whether the card is left as the app lays it out, decided when the dialog opens
+ * and kept until it is gone: going from one to the other mounts the children
+ * anew, and a field would lose its text and the keyboard.
+ */
+function useLeftAsIs(mounted: boolean, asIs: boolean): boolean {
+  const [kept, setKept] = React.useState({ mounted, asIs });
+  if (kept.mounted === mounted) return kept.asIs;
+  setKept({ mounted, asIs });
+  return asIs;
+}
+
+interface CardProps {
+  /**
+   * `false`: the card is laid out as you wrote it, only no taller than its share
+   * of the window, for one whose own scroller the kit cannot see. `true`: the kit
+   * scrolls it also where it sees a list. By default the kit looks for one.
+   */
+  scrollable?: boolean;
+}
+
 /**
  * Everything `DialogContent` and `AlertDialogContent` share besides their
  * primitive: the motion above, the layer fill, the overlay style (its web
- * `zIndex` differs per kind) and the card's style and text color.
+ * `zIndex` differs per kind), the card's style and text color, and its children
+ * laid out to fit the window.
  */
-function useDialogSurface(open: boolean, overlayZIndex: number, style: StyleProp<ViewStyle>) {
+function useDialogSurface(
+  open: boolean,
+  overlayZIndex: number,
+  { style, asChild, scrollable, children }: CardProps & {
+    style?: StyleProp<ViewStyle>;
+    asChild?: boolean;
+    children?: React.ReactNode;
+  },
+) {
   const { theme, getContrastingColor } = useTheme();
   const overlayEdge = useOverlayEdge();
   const dialogRadius = useShape("dialog")?.borderRadius ?? spacing.radiusLg;
@@ -264,8 +328,44 @@ function useDialogSurface(open: boolean, overlayZIndex: number, style: StyleProp
   const motion = useDialogMotion(open, theme.colors.overlay);
   // Read here, not in `DialogLayers`: that renders inside the Android portal.
   const safeAreaPadding = useDialogSafeAreaPadding();
+  const returnFocusRef = React.use(ReturnFocusContext);
+  useReturnFocus(motion.mounted, returnFocusRef);
+  const { cardRef, giveFocusBack } = useWebReturnFocus(open, returnFocusRef);
+  const cardStyle = StyleSheet.flatten([
+    {
+      backgroundColor: theme.colors.popover,
+      borderWidth: 1,
+      borderRadius: dialogRadius,
+      padding: spacing.dialogPadding,
+      gap: spacing.md,
+      width: "100%",
+      // No taller than `sizer`, so what is in the card can be made to fit.
+      flexShrink: 1,
+      // The browser puts the focus here when the focused control goes away, and
+      // would ring the whole dialog.
+      ...(Platform.OS === "web" ? { outlineWidth: 0 } : null),
+      // Shadow in light, border in dark and more contrast.
+      ...overlayEdge("soft"),
+    },
+    style,
+  ]) as ViewStyle;
+  const { maxHeight, available, onContainerLayout } = useDialogHeight(cardStyle, safeAreaPadding);
+  // With `asChild` the card is the app's own view, and its children are too.
+  const asIs = useLeftAsIs(
+    motion.mounted,
+    asChild || !(scrollable ?? !laysItselfOut(children, cardStyle)),
+  );
+  const { card, column } = splitCardStyle(cardStyle);
   return {
     mounted: motion.mounted,
+    onContainerLayout,
+    cardRef,
+    giveFocusBack,
+    content: asIs ? children : (
+      <CardLayout partOf={partOf} card={card} column={column} available={available}>
+        {children}
+      </CardLayout>
+    ),
     cardStyle: motion.cardStyle,
     backdrop: { style: [layerFill, motion.backdropStyle], onTransitionEnd: motion.onTransitionEnd },
     safeAreaPadding,
@@ -275,22 +375,14 @@ function useDialogSurface(open: boolean, overlayZIndex: number, style: StyleProp
       Platform.OS === "web" && { zIndex: overlayZIndex },
       !open && { pointerEvents: "none" as const },
     ]),
-    contentStyle: StyleSheet.flatten([
-      {
-        backgroundColor: theme.colors.popover,
-        borderWidth: 1,
-        borderRadius: dialogRadius,
-        padding: spacing.dialogPadding,
-        gap: spacing.md,
-        width: "100%",
-        // The browser puts the focus here when the focused control goes away, and
-        // would ring the whole dialog.
-        ...(Platform.OS === "web" ? { outlineWidth: 0 } : null),
-        // Shadow in light, border in dark and more contrast.
-        ...overlayEdge("soft"),
-      },
-      style,
-    ]),
+    contentStyle: {
+      ...(asIs ? cardStyle : card),
+      // A least height wins over a greatest one, and would push the card off a short window.
+      ...(typeof cardStyle.minHeight === "number" && !asChild && { minHeight: Math.min(cardStyle.minHeight, maxHeight) }),
+      // Radix puts an element of its own between `sizer` and the card, which does
+      // not shrink, so there the card needs the limit itself.
+      ...(Platform.OS === "web" && !asChild && { maxHeight: webMaxHeight(cardStyle.maxHeight, maxHeight) }),
+    },
   };
 }
 
@@ -311,7 +403,11 @@ function DialogLayers({
 }) {
   return (
     <DialogKeyboardAvoidance>
-      <View style={[overlayStyles.centeredContainer, surface.safeAreaPadding]} {...containerProps}>
+      <View
+        style={[overlayStyles.centeredContainer, surface.safeAreaPadding]}
+        onLayout={surface.onContainerLayout}
+        {...containerProps}
+      >
         <MotionView style={[overlayStyles.sizer, surface.cardStyle]}>
           <TextColorContext.Provider value={surface.textColor}>
             <TextClassContext.Provider value="">
@@ -323,6 +419,22 @@ function DialogLayers({
       </View>
     </DialogKeyboardAvoidance>
   );
+}
+
+/** What `Content` needs for the focus on web. The app's own handler comes first, then ours unless it took the event. */
+function useReturnFocusProps(
+  { cardRef, giveFocusBack }: Pick<ReturnType<typeof useDialogSurface>, "cardRef" | "giveFocusBack">,
+  { onCloseAutoFocus, ref }: { onCloseAutoFocus?: (event: Event) => void; ref?: React.Ref<unknown> },
+) {
+  const composedRef = React.useMemo(() => composeRefs(ref, cardRef), [ref, cardRef]);
+  if (Platform.OS !== "web") return null;
+  return {
+    ref: composedRef,
+    onCloseAutoFocus: (event: Event) => {
+      onCloseAutoFocus?.(event);
+      giveFocusBack(event);
+    },
+  };
 }
 
 type DialogTextProps = React.ComponentProps<typeof StyledText>;
@@ -385,32 +497,45 @@ function useDialogOpen({ open: controlled, defaultOpen = false, onOpenChange }: 
   return { open, onOpenChange: change };
 }
 
+/** The root's `returnFocusRef`, for its `Content`, which knows when the dialog is gone. */
+const ReturnFocusContext = React.createContext<React.RefObject<unknown> | undefined>(undefined);
+
 interface DialogProps extends DialogPrimitive.RootProps {
+  /**
+   * The view that gets the focus back when the dialog closes, for one that the
+   * app opens without a `Dialog.Trigger`: pass the ref of the button that opened
+   * it. It wins over the trigger.
+   */
+  returnFocusRef?: React.RefObject<unknown>;
   children: React.ReactNode;
 }
 
-function DialogRoot({ children, open, defaultOpen, onOpenChange, ...props }: DialogProps) {
+function DialogRoot({ children, open, defaultOpen, onOpenChange, returnFocusRef, ...props }: DialogProps) {
   const state = useDialogOpen({ open, defaultOpen, onOpenChange });
   return (
-    <DialogPrimitive.Root {...props} {...state}>
-      {children}
-    </DialogPrimitive.Root>
+    <ReturnFocusContext value={returnFocusRef}>
+      <DialogPrimitive.Root {...props} {...state}>
+        {children}
+      </DialogPrimitive.Root>
+    </ReturnFocusContext>
   );
 }
 
-interface DialogContentProps extends DialogPrimitive.ContentProps {
+interface DialogContentProps extends DialogPrimitive.ContentProps, CardProps {
   portalHost?: string;
 }
 
 function DialogContent({
   portalHost,
   style,
+  scrollable,
   children,
   ...props
 }: DialogContentProps) {
   const { open, onOpenChange } = DialogPrimitive.useRootContext();
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary(true);
-  const surface = useDialogSurface(open, 50, style);
+  const surface = useDialogSurface(open, 50, { style, asChild: props.asChild, scrollable, children });
+  const returnFocusProps = useReturnFocusProps(surface, props);
 
   return (
     <DialogPresentation
@@ -447,8 +572,9 @@ function DialogContent({
               style={surface.contentStyle}
               {...dismissBoundaryProps}
               {...props}
+              {...returnFocusProps}
             >
-              {children}
+              {surface.content}
             </DialogPrimitive.Content>
           </DialogLayers>
         </MotionView>
@@ -457,30 +583,12 @@ function DialogContent({
   );
 }
 
-function DialogHeader({ children, style, ...props }: ViewProps) {
-  return (
-    <View style={StyleSheet.flatten([{ gap: spacing.xs }, style])} {...props}>
-      {children}
-    </View>
-  );
+function DialogHeader({ style, ...props }: ViewProps) {
+  return <HeaderLayout style={[{ gap: spacing.xs }, style]} {...props} />;
 }
 
-function DialogFooter({ children, style, ...props }: ViewProps) {
-  return (
-    <View
-      style={StyleSheet.flatten([
-        {
-          flexDirection: "row" as const,
-          justifyContent: "flex-end" as const,
-          gap: spacing.sm,
-        },
-        style,
-      ])}
-      {...props}
-    >
-      {children}
-    </View>
-  );
+function DialogFooter(props: ViewProps) {
+  return <FooterLayout partOf={partOf} {...props} />;
 }
 
 function DialogTitle(props: DialogPrimitive.TitleProps & { children: React.ReactNode }) {
@@ -528,31 +636,41 @@ const AlertDialogAction: typeof AlertDialogPrimitive.Action = AlertDialogPrimiti
 const AlertDialogCancel: typeof AlertDialogPrimitive.Cancel = AlertDialogPrimitive.Cancel;
 
 interface AlertDialogProps extends AlertDialogPrimitive.RootProps {
+  /**
+   * The view that gets the focus back when the alert closes, for one that the
+   * app opens without an `AlertDialog.Trigger`: pass the ref of the button that
+   * opened it. It wins over the trigger.
+   */
+  returnFocusRef?: React.RefObject<unknown>;
   children: React.ReactNode;
 }
 
-function AlertDialogRoot({ children, open, defaultOpen, onOpenChange, ...props }: AlertDialogProps) {
+function AlertDialogRoot({ children, open, defaultOpen, onOpenChange, returnFocusRef, ...props }: AlertDialogProps) {
   const state = useDialogOpen({ open, defaultOpen, onOpenChange });
   return (
-    <AlertDialogPrimitive.Root {...props} {...state}>
-      {children}
-    </AlertDialogPrimitive.Root>
+    <ReturnFocusContext value={returnFocusRef}>
+      <AlertDialogPrimitive.Root {...props} {...state}>
+        {children}
+      </AlertDialogPrimitive.Root>
+    </ReturnFocusContext>
   );
 }
 
-interface AlertDialogContentProps extends AlertDialogPrimitive.ContentProps {
+interface AlertDialogContentProps extends AlertDialogPrimitive.ContentProps, CardProps {
   portalHost?: string;
 }
 
 function AlertDialogContent({
   portalHost,
   style,
+  scrollable,
   children,
   ...props
 }: AlertDialogContentProps) {
   const { open, onOpenChange } = AlertDialogPrimitive.useRootContext();
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary();
-  const surface = useDialogSurface(open, 52, style);
+  const surface = useDialogSurface(open, 52, { style, asChild: props.asChild, scrollable, children });
+  const returnFocusProps = useReturnFocusProps(surface, props);
 
   return (
     <DialogPresentation
@@ -571,8 +689,13 @@ function AlertDialogContent({
       >
         <MotionView {...surface.backdrop}>
           <DialogLayers surface={surface} containerProps={dismissBoundaryProps}>
-            <AlertDialogPrimitive.Content forceMount style={surface.contentStyle} {...props}>
-              {children}
+            <AlertDialogPrimitive.Content
+              forceMount
+              style={surface.contentStyle}
+              {...props}
+              {...returnFocusProps}
+            >
+              {surface.content}
             </AlertDialogPrimitive.Content>
           </DialogLayers>
         </MotionView>
@@ -619,6 +742,18 @@ const AlertDialog: AlertDialogComponent = Object.assign(AlertDialogRoot, {
   Cancel: AlertDialogCancel,
 });
 
+// What `CardLayout` and `FooterLayout` know by name among a card's children.
+const partOf = /*#__PURE__*/ createPartOf([
+  [DialogHeader, "header"],
+  [DialogFooter, "footer"],
+  [DialogTitle, "title"],
+  [AlertDialogTitle, "title"],
+  [DialogDescription, "description"],
+  [AlertDialogDescription, "description"],
+  [AlertDialogAction, "action"],
+  [AlertDialogCancel, "cancel"],
+]);
+
 // ============================================================================
 // Shared styles
 // ============================================================================
@@ -644,7 +779,7 @@ const overlayStyles = /*#__PURE__*/ StyleSheet.create({
   sizer: {
     width: "90%",
     maxWidth: 450,
-    maxHeight: "85%",
+    maxHeight: `${CARD_HEIGHT * 100}%`,
   },
 });
 
