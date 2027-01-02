@@ -28,6 +28,9 @@ app to build. These are the places to look at.
 | A close button that places itself in the corner with `position: "absolute"` inside your own component | It is placed from the part that scrolls and sits about 12 px lower | `scrollable={false}`, or put the `position` in a plain `style` on a direct child of `Content` |
 | A dialog, alert or drawer opened by `open`, with no `Trigger` | On a phone the screen reader's focus lands anywhere when it closes, since the system does not say what had it before. On web the kit gives it back by itself, except in Safari | `returnFocusRef={buttonRef}` on `Dialog`, `AlertDialog` or `Drawer`, with the ref of the button that opened it. Not beside a `Trigger` |
 | Two buttons in a `View` with `flexDirection: "row"`, outside a dialog | They run off the screen at a large text size, as before: the kit cannot change your row | `<ButtonRow>` in place of the `View`, or `flexWrap: "wrap"` |
+| `Tabs`, and the titles of `Drawer.Header`, `EmptyState` and dialogs, at a large text size | Tab labels stop growing at 1.2 times their size, those titles at 2.4 times, and a drawer's title may take two lines, at the normal text size too | Nothing. On a dialog's title your own `maxFontSizeMultiplier` wins |
+| A `Button.Icon` whose `size` the app multiplies by the font scale itself | The kit now grows it, up to 1.5 times, so it grows twice | Drop the app's sum |
+| Jest tests that check the size of an icon, `Checkbox` or radio, and snapshots with one | React Native's Jest setup reports a font scale of 2, so they are 1.5 times as large there | Update them, or mock `useWindowDimensions` with `fontScale: 1` |
 | A layout that counts on the app being a direct child of `UIProvider`, on Android | `UIProvider` puts its children in a `View` with `flex: 1`, so TalkBack cannot read the page behind an overlay | Nothing, unless the app sits in a parent without a height |
 
 ```tsx
@@ -57,6 +60,8 @@ Workarounds the app can drop: a dialog's own `maxHeight` with a `ScrollView` aro
 | A `SelectTrigger` without a label | It warns in development (0.49.0) | `accessibilityLabel` with the field's name |
 | Menus and dialogs that stay open when the screen changes | They did before too; there is now a call for it | `closeFloatingOverlays()` ([step 2.4](#2-mrmegexpo-ui)) |
 | A translated app | New strings: `alert.ok`, `errorBoundary.title`, `.description` and `.retry` (0.48.0) | Add them |
+| A `SelectValue` with its own `size` or `style`, on web | They had no effect there and now do (0.49.0) | Look at it once |
+| A test that spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error or an `UploadQueue` row | The kit calls `announceForAccessibilityWithOptions` (0.48.0) | Spy on that |
 | `onOpenChange` on a `Drawer` or `BottomSheet` without `open` | It was never called and now is (0.50.0) | Read what it does |
 
 ## 1. Before you start

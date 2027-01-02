@@ -22,9 +22,10 @@ import { PortalHost } from "@rn-primitives/portal";
 import { globalUIStore } from "../../state/globalUIStore";
 
 let mockFontScale = 1;
+let mockWidth = 375;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
-  default: () => ({ width: 375, height: 667, scale: 2, fontScale: mockFontScale }),
+  default: () => ({ width: mockWidth, height: 667, scale: 2, fontScale: mockFontScale }),
 }));
 let mockRow: { needed: number; available: number } | undefined;
 jest.mock("../../internal/dialog/fit", () => ({
@@ -33,6 +34,7 @@ jest.mock("../../internal/dialog/fit", () => ({
 }));
 afterEach(() => {
   mockFontScale = 1;
+  mockWidth = 375;
   mockRow = undefined;
 });
 const styleOf = (node: any) => StyleSheet.flatten(node.props.style) as Record<string, unknown>;
@@ -94,6 +96,44 @@ describe("ButtonRow", () => {
     for (const button of screen.getAllByRole("button")) expect(styleOf(button).alignSelf).toBe("stretch");
   });
 
+  it("is a row again when the window is wide enough", async () => {
+    mockRow = { needed: 400, available: 300 };
+    await render(row);
+    // As wide as a parent that centers it, so it can see that there is room.
+    expect(styleOf(screen.getByTestId("row"))).toMatchObject({ flexDirection: "column", alignSelf: "stretch" });
+    mockWidth = 800;
+    mockRow = { needed: 400, available: 700 };
+    await screen.rerender(React.cloneElement(row));
+    expect(styleOf(screen.getByTestId("row")).flexDirection).toBe("row");
+  });
+
+  it("takes half a pixel per button as rounding", async () => {
+    mockRow = { needed: 301.5, available: 300 };
+    const three = ["A", "B", "C"].map((text) => <Button key={text} text={text} />);
+    await render(<ButtonRow testID="row">{three}</ButtonRow>);
+    expect(styleOf(screen.getByTestId("row")).flexDirection).toBe("row");
+  });
+
+  it("does not stretch an icon button, or the buttons of a dialog opened from it", async () => {
+    mockRow = { needed: 400, available: 300 };
+    await render(
+      <>
+        <ButtonRow testID="row">
+          <Dialog open>
+            <Dialog.Trigger asChild><Button text="Open" /></Dialog.Trigger>
+            <Dialog.Content><Button text="Inside" /></Dialog.Content>
+          </Dialog>
+          <IconButton icon="check" accessibilityLabel="Done" />
+        </ButtonRow>
+        <PortalHost />
+      </>,
+    );
+    const buttonAround = (text: string) => screen.getByRole("button", { name: text, includeHiddenElements: true });
+    expect(styleOf(buttonAround("Open")).alignSelf).toBe("stretch");
+    expect(styleOf(buttonAround("Inside")).alignSelf).not.toBe("stretch");
+    expect(styleOf(buttonAround("Done")).alignSelf).not.toBe("stretch");
+  });
+
   it("leaves a row that wraps in its own way alone", async () => {
     mockRow = { needed: 400, available: 300 };
     await render(<ButtonRow testID="row" style={{ flexWrap: "wrap" }}><Button text="A" /><Button text="B" /></ButtonRow>);
@@ -115,9 +155,16 @@ it("the kit's titles stop growing where the text under them is as large", async 
   }
 });
 
+it("a dialog title the app made larger grows no further than before", async () => {
+  await render(
+    <Dialog open><Dialog.Content><Dialog.Title style={{ fontSize: 29 }}>Large</Dialog.Title></Dialog.Content></Dialog>,
+  );
+  expect(screen.getByText("Large", { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBe(2);
+});
+
 it.each([
   [1, 18, 20],
-  [1.35, 18, 20],
+  [1.353, 18, 20],
   [3.1, 27, 30],
 ])("at %p an icon button's glyph is %p and a checkbox and a radio are %p", async (scale, glyph, box) => {
   mockFontScale = scale;

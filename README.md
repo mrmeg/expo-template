@@ -656,6 +656,32 @@ and the workflow filename `publish-packages.yml`. A repository secret
 set up for trusted publishing, so its first publish is a manual run with
 `NPM_TOKEN` set; a push never makes a first publish.
 
+### Taking a release back
+
+npm never gives a version number out twice, so a bad version is not replaced: new installs
+are pointed away from it, and the fix goes out under the next number.
+
+```sh
+npm whoami                                                  # prints your npm name; on E401, npm login first
+npm dist-tag add @mrmeg/expo-ui@0.50.1 latest               # +latest: @mrmeg/expo-ui@0.50.1
+npm deprecate @mrmeg/expo-ui@0.51.0 "Broken: use 0.50.1"    # prints nothing; an install then warns
+npm view @mrmeg/expo-ui dist-tags                           # { latest: '0.50.1' }
+```
+
+Then fix it and release `0.51.1` as above, which moves `latest` on by itself. The
+workflow cannot run these commands: trusted publishing only publishes, so they need a
+person signed in to npm. Without one, release the fix, or the old code again, under the
+next number.
+
+Below 1.0 a caret stops at the minor version, so an app on `^0.50.1` never gets 0.51 by
+itself. Only an app that took the new version has to go back: put `^0.50.1` in its
+`package.json` and run `bun install`. Do not use `npm unpublish`: it breaks the lockfiles
+of apps that have the version, and the number stays used.
+
+If one package of a push fails and the other is published, leave the published one. Run
+the workflow by hand for the failed one, with the exact committed version:
+`gh workflow run publish-packages.yml -f package=analytics -f version=0.2.0 -f ref=main`.
+
 `bun run verify`'s `packages:drift-check` keeps the two honest: once a version is
 on npm, changing that package's dependencies, peers, exports, or files without a
 version bump fails CI.

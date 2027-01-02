@@ -17,6 +17,7 @@
 import * as React from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { FullWindowOverlay } from "react-native-screens";
+import { ButtonStackContext } from "./buttonStack";
 
 interface Layer {
   id: string;
@@ -108,9 +109,10 @@ function AndroidModalLayer({ id, open, host, children }: ModalLayerProps) {
  * React would hand its instance to the next.
  */
 export function ModalLayer(props: ModalLayerProps): React.JSX.Element {
-  if (Platform.OS === "ios") return <FullWindowOverlay>{props.children}</FullWindowOverlay>;
-  if (Platform.OS === "android") return <AndroidModalLayer {...props} />;
-  return <>{props.children}</>;
+  const children = <ButtonStackContext value={false}>{props.children}</ButtonStackContext>;
+  if (Platform.OS === "ios") return <FullWindowOverlay>{children}</FullWindowOverlay>;
+  if (Platform.OS === "android") return <AndroidModalLayer {...props}>{children}</AndroidModalLayer>;
+  return children;
 }
 
 /**

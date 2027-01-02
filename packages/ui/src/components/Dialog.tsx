@@ -19,7 +19,8 @@ import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
-import { TITLE_MAX_SCALE } from "../lib/largeText";
+import { MAX_SCALED_FONT_SIZE, TITLE_MAX_SCALE } from "../lib/largeText";
+import { ButtonStackContext } from "../lib/buttonStack";
 import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { webFixedFill } from "../lib/webDocumentScroll";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
@@ -128,7 +129,7 @@ function DialogPresentation({
       supportedOrientations={SUPPORTED_ORIENTATIONS}
       onRequestClose={onRequestClose}
     >
-      {children}
+      <ButtonStackContext value={false}>{children}</ButtonStackContext>
     </Modal>
   );
 }
@@ -443,10 +444,12 @@ type DialogTextProps = React.ComponentProps<typeof StyledText>;
 /** The text behind both dialogs' `Title`, slotted into the primitive's. */
 function DialogTitleText({ style, ...props }: DialogTextProps) {
   const { theme } = useTheme();
+  const size = StyleSheet.flatten(style)?.fontSize ?? 18;
   return (
     <StyledText
       fontWeight="semibold"
-      maxFontSizeMultiplier={TITLE_MAX_SCALE}
+      // A title the app made larger still stops where every text does.
+      maxFontSizeMultiplier={Math.min(TITLE_MAX_SCALE, Math.max(1, MAX_SCALED_FONT_SIZE / size))}
       style={StyleSheet.flatten([
         { fontSize: 18, lineHeight: 24, letterSpacing: 0, color: theme.colors.text },
         style,

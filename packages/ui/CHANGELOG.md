@@ -50,11 +50,13 @@ which would sit a little lower.
   longer cut to a letter (they stop growing at 1.2 times their size), the joined
   items of a `ToggleGroup` go on to the next line in place of off the screen, and a toast's
   action stands under its words. The titles of `EmptyState`, `Dialog`, `AlertDialog` and
-  `Drawer.Header` stop growing at 2.4 times their size, as large as the text under them gets,
-  so a word such as "messages" is no longer broken in two; your `maxFontSizeMultiplier` wins
-  on a dialog's title. The icon of an `IconButton` or `Button.Icon`, the box of a `Checkbox`
-  and `RadioGroup.Item` and the arrow of a `Select` grow with the text, up to 1.5 times. Up to
-  the largest standard text size (1.35) none of this changes.
+  `Drawer.Header` stop growing at 2.4 times their size, about as large as the text under them
+  gets, so a word such as "messages" is no longer broken in two; your `maxFontSizeMultiplier`
+  wins on a dialog's title. The icon of an `IconButton` or `Button.Icon`, the box of a `Checkbox`
+  and `RadioGroup.Item` and the arrow of a `Select` grow with the text, up to 1.5 times,
+  once it is past the largest standard text size; up to there icons and boxes are as before.
+- **An `Item` row keeps its one-line layout at iOS's largest standard text size**, which
+  reports 1.353. It wrapped there already, one step too early.
 - **Web: a `Tabs` row of size `md` has less padding in a window narrower than 360 px**, where
   three tabs cut a label such as "Overview".
 - **No ring around a whole `Dialog` on web.** When the focused control inside it went away,

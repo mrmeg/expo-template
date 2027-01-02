@@ -96,6 +96,8 @@ export function IconButton({
       {...rest}
       preset={preset}
       size={size}
+      // Stays a square in a column of buttons (`ButtonRow`).
+      fullWidth={false}
       minTouchTarget={minTouchTarget}
       accessibilityLabel={accessibilityLabel}
       // When `minTouchTarget` is on, Button's root Pressable already reserves

@@ -51,16 +51,18 @@ export function FooterLayout({
 }: ViewProps & { partOf?: PartOf; ref?: React.Ref<React.ComponentRef<typeof View>> }) {
   const row = StyleSheet.flatten([styles.row, style]) as ViewStyle;
   const buttons = flattenChildren(children);
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
   const ref = React.useRef<React.ComponentRef<typeof View>>(null);
   const composedRef = React.useMemo(() => composeRefs(ref, forwardedRef), [forwardedRef]);
-  // What the row needs was measured for these words at this text size.
-  const measuredFor = `${fontScale} ${wordsOf(buttons)}`;
+  // What the row needs was measured for these words at this text size, in this window.
+  const measuredFor = `${fontScale} ${windowWidth} ${wordsOf(buttons)}`;
+  // Widths are read in whole pixels, so each button can be half a pixel off.
+  const slack = Math.max(1, buttons.length / 2);
   const [needed, setNeeded] = React.useState({ width: 0, measuredFor: "" });
   const [available, setAvailable] = React.useState(0);
   // An app that lays its footer out in its own way keeps it.
   const canStack = row.flexDirection === "row" && (row.flexWrap ?? "nowrap") === "nowrap" && buttons.length > 1;
-  const stacked = canStack && needed.measuredFor === measuredFor && needed.width > available + 1;
+  const stacked = canStack && needed.measuredFor === measuredFor && needed.width > available + slack;
 
   const measure = () => {
     if (!canStack) return;
@@ -68,7 +70,7 @@ export function FooterLayout({
     if (!widths) return;
     setAvailable(widths.available);
     // In the column each button is as wide as the card, which says nothing about the row.
-    if (!stacked && widths.needed > widths.available + 1) setNeeded({ width: widths.needed, measuredFor });
+    if (!stacked && widths.needed > widths.available + slack) setNeeded({ width: widths.needed, measuredFor });
   };
   // Before the frame is drawn, so the row that does not fit is never seen.
   React.useLayoutEffect(measure);
@@ -90,5 +92,6 @@ export function FooterLayout({
 
 const styles = /*#__PURE__*/ StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm },
-  column: { flexDirection: "column", alignItems: "stretch", justifyContent: "flex-start" },
+  // As wide as the parent whatever its `alignItems`, or the column would never see that there is room again.
+  column: { flexDirection: "column", alignItems: "stretch", alignSelf: "stretch", justifyContent: "flex-start" },
 });
