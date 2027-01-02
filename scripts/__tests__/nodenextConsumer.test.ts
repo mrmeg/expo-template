@@ -23,6 +23,11 @@
  * The fixture sets no `customConditions`, so it is also the proof that the
  * repo-only `@mrmeg/source` export condition is inert for consumers: its `src`
  * targets are not installed here, and nothing may resolve through them.
+ *
+ * The same build is then resolved the way a phone app bundles it, with Metro's own
+ * resolver: an import of a module that has a platform file beside it
+ * (`compress.native.js`) has to reach that file. The template's own bundles cannot
+ * show a mistake here, because they resolve the packages to `src`.
  */
 import { execFileSync } from "child_process";
 import {
@@ -33,11 +38,13 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "fs";
+import { resolve as metroResolve } from "metro-resolver";
 import { tmpdir } from "os";
-import { join, relative, sep } from "path";
+import { dirname, join, relative, sep } from "path";
 import ts from "typescript";
 
 const root = join(__dirname, "..", "..");
@@ -435,5 +442,105 @@ describe("NodeNext consumer of the built packages", () => {
       }
     }
     expect(stillAny).toEqual([]);
+  });
+});
+
+type Platform = "ios" | "android" | "web";
+
+/** The file Metro bundles for a relative import, with the lookups Expo configures per platform. */
+function metroFileFor(originModulePath: string, specifier: string, platform: Platform): string {
+  const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
+  const context = {
+    allowHaste: false,
+    assetExts: new Set<string>(),
+    sourceExts: ["ts", "tsx", "mjs", "js", "jsx", "json", "cjs"],
+    preferNativePlatform: platform !== "web",
+    originModulePath,
+    mainFields: ["react-native", "browser", "main"],
+    extraNodeModules: null,
+    nodeModulesPaths: [],
+    disableHierarchicalLookup: false,
+    unstable_enablePackageExports: true,
+    unstable_conditionNames: [],
+    unstable_conditionsByPlatform: {},
+    unstable_logWarning: () => {},
+    customResolverOptions: {},
+    dev: false,
+    doesFileExist: isFile,
+    fileSystemLookup: (path: string) =>
+      existsSync(path)
+        ? { exists: true, type: isFile(path) ? "f" : "d", realPath: realpathSync(path) }
+        : { exists: false },
+    getPackage: () => null,
+    getPackageForModule: () => null,
+    resolveAsset: () => null,
+    resolveHasteModule: () => null,
+    resolveHastePackage: () => null,
+    redirectModulePath: (path: string) => path,
+    resolveRequest: metroResolve,
+  } as unknown as Parameters<typeof metroResolve>[0];
+  const resolution = metroResolve(context, specifier, platform);
+  if (resolution.type !== "sourceFile") throw new Error(`${specifier}: resolved to ${resolution.type}`);
+  return resolution.filePath;
+}
+
+/** Suffixes Metro tries for a platform, in its order. */
+const PLATFORM_SUFFIXES: Record<Platform, string[]> = {
+  ios: [".ios", ".native", ""],
+  android: [".android", ".native", ""],
+  web: [".web", ""],
+};
+
+function builtModules(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return builtModules(path);
+    return entry.name.endsWith(".js") ? [path] : [];
+  });
+}
+
+/** Every relative `from "…"`, `import "…"`, `import("…")` and `require("…")` in a built module. */
+function relativeSpecifiersOf(file: string): string[] {
+  return ts
+    .preProcessFile(readFileSync(file, "utf8"), true, true)
+    .importedFiles.map(({ fileName }) => fileName)
+    .filter((specifier) => /^\.\.?(\/|$)/.test(specifier));
+}
+
+describe("Metro consumer of the built packages", () => {
+  it.each(["ios", "android", "web"] as const)("bundles the %s file of every platform-split module", (platform) => {
+    const wrong: string[] = [];
+    const splitModules = new Set<string>();
+
+    for (const pkg of PACKAGES) {
+      const { name } = JSON.parse(readFileSync(join(root, pkg.dir, "package.json"), "utf8")) as Manifest;
+      for (const origin of builtModules(join(fixtureRoot, "node_modules", ...name.split("/"), "dist"))) {
+        for (const specifier of relativeSpecifiersOf(origin)) {
+          const base = join(dirname(origin), specifier).replace(/\.js$/, "");
+          // Found on disk, not in the build script's list of suffixes: a package missing from
+          // that list is how 0.1.0 to 0.5.0 of expo-media gave phones the browser's code.
+          const variants = [".native", ".web", ".ios", ".android"].filter((suffix) => existsSync(`${base}${suffix}.js`));
+          if (variants.length === 0) continue;
+
+          splitModules.add(`${name}: ${relative(join(fixtureRoot, "node_modules", name, "dist"), base)}`);
+          const expected = PLATFORM_SUFFIXES[platform].map((suffix) => `${base}${suffix}.js`).find(existsSync);
+          const actual = metroFileFor(origin, specifier, platform);
+          if (actual !== expected) {
+            wrong.push(
+              `${relative(fixtureRoot, origin)}: ${JSON.stringify(specifier)} gives ${relative(dirname(base), actual)}`,
+            );
+          }
+        }
+      }
+    }
+
+    expect(wrong).toEqual([]);
+    expect([...splitModules]).toEqual(
+      expect.arrayContaining([
+        "@mrmeg/expo-media: processing/imageCompression/compress",
+        "@mrmeg/expo-media: processing/videoConversion/convert",
+        "@mrmeg/expo-media: processing/videoThumbnailDeps",
+      ]),
+    );
   });
 });
