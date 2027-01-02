@@ -3,7 +3,7 @@ import { AccessibilityInfo, findNodeHandle, Platform } from "react-native";
 
 function moveFocus(ref: RefObject<unknown>, afterMs: number): () => void {
   const timer = setTimeout(() => {
-    let handle: number | null = null;
+    let handle: number | null | undefined;
     try {
       handle = findNodeHandle(ref.current as Parameters<typeof findNodeHandle>[0]);
     } catch {
