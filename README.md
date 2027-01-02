@@ -68,13 +68,17 @@ prints which versions npm has.
 
 A copy of the template edits the packages in `packages/`. To install some from npm instead:
 
-1. Delete their folders in `packages/` and give each its npm range in `package.json`. One
-   that npm does not have yet stays.
+1. Delete their folders in `packages/`, give each its npm range in `package.json`, and run
+   `bun install`. One that npm does not have yet stays.
 2. Turn off the `@mrmeg/source` condition, which points at a `src` that npm does not have:
    delete the block in `metro.config.js`, the entry under `customConditions` in
    `tsconfig.json`, and `SOURCE_CONDITION` in the list in `test/resolver.js`.
-3. Build each package that stays, and again after a change to it:
-   `bun run pkg ops build`.
+3. Build each package that stays, such as `bun run pkg ops build`: after a change to it,
+   and after every fresh install, in CI and on the host too, since `dist` is not in git.
+4. Point what names a deleted folder at `node_modules/@mrmeg/`: the `icons`, `export-check`
+   and `lint:ui` scripts in `package.json`, and for `media` `FFMPEG_WORKER_RELATIVE_PATH`
+   in `server/ffmpegWorker.js` (`dist` in place of `src`), or web video conversion stops
+   without an error.
 
 Checks and generators of the packages themselves (`scripts/`, `bun run gen`, parts of
 `bun run verify`) expect the folders, so drop the ones of a package you deleted.
@@ -696,7 +700,7 @@ npm view @mrmeg/expo-ui dist-tags                           # { latest: '0.50.1'
 Then fix it and release `0.51.1` as above, which moves `latest` on by itself. The
 workflow cannot run these commands: trusted publishing only publishes, so they need a
 person signed in to npm. Without one, release the fix, or the old code again, under the
-next number.
+next number: never under an old one or one below `latest`, which npm refuses.
 
 Below 1.0 a caret stops at the minor version, so an app on `^0.50.1` never gets 0.51 by
 itself. Only an app that took the new version has to go back: put `^0.50.1` in its
