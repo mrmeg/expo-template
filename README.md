@@ -656,6 +656,16 @@ and the workflow filename `publish-packages.yml`. A repository secret
 set up for trusted publishing, so its first publish is a manual run with
 `NPM_TOKEN` set; a push never makes a first publish.
 
+`bun run verify`'s `packages:drift-check` keeps the two honest: once a version is
+on npm, changing that package's dependencies, peers, exports, or files without a
+version bump fails CI.
+
+Each package README says whether npm has the package on a `**Status:**` line,
+and the table under [What you get](#what-you-get) repeats it. Change both in the
+pull request that prepares a first release, so the first tarball carries a true
+README; `packages:drift-check` fails once npm has a package that either still
+calls unpublished.
+
 ### Taking a release back
 
 npm never gives a version number out twice, so a bad version is not replaced: new installs
@@ -681,16 +691,6 @@ of apps that have the version, and the number stays used.
 If one package of a push fails and the other is published, leave the published one. Run
 the workflow by hand for the failed one, with the exact committed version:
 `gh workflow run publish-packages.yml -f package=analytics -f version=0.2.0 -f ref=main`.
-
-`bun run verify`'s `packages:drift-check` keeps the two honest: once a version is
-on npm, changing that package's dependencies, peers, exports, or files without a
-version bump fails CI.
-
-Each package README says whether npm has the package on a `**Status:**` line,
-and the table under [What you get](#what-you-get) repeats it. Change both in the
-pull request that prepares a first release, so the first tarball carries a true
-README; `packages:drift-check` fails once npm has a package that either still
-calls unpublished.
 
 ## CI
 

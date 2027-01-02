@@ -92,6 +92,7 @@ export function FooterLayout({
 
 const styles = /*#__PURE__*/ StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm },
-  // As wide as the parent whatever its `alignItems`, or the column would never see that there is room again.
+  // As wide as the parent whatever its `alignItems`, or under `center` the column would not see that there is
+  // room again. (A parent that is itself as wide as the column still hides it until the window or the words change.)
   column: { flexDirection: "column", alignItems: "stretch", alignSelf: "stretch", justifyContent: "flex-start" },
 });

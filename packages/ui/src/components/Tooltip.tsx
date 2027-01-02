@@ -13,6 +13,7 @@ import { composeRefs } from "../lib/composeRefs";
 import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
+import { ButtonStackContext } from "../lib/buttonStack";
 import * as TooltipPrimitive from "./overlayPrimitives/tooltip";
 import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { palette } from "../constants/colors";
@@ -221,15 +222,17 @@ function TooltipContent({
             <TextColorContext.Provider value={colors.text}>
               <TextClassContext.Provider value="">
                 <TextSelectabilityContext.Provider value={false}>
-                  <TooltipPrimitive.Content
-                    forceMount
-                    side={side}
-                    align={align}
-                    sideOffset={sideOffset}
-                    insets={insets}
-                    style={contentStyle}
-                    {...props}
-                  />
+                  <ButtonStackContext value={false}>
+                    <TooltipPrimitive.Content
+                      forceMount
+                      side={side}
+                      align={align}
+                      sideOffset={sideOffset}
+                      insets={insets}
+                      style={contentStyle}
+                      {...props}
+                    />
+                  </ButtonStackContext>
                 </TextSelectabilityContext.Provider>
               </TextClassContext.Provider>
             </TextColorContext.Provider>
