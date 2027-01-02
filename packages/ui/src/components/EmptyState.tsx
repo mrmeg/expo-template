@@ -6,6 +6,7 @@ import { Icon, type IconName } from "./Icon";
 import { useTheme } from "../hooks/useTheme";
 import { shapeRadius, useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
+import { TITLE_MAX_SCALE } from "../lib/largeText";
 import { createThemedStyles } from "../lib/themedStyles";
 import type { Theme } from "../constants/colors";
 
@@ -99,7 +100,7 @@ export function EmptyState({
         </View>
       )}
 
-      <SansSerifBoldText selectable={false} size="lg" style={[styles.title, leading && styles.textLeading]}>{title}</SansSerifBoldText>
+      <SansSerifBoldText selectable={false} size="lg" maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[styles.title, leading && styles.textLeading]}>{title}</SansSerifBoldText>
 
       {!!description && (
         <SansSerifText selectable={false} size="base" style={[styles.description, leading && styles.textLeading, leading && styles.descriptionLeading]}>{description}</SansSerifText>

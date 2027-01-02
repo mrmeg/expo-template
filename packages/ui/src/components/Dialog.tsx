@@ -19,6 +19,7 @@ import { useOverlayEdge } from "../hooks/useOverlayEdge";
 import { useShape } from "../hooks/useShape";
 import { spacing } from "../constants/spacing";
 import { palette } from "../constants/colors";
+import { TITLE_MAX_SCALE } from "../lib/largeText";
 import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { webFixedFill } from "../lib/webDocumentScroll";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
@@ -445,6 +446,7 @@ function DialogTitleText({ style, ...props }: DialogTextProps) {
   return (
     <StyledText
       fontWeight="semibold"
+      maxFontSizeMultiplier={TITLE_MAX_SCALE}
       style={StyleSheet.flatten([
         { fontSize: 18, lineHeight: 24, letterSpacing: 0, color: theme.colors.text },
         style,

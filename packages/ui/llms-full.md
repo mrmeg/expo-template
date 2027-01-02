@@ -451,7 +451,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 
 # Button
 
-- Components: `Button`, `ButtonText`, `ButtonIcon`
+- Components: `Button`, `ButtonText`, `ButtonIcon`, `ButtonRow`
 - Use for: Commands and CTAs
 - Instead of: Pressable plus custom text styling
 
@@ -461,6 +461,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Short buttons reach 44 pt (48 dp on Android) through vertical-only `hitSlop` on native, so neighbors in a row never overlap sideways, and through a transparent hit extender inside the drawn box on web; a `hitSlop` you pass replaces both. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it and turns off the default slop and extender so they do not stack (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
 - A button is as wide as its content and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `fullWidth` to stretch it, or `style={{ alignSelf }}` to place it whatever the parent says.
 - A button whose `style` is measured against its parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`) does not follow the parent's `alignItems`; it sits at the start unless you also pass `alignSelf`. `style` lands on the drawn surface, so `flex: 1` does not share a row between two buttons: each stays as wide as its label. For equal halves, put each `fullWidth` button in a `View` with `flex: 1`.
+- Put buttons that stand beside each other in a `ButtonRow`. In a plain `View` row they run off the screen at a large text size; `ButtonRow` puts them under each other at full width when they do not fit, in the order you wrote them. It takes a `View`'s props: `style={{ justifyContent: "flex-end" }}` places the row at the end. A row with a `flexWrap` or `flexDirection` of its own is left alone. Children with `flex: 1` shrink to the row and so never count as too wide. `Dialog.Footer` and `AlertDialog.Footer` do this by themselves.
 
 ---
 

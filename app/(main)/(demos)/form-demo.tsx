@@ -13,6 +13,7 @@ import {
   SansSerifBoldText,
 } from "@mrmeg/expo-ui/components/StyledText";
 import { Button } from "@mrmeg/expo-ui/components/Button";
+import { ButtonRow } from "@mrmeg/expo-ui/components/ButtonRow";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
 import { Checkbox } from "@mrmeg/expo-ui/components/Checkbox";
 import { notify } from "@mrmeg/expo-ui/state";
@@ -403,7 +404,7 @@ function ValidationForm({
         </SansSerifText>
       )}
 
-      <View style={styles.buttonRow}>
+      <ButtonRow style={styles.buttonRow}>
         <Button preset="ghost" onPress={onReset} style={styles.resetButton}>
           <SansSerifText style={styles.resetButtonText}>Reset</SansSerifText>
         </Button>
@@ -417,7 +418,7 @@ function ValidationForm({
             Create account
           </SansSerifBoldText>
         </Button>
-      </View>
+      </ButtonRow>
     </View>
   );
 }
@@ -516,9 +517,6 @@ const createStyles = (theme: Theme) =>
     // instead of running off the edge. Each button starts at its label's
     // width and they share spare room one to two.
     buttonRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: spacing.sm,
       marginTop: spacing.lg,
     },
     resetButton: {

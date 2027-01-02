@@ -36,8 +36,9 @@ function horizontalPadding(style: ViewStyle): number {
 }
 
 /**
- * A dialog's buttons: a row at the end of the card, or a column of full-width
- * buttons when the row is wider than the card. They are moved in the tree and
+ * Buttons as a row, or as a column of full-width buttons when the row is wider
+ * than its parent: a dialog's footer, and `ButtonRow`. With `partOf`, a dialog's,
+ * the column starts with the button that confirms; they are moved in the tree and
  * not only on screen, so a screen reader and Tab meet them in the order drawn.
  */
 export function FooterLayout({
@@ -47,7 +48,7 @@ export function FooterLayout({
   onLayout,
   ref: forwardedRef,
   ...props
-}: ViewProps & { partOf: PartOf; ref?: React.Ref<React.ComponentRef<typeof View>> }) {
+}: ViewProps & { partOf?: PartOf; ref?: React.Ref<React.ComponentRef<typeof View>> }) {
   const row = StyleSheet.flatten([styles.row, style]) as ViewStyle;
   const buttons = flattenChildren(children);
   const { fontScale } = useWindowDimensions();
@@ -82,7 +83,7 @@ export function FooterLayout({
         onLayout?.(event);
       }}
     >
-      <ButtonStackContext value={stacked}>{stacked ? stackOrder(buttons, partOf) : buttons}</ButtonStackContext>
+      <ButtonStackContext value={stacked}>{stacked && partOf ? stackOrder(buttons, partOf) : buttons}</ButtonStackContext>
     </View>
   );
 }

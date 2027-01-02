@@ -11,6 +11,7 @@ import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
+import { useIconScale } from "../lib/largeText";
 import { stateSurfaceProps } from "../lib/stateSurface";
 import * as CheckboxPrimitive from "@rn-primitives/checkbox";
 import { targetSlopFor } from "../lib/webHitTarget";
@@ -75,7 +76,8 @@ function Checkbox({
 }: CheckboxProps) {
   const { theme, getContrastingColor, getFocusRingStyle } = useTheme();
   const reduceMotion = useReducedMotion();
-  const sizeConfig = SIZE_CONFIGS[size];
+  const scale = useIconScale();
+  const sizeConfig = { size: SIZE_CONFIGS[size].size * scale, iconSize: SIZE_CONFIGS[size].iconSize * scale };
   const focusRingStyle = getFocusRingStyle();
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled: !!disabled,

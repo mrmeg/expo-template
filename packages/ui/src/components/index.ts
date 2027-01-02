@@ -5,6 +5,7 @@ export * from "./Avatar";
 export * from "./Badge";
 export * from "./BottomSheet";
 export * from "./Button";
+export * from "./ButtonRow";
 export * from "./Card";
 export * from "./Carousel";
 export * from "./Checkbox";

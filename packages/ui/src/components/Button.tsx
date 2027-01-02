@@ -33,6 +33,7 @@ import { composeRefs } from "../lib/composeRefs";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { isSizedByParent } from "../lib/parentAlignment";
 import { ButtonStackContext } from "../lib/buttonStack";
+import { useIconScale } from "../lib/largeText";
 
 /**
  * Button variants
@@ -615,7 +616,9 @@ function ButtonText(props: TextProps) {
  */
 function ButtonIcon(props: IconProps) {
   const contextColor = use(TextColorContext);
-  return <Icon decorative color={contextColor} {...props} />;
+  const scale = useIconScale();
+  // 24 is `Icon`'s own default.
+  return <Icon decorative color={contextColor} {...props} size={(props.size ?? 24) * scale} />;
 }
 
 const createStyles = (theme: Theme, size: ButtonSize) => {
