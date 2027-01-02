@@ -269,6 +269,41 @@ describe("a dialog taller than the screen", () => {
     expect(text("Name typed")).toBeTruthy();
   });
 
+  it("knows the header's heights again when an error under it goes", async () => {
+    const view = (error: boolean) => (
+      <Dialog open>
+        <Dialog.Content>
+          <Dialog.Header><Dialog.Title>Title</Dialog.Title><Text>Long</Text></Dialog.Header>
+          {error && <Text>Error</Text>}
+          <Dialog.Footer><Text>Save</Text></Dialog.Footer>
+        </Dialog.Content>
+      </Dialog>
+    );
+    await render(view(false));
+    await layOut({ column: 500, region: 200, content: 900 });
+    expect(scrolls()).toEqual([false, true]);
+    await screen.rerender(view(true));
+    const body = screen.getAllByTestId(MIDDLE)[1];
+    await fireEvent(body, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 20 } } });
+    await fireEvent(body, "contentSizeChange", 300, 20);
+    await act(() => jest.advanceTimersByTime(50));
+    await screen.rerender(view(false));
+    expect(scrolls()).toEqual([false, true]);
+    expect(styleOf(screen.getByTestId(MIDDLE)).overflow).toBeUndefined();
+  });
+
+  it("keeps a title whose body comes later, and takes `minHeight: 0` for no height", async () => {
+    const view = (body: boolean) => (
+      <Dialog open>
+        <Dialog.Content style={{ minHeight: 0 }}><Dialog.Header><Dialog.Title>Title</Dialog.Title></Dialog.Header>{body && <Text>Body</Text>}</Dialog.Content>
+      </Dialog>
+    );
+    await render(view(false));
+    await screen.rerender(view(true));
+    expect(isInside("Title", MIDDLE)).toBe(false);
+    expect(isInside("Body", MIDDLE)).toBe(true);
+  });
+
   it("a placed button written first is still met first, over the scroller", async () => {
     await render(
       <Dialog open>

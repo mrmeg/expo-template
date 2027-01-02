@@ -40,7 +40,7 @@ function bringsScroller(node: React.ReactNode): boolean {
 }
 
 /** Whether the app gave the card a height to fill. */
-const hasHeight = (style: ViewStyle) => style.height !== undefined || style.minHeight !== undefined;
+const hasHeight = ({ height, minHeight }: ViewStyle) => height !== undefined || (minHeight !== undefined && minHeight !== 0);
 
 /**
  * Whether the app lays the card out by itself, so the kit adds no scroller. In
@@ -108,7 +108,10 @@ function planFor(children: React.ReactNode[], card: ViewStyle, partOf: PartOf): 
   if (hasHeight(card)) return "whole";
   const body = children.slice(startOf(children[0], partOf) ? 1 : 0);
   if (body.some((child) => partOf(child) !== "footer") || partOf(children[0]) !== "header") return "keepHeader";
-  return splitHeader(children[0], partOf) ? "splitHeader" : "scrollHeader";
+  if (splitHeader(children[0], partOf)) return "splitHeader";
+  // Only a title: what it belongs to may still be loading.
+  const header = flattenChildren((children[0] as React.ReactElement<Props>).props.children);
+  return header.length === 1 && partOf(header[0]) === "title" ? "keepHeader" : "scrollHeader";
 }
 
 function splitCard(region: React.ReactNode[], plan: Plan, partOf: PartOf): Split & { header: Split | null } {
@@ -120,9 +123,12 @@ function splitCard(region: React.ReactNode[], plan: Plan, partOf: PartOf): Split
   return { above, region, below, header: plan === "splitHeader" ? splitHeader(above[0], partOf) : null };
 }
 
-type Heights = Omit<CardHeights, "available">;
+/** The heights of a part that scrolls. */
+type Heights = Pick<CardHeights, "region" | "content">;
 
-const NOT_LAID_OUT: Heights = { column: 0, region: 0, content: 0 };
+const NOT_LAID_OUT: Heights = { region: 0, content: 0 };
+/** Apart, because one that has not changed is not reported again when the other goes. */
+const NONE = { column: 0, header: NOT_LAID_OUT, body: NOT_LAID_OUT };
 
 interface RegionProps {
   /** The card scrolls as a whole, so this part does not. */
@@ -169,8 +175,8 @@ function Region({ still, fits, passive, heights, onHeights, column, children }: 
       }}
       {...scrollProps(!still && !passive)}
       nestedScrollEnabled
-      onLayout={passive ? undefined : (event) => onHeights({ region: event.nativeEvent.layout.height })}
-      onContentSizeChange={passive ? undefined : (_width, height) => onHeights({ content: height })}
+      onLayout={(event) => onHeights({ region: event.nativeEvent.layout.height })}
+      onContentSizeChange={(_width, height) => onHeights({ content: height })}
     >
       {children}
     </ScrollView>
@@ -219,17 +225,19 @@ export function CardLayout({
   const inFlow = flat.filter((child) => !isPlaced(child));
   const [plan] = React.useState(() => planFor(inFlow, cardStyle, partOf));
   const { above, region, below, header } = splitCard(inFlow, plan, partOf);
-  const [heights, setHeights] = React.useState(NOT_LAID_OUT);
-  const seen = React.useRef(NOT_LAID_OUT);
+  const [all, setAll] = React.useState(NONE);
+  const seen = React.useRef(NONE);
+  const heights = { column: all.column, ...(header && region.length === 0 ? all.header : all.body) };
   const frame = React.useRef<number | undefined>(undefined);
   React.useEffect(() => () => cancelAnimationFrame(frame.current ?? 0), []);
 
   // The three heights arrive one by one. Read them a frame later, together: two
   // from different layouts would give a wrong answer, and that a new layout.
-  const onHeights = (next: Partial<typeof heights>) => {
-    seen.current = { ...seen.current, ...next };
+  const report = (part: "column" | "header" | "body", next: Partial<Heights> & { column?: number }) => {
+    const { current } = seen;
+    seen.current = part === "column" ? { ...current, ...next } : { ...current, [part]: { ...current[part], ...next } };
     cancelAnimationFrame(frame.current ?? 0);
-    frame.current = requestAnimationFrame(() => setHeights(seen.current));
+    frame.current = requestAnimationFrame(() => setAll(seen.current));
   };
   const hasRegion = region.length > 0 || header !== null;
   // What a percentage comes to is not known here, so then the card scrolls as one.
@@ -239,7 +247,7 @@ export function CardLayout({
   const fits =
     !sizedByParent && heights.column > 0 && heights.column <= available + 1 && heights.content <= heights.region + 1;
   const fill = hasHeight(cardStyle) && styles.fill;
-  const regionProps: RegionProps = { still: whole, fits, heights, onHeights };
+  const regionProps = { still: whole, fits, heights };
 
   const card = (
     <ScrollView
@@ -248,11 +256,11 @@ export function CardLayout({
       style={[styles.scroll, { borderRadius: cardStyle.borderRadius }, fits && styles.fits, fill]}
       contentContainerStyle={[column, fill, whole ? null : { maxHeight: available }]}
       {...scrollProps(whole)}
-      onContentSizeChange={(_width, height) => onHeights({ column: height })}
+      onContentSizeChange={(_width, height) => report("column", { column: height })}
     >
-      <HeaderRegionContext value={header && { ...regionProps, passive: region.length > 0, split: header }}>{above}</HeaderRegionContext>
+      <HeaderRegionContext value={header && { ...regionProps, onHeights: (next: Partial<Heights>) => report("header", next), passive: region.length > 0, split: header }}>{above}</HeaderRegionContext>
       {region.length > 0 && (
-        <Region key="region" {...regionProps} column={column}>
+        <Region key="region" {...regionProps} onHeights={(next) => report("body", next)} column={column}>
           {region}
         </Region>
       )}
