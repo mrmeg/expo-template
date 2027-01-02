@@ -3,7 +3,12 @@ import { AccessibilityInfo, findNodeHandle, Platform } from "react-native";
 
 function moveFocus(ref: RefObject<unknown>, afterMs: number): () => void {
   const timer = setTimeout(() => {
-    const handle = findNodeHandle(ref.current as Parameters<typeof findNodeHandle>[0]);
+    let handle: number | null = null;
+    try {
+      handle = findNodeHandle(ref.current as Parameters<typeof findNodeHandle>[0]);
+    } catch {
+      // An `asChild` trigger can expose an object of its own in place of a view.
+    }
     if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
   }, afterMs);
   return () => clearTimeout(timer);

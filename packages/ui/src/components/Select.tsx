@@ -312,7 +312,7 @@ function SelectContent({
   const { open, onOpenChange } = SelectPrimitive.useRootContext();
   const { mounted, onTransitionEnd, layerMotion, cardMotion } = useFloatingMotion(open);
   useFloatingOverlay(open, () => onOpenChange(false));
-  const layerKey = React.useId();
+  const layerId = React.useId();
   const isWeb = Platform.OS === "web";
   const sheetContainer = useBottomSheetPortalContainer();
 
@@ -332,7 +332,7 @@ function SelectContent({
       hostName={portalHost}
       {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
     >
-      <ModalLayer key={layerKey} open={open} host={portalHost}>
+      <ModalLayer key={layerId} id={layerId} open={open} host={portalHost}>
         <SelectPrimitive.Overlay
           forceMount
           // Native: see `nativeItemClose`. While closing the overlay takes no

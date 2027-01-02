@@ -133,7 +133,7 @@ function PopoverContent({
   const { open, onOpenChange } = PopoverPrimitive.useRootContext();
   const { mounted, onTransitionEnd, layerMotion, cardMotion } = useFloatingMotion(open);
   useFloatingOverlay(open, () => onOpenChange(false));
-  const layerKey = React.useId();
+  const layerId = React.useId();
   const sheetContainer = useBottomSheetPortalContainer();
   const isWeb = Platform.OS === "web";
   const typing = React.useRef<{ trigger: HTMLElement; content: HTMLElement } | null>(null);
@@ -248,7 +248,7 @@ function PopoverContent({
       hostName={portalHost}
       {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
     >
-      <ModalLayer key={layerKey} open={open} host={portalHost}>
+      <ModalLayer key={layerId} id={layerId} open={open} host={portalHost}>
         {isWeb ? (
           // Radix dismisses outside presses on web; the Overlay is inert there,
           // and carries `zIndex: 50` so RNW's default `z-index: 0` on Pressable

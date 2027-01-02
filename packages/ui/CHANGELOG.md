@@ -25,7 +25,9 @@ No app code has to change.
   `Dialog`, `AlertDialog`, `Select`, `DropdownMenu` or `Popover` open, a swipe went on to the
   buttons of the page, and a double tap pressed them. The page is now out of reach until the
   overlay closes, and so is an overlay that another one covers. Toasts stay in reach. It
-  needs `UIProvider` around the app with its own portal host, which is the default.
+  needs `UIProvider` around the app with its own portal host, which is the default. On
+  Android `UIProvider` now puts its children in a `View` with `flex: 1`, with
+  `keyboardAvoiding={false}` too.
 - **iOS and Android: a `Drawer` takes the screen reader's focus when it opens and gives it
   back to its `Drawer.Trigger` when it closes.** TalkBack said nothing when one opened. A
   drawer opened by `open` alone has no trigger to go back to, so the system chooses.

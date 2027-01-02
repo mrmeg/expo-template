@@ -188,9 +188,13 @@ describe("two overlays", () => {
     expect([reachable("Inside a"), reachable("Inside b")]).toEqual([false, true]);
   });
 
-  it.each(names)("%s: of three, the lowest unmounts and the order of the rest holds", async (name) => {
+  // A Drawer's portal child has a key and the others' have none, so what React
+  // remounts when the lowest leaves depends on which kinds are mixed.
+  const triples = names.flatMap((a) => names.flatMap((b) => names.map((c) => [a, b, c] as const)));
+
+  it.each(triples)("%s, %s, %s: the lowest unmounts and the order of the rest holds", async (a, b, c) => {
     await render(
-      <Page><Several overlays={[{ id: "a", name }, { id: "b", name }, { id: "c", name }]} /></Page>,
+      <Page><Several overlays={[{ id: "a", name: a }, { id: "b", name: b }, { id: "c", name: c }]} /></Page>,
     );
     for (const id of ["a", "b", "c"]) await openOverlay(id);
     await setShown("a", false);
@@ -263,6 +267,33 @@ it("keeps the page mounted, in the same view, as overlays come and go", async ()
   expect(mounted).toHaveBeenCalledTimes(1);
 });
 
+it("closes a Drawer whose trigger exposes an object that is not a view", async () => {
+  const asked = jest.fn();
+  mockHandleOf = (view: any) => {
+    if (!view?.notAView) return 1;
+    asked();
+    throw new Error("Argument appears to not be a ReactComponent");
+  };
+  const Own = ({ ref, ...props }: any) => {
+    React.useImperativeHandle(ref, () => ({ notAView: true }));
+    return <Pressable {...props} testID="open own" />;
+  };
+  const back = useBack();
+  await render(
+    <Page>
+      <Drawer>
+        <Drawer.Trigger asChild><Own /></Drawer.Trigger>
+        <Drawer.Content><Text>Inside own</Text></Drawer.Content>
+      </Drawer>
+    </Page>,
+  );
+  await openOverlay("own");
+  await back();
+  await settle();
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(reachable("Page")).toBe(true);
+});
+
 describe.each(["android", "ios"] as const)("%s: a screen reader's focus and a Drawer", (os) => {
   it("goes into the panel as it opens, and back to the trigger as it closes", async () => {
     Platform.OS = os;
@@ -278,7 +309,7 @@ describe.each(["android", "ios"] as const)("%s: a screen reader's focus and a Dr
 
     await openOverlay("a");
     expect(focused).toEqual([expect.objectContaining({ accessibilityViewIsModal: true })]);
-    // TalkBack refuses a view it has no name for, and the role is what gives it one.
+    // Without the role TalkBack put its focus on the backdrop's button.
     if (os === "android") expect(focused[0].role).toBe("dialog");
 
     await setOpen("a", false);

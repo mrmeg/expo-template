@@ -352,8 +352,8 @@ export function DrawerOverlayContent({
             : undefined,
         ]}
         accessibilityViewIsModal={true}
-        // TalkBack takes the focus only to a view it can name, and a role gives
-        // the panel its content for a name.
+        // Without a role TalkBack did not take the focus to the panel: it went to
+        // the backdrop's button.
         {...(Platform.OS === "android" && { role: "dialog" as const })}
         {...(Platform.OS === "web" && {
           role: "dialog",
@@ -374,7 +374,7 @@ export function DrawerOverlayContent({
 
   return (
     <Portal name={portalName}>
-      <ModalLayer key={portalName} open={open}>
+      <ModalLayer key={portalName} id={portalName} open={open}>
         {/* Re-provide context inside Portal since Portal breaks context tree */}
         <DrawerContext.Provider value={drawerContext}>
           {documentScroll ? (

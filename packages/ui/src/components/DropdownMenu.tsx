@@ -271,7 +271,7 @@ function DropdownMenuContent({
   const { open, onOpenChange } = DropdownMenuPrimitive.useRootContext();
   const { mounted, shown, onTransitionEnd, layerMotion, cardMotion } = useFloatingMotion(open);
   useFloatingOverlay(open, () => onOpenChange(false));
-  const layerKey = React.useId();
+  const layerId = React.useId();
   const sheetContainer = useBottomSheetPortalContainer();
 
   if (!mounted) {
@@ -308,7 +308,7 @@ function DropdownMenuContent({
       hostName={portalHost}
       {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
     >
-      <ModalLayer key={layerKey} open={open} host={portalHost}>
+      <ModalLayer key={layerId} id={layerId} open={open} host={portalHost}>
         <DropdownMenuPrimitive.Overlay
           forceMount
           // Native: see `nativeItemClose`. While closing the overlay takes no

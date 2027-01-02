@@ -23,9 +23,11 @@ interface Layer {
   /** The portal host's name; `undefined` is the one `UIProvider` mounts. */
   host: string | undefined;
   open: boolean;
+  /** False from unmounting until the layer is back or dropped. */
+  mounted: boolean;
 }
 
-/** In the order they were mounted, which is the order the host draws them in. */
+/** In the order they were opened, which is the order the host draws them in. */
 let layers: readonly Layer[] = [];
 const listeners = new Set<() => void>();
 
@@ -43,7 +45,29 @@ function subscribe(listener: () => void): () => void {
 
 const nothingOpen = () => false;
 
+/**
+ * A layer that comes back in the same commit keeps its place. When one overlay
+ * leaves the portal host, which lists them without keys, React remounts some of
+ * the others, though the host still draws them in the old order.
+ */
+function addLayer(id: string, host: string | undefined): () => void {
+  const added: Layer = { id, host, open: false, mounted: true };
+  setLayers(
+    layers.some((layer) => layer.id === id)
+      ? layers.map((layer) => (layer.id === id ? added : layer))
+      : [...layers, added],
+  );
+  return () => {
+    setLayers(layers.map((layer) => (layer.id === id ? { ...layer, open: false, mounted: false } : layer)));
+    queueMicrotask(() => {
+      if (layers.some((layer) => !layer.mounted)) setLayers(layers.filter((layer) => layer.mounted));
+    });
+  };
+}
+
 interface ModalLayerProps {
+  /** The overlay's own id, the same for as long as the overlay is there. Also its `key`. */
+  id: string;
   /** False while the overlay animates out: what is behind it is back in reach at once. */
   open: boolean;
   /** The `portalHost` the overlay was given. */
@@ -51,13 +75,8 @@ interface ModalLayerProps {
   children: React.ReactNode;
 }
 
-function AndroidModalLayer({ open, host, children }: ModalLayerProps) {
-  const id = React.useId();
-
-  React.useLayoutEffect(() => {
-    setLayers([...layers, { id, host, open: false }]);
-    return () => setLayers(layers.filter((layer) => layer.id !== id));
-  }, [id, host]);
+function AndroidModalLayer({ id, open, host, children }: ModalLayerProps) {
+  React.useLayoutEffect(() => addLayer(id, host), [id, host]);
 
   React.useLayoutEffect(() => {
     setLayers(layers.map((layer) => (layer.id === id ? { ...layer, open } : layer)));
@@ -83,9 +102,9 @@ function AndroidModalLayer({ open, host, children }: ModalLayerProps) {
 }
 
 /**
- * Around everything a modal overlay puts in its portal. Give it a `key` that is
- * the overlay's own: the portal host lists its overlays without keys, and when
- * one leaves React would hand its instance to the next.
+ * Around everything a modal overlay puts in its portal. Give it its `id` as its
+ * `key` too: the portal host lists its overlays without keys, and when one leaves
+ * React would hand its instance to the next.
  */
 export function ModalLayer(props: ModalLayerProps): React.JSX.Element {
   if (Platform.OS === "ios") return <FullWindowOverlay>{props.children}</FullWindowOverlay>;

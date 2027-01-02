@@ -106,7 +106,7 @@ function DialogPresentation({
         {/* The portal host lists its overlays without keys. When one dialog leaves
             while another is open, React would hand the first one's instance to the
             second, with its Back handler, which only closes the first. */}
-        <ModalLayer key={id} open={open} host={portalHost}>
+        <ModalLayer key={id} id={id} open={open} host={portalHost}>
           {children}
         </ModalLayer>
       </Portal>
