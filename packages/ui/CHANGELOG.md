@@ -20,6 +20,9 @@ which would sit a little lower.
 - **`Dialog.Content` and `AlertDialog.Content` take `scrollable`.** The kit scrolls a card
   that is too tall unless it sees a scroller of yours; `false` leaves the card as you wrote
   it, `true` scrolls it regardless.
+- **`ButtonRow`** puts buttons beside each other, and under each other at full width when they
+  do not fit, in the order they are written. Two buttons in a plain `View` row still run off
+  the screen at a large text size: put them in this, or give the row `flexWrap: "wrap"`.
 - **`InputOTP` takes `fullWidth`, `label`, `testID`, `onSubmitEditing` and `returnKeyType`.**
   With `fullWidth` the cells share the form's width at touch-target height, so an
   eight-digit code fits a 320 pt phone, where the fixed cells ran off it. The text field
@@ -46,7 +49,16 @@ which would sit a little lower.
 - **At the largest text sizes** a `Drawer.Header` title takes two lines, `Tabs` labels are no
   longer cut to a letter (they stop growing at 1.2 times their size), the joined
   items of a `ToggleGroup` go on to the next line in place of off the screen, and a toast's
-  action stands under its words.
+  action stands under its words. The titles of `EmptyState`, `Dialog`, `AlertDialog` and
+  `Drawer.Header` stop growing at 2.4 times their size, about as large as the text under them
+  gets, so a word such as "messages" is no longer broken in two; your `maxFontSizeMultiplier`
+  wins on a dialog's title. The icon of an `IconButton` or `Button.Icon`, the box of a `Checkbox`
+  and `RadioGroup.Item` and the arrow of a `Select` grow with the text, up to 1.5 times,
+  once it is past the largest standard text size; up to there icons and boxes are as before.
+- **An `Item` row keeps its one-line layout at iOS's largest standard text size**, which
+  reports 1.353. It wrapped there already, one step too early.
+- **Web: a `Tabs` row of size `md` has less padding in a window narrower than 360 px**, where
+  three tabs cut a label such as "Overview".
 - **No ring around a whole `Dialog` on web.** When the focused control inside it went away,
   such as at the next step of a form, the browser moved the focus to the dialog and drew its
   own ring around it.

@@ -22,11 +22,12 @@ module.exports = {
   // `testEnvironmentOptions.customExportConditions` entry).
   resolver: "<rootDir>/test/resolver.js",
 
-  // Transform files with babel. `postgres` 4 and `standard-navigation` (behind
+  // Transform files with babel. The `@mrmeg` packages matter only to a copy of the
+  // template that installs them from npm, where they are ES modules too. `postgres` 4 and `standard-navigation` (behind
   // `expo-router/testing-library`) ship as ES modules only, which Jest cannot
   // load as they are.
   transformIgnorePatterns: [
-    "node_modules/(?!((\\.bun/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|@rn-primitives/.*|@unimodules/.*|unimodules|sentry-expo|native-base|postgres/|standard-navigation/)))",
+    "node_modules/(?!((\\.bun/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|@rn-primitives/.*|@mrmeg/.*|@unimodules/.*|unimodules|sentry-expo|native-base|postgres/|standard-navigation/)))",
   ],
 
   // Test file patterns

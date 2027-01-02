@@ -36,8 +36,9 @@ function horizontalPadding(style: ViewStyle): number {
 }
 
 /**
- * A dialog's buttons: a row at the end of the card, or a column of full-width
- * buttons when the row is wider than the card. They are moved in the tree and
+ * Buttons as a row, or as a column of full-width buttons when the row is wider
+ * than its parent: a dialog's footer, and `ButtonRow`. With `partOf`, a dialog's,
+ * the column starts with the button that confirms; they are moved in the tree and
  * not only on screen, so a screen reader and Tab meet them in the order drawn.
  */
 export function FooterLayout({
@@ -47,19 +48,21 @@ export function FooterLayout({
   onLayout,
   ref: forwardedRef,
   ...props
-}: ViewProps & { partOf: PartOf; ref?: React.Ref<React.ComponentRef<typeof View>> }) {
+}: ViewProps & { partOf?: PartOf; ref?: React.Ref<React.ComponentRef<typeof View>> }) {
   const row = StyleSheet.flatten([styles.row, style]) as ViewStyle;
   const buttons = flattenChildren(children);
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
   const ref = React.useRef<React.ComponentRef<typeof View>>(null);
   const composedRef = React.useMemo(() => composeRefs(ref, forwardedRef), [forwardedRef]);
-  // What the row needs was measured for these words at this text size.
-  const measuredFor = `${fontScale} ${wordsOf(buttons)}`;
+  // What the row needs was measured for these words at this text size, in this window.
+  const measuredFor = `${fontScale} ${windowWidth} ${wordsOf(buttons)}`;
+  // Widths are read in whole pixels, so each button can be half a pixel off.
+  const slack = Math.max(1, buttons.length / 2);
   const [needed, setNeeded] = React.useState({ width: 0, measuredFor: "" });
   const [available, setAvailable] = React.useState(0);
   // An app that lays its footer out in its own way keeps it.
   const canStack = row.flexDirection === "row" && (row.flexWrap ?? "nowrap") === "nowrap" && buttons.length > 1;
-  const stacked = canStack && needed.measuredFor === measuredFor && needed.width > available + 1;
+  const stacked = canStack && needed.measuredFor === measuredFor && needed.width > available + slack;
 
   const measure = () => {
     if (!canStack) return;
@@ -67,7 +70,7 @@ export function FooterLayout({
     if (!widths) return;
     setAvailable(widths.available);
     // In the column each button is as wide as the card, which says nothing about the row.
-    if (!stacked && widths.needed > widths.available + 1) setNeeded({ width: widths.needed, measuredFor });
+    if (!stacked && widths.needed > widths.available + slack) setNeeded({ width: widths.needed, measuredFor });
   };
   // Before the frame is drawn, so the row that does not fit is never seen.
   React.useLayoutEffect(measure);
@@ -82,12 +85,15 @@ export function FooterLayout({
         onLayout?.(event);
       }}
     >
-      <ButtonStackContext value={stacked}>{stacked ? stackOrder(buttons, partOf) : buttons}</ButtonStackContext>
+      <ButtonStackContext value={stacked}>{stacked && partOf ? stackOrder(buttons, partOf) : buttons}</ButtonStackContext>
     </View>
   );
 }
 
 const styles = /*#__PURE__*/ StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm },
-  column: { flexDirection: "column", alignItems: "stretch", justifyContent: "flex-start" },
+  // Native: in a parent that centers it, a row grows as wide as its buttons and past the parent, and would seem to fit.
+  row: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm, maxWidth: "100%" },
+  // As wide as the parent whatever its `alignItems`, or under `center` the column would not see that there is
+  // room again. (A parent that is itself as wide as the column still hides it until the window or the words change.)
+  column: { flexDirection: "column", alignItems: "stretch", alignSelf: "stretch", justifyContent: "flex-start" },
 });

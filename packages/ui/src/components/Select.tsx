@@ -26,6 +26,7 @@ import { ModalLayer } from "../lib/modalLayer";
 import { keepMovedFocus } from "../lib/typingFocus";
 import { MotionView } from "../lib/MotionView";
 import { flatStyle } from "../lib/flatStyle";
+import { useIconScale } from "../lib/largeText";
 import { floatingLayerStyles, useFloatingMotion } from "../lib/floatingMotion";
 import {
   menuIndicatorSlot,
@@ -173,13 +174,14 @@ function SelectTrigger({
     console.warn(MISSING_LABEL_WARNING);
   }, [labeled]);
 
+  const iconScale = useIconScale();
   const content = (
     <TextColorContext.Provider value={theme.colors.text}>
       <TextSelectabilityContext.Provider value={false}>
         {typeof children === "function" ? null : children}
         <Icon
           name="chevron-down"
-          size={16}
+          size={16 * iconScale}
           color={theme.colors.mutedForeground}
         />
       </TextSelectabilityContext.Provider>

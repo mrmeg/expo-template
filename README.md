@@ -64,6 +64,25 @@ release goes through the same workflow as the others
 ([Publishing packages](#publishing-packages)). `bun run packages:drift-check`
 prints which versions npm has.
 
+### Taking the packages from npm
+
+A copy of the template edits the packages in `packages/`. To install some from npm instead:
+
+1. Delete their folders in `packages/`, give each its npm range in `package.json`, and run
+   `bun install`. One that npm does not have yet stays.
+2. Turn off the `@mrmeg/source` condition, which points at a `src` that npm does not have:
+   delete the block in `metro.config.js`, the entry under `customConditions` in
+   `tsconfig.json`, and `SOURCE_CONDITION` in the list in `test/resolver.js`.
+3. Build each package that stays, such as `bun run pkg ops build`: after a change to it,
+   and after every fresh install, in CI and on the host too, since `dist` is not in git.
+4. Point what names a deleted folder at `node_modules/@mrmeg/`: the `icons`, `export-check`
+   and `lint:ui` scripts in `package.json`, and for `media` `FFMPEG_WORKER_RELATIVE_PATH`
+   in `server/ffmpegWorker.js` (`dist` in place of `src`), or web video conversion stops
+   without an error.
+
+Checks and generators of the packages themselves (`scripts/`, `bun run gen`, parts of
+`bun run verify`) expect the folders, so drop the ones of a package you deleted.
+
 ## Try it
 
 Package manager: **bun** (lockfile `bun.lock`, version pinned in `.bun-version`).
@@ -665,6 +684,32 @@ and the table under [What you get](#what-you-get) repeats it. Change both in the
 pull request that prepares a first release, so the first tarball carries a true
 README; `packages:drift-check` fails once npm has a package that either still
 calls unpublished.
+
+### Taking a release back
+
+npm never gives a version number out twice, so a bad version is not replaced: new installs
+are pointed away from it, and the fix goes out under the next number.
+
+```sh
+npm whoami                                                  # prints your npm name; on E401, npm login first
+npm dist-tag add @mrmeg/expo-ui@0.50.1 latest               # +latest: @mrmeg/expo-ui@0.50.1
+npm deprecate @mrmeg/expo-ui@0.51.0 "Broken: use 0.50.1"    # prints nothing; an install then warns
+npm view @mrmeg/expo-ui dist-tags                           # { latest: '0.50.1' }
+```
+
+Then fix it and release `0.51.1` as above, which moves `latest` on by itself. The
+workflow cannot run these commands: trusted publishing only publishes, so they need a
+person signed in to npm. Without one, release the fix, or the old code again, under the
+next number: never under an old one or one below `latest`, which npm refuses.
+
+Below 1.0 a caret stops at the minor version, so an app on `^0.50.1` never gets 0.51 by
+itself. Only an app that took the new version has to go back: put `^0.50.1` in its
+`package.json` and run `bun install`. Do not use `npm unpublish`: it breaks the lockfiles
+of apps that have the version, and the number stays used.
+
+If one package of a push fails and the other is published, leave the published one. Run
+the workflow by hand for the failed one, with the exact committed version:
+`gh workflow run publish-packages.yml -f package=analytics -f version=0.2.0 -f ref=main`.
 
 ## CI
 

@@ -15,6 +15,55 @@ Upgrade in a branch of its own. The gains are on web; on iOS and Android this is
 JavaScript change. `expo-ui` alone does not make the first visit smaller: six apps came out
 0 to 8 kB larger and no slower. Expect the saving from `expo-metro` and the optional steps.
 
+## What changes with 0.51.0
+
+For an app on `@mrmeg/expo-ui` only; the steps are below. No app code has to change for the
+app to build. These are the places to look at.
+
+**From 0.50.x**
+
+| Look at | Why | What to do |
+| --- | --- | --- |
+| A `Dialog` or `AlertDialog` whose content is a component of your own that scrolls (a list, a picker, a form with its own `ScrollView`) | The kit now scrolls a dialog that is too tall, and it cannot see inside your component. Two scrollers would be nested | `scrollable={false}` on `Dialog.Content`. A `ScrollView` or `FlatList` written directly in `Content` needs nothing |
+| A close button that places itself in the corner with `position: "absolute"` inside your own component | It is placed from the part that scrolls and sits about 12 px lower | `scrollable={false}`, or put the `position` in a plain `style` on a direct child of `Content` |
+| A dialog, alert or drawer opened by `open`, with no `Trigger` | On a phone the screen reader's focus lands anywhere when it closes, since the system does not say what had it before. On web the kit gives it back by itself, except in Safari | `returnFocusRef={buttonRef}` on `Dialog`, `AlertDialog` or `Drawer`, with the ref of the button that opened it. Not beside a `Trigger` |
+| Two buttons in a `View` with `flexDirection: "row"`, outside a dialog | They run off the screen at a large text size, as before: the kit cannot change your row | `<ButtonRow>` in place of the `View`, or `flexWrap: "wrap"` |
+| `Tabs`, and the titles of `Drawer.Header`, `EmptyState` and dialogs, at a large text size | Tab labels stop growing at 1.2 times their size, those titles at 2.4 times, and a drawer's title may take two lines, at the normal text size too | Nothing. On a dialog's title your own `maxFontSizeMultiplier` wins |
+| A `Button.Icon` whose `size` the app multiplies by the font scale itself | The kit now grows it, up to 1.5 times, so it grows twice | Drop the app's sum |
+| Jest tests that check the size of an icon, `Checkbox` or radio, and snapshots with one | React Native's Jest setup reports a font scale of 2, so they are 1.5 times as large there | Update them, or mock `useWindowDimensions` with `fontScale: 1` |
+| A layout that counts on the app being a direct child of `UIProvider`, on Android | `UIProvider` puts its children in a `View` with `flex: 1`, so TalkBack cannot read the page behind an overlay | Nothing, unless the app sits in a parent without a height |
+
+```tsx
+const deleteRef = useRef<View>(null);
+
+<Button ref={deleteRef} text="Delete" onPress={() => setOpen(true)} />
+<AlertDialog open={open} onOpenChange={setOpen} returnFocusRef={deleteRef}>…</AlertDialog>
+
+<Dialog open={picking} onOpenChange={setPicking} returnFocusRef={pickRef}>
+  <Dialog.Content scrollable={false}>
+    <ContactPicker />{/* has a FlatList inside */}
+  </Dialog.Content>
+</Dialog>
+```
+
+Workarounds the app can drop: a dialog's own `maxHeight` with a `ScrollView` around its text,
+`flexWrap` on a dialog's footer, and code that puts the focus back by hand on web.
+
+**From 0.47.x**, all of the above, and:
+
+| Look at | Why | What to do |
+| --- | --- | --- |
+| `client/icons.json` | 0.48.0 takes Lucide 1.93: 12 icons have a new name and some look a little different | `bunx expo-ui-icons`, and commit what it writes ([step 2.3](#2-mrmegexpo-ui)) |
+| A text field near the bottom of a screen on Android, inside the kit's `KeyboardAvoidingView` or `UIProvider` | The default went from `height` to `padding` (0.49.0) | Open the keyboard there once |
+| A test that looks for a labeled web `Select` as a `button` | It is a `combobox` (0.49.0) | Change the query |
+| The app's own Space key handler on a radio or toggle item, on web | The kit answers Space itself (0.48.0), so it is pressed twice | Remove the app's |
+| A `SelectTrigger` without a label | It warns in development (0.49.0) | `accessibilityLabel` with the field's name |
+| Menus and dialogs that stay open when the screen changes | They did before too; there is now a call for it | `closeFloatingOverlays()` ([step 2.4](#2-mrmegexpo-ui)) |
+| A translated app | New strings: `alert.ok`, `errorBoundary.title`, `.description` and `.retry` (0.48.0) | Add them |
+| A `SelectValue` with its own `size` or `style`, on web | They had no effect there and now do (0.49.0) | Look at it once |
+| A test that spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error or an `UploadQueue` row | The kit calls `announceForAccessibilityWithOptions` (0.48.0) | Spy on that |
+| `onOpenChange` on a `Drawer` or `BottomSheet` without `open` | It was never called and now is (0.50.0) | Read what it does |
+
 ## 1. Before you start
 
 - Record the first visit to two or three routes, with an empty cache: kB downloaded,

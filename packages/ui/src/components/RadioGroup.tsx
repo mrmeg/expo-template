@@ -10,6 +10,7 @@ import { useAnimatedValue } from "../lib/useAnimatedValue";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useScalePress } from "../hooks/useScalePress";
 import { shouldUseNativeDriver } from "../lib/animations";
+import { useIconScale } from "../lib/largeText";
 import * as RadioGroupPrimitive from "@rn-primitives/radio-group";
 import { webCollectionItem } from "../lib/webCollectionItem";
 import { targetSlopFor } from "../lib/webHitTarget";
@@ -162,7 +163,12 @@ function RadioGroupItem({
   // A disabled group disables every item: the primitive already refuses the
   // press on the circle, and the label press and the dimming follow it here.
   const disabled = groupDisabled || !!itemDisabled;
-  const sizeConfig = SIZE_CONFIGS[size];
+  const scale = useIconScale();
+  const sizeConfig = {
+    outer: SIZE_CONFIGS[size].outer * scale,
+    inner: SIZE_CONFIGS[size].inner * scale,
+    borderWidth: SIZE_CONFIGS[size].borderWidth,
+  };
   const focusRingStyle = getFocusRingStyle();
   const { animatedStyle: scaleStyle, pressHandlers } = useScalePress({
     disabled,

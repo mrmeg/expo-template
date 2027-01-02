@@ -7,6 +7,7 @@ import { spacing } from "../constants/spacing";
 import { SansSerifBoldText } from "./StyledText";
 import { composeRefs } from "../lib/composeRefs";
 import { translateText } from "../lib/i18n";
+import { TITLE_MAX_SCALE } from "../lib/largeText";
 import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { type DrawerContextValue, DrawerContext, useDrawerContext } from "../internal/drawer/context";
 import { DrawerOverlayContent } from "../internal/drawer/OverlayContent";
@@ -448,6 +449,7 @@ function DrawerHeader({
               {typeof title === "string" || typeof title === "number" ? (
                 <SansSerifBoldText
                   numberOfLines={2}
+                  maxFontSizeMultiplier={TITLE_MAX_SCALE}
                   selectable={false}
                   style={{ fontSize: 16, lineHeight: 20 }}
                 >
