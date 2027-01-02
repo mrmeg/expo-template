@@ -3,17 +3,13 @@ import * as React from "react";
 /** The pieces of a dialog the card knows by name when they are its direct children. */
 export type DialogPart = "header" | "title" | "description" | "footer" | "action" | "cancel";
 
-const parts = new WeakMap<object, DialogPart>();
+/** Says which piece a child is, if it is one. */
+export type PartOf = (node: React.ReactNode) => DialogPart | undefined;
 
-/** Names a component as one of the dialog's pieces. */
-export function definePart(component: unknown, part: DialogPart): void {
-  parts.set(component as object, part);
-}
-
-export function partOf(node: React.ReactNode): DialogPart | undefined {
-  return React.isValidElement(node) && typeof node.type !== "string"
-    ? parts.get(node.type as unknown as object)
-    : undefined;
+/** Made from the pieces themselves, so that no module registers anything as it loads. */
+export function createPartOf(pieces: readonly (readonly [component: unknown, part: DialogPart])[]): PartOf {
+  const parts = new Map(pieces);
+  return (node) => (React.isValidElement(node) ? parts.get(node.type) : undefined);
 }
 
 /**

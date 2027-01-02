@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Platform, ScrollView, StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
 import { scrollsAsOne, type CardHeights } from "./fit";
-import { flattenChildren, partOf } from "./parts";
+import { flattenChildren, type PartOf } from "./parts";
 
 /** Of the style an app gives `Content`, what lays out the children and not the card. */
 const LAYOUT_KEYS = [
@@ -22,33 +22,58 @@ export function splitCardStyle(style: ViewStyle): { card: ViewStyle; column: Vie
   return { card: card as ViewStyle, column: column as ViewStyle };
 }
 
-/**
- * A child that gives way by itself: a list, a `ScrollView`, or one whose style
- * lets it shrink or fill. Inside another scroller it would get all the height it
- * asks for and never scroll, and the app's own buttons below it would move off.
- */
-function givesWay(node: React.ReactNode): boolean {
-  if (!React.isValidElement<Record<string, unknown>>(node)) return false;
+type Props = { style?: unknown; asChild?: boolean; children?: React.ReactNode } & Record<string, unknown>;
+
+function styleOf({ style }: Props): ViewStyle {
+  return (typeof style === "function" ? undefined : StyleSheet.flatten(style as ViewStyle)) ?? {};
+}
+
+/** A list or a `ScrollView` that scrolls up and down, at any depth the JSX given to the card shows. */
+function bringsScroller(node: React.ReactNode): boolean {
+  if (!React.isValidElement<Props>(node)) return false;
   const { props, type } = node;
-  if (type === ScrollView || "renderItem" in props || props.scroll === true) return true;
-  const style = (typeof props.style === "function" ? undefined : StyleSheet.flatten(props.style as ViewStyle)) ?? {};
-  return Number(style.flex ?? 0) > 0 || Number(style.flexShrink ?? 0) > 0;
+  if (type === ScrollView || "renderItem" in props || props.scroll === true) return props.horizontal !== true;
+  return typeof props.children !== "function" && React.Children.toArray(props.children).some(bringsScroller);
 }
 
-/** A child the app places by hand, as a close button in a corner. An `asChild` piece takes its child's style. */
-function isPlaced(node: React.ReactNode): boolean {
-  if (!React.isValidElement<{ style?: unknown; asChild?: boolean; children?: React.ReactNode }>(node)) return false;
-  const { style, asChild, children } = node.props;
-  if (typeof style !== "function" && StyleSheet.flatten(style as ViewStyle)?.position === "absolute") return true;
-  return asChild === true && isPlaced(children);
-}
+const grows = (node: React.ReactNode) => {
+  if (!React.isValidElement<Props>(node)) return false;
+  const { flex, flexGrow } = styleOf(node.props);
+  return Number(flex ?? 0) > 0 || Number(flexGrow ?? 0) > 0;
+};
 
-/** Whether the app lays the card out by itself, so the kit adds no scroller. */
+/** Whether the app gave the card a height to fill. */
+const hasHeight = (style: ViewStyle) => style.height !== undefined || style.minHeight !== undefined;
+
+/**
+ * Whether the app lays the card out by itself, so the kit adds no scroller. In
+ * another scroller a list would get all the height it asks for and never scroll,
+ * and a child that fills a card of a given height would have nothing to fill.
+ */
 export function laysItselfOut(children: React.ReactNode, style: ViewStyle): boolean {
-  return (
-    (style.flexDirection !== undefined && style.flexDirection !== "column") ||
-    flattenChildren(children).some(givesWay)
-  );
+  if (style.flexDirection !== undefined && style.flexDirection !== "column") return true;
+  const flat = flattenChildren(children);
+  return flat.some(bringsScroller) || (hasHeight(style) && flat.some(grows));
+}
+
+/**
+ * A child the app places against the card's top or bottom, as a close button in
+ * a corner. An `asChild` piece takes its child's style. One without either (a
+ * title only a screen reader meets) stays where it was written.
+ */
+function isPlaced(node: React.ReactNode): boolean {
+  if (!React.isValidElement<Props>(node)) return false;
+  const { position, top, bottom, inset, insetBlock } = styleOf(node.props);
+  if (position === "absolute" && [top, bottom, inset, insetBlock].some((edge) => edge !== undefined)) return true;
+  return node.props.asChild === true && isPlaced(node.props.children);
+}
+
+/** A placed child written first is met first, by Tab and a screen reader too, but must lie over the scroller after it. */
+function raise(node: React.ReactNode): React.ReactNode {
+  if (!React.isValidElement<Props>(node)) return node;
+  const { asChild, children, style } = node.props;
+  if (asChild) return React.cloneElement(node, undefined, raise(children));
+  return typeof style === "function" ? node : React.cloneElement(node, { style: { zIndex: 1, ...styleOf(node.props) } });
 }
 
 /** What stays above the part that scrolls, that part, and what stays below it. */
@@ -59,24 +84,26 @@ interface Split {
 }
 
 /** A header that is a title and more under it: the title can stay while the rest scrolls. */
-function splitHeader(header: React.ReactNode): Split | null {
-  if (partOf(header) !== "header") return null;
-  const [title, ...rest] = flattenChildren((header as React.ReactElement<ViewProps>).props.children);
+function splitHeader(header: React.ReactNode, partOf: PartOf): Split | null {
+  if (!React.isValidElement<Props>(header) || partOf(header) !== "header") return null;
+  // A row, such as a title and a button beside it, stays one.
+  if ((styleOf(header.props).flexDirection ?? "column") !== "column") return null;
+  const [title, ...rest] = flattenChildren(header.props.children);
   return partOf(title) === "title" && rest.length > 0 ? { above: [title], region: rest, below: [] } : null;
 }
 
-function splitCard(region: React.ReactNode[]): Split & { header: Split | null } {
-  const below = partOf(region.at(-1)) === "footer" ? region.splice(-1) : [];
-  let count = partOf(region[0]) === "header" ? 1 : 0;
-  while (count === 0 && partOf(region[0]) === "title" && partOf(region[count]) !== undefined) count += 1;
-  const above = region.splice(0, count);
+function splitCard(region: React.ReactNode[], partOf: PartOf): Split & { header: Split | null } {
+  // What follows the buttons (an error, say) stays with them: it can come and go.
+  const footer = region.findLastIndex((child) => partOf(child) === "footer");
+  const below = footer < 0 ? [] : region.splice(footer);
+  const first = partOf(region[0]);
+  const above = first === "header" || first === "title" ? region.splice(0, 1) : [];
   if (region.length > 0 || above.length === 0) return { above, region, below, header: null };
   // An alert: nothing between the header and the buttons. Its text is what scrolls.
-  const header = splitHeader(above[0]);
-  if (header) return { above, region, below, header };
-  return partOf(above[0]) === "header"
-    ? { above: [], region: above, below, header: null }
-    : { above: above.slice(0, 1), region: above.slice(1), below, header: null };
+  const header = splitHeader(above[0], partOf);
+  return header || first === "title"
+    ? { above, region, below, header }
+    : { above: [], region: above, below, header: null };
 }
 
 type Heights = Omit<CardHeights, "available">;
@@ -86,6 +113,8 @@ const NOT_LAID_OUT: Heights = { column: 0, region: 0, content: 0 };
 interface RegionProps {
   /** The card scrolls as a whole, so this part does not. */
   still: boolean;
+  /** Everything fits. */
+  fits: boolean;
   heights: Heights;
   onHeights: (heights: Partial<Heights>) => void;
 }
@@ -105,7 +134,7 @@ function useFlash(hasMore: boolean) {
 }
 
 /** The part that scrolls. It reaches the card's edges, so a focus ring or a shadow is not cut off. */
-function Region({ still, heights, onHeights, column, children }: RegionProps & { column: ViewStyle; children: React.ReactNode }) {
+function Region({ still, fits, heights, onHeights, column, children }: RegionProps & { column: ViewStyle; children: React.ReactNode }) {
   const ref = useFlash(!still && heights.content > heights.region + 1);
   const left = number(column.paddingLeft ?? column.paddingStart ?? column.paddingHorizontal ?? column.padding);
   const right = number(column.paddingRight ?? column.paddingEnd ?? column.paddingHorizontal ?? column.padding);
@@ -114,7 +143,7 @@ function Region({ still, heights, onHeights, column, children }: RegionProps & {
     <ScrollView
       ref={ref}
       testID="dialog-scroll"
-      style={[styles.scroll, styles.region, { marginLeft: -left, marginRight: -right, marginVertical: -gap / 2 }]}
+      style={[styles.scroll, styles.region, fits && styles.fits, { marginLeft: -left, marginRight: -right, marginVertical: -gap / 2 }]}
       contentContainerStyle={{
         paddingLeft: left,
         paddingRight: right,
@@ -157,17 +186,21 @@ export function CardLayout({
   card: cardStyle,
   column,
   available,
+  partOf,
   children,
 }: {
   card: ViewStyle;
   column: ViewStyle;
   available: number;
+  partOf: PartOf;
   children: React.ReactNode;
 }) {
   const flat = flattenChildren(children);
   // A child placed against the card's edges neither scrolls nor takes room.
-  const placed = flat.filter(isPlaced);
-  const { above, region, below, header } = splitCard(flat.filter((child) => !isPlaced(child)));
+  const firstInFlow = flat.findIndex((child) => !isPlaced(child));
+  const placedFirst = flat.slice(0, Math.max(0, firstInFlow)).map(raise);
+  const placedLater = flat.slice(Math.max(0, firstInFlow)).filter(isPlaced);
+  const { above, region, below, header } = splitCard(flat.filter((child) => !isPlaced(child)), partOf);
   const [heights, setHeights] = React.useState(NOT_LAID_OUT);
   const seen = React.useRef(NOT_LAID_OUT);
   const frame = React.useRef<number | undefined>(undefined);
@@ -185,14 +218,17 @@ export function CardLayout({
   const sizedByParent = [cardStyle.maxHeight, cardStyle.height].some((height) => typeof height === "string");
   const whole = !hasRegion || sizedByParent || (heights.column > 0 && scrollsAsOne({ available, ...heights }));
   const ref = useFlash(whole && heights.column > available + 1);
-  const regionProps: RegionProps = { still: whole, heights, onHeights };
+  const fits =
+    !sizedByParent && heights.column > 0 && heights.column <= available + 1 && heights.content <= heights.region + 1;
+  const fill = hasHeight(cardStyle) && styles.fill;
+  const regionProps: RegionProps = { still: whole, fits, heights, onHeights };
 
   const card = (
     <ScrollView
       ref={ref}
       testID="dialog-card-scroll"
-      style={[styles.scroll, { borderRadius: cardStyle.borderRadius }]}
-      contentContainerStyle={[column, whole ? null : { maxHeight: available }]}
+      style={[styles.scroll, { borderRadius: cardStyle.borderRadius }, fits && styles.fits, fill]}
+      contentContainerStyle={[column, fill, whole ? null : { maxHeight: available }]}
       {...scrollProps(whole)}
       onContentSizeChange={(_width, height) => onHeights({ column: height })}
     >
@@ -207,8 +243,9 @@ export function CardLayout({
   );
   return (
     <>
+      {placedFirst}
       {card}
-      {placed}
+      {placedLater}
     </>
   );
 }
@@ -227,10 +264,13 @@ export function HeaderLayout({ style, children, ...props }: ViewProps) {
   const { split: parts, ...regionProps } = split;
   return (
     <View style={[styles.header, flat]} {...props}>
-      {parts.above}
-      <Region {...regionProps} column={{ gap: flat.rowGap ?? flat.gap, alignItems: flat.alignItems }}>
-        {parts.region}
-      </Region>
+      {/* A dialog in this header has a header of its own. */}
+      <HeaderRegionContext value={null}>
+        {parts.above}
+        <Region {...regionProps} column={{ gap: flat.rowGap ?? flat.gap, alignItems: flat.alignItems }}>
+          {parts.region}
+        </Region>
+      </HeaderRegionContext>
     </View>
   );
 }
@@ -239,5 +279,9 @@ const styles = /*#__PURE__*/ StyleSheet.create({
   // A ScrollView grows and shrinks by default on the web and on phones alike.
   scroll: { flexGrow: 0, flexShrink: 1 },
   region: { alignSelf: "stretch" },
+  // A scroller cuts off what hangs over its edge, a plain card does not.
+  fits: { overflow: "visible" },
+  // To the bottom of a card with a height of its own.
+  fill: { flexGrow: 1 },
   header: { flexShrink: 1 },
 });

@@ -1,4 +1,4 @@
-/** The sums behind `CardLayout` and `FooterRow`, apart from any layout so a test can do them. */
+/** The sums behind `CardLayout` and `FooterLayout`, apart from any layout so a test can do them. */
 
 /** The least height the part that scrolls may have: about two lines of the largest text. */
 const MIN_REGION = 120;

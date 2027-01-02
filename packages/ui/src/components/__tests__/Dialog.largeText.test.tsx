@@ -54,6 +54,11 @@ function Form() {
   );
 }
 
+function Counter() {
+  const [count, setCount] = React.useState(0);
+  return <Text onPress={() => setCount(count + 1)}>{`Pressed ${count}`}</Text>;
+}
+
 const form = (
   <Dialog open>
     <Dialog.Content testID="card">
@@ -120,7 +125,7 @@ describe("a dialog taller than the screen", () => {
   it.each([
     ["a ScrollView", <ScrollView key="list"><Text>Own</Text></ScrollView>],
     ["a list", <FlatList key="list" data={["Own"]} renderItem={({ item }) => <Text>{item}</Text>} />],
-    ["a view that shrinks", <View key="list" style={{ flexShrink: 1 }}><Text>Own</Text></View>],
+    ["a ScrollView in a view", <View key="list" style={{ flexShrink: 1 }}><ScrollView><Text>Own</Text></ScrollView></View>],
   ])("leaves one alone that brings %s: two scrollers would hide its buttons", async (_name, list) => {
     await render(<Dialog open><Dialog.Content testID="card"><Dialog.Title>Title</Dialog.Title>{list}</Dialog.Content></Dialog>);
     expect(text("Own")).toBeTruthy();
@@ -128,6 +133,120 @@ describe("a dialog taller than the screen", () => {
     expect(screen.queryByTestId(MIDDLE)).toBeNull();
     // What lets that list be shorter than all its rows.
     expect(styleOf(screen.getByTestId("card")).flexShrink).toBe(1);
+  });
+
+  it.each([
+    ["a row of chips that scrolls sideways", <ScrollView key="x" horizontal><Text>Own</Text></ScrollView>],
+    ["a view that shrinks", <View key="x" style={{ flexShrink: 1 }}><Text>Own</Text></View>],
+    ["a view that fills", <View key="x" style={{ flex: 1 }}><Text>Own</Text></View>],
+  ])("still scrolls one with %s", async (_name, child) => {
+    await render(<Dialog open><Dialog.Content><Dialog.Title>Title</Dialog.Title>{child}<Text>Body</Text></Dialog.Content></Dialog>);
+    expect(isInside("Body", MIDDLE)).toBe(true);
+  });
+
+  it("does as `scrollable` says, whatever it sees", async () => {
+    const view = (scrollable: boolean, body: React.ReactNode) => (
+      <Dialog open><Dialog.Content scrollable={scrollable}><Dialog.Title>Title</Dialog.Title>{body}</Dialog.Content></Dialog>
+    );
+    await render(view(false, <Text>Body</Text>));
+    expect(screen.queryByTestId(CARD)).toBeNull();
+    await screen.unmount();
+    await render(view(true, <ScrollView style={{ maxHeight: 90 }}><Text>Body</Text></ScrollView>));
+    expect(isInside("Body", MIDDLE)).toBe(true);
+  });
+
+  it("keeps a field when a list comes up beside it, and the buttons when an error comes after them", async () => {
+    const view = (more: boolean) => (
+      <Dialog open>
+        <Dialog.Content>
+          <Dialog.Title>Title</Dialog.Title>
+          <Form />
+          {more ? <ScrollView><Text>Result</Text></ScrollView> : <Text>Nothing yet</Text>}
+          <Dialog.Footer><Counter /></Dialog.Footer>
+          {more && <Text>Error</Text>}
+        </Dialog.Content>
+      </Dialog>
+    );
+    await render(view(false));
+    await fireEvent.press(screen.getByTestId("field"));
+    await fireEvent.press(text("Pressed 0"));
+    await screen.rerender(view(true));
+    expect(text("Result")).toBeTruthy();
+    expect(text("Name typed")).toBeTruthy();
+    expect(text("Pressed 1")).toBeTruthy();
+    expect(isInside("Error", MIDDLE)).toBe(false);
+  });
+
+  it("looks at its children again each time it opens", async () => {
+    const view = (open: boolean) => (
+      <Dialog open={open} onOpenChange={() => {}}>
+        <Dialog.Content><Dialog.Title>Title</Dialog.Title>{open && <ScrollView><Text>Own</Text></ScrollView>}</Dialog.Content>
+      </Dialog>
+    );
+    await render(view(false));
+    await screen.rerender(view(true));
+    expect(screen.queryByTestId(CARD)).toBeNull();
+  });
+
+  it("an alert may have a dialog with a header of its own in its header", async () => {
+    await render(
+      <AlertDialog open>
+        <AlertDialog.Content>
+          <AlertDialog.Header>
+            <AlertDialog.Title>Outer</AlertDialog.Title>
+            <Dialog open>
+              <Dialog.Content><Dialog.Header><Dialog.Title>Inner</Dialog.Title><Dialog.Description>More</Dialog.Description></Dialog.Header></Dialog.Content>
+            </Dialog>
+          </AlertDialog.Header>
+        </AlertDialog.Content>
+      </AlertDialog>,
+    );
+    expect(screen.getAllByText("Outer")).toHaveLength(1);
+    expect(screen.getAllByText("Inner")).toHaveLength(1);
+  });
+
+  it("does not split a header that is a row", async () => {
+    await render(
+      <Dialog open>
+        <Dialog.Content>
+          <Dialog.Header testID="header" style={{ flexDirection: "row", alignItems: "center" }}>
+            <Dialog.Title>Title</Dialog.Title><Text>X</Text>
+          </Dialog.Header>
+        </Dialog.Content>
+      </Dialog>,
+    );
+    expect(text("X").parent!.props.testID).toBe("header");
+  });
+
+  it("cuts nothing off at the card's edge while it fits, and fills a card with a height", async () => {
+    await render(
+      <Dialog open>
+        <Dialog.Content style={{ minHeight: 400, justifyContent: "space-between" }}>
+          <Dialog.Title>Title</Dialog.Title><Text>Body</Text>
+        </Dialog.Content>
+      </Dialog>,
+    );
+    const overflow = () => [CARD, MIDDLE].map((id) => styleOf(screen.getByTestId(id)).overflow);
+    await layOut({ column: 400, region: 200, content: 200 });
+    expect(overflow()).toEqual(["visible", "visible"]);
+    expect(styleOf(screen.getByTestId(CARD)).flexGrow).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId(CARD).props.contentContainerStyle)).toMatchObject({ flexGrow: 1, justifyContent: "space-between" });
+    await layOut({ column: 500, region: 200, content: 900 });
+    expect(overflow()).not.toContain("visible");
+  });
+
+  it("a placed button written first is still met first, over the scroller", async () => {
+    await render(
+      <Dialog open>
+        <Dialog.Content>
+          <Dialog.Close testID="x" style={{ position: "absolute", top: 8, right: 8 }}><Text>Close</Text></Dialog.Close>
+          <Dialog.Title>Title</Dialog.Title>
+          <Text style={{ position: "absolute", width: 1 }}>Unseen</Text>
+        </Dialog.Content>
+      </Dialog>,
+    );
+    expect(screen.getAllByText(/./).map((node) => node.props.children)).toEqual(["Close", "Title", "Unseen"]);
+    expect(styleOf(screen.getByTestId("x")).zIndex).toBe(1);
   });
 
   it("does not scroll a button the app placed in the card's corner", async () => {

@@ -371,4 +371,32 @@ describe.each(["android", "ios"] as const)("%s: an overlay the app opens from a 
     expect(focused.filter((id) => id === "opener")).toHaveLength(1);
     expect(focused.at(-1)).toBe("opener");
   });
+
+  it("leaves the focus in a dialog that opened as the first one closed", async () => {
+    Platform.OS = os;
+    const views: any[] = [null];
+    mockHandleOf = (view) => (view ? views.push(view) - 1 : 0);
+    const focused: string[] = [];
+    jest.spyOn(AccessibilityInfo, "setAccessibilityFocus").mockImplementation((handle) => {
+      if (views[handle]) focused.push(views[handle].props.testID);
+    });
+    const [Root, , Content] = MODAL.Dialog;
+    const ref = React.createRef<any>();
+    const screenWith = (open: "a" | "b" | null) => (
+      <Page>
+        <Pressable ref={ref} testID="opener"><Text>Edit</Text></Pressable>
+        {["a", "b"].map((name) => (
+          <Root key={name} open={open === name} returnFocusRef={ref}><Content><Text>{name}</Text></Content></Root>
+        ))}
+      </Page>
+    );
+    const { rerender } = await render(screenWith("a"));
+    await settle();
+    await rerender(screenWith("b"));
+    await settle();
+    expect(focused).not.toContain("opener");
+    await rerender(screenWith(null));
+    await settle();
+    expect(focused.at(-1)).toBe("opener");
+  });
 });

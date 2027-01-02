@@ -301,30 +301,63 @@ export function useWebModalFocus(active: boolean, returnFocusRef?: RefObject<unk
   return panelRef;
 }
 
+/** Where the focus of the dialog opened last can go back to, the best place first. */
+let latestOpeners: HTMLElement[] = [];
+/** The same for a dialog that closes in the commit under way. */
+let closingOpeners: HTMLElement[] = [];
+
+/**
+ * The element that opens a dialog, and what to go back to when that is gone by
+ * the time the dialog closes: a menu's trigger for an item of it, and for a
+ * button in another dialog, what opened that one.
+ */
+function openersFrom(element: HTMLElement): HTMLElement[] {
+  const found = [element];
+  for (let at: HTMLElement | null = element; at; ) {
+    const trigger: string | null | undefined = at.closest("[role=menu]")?.getAttribute("aria-labelledby");
+    at = trigger ? element.ownerDocument.getElementById(trigger) : null;
+    if (at && found.includes(at)) break;
+    if (at) found.push(at);
+  }
+  const inDialog = found.at(-1)?.closest("[role=dialog], [role=alertdialog]");
+  return inDialog ? [...found, ...latestOpeners.filter((opener) => opener.isConnected)] : found;
+}
+
 /**
  * Web-only, for a dialog whose focus Radix manages. Radix gives the focus back
  * to the dialog's own `Trigger` and to nothing else, so a dialog the app opens
  * from a button of its own left it on the page. Returns an `onCloseAutoFocus`
  * that gives it to `returnFocusRef`, or else to the element that had it when
- * `open` turned true. Where there is none (Safari does not focus a button that
+ * `open` turned true (see `openersFrom`). Where there is none (Safari does not focus a button that
  * is clicked), Radix decides.
  */
 export function useWebReturnFocus(
   open: boolean,
   returnFocusRef: RefObject<unknown> | undefined,
 ): (event: Event) => void {
-  const opener = useRef<HTMLElement | null>(null);
+  const openers = useRef<HTMLElement[]>([]);
   // An insertion effect, because a field in the dialog with `autoFocus` takes
   // the focus in this same commit, before any layout effect.
   useInsertionEffect(() => {
     if (Platform.OS !== "web" || !open || typeof document === "undefined") return;
     const current = document.activeElement;
-    opener.current = isHtmlElement(current) && current !== document.body ? current : null;
+    openers.current = isHtmlElement(current) && current !== document.body ? openersFrom(current) : [];
+    latestOpeners = openers.current;
+    return () => {
+      closingOpeners = openers.current;
+      queueMicrotask(() => {
+        closingOpeners = [];
+      });
+    };
+  }, [open]);
+  // Without motion a dialog that closes as this one opens is gone by now, with the button that had the focus.
+  useLayoutEffect(() => {
+    if (Platform.OS === "web" && open && openers.current.length === 0) latestOpeners = openers.current = closingOpeners;
   }, [open]);
   return (event) => {
     const wanted = returnFocusRef?.current;
-    const target = isHtmlElement(wanted) ? wanted : opener.current;
-    if (event.defaultPrevented || !target?.isConnected) return;
+    const target = [wanted, ...openers.current].find((element) => isHtmlElement(element) && element.isConnected);
+    if (event.defaultPrevented || !isHtmlElement(target)) return;
     event.preventDefault();
     focusElement(target);
   };

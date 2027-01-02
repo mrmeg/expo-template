@@ -6,8 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [0.51.0]
 
 No app code has to change. An app whose own component inside a `Dialog.Content` holds a
-list or `ScrollView` should look at that dialog once: give the component a `style` with
-`flexShrink: 1`, or two scrollers are nested.
+list or `ScrollView` should look at that dialog once: pass `scrollable={false}` on
+`Content`, or two scrollers are nested and the component's own buttons scroll too.
 
 ### Added
 
@@ -15,6 +15,9 @@ list or `ScrollView` should look at that dialog once: give the component a `styl
   that opens one without a `Trigger`, and the focus (a screen reader's on phones, the
   keyboard's on web) goes back to it when the overlay closes or is unmounted open. It wins
   over the trigger.
+- **`Dialog.Content` and `AlertDialog.Content` take `scrollable`.** The kit scrolls a card
+  that is too tall unless it sees a scroller of yours; `false` leaves the card as you wrote
+  it, `true` scrolls it regardless.
 - **`InputOTP` takes `fullWidth`, `label`, `testID`, `onSubmitEditing` and `returnKeyType`.**
   With `fullWidth` the cells share the form's width at touch-target height, so an
   eight-digit code fits a 320 pt phone, where the fixed cells ran off it. The text field
@@ -29,16 +32,17 @@ list or `ScrollView` should look at that dialog once: give the component a `styl
   at the normal one. The title and the buttons now stay and what is between them scrolls (in
   an alert, its description); when those two leave it no room, the whole card scrolls. This
   holds with the keyboard open, in landscape and at 200% zoom on web. A dialog that brings
-  its own scroller keeps it, and that scroller is now held to the card's height. A dialog
-  that fits looks as before.
+  its own scroller keeps it, and that scroller is now held to the card's height; whether its
+  title and buttons fit around it stays up to the app. A dialog that fits looks as before.
 - **A dialog's buttons that do not fit beside each other go under each other**, at full
   width, the confirming one first, as a system alert has them. A screen reader meets them in
   that order. They ran off the card. A footer with a `flexDirection` or `flexWrap` of its own
   keeps it.
 - **Web: a `Dialog` or `AlertDialog` opened without a `Trigger` gives the keyboard focus back
-  to the element that had it.** It was left on the page's `body`.
+  to the element that had it**, or to a menu's trigger for an item of it. It was left on the
+  page's `body`.
 - **At the largest text sizes** a `Drawer.Header` title takes two lines, `Tabs` labels are no
-  longer cut to a letter (they grow to twice their size where the row has room), the joined
+  longer cut to a letter (they stop growing at 1.5 times their size), the joined
   items of a `ToggleGroup` go on to the next line in place of off the screen, and a toast's
   action stands under its words.
 - **No ring around a whole `Dialog` on web.** When the focused control inside it went away,

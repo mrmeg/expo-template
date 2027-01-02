@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
 import { AccessibilityInfo, findNodeHandle, Platform } from "react-native";
 
-function moveFocus(ref: RefObject<unknown> | undefined, afterMs: number): () => void {
+function moveFocus(ref: RefObject<unknown> | undefined, afterMs: number, wanted = () => true): () => void {
   const timer = setTimeout(() => {
+    if (!wanted()) return;
     let handle: number | null | undefined;
     try {
       handle = findNodeHandle((ref?.current ?? null) as Parameters<typeof findNodeHandle>[0]);
@@ -38,21 +39,31 @@ export function useScreenReaderFocus(
   }, [open]);
 }
 
+/** The overlays on screen that `useReturnFocus` serves, numbered as they came. */
+const showing = new Set<number>();
+let count = 0;
+
 /**
  * Native: puts the screen reader's focus on `target` once an overlay that was
  * `shown` is gone, also when the app unmounts it while it is open. Neither
  * platform says which view had that focus before, so the app has to. Without a
- * `target` it does nothing.
+ * `target` it does nothing, nor when an overlay that came later is on screen: the
+ * focus is in there.
  */
 export function useReturnFocus(shown: boolean, target: RefObject<unknown> | undefined): void {
   const cancel = useRef<(() => void) | undefined>(undefined);
-  const giveBack = useEffectEvent(() => {
-    if (target) cancel.current = moveFocus(target, 50);
+  const giveBack = useEffectEvent((own: number) => {
+    if (target) cancel.current = moveFocus(target, 50, () => ![...showing].some((other) => other > own));
   });
   useEffect(() => {
     if (Platform.OS === "web" || !shown) return undefined;
     // Opened again before the focus went back.
     cancel.current?.();
-    return () => giveBack();
+    const own = ++count;
+    showing.add(own);
+    return () => {
+      showing.delete(own);
+      giveBack(own);
+    };
   }, [shown]);
 }

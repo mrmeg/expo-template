@@ -4,7 +4,7 @@ import { ButtonStackContext } from "../../lib/buttonStack";
 import { composeRefs } from "../../lib/composeRefs";
 import { spacing } from "../../constants/spacing";
 import { rowWidths, type MeasuredNode } from "./fit";
-import { flattenChildren, partOf } from "./parts";
+import { flattenChildren, type PartOf } from "./parts";
 
 /** The words in a button, to measure the row again when they change. */
 function wordsOf(node: React.ReactNode): string {
@@ -19,7 +19,7 @@ function wordsOf(node: React.ReactNode): string {
  * The buttons from the top down, as a system alert stacks them: the one that
  * confirms, which ends the row, first, and an `AlertDialog.Cancel` last.
  */
-function stackOrder(children: React.ReactNode[]): React.ReactNode[] {
+function stackOrder(children: React.ReactNode[], partOf: PartOf): React.ReactNode[] {
   const reversed = [...children].reverse();
   const rank = (child: React.ReactNode) => {
     const part = partOf(child);
@@ -41,12 +41,13 @@ function horizontalPadding(style: ViewStyle): number {
  * not only on screen, so a screen reader and Tab meet them in the order drawn.
  */
 export function FooterLayout({
+  partOf,
   children,
   style,
   onLayout,
   ref: forwardedRef,
   ...props
-}: ViewProps & { ref?: React.Ref<React.ComponentRef<typeof View>> }) {
+}: ViewProps & { partOf: PartOf; ref?: React.Ref<React.ComponentRef<typeof View>> }) {
   const row = StyleSheet.flatten([styles.row, style]) as ViewStyle;
   const buttons = flattenChildren(children);
   const { fontScale } = useWindowDimensions();
@@ -81,7 +82,7 @@ export function FooterLayout({
         onLayout?.(event);
       }}
     >
-      <ButtonStackContext value={stacked}>{stacked ? stackOrder(buttons) : buttons}</ButtonStackContext>
+      <ButtonStackContext value={stacked}>{stacked ? stackOrder(buttons, partOf) : buttons}</ButtonStackContext>
     </View>
   );
 }

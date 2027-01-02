@@ -22,20 +22,15 @@ afterEach(() => {
 });
 const styleOf = (node: any) => StyleSheet.flatten(node.props.style) as Record<string, unknown>;
 
-it.each([
-  [1, undefined],
-  [3.1, true],
-])("at %p a tab's label shrinks to its share of the row: %p", async (scale, shrinks) => {
-  mockFontScale = scale;
+it("a tab's label stops growing where three still fit a phone, and never shrinks", async () => {
   await render(
     <Tabs value="a" onValueChange={() => {}}>
       <Tabs.List><Tabs.Trigger value="a"><Tabs.Trigger.Text>Overview</Tabs.Trigger.Text></Tabs.Trigger></Tabs.List>
     </Tabs>,
   );
   const label = screen.getByText("Overview").props;
-  expect(label.adjustsFontSizeToFit).toBe(shrinks);
-  // Never under the size it has at normal text.
-  expect(label.maxFontSizeMultiplier * (label.minimumFontScale ?? 0.5)).toBe(1);
+  expect(label.maxFontSizeMultiplier).toBe(1.5);
+  expect(label.adjustsFontSizeToFit).toBeUndefined();
 });
 
 it("joined toggles that do not fit go on to the next line", async () => {

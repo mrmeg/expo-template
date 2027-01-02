@@ -342,6 +342,61 @@ describe("the focus after a dialog the app opens without a `Trigger`", () => {
     expect(document.activeElement!.id).toBe("opener");
   });
 
+  it.each([true, false])("goes back past a dialog that closed as this one opened, to what opened that (reduced motion: %s)", async (reduced) => {
+    mockReducedMotion = reduced;
+    const at = (open: "a" | "b" | null) => (
+      <>
+        <button id="opener">Edit</button>
+        {(["a", "b"] as const).map((name) => (
+          <Dialog key={name} open={open === name}>
+            <Dialog.Content aria-describedby={undefined}><Dialog.Title>{name}</Dialog.Title><button id={`in-${name}`}>Next</button></Dialog.Content>
+          </Dialog>
+        ))}
+      </>
+    );
+    await show(at(null));
+    document.getElementById("opener")!.focus();
+    await show(at("a"));
+    await settle();
+    expect(document.activeElement!.id).toBe("in-a");
+    await show(at("b"));
+    await settle();
+    expect(document.activeElement!.id).toBe("in-b");
+    await show(at(null));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(document.activeElement!.id).toBe("opener");
+  });
+
+  it("goes to the trigger of a menu whose item opened it", async () => {
+    const at = (open: boolean) => (
+      <>
+        <button id="menu-trigger">More</button>
+        {!open && <div role="menu" aria-labelledby="menu-trigger"><button id="item">Rename</button></div>}
+        <Dialog open={open}><Dialog.Content aria-describedby={undefined}><Dialog.Title>Rename</Dialog.Title></Dialog.Content></Dialog>
+      </>
+    );
+    const menuStays = (
+      <>
+        <button id="menu-trigger">More</button>
+        <div role="menu" aria-labelledby="menu-trigger"><button id="item">Rename</button></div>
+        <Dialog open><Dialog.Content aria-describedby={undefined}><Dialog.Title>Rename</Dialog.Title></Dialog.Content></Dialog>
+      </>
+    );
+    await show(at(false));
+    document.getElementById("item")!.focus();
+    await show(menuStays);
+    await settle();
+    await show(at(true));
+    await show(
+      <>
+        <button id="menu-trigger">More</button>
+        <Dialog open={false}><Dialog.Content aria-describedby={undefined}><Dialog.Title>Rename</Dialog.Title></Dialog.Content></Dialog>
+      </>,
+    );
+    await settle();
+    expect(document.activeElement!.id).toBe("menu-trigger");
+  });
+
   it("stays where the app's own `onCloseAutoFocus` puts it", async () => {
     const onCloseAutoFocus = (event: Event) => {
       event.preventDefault();
