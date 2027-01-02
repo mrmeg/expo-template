@@ -23,6 +23,7 @@ import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { webFixedFill } from "../lib/webDocumentScroll";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../state/webDocumentScroll";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
+import { composeRefs } from "../lib/composeRefs";
 import { useReturnFocus } from "../lib/screenReaderFocus";
 import { useWebReturnFocus } from "../lib/webModalFocus";
 import { CardLayout, HeaderLayout, laysItselfOut, splitCardStyle } from "../internal/dialog/CardLayout";
@@ -329,7 +330,7 @@ function useDialogSurface(
   const safeAreaPadding = useDialogSafeAreaPadding();
   const returnFocusRef = React.use(ReturnFocusContext);
   useReturnFocus(motion.mounted, returnFocusRef);
-  const giveFocusBack = useWebReturnFocus(open, returnFocusRef);
+  const { cardRef, giveFocusBack } = useWebReturnFocus(open, returnFocusRef);
   const cardStyle = StyleSheet.flatten([
     {
       backgroundColor: theme.colors.popover,
@@ -358,6 +359,7 @@ function useDialogSurface(
   return {
     mounted: motion.mounted,
     onContainerLayout,
+    cardRef,
     giveFocusBack,
     content: asIs ? children : (
       <CardLayout partOf={partOf} card={card} column={column} available={available}>
@@ -375,6 +377,8 @@ function useDialogSurface(
     ]),
     contentStyle: {
       ...(asIs ? cardStyle : card),
+      // A least height wins over a greatest one, and would push the card off a short window.
+      ...(typeof cardStyle.minHeight === "number" && !asChild && { minHeight: Math.min(cardStyle.minHeight, maxHeight) }),
       // Radix puts an element of its own between `sizer` and the card, which does
       // not shrink, so there the card needs the limit itself.
       ...(Platform.OS === "web" && !asChild && { maxHeight: webMaxHeight(cardStyle.maxHeight, maxHeight) }),
@@ -417,13 +421,15 @@ function DialogLayers({
   );
 }
 
-/** `Content`'s handler for the focus on web: the app's own first, then ours unless it took the event. */
-function returnFocusProps(
-  giveFocusBack: (event: Event) => void,
-  onCloseAutoFocus: ((event: Event) => void) | undefined,
+/** What `Content` needs for the focus on web. The app's own handler comes first, then ours unless it took the event. */
+function useReturnFocusProps(
+  { cardRef, giveFocusBack }: Pick<ReturnType<typeof useDialogSurface>, "cardRef" | "giveFocusBack">,
+  { onCloseAutoFocus, ref }: { onCloseAutoFocus?: (event: Event) => void; ref?: React.Ref<unknown> },
 ) {
+  const composedRef = React.useMemo(() => composeRefs(ref, cardRef), [ref, cardRef]);
   if (Platform.OS !== "web") return null;
   return {
+    ref: composedRef,
     onCloseAutoFocus: (event: Event) => {
       onCloseAutoFocus?.(event);
       giveFocusBack(event);
@@ -529,6 +535,7 @@ function DialogContent({
   const { open, onOpenChange } = DialogPrimitive.useRootContext();
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary(true);
   const surface = useDialogSurface(open, 50, { style, asChild: props.asChild, scrollable, children });
+  const returnFocusProps = useReturnFocusProps(surface, props);
 
   return (
     <DialogPresentation
@@ -565,7 +572,7 @@ function DialogContent({
               style={surface.contentStyle}
               {...dismissBoundaryProps}
               {...props}
-              {...returnFocusProps(surface.giveFocusBack, props.onCloseAutoFocus)}
+              {...returnFocusProps}
             >
               {surface.content}
             </DialogPrimitive.Content>
@@ -663,6 +670,7 @@ function AlertDialogContent({
   const { open, onOpenChange } = AlertDialogPrimitive.useRootContext();
   const dismissBoundaryProps = useDialogKeyboardDismissBoundary();
   const surface = useDialogSurface(open, 52, { style, asChild: props.asChild, scrollable, children });
+  const returnFocusProps = useReturnFocusProps(surface, props);
 
   return (
     <DialogPresentation
@@ -685,7 +693,7 @@ function AlertDialogContent({
               forceMount
               style={surface.contentStyle}
               {...props}
-              {...returnFocusProps(surface.giveFocusBack, props.onCloseAutoFocus)}
+              {...returnFocusProps}
             >
               {surface.content}
             </AlertDialogPrimitive.Content>

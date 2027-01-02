@@ -218,21 +218,55 @@ describe("a dialog taller than the screen", () => {
     expect(text("X").parent!.props.testID).toBe("header");
   });
 
-  it("cuts nothing off at the card's edge while it fits, and fills a card with a height", async () => {
-    await render(
-      <Dialog open>
-        <Dialog.Content style={{ minHeight: 400, justifyContent: "space-between" }}>
-          <Dialog.Title>Title</Dialog.Title><Text>Body</Text>
-        </Dialog.Content>
-      </Dialog>,
-    );
+  it("cuts nothing off at the card's edge while it fits", async () => {
+    await render(form);
     const overflow = () => [CARD, MIDDLE].map((id) => styleOf(screen.getByTestId(id)).overflow);
     await layOut({ column: 400, region: 200, content: 200 });
     expect(overflow()).toEqual(["visible", "visible"]);
-    expect(styleOf(screen.getByTestId(CARD)).flexGrow).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId(CARD).props.contentContainerStyle)).toMatchObject({ flexGrow: 1, justifyContent: "space-between" });
     await layOut({ column: 500, region: 200, content: 900 });
     expect(overflow()).not.toContain("visible");
+  });
+
+  it("spreads its children over a card with a height of its own, which scrolls as a whole", async () => {
+    await render(
+      <Dialog open>
+        <Dialog.Content testID="card" style={{ minHeight: 400, justifyContent: "space-between" }}>
+          <Dialog.Title>Title</Dialog.Title><Text>Body</Text><Dialog.Footer><Text>Save</Text></Dialog.Footer>
+        </Dialog.Content>
+      </Dialog>,
+    );
+    expect(screen.queryByTestId(MIDDLE)).toBeNull();
+    const card = screen.getByTestId(CARD).props;
+    expect(card.scrollEnabled).toBe(true);
+    expect(StyleSheet.flatten(card.style).flexGrow).toBe(1);
+    expect(StyleSheet.flatten(card.contentContainerStyle)).toMatchObject({ flexGrow: 1, justifyContent: "space-between" });
+    expect(styleOf(screen.getByTestId("card")).minHeight).toBe(400);
+    await fireEvent(screen.getByTestId("dialog-safe-area"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 300 } } });
+    expect(styleOf(screen.getByTestId("card")).minHeight).toBe(300 * 0.85);
+  });
+
+  it.each([
+    ["column", undefined],
+    ["row", { flexDirection: "row" as const }],
+  ])("keeps a field in a header that is a %s when an error comes up under it", async (_name, style) => {
+    const view = (error: boolean) => (
+      <Dialog open>
+        <Dialog.Content>
+          <Dialog.Header style={style}><Dialog.Title>Title</Dialog.Title><Form /></Dialog.Header>
+          {error && <Text>Error</Text>}
+          <Dialog.Footer><Counter /></Dialog.Footer>
+        </Dialog.Content>
+      </Dialog>
+    );
+    await render(view(false));
+    await fireEvent.press(screen.getByTestId("field"));
+    await screen.rerender(view(true));
+    expect(text("Name typed")).toBeTruthy();
+    expect(isInside("Error", MIDDLE)).toBe(true);
+    // One part scrolls, not two.
+    expect(screen.getAllByTestId(MIDDLE).filter((node) => node.props.scrollEnabled)).toHaveLength(1);
+    await screen.rerender(view(false));
+    expect(text("Name typed")).toBeTruthy();
   });
 
   it("a placed button written first is still met first, over the scroller", async () => {

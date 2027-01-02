@@ -32,28 +32,23 @@ function styleOf({ style }: Props): ViewStyle {
 function bringsScroller(node: React.ReactNode): boolean {
   if (!React.isValidElement<Props>(node)) return false;
   const { props, type } = node;
-  if (type === ScrollView || "renderItem" in props || props.scroll === true) return props.horizontal !== true;
+  // Other libraries' scrollers and lists take React Native's props.
+  if (type === ScrollView || "contentContainerStyle" in props || "renderItem" in props || props.scroll === true) {
+    return props.horizontal !== true;
+  }
   return typeof props.children !== "function" && React.Children.toArray(props.children).some(bringsScroller);
 }
-
-const grows = (node: React.ReactNode) => {
-  if (!React.isValidElement<Props>(node)) return false;
-  const { flex, flexGrow } = styleOf(node.props);
-  return Number(flex ?? 0) > 0 || Number(flexGrow ?? 0) > 0;
-};
 
 /** Whether the app gave the card a height to fill. */
 const hasHeight = (style: ViewStyle) => style.height !== undefined || style.minHeight !== undefined;
 
 /**
  * Whether the app lays the card out by itself, so the kit adds no scroller. In
- * another scroller a list would get all the height it asks for and never scroll,
- * and a child that fills a card of a given height would have nothing to fill.
+ * another scroller a list would get all the height it asks for and never scroll.
  */
 export function laysItselfOut(children: React.ReactNode, style: ViewStyle): boolean {
   if (style.flexDirection !== undefined && style.flexDirection !== "column") return true;
-  const flat = flattenChildren(children);
-  return flat.some(bringsScroller) || (hasHeight(style) && flat.some(grows));
+  return flattenChildren(children).some(bringsScroller);
 }
 
 /**
@@ -92,18 +87,37 @@ function splitHeader(header: React.ReactNode, partOf: PartOf): Split | null {
   return partOf(title) === "title" && rest.length > 0 ? { above: [title], region: rest, below: [] } : null;
 }
 
-function splitCard(region: React.ReactNode[], partOf: PartOf): Split & { header: Split | null } {
+/**
+ * What becomes of the card's children, chosen from those it opens with and kept:
+ * another choice would mount the header's anew.
+ * - `whole`: nothing stays, for a card with a height of its own, which spreads
+ *   its children or has one that fills it.
+ * - `splitHeader`: an alert, with nothing between the header and the buttons. Its
+ *   title stays and its text scrolls.
+ * - `scrollHeader`: the same with a header that cannot be split.
+ * - `keepHeader`: the header or title stays.
+ */
+type Plan = "whole" | "splitHeader" | "scrollHeader" | "keepHeader";
+
+const startOf = (child: React.ReactNode, partOf: PartOf) => {
+  const part = partOf(child);
+  return part === "header" || part === "title" ? part : undefined;
+};
+
+function planFor(children: React.ReactNode[], card: ViewStyle, partOf: PartOf): Plan {
+  if (hasHeight(card)) return "whole";
+  const body = children.slice(startOf(children[0], partOf) ? 1 : 0);
+  if (body.some((child) => partOf(child) !== "footer") || partOf(children[0]) !== "header") return "keepHeader";
+  return splitHeader(children[0], partOf) ? "splitHeader" : "scrollHeader";
+}
+
+function splitCard(region: React.ReactNode[], plan: Plan, partOf: PartOf): Split & { header: Split | null } {
+  if (plan === "whole") return { above: region, region: [], below: [], header: null };
   // What follows the buttons (an error, say) stays with them: it can come and go.
   const footer = region.findLastIndex((child) => partOf(child) === "footer");
   const below = footer < 0 ? [] : region.splice(footer);
-  const first = partOf(region[0]);
-  const above = first === "header" || first === "title" ? region.splice(0, 1) : [];
-  if (region.length > 0 || above.length === 0) return { above, region, below, header: null };
-  // An alert: nothing between the header and the buttons. Its text is what scrolls.
-  const header = splitHeader(above[0], partOf);
-  return header || first === "title"
-    ? { above, region, below, header }
-    : { above: [], region: above, below, header: null };
+  const above = startOf(region[0], partOf) && plan !== "scrollHeader" ? region.splice(0, 1) : [];
+  return { above, region, below, header: plan === "splitHeader" ? splitHeader(above[0], partOf) : null };
 }
 
 type Heights = Omit<CardHeights, "available">;
@@ -115,6 +129,8 @@ interface RegionProps {
   still: boolean;
   /** Everything fits. */
   fits: boolean;
+  /** The part below has since come up, and scrolls in place of this one. */
+  passive?: boolean;
   heights: Heights;
   onHeights: (heights: Partial<Heights>) => void;
 }
@@ -134,8 +150,8 @@ function useFlash(hasMore: boolean) {
 }
 
 /** The part that scrolls. It reaches the card's edges, so a focus ring or a shadow is not cut off. */
-function Region({ still, fits, heights, onHeights, column, children }: RegionProps & { column: ViewStyle; children: React.ReactNode }) {
-  const ref = useFlash(!still && heights.content > heights.region + 1);
+function Region({ still, fits, passive, heights, onHeights, column, children }: RegionProps & { column: ViewStyle; children: React.ReactNode }) {
+  const ref = useFlash(!still && !passive && heights.content > heights.region + 1);
   const left = number(column.paddingLeft ?? column.paddingStart ?? column.paddingHorizontal ?? column.padding);
   const right = number(column.paddingRight ?? column.paddingEnd ?? column.paddingHorizontal ?? column.padding);
   const gap = number(column.rowGap ?? column.gap);
@@ -143,7 +159,7 @@ function Region({ still, fits, heights, onHeights, column, children }: RegionPro
     <ScrollView
       ref={ref}
       testID="dialog-scroll"
-      style={[styles.scroll, styles.region, fits && styles.fits, { marginLeft: -left, marginRight: -right, marginVertical: -gap / 2 }]}
+      style={[styles.scroll, styles.region, (fits || passive) && styles.fits, passive && styles.passive, { marginLeft: -left, marginRight: -right, marginVertical: -gap / 2 }]}
       contentContainerStyle={{
         paddingLeft: left,
         paddingRight: right,
@@ -151,10 +167,10 @@ function Region({ still, fits, heights, onHeights, column, children }: RegionPro
         gap,
         alignItems: column.alignItems,
       }}
-      {...scrollProps(!still)}
+      {...scrollProps(!still && !passive)}
       nestedScrollEnabled
-      onLayout={(event) => onHeights({ region: event.nativeEvent.layout.height })}
-      onContentSizeChange={(_width, height) => onHeights({ content: height })}
+      onLayout={passive ? undefined : (event) => onHeights({ region: event.nativeEvent.layout.height })}
+      onContentSizeChange={passive ? undefined : (_width, height) => onHeights({ content: height })}
     >
       {children}
     </ScrollView>
@@ -200,7 +216,9 @@ export function CardLayout({
   const firstInFlow = flat.findIndex((child) => !isPlaced(child));
   const placedFirst = flat.slice(0, Math.max(0, firstInFlow)).map(raise);
   const placedLater = flat.slice(Math.max(0, firstInFlow)).filter(isPlaced);
-  const { above, region, below, header } = splitCard(flat.filter((child) => !isPlaced(child)), partOf);
+  const inFlow = flat.filter((child) => !isPlaced(child));
+  const [plan] = React.useState(() => planFor(inFlow, cardStyle, partOf));
+  const { above, region, below, header } = splitCard(inFlow, plan, partOf);
   const [heights, setHeights] = React.useState(NOT_LAID_OUT);
   const seen = React.useRef(NOT_LAID_OUT);
   const frame = React.useRef<number | undefined>(undefined);
@@ -232,7 +250,7 @@ export function CardLayout({
       {...scrollProps(whole)}
       onContentSizeChange={(_width, height) => onHeights({ column: height })}
     >
-      <HeaderRegionContext value={header && { ...regionProps, split: header }}>{above}</HeaderRegionContext>
+      <HeaderRegionContext value={header && { ...regionProps, passive: region.length > 0, split: header }}>{above}</HeaderRegionContext>
       {region.length > 0 && (
         <Region key="region" {...regionProps} column={column}>
           {region}
@@ -263,7 +281,7 @@ export function HeaderLayout({ style, children, ...props }: ViewProps) {
   }
   const { split: parts, ...regionProps } = split;
   return (
-    <View style={[styles.header, flat]} {...props}>
+    <View style={[regionProps.passive ? null : styles.header, flat]} {...props}>
       {/* A dialog in this header has a header of its own. */}
       <HeaderRegionContext value={null}>
         {parts.above}
@@ -279,9 +297,11 @@ const styles = /*#__PURE__*/ StyleSheet.create({
   // A ScrollView grows and shrinks by default on the web and on phones alike.
   scroll: { flexGrow: 0, flexShrink: 1 },
   region: { alignSelf: "stretch" },
-  // A scroller cuts off what hangs over its edge, a plain card does not.
-  fits: { overflow: "visible" },
+  // A scroller cuts off what hangs over its edge, a plain card does not. On the
+  // web the ScrollView sets each axis, which wins over `overflow`.
+  fits: Platform.OS === "web" ? ({ overflowX: "visible", overflowY: "visible" } as ViewStyle) : { overflow: "visible" },
   // To the bottom of a card with a height of its own.
   fill: { flexGrow: 1 },
   header: { flexShrink: 1 },
+  passive: { flexShrink: 0 },
 });

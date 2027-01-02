@@ -367,6 +367,33 @@ describe("the focus after a dialog the app opens without a `Trigger`", () => {
     expect(document.activeElement!.id).toBe("opener");
   });
 
+  it("does not go to what opened an earlier dialog, from a button in a panel that is gone", async () => {
+    const at = (open: "a" | "b" | null, panel = false) => (
+      <>
+        <button id="opener">Edit</button>
+        {panel && <div role="dialog"><button id="in-panel">Rename</button></div>}
+        {(["a", "b"] as const).map((name) => (
+          <Dialog key={name} open={open === name}>
+            <Dialog.Content aria-describedby={undefined}><Dialog.Title>{name}</Dialog.Title></Dialog.Content>
+          </Dialog>
+        ))}
+      </>
+    );
+    await show(at(null));
+    document.getElementById("opener")!.focus();
+    await show(at("a"));
+    await settle();
+    await show(at(null, true));
+    await settle();
+    document.getElementById("in-panel")!.focus();
+    await show(at("b", true));
+    await settle();
+    await show(at("b"));
+    await show(at(null));
+    await settle();
+    expect(document.activeElement!.id).toBe("");
+  });
+
   it("goes to the trigger of a menu whose item opened it", async () => {
     const at = (open: boolean) => (
       <>

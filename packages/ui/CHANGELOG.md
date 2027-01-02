@@ -7,7 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 No app code has to change. An app whose own component inside a `Dialog.Content` holds a
 list or `ScrollView` should look at that dialog once: pass `scrollable={false}` on
-`Content`, or two scrollers are nested and the component's own buttons scroll too.
+`Content`, or two scrollers are nested and the component's own buttons scroll too. The same
+goes for a component that places itself in the card's corner with `position: "absolute"`,
+which would sit a little lower.
 
 ### Added
 
@@ -42,7 +44,7 @@ list or `ScrollView` should look at that dialog once: pass `scrollable={false}` 
   to the element that had it**, or to a menu's trigger for an item of it. It was left on the
   page's `body`.
 - **At the largest text sizes** a `Drawer.Header` title takes two lines, `Tabs` labels are no
-  longer cut to a letter (they stop growing at 1.5 times their size), the joined
+  longer cut to a letter (they stop growing at 1.2 times their size), the joined
   items of a `ToggleGroup` go on to the next line in place of off the screen, and a toast's
   action stands under its words.
 - **No ring around a whole `Dialog` on web.** When the focused control inside it went away,

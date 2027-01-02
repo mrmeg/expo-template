@@ -29,7 +29,7 @@ it("a tab's label stops growing where three still fit a phone, and never shrinks
     </Tabs>,
   );
   const label = screen.getByText("Overview").props;
-  expect(label.maxFontSizeMultiplier).toBe(1.5);
+  expect(label.maxFontSizeMultiplier).toBe(1.2);
   expect(label.adjustsFontSizeToFit).toBeUndefined();
 });
 

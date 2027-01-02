@@ -35,7 +35,7 @@ const SIZE_CONFIGS = {
 };
 
 /** How far a label grows with the system text size: the tabs share one row, which does not. */
-const MAX_LABEL_SCALE = 1.5;
+const MAX_LABEL_SCALE = 1.2;
 
 // ============================================================================
 // Context
