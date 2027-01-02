@@ -1,4 +1,6 @@
-import { StyleSheet, Platform, View, type ViewProps } from "react-native";
+import type { ReactNode, Ref } from "react";
+import { StyleSheet, Platform, View, type Insets, type ViewProps, type ViewStyle } from "react-native";
+import type { TextSelection } from "../../lib/dictation";
 import { translateText } from "../../lib/i18n";
 import { spacing } from "../../constants/spacing";
 import { interaction } from "../../constants/interaction";
@@ -10,6 +12,26 @@ import { palette } from "../../constants/colors";
 import type { TextInput, TextInputSize, TextInputVariant } from "../../components/TextInput";
 
 type TextInputCustomProps = React.ComponentProps<typeof TextInput>;
+
+/** What a wrapper inside the kit (dictation) adds to a field; not part of `TextInput`'s props. */
+export interface FieldExtras {
+  /** A button after everything else in the row. Native hands it the slop and width its slot needs. */
+  action?: (target?: { hitSlop: Insets; style: ViewStyle }) => ReactNode;
+  /** A line under the text, inside the field's edge. */
+  note?: ReactNode;
+  editorRef?: Ref<FieldEditor>;
+}
+
+/** Reads and changes a field's text as typing does, controlled or not. */
+export interface FieldEditor {
+  getText(): string;
+  /** Undefined while nobody has put a caret in the field. */
+  getSelection(): TextSelection | undefined;
+  setText(text: string, caret: number): void;
+}
+
+/** The room a note takes at the bottom of a web field. */
+export const FIELD_NOTE_HEIGHT = 20;
 
 /** The app's translation of `key`, else the English `fallback`. */
 export function copy(key: string, fallback: string): string {
@@ -154,6 +176,21 @@ const createStyles = (theme: Theme, variant: TextInputVariant) =>
     },
     nativeRowTop: {
       alignItems: "flex-start",
+    },
+    // A note goes on a line of its own, under the field and its buttons.
+    nativeRowWithNote: {
+      flexWrap: "wrap",
+    },
+    nativeNote: {
+      width: "100%",
+      paddingBottom: spacing.xs,
+    },
+    fieldNote: {
+      position: "absolute",
+      bottom: spacing.xxs,
+      height: FIELD_NOTE_HEIGHT,
+      justifyContent: "center",
+      pointerEvents: "none",
     },
     nativeHostFlex: {
       flex: 1,

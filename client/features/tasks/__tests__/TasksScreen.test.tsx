@@ -22,12 +22,14 @@ jest.mock("@mrmeg/expo-ui/state", () => {
   return { ...actual, notify: (...args: unknown[]) => mockNotify(...args) };
 });
 
+const mockFocused = { current: true };
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args) },
   useLoaderData: () => {
     throw new Error("native never reads loader data");
   },
   Stack: { Screen: "Screen" },
+  useIsFocused: () => mockFocused.current,
 }));
 
 jest.mock("expo-router/head", () => ({ __esModule: true, default: () => null }));
@@ -39,6 +41,20 @@ jest.mock("@/client/features/auth/provider", () => ({
 jest.mock("@/client/features/auth/stores/authStore", () => ({
   useAuthStore: (select: (store: { state: string }) => unknown) => select({ state: mockAuthState.current }),
 }));
+
+const mockDictation = { current: undefined as unknown };
+const mockTranscribe = { current: undefined as { service: string; transcribe: (take: object) => Promise<string> } | undefined };
+jest.mock("@mrmeg/expo-ui/components/TextInput", () => {
+  const actual = jest.requireActual("@mrmeg/expo-ui/components/TextInput");
+  return {
+    ...actual,
+    TextInput: (props: Record<string, unknown>) => {
+      mockDictation.current = props.dictation;
+      if (props.dictation) mockTranscribe.current = props.transcribe as never;
+      return <actual.TextInput {...props} />;
+    },
+  };
+});
 
 type Handler = (body: unknown, url: string) => { status: number; body: unknown };
 const mockRoutes = new Map<string, Handler>();
@@ -158,6 +174,34 @@ describe("the board", () => {
     expect(screen.getByText("Renew passport")).toBeTruthy();
     expect(screen.getByText("tasks.openSection")).toBeTruthy();
     expect(screen.getByText("tasks.doneSection")).toBeTruthy();
+  });
+
+  it.each([
+    ["has a key", () => ok({ serverFallback: true, textKeptDays: 30 }), "OpenAI"],
+    ["has none", () => ok({ serverFallback: false }), undefined],
+    ["can't be asked", () => ({ status: 500, body: { error: { code: "internal", message: "No." } } }), undefined],
+  ])("dictation may send a recording only when the server %s", async (_name, status, service) => {
+    mockRoutes.set("tasks.board", () => ok(board([row(A, "Water the plants")])));
+    mockRoutes.set("speech.status", status);
+    mockRoutes.set("speech.transcribe", () => ok({ text: "Call mum" }, "journal-speech"));
+    await renderScreen();
+    await screen.findByText("Water the plants");
+    await waitFor(() => expect(mockRequests.some(({ name }) => name === "speech.status")).toBe(true));
+    await waitFor(() => expect(mockTranscribe.current?.service).toBe(service));
+    if (!service) return;
+    expect(mockTranscribe.current).toMatchObject({ textKeptDays: 30 });
+    const take = { audio: "AAAA", mimeType: "audio/mp4", language: "en-US" };
+    expect(await mockTranscribe.current!.transcribe(take)).toBe("Call mum");
+    expect(mockRequests.at(-1)).toEqual({ name: "speech.transcribe", method: "POST", body: take });
+  });
+
+  it.each([true, false])("dictation is offered only while this screen is the one shown (%s)", async (focused) => {
+    mockFocused.current = focused;
+    mockRoutes.set("tasks.board", () => ok(board([row(A, "Water the plants")])));
+    await renderScreen();
+    await screen.findByText("Water the plants");
+    expect(mockDictation.current).toBe(focused);
+    mockFocused.current = true;
   });
 
   it("checks a draft with tasks.create's schema before sending it, then creates and refreshes", async () => {

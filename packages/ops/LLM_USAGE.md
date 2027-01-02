@@ -87,6 +87,9 @@ the package ships no database driver.
   the app. `internal: true` hides an operation from HTTP and tools.
 - **`invalidates` lists the reads a write makes stale.** Wire a `MutationCache`
   `onSuccess` that invalidates `mutation.meta.invalidates` once (README).
+- **`sensitiveInput: true`** journals only a digest of the input, for a write or
+  an action whose input should not be kept (a token, a recording). Not with
+  confirmation or undo. The result is still journaled: keep private data out of it.
 - **Undo:** an `undoable` handler returns `{ result, inverse: inverse(op, input,
   { resource, id, version }) }`, and the runtime needs `versions[resource]`.
 - **Own SQL against the package's tables** casts JSON as `$1::text::jsonb` and

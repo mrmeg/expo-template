@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import { Stack, useLoaderData } from "expo-router";
+import { Stack, useIsFocused, useLoaderData } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { opMutation } from "@mrmeg/ops/react-query";
@@ -24,6 +24,7 @@ import { useScreenViewed } from "@/client/lib/analytics/useScreenViewed";
 import { SITE_NAME } from "@/client/lib/pageSeo";
 import { opsClient } from "@/client/lib/ops/client";
 import { opJournaledMutation } from "@/client/lib/ops/mutations";
+import { useServerTranscriber } from "@/client/lib/ops/useServerTranscriber";
 import {
   BOARD_QUERY_KEY,
   validateTaskDraft,
@@ -194,6 +195,10 @@ function Board({ board }: { board: TasksBoard }) {
     onError: refusalToast,
   });
 
+  const transcribe = useServerTranscriber();
+  // Another screen over this one covers the button that stops it.
+  const focused = useIsFocused();
+
   const submit = () => {
     const checked = validateTaskDraft(draft);
     if (!checked.ok) {
@@ -244,6 +249,8 @@ function Board({ board }: { board: TasksBoard }) {
             if (draftError) setDraftError(null);
           }}
           onSubmitEditing={submit}
+          dictation={focused}
+          transcribe={transcribe}
           returnKeyType="done"
           errorText={draftError ?? undefined}
           testID="tasks-new-title"

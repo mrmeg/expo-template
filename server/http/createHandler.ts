@@ -116,7 +116,8 @@ function applySecurityHeaders(headers: Headers, requestId: string, production: b
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // The microphone for this app's own pages: `TextInput`'s `dictation`.
+  headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
   headers.set("X-Request-ID", requestId);
 
   if (production) {

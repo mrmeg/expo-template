@@ -184,6 +184,11 @@ rows in an `ItemGroup` sit 16 pt in and get 358 pt.
   the row's `ItemTitle` as its accessible name; pass `accessibilityLabel` only
   when the title is the wrong name.
 - Forms: fields span the column, grouped under section headers.
+- `TextInput dictation` is for fields where people write sentences (a note, a
+  message, a task), not names, codes, emails or search. It needs the optional
+  peer `expo-speech-recognition` on native, and may send a voice to a service
+  after asking: read [where a voice goes](docs/components/TextInput.md#where-a-voice-goes)
+  before you turn it on, and never skip or reword away the question.
 - Primary content (photos, QR codes, maps, media, charts) sizes to the column
   (`width: "100%"` with `aspectRatio`, or a size computed from the column)
   rather than floating at a fixed size in whitespace. A photo library is a grid
@@ -300,7 +305,7 @@ Check this before writing an app-local primitive. Everything comes from
 | [StyledText](docs/components/StyledText.md) | Theme-aware typography |
 | [Switch](docs/components/Switch.md) | Binary settings |
 | [Tabs](docs/components/Tabs.md) | In-page tabbed views |
-| [TextInput](docs/components/TextInput.md) | Text entry with label, helper/error text, clear, password reveal |
+| [TextInput](docs/components/TextInput.md) | Text entry with label, helper/error text, clear, password reveal, dictation |
 | [ThemeSelector](docs/components/ThemeSelector.md) | System, light or dark switch wired to the theme store |
 | [Toggle](docs/components/Toggle.md), `ToggleIcon` | Pressed/unpressed control |
 | [ToggleGroup](docs/components/ToggleGroup.md) | Single or multi toggle groups |

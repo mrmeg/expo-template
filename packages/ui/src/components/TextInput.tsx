@@ -50,7 +50,9 @@ import {
   passwordToggleIcon,
   clearIcon,
   FieldLabel,
+  type FieldExtras,
 } from "../internal/textInput/shared";
+import { fromNativeOffset, toNativeOffset } from "../internal/textInput/characterOffsets";
 import {
   writeNativeText,
   normalizeNativeFontWeight,
@@ -60,6 +62,8 @@ import {
   pickDefined,
 } from "../internal/textInput/nativeValues";
 import { WebTextInput } from "../internal/textInput/WebTextInput";
+import { DictationTextInput } from "../internal/dictation/DictationTextInput";
+import type { DictationError, DictationTranscriber, TextSelection } from "../lib/dictation";
 
 /**
  * Size variants for TextInput
@@ -221,6 +225,25 @@ interface TextInputCustomProps extends TextInputProps {
    * Force light theme colors (useful for dark backgrounds)
    */
   forceLight?: boolean;
+  /**
+   * Adds a microphone button that types what is said, at the caret. It appears
+   * only where it can work: with `expo-speech-recognition` in a native build, in
+   * a browser with the Web Speech API, or with `transcribe`. Never on a secure,
+   * disabled or numeric field. Speech stays on the device where the device can
+   * recognise it; before it goes anywhere else, the person is asked.
+   */
+  dictation?: boolean;
+  /**
+   * Turns a recording into text where the device has no recogniser, such as a
+   * call to your server. `service` is who receives it, as the question to the
+   * person names them. Leave it out while your server cannot do it: the button
+   * is then not offered there.
+   */
+  transcribe?: DictationTranscriber;
+  /** What the person speaks, a BCP 47 tag. Defaults to the device's language. */
+  locale?: string;
+  /** Dictation stopped with an error, which the field already shows in words. */
+  onDictationError?: (error: DictationError) => void;
 }
 
 /**
@@ -268,10 +291,11 @@ export function TextInput(props: TextInputCustomProps) {
   // On iOS/Android, route to the native @expo/ui field for flicker-free,
   // platform-native text editing. Web keeps the full-featured RN implementation
   // (no flicker problem there, and it preserves every in-field affordance).
-  if (Platform.OS !== "web") {
-    return <NativeTextInput {...props} />;
-  }
-  return <WebTextInput {...props} />;
+  const Field = Platform.OS === "web" ? WebTextInput : NativeTextInput;
+  // By whether the prop is there, not by its value: turning it on or off must
+  // not replace the field, and its text and focus with it.
+  if (props.dictation === undefined) return <Field {...props} />;
+  return <DictationTextInput {...props} Field={Field} />;
 }
 
 /**
@@ -364,8 +388,11 @@ function NativeTextInput({
   textAlign,
   accessibilityLabel,
   accessibilityHint,
+  action,
+  note,
+  editorRef,
   ...rest
-}: TextInputCustomProps) {
+}: TextInputCustomProps & FieldExtras) {
   const { theme, getContrastingColor } = useTheme();
   const inputShape = useShape("input");
   const styles = themedStyles(theme)[variant];
@@ -437,7 +464,7 @@ function NativeTextInput({
   const hasValue = value !== undefined ? value.length > 0 : uncontrolledHasValue;
   const showClearButton = !!(clearable && !hasSecureToggle && !multiline && !isDisabled && hasValue);
   const showRightElement = !!(rightElement && !hasSecureToggle);
-  const hasInlineRow = !!leftElement || showRightElement || showClearButton || hasSecureToggle;
+  const hasInlineRow = !!leftElement || showRightElement || showClearButton || hasSecureToggle || !!action;
   const effectiveSecureTextEntry = !!secureTextEntry && !passwordVisible;
   const { clearButtonLabel, passwordToggleLabel } = inlineControlLabels(
     { clearLabel, showPasswordLabel, hidePasswordLabel },
@@ -678,6 +705,34 @@ function NativeTextInput({
     },
   }) as unknown as ComponentRef<typeof RNTextInput>, [activeInput, blurAll, state]);
 
+  const selectionRef = useRef<TextSelection | undefined>(undefined);
+  const parentOnSelectionChange = rest.onSelectionChange as unknown as ((selection: TextSelection) => void) | undefined;
+  useImperativeHandle(editorRef, () => ({
+    getText: () => lastTextRef.current,
+    getSelection: () => selectionRef.current && {
+      start: fromNativeOffset(lastTextRef.current, selectionRef.current.start),
+      end: fromNativeOffset(lastTextRef.current, selectionRef.current.end),
+    },
+    setText: (text, caret) => {
+      writeNativeText(state, text);
+      lastTextRef.current = text;
+      if (value === undefined) setUncontrolledHasValue(text.length > 0);
+      onChangeText?.(text);
+      const input = activeInput();
+      const at = toNativeOffset(text, caret);
+      if (input?.isFocused()) void Promise.resolve(input.setSelection?.(at, at)).catch(() => {});
+    },
+  }));
+  // Given to the native field only when something reads it.
+  const selectionProps = editorRef
+    ? {
+        onSelectionChange: (selection: TextSelection) => {
+          selectionRef.current = selection;
+          parentOnSelectionChange?.(selection);
+        },
+      }
+    : null;
+
   // The edge moves to `ring` while the field has focus, as on web, and only its
   // color changes (the width stays), so the field does not jump. A caller's own
   // `style` / `focusedStyle` `borderColor` still wins over it, below.
@@ -835,7 +890,7 @@ function NativeTextInput({
       */}
       <View
         {...stateSurfaceProps()}
-        style={[surfaceStyle, hasInlineRow && [styles.nativeRow, multiline && styles.nativeRowTop]]}
+        style={[surfaceStyle, hasInlineRow && [styles.nativeRow, multiline && styles.nativeRowTop, !!note && styles.nativeRowWithNote]]}
         hitSlop={{ top: surfaceHitSlop, bottom: surfaceHitSlop }}
         // Never claims the responder (the native field keeps every touch phase);
         // tags the touch as "on a text input" so an enclosing tap-away boundary
@@ -894,6 +949,7 @@ function NativeTextInput({
             >
               <NativeTextField
                 {...(rest as NativeTextFieldProps)}
+                {...selectionProps}
                 accessibilityLabel={fieldLabel}
                 accessibilityHint={fieldHint}
                 autoFocus={(rest as NativeTextFieldProps).autoFocus || (handoff != null && active)}
@@ -954,6 +1010,11 @@ function NativeTextInput({
           >
             {passwordToggleIcon(passwordVisible)}
           </Pressable>
+        )}
+
+        {action?.(inlineButtonTarget)}
+        {!!note && (
+          <View style={[styles.nativeNote, { paddingHorizontal: fieldPaddingRight }]}>{note}</View>
         )}
       </View>
 
