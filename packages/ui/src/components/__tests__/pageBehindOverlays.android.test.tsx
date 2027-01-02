@@ -223,6 +223,22 @@ describe("a portal host inside the page", () => {
   });
 });
 
+it("an overlay moved to the default host while it is open is the upper one there", async () => {
+  const tree = (host?: string) => (
+    <Page>
+      <Overlay name="Dialog" id="a" host={host} open onOpenChange={jest.fn()} />
+      <Overlay name="AlertDialog" id="b" open onOpenChange={jest.fn()} />
+      <PortalHost name="mine" />
+    </Page>
+  );
+  const { rerender } = await render(tree("mine"));
+  await settle();
+  expect(reachable("Inside b")).toBe(true);
+  await rerender(tree());
+  await settle();
+  expect([reachable("Page"), reachable("Inside a"), reachable("Inside b")]).toEqual([false, true, false]);
+});
+
 describe("what is not modal hides nothing", () => {
   it("Tooltip", async () => {
     await render(

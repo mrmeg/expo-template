@@ -52,10 +52,11 @@ const nothingOpen = () => false;
  */
 function addLayer(id: string, host: string | undefined): () => void {
   const added: Layer = { id, host, open: false, mounted: true };
+  // Moved to another host it is drawn there last.
   setLayers(
-    layers.some((layer) => layer.id === id)
+    layers.some((layer) => layer.id === id && layer.host === host)
       ? layers.map((layer) => (layer.id === id ? added : layer))
-      : [...layers, added],
+      : [...layers.filter((layer) => layer.id !== id), added],
   );
   return () => {
     setLayers(layers.map((layer) => (layer.id === id ? { ...layer, open: false, mounted: false } : layer)));
