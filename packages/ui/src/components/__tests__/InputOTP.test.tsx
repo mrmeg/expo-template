@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { AccessibilityInfo, StyleSheet } from "react-native";
+import { AccessibilityInfo, processColor, StyleSheet } from "react-native";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { InputOTP } from "../InputOTP";
 import { configureExpoUiI18n } from "../../lib/i18n";
@@ -195,5 +195,59 @@ describe("InputOTP", () => {
     await render(<InputOTP value="" onChangeText={() => {}} length={2} />);
     expect(screen.getByLabelText("Digit 1 of 2")).toBeTruthy();
     expect(screen.getByLabelText("Digit 2 of 2")).toBeTruthy();
+  });
+});
+
+describe("InputOTP fullWidth", () => {
+  it("is one named field with no buttons around it", async () => {
+    await render(<InputOTP fullWidth label="Sign-in code" length={8} value="12" testID="code" />);
+
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByLabelText("Sign-in code")).toBe(screen.getByTestId("code"));
+    expect(screen.getByText("Sign-in code", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("1", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("takes a code pasted with a space in it", async () => {
+    const onChangeText = jest.fn();
+    const onComplete = jest.fn();
+    await render(<InputOTP fullWidth length={8} onChangeText={onChangeText} onComplete={onComplete} testID="code" />);
+
+    expect(screen.getByTestId("code").props.maxLength).toBeUndefined();
+    await fireEvent.changeText(screen.getByTestId("code"), "1234 5678");
+    expect(onChangeText).toHaveBeenCalledWith("12345678");
+    expect(onComplete).toHaveBeenCalledWith("12345678");
+  });
+
+  it("does not complete again for a digit typed past the last cell", async () => {
+    const onComplete = jest.fn();
+    await render(<InputOTP fullWidth length={4} value="1234" onComplete={onComplete} testID="code" />);
+
+    await fireEvent.changeText(screen.getByTestId("code"), "12345");
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("shares the width between cells of a full touch target's height", async () => {
+    await render(<InputOTP fullWidth length={8} value="1" testID="code" />);
+
+    const cell = StyleSheet.flatten((screen.getByText("1", { includeHiddenElements: true }).parent as any).props.style);
+    expect(cell).toMatchObject({ minWidth: 0, minHeight: 44 });
+    // Over the cells and touchable: iOS ignores a field at opacity 0.
+    const field = StyleSheet.flatten(screen.getByTestId("code").props.style);
+    expect(field).toMatchObject({ position: "absolute", top: 0, bottom: 0 });
+    // Clear, but not color 0, which Android takes for "no color" and draws black.
+    const color = processColor(field.color) as number;
+    expect(color >>> 24).toBe(0);
+    expect(color).not.toBe(0);
+    expect(field.opacity).toBeUndefined();
+  });
+
+  it("passes the return key through", async () => {
+    const onSubmitEditing = jest.fn();
+    await render(<InputOTP fullWidth onSubmitEditing={onSubmitEditing} returnKeyType="go" testID="code" />);
+
+    expect(screen.getByTestId("code").props.returnKeyType).toBe("go");
+    await fireEvent(screen.getByTestId("code"), "submitEditing");
+    expect(onSubmitEditing).toHaveBeenCalled();
   });
 });

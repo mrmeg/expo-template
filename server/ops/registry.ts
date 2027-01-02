@@ -6,6 +6,7 @@
  * `bun run generate operation <domain.verb>` adds its import above the first
  * marker and its implementation above the second. Keep both markers.
  */
+import { analyticsTrack } from "@/server/analytics/track";
 import { tasksEffects, tasksOperations, tasksVersions } from "@/server/tasks";
 
 import type { Tx } from "./ops";
@@ -16,7 +17,7 @@ export const operations = [
   // generate:operations
 ];
 
-export const effects = [...tasksEffects];
+export const effects = [analyticsTrack, ...tasksEffects];
 
 export const versions: { readonly [resource: string]: (db: Tx, id: string) => Promise<number | null> } = {
   ...tasksVersions,

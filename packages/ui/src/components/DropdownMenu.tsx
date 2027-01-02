@@ -15,6 +15,7 @@ import { useOverlayInsets } from "../hooks/useOverlayInsets";
 import { spacing } from "../constants/spacing";
 import { useScalePress } from "../hooks/useScalePress";
 import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
+import { ModalLayer } from "../lib/modalLayer";
 import { keepMovedFocus } from "../lib/typingFocus";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { flatStyle } from "../lib/flatStyle";
@@ -30,7 +31,6 @@ import { webCollectionItem } from "../lib/webCollectionItem";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as DropdownMenuPrimitive from "./overlayPrimitives/dropdownMenu";
 import type { IconName } from "./Icon";
-import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 // Re-export primitives that don't need styling. Annotated with `typeof` for
 // portable declaration emit — see the note in Dialog.tsx (TS2883).
 const DropdownMenu: typeof DropdownMenuPrimitive.Root = DropdownMenuPrimitive.Root;
@@ -52,9 +52,6 @@ const DropdownMenuPortal: typeof DropdownMenuPrimitive.Portal = function Dropdow
 const DropdownMenuSub: typeof DropdownMenuPrimitive.Sub = DropdownMenuPrimitive.Sub;
 const DropdownMenuRadioGroup: typeof DropdownMenuPrimitive.RadioGroup =
   DropdownMenuPrimitive.RadioGroup;
-
-// Platform-specific overlay
-const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
 type ItemPress = DropdownMenuPrimitive.ItemProps["onPress"];
 
@@ -274,6 +271,7 @@ function DropdownMenuContent({
   const { open, onOpenChange } = DropdownMenuPrimitive.useRootContext();
   const { mounted, shown, onTransitionEnd, layerMotion, cardMotion } = useFloatingMotion(open);
   useFloatingOverlay(open, () => onOpenChange(false));
+  const layerId = React.useId();
   const sheetContainer = useBottomSheetPortalContainer();
 
   if (!mounted) {
@@ -310,7 +308,7 @@ function DropdownMenuContent({
       hostName={portalHost}
       {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
     >
-      <FullWindowOverlay>
+      <ModalLayer key={layerId} id={layerId} open={open} host={portalHost}>
         <DropdownMenuPrimitive.Overlay
           forceMount
           // Native: see `nativeItemClose`. While closing the overlay takes no
@@ -376,7 +374,7 @@ function DropdownMenuContent({
             </TextClassContext.Provider>
           </MotionView>
         </DropdownMenuPrimitive.Overlay>
-      </FullWindowOverlay>
+      </ModalLayer>
     </DropdownMenuPrimitive.Portal>
   );
 }

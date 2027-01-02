@@ -66,6 +66,8 @@ describe("createFixedWindowLimiter", () => {
 describe("createApiRateLimiter", () => {
   const rules: RateLimitRules = {
     GENERAL_LIMIT: { windowMs: 60_000, max: 3 },
+    ANALYTICS_LIMIT: { windowMs: 60_000, max: 2 },
+    ANALYTICS_LIMIT_PATHS: ["/api/analytics"],
     MEDIA_SIGNER_LIMIT: { windowMs: 60_000, max: 2 },
     MEDIA_SIGNER_LIMIT_PATHS: ["/api/media/getUploadUrl"],
     STRICT_LIMIT: { windowMs: 60_000, max: 1 },
@@ -79,7 +81,7 @@ describe("createApiRateLimiter", () => {
       expect(limiter.check("/apiary", "1.1.1.1")).toBeNull();
       expect(limiter.check("/_expo/static/js/web/entry.js", "1.1.1.1")).toBeNull();
     }
-    expect(limiter.sizes()).toEqual({ general: 0, mediaSigner: 0, strict: 0 });
+    expect(limiter.sizes()).toEqual({ general: 0, analytics: 0, mediaSigner: 0, strict: 0 });
   });
 
   it("stacks the scoped limiters on the general one", async () => {
@@ -101,10 +103,25 @@ describe("createApiRateLimiter", () => {
     expect(limiter.check("/api/ops/tasks.board", "1.1.1.1")).toBeNull();
     expect(limiter.check("/api/ops/tasks.create", "1.1.1.1")).toBeNull();
     expect(limiter.check("/api/ops/_undo", "1.1.1.1")).toBeNull();
-    expect(limiter.sizes()).toEqual({ general: 1, mediaSigner: 0, strict: 0 });
+    expect(limiter.sizes()).toEqual({ general: 1, analytics: 0, mediaSigner: 0, strict: 0 });
     // A fourth call to any operation is over the general budget of 3.
     expect(limiter.check("/api/ops/app.config", "1.1.1.1")?.status).toBe(429);
     expect(limiter.check("/api/ops/tasks.board", "2.2.2.2")).toBeNull();
+  });
+
+  it("counts analytics on its own: neither budget uses up the other", () => {
+    const limiter = createApiRateLimiter(rules, { now: () => 0 });
+    expect(limiter.check("/api/analytics/e", "1.1.1.1")).toBeNull();
+    expect(limiter.check("/api/analytics/e", "1.1.1.1")).toBeNull();
+    expect(limiter.check("/api/analytics/e", "1.1.1.1")?.status).toBe(429);
+    expect(limiter.sizes()).toEqual({ general: 0, analytics: 1, mediaSigner: 0, strict: 0 });
+
+    for (let i = 0; i < 3; i += 1) expect(limiter.check("/api/ops/tasks.board", "1.1.1.1")).toBeNull();
+    expect(limiter.check("/api/ops/tasks.board", "1.1.1.1")?.status).toBe(429);
+    for (let i = 0; i < 4; i += 1) limiter.check("/api/ops/tasks.board", "2.2.2.2");
+    expect(limiter.check("/api/analytics/e", "2.2.2.2")).toBeNull();
+    // Only the path itself and what is below it.
+    expect(limiter.check("/api/analytics-export", "2.2.2.2")?.status).toBe(429);
   });
 
   it("reports the reset as delta seconds in RateLimit-Reset and Retry-After", () => {

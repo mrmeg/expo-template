@@ -77,8 +77,14 @@ export function describeDb(name: string, body: (ctx: DbContext) => void): void {
 
     afterAll(async () => {
       if (!ctx.raw) return;
-      await ctx.raw.unsafe(`drop schema if exists "${ctx.schema}" cascade`);
+      // First, and over another connection: a dashboard page can still have a report running, which deadlocks with the drop.
       await ctx.raw.end();
+      const admin = postgres(url, { max: 1, onnotice: () => {} });
+      try {
+        await admin.unsafe(`drop schema if exists "${ctx.schema}" cascade`);
+      } finally {
+        await admin.end();
+      }
     });
 
     body(ctx);

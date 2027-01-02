@@ -9,6 +9,7 @@ import type { ResolvedTheme } from "../state/themeStore";
 import { PortalHost } from "@rn-primitives/portal";
 import { Notification } from "./Notification";
 import { StatusBar } from "./StatusBar";
+import { PageBehindLayers } from "../lib/modalLayer";
 import {
   KeyboardAvoidingView,
   type KeyboardAvoidingViewProps,
@@ -135,7 +136,9 @@ export function UIProvider({
               {getWebDocumentScrollCss()}
             </style>
           ) : null}
-          {content}
+          {/* Android: TalkBack must not reach the page behind an open overlay.
+              The toast and the overlays below are outside it. */}
+          {Platform.OS === "android" ? <PageBehindLayers active={portalHost}>{content}</PageBehindLayers> : content}
           {notification ? <Notification /> : null}
           {portalHost ? <PortalHost /> : null}
           {statusBar ? <StatusBar /> : null}

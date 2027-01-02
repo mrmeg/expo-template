@@ -100,8 +100,18 @@ export interface Tracker<Events extends EventMap = EventMap> {
    * anonymous id. Call it before dropping the auth token: when no flush is in
    * flight, the first batch reads `headers()` synchronously. Best effort; with
    * a flush in flight, the remaining events go out with the headers of the time.
+   * What the server did not take stays queued: call `discard()` next.
    */
   reset(): Promise<void>;
+  /**
+   * Another user is taking over: drops everything not sent yet, so it cannot go
+   * out with their headers. That is the queue (in memory and in storage), the
+   * open session (without a `$session_end`) and acquisition. The anonymous id
+   * stays. Memory is empty when the call returns; the promise resolves once
+   * storage is too, and never rejects. A request already on its way is not
+   * recalled, and is not retried.
+   */
+  discard(): Promise<void>;
   /** Stops timers and flushes; the tracker ignores calls afterwards. */
   shutdown(): Promise<void>;
 }
@@ -184,12 +194,18 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
   let currentPath: string | undefined;
   let acquisition: WireAcquisition | undefined;
   let acquisitionEpoch = 0;
-  /** Bumped when the queue is dropped (a disable), so a storage read already under way cannot bring it back. */
+  /**
+   * Bumped when the queue is dropped (a disable, a discard), so a storage read
+   * already under way cannot bring it back, and a send already under way
+   * neither sends what was dropped nor passes its headers to what came later.
+   */
   let queueEpoch = 0;
 
   let loadPromise: Promise<void> | undefined;
   /** False until the stored queue has been read: until then the queue may hold more than memory shows. */
   let loadSettled = !options.storage;
+  /** Discarded before storage was read: the queue and acquisition in it are not to be restored. */
+  let storedIsStale = false;
   let inFlight: Promise<void> | undefined;
   let intervalTimer: ReturnType<typeof setInterval> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -231,7 +247,7 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
         anonymousId = storedId;
       }
       // A clear or a disable that happened while we were reading wins over what was stored.
-      if (storedAcquisition && epoch === acquisitionEpoch) {
+      if (storedAcquisition && !storedIsStale && epoch === acquisitionEpoch) {
         const stored = sanitizeAcquisition(parseJson(storedAcquisition), report);
         if (stored) {
           // Stored acquisition is older, so it is the first touch.
@@ -240,7 +256,7 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
           acquisition = merged;
         }
       }
-      if (storedQueue && enabled && queueEpochAtStart === queueEpoch) {
+      if (storedQueue && !storedIsStale && enabled && queueEpochAtStart === queueEpoch) {
         const restored = parseQueue(parseJson(storedQueue));
         if (restored.length > 0) {
           const present = new Set(queue.map((event) => event.id));
@@ -272,7 +288,8 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
               : storage.removeItem(keys.queue),
           );
         }
-        if (acquisitionDirty && enabled) {
+        // Disabled, nothing new is kept, but what was cleared still goes.
+        if (acquisitionDirty && (enabled || !acquisition)) {
           acquisitionDirty = false;
           writes.push(
             acquisition
@@ -342,6 +359,22 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
     return enabled && !stopped;
   }
 
+  /** Forgets every unsent event, and cuts loose any send or load under way. */
+  function dropQueue(): void {
+    queueEpoch += 1;
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = undefined;
+    failures = 0;
+    session = undefined;
+    keepaliveIds.clear();
+    // The old run stops by itself; the next flush must not wait for it.
+    inFlight = undefined;
+    if (queue.length > 0 || storage) {
+      queue = [];
+      markQueueDirty();
+    }
+  }
+
   // ---- delivery -------------------------------------------------------------
 
   function readHeaders(): HeaderSource {
@@ -376,9 +409,12 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
     keepalive: boolean,
     body?: string,
   ): Promise<SendOutcome> {
+    const epoch = queueEpoch;
     let status: number;
     try {
       const extra = (await headerSource) ?? {};
+      // Dropped while the headers were read, which may be another user's by now.
+      if (epoch !== queueEpoch) return "dropped";
       const response = await transport({
         url: options.endpoint,
         body: body ?? JSON.stringify(buildBatch(events)),
@@ -388,8 +424,10 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
       status = response.status;
     } catch (error) {
       report(error);
-      return "retry";
+      return epoch === queueEpoch ? "retry" : "dropped";
     }
+    // Dropped while the request was out: its answer says nothing about the queue there is now.
+    if (epoch !== queueEpoch) return "dropped";
     const ids = events.map((event) => event.id);
     if (status >= 200 && status < 300) {
       removeEvents(ids);
@@ -431,9 +469,12 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
     // headers of the user signing out. Headers are read once per batch and only
     // when a send follows: the timer of an idle tracker must not call the
     // host's token getter every interval.
+    const epoch = queueEpoch;
     let pending = mayHaveEvents() ? { source: readHeaders() } : undefined;
+    // Not awaited when the loop below never reaches it.
+    if (pending?.source instanceof Promise) pending.source.catch(() => {});
     await ensureLoaded();
-    while (enabled && queue.length > 0) {
+    while (enabled && epoch === queueEpoch && queue.length > 0) {
       const headerSource = (pending ?? { source: readHeaders() }).source;
       pending = undefined;
       ensureAnonymousId();
@@ -450,9 +491,11 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
     // No timers between the unload event and the request: only resolved-promise
     // continuations, which run before the page is torn down.
     if (!mayHaveEvents()) return;
+    const epoch = queueEpoch;
     const headerSource = readHeaders();
+    if (headerSource instanceof Promise) headerSource.catch(() => {});
     if (storage) await ensureLoaded();
-    if (!enabled) return;
+    if (!enabled || epoch !== queueEpoch) return;
     ensureAnonymousId();
     const events: WireEvent[] = [];
     let body = "";
@@ -480,10 +523,10 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
     if (!enabled) return Promise.resolve();
     if (flushOptions?.keepalive) return sendKeepalive().catch(report);
     if (inFlight) return inFlight;
-    const run = drain()
+    const run: Promise<void> = drain()
       .catch(report)
       .finally(() => {
-        inFlight = undefined;
+        if (inFlight === run) inFlight = undefined;
       });
     inFlight = run;
     return run;
@@ -599,14 +642,7 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
         return;
       }
       stopTimers();
-      failures = 0;
-      session = undefined;
-      keepaliveIds.clear();
-      queueEpoch += 1;
-      if (queue.length > 0 || storage) {
-        queue = [];
-        markQueueDirty();
-      }
+      dropQueue();
     }),
     reset: () => {
       try {
@@ -614,6 +650,23 @@ export function createTrackerCore<Events extends EventMap = EventMap>(
         tracker.clearAcquisition();
         currentPath = undefined;
         return flush();
+      } catch (error) {
+        report(error);
+        return Promise.resolve();
+      }
+    },
+    discard: () => {
+      try {
+        dropQueue();
+        // Not `clearAcquisition()`, which has nothing to do before storage is read.
+        acquisition = undefined;
+        acquisitionEpoch += 1;
+        if (storage) {
+          acquisitionDirty = true;
+          if (!loadPromise) storedIsStale = true;
+          schedulePersist();
+        }
+        return persistChain;
       } catch (error) {
         report(error);
         return Promise.resolve();

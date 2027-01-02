@@ -218,8 +218,8 @@ describe("auth control labels", () => {
     {
       name: "verify email",
       form: <VerifyEmailForm embedded email="ada@example.com" onBack={() => {}} onChangeEmail={() => {}} />,
-      labels: ["auth.backToSignIn", "auth.resendCodeLink", "auth.wrongEmail auth.changeIt"],
-      readable: "auth.didntReceiveCode",
+      labels: ["auth.backToSignIn", "auth.resendCodeLink", "auth.useDifferentEmail"],
+      readable: "auth.verifyEmailDescription",
     },
     {
       name: "forgot password",
@@ -241,9 +241,6 @@ describe("auth control labels", () => {
       expect(screen.getByRole("button", { name: label }).props.focusable).not.toBe(false);
     }
     expect(screen.getByText(readable).props.selectable).toBe(true);
-    if (screen.queryByText("auth.changeIt")) {
-      expect(screen.getByText("auth.changeIt").props.selectable).toBe(false);
-    }
   });
 });
 
@@ -322,7 +319,7 @@ describe("auth link targets", () => {
     {
       name: "verify email",
       form: <VerifyEmailForm embedded email="ada@example.com" onBack={() => {}} onChangeEmail={() => {}} />,
-      labels: ["auth.backToSignIn", "auth.resendCodeLink", "auth.wrongEmail auth.changeIt"],
+      labels: ["auth.backToSignIn", "auth.resendCodeLink", "auth.useDifferentEmail"],
       testIDs: [] as [string, string][],
     },
     {

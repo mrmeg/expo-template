@@ -1,11 +1,12 @@
-import React, { createContext, useContext } from "react";
-import { View, Platform } from "react-native";
+import React, { createContext, useContext, useEffect, useRef, type ComponentRef } from "react";
+import { AccessibilityInfo, View, Platform } from "react-native";
 import { spacing } from "@mrmeg/expo-ui/constants";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { useScreenChrome, useScreenScrollHandler } from "@mrmeg/expo-ui/state";
 import { NativeHeaderScrollView } from "@/client/lib/navigation/nativeHeaderScroll";
 import { DismissKeyboard } from "@mrmeg/expo-ui/components/DismissKeyboard";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
+import { Icon } from "@mrmeg/expo-ui/components/Icon";
 import { SansSerifText, StyledText } from "@mrmeg/expo-ui/components/StyledText";
 import { headingProps } from "@/client/lib/headingProps";
 import { authFormStyles } from "./authFormStyles";
@@ -17,10 +18,38 @@ import { authFormStyles } from "./authFormStyles";
 export const AuthTitleLevelContext = createContext<1 | 2>(1);
 
 /**
+ * Whether the person came to this step from another one. The control they used is
+ * gone then, so on web the new step takes the focus and shows from its title, on
+ * native its title is announced, and a code field is ready to type in. Not on arrival: a page never takes the focus.
+ * `AuthScreen` sets it.
+ */
+export const AuthStepMovedContext = createContext(false);
+
+/** The top of a new step on web: in view, and read out unless one of its fields has the focus. */
+function useStepStart(title: React.ReactNode) {
+  const moved = useContext(AuthStepMovedContext);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!moved) return;
+    if (Platform.OS !== "web") {
+      // The control VoiceOver or TalkBack stood on is gone, and nothing else says so.
+      if (typeof title === "string") AccessibilityInfo.announceForAccessibility(title);
+      return;
+    }
+    const top = ref.current as unknown as HTMLElement | null;
+    if (!(document.activeElement instanceof HTMLInputElement)) top?.focus?.({ preventScroll: true });
+    top?.scrollIntoView?.({ block: "nearest" });
+    // Once a step: its title changing under the person is not a new one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moved]);
+  return moved && Platform.OS === "web" ? { ref, tabIndex: -1 as const } : { ref };
+}
+
+/**
  * The shell every auth form renders, laid flat on the screen gutter (no card,
- * border or tint): optional logo, a title and description, an inline error line
- * above the fields, the fields themselves, and an optional footer row. The
- * name is kept for the forms and callers that import it.
+ * border or tint) and from one left edge: optional logo, a title and description,
+ * an error above the fields, the fields themselves, and an optional footer row.
+ * The name is kept for the forms and callers that import it.
  *
  * Also owns the "embedded vs standalone" wrapper. Standalone (a form owning the
  * screen) gets a `DismissKeyboard` boundary + centering `ScrollView`; `embedded`
@@ -40,9 +69,9 @@ export interface AuthFormCardProps {
   title: React.ReactNode;
   /** Sub-heading under the title. Omitted entirely when nullish. */
   description?: React.ReactNode;
-  /** Error line rendered above `children`, in the destructive color. Blank/undefined hides it. */
+  /** Error line rendered above `children`, with an icon. Blank/undefined hides it. */
   error?: string;
-  /** Logo element rendered centered above the form. */
+  /** Logo element above the title. */
   logo?: React.ReactNode;
   /** Set to true when the form is embedded in a parent scroll view. */
   embedded?: boolean;
@@ -66,24 +95,28 @@ export function AuthFormCard({
   const handleScroll = useScreenScrollHandler();
   const styles = authFormStyles(theme);
   const titleLevel = useContext(AuthTitleLevelContext);
+  const stepStart = useStepStart(title);
 
   const form = (
     <View style={styles.formWrapper}>
       {logo && <View style={styles.logoContainer}>{logo}</View>}
-      <View style={styles.header}>
-        <StyledText semantic="heading" {...headingProps(titleLevel)} style={styles.title}>
+      <View {...stepStart} style={[styles.header, webStepStart]}>
+        <StyledText semantic="title" {...headingProps(titleLevel)} style={styles.title}>
           {title}
         </StyledText>
         {!!description && (
-          <SansSerifText size="base" style={styles.description}>{description}</SansSerifText>
+          <SansSerifText size="body" style={styles.description}>{description}</SansSerifText>
         )}
       </View>
 
       <View style={styles.content}>
         {!!error && (
-          <SansSerifText size="base" accessibilityRole="alert" style={styles.errorText}>
-            {error}
-          </SansSerifText>
+          <View style={styles.error} accessible accessibilityRole="alert">
+            <Icon name="circle-exclamation-point" size={20} color="destructive" decorative />
+            <SansSerifText size="base" fontWeight="medium" style={styles.errorText}>
+              {error}
+            </SansSerifText>
+          </View>
         )}
 
         {children}
@@ -117,3 +150,6 @@ export function AuthFormCard({
     </DismissKeyboard>
   );
 }
+
+/** Clear of the sticky top bar when scrolled to, and without a ring: it takes the focus only to be read out. */
+const webStepStart = Platform.OS === "web" ? ({ scrollMarginTop: 96, outlineWidth: 0 } as object) : null;

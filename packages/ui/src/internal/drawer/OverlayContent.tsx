@@ -12,7 +12,6 @@ import {
   GestureResponderEvent,
 } from "react-native";
 import { Portal } from "@rn-primitives/portal";
-import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { useTheme } from "../../hooks/useTheme";
 import { useOverlayEdge } from "../../hooks/useOverlayEdge";
 import { useLitSurface } from "../../hooks/useLitSurface";
@@ -20,6 +19,8 @@ import { useReducedMotion } from "../../hooks/useReduceMotion";
 import { shouldUseNativeDriver } from "../../lib/animations";
 import { useAnimatedValue } from "../../lib/useAnimatedValue";
 import { useWebDocumentScrollLock, webFixedFill } from "../../lib/webDocumentScroll";
+import { ModalLayer } from "../../lib/modalLayer";
+import { useReturnFocus, useScreenReaderFocus } from "../../lib/screenReaderFocus";
 import { useWebModalFocus } from "../../lib/webModalFocus";
 import { composeRefs } from "../../lib/composeRefs";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../../state/webDocumentScroll";
@@ -29,9 +30,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { translateText } from "../../lib/i18n";
 import type { DrawerContentProps } from "../../components/Drawer";
 import { DrawerContext, useDrawerContext } from "./context";
-
-// Platform-specific overlay wrapper
-const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
 /**
  * The overlay's layer under web document scrolling: the viewport, above sticky
@@ -80,9 +78,12 @@ export function DrawerOverlayContent({
   const documentScroll = useWebDocumentScroll();
   useWebDocumentScrollLock(documentScroll && open);
   // Web modal focus trap, background `aria-hidden`, and focus restoration on close.
-  const modalPanelRef = useWebModalFocus(open);
+  const modalPanelRef = useWebModalFocus(open, drawerContext.returnFocusRef);
   const { ref: forwardedRef, ...restProps } = props as DrawerContentProps & { ref?: React.Ref<unknown> };
   const surfaceRef = useRef<unknown>(null);
+  const { triggerRef, returnFocusRef } = drawerContext;
+  useScreenReaderFocus(open, surfaceRef, returnFocusRef ? undefined : triggerRef, motionMs);
+  useReturnFocus(open, returnFocusRef);
   const panelRef = useMemo(
     () => composeRefs(modalPanelRef, surfaceRef, forwardedRef),
     [modalPanelRef, forwardedRef],
@@ -353,6 +354,9 @@ export function DrawerOverlayContent({
             : undefined,
         ]}
         accessibilityViewIsModal={true}
+        // Without a role TalkBack did not take the focus to the panel: it went to
+        // the backdrop's button.
+        {...(Platform.OS === "android" && { role: "dialog" as const })}
         {...(Platform.OS === "web" && {
           role: "dialog",
           "aria-modal": true,
@@ -372,7 +376,7 @@ export function DrawerOverlayContent({
 
   return (
     <Portal name={portalName}>
-      <FullWindowOverlay>
+      <ModalLayer key={portalName} id={portalName} open={open}>
         {/* Re-provide context inside Portal since Portal breaks context tree */}
         <DrawerContext.Provider value={drawerContext}>
           {documentScroll ? (
@@ -392,7 +396,7 @@ export function DrawerOverlayContent({
             <View style={StyleSheet.absoluteFill}>{layerContent}</View>
           )}
         </DrawerContext.Provider>
-      </FullWindowOverlay>
+      </ModalLayer>
     </Portal>
   );
 }

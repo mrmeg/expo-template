@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getAuthClient } from "../provider";
 import { rememberSignedIn } from "./sessionHint";
+import { resetAnalytics, setAnalyticsUser } from "@/client/lib/analytics";
 import { logDev } from "@/client/lib/devtools";
 
 export interface User {
@@ -27,7 +28,10 @@ interface AuthStore {
   state: AuthState;
   user: User | null;
   pendingVerificationEmail: string | null;
+  /** What `AuthScreen` says when it shows: a translation key, or a provider's own words. */
   error: string | null;
+  /** The last read could not tell whether there is a session (offline, throttled). */
+  sessionUnread: boolean;
 
   // Internal state for preventing loops
   isInitializing: boolean;
@@ -55,9 +59,20 @@ const INITIALIZE_THROTTLE_MS = 2000;
 let inflightInitialize: Promise<void> | null = null;
 /** A forced read requested while another was in flight. */
 let refreshQueued = false;
+/** Counts the sessions that ended. A read that started before the last one must not bring its user back. */
+let sessionsEnded = 0;
 
 export const useAuthStore = create<AuthStore>((set, get) => {
+  /** A read that a sign-out or an expiry overtook: what it found is no longer so. */
+  function dropRead(): void {
+    set(({ state }) => ({
+      state: state === "loading" ? "unauthenticated" : state,
+      isInitializing: false,
+    }));
+  }
+
   async function readSession(): Promise<void> {
+    const endedBefore = sessionsEnded;
     try {
       set({
         state: "loading",
@@ -70,12 +85,14 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       const client = await getAuthClient();
       const user = client ? await client.getCurrentUser() : null;
       logDev("Current user:", user);
+      if (endedBefore !== sessionsEnded) return dropRead();
 
       if (user) {
         set({
           user,
           state: "authenticated",
           error: null,
+          sessionUnread: false,
           isInitializing: false,
         });
       } else {
@@ -83,17 +100,23 @@ export const useAuthStore = create<AuthStore>((set, get) => {
           user: null,
           state: "unauthenticated",
           error: null,
+          sessionUnread: false,
           isInitializing: false,
         });
+        // Certain now, also when the store had no user to lose: a session that
+        // ended while the app was closed.
+        setAnalyticsUser(null);
       }
     } catch (error) {
-      logDev("No authenticated user found:", error);
-      set({
-        user: null,
-        state: "unauthenticated",
+      // The session could not be read, which does not end it: whoever was here still is.
+      logDev("Could not read the session:", error);
+      if (endedBefore !== sessionsEnded) return dropRead();
+      set(({ user }) => ({
+        state: user ? "authenticated" : "unauthenticated",
         error: null,
+        sessionUnread: true,
         isInitializing: false,
-      });
+      }));
     }
   }
 
@@ -115,6 +138,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     user: null,
     pendingVerificationEmail: null,
     error: null,
+    sessionUnread: false,
 
     // Internal state for preventing loops
     isInitializing: false,
@@ -142,7 +166,10 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       try {
         set({ state: "loading", error: null });
         const client = await getAuthClient();
+        // While the token still works: the last events belong to this person.
+        await resetAnalytics();
         await client?.signOut();
+        sessionsEnded += 1;
         set({
           user: null,
           state: "unauthenticated",
@@ -193,6 +220,10 @@ export async function initAuth() {
   useAuthStore.subscribe(({ state }, previous) => {
     if (state !== previous.state && state !== "loading") rememberSignedIn(state === "authenticated");
   });
+  // However they came or left, one person's unsent events must not go out with another's token.
+  useAuthStore.subscribe(({ user }, { user: before }) => {
+    if (before?.userId !== user?.userId) setAnalyticsUser(user?.userId ?? null);
+  });
 
   const client = await getAuthClient();
   if (!client) return;
@@ -217,11 +248,20 @@ export async function initAuth() {
       break;
 
     case "signedOut":
+      sessionsEnded += 1;
       setUser(null);
       break;
 
     case "sessionExpired":
-      setError("Session expired. Please sign in again.");
+      sessionsEnded += 1;
+      setUser(null);
+      // Also when the store had not read who it was.
+      setAnalyticsUser(null);
+      setError("errors.sessionExpired");
+      break;
+
+    case "signInFailed":
+      setError("errors.signInUnfinished");
       break;
     }
   });

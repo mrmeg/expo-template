@@ -5,7 +5,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.50.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.51.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -14,6 +14,55 @@ version, use that. Each half below works without the other: if npm does not have
 Upgrade in a branch of its own. The gains are on web; on iOS and Android this is a
 JavaScript change. `expo-ui` alone does not make the first visit smaller: six apps came out
 0 to 8 kB larger and no slower. Expect the saving from `expo-metro` and the optional steps.
+
+## What changes with 0.51.0
+
+For an app on `@mrmeg/expo-ui` only; the steps are below. No app code has to change for the
+app to build. These are the places to look at.
+
+**From 0.50.x**
+
+| Look at | Why | What to do |
+| --- | --- | --- |
+| A `Dialog` or `AlertDialog` whose content is a component of your own that scrolls (a list, a picker, a form with its own `ScrollView`) | The kit now scrolls a dialog that is too tall, and it cannot see inside your component. Two scrollers would be nested | `scrollable={false}` on `Dialog.Content`. A `ScrollView` or `FlatList` written directly in `Content` needs nothing |
+| A close button that places itself in the corner with `position: "absolute"` inside your own component | It is placed from the part that scrolls and sits about 12 px lower | `scrollable={false}`, or put the `position` in a plain `style` on a direct child of `Content` |
+| A dialog, alert or drawer opened by `open`, with no `Trigger` | On a phone the screen reader's focus lands anywhere when it closes, since the system does not say what had it before. On web the kit gives it back by itself, except in Safari | `returnFocusRef={buttonRef}` on `Dialog`, `AlertDialog` or `Drawer`, with the ref of the button that opened it. Not beside a `Trigger` |
+| Two buttons in a `View` with `flexDirection: "row"`, outside a dialog | They run off the screen at a large text size, as before: the kit cannot change your row | `<ButtonRow>` in place of the `View`, or `flexWrap: "wrap"` |
+| `Tabs`, and the titles of `Drawer.Header`, `EmptyState` and dialogs, at a large text size | Tab labels stop growing at 1.2 times their size, those titles at 2.4 times, and a drawer's title may take two lines, at the normal text size too | Nothing. On a dialog's title your own `maxFontSizeMultiplier` wins |
+| A `Button.Icon` whose `size` the app multiplies by the font scale itself | The kit now grows it, up to 1.5 times, so it grows twice | Drop the app's sum |
+| Jest tests that check the size of an icon, `Checkbox` or radio, and snapshots with one | React Native's Jest setup reports a font scale of 2, so they are 1.5 times as large there | Update them, or mock `useWindowDimensions` with `fontScale: 1` |
+| A layout that counts on the app being a direct child of `UIProvider`, on Android | `UIProvider` puts its children in a `View` with `flex: 1`, so TalkBack cannot read the page behind an overlay | Nothing, unless the app sits in a parent without a height |
+
+```tsx
+const deleteRef = useRef<View>(null);
+
+<Button ref={deleteRef} text="Delete" onPress={() => setOpen(true)} />
+<AlertDialog open={open} onOpenChange={setOpen} returnFocusRef={deleteRef}>…</AlertDialog>
+
+<Dialog open={picking} onOpenChange={setPicking} returnFocusRef={pickRef}>
+  <Dialog.Content scrollable={false}>
+    <ContactPicker />{/* has a FlatList inside */}
+  </Dialog.Content>
+</Dialog>
+```
+
+Workarounds the app can drop: a dialog's own `maxHeight` with a `ScrollView` around its text,
+`flexWrap` on a dialog's footer, and code that puts the focus back by hand on web.
+
+**From 0.47.x**, all of the above, and:
+
+| Look at | Why | What to do |
+| --- | --- | --- |
+| `client/icons.json` | 0.48.0 takes Lucide 1.93: 12 icons have a new name and some look a little different | `bunx expo-ui-icons`, and commit what it writes ([step 2.3](#2-mrmegexpo-ui)) |
+| A text field near the bottom of a screen on Android, inside the kit's `KeyboardAvoidingView` or `UIProvider` | The default went from `height` to `padding` (0.49.0) | Open the keyboard there once |
+| A test that looks for a labeled web `Select` as a `button` | It is a `combobox` (0.49.0) | Change the query |
+| The app's own Space key handler on a radio or toggle item, on web | The kit answers Space itself (0.48.0), so it is pressed twice | Remove the app's |
+| A `SelectTrigger` without a label | It warns in development (0.49.0) | `accessibilityLabel` with the field's name |
+| Menus and dialogs that stay open when the screen changes | They did before too; there is now a call for it | `closeFloatingOverlays()` ([step 2.4](#2-mrmegexpo-ui)) |
+| A translated app | New strings: `alert.ok`, `errorBoundary.title`, `.description` and `.retry` (0.48.0) | Add them |
+| A `SelectValue` with its own `size` or `style`, on web | They had no effect there and now do (0.49.0) | Look at it once |
+| A test that spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error or an `UploadQueue` row | The kit calls `announceForAccessibilityWithOptions` (0.48.0) | Spy on that |
+| `onOpenChange` on a `Drawer` or `BottomSheet` without `open` | It was never called and now is (0.50.0) | Read what it does |
 
 ## 1. Before you start
 
@@ -24,8 +73,8 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.50.1` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.49.0` never picks up 0.50. Then read the lockfile's diff: the install can also
+1. Set the range to `^0.51.0` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.50.0` never picks up 0.51. Then read the lockfile's diff: the install can also
    move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
    caret). That changes the native fingerprint, so put the old version back, or plan a
    build instead of an over-the-air update.
@@ -218,6 +267,41 @@ follow the "Consumer migration" sections of the
 - **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
 
 ## Template changes to carry into an existing app
+
+### Sign-in with the app's own face (needs `@mrmeg/expo-ui` 0.51.0)
+
+One layout for every step, a panel that says what an account is for, and a prompt over the
+current screen: a dialog on wide web, a sheet elsewhere. A kit update alone brings only the
+full-width code field. An app that never took the template's forms can take just that:
+`<InputOTP fullWidth label="…" />`.
+
+1. Take `client/features/auth/` with `signInFace.tsx`, `signInPrompt.ts` and
+   `components/`, `client/features/app/SignInPromptHost.tsx` and its line in
+   `RootLayout.tsx`, and the `auth`, `errors` and `signInFace` strings.
+2. Give it the app's face in `client/features/auth/signInFace.tsx`: the logo, and the panel.
+   `SIGN_IN_VISUAL` is gone from `firstRun.tsx`; what it held goes in `SignInPanel`, and
+   `<AuthScreen visual>` is no longer a prop.
+3. Where a button needs an account, call `openSignIn("Sign in to keep your list")` instead of
+   sending the person to another page. The prompt closes by itself once they are signed in.
+4. The last digit of a code now submits it, so drop a test step that also presses the button.
+
+### Events counted on the server (`@mrmeg/expo-analytics`)
+
+For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#analytics).
+
+1. Copy `core/analytics/`, `server/analytics/`, `app/api/analytics/` and
+   `client/lib/analytics/`, and put your own events in the two maps.
+2. List `analyticsTrack` in `server/ops/registry.ts`, and call `track(ctx, ...)` in each
+   handler that changes something.
+3. Call `startAnalytics` and `trackRoute` as `RootLayout.tsx` and `RouteIdentityObserver.tsx`
+   do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out,
+   and `setAnalyticsUser` when the signed-in person changes or is known to be gone, an expired
+   session included. Take the auth clients' `getCurrentUser` too: it rejects when it cannot read
+   the session, so being offline is not taken for signing out. Events with an owner go out only
+   with a token whose `sub` is that user id, as Cognito's and Clerk's are.
+4. Take `scripts/db.ts` and run `bun run db:install` on each deployment before the new server
+   takes traffic. Take `ANALYTICS_LIMIT` in `server/rateLimits.js` and `server/http/rateLimit.ts`,
+   and the pruning in `server/ops/runtime.ts`. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.
 
 ### Emails that follow the app's design (`@mrmeg/email` 0.2.0)
 

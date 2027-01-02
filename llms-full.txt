@@ -90,7 +90,8 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
 - `@mrmeg/expo-analytics` from `packages/analytics`: self-hosted first-party
   analytics (web and native trackers, ingest server, installable Postgres
   tables, product/retention/acquisition/web/revenue reports, admin dashboard).
-  Not used by the template app itself.
+  The template counts its domain events and screen views with it
+  (`server/analytics/`, `client/lib/analytics/`).
 - `@mrmeg/ops` from `packages/ops`: operation definitions (each server function
   declared once with zod input and output and who may call it), one handler
   each, and the transactional runtime that serves them to every caller (app,
@@ -698,18 +699,36 @@ Masters live in `assets/brand/`; `bun run brand:assets` renders every raster
 | `mark.svg` / `mark-dark.svg` | `public/email/logo.png` / `logo-dark.png` 96² | Email header logo, shown at 48 px (`server/email/brand.ts`); dark is for clients that honour the dark layer |
 
 The showcase's sample avatar `require`s `icon.png`, so it follows the mark
-automatically. The auth screen shows the app's name, not the mark. `__tests__/brandAssets.test.ts` pins the
+automatically. Sign-in shows the mark until the app has a name, then the name ([First run and sign-in](#first-run-and-sign-in)). `__tests__/brandAssets.test.ts` pins the
 sizes and the config wiring.
 
 ## First run and sign-in
 
-Both show a real piece of the product or nothing. They start empty in
-`client/features/app/firstRun.tsx`: `FIRST_RUN_PAGES` (iOS and Android) and
-`SIGN_IN_VISUAL`. Fill them with something the app has, such as today's list or
-a photo of the place. Give
-it a heading that says what it is ("Free lanes today"); rows with no heading look
-pasted in. Leave out a page that has nothing to show: an icon over a
-heading and a gray sentence is the first screen of every generated app.
+Both show a real piece of the product or nothing.
+
+**First run:** `FIRST_RUN_PAGES` in `client/features/app/firstRun.tsx` (iOS and Android)
+starts empty. Fill it with something the app has, such as today's list or a photo of the
+place. Give it a heading that says what it is ("Free lanes today"); rows with no heading
+look pasted in. Leave out a page that has nothing to show: an icon over a heading and a
+gray sentence is the first screen of every generated app.
+
+**Sign-in:** its face is one file, `client/features/auth/signInFace.tsx`, which the page,
+the dialog and the sheet all read:
+
+- `SignInLockup` is the logo or name over the form. A named app starts with its name.
+- `SignInPanel` says what an account is for, beside the form or under it on a phone. A named
+  app starts with none. Use a real piece of the product, or `AccountKeeps` with one to three
+  things an account really keeps today. No promises, no feature list.
+
+What the forms hold to, so that every step looks like the same page:
+
+- One filled button per step. The first step is the email field and nothing competes with it;
+  password, new account and reset are text links under it.
+- Title, field, button and links share one left edge and one width. Fields and the button are
+  48 tall, and a step never changes the width.
+- An error stands with the field or form it is about, names the problem and says what to do.
+- `openSignIn(title)` asks over the current screen, with a title in that screen's words
+  ("Sign in to keep your list"): a dialog on web from 768 wide, a sheet elsewhere.
 
 ## Looks
 
@@ -755,7 +774,8 @@ Package details are in
 5. Treatments: `setTreatments` (or a look's `treatments`) for the selection,
    switch, eyebrow, focus ring, and elevation styling.
 6. Wordmark: `client/features/navigation/Wordmark.tsx` shows the app's name once
-   `.env` has one. Put the logo there.
+   `.env` has one. Put the logo there. Sign-in has its own, with the
+   panel beside the form: `client/features/auth/signInFace.tsx`.
 7. Email: the brand in `server/email/brand.ts` reads `.env`, so set
    `EXPO_PUBLIC_APP_URL` (the public https origin that serves
    `public/email/logo.png`), `SES_FROM_EMAIL`, `SUPPORT_EMAIL`,
@@ -1290,7 +1310,7 @@ current release. Follow it top to bottom from the app's repo; it needs nothing f
 this one. An app that has neither package, or is on Expo 55 or older, starts with the
 [migration guide](migration-guide.md).
 
-Current: `@mrmeg/expo-ui` **0.50.1** and `@mrmeg/expo-metro` **0.3.0**. A version can be
+Current: `@mrmeg/expo-ui` **0.51.0** and `@mrmeg/expo-metro` **0.3.0**. A version can be
 named here before npm has it, so check first: `npm view @mrmeg/expo-ui version` and
 `npm view @mrmeg/expo-metro version`. If npm has an older `expo-ui` patch of the same minor
 version, use that. Each half below works without the other: if npm does not have
@@ -1299,6 +1319,55 @@ version, use that. Each half below works without the other: if npm does not have
 Upgrade in a branch of its own. The gains are on web; on iOS and Android this is a
 JavaScript change. `expo-ui` alone does not make the first visit smaller: six apps came out
 0 to 8 kB larger and no slower. Expect the saving from `expo-metro` and the optional steps.
+
+## What changes with 0.51.0
+
+For an app on `@mrmeg/expo-ui` only; the steps are below. No app code has to change for the
+app to build. These are the places to look at.
+
+**From 0.50.x**
+
+| Look at | Why | What to do |
+| --- | --- | --- |
+| A `Dialog` or `AlertDialog` whose content is a component of your own that scrolls (a list, a picker, a form with its own `ScrollView`) | The kit now scrolls a dialog that is too tall, and it cannot see inside your component. Two scrollers would be nested | `scrollable={false}` on `Dialog.Content`. A `ScrollView` or `FlatList` written directly in `Content` needs nothing |
+| A close button that places itself in the corner with `position: "absolute"` inside your own component | It is placed from the part that scrolls and sits about 12 px lower | `scrollable={false}`, or put the `position` in a plain `style` on a direct child of `Content` |
+| A dialog, alert or drawer opened by `open`, with no `Trigger` | On a phone the screen reader's focus lands anywhere when it closes, since the system does not say what had it before. On web the kit gives it back by itself, except in Safari | `returnFocusRef={buttonRef}` on `Dialog`, `AlertDialog` or `Drawer`, with the ref of the button that opened it. Not beside a `Trigger` |
+| Two buttons in a `View` with `flexDirection: "row"`, outside a dialog | They run off the screen at a large text size, as before: the kit cannot change your row | `<ButtonRow>` in place of the `View`, or `flexWrap: "wrap"` |
+| `Tabs`, and the titles of `Drawer.Header`, `EmptyState` and dialogs, at a large text size | Tab labels stop growing at 1.2 times their size, those titles at 2.4 times, and a drawer's title may take two lines, at the normal text size too | Nothing. On a dialog's title your own `maxFontSizeMultiplier` wins |
+| A `Button.Icon` whose `size` the app multiplies by the font scale itself | The kit now grows it, up to 1.5 times, so it grows twice | Drop the app's sum |
+| Jest tests that check the size of an icon, `Checkbox` or radio, and snapshots with one | React Native's Jest setup reports a font scale of 2, so they are 1.5 times as large there | Update them, or mock `useWindowDimensions` with `fontScale: 1` |
+| A layout that counts on the app being a direct child of `UIProvider`, on Android | `UIProvider` puts its children in a `View` with `flex: 1`, so TalkBack cannot read the page behind an overlay | Nothing, unless the app sits in a parent without a height |
+
+```tsx
+const deleteRef = useRef<View>(null);
+
+<Button ref={deleteRef} text="Delete" onPress={() => setOpen(true)} />
+<AlertDialog open={open} onOpenChange={setOpen} returnFocusRef={deleteRef}>…</AlertDialog>
+
+<Dialog open={picking} onOpenChange={setPicking} returnFocusRef={pickRef}>
+  <Dialog.Content scrollable={false}>
+    <ContactPicker />{/* has a FlatList inside */}
+  </Dialog.Content>
+</Dialog>
+```
+
+Workarounds the app can drop: a dialog's own `maxHeight` with a `ScrollView` around its text,
+`flexWrap` on a dialog's footer, and code that puts the focus back by hand on web.
+
+**From 0.47.x**, all of the above, and:
+
+| Look at | Why | What to do |
+| --- | --- | --- |
+| `client/icons.json` | 0.48.0 takes Lucide 1.93: 12 icons have a new name and some look a little different | `bunx expo-ui-icons`, and commit what it writes ([step 2.3](#2-mrmegexpo-ui)) |
+| A text field near the bottom of a screen on Android, inside the kit's `KeyboardAvoidingView` or `UIProvider` | The default went from `height` to `padding` (0.49.0) | Open the keyboard there once |
+| A test that looks for a labeled web `Select` as a `button` | It is a `combobox` (0.49.0) | Change the query |
+| The app's own Space key handler on a radio or toggle item, on web | The kit answers Space itself (0.48.0), so it is pressed twice | Remove the app's |
+| A `SelectTrigger` without a label | It warns in development (0.49.0) | `accessibilityLabel` with the field's name |
+| Menus and dialogs that stay open when the screen changes | They did before too; there is now a call for it | `closeFloatingOverlays()` ([step 2.4](#2-mrmegexpo-ui)) |
+| A translated app | New strings: `alert.ok`, `errorBoundary.title`, `.description` and `.retry` (0.48.0) | Add them |
+| A `SelectValue` with its own `size` or `style`, on web | They had no effect there and now do (0.49.0) | Look at it once |
+| A test that spies on `AccessibilityInfo.announceForAccessibility` for a `TextInput` error or an `UploadQueue` row | The kit calls `announceForAccessibilityWithOptions` (0.48.0) | Spy on that |
+| `onOpenChange` on a `Drawer` or `BottomSheet` without `open` | It was never called and now is (0.50.0) | Read what it does |
 
 ## 1. Before you start
 
@@ -1309,8 +1378,8 @@ JavaScript change. `expo-ui` alone does not make the first visit smaller: six ap
 
 ## 2. `@mrmeg/expo-ui`
 
-1. Set the range to `^0.50.1` and install. Below 1.0 a caret stops at the minor version,
-   so `^0.49.0` never picks up 0.50. Then read the lockfile's diff: the install can also
+1. Set the range to `^0.51.0` and install. Below 1.0 a caret stops at the minor version,
+   so `^0.50.0` never picks up 0.51. Then read the lockfile's diff: the install can also
    move a native module, such as `expo-glass-effect` (`expo-router` asks for it with a
    caret). That changes the native fingerprint, so put the old version back, or plan a
    build instead of an over-the-air update.
@@ -1503,6 +1572,41 @@ follow the "Consumer migration" sections of the
 - **0.35.0** makes the Refined look (Geist, neutral greys, radius 8 controls) the default, and `applyLook(classicLook)` keeps the old one (see [Consumer migration to 0.35.0](migration-guide.md#consumer-migration-to-0350)).
 
 ## Template changes to carry into an existing app
+
+### Sign-in with the app's own face (needs `@mrmeg/expo-ui` 0.51.0)
+
+One layout for every step, a panel that says what an account is for, and a prompt over the
+current screen: a dialog on wide web, a sheet elsewhere. A kit update alone brings only the
+full-width code field. An app that never took the template's forms can take just that:
+`<InputOTP fullWidth label="…" />`.
+
+1. Take `client/features/auth/` with `signInFace.tsx`, `signInPrompt.ts` and
+   `components/`, `client/features/app/SignInPromptHost.tsx` and its line in
+   `RootLayout.tsx`, and the `auth`, `errors` and `signInFace` strings.
+2. Give it the app's face in `client/features/auth/signInFace.tsx`: the logo, and the panel.
+   `SIGN_IN_VISUAL` is gone from `firstRun.tsx`; what it held goes in `SignInPanel`, and
+   `<AuthScreen visual>` is no longer a prop.
+3. Where a button needs an account, call `openSignIn("Sign in to keep your list")` instead of
+   sending the person to another page. The prompt closes by itself once they are signed in.
+4. The last digit of a code now submits it, so drop a test step that also presses the button.
+
+### Events counted on the server (`@mrmeg/expo-analytics`)
+
+For an app on `@mrmeg/ops` with a database. See [Analytics](server-guide.md#analytics).
+
+1. Copy `core/analytics/`, `server/analytics/`, `app/api/analytics/` and
+   `client/lib/analytics/`, and put your own events in the two maps.
+2. List `analyticsTrack` in `server/ops/registry.ts`, and call `track(ctx, ...)` in each
+   handler that changes something.
+3. Call `startAnalytics` and `trackRoute` as `RootLayout.tsx` and `RouteIdentityObserver.tsx`
+   do. In `authStore.ts`, call `resetAnalytics` before the auth provider signs out,
+   and `setAnalyticsUser` when the signed-in person changes or is known to be gone, an expired
+   session included. Take the auth clients' `getCurrentUser` too: it rejects when it cannot read
+   the session, so being offline is not taken for signing out. Events with an owner go out only
+   with a token whose `sub` is that user id, as Cognito's and Clerk's are.
+4. Take `scripts/db.ts` and run `bun run db:install` on each deployment before the new server
+   takes traffic. Take `ANALYTICS_LIMIT` in `server/rateLimits.js` and `server/http/rateLimit.ts`,
+   and the pruning in `server/ops/runtime.ts`. Set `EXPO_PUBLIC_ANALYTICS_ENABLED=true` where the app is built.
 
 ### Emails that follow the app's design (`@mrmeg/email` 0.2.0)
 
@@ -2026,7 +2130,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 
 # Button
 
-- Components: `Button`, `ButtonText`, `ButtonIcon`
+- Components: `Button`, `ButtonText`, `ButtonIcon`, `ButtonRow`
 - Use for: Commands and CTAs
 - Instead of: Pressable plus custom text styling
 
@@ -2036,6 +2140,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Short buttons reach 44 pt (48 dp on Android) through vertical-only `hitSlop` on native, so neighbors in a row never overlap sideways, and through a transparent hit extender inside the drawn box on web; a `hitSlop` you pass replaces both. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it and turns off the default slop and extender so they do not stack (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
 - A button is as wide as its content and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `fullWidth` to stretch it, or `style={{ alignSelf }}` to place it whatever the parent says.
 - A button whose `style` is measured against its parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`) does not follow the parent's `alignItems`; it sits at the start unless you also pass `alignSelf`. `style` lands on the drawn surface, so `flex: 1` does not share a row between two buttons: each stays as wide as its label. For equal halves, put each `fullWidth` button in a `View` with `flex: 1`.
+- Put buttons that stand beside each other in a `ButtonRow`. In a plain `View` row they run off the screen at a large text size; `ButtonRow` puts them under each other at full width when they do not fit, in the order you wrote them. It takes a `View`'s props: `style={{ justifyContent: "flex-end" }}` places the row at the end. A row with a `flexWrap` or `flexDirection` of its own is left alone. Children with `flex: 1` shrink to the row and so never count as too wide. It measures again when the window, the text size or a label written in it changes; a label that changes inside a component of your own is not seen. Server HTML has the row, which stacks once the page is interactive. `Dialog.Footer` and `AlertDialog.Footer` do this by themselves.
 
 ---
 
@@ -2110,6 +2215,12 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - On iOS both dialogs present through React Native's `Modal`, so they stack above any screen, native modal or sheet that contains them; `portalHost` applies on Android and web only. The `Modal` stays presented, and blocks touches to the screen, until the exit fade ends.
 - On iOS, `Drawer`, `Popover`, `Select`, `DropdownMenu` and `Tooltip` draw in react-native-screens' `FullWindowOverlay`, which has no view controller. There, `@expo/ui` controls (`TextInput`, `Slider`, `SegmentedControl`) render as empty, unfocusable boxes, and a `Dialog` has nothing to present from. Keep those controls out of the overlays, and render the `Dialog` at screen level, opened from the item's `onPress`.
 - The dialog owns keyboard avoidance and tap-away dismissal on iOS and Android: its content sits outside the root avoidance, so it brings its own. Another `KeyboardAvoidingView` inside pads twice, and `DismissKeyboard` inside adds nothing. `useKeyboardAvoidance()` is `true` inside dialog content (`false` on web, which has no software keyboard). A tap on the card's dead space hides the keyboard on release, a `Dialog` backdrop tap closes the dialog and the keyboard, and buttons and fields still fire on the first tap.
+- A dialog is at most 85% of the safe area, less the keyboard. When its content is taller, `Dialog.Header` and `Dialog.Footer` (the first and last direct child) stay and what is between them scrolls; in an alert the description scrolls. When those two leave it no room, the whole card scrolls. So add no `ScrollView` of your own.
+- The kit adds no scroller of its own when it sees a vertical `ScrollView` or list in the JSX you give `Content`, also inside a `View`: that one scrolls and needs `flexShrink: 1`, and keeping the header and footer short is then up to you. It decides once, when the dialog opens, so a list that appears later ends up inside the kit's scroller. A card with a `height` or `minHeight` of its own always scrolls as a whole, its buttons too, and so does one with a `maxHeight` in `%` or `vh`.
+- The kit cannot see into a component of yours. Pass `scrollable={false}` on `Content` for one that scrolls by itself, for a list that comes later, and for one that places itself against the card (a close button with `position: "absolute"` inside your `<CloseButton />`, or with a `style` function): otherwise its place is counted from the part that scrolls, 12 px or more off. Or put the `position` in a plain `style` on a direct child. `scrollable` (true) has the kit scroll a form that holds a small scroller of its own. With `asChild` the card is yours, its height too.
+- Put the buttons in `Dialog.Footer` one by one. It cannot stack two that share a `View` or a component of yours.
+- Buttons in `Dialog.Footer` that do not fit in a row stack at full width, the last one first (in an alert `Action` first, `Cancel` last). Write them in row order, the confirming one last, and do not build a column of your own: a footer with its own `flexDirection` or `flexWrap` is left alone.
+- A dialog opened by `open` alone, without a `Trigger`, needs `returnFocusRef` on `Dialog` or `AlertDialog`: the ref of the button that opened it. iOS and Android do not say which view had the screen reader's focus, so without it the system chooses where it lands. The web goes back to the element that had the focus (for a menu item, the menu's trigger; for a button in a dialog that has closed, what opened that dialog), but Safari does not focus a button that is clicked. The ref must still be on screen when the dialog closes. Do not pass it beside a `Trigger`, which gets the focus back by itself.
 - Hardware back (and the TV menu key) calls the root's `onOpenChange(false)`. On Android and web the content renders inline into the portal host.
 - On web, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip` load their shared engine in one chunk, once the page is idle or sooner when a visitor hovers, focuses or presses a trigger or `open` turns true (with Save-Data, only then). A failed fetch logs once to `console.error`, keeps the trigger and page intact, and retries on the next press or state open; call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when idle to fetch the chunk early; it never leaves an unhandled rejection, and resolves at once on native.
 - An open dialog stays open when the screen changes, unless the app calls `closeFloatingOverlays({ dialogs: true })` on a pathname change (`@mrmeg/expo-ui/lib/floatingOverlays`). It then closes as if the user had, so one whose app keeps `open` true stays.
@@ -2154,6 +2265,8 @@ Its scroll view centres the content and scrolls when the content is taller than 
 ```
 
 An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. A modal opened over it (a `BottomSheet`, a `MediaViewer`, a React Native `Modal` or another drawer) takes Escape first. On web, opening an overlay drawer moves keyboard focus inside the panel, traps `Tab` and `Shift+Tab` inside it, hides the page behind it from screen readers (`aria-hidden="true"`), and restores focus to the element that opened it on close if it is still on the page. The `rail` variant is docked, not modal, so none of these apply to it.
+
+On iOS and Android an open overlay drawer takes the screen reader's focus, and the page behind it is out of its reach. On close the focus goes back to `Drawer.Trigger`. A drawer opened by `open` alone has no trigger, so the system chooses where the focus lands: use `Drawer.Trigger` where a button opens it, or pass that button's ref as `returnFocusRef` on `Drawer`.
 
 `Drawer.Close` and `Drawer.ToggleCollapse` default their accessible names through `configureExpoUiI18n` (`drawer.close`, `drawer.collapseSidebar`, `drawer.expandSidebar`), and the backdrop uses `drawer.closeDrawer`; pass `accessibilityLabel` to override a control's name, and `backdropLabel` to `Drawer.Content` for the backdrop's.
 
@@ -2342,6 +2455,12 @@ One component for the whole code, in place of a row of separate inputs.
 The hidden input and digit cells read their accessible names through `configureExpoUiI18n` (`otp.input` and `otp.digit`); pass `accessibilityLabel` to name the input yourself, and `cellLabel={(position, total) => …}` to name the cells.
 
 Cells draw their edge in `input`, like `TextInput`. `cellStyle` styles every cell (`borderColor`, `borderWidth`, `borderRadius`, `backgroundColor`) and `focusedStyle`, the name `TextInput` uses, is merged over it on the cell that takes the next digit while the code is focused; the error color still wins over a `borderColor` you set.
+
+In a form, pass `fullWidth`: the cells share the container's width at touch-target height, so eight fit a 320 pt phone and six line up with the form's fields and button. The real text field then lies over the cells, so a long press offers Paste, "1234 5678" pastes whole, and a screen reader meets one field in place of a row of buttons (`cellLabel` is not used). `label` draws a label above the cells and names the input; `testID`, `onSubmitEditing` and `returnKeyType` go to the text field.
+
+```tsx
+<InputOTP fullWidth label="Sign-in code" length={8} value={code} onChangeText={setCode} onComplete={signIn} />
+```
 
 ---
 
@@ -3440,8 +3559,9 @@ export const tracker = createNativeTracker<AppEvents>({
 });
 ```
 
-On native, record routes with `tracker.screen(usePathname())` in a root-layout
-effect. Web pageviews come from the History API already.
+On native, record routes with `tracker.screen(pattern)` in a root-layout effect,
+where `pattern` is expo-router's `useSegments()` joined with `/` (`/gate/[token]`),
+not `usePathname()`, which holds the token. Web pageviews come from the History API already.
 
 ## Rules that are easy to get wrong
 
@@ -3449,6 +3569,8 @@ effect. Web pageviews come from the History API already.
   attributes events with `resolveUserId(request)` from your session cookie or
   bearer token (`headers` on the tracker). Cross-origin web posts need
   `allowedOrigins`.
+- The ingest endpoint is public. If your server counts events with `track()`, set
+  `clientEvents` to the names your trackers send, or anyone can post the others.
 - The dashboard and every `/api/*` route answer 404 until `isAdmin` returns true
   for the request. Supply `isAdmin`; there is no other switch.
 - Event names are lowercase snake case, `^[a-z][a-z0-9_]*$`, at most 64
@@ -3479,7 +3601,10 @@ effect. Web pageviews come from the History API already.
 - Writing your own SQL against the tables: bind arrays and objects as one JSON
   string cast `$1::text::jsonb`, never `$1::jsonb` (postgres.js double-encodes
   it). Every row has `app_id`; filter on it.
-- Sign-out: `await tracker.reset()` before dropping the auth token. Consent:
+- Sign-out: `await tracker.reset()`, then `await tracker.discard()`, before
+  dropping the auth token: `reset()` leaves queued what it could not send, and
+  the next user's token would carry it. Call `discard()` too when the user
+  changes or the session expires. Consent:
   `enabled: false` attaches nothing (no History wrapping, listeners, AppState,
   timers, storage or requests) until `setEnabled(true)`;
   `tracker.setEnabled(false)` drops the queue and detaches again.
@@ -3489,6 +3614,51 @@ effect. Web pageviews come from the History API already.
   `x-forwarded-for` hop, then `x-real-ip`; each is only as trustworthy as the
   proxy that sets it. Behind no such proxy, pass `clientIp`, or every
   cookieless visitor with one user agent hashes to one id.
+
+## With `@mrmeg/ops`
+
+Count a domain event in the operation's handler, not on the screen, so a call
+from the app, an assistant or a widget is one event of one kind. Queue it as an
+effect: it is delivered only if the write commits, at least once, and the outbox
+row id (`meta.id`) as the event `id` makes a redelivery a duplicate.
+
+```ts
+type ServerEvents = { task_completed: { task_id: string } };   // handlers only
+type ClientEvents = { screen_viewed: { screen: string } };     // createWebTracker<ClientEvents>(...)
+
+export const analyticsTrack = defineEffect({
+  name: "analytics.track",
+  input: z.object({
+    name: z.string(),
+    userId: z.string().nullable(),
+    properties: z.record(z.string(), z.unknown()),
+    occurredAt: z.iso.datetime(),
+  }),
+  handler: async (input, meta) => {
+    await analytics.track({
+      id: meta.id, name: input.name, userId: input.userId, props: input.properties, ts: input.occurredAt,
+    });
+  },
+});
+
+// In a handler, after the write:
+ctx.effects.enqueue(analyticsTrack, {
+  name: "task_completed",
+  userId: ctx.identity.subject,
+  properties: { task_id: task.id, surface: ctx.caller.surface },
+  occurredAt: ctx.now().toISOString(),
+});
+```
+
+- List the effect in the runtime's `effects`.
+- Type the client tracker with `ClientEvents` alone, so a screen cannot send a
+  domain event, and pass the same names as `clientEvents`, so nobody else can.
+- Raise the effect's `maxAttempts`: the default of 8 gives an event up after two
+  minutes without a database.
+- Pass `ts`: a retried delivery can come long after the call.
+- On a postgres.js client that Drizzle also uses, `Date` parameters throw
+  (Drizzle turns off that client's date serializers). Convert them to ISO strings
+  in the `SqlClient`, or give analytics its own client.
 
 ## Reports
 
@@ -4834,6 +5004,7 @@ Reference for replicating this template's server stack — server-rendered web o
 | Database (Postgres, off without `DATABASE_URL`) | `server/db/client.ts`, `server/db/schema.ts`, `server/db/migrate.ts`, `drizzle/`, `drizzle.config.ts`, `scripts/db.ts`, `scripts/db-local.sh` |
 | Operations: definitions, handlers, runtime, route | `core/` (`core/tasks/operations.ts`), `server/tasks/`, `server/ops/` (`ops.ts`, `identity.ts`, `registry.ts`, `runtime.ts`, `http.ts`, `loader.ts`), `app/api/ops/[...op]+api.ts` |
 | Operations on the client | `client/lib/ops/` (`client.ts`, `mutations.ts`, `updateRequired.ts`), `client/logic/tasks/`, `client/features/tasks/`, `client/features/app/UpdateRequiredGate.tsx` |
+| Analytics | `core/analytics/events.ts`, `server/analytics/` (`server.ts`, `track.ts`, `http.ts`), `app/api/analytics/[...path]+api.ts`, `client/lib/analytics/` |
 | Database suites | `test/db.ts` (harness), `server/**/__tests__/*.db.test.ts` |
 
 Route `/server-alpha` demos four patterns: `loader-overview` (a static route's loader supplies its page data), `dynamic-loader` (a param'd route fetches its API route instead of declaring a loader), `api-route` (parsing and mutations), `middleware` (request-scoped headers only).
@@ -5010,7 +5181,7 @@ One policy, in `server/api/shared/cors.ts`, behind every CORS header the app sen
 
 ### Rate Limits
 
-- Buckets come from `server/rateLimits.js`: general 500/15 min (all `/api`), media signer 60/min (`/api/media/getUploadUrl`), strict 10/min (both billing session routes; the Stripe webhook is excluded, since it bursts retries faster and its signature check gates abuse). The limiters stack. `/api/ops/*` is in the general bucket only: one route serves every operation, so a path cannot tell them apart, and a per-operation limit is the definition's `rateLimit` (see [Operations](#operations)), counted per user or per client address; `server/__tests__/rateLimits.test.js` fails when a scoped path names `/api/ops`. The address for `per: "ip"` is the one this server resolved and set in `X-Template-Client-Address`; the `/api/ops` route trusts that header only in a process `createHandler` built (it marks the process), so under `expo start` or `expo serve`, where nothing strips a client's copy, there is no address and `per: "ip"` counts nothing. `server/__tests__/rateLimits.test.js` fails when a listed path names no route under `app/api`, since dead entries read like protection.
+- Buckets come from `server/rateLimits.js`: general 500/15 min (all `/api` but analytics), analytics 1000/15 min (`/api/analytics`, instead of the general one, so trackers and the app's own requests cannot use up each other's), media signer 60/min (`/api/media/getUploadUrl`), strict 10/min (both billing session routes; the Stripe webhook is excluded, since it bursts retries faster and its signature check gates abuse). The other limiters stack with the general one. `/api/ops/*` is in the general bucket only: one route serves every operation, so a path cannot tell them apart, and a per-operation limit is the definition's `rateLimit` (see [Operations](#operations)), counted per user or per client address; `server/__tests__/rateLimits.test.js` fails when a scoped path names `/api/ops`. The address for `per: "ip"` is the one this server resolved and set in `X-Template-Client-Address`; the `/api/ops` route trusts that header only in a process `createHandler` built (it marks the process), so under `expo start` or `expo serve`, where nothing strips a client's copy, there is no address and `per: "ip"` counts nothing. `server/__tests__/rateLimits.test.js` fails when a listed path names no route under `app/api`, since dead entries read like protection.
 - Buckets are keyed by client address: the direct peer by default, because any client can send `X-Forwarded-For`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies in front that append to `X-Forwarded-For` — `1` for a single load balancer (`true` means 1); the client is the entry that many places from the right, and entries further left are ignored. Leave it unset without a proxy, or every client could pick its own bucket; set it behind one, or every user shares the proxy's bucket. An invalid value logs a warning at startup and trusts none.
 - Memory is bounded: each limiter keeps at most `MAX_BUCKETS_PER_LIMITER` buckets (50,000, about 150 bytes each), sweeps expired ones as new ones are created, and evicts the oldest at the cap, restarting that client's count.
 - A limited request gets 429 `{ "error": … }` with `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (seconds until the window resets), and `Retry-After`.
@@ -5101,14 +5272,14 @@ All three can coexist in one folder (`index` for the collection, `[id]`/`[action
 
 Postgres, off without env like auth, billing and media. `server/db/client.ts` builds the postgres.js pool and the Drizzle instance from `DATABASE_URL` on first use and keeps them on `globalThis` (each route and loader is its own bundle, and one process should hold one pool); with the variable unset or blank `getDatabase()` returns null and nothing connects, so importing it never throws. `DATABASE_POOL_MAX` caps the pool (default 10).
 
-**One schema, one login role.** On a shared Postgres (the apps-db) each app gets one schema and one login role whose `search_path` is that schema, and nothing else. Everything here follows the connection's `search_path`: the tables in `server/db/schema.ts` are unqualified, `bun run db:migrate` keeps its journal (`__drizzle_migrations`, drizzle-kit's format) in `current_schema()` instead of drizzle-kit's separate `drizzle` schema, which would need CREATE on the whole database, and `@mrmeg/ops`' `install()` creates its `ops_*` tables there too. Give the role CREATE and USAGE on its schema, and no more.
+**One schema, one login role.** On a shared Postgres (the apps-db) each app gets one schema and one login role whose `search_path` is that schema, and nothing else. Everything here follows the connection's `search_path`: the tables in `server/db/schema.ts` are unqualified, `bun run db:migrate` keeps its journal (`__drizzle_migrations`, drizzle-kit's format) in `current_schema()` instead of drizzle-kit's separate `drizzle` schema, which would need CREATE on the whole database, and `bun run db:install` creates the `ops_*` and `analytics_*` tables there too. Give the role CREATE and USAGE on its schema, and no more.
 
 | Command | Does |
 |---|---|
 | `bun run db:local` | A scratch cluster (`initdb` + `pg_ctl` from Homebrew, no Docker) in the ignored `.pg/`, on `127.0.0.1:54481` with no Unix socket; prints `DATABASE_URL` (database `template`) and `TEMPLATE_TEST_DATABASE_URL` (`template_test`). `down`, `status`, `destroy`, `url`, `test-url` |
 | `bunx drizzle-kit generate --name <change>` | A migration under `drizzle/` from `server/db/schema.ts` (`drizzle.config.ts`); needs no database |
 | `bun run db:migrate` | Apply pending migrations in one transaction under an advisory lock (`server/db/migrate.ts`) |
-| `bun run db:install` | Create or upgrade the `@mrmeg/ops` tables (`install()`); idempotent, safe on every deploy |
+| `bun run db:install` | Create or upgrade the tables of `@mrmeg/ops` and `@mrmeg/expo-analytics` (each package's `install()`); idempotent, safe on every deploy |
 
 Nothing migrates or installs on boot: run both on deploy, before the new server takes traffic. The database suites (`*.db.test.ts`, harness `test/db.ts`) run against `TEMPLATE_TEST_DATABASE_URL`, each in a throwaway schema it migrates and installs; they skip without it, fail without it under `REQUIRE_TEST_DB=1` (CI), and refuse a non-loopback host or a database name without `test`.
 
@@ -5133,9 +5304,24 @@ Every server function the app adds is an operation (`@mrmeg/ops`, [`packages/ops
 
 **The client.** `client/lib/ops/client.ts` is the one `createOpsClient`: request URLs resolve like every `/api/*` request (`client/lib/api/apiOrigin.ts`), the token comes from `client/lib/api/authToken.ts`, `X-App-Version` and `X-App-Platform` drive the minimum-version gate, and answers are checked against their definition in development. `createQueryClient` (`client/lib/queryClient.ts`) has a `MutationCache` that invalidates each successful mutation's `meta.invalidates`, which `opMutation` fills from the write's `invalidates`. `opJournaledMutation` (`client/lib/ops/mutations.ts`) keeps the journal id for `opsClient.undo(journalId)`. The first `update_required` refusal sets `client/lib/ops/updateRequired.ts`, and `UpdateRequiredGate` covers the app with an update screen linking to `updateUrl` from `app.config`; the gate imports the client only then, so the eager bundle stays free of it.
 
-**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
+**The demo domain, tasks.** `tasks.board` (read): the open and done sections with counts, each row with `id`, `title`, `doneAt`, `canEdit`. `tasks.create`; `tasks.complete` and `tasks.reopen` (undoable, each the other's inverse, guarded by the task's `version`; complete queues the `tasks.completed` effect, which logs; every write that changes something also [counts an event](#analytics)); `tasks.remove` (a delete; from outside the app it waits for approval); `tasks.addSamples` (an action running `tasks.create` three times with `ctx.run`). The writes list `invalidates: [tasksBoard]`, and a write on a task that is missing, or someone else's, refuses `task_not_found`. Complete, reopen and remove list the `assistant` surface, so they are the assistant's tools. `server/tasks/__tests__/*.db.test.ts` and `server/ops/__tests__/http.db.test.ts` cover every handler, cross-user access, the tool list, the route and the loader against Postgres.
 
 **Adding one.** `bun run generate operation <domain.verb> [--kind read|create|update|delete]` writes the definition (`core/<domain>/operations.ts`, appended for an existing domain), a handler (`server/<domain>/<verb>.ts`), a database test, and its registry line; `bun run generate screen <Name> --read <domain.verb>` scaffolds a screen over a read. A released definition only changes by addition: `bun run ops:snapshot:check` (a verify gate) compares `core/index.ts` against `core/operations.snapshot.json`; run `bun run ops:snapshot` on release and commit it.
+
+## Analytics
+
+`@mrmeg/expo-analytics` on the app's own database, so an action is counted once whichever surface made it. `core/analytics/events.ts` holds both maps, and which one a name is in says who sends it:
+
+| Map | Sent by | How |
+|---|---|---|
+| `ServerEvents`: what happened to the data (`task_completed`) | The operation's handler | `track(ctx, name, properties)` from `server/analytics/track.ts` |
+| `ClientEvents`: what only the screen knows (`screen_viewed`, `undo_pressed`) | The screen | `useScreenViewed(screen)` and `track(name, properties)` from `client/lib/analytics` |
+
+**On the server.** `track` queues the `analytics.track` effect with the caller's user id, their `surface` (added to the properties) and the time of the call. The effect is delivered only if the handler's transaction commits, and again if a delivery fails; the outbox row's id is the event's id, so a second delivery is dropped. Call it where something changed, not in a branch that changed nothing. `server/analytics/server.ts` builds the analytics server on the database's own pool, null without `DATABASE_URL`. A deployment runs `bun run db:install` before the new server takes traffic: without the `analytics_*` tables the writes still succeed, but their events wait in the outbox. Each is tried 36 times over about a day (`TRACK_MAX_ATTEMPTS`) and is lost after that. Events and sessions older than 400 days are deleted every hour, beside the operations' own pruning (`server/analytics/prune.ts`).
+
+**In the client.** `EXPO_PUBLIC_ANALYTICS_ENABLED=true`, read at build time, turns the trackers on; blank, they never load and send nothing. The client cannot see whether the server has a database, which is why it is a flag of its own. With the flag on and no database, `/api/analytics/e` answers 404 `{ "error": "analytics_not_configured" }` to the first batch and the tracker turns itself off; any other 404 is tried again. The root layout starts it after mounting, once the browser is idle, and it loads as its own chunk; what screens reported before that is kept and sent. The web tracker is cookieless. Each route is a `$pageview` on web and a `$screen` on native, reported by `RouteIdentityObserver.tsx` as its pattern (`/looks/[id]`), because an address can carry a token; requests from native go to `EXPO_PUBLIC_API_URL` like every other. Signing out sends what is queued while the token still works, for at most 1.5 seconds, and drops the rest. Unsent events are also dropped when the session expires or the signed-in person changes, so nobody's go out with the next person's token. On native, where the queue outlives the app, the owner's user id is stored in the same value as the events (`client/lib/analytics/queueOwner.ts`; it never leaves the device): a different person signing in later drops the queue, and the events wait, instead of going out anonymously, while there is no token whose subject is the owner, offline for example. A token the server does not accept is a 401 that stores nothing, and the events go again with the next one. On web, anonymous page views within 30 minutes of a sign-out still extend the session of the person who left.
+
+**Who it was.** No user id leaves the client. The ingest route reads it from the bearer token with the operations' `resolveIdentity`, so both sides store the same id. The route is public, so it takes only the names in `ClientEvents` (`CLIENT_EVENT_NAMES`) and the package's `$` events, and refuses a batch that calls itself the server: a `ServerEvents` name comes from its handler or not at all. A web client on another origin must be in `ALLOWED_ORIGINS`. The dashboard and the reports answer 404 until `createAppAnalytics` is given an `isAdmin`.
 
 ## Data Loaders
 
@@ -5392,6 +5578,7 @@ Source of every @mrmeg/expo-ui component. Consumers import from the npm package,
 - packages/ui/src/components/Badge.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Badge.tsx
 - packages/ui/src/components/BottomSheet.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/BottomSheet.tsx
 - packages/ui/src/components/Button.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Button.tsx
+- packages/ui/src/components/ButtonRow.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/ButtonRow.tsx
 - packages/ui/src/components/Card.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Card.tsx
 - packages/ui/src/components/Carousel.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Carousel.tsx
 - packages/ui/src/components/Checkbox.tsx: https://raw.githubusercontent.com/mrmeg/expo-template/main/packages/ui/src/components/Checkbox.tsx

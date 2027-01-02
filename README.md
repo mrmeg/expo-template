@@ -53,7 +53,7 @@ The reusable parts are eight workspace packages under `packages/`:
 | [`@mrmeg/expo-ui`](packages/ui/README.md) | Components, tokens, theme state, looks | Yes | Yes |
 | [`@mrmeg/expo-media`](packages/media/README.md) | Uploads to S3 or R2: contracts, client hooks, image and video processing, server handlers | Yes | Yes |
 | [`@mrmeg/expo-metro`](packages/metro/README.md) | `withBundleOptimizations` for `metro.config.js`: tree shaking on every build, a zod locale stub; `expo-export-check` fails CI when an export lost code the app needs | Yes | Yes |
-| [`@mrmeg/expo-analytics`](packages/analytics/README.md) | First-party analytics on your own Postgres: trackers, ingest, reports, a dashboard | Yes | No |
+| [`@mrmeg/expo-analytics`](packages/analytics/README.md) | First-party analytics on your own Postgres: trackers, ingest, reports, a dashboard | Yes | Yes |
 | [`@mrmeg/ops`](packages/ops/README.md) | Operation definitions and their transactional runtime | Not yet | Yes |
 | [`@mrmeg/email`](packages/email/README.md) | Branded HTML and plain-text email as pure functions; it sends nothing | Yes | Yes |
 | [`@mrmeg/expo-purchases`](packages/purchases/README.md) | RevenueCat client, entitlement state, paywall gating, webhook helpers | Not yet | No |
@@ -63,6 +63,25 @@ A package that is not on npm yet is used here through the workspace; its first
 release goes through the same workflow as the others
 ([Publishing packages](#publishing-packages)). `bun run packages:drift-check`
 prints which versions npm has.
+
+### Taking the packages from npm
+
+A copy of the template edits the packages in `packages/`. To install some from npm instead:
+
+1. Delete their folders in `packages/`, give each its npm range in `package.json`, and run
+   `bun install`. One that npm does not have yet stays.
+2. Turn off the `@mrmeg/source` condition, which points at a `src` that npm does not have:
+   delete the block in `metro.config.js`, the entry under `customConditions` in
+   `tsconfig.json`, and `SOURCE_CONDITION` in the list in `test/resolver.js`.
+3. Build each package that stays, such as `bun run pkg ops build`: after a change to it,
+   and after every fresh install, in CI and on the host too, since `dist` is not in git.
+4. Point what names a deleted folder at `node_modules/@mrmeg/`: the `icons`, `export-check`
+   and `lint:ui` scripts in `package.json`, and for `media` `FFMPEG_WORKER_RELATIVE_PATH`
+   in `server/ffmpegWorker.js` (`dist` in place of `src`), or web video conversion stops
+   without an error.
+
+Checks and generators of the packages themselves (`scripts/`, `bun run gen`, parts of
+`bun run verify`) expect the folders, so drop the ones of a package you deleted.
 
 ## Try it
 
@@ -191,11 +210,11 @@ AWS Amplify / Cognito or Clerk behind one shared `AuthClient`, selected by env:
 | `EXPO_PUBLIC_AUTH_PROVIDER` = `"cognito"` \| `"clerk"` | forces that one |
 | neither | auth shell disabled; template stays explorable |
 
-- **Sign-in (Cognito)** — email one-time code (default; `USER_AUTH` + `EMAIL_OTP`, no Lambdas). The email step is one Continue: it tries a passwordless sign-up first and requests a sign-in code on `userExists`, because the pool's user-existence hiding stays on and fakes a code challenge for unknown addresses. Password sits behind a toggle; Google/Apple go through Managed Login. Email codes require `EMAIL_OTP` as a pool first auth factor and `ALLOW_USER_AUTH` on the client. Social also requires `EXPO_PUBLIC_COGNITO_DOMAIN`, `EXPO_PUBLIC_AUTH_SOCIAL_PROVIDERS="google,apple"`, registered identity providers, and a dev build on native (Expo Go can't autolink `@aws-amplify/rtn-web-browser`). `bash scripts/create-cognito-pool.sh` provisions all of it; without it the extra buttons stay hidden and password sign-in still works. Clerk: `unsupported`.
+- **Sign-in (Cognito)** — email one-time code (default; `USER_AUTH` + `EMAIL_OTP`, no Lambdas). "Email me a code" is one step: it tries a passwordless sign-up first and requests a sign-in code on `userExists`, because the pool's user-existence hiding stays on and fakes a code challenge for unknown addresses. Password sits behind a toggle; Google/Apple go through Managed Login. Email codes require `EMAIL_OTP` as a pool first auth factor and `ALLOW_USER_AUTH` on the client. Social also requires `EXPO_PUBLIC_COGNITO_DOMAIN`, `EXPO_PUBLIC_AUTH_SOCIAL_PROVIDERS="google,apple"`, registered identity providers, and a dev build on native (Expo Go can't autolink `@aws-amplify/rtn-web-browser`). `bash scripts/create-cognito-pool.sh` provisions all of it; without it the extra buttons stay hidden and password sign-in still works. Clerk: the forms ask for a password only (its client reports `unsupported` for codes).
 - **Sign-up (Cognito)** — email-first and password-optional: the default action creates the account with no password (confirmed by the emailed code, then signed in with email codes); "Add a password" reveals the password + confirm fields. Needs the same `EMAIL_OTP`-as-first-factor pool setting; a pool without it rejects the request with a surfaced error naming the requirement, leaving the password path usable. Clerk: `unsupported`.
 - **API tokens (Clerk)** — the server accepts session tokens only (`getToken()`), not tokens from a named JWT template, which any signed-in user can mint. Put extra claims (`email`, `email_verified`, `roles`) on the customized session token in the Clerk dashboard, and never map `roles` from `user.unsafe_metadata`, which users edit. `CLERK_AUTHORIZED_PARTIES` (optional, comma-separated) limits the web origins.
 - **Startup** — the provider's context mounts under the native splash (`client/features/app/StartupGate.tsx`); the splash hides once the provider has loaded and the session has been read, so a signed-in user never sees the signed-out shell. Clerk reports its load to the auth client instead of being polled; a load that fails or never finishes continues signed out after 10 s, and a session restored later still signs the user in.
-- **Auth emails (Cognito)** — sign-up confirmation, sign-in code, password reset, and admin invite are `@mrmeg/email`'s Cognito templates, rendered with the starter's email brand (`server/email/brand.ts`: the app's name, `EXPO_PUBLIC_APP_URL` and its logo, the footer from `.env`). `bun run auth:emails` (`--dry-run` renders and checks without touching AWS; `--app-name` overrides the name; `--app-url` the public origin, over `EXPO_PUBLIC_APP_URL`; `--templates-dir` stores hand-written files instead) stores them on the pool, and refuses without a public origin (unset, `https://example.com` or localhost); `scripts/create-cognito-pool.sh` applies them at pool creation, or leaves Cognito's default emails and prints the command to run later. [`packages/email/README.md#cognito`](packages/email/README.md#cognito) lists the placeholders, Cognito's limits and the code-detection rules, enforced by `scripts/__tests__/cognitoEmailTemplates.test.ts`.
+- **Auth emails (Cognito)** — sign-up confirmation, sign-in code, password reset, and admin invite are `@mrmeg/email`'s Cognito templates, rendered with the starter's email brand (`server/email/brand.ts`: the app's name, `EXPO_PUBLIC_APP_URL` and its logo, the footer from `.env`). `bun run auth:emails` (`--dry-run` renders and checks without touching AWS; `--app-name` overrides the name in the emails, not the sender's name, which is the pool's `EmailConfiguration.From`; `--app-url` the public origin, over `EXPO_PUBLIC_APP_URL`; `--templates-dir` stores hand-written files instead; it refuses an AWS CLI too old to see every pool setting, which would reset the ones it cannot see, unless given `--allow-old-cli`) stores them on the pool, and refuses without a public origin (unset, `https://example.com` or localhost); `scripts/create-cognito-pool.sh` applies them at pool creation, or leaves Cognito's default emails and prints the command to run later. The sign-in code email needs the Essentials or Plus tier and the pool's own SES sender, and turns MFA from off to optional with a second recovery route; without them it is skipped with a note. If a step fails, the command says what the pool holds now, how to finish, and the `aws` commands that put it back. [`packages/email/README.md#cognito`](packages/email/README.md#cognito) lists the placeholders, Cognito's limits and the code-detection rules, enforced by `scripts/__tests__/cognitoEmailTemplates.test.ts`.
 
 ### Billing
 
@@ -236,11 +255,19 @@ state.
 ```bash
 bun run db:local      # A scratch Postgres (pg_ctl, no Docker); prints DATABASE_URL
 bun run db:migrate    # Apply the migrations under drizzle/
-bun run db:install    # Create or upgrade the @mrmeg/ops tables
+bun run db:install    # Create or upgrade the operations and analytics tables
 ```
 
 One schema and one login role per app, and nothing migrates on boot:
 [`docs/server-guide.md`](docs/server-guide.md#database).
+
+### Analytics
+
+`EXPO_PUBLIC_ANALYTICS_ENABLED=true` starts the web and native trackers, which
+send screen views and interactions to `/api/analytics/e`, stored in the app's
+own database. With a database, operations count domain events (`task_completed`)
+on the server whether or not the flag is set:
+[`docs/server-guide.md`](docs/server-guide.md#analytics).
 
 ### Email
 
@@ -274,7 +301,7 @@ data loaders. `server/http/createHandler.ts` adds the rest: precompressed
 Brotli and gzip static files, streamed compression of rendered responses, the
 CORS policy on `/api`, security headers, a request id and one access-log line
 per request, and rate limits by client address (500 requests per 15 minutes
-across `/api`, 60 per minute on `/api/media/getUploadUrl`, 10 per minute on the
+across `/api`, 1000 on `/api/analytics`, which counts apart, 60 per minute on `/api/media/getUploadUrl`, 10 per minute on the
 billing checkout and portal session routes).
 
 Jest and `tsc` do not exercise the server render, so check a web change in a
@@ -323,7 +350,7 @@ rules (`bun run lint:layers`) and the request path are in
 | `bun run build` | Production web export → `dist/` (client bundle + server output), tree-shaken |
 | `bun run start` | Run the Bun production server (`server.bun.ts`); Bun loads `.env` itself |
 | `bun run db:local` | Start a scratch Postgres (`pg_ctl`, no Docker) under the ignored `.pg/` and print its `DATABASE_URL` and `TEMPLATE_TEST_DATABASE_URL`; `down`, `status`, `destroy` |
-| `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
+| `bun run db:migrate` / `bun run db:install` | Apply `drizzle/` migrations / create the `@mrmeg/ops` and `@mrmeg/expo-analytics` tables, against `DATABASE_URL` — see [`docs/server-guide.md`](docs/server-guide.md#database) |
 | `bun run ops:snapshot` / `ops:snapshot:check` | Write / check `core/operations.snapshot.json`: released operation definitions change only by addition |
 | `bun run email:preview` | Render every `@mrmeg/email` template with the starter's brand into `.email-preview/` (open `index.html`) |
 | `bun run auth:emails` | Render the Cognito emails with the starter's brand and store them on the user pool; `--dry-run` makes no AWS call; `--app-url https://…` sets the public origin when `.env` holds localhost |
@@ -384,7 +411,7 @@ rules (`bun run lint:layers`) and the request path are in
 /packages/ui                  # @mrmeg/expo-ui: components, tokens, theme state, looks
 /packages/media               # @mrmeg/expo-media: media contracts, processing, S3/R2 handlers
 /packages/metro               # @mrmeg/expo-metro: Metro config wrapper, export check
-/packages/analytics           # @mrmeg/expo-analytics: self-hosted analytics (not used by the app)
+/packages/analytics           # @mrmeg/expo-analytics: self-hosted analytics
 /packages/ops                 # @mrmeg/ops: operation definitions and their runtime
 /packages/email               # @mrmeg/email: branded email (blocks, templates, Cognito, SES input)
 /packages/purchases           # @mrmeg/expo-purchases: RevenueCat purchases (not used by the app)
@@ -657,6 +684,32 @@ and the table under [What you get](#what-you-get) repeats it. Change both in the
 pull request that prepares a first release, so the first tarball carries a true
 README; `packages:drift-check` fails once npm has a package that either still
 calls unpublished.
+
+### Taking a release back
+
+npm never gives a version number out twice, so a bad version is not replaced: new installs
+are pointed away from it, and the fix goes out under the next number.
+
+```sh
+npm whoami                                                  # prints your npm name; on E401, npm login first
+npm dist-tag add @mrmeg/expo-ui@0.50.1 latest               # +latest: @mrmeg/expo-ui@0.50.1
+npm deprecate @mrmeg/expo-ui@0.51.0 "Broken: use 0.50.1"    # prints nothing; an install then warns
+npm view @mrmeg/expo-ui dist-tags                           # { latest: '0.50.1' }
+```
+
+Then fix it and release `0.51.1` as above, which moves `latest` on by itself. The
+workflow cannot run these commands: trusted publishing only publishes, so they need a
+person signed in to npm. Without one, release the fix, or the old code again, under the
+next number: never under an old one or one below `latest`, which npm refuses.
+
+Below 1.0 a caret stops at the minor version, so an app on `^0.50.1` never gets 0.51 by
+itself. Only an app that took the new version has to go back: put `^0.50.1` in its
+`package.json` and run `bun install`. Do not use `npm unpublish`: it breaks the lockfiles
+of apps that have the version, and the number stays used.
+
+If one package of a push fails and the other is published, leave the published one. Run
+the workflow by hand for the failed one, with the exact committed version:
+`gh workflow run publish-packages.yml -f package=analytics -f version=0.2.0 -f ref=main`.
 
 ## CI
 

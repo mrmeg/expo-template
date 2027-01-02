@@ -461,6 +461,19 @@ describe("identity", () => {
     expect(events[3]!.session_id).not.toBe(sessionId);
   });
 
+  it("discard forgets the stored session with the queue, and records no pageview of its own", async () => {
+    const environment = fakeEnvironment();
+    const { tracker, fake } = setup({ persist: true }, environment);
+    await tracker.flush();
+    const first = fake.sent[0]!.batch.events[0]!.session_id;
+    tracker.track("by_a");
+    await tracker.discard();
+    tracker.track("by_b");
+    await tracker.flush();
+    expect(fake.names(1)).toEqual(["$session_start", "by_b"]);
+    expect(fake.sent[1]!.batch.events[1]!.session_id).not.toBe(first);
+  });
+
   it("resumes a stored session after a reload without a new $session_start", async () => {
     const environment = fakeEnvironment();
     const first = setup({ persist: true }, environment);

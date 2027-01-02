@@ -298,6 +298,12 @@ export function createWebTracker<Events extends EventMap = EventMap>(
       if (wasEnabled) sessions?.forget();
       return done;
     },
+    discard: () => {
+      const wasEnabled = internals.isEnabled();
+      const done = core.discard();
+      if (wasEnabled) sessions?.forget();
+      return done;
+    },
   };
 
   if (internals.isEnabled()) {
@@ -367,6 +373,7 @@ function createInertTracker<Events extends EventMap>(): WebTracker<Events> {
     flush: resolved,
     setEnabled: noop,
     reset: resolved,
+    discard: resolved,
     shutdown: resolved,
     destroy: noop,
   };

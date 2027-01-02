@@ -34,6 +34,12 @@ const SIZE_CONFIGS = {
   md: { height: 36, paddingHorizontal: spacing.md, fontSize: 13, iconSize: spacing.iconMd },
 };
 
+/** Web, size `md`: 16 px from a 360 px window up, and 8 at 320, where three tabs cut "Overview". */
+const NARROW_MD_PADDING = `clamp(${spacing.sm}px, calc(20vw - 56px), ${spacing.md}px)`;
+
+/** How far a label grows with the system text size: the tabs share one row, which does not. */
+const MAX_LABEL_SCALE = 1.2;
+
 // ============================================================================
 // Context
 // ============================================================================
@@ -227,7 +233,7 @@ function TabsTrigger({ icon, style, children, value, ...props }: TabsTriggerProp
     // trigger instead of clipping. Native triggers are the touch target (44 pt
     // iOS, 48 dp Android); web keeps the compact 32/36.
     minHeight: Platform.OS === "web" ? sizeConfig.height : spacing.touchTarget,
-    paddingHorizontal: sizeConfig.paddingHorizontal,
+    paddingHorizontal: Platform.OS === "web" && size === "md" ? (NARROW_MD_PADDING as any) : sizeConfig.paddingHorizontal,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -326,6 +332,9 @@ function TabsTriggerText({ style, numberOfLines = 1, ...props }: React.Component
   return (
     <StyledText
       selectable={false}
+      // At the largest text sizes the labels were cut to a letter. Shrinking them
+      // to fit is no way out: React Native ignores `minimumFontScale`, down to 4 pt.
+      maxFontSizeMultiplier={MAX_LABEL_SCALE}
       numberOfLines={numberOfLines}
       style={[{ fontSize, flexShrink: 1 }, style]}
       {...props}

@@ -9,7 +9,9 @@ import React, {
   useState,
 } from "react";
 import type { TextInputInstance } from "react-native";
+import { useTheme } from "@mrmeg/expo-ui/hooks";
 import { TextInput } from "@mrmeg/expo-ui/components/TextInput";
+import { authFormStyles } from "./authFormStyles";
 
 /**
  * AuthTextField is intentionally an *uncontrolled* input: the live text lives in
@@ -50,9 +52,11 @@ function AuthTextFieldComponent({
   onBlur,
   required,
   requiredHint,
+  style,
   ref,
   ...props
 }: AuthTextFieldProps) {
+  const { theme } = useTheme();
   const inputRef = useRef<TextInputInstance>(null);
   const valueRef = useRef(initialValue);
   const errorTextRef = useRef("");
@@ -123,7 +127,9 @@ function AuthTextFieldComponent({
 
   return (
     <TextInput
+      size="lg"
       {...props}
+      style={[authFormStyles(theme).field, style]}
       aria-required={required}
       accessibilityHint={required ? requiredHint : undefined}
       ref={inputRef}

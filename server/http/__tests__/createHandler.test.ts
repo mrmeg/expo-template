@@ -98,6 +98,8 @@ function fakeExpoHandler(request: Request): Response | Promise<Response> {
 
 const TEST_RULES: RateLimitRules = {
   GENERAL_LIMIT: { windowMs: 60_000, max: 3 },
+  ANALYTICS_LIMIT: { windowMs: 60_000, max: 2 },
+  ANALYTICS_LIMIT_PATHS: ["/api/analytics"],
   MEDIA_SIGNER_LIMIT: { windowMs: 60_000, max: 2 },
   MEDIA_SIGNER_LIMIT_PATHS: ["/api/media/getUploadUrl"],
   STRICT_LIMIT: { windowMs: 60_000, max: 1 },

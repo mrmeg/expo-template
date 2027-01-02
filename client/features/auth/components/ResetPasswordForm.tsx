@@ -1,14 +1,12 @@
 import React, { useCallback, useRef } from "react";
-import { View, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { spacing } from "@mrmeg/expo-ui/constants";
-import { Button } from "@mrmeg/expo-ui/components/Button";
-import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
+import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
 import { AuthTextField, type AuthTextFieldHandle } from "./AuthTextField";
 import { AuthFormCard } from "./AuthFormCard";
-import { AuthLink } from "./AuthLink";
+import { AuthCodeField, type AuthCodeFieldHandle } from "./AuthCodeField";
+import { AuthLinks, AuthSubmitButton, AuthTextLink } from "./AuthFormParts";
 import { authFormStyles } from "./authFormStyles";
 import { validateConfirmPassword, validatePassword } from "./validators";
 
@@ -21,7 +19,10 @@ export interface ResetPasswordFormProps {
   title?: string;
   description?: string;
   minPasswordLength?: number;
-  /** Logo element rendered centered above the card */
+  codeLength?: number;
+  /** Change it to empty the code field and focus it: the code in it was refused or replaced. */
+  codeRound?: number;
+  /** Logo element above the title */
   logo?: React.ReactNode;
   /** Set to true when form is embedded in a parent scroll view */
   embedded?: boolean;
@@ -36,23 +37,17 @@ export function ResetPasswordForm({
   title,
   description,
   minPasswordLength = 8,
+  codeLength = 6,
+  codeRound,
   logo,
   embedded = false,
 }: ResetPasswordFormProps) {
   const { t } = useTranslation();
   const { theme } = useTheme();
-  const shared = authFormStyles(theme);
 
-  const codeRef = useRef<AuthTextFieldHandle>(null);
+  const codeRef = useRef<AuthCodeFieldHandle>(null);
   const passwordRef = useRef<AuthTextFieldHandle>(null);
   const confirmPasswordRef = useRef<AuthTextFieldHandle>(null);
-
-  const validateCode = useCallback((value: string): string => {
-    if (!value) {
-      return t("errors.codeRequired");
-    }
-    return "";
-  }, [t]);
 
   const passwordValidator = useCallback(
     (value: string) => validatePassword(value, t, minPasswordLength),
@@ -78,19 +73,15 @@ export function ResetPasswordForm({
 
   if (success) {
     return (
+      // A step of its own, so its title takes the focus (`AuthStepMovedContext`).
       <AuthFormCard
+        key="done"
         embedded={embedded}
         logo={logo}
         title={t("auth.passwordResetSuccess")}
         description={t("auth.passwordResetSuccessDescription")}
       >
-        <Button
-          preset="default"
-          onPress={onBack}
-          fullWidth
-        >
-          <SansSerifBoldText>{t("auth.signIn")}</SansSerifBoldText>
-        </Button>
+        <AuthSubmitButton onPress={onBack}>{t("auth.signIn")}</AuthSubmitButton>
       </AuthFormCard>
     );
   }
@@ -102,101 +93,71 @@ export function ResetPasswordForm({
       logo={logo}
       title={title ?? t("auth.resetYourPassword")}
       description={description ?? t("auth.resetYourPasswordDescription")}
-      footer={
-        onBack && (
-          <AuthLink onPress={onBack} disabled={loading}>
-            <SansSerifText size="base" selectable={false} style={shared.linkText}>
-              {t("auth.backToSignIn")}
-            </SansSerifText>
-          </AuthLink>
-        )
-      }
     >
-      <View style={shared.inputGroup}>
-        <AuthTextField
-          ref={codeRef}
-          testID="reset-password-code-input"
-          label={t("auth.verificationCode")}
-          placeholder={t("auth.verificationCodePlaceholder")}
-          validateValue={validateCode}
-          autoCapitalize="none"
-          keyboardType="number-pad"
-          editable={!loading}
-          required
-          requiredHint={t("common.required")}
-          returnKeyType="next"
-          blurOnSubmit={false}
-          onSubmitEditing={() => passwordRef.current?.focus()}
-        />
-      </View>
-
-      <View style={shared.inputGroup}>
-        <AuthTextField
-          ref={passwordRef}
-          testID="reset-password-password-input"
-          label={t("auth.newPassword")}
-          placeholder={t("auth.newPasswordPlaceholder")}
-          validateValue={passwordValidator}
-          onValueChange={() => {
-            if (confirmPasswordRef.current?.getValue() && confirmPasswordRef.current.hasError()) {
-              confirmPasswordRef.current.validate();
-            }
-          }}
-          secureTextEntry
-          showSecureEntryToggle
-          autoCapitalize="none"
-          autoComplete="new-password"
-          editable={!loading}
-          required
-          requiredHint={t("common.required")}
-          returnKeyType="next"
-          blurOnSubmit={false}
-          onSubmitEditing={() => confirmPasswordRef.current?.focus()}
-        />
-      </View>
-
-      <View style={shared.inputGroup}>
-        <AuthTextField
-          ref={confirmPasswordRef}
-          testID="reset-password-confirm-password-input"
-          label={t("auth.confirmNewPassword")}
-          placeholder={t("auth.confirmNewPasswordPlaceholder")}
-          validateValue={confirmPasswordValidator}
-          secureTextEntry
-          showSecureEntryToggle
-          autoCapitalize="none"
-          autoComplete="new-password"
-          editable={!loading}
-          required
-          requiredHint={t("common.required")}
-          returnKeyType="go"
-          onSubmitEditing={handleSubmit}
-        />
-      </View>
-
-      <View style={styles.requirements}>
-        <SansSerifText size="base" style={shared.hintText}>
-          {t("auth.passwordMinLength", { count: minPasswordLength })}
-        </SansSerifText>
-      </View>
-
-      <Button
-        testID="reset-password-submit-button"
-        preset="default"
-        onPress={handleSubmit}
-        loading={loading}
+      <AuthCodeField
+        key={codeRound}
+        ref={codeRef}
+        testID="reset-password-code-input"
+        label={t("auth.verificationCode")}
+        length={codeLength}
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
         disabled={loading}
-        fullWidth
-      >
-        <SansSerifBoldText>{t("auth.resetPasswordButton")}</SansSerifBoldText>
-      </Button>
+      />
+
+      <AuthTextField
+        ref={passwordRef}
+        testID="reset-password-password-input"
+        label={t("auth.newPassword")}
+        placeholder={t("auth.newPasswordPlaceholder")}
+        validateValue={passwordValidator}
+        onValueChange={() => {
+          if (confirmPasswordRef.current?.getValue() && confirmPasswordRef.current.hasError()) {
+            confirmPasswordRef.current.validate();
+          }
+        }}
+        secureTextEntry
+        showSecureEntryToggle
+        autoCapitalize="none"
+        autoComplete="new-password"
+        editable={!loading}
+        required
+        requiredHint={t("common.required")}
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+      />
+
+      <AuthTextField
+        ref={confirmPasswordRef}
+        testID="reset-password-confirm-password-input"
+        label={t("auth.confirmNewPassword")}
+        placeholder={t("auth.confirmNewPasswordPlaceholder")}
+        validateValue={confirmPasswordValidator}
+        secureTextEntry
+        showSecureEntryToggle
+        autoCapitalize="none"
+        autoComplete="new-password"
+        editable={!loading}
+        required
+        requiredHint={t("common.required")}
+        returnKeyType="go"
+        onSubmitEditing={handleSubmit}
+      />
+
+      <SansSerifText size="base" style={authFormStyles(theme).mutedText}>
+        {t("auth.passwordMinLength", { count: minPasswordLength })}
+      </SansSerifText>
+
+      <AuthSubmitButton testID="reset-password-submit-button" onPress={handleSubmit} loading={loading}>
+        {t("auth.resetPasswordButton")}
+      </AuthSubmitButton>
+
+      {onBack && (
+        <AuthLinks>
+          <AuthTextLink onPress={onBack} disabled={loading}>{t("auth.backToSignIn")}</AuthTextLink>
+        </AuthLinks>
+      )}
     </AuthFormCard>
   );
 }
-
-/** Theme-independent, so a plain module-scope sheet is enough. */
-const styles = StyleSheet.create({
-  requirements: {
-    paddingHorizontal: spacing.xs,
-  },
-});

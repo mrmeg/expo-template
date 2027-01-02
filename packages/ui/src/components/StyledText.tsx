@@ -5,6 +5,7 @@ import { resolveFontStyle, type FontVariant } from "../constants/fonts";
 import { useFontSettings } from "../lib/scopeContexts";
 import { useTreatment } from "../hooks/useTreatment";
 import { translateText } from "../lib/i18n";
+import { MAX_SCALED_FONT_SIZE } from "../lib/largeText";
 import { TextColorContext, TextSelectabilityContext, TextStyleContext } from "./StyledText.context";
 
 /**
@@ -38,15 +39,6 @@ const FONT_SIZES: Record<FontSize, number> = {
   display: 34,
 };
 
-/**
- * How far text grows with the system text size (native; the web has no font
- * scale here). Body and small text follow it all the way. Larger text stops at
- * this many points, which is where the platforms' own titles stop: at the
- * largest accessibility size iOS draws Large Title at 60 pt and Body at 53, so
- * a title grows 1.8x where body text grows 3.1x. Without it a 34 pt heading
- * reaches 105 pt and breaks mid-word on a phone.
- */
-const MAX_SCALED_FONT_SIZE = 58;
 /** Sizes up to this one are never capped. */
 const UNCAPPED_FONT_SIZE = 18;
 

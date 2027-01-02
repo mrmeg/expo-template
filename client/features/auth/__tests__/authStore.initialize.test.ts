@@ -172,4 +172,21 @@ describe("authStore.initialize", () => {
     expect(provider.getCurrentUser).toHaveBeenCalledTimes(1);
     expect(state().state).toBe("authenticated");
   });
+
+  it("keeps the person when the session could not be read", async () => {
+    provider.getCurrentUser.mockRejectedValueOnce(new Error("offline"));
+    await state().initialize({ force: true });
+    expect(state()).toMatchObject({ state: "unauthenticated", user: null });
+
+    store.useAuthStore.setState({ user: ADA, state: "authenticated" });
+    provider.getCurrentUser.mockRejectedValueOnce(new Error("offline"));
+    await state().initialize({ force: true });
+    expect(state()).toMatchObject({ state: "authenticated", user: ADA, isInitializing: false });
+  });
+
+  it("turns a failed redirect into the error the sign-in screen waits for", async () => {
+    await store.initAuth();
+    provider.emit({ type: "signInFailed" });
+    expect(state().error).toBe("errors.signInUnfinished");
+  });
 });

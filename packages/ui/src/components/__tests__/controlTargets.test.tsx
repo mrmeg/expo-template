@@ -30,6 +30,12 @@ jest.mock("../../lib/haptics", () => ({
   hapticHeavy: jest.fn(),
 }));
 
+// React Native's own Jest setup reports 2, where the boxes grow with the text.
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
+}));
+
 type Insets = { top: number; bottom: number; left: number; right: number };
 
 /** Drawn size plus slop on one axis. */

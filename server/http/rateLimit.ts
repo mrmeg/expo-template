@@ -23,6 +23,9 @@ export interface RateLimitWindow {
 /** The shape of `server/rateLimits.js`. */
 export interface RateLimitRules {
   GENERAL_LIMIT: RateLimitWindow;
+  /** Replaces the general limiter on its paths; the other two stack with it. */
+  ANALYTICS_LIMIT: RateLimitWindow;
+  ANALYTICS_LIMIT_PATHS: readonly string[];
   MEDIA_SIGNER_LIMIT: RateLimitWindow;
   MEDIA_SIGNER_LIMIT_PATHS: readonly string[];
   STRICT_LIMIT: RateLimitWindow;
@@ -107,13 +110,13 @@ export interface ApiRateLimiter {
   /** A 429 response when `clientKey` is over a limit covering `pathname`, else null. */
   check(pathname: string, clientKey: string): Response | null;
   /** Buckets held per limiter, for tests and diagnostics. */
-  sizes(): { general: number; mediaSigner: number; strict: number };
+  sizes(): { general: number; analytics: number; mediaSigner: number; strict: number };
 }
 
 /**
  * The limiter stack from `server/rateLimits.js`: the general limiter covers
- * all of `/api` and stacks with the media-signer and strict limiters on the
- * paths they list.
+ * `/api` and stacks with the media-signer and strict limiters on the paths they
+ * list. Analytics paths are counted by their own limiter and no other.
  */
 export function createApiRateLimiter(
   rules: RateLimitRules,
@@ -122,6 +125,7 @@ export function createApiRateLimiter(
   const now = options.now ?? Date.now;
   const maxBuckets = rules.MAX_BUCKETS_PER_LIMITER;
   const general = createFixedWindowLimiter({ ...rules.GENERAL_LIMIT, maxBuckets, now });
+  const analytics = createFixedWindowLimiter({ ...rules.ANALYTICS_LIMIT, maxBuckets, now });
   const mediaSigner = createFixedWindowLimiter({ ...rules.MEDIA_SIGNER_LIMIT, maxBuckets, now });
   const strict = createFixedWindowLimiter({ ...rules.STRICT_LIMIT, maxBuckets, now });
 
@@ -129,6 +133,13 @@ export function createApiRateLimiter(
     check(pathname, clientKey) {
       if (!routeMatches(pathname, "/api")) {
         return null;
+      }
+
+      if (rules.ANALYTICS_LIMIT_PATHS.some((route) => routeMatches(pathname, route))) {
+        const result = analytics.hit(clientKey);
+        return result.limited
+          ? rateLimitResponse(result, "Too many requests, please try again later", now())
+          : null;
       }
 
       const generalResult = general.hit(clientKey);
@@ -153,7 +164,7 @@ export function createApiRateLimiter(
       return null;
     },
     sizes() {
-      return { general: general.size, mediaSigner: mediaSigner.size, strict: strict.size };
+      return { general: general.size, analytics: analytics.size, mediaSigner: mediaSigner.size, strict: strict.size };
     },
   };
 }

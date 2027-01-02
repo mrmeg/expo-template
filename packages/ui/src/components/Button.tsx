@@ -32,6 +32,8 @@ import { busyState, webBusy } from "../lib/busyState";
 import { composeRefs } from "../lib/composeRefs";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { isSizedByParent } from "../lib/parentAlignment";
+import { ButtonStackContext } from "../lib/buttonStack";
+import { useIconScale } from "../lib/largeText";
 
 /**
  * Button variants
@@ -295,7 +297,7 @@ function ButtonRoot(props: ButtonProps) {
     preset = "default",
     size = "md",
     loading = false,
-    fullWidth = false,
+    fullWidth: fullWidthProp,
     minTouchTarget = false,
     onFocus,
     onBlur,
@@ -330,6 +332,10 @@ function ButtonRoot(props: ButtonProps) {
     () => [styles.text, { fontFamily: labelFontStyle.fontFamily, fontWeight: labelFontStyle.fontWeight } as TextStyle],
     [styles.text, labelFontStyle.fontFamily, labelFontStyle.fontWeight],
   );
+
+  // In a column of a dialog's buttons each one is as wide as the column.
+  const stacked = use(ButtonStackContext);
+  const fullWidth = fullWidthProp ?? stacked;
 
   // Always flatten to handle both array styles (from Slot) and RegisteredStyle
   const flattenedStyle = styleOverride ? StyleSheet.flatten(styleOverride) : undefined;
@@ -610,7 +616,9 @@ function ButtonText(props: TextProps) {
  */
 function ButtonIcon(props: IconProps) {
   const contextColor = use(TextColorContext);
-  return <Icon decorative color={contextColor} {...props} />;
+  const scale = useIconScale();
+  // 24 is `Icon`'s own default.
+  return <Icon decorative color={contextColor} {...props} size={(props.size ?? 24) * scale} />;
 }
 
 const createStyles = (theme: Theme, size: ButtonSize) => {

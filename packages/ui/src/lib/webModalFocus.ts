@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Platform } from "react-native";
 
 const SKIP_ARIA_HIDDEN_TAGS = new Set(["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT", "LINK", "META"]);
@@ -159,6 +159,31 @@ function isInsideHiddenSubtree(node: Node | null, hiddenElements: Set<Element>):
   return false;
 }
 
+const DIALOG = "[role=dialog], [role=alertdialog]";
+
+/** The dialogs and drawers on screen, each with where its focus goes back to, the best place first. */
+const onScreen = new Set<{ node: HTMLElement; openers: HTMLElement[] }>();
+/** The same for a dialog that closes in the commit under way. */
+let closingOpeners: HTMLElement[] = [];
+
+/**
+ * The element that opens a dialog, and what to go back to when that is gone by
+ * the time the dialog closes: a menu's trigger for an item of it, and for a
+ * button in another dialog, what opened that one.
+ */
+function openersFrom(element: HTMLElement): HTMLElement[] {
+  const found = [element];
+  for (let at: HTMLElement | null = element; at; ) {
+    const trigger: string | null | undefined = at.closest("[role=menu]")?.getAttribute("aria-labelledby");
+    at = trigger ? element.ownerDocument.getElementById(trigger) : null;
+    if (at && found.includes(at)) break;
+    if (at) found.push(at);
+  }
+  const inDialog = found.at(-1)?.closest(DIALOG);
+  const around = inDialog && [...onScreen].find(({ node }) => node.closest(DIALOG) === inDialog);
+  return around ? [...found, ...around.openers.filter((opener) => opener.isConnected)] : found;
+}
+
 /**
  * Web-only modal focus trap and background `aria-hidden` manager, matching the
  * kit's `Dialog` behaviour:
@@ -168,15 +193,20 @@ function isInsideHiddenSubtree(node: Node | null, hiddenElements: Set<Element>):
  *   portaled overlays (such as a `Select` or `Dialog` opened from inside).
  * - Hides everything outside the panel from screen readers with `aria-hidden`
  *   while active, and restores it on close.
- * - Returns focus to the element that had focus before opening, if it is still
- *   connected to the document.
+ * - Returns focus to `returnFocusRef`, or else to the element that had focus
+ *   before opening, if it is still connected to the document.
  *
  * Returns a callback ref to attach to the modal panel element. No-op on native.
  */
-export function useWebModalFocus(active: boolean): (node: unknown) => void {
+export function useWebModalFocus(active: boolean, returnFocusRef?: RefObject<unknown>): (node: unknown) => void {
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const lastFocusedInsideRef = useRef<HTMLElement | null>(null);
+  // Read when the panel closes, which must not wait for the effect below to run again.
+  const returnTarget = useRef(returnFocusRef);
+  useLayoutEffect(() => {
+    returnTarget.current = returnFocusRef;
+  });
 
   const panelRef = useCallback((node: unknown) => {
     setPanel(isHtmlElement(node) ? node : null);
@@ -203,6 +233,8 @@ export function useWebModalFocus(active: boolean): (node: unknown) => void {
       previouslyFocusedRef.current = doc.activeElement;
     }
 
+    const card = { node: panel, openers: previouslyFocusedRef.current ? openersFrom(previouslyFocusedRef.current) : [] };
+    onScreen.add(card);
     const { undo: undoAriaHidden, hiddenElements } = hideOthersFromScreenReaders(panel);
 
     // Move focus inside the panel on open unless focus is already inside it.
@@ -283,7 +315,9 @@ export function useWebModalFocus(active: boolean): (node: unknown) => void {
       doc.removeEventListener("keydown", onKeyDown);
       doc.removeEventListener("focusin", onFocusIn);
       undoAriaHidden();
-      const restoreTarget = previouslyFocusedRef.current;
+      onScreen.delete(card);
+      const wanted = returnTarget.current?.current;
+      const restoreTarget = isHtmlElement(wanted) ? wanted : previouslyFocusedRef.current;
       previouslyFocusedRef.current = null;
       lastFocusedInsideRef.current = null;
       if (restoreTarget && restoreTarget.isConnected) {
@@ -293,4 +327,58 @@ export function useWebModalFocus(active: boolean): (node: unknown) => void {
   }, [active, panel]);
 
   return panelRef;
+}
+
+/**
+ * Web-only, for a dialog whose focus Radix manages. Radix gives the focus back
+ * to the dialog's own `Trigger` and to nothing else, so a dialog the app opens
+ * from a button of its own left it on the page. Returns an `onCloseAutoFocus`
+ * that gives it to `returnFocusRef`, or else to the element that had it when
+ * `open` turned true (see `openersFrom`). Where there is none (Safari does not focus a button that
+ * is clicked), Radix decides. `cardRef` goes on the dialog's card, so that one
+ * opened from a button in it can go back further.
+ */
+export function useWebReturnFocus(
+  open: boolean,
+  returnFocusRef: RefObject<unknown> | undefined,
+): { cardRef: (node: unknown) => (() => void) | undefined; giveFocusBack: (event: Event) => void } {
+  const openers = useRef<HTMLElement[]>([]);
+  // An insertion effect, because a field in the dialog with `autoFocus` takes
+  // the focus in this same commit, before any layout effect.
+  useInsertionEffect(() => {
+    if (Platform.OS !== "web" || !open || typeof document === "undefined") return;
+    const current = document.activeElement;
+    openers.current = isHtmlElement(current) && current !== document.body ? openersFrom(current) : [];
+    return () => {
+      closingOpeners = openers.current;
+      queueMicrotask(() => {
+        closingOpeners = [];
+      });
+    };
+  }, [open]);
+  // Without motion a dialog that closes as this one opens is gone by now, with the button that had the focus.
+  useLayoutEffect(() => {
+    if (Platform.OS === "web" && open && openers.current.length === 0) openers.current = closingOpeners;
+  }, [open]);
+  const cardRef = useCallback((node: unknown) => {
+    if (Platform.OS !== "web" || !isHtmlElement(node)) return undefined;
+    const entry = {
+      node,
+      get openers() {
+        return openers.current;
+      },
+    };
+    onScreen.add(entry);
+    return () => {
+      onScreen.delete(entry);
+    };
+  }, []);
+  const giveFocusBack = (event: Event) => {
+    const wanted = returnFocusRef?.current;
+    const target = [wanted, ...openers.current].find((element) => isHtmlElement(element) && element.isConnected);
+    if (event.defaultPrevented || !isHtmlElement(target)) return;
+    event.preventDefault();
+    focusElement(target);
+  };
+  return { cardRef, giveFocusBack };
 }

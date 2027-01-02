@@ -1,15 +1,11 @@
 import React, { useCallback, useRef, useState } from "react";
-import { View, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@mrmeg/expo-ui/hooks";
-import { createThemedStyles } from "@mrmeg/expo-ui/lib";
-import { Button } from "@mrmeg/expo-ui/components/Button";
-import { SansSerifText, SansSerifBoldText } from "@mrmeg/expo-ui/components/StyledText";
-import type { Theme } from "@mrmeg/expo-ui/constants";
+import { SansSerifText } from "@mrmeg/expo-ui/components/StyledText";
 import { dismissKeyboard } from "@mrmeg/expo-ui/components/keyboardDismiss";
 import { AuthTextField, type AuthTextFieldHandle } from "./AuthTextField";
 import { AuthFormCard } from "./AuthFormCard";
-import { AuthLink } from "./AuthLink";
+import { AuthLinks, AuthSubmitButton, AuthTextLink } from "./AuthFormParts";
 import { authFormStyles } from "./authFormStyles";
 import { validateEmail } from "./validators";
 
@@ -21,7 +17,7 @@ export interface ForgotPasswordFormProps {
   success?: boolean;
   title?: string;
   description?: string;
-  /** Logo element rendered centered above the card */
+  /** Logo element above the title */
   logo?: React.ReactNode;
   /** Set to true when form is embedded in a parent scroll view */
   embedded?: boolean;
@@ -40,8 +36,6 @@ export function ForgotPasswordForm({
 }: ForgotPasswordFormProps) {
   const { t } = useTranslation();
   const { theme } = useTheme();
-  const shared = authFormStyles(theme);
-  const styles = themedStyles(theme);
 
   const emailRef = useRef<AuthTextFieldHandle>(null);
   const [submittedEmail, setSubmittedEmail] = useState("");
@@ -60,26 +54,19 @@ export function ForgotPasswordForm({
 
   if (success) {
     return (
+      // A step of its own, so its title takes the focus (`AuthStepMovedContext`).
       <AuthFormCard
+        key="done"
         embedded={embedded}
         logo={logo}
         title={t("auth.checkYourEmail")}
         description={t("auth.resetCodeSentDescription", { email: submittedEmail })}
       >
-        <SansSerifText size="base" style={styles.successText}>
+        <SansSerifText size="base" style={authFormStyles(theme).mutedText}>
           {t("auth.didntReceiveEmail")}
         </SansSerifText>
 
-        <Button
-          preset="outline"
-          onPress={() => {
-            emailRef.current?.setValue("");
-            onBack?.();
-          }}
-          fullWidth
-        >
-          <SansSerifBoldText>{t("auth.backToSignIn")}</SansSerifBoldText>
-        </Button>
+        <AuthSubmitButton onPress={onBack}>{t("auth.backToSignIn")}</AuthSubmitButton>
       </AuthFormCard>
     );
   }
@@ -91,54 +78,33 @@ export function ForgotPasswordForm({
       logo={logo}
       title={title ?? t("auth.forgotPasswordTitle")}
       description={description ?? t("auth.forgotPasswordDescription")}
-      footer={
-        onBack && (
-          <AuthLink onPress={onBack} disabled={loading}>
-            <SansSerifText size="base" selectable={false} style={shared.linkText}>
-              {t("auth.backToSignIn")}
-            </SansSerifText>
-          </AuthLink>
-        )
-      }
     >
-      <View style={shared.inputGroup}>
-        <AuthTextField
-          ref={emailRef}
-          testID="forgot-password-email-input"
-          label={t("auth.email")}
-          placeholder={t("auth.emailPlaceholder")}
-          validateValue={emailValidator}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          autoCorrect={false}
-          editable={!loading}
-          required
-          requiredHint={t("common.required")}
-          returnKeyType="go"
-          onSubmitEditing={handleSubmit}
-        />
-      </View>
+      <AuthTextField
+        ref={emailRef}
+        testID="forgot-password-email-input"
+        label={t("auth.email")}
+        placeholder={t("auth.emailPlaceholder")}
+        validateValue={emailValidator}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        autoCorrect={false}
+        editable={!loading}
+        required
+        requiredHint={t("common.required")}
+        returnKeyType="go"
+        onSubmitEditing={handleSubmit}
+      />
 
-      <Button
-        testID="forgot-password-submit-button"
-        preset="default"
-        onPress={handleSubmit}
-        loading={loading}
-        disabled={loading}
-        fullWidth
-      >
-        <SansSerifBoldText>{t("auth.sendResetCode")}</SansSerifBoldText>
-      </Button>
+      <AuthSubmitButton testID="forgot-password-submit-button" onPress={handleSubmit} loading={loading}>
+        {t("auth.sendResetCode")}
+      </AuthSubmitButton>
+
+      {onBack && (
+        <AuthLinks>
+          <AuthTextLink onPress={onBack} disabled={loading}>{t("auth.backToSignIn")}</AuthTextLink>
+        </AuthLinks>
+      )}
     </AuthFormCard>
   );
 }
-
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
-    successText: {
-      color: theme.colors.textDim,
-    },
-  });
-
-const themedStyles = createThemedStyles(createStyles);

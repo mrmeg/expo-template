@@ -47,7 +47,8 @@ billing, optional S3/R2 media, optional Sentry, and these workspace packages:
 - `@mrmeg/expo-analytics` from `packages/analytics`: self-hosted first-party
   analytics (web and native trackers, ingest server, installable Postgres
   tables, product/retention/acquisition/web/revenue reports, admin dashboard).
-  Not used by the template app itself.
+  The template counts its domain events and screen views with it
+  (`server/analytics/`, `client/lib/analytics/`).
 - `@mrmeg/ops` from `packages/ops`: operation definitions (each server function
   declared once with zod input and output and who may call it), one handler
   each, and the transactional runtime that serves them to every caller (app,

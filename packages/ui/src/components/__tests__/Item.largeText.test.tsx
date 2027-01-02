@@ -1,6 +1,6 @@
 /**
  * Item at the system text sizes: rows keep their one-line layout up to iOS's
- * largest standard size (1.35) and wrap past it, so trailing content too wide
+ * largest standard size (1.353) and wrap past it, so trailing content too wide
  * to sit beside the title moves under it instead of squeezing the title.
  */
 
@@ -45,7 +45,7 @@ describe("Item at large text sizes", () => {
     mockFontScale = 1;
   });
 
-  it.each([1, 1.35])("keeps one line at font scale %p", async (scale) => {
+  it.each([1, 1.353])("keeps one line at font scale %p", async (scale) => {
     mockFontScale = scale;
     const { row, content, actions } = await renderRow();
     expect(row.flexWrap).toBeUndefined();

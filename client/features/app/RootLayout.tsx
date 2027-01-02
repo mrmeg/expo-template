@@ -26,8 +26,10 @@ import { ScreenGlow } from "@/client/components/ScreenGlow";
 import { ensureI18nInitialized, initI18n } from "@/client/features/i18n";
 import { validateClientEnv } from "@/client/lib/validateEnv";
 import { setupSentry } from "@/client/lib/sentry";
+import { startAnalytics } from "@/client/lib/analytics";
 import { useAppStartup, OnboardingGate } from "@/client/features/app";
 import { FIRST_RUN_PAGES } from "@/client/features/app/firstRun";
+import { SignInPromptHost } from "@/client/features/app/SignInPromptHost";
 import { useSafariThemeColorSync } from "@/client/features/app/safariThemeColor";
 import { useClearCacheOnUserChange } from "@/client/features/app/useClearCacheOnUserChange";
 import { useAppStyle } from "@/client/features/app/appStyleStore";
@@ -137,6 +139,9 @@ function RootLayoutContent() {
   // render paints the visitor's theme (client/features/app/colorSchemeCookie.ts).
   useEffect(() => startColorSchemeCookieSync(), []);
 
+  // Views and interactions, off unless EXPO_PUBLIC_ANALYTICS_ENABLED is set.
+  useEffect(() => startAnalytics(), []);
+
   // Hide splash screen once the full startup gate has resolved — fonts, i18n,
   // onboarding persistence, and (when configured) auth bootstrap.
   useEffect(() => {
@@ -203,6 +208,8 @@ function RootLayoutContent() {
                         <Stack.Screen name="+not-found" />
                       </Stack>
                     )}
+                    {/* Sign-in over the page that asked for it (`openSignIn`). */}
+                    <SignInPromptHost />
                   </RootErrorBoundary>
                   {/* Covers everything above once the server refuses this
                       app version (`update_required`); renders nothing before. */}

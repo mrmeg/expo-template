@@ -30,6 +30,7 @@
 
 export { AuthScreen } from "./AuthScreen";
 export { AuthWrapper } from "./AuthWrapper";
+export { SignInPrompt } from "./SignInPrompt";
 export { SignInForm } from "./SignInForm";
 export { SignUpForm } from "./SignUpForm";
 export { VerifyEmailForm } from "./VerifyEmailForm";

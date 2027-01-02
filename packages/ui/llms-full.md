@@ -451,7 +451,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 
 # Button
 
-- Components: `Button`, `ButtonText`, `ButtonIcon`
+- Components: `Button`, `ButtonText`, `ButtonIcon`, `ButtonRow`
 - Use for: Commands and CTAs
 - Instead of: Pressable plus custom text styling
 
@@ -461,6 +461,7 @@ The platform's own sheet through `@expo/ui` (SwiftUI `.sheet()` on iOS, Material
 - Short buttons reach 44 pt (48 dp on Android) through vertical-only `hitSlop` on native, so neighbors in a row never overlap sideways, and through a transparent hit extender inside the drawn box on web; a `hitSlop` you pass replaces both. Under the New Architecture (Fabric), touches outside a parent's bounds never reach its children, so in a row shorter than 44 pt the slop is clipped and the button is hard to hit. Either pass `minTouchTarget`, which reserves a real 44 pt box with the drawn button centered in it and turns off the default slop and extender so they do not stack (`asChild` popovers and menus then anchor to that box), or give the row `minHeight: spacing.touchTarget`, which keeps the slop inside the row and anchors to the drawn edge.
 - A button is as wide as its content and follows its parent's `alignItems`: under `center` or `flex-end` it is centered or end-aligned, and in a default (stretch) column or row it sits at the start rather than stretching. Pass `fullWidth` to stretch it, or `style={{ alignSelf }}` to place it whatever the parent says.
 - A button whose `style` is measured against its parent (`flex`, `flexGrow`, `flexShrink`, `flexBasis`, `aspectRatio`, a percentage width, height or margin, or `position: "absolute"`) does not follow the parent's `alignItems`; it sits at the start unless you also pass `alignSelf`. `style` lands on the drawn surface, so `flex: 1` does not share a row between two buttons: each stays as wide as its label. For equal halves, put each `fullWidth` button in a `View` with `flex: 1`.
+- Put buttons that stand beside each other in a `ButtonRow`. In a plain `View` row they run off the screen at a large text size; `ButtonRow` puts them under each other at full width when they do not fit, in the order you wrote them. It takes a `View`'s props: `style={{ justifyContent: "flex-end" }}` places the row at the end. A row with a `flexWrap` or `flexDirection` of its own is left alone. Children with `flex: 1` shrink to the row and so never count as too wide. It measures again when the window, the text size or a label written in it changes; a label that changes inside a component of your own is not seen. Server HTML has the row, which stacks once the page is interactive. `Dialog.Footer` and `AlertDialog.Footer` do this by themselves.
 
 ---
 
@@ -530,6 +531,12 @@ For a small, known set of slides. It renders every child (no virtualization), so
 - On iOS both dialogs present through React Native's `Modal`, so they stack above any screen, native modal or sheet that contains them; `portalHost` applies on Android and web only. The `Modal` stays presented, and blocks touches to the screen, until the exit fade ends.
 - On iOS, `Drawer`, `Popover`, `Select`, `DropdownMenu` and `Tooltip` draw in react-native-screens' `FullWindowOverlay`, which has no view controller. There, `@expo/ui` controls (`TextInput`, `Slider`, `SegmentedControl`) render as empty, unfocusable boxes, and a `Dialog` has nothing to present from. Keep those controls out of the overlays, and render the `Dialog` at screen level, opened from the item's `onPress`.
 - The dialog owns keyboard avoidance and tap-away dismissal on iOS and Android: its content sits outside the root avoidance, so it brings its own. Another `KeyboardAvoidingView` inside pads twice, and `DismissKeyboard` inside adds nothing. `useKeyboardAvoidance()` is `true` inside dialog content (`false` on web, which has no software keyboard). A tap on the card's dead space hides the keyboard on release, a `Dialog` backdrop tap closes the dialog and the keyboard, and buttons and fields still fire on the first tap.
+- A dialog is at most 85% of the safe area, less the keyboard. When its content is taller, `Dialog.Header` and `Dialog.Footer` (the first and last direct child) stay and what is between them scrolls; in an alert the description scrolls. When those two leave it no room, the whole card scrolls. So add no `ScrollView` of your own.
+- The kit adds no scroller of its own when it sees a vertical `ScrollView` or list in the JSX you give `Content`, also inside a `View`: that one scrolls and needs `flexShrink: 1`, and keeping the header and footer short is then up to you. It decides once, when the dialog opens, so a list that appears later ends up inside the kit's scroller. A card with a `height` or `minHeight` of its own always scrolls as a whole, its buttons too, and so does one with a `maxHeight` in `%` or `vh`.
+- The kit cannot see into a component of yours. Pass `scrollable={false}` on `Content` for one that scrolls by itself, for a list that comes later, and for one that places itself against the card (a close button with `position: "absolute"` inside your `<CloseButton />`, or with a `style` function): otherwise its place is counted from the part that scrolls, 12 px or more off. Or put the `position` in a plain `style` on a direct child. `scrollable` (true) has the kit scroll a form that holds a small scroller of its own. With `asChild` the card is yours, its height too.
+- Put the buttons in `Dialog.Footer` one by one. It cannot stack two that share a `View` or a component of yours.
+- Buttons in `Dialog.Footer` that do not fit in a row stack at full width, the last one first (in an alert `Action` first, `Cancel` last). Write them in row order, the confirming one last, and do not build a column of your own: a footer with its own `flexDirection` or `flexWrap` is left alone.
+- A dialog opened by `open` alone, without a `Trigger`, needs `returnFocusRef` on `Dialog` or `AlertDialog`: the ref of the button that opened it. iOS and Android do not say which view had the screen reader's focus, so without it the system chooses where it lands. The web goes back to the element that had the focus (for a menu item, the menu's trigger; for a button in a dialog that has closed, what opened that dialog), but Safari does not focus a button that is clicked. The ref must still be on screen when the dialog closes. Do not pass it beside a `Trigger`, which gets the focus back by itself.
 - Hardware back (and the TV menu key) calls the root's `onOpenChange(false)`. On Android and web the content renders inline into the portal host.
 - On web, `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `Select` and `Tooltip` load their shared engine in one chunk, once the page is idle or sooner when a visitor hovers, focuses or presses a trigger or `open` turns true (with Save-Data, only then). A failed fetch logs once to `console.error`, keeps the trigger and page intact, and retries on the next press or state open; call `preloadOverlays()` from `@mrmeg/expo-ui/lib` when idle to fetch the chunk early; it never leaves an unhandled rejection, and resolves at once on native.
 - An open dialog stays open when the screen changes, unless the app calls `closeFloatingOverlays({ dialogs: true })` on a pathname change (`@mrmeg/expo-ui/lib/floatingOverlays`). It then closes as if the user had, so one whose app keeps `open` true stays.
@@ -572,6 +579,8 @@ Its scroll view centres the content and scrolls when the content is taller than 
 ```
 
 An open overlay drawer closes on the backdrop, a swipe, Android Back and (on web) Escape, each through `onOpenChange(false)`. A modal opened over it (a `BottomSheet`, a `MediaViewer`, a React Native `Modal` or another drawer) takes Escape first. On web, opening an overlay drawer moves keyboard focus inside the panel, traps `Tab` and `Shift+Tab` inside it, hides the page behind it from screen readers (`aria-hidden="true"`), and restores focus to the element that opened it on close if it is still on the page. The `rail` variant is docked, not modal, so none of these apply to it.
+
+On iOS and Android an open overlay drawer takes the screen reader's focus, and the page behind it is out of its reach. On close the focus goes back to `Drawer.Trigger`. A drawer opened by `open` alone has no trigger, so the system chooses where the focus lands: use `Drawer.Trigger` where a button opens it, or pass that button's ref as `returnFocusRef` on `Drawer`.
 
 `Drawer.Close` and `Drawer.ToggleCollapse` default their accessible names through `configureExpoUiI18n` (`drawer.close`, `drawer.collapseSidebar`, `drawer.expandSidebar`), and the backdrop uses `drawer.closeDrawer`; pass `accessibilityLabel` to override a control's name, and `backdropLabel` to `Drawer.Content` for the backdrop's.
 
@@ -751,6 +760,12 @@ One component for the whole code, in place of a row of separate inputs.
 The hidden input and digit cells read their accessible names through `configureExpoUiI18n` (`otp.input` and `otp.digit`); pass `accessibilityLabel` to name the input yourself, and `cellLabel={(position, total) => …}` to name the cells.
 
 Cells draw their edge in `input`, like `TextInput`. `cellStyle` styles every cell (`borderColor`, `borderWidth`, `borderRadius`, `backgroundColor`) and `focusedStyle`, the name `TextInput` uses, is merged over it on the cell that takes the next digit while the code is focused; the error color still wins over a `borderColor` you set.
+
+In a form, pass `fullWidth`: the cells share the container's width at touch-target height, so eight fit a 320 pt phone and six line up with the form's fields and button. The real text field then lies over the cells, so a long press offers Paste, "1234 5678" pastes whole, and a screen reader meets one field in place of a row of buttons (`cellLabel` is not used). `label` draws a label above the cells and names the input; `testID`, `onSubmitEditing` and `returnKeyType` go to the text field.
+
+```tsx
+<InputOTP fullWidth label="Sign-in code" length={8} value={code} onChangeText={setCode} onComplete={signIn} />
+```
 
 ---
 

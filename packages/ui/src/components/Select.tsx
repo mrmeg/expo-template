@@ -22,9 +22,11 @@ import { interaction } from "../constants/interaction";
 import { useFontStyle } from "../hooks/useFontStyle";
 import { useScalePress } from "../hooks/useScalePress";
 import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
+import { ModalLayer } from "../lib/modalLayer";
 import { keepMovedFocus } from "../lib/typingFocus";
 import { MotionView } from "../lib/MotionView";
 import { flatStyle } from "../lib/flatStyle";
+import { useIconScale } from "../lib/largeText";
 import { floatingLayerStyles, useFloatingMotion } from "../lib/floatingMotion";
 import {
   menuIndicatorSlot,
@@ -36,10 +38,6 @@ import {
 import { verticalSlopFor } from "../lib/webHitTarget";
 import { useBottomSheetPortalContainer } from "./bottomSheetPortal";
 import * as SelectPrimitive from "./overlayPrimitives/select";
-import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
-
-// Platform-specific overlay
-const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
 /** `Select`'s own `disabled`. The engines keep it from their trigger, which opened all the same. */
 const SelectDisabledContext = React.createContext(false);
@@ -176,13 +174,14 @@ function SelectTrigger({
     console.warn(MISSING_LABEL_WARNING);
   }, [labeled]);
 
+  const iconScale = useIconScale();
   const content = (
     <TextColorContext.Provider value={theme.colors.text}>
       <TextSelectabilityContext.Provider value={false}>
         {typeof children === "function" ? null : children}
         <Icon
           name="chevron-down"
-          size={16}
+          size={16 * iconScale}
           color={theme.colors.mutedForeground}
         />
       </TextSelectabilityContext.Provider>
@@ -315,6 +314,7 @@ function SelectContent({
   const { open, onOpenChange } = SelectPrimitive.useRootContext();
   const { mounted, onTransitionEnd, layerMotion, cardMotion } = useFloatingMotion(open);
   useFloatingOverlay(open, () => onOpenChange(false));
+  const layerId = React.useId();
   const isWeb = Platform.OS === "web";
   const sheetContainer = useBottomSheetPortalContainer();
 
@@ -334,7 +334,7 @@ function SelectContent({
       hostName={portalHost}
       {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
     >
-      <FullWindowOverlay>
+      <ModalLayer key={layerId} id={layerId} open={open} host={portalHost}>
         <SelectPrimitive.Overlay
           forceMount
           // Native: see `nativeItemClose`. While closing the overlay takes no
@@ -392,7 +392,7 @@ function SelectContent({
             </TextColorContext.Provider>
           </MotionView>
         </SelectPrimitive.Overlay>
-      </FullWindowOverlay>
+      </ModalLayer>
     </SelectPrimitive.Portal>
   );
 }

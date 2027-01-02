@@ -15,6 +15,8 @@ import { getClient, startSpan } from "@sentry/core";
 
 import { fromDrizzle, type OpsAdapter, type Runtime, type RuntimeOptions } from "@mrmeg/ops/server";
 
+import { startAnalyticsPruning } from "@/server/analytics/prune";
+import { getAnalyticsServer } from "@/server/analytics/server";
 import { getDatabase, type DatabaseHandle } from "@/server/db/client";
 
 import { createRuntime, type AppIdentity, type Tx } from "./ops";
@@ -56,7 +58,7 @@ export function createAppRuntime(
 
 const RUNTIME = Symbol.for("template.opsRuntime");
 
-type Holder = { [RUNTIME]?: { database: DatabaseHandle; runtime: AppRuntime } };
+type Holder = { [RUNTIME]?: { database: DatabaseHandle; runtime: AppRuntime; stopAnalyticsPruning: () => void } };
 
 /** The process's runtime, started (outbox sweep, pruning), or null without a database. */
 export function getOpsRuntime(env: Env = process.env): AppRuntime | null {
@@ -65,10 +67,15 @@ export function getOpsRuntime(env: Env = process.env): AppRuntime | null {
   const holder = globalThis as Holder;
   const current = holder[RUNTIME];
   if (current && current.database === database) return current.runtime;
-  if (current) void current.runtime.stop();
+  if (current) {
+    current.stopAnalyticsPruning();
+    void current.runtime.stop();
+  }
   const runtime = createAppRuntime(fromDrizzle(database.db, { sql }));
   runtime.start();
-  holder[RUNTIME] = { database, runtime };
+  const analytics = getAnalyticsServer(env);
+  const stopAnalyticsPruning = analytics ? startAnalyticsPruning(analytics) : () => {};
+  holder[RUNTIME] = { database, runtime, stopAnalyticsPruning };
   return runtime;
 }
 
@@ -77,5 +84,7 @@ export async function resetOpsRuntime(): Promise<void> {
   const holder = globalThis as Holder;
   const current = holder[RUNTIME];
   delete holder[RUNTIME];
-  if (current) await current.runtime.stop();
+  if (!current) return;
+  current.stopAnalyticsPruning();
+  await current.runtime.stop();
 }

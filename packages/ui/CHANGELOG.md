@@ -3,6 +3,76 @@
 All notable changes to `@mrmeg/expo-ui` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.51.0]
+
+No app code has to change. An app whose own component inside a `Dialog.Content` holds a
+list or `ScrollView` should look at that dialog once: pass `scrollable={false}` on
+`Content`, or two scrollers are nested and the component's own buttons scroll too. The same
+goes for a component that places itself in the card's corner with `position: "absolute"`,
+which would sit a little lower.
+
+### Added
+
+- **`Dialog`, `AlertDialog` and `Drawer` take `returnFocusRef`.** Pass the ref of the button
+  that opens one without a `Trigger`, and the focus (a screen reader's on phones, the
+  keyboard's on web) goes back to it when the overlay closes or is unmounted open. It wins
+  over the trigger.
+- **`Dialog.Content` and `AlertDialog.Content` take `scrollable`.** The kit scrolls a card
+  that is too tall unless it sees a scroller of yours; `false` leaves the card as you wrote
+  it, `true` scrolls it regardless.
+- **`ButtonRow`** puts buttons beside each other, and under each other at full width when they
+  do not fit, in the order they are written. Two buttons in a plain `View` row still run off
+  the screen at a large text size: put them in this, or give the row `flexWrap: "wrap"`.
+- **`InputOTP` takes `fullWidth`, `label`, `testID`, `onSubmitEditing` and `returnKeyType`.**
+  With `fullWidth` the cells share the form's width at touch-target height, so an
+  eight-digit code fits a 320 pt phone, where the fixed cells ran off it. The text field
+  lies over the cells: a long press offers Paste, a code pasted with a space in it goes in
+  whole, and a screen reader meets one field. The field's own text stays clear on Android,
+  which draws `transparent` text black. Without the prop nothing changes.
+
+### Fixed
+
+- **A `Dialog` or `AlertDialog` taller than the screen can be used.** It ran off the bottom,
+  buttons included: an alert at a large text size, or a form of six fields on a small phone
+  at the normal one. The title and the buttons now stay and what is between them scrolls (in
+  an alert, its description); when those two leave it no room, the whole card scrolls. This
+  holds with the keyboard open, in landscape and at 200% zoom on web. A dialog that brings
+  its own scroller keeps it, and that scroller is now held to the card's height; whether its
+  title and buttons fit around it stays up to the app. A dialog that fits looks as before.
+- **A dialog's buttons that do not fit beside each other go under each other**, at full
+  width, the confirming one first, as a system alert has them. A screen reader meets them in
+  that order. They ran off the card. A footer with a `flexDirection` or `flexWrap` of its own
+  keeps it.
+- **Web: a `Dialog` or `AlertDialog` opened without a `Trigger` gives the keyboard focus back
+  to the element that had it**, or to a menu's trigger for an item of it. It was left on the
+  page's `body`.
+- **At the largest text sizes** a `Drawer.Header` title takes two lines, `Tabs` labels are no
+  longer cut to a letter (they stop growing at 1.2 times their size), the joined
+  items of a `ToggleGroup` go on to the next line in place of off the screen, and a toast's
+  action stands under its words. The titles of `EmptyState`, `Dialog`, `AlertDialog` and
+  `Drawer.Header` stop growing at 2.4 times their size, about as large as the text under them
+  gets, so a word such as "messages" is no longer broken in two; your `maxFontSizeMultiplier`
+  wins on a dialog's title. The icon of an `IconButton` or `Button.Icon`, the box of a `Checkbox`
+  and `RadioGroup.Item` and the arrow of a `Select` grow with the text, up to 1.5 times,
+  once it is past the largest standard text size; up to there icons and boxes are as before.
+- **An `Item` row keeps its one-line layout at iOS's largest standard text size**, which
+  reports 1.353. It wrapped there already, one step too early.
+- **Web: a `Tabs` row of size `md` has less padding in a window narrower than 360 px**, where
+  three tabs cut a label such as "Overview".
+- **No ring around a whole `Dialog` on web.** When the focused control inside it went away,
+  such as at the next step of a form, the browser moved the focus to the dialog and drew its
+  own ring around it.
+- **Android: TalkBack no longer reads the page behind an open overlay.** With a `Drawer`,
+  `Dialog`, `AlertDialog`, `Select`, `DropdownMenu` or `Popover` open, a swipe went on to the
+  buttons of the page, and a double tap pressed them. The page is now out of reach until the
+  overlay closes, and so is an overlay that another one covers. Toasts stay in reach. It
+  needs `UIProvider` around the app with its own portal host, which is the default. On
+  Android `UIProvider` now puts its children in a `View` with `flex: 1`, with
+  `keyboardAvoiding={false}` too.
+- **iOS and Android: a `Drawer` takes the screen reader's focus when it opens and gives it
+  back to its `Drawer.Trigger` when it closes.** TalkBack said nothing when one opened. A
+  drawer opened by `open` alone has no trigger to go back to: give it `returnFocusRef`.
+
 ## [0.50.1]
 
 No app code has to change.

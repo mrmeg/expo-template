@@ -90,6 +90,11 @@ echo
 # The password policy must never be stricter than the app's client-side
 # validation — SignUpForm checks length >= 8 and nothing else, so the pool
 # checks the same or users pass the form and then fail at Cognito.
+#
+# MFA starts OFF: Cognito takes OPTIONAL only together with a method, and the first
+# one is the sign-in code email that step 1b stores, which turns it to OPTIONAL. That
+# email also needs a recovery route besides verified_email, hence the phone number as
+# the second one; reset codes go by email first.
 # ---------------------------------------------------------------------------
 EMAIL_CONFIG=(--email-configuration "EmailSendingAccount=COGNITO_DEFAULT")
 if [ -n "$SES_FROM_EMAIL" ] && [ -n "$SES_SOURCE_ARN" ]; then
@@ -110,7 +115,7 @@ POOL_ID="$(aws cognito-idp create-user-pool \
   --mfa-configuration OFF \
   --deletion-protection ACTIVE \
   --username-configuration CaseSensitive=false \
-  --account-recovery-setting 'RecoveryMechanisms=[{Priority=1,Name=verified_email}]' \
+  --account-recovery-setting 'RecoveryMechanisms=[{Priority=1,Name=verified_email},{Priority=2,Name=verified_phone_number}]' \
   --admin-create-user-config "AllowAdminCreateUserOnly=false" \
   --policies '{
     "PasswordPolicy": {
@@ -134,8 +139,8 @@ echo "    $POOL_ID"
 #
 # Needs the repo checkout, Bun, and the app's public https origin in
 # EXPO_PUBLIC_APP_URL (the links and logo point there; a localhost or unset
-# origin is refused). When this step can't run or refuses, the pool keeps
-# Cognito's default emails and the rest of the setup carries on; run the
+# origin is refused). When this step can't run or refuses, it says what the pool
+# holds and the rest of the setup carries on; run the
 # printed `bun run auth:emails … --app-url https://<public origin>` from the
 # repo afterwards. See packages/email/README.md (Cognito).
 # ---------------------------------------------------------------------------
@@ -146,7 +151,7 @@ if [ -f "$SCRIPT_DIR/apply-cognito-email-templates.ts" ] && command -v bun >/dev
   # A condition, so a refusal here does not stop `set -e` halfway through the pool.
   if ! (cd "$SCRIPT_DIR/.." && bun scripts/apply-cognito-email-templates.ts \
     --pool "$POOL_ID" --app-name "$APP_NAME" --region "$REGION"); then
-    echo "!! Email templates not applied; the pool keeps Cognito's default emails. Run later:"
+    echo "!! The email templates did not finish: what the pool holds now is above. Finish later with:"
     echo "   $APPLY_LATER"
   fi
 else

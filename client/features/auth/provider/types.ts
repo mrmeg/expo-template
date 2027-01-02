@@ -48,6 +48,8 @@ export type AuthErrorCode =
   | "codeMismatch"
   | "codeExpired"
   | "limitExceeded"
+  /** The provider signed the person in, and then the session could not be read. Trying again reads it again. */
+  | "sessionUnread"
   /** The active provider (or its env config) can't run this flow at all. */
   | "unsupported"
   | "unknown";
@@ -68,9 +70,13 @@ export function isAuthError(error: unknown): error is AuthError {
 
 /** Session-level changes pushed from the provider SDK to the auth store. */
 export type AuthChangeEvent =
+  /** There is a session: a new one, or one whose token could be refreshed. */
   | { type: "signedIn" }
   | { type: "signedOut" }
-  | { type: "sessionExpired" };
+  /** The session is over for good. Never for a refresh that can be tried again. */
+  | { type: "sessionExpired" }
+  /** A redirect sign-in came back without a session. Says nothing about one that was there before. */
+  | { type: "signInFailed" };
 
 export interface AuthClient {
   /**
@@ -79,7 +85,10 @@ export interface AuthClient {
    */
   init(): Promise<void>;
 
-  /** Resolve the current user, or null when no session exists. */
+  /**
+   * Resolve the current user, or null when it is certain that no session
+   * exists. Rejects when it cannot tell (offline, throttled, SDK not loaded).
+   */
   getCurrentUser(): Promise<User | null>;
 
   /** Bearer token for API requests, or null when unauthenticated. */

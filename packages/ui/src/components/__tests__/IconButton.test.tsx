@@ -13,6 +13,12 @@ import { Button, buttonHeights, type ButtonSize } from "../Button";
 import { IconButton } from "../IconButton";
 import * as componentsBarrel from "../index";
 
+// React Native's own Jest setup reports 2, where the glyph grows with the text.
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
+}));
+
 const flat = (el: TestInstance) => (StyleSheet.flatten(el.props.style) ?? {}) as Record<string, unknown>;
 
 /** The drawn box: the only host under the button that carries Button's `minHeight`. */

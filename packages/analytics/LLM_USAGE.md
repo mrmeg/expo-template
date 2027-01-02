@@ -68,8 +68,9 @@ export const tracker = createNativeTracker<AppEvents>({
 });
 ```
 
-On native, record routes with `tracker.screen(usePathname())` in a root-layout
-effect. Web pageviews come from the History API already.
+On native, record routes with `tracker.screen(pattern)` in a root-layout effect,
+where `pattern` is expo-router's `useSegments()` joined with `/` (`/gate/[token]`),
+not `usePathname()`, which holds the token. Web pageviews come from the History API already.
 
 ## Rules that are easy to get wrong
 
@@ -77,6 +78,8 @@ effect. Web pageviews come from the History API already.
   attributes events with `resolveUserId(request)` from your session cookie or
   bearer token (`headers` on the tracker). Cross-origin web posts need
   `allowedOrigins`.
+- The ingest endpoint is public. If your server counts events with `track()`, set
+  `clientEvents` to the names your trackers send, or anyone can post the others.
 - The dashboard and every `/api/*` route answer 404 until `isAdmin` returns true
   for the request. Supply `isAdmin`; there is no other switch.
 - Event names are lowercase snake case, `^[a-z][a-z0-9_]*$`, at most 64
@@ -107,7 +110,10 @@ effect. Web pageviews come from the History API already.
 - Writing your own SQL against the tables: bind arrays and objects as one JSON
   string cast `$1::text::jsonb`, never `$1::jsonb` (postgres.js double-encodes
   it). Every row has `app_id`; filter on it.
-- Sign-out: `await tracker.reset()` before dropping the auth token. Consent:
+- Sign-out: `await tracker.reset()`, then `await tracker.discard()`, before
+  dropping the auth token: `reset()` leaves queued what it could not send, and
+  the next user's token would carry it. Call `discard()` too when the user
+  changes or the session expires. Consent:
   `enabled: false` attaches nothing (no History wrapping, listeners, AppState,
   timers, storage or requests) until `setEnabled(true)`;
   `tracker.setEnabled(false)` drops the queue and detaches again.
@@ -117,6 +123,51 @@ effect. Web pageviews come from the History API already.
   `x-forwarded-for` hop, then `x-real-ip`; each is only as trustworthy as the
   proxy that sets it. Behind no such proxy, pass `clientIp`, or every
   cookieless visitor with one user agent hashes to one id.
+
+## With `@mrmeg/ops`
+
+Count a domain event in the operation's handler, not on the screen, so a call
+from the app, an assistant or a widget is one event of one kind. Queue it as an
+effect: it is delivered only if the write commits, at least once, and the outbox
+row id (`meta.id`) as the event `id` makes a redelivery a duplicate.
+
+```ts
+type ServerEvents = { task_completed: { task_id: string } };   // handlers only
+type ClientEvents = { screen_viewed: { screen: string } };     // createWebTracker<ClientEvents>(...)
+
+export const analyticsTrack = defineEffect({
+  name: "analytics.track",
+  input: z.object({
+    name: z.string(),
+    userId: z.string().nullable(),
+    properties: z.record(z.string(), z.unknown()),
+    occurredAt: z.iso.datetime(),
+  }),
+  handler: async (input, meta) => {
+    await analytics.track({
+      id: meta.id, name: input.name, userId: input.userId, props: input.properties, ts: input.occurredAt,
+    });
+  },
+});
+
+// In a handler, after the write:
+ctx.effects.enqueue(analyticsTrack, {
+  name: "task_completed",
+  userId: ctx.identity.subject,
+  properties: { task_id: task.id, surface: ctx.caller.surface },
+  occurredAt: ctx.now().toISOString(),
+});
+```
+
+- List the effect in the runtime's `effects`.
+- Type the client tracker with `ClientEvents` alone, so a screen cannot send a
+  domain event, and pass the same names as `clientEvents`, so nobody else can.
+- Raise the effect's `maxAttempts`: the default of 8 gives an event up after two
+  minutes without a database.
+- Pass `ts`: a retried delivery can come long after the call.
+- On a postgres.js client that Drizzle also uses, `Date` parameters throw
+  (Drizzle turns off that client's date serializers). Convert them to ISO strings
+  in the `SqlClient`, or give analytics its own client.
 
 ## Reports
 

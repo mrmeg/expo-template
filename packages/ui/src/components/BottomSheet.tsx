@@ -40,6 +40,7 @@ import {
 } from "./bottomSheetPortal";
 import { WebDocumentScrollOff } from "../state/webDocumentScroll";
 import { translateText } from "../lib/i18n";
+import { ButtonStackContext } from "../lib/buttonStack";
 import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { useCountOpenSheet } from "../lib/sheetHost";
 
@@ -814,6 +815,12 @@ function BottomSheetContent({
     });
   };
 
+  const content = (
+    <ButtonStackContext value={false}>
+      <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+    </ButtonStackContext>
+  );
+
   return (
     <NativeBottomSheet
       index={index}
@@ -860,10 +867,10 @@ function BottomSheetContent({
           >
             {Platform.OS === "web" ? (
               <BottomSheetPortalContext.Provider value={sheetPortalContainer}>
-                <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+                {content}
               </BottomSheetPortalContext.Provider>
             ) : (
-              <WebDocumentScrollOff>{children}</WebDocumentScrollOff>
+              content
             )}
             {showFloatingClose && (
               <SheetCloseButton
