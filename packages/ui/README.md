@@ -228,7 +228,7 @@ notifications.
 | `UIProvider` prop | Default | Effect |
 |---|---|---|
 | `notification` | `true` | Mounts the `Notification` renderer for `notify` / `globalUIStore` |
-| `portalHost` | `true` | Mounts the default `@rn-primitives` portal host |
+| `portalHost` | `true` | Mounts the default `@rn-primitives` portal host. On Android the page is hidden from TalkBack behind overlays in this host only, so with `false`, or an overlay with its own `portalHost`, hiding it is the app's job |
 | `statusBar` | `true` | Mounts the theme-aware `StatusBar`. On iOS a native stack also needs [`statusBarStyle`](docs/components/StatusBar.md) |
 | `keyboardAvoiding` | `true` native, `false` web | Wraps children in `KeyboardAvoidingView` |
 | `keyboardAvoidingProps` | — | Forwarded to that root wrapper |

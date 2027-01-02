@@ -5,6 +5,7 @@ import { useOverlayInsets } from "../hooks/useOverlayInsets";
 import { spacing } from "../constants/spacing";
 import { useScalePress } from "../hooks/useScalePress";
 import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
+import { ModalLayer } from "../lib/modalLayer";
 import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { floatingLayerStyles, useFloatingMotion } from "../lib/floatingMotion";
 import { isTypingInside, keepMovedFocus } from "../lib/typingFocus";
@@ -24,7 +25,6 @@ import {
   ViewProps,
   type ViewStyle,
 } from "react-native";
-import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 import { palette } from "../constants/colors";
 
 /**
@@ -57,12 +57,6 @@ function PopoverTrigger({ disabled, ...props }: PopoverTriggerProps) {
     </Animated.View>
   );
 }
-
-/**
- * FullWindowOverlay wrapper - uses native overlay on iOS for proper z-index handling
- * On Android/Web, uses Fragment to avoid unnecessary nesting
- */
-const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
 interface PopoverContentProps extends PopoverPrimitive.ContentProps {
   /**
@@ -139,6 +133,7 @@ function PopoverContent({
   const { open, onOpenChange } = PopoverPrimitive.useRootContext();
   const { mounted, onTransitionEnd, layerMotion, cardMotion } = useFloatingMotion(open);
   useFloatingOverlay(open, () => onOpenChange(false));
+  const layerKey = React.useId();
   const sheetContainer = useBottomSheetPortalContainer();
   const isWeb = Platform.OS === "web";
   const typing = React.useRef<{ trigger: HTMLElement; content: HTMLElement } | null>(null);
@@ -253,7 +248,7 @@ function PopoverContent({
       hostName={portalHost}
       {...(isWeb && sheetContainer ? { container: sheetContainer } : null)}
     >
-      <FullWindowOverlay>
+      <ModalLayer key={layerKey} open={open} host={portalHost}>
         {isWeb ? (
           // Radix dismisses outside presses on web; the Overlay is inert there,
           // and carries `zIndex: 50` so RNW's default `z-index: 0` on Pressable
@@ -286,7 +281,7 @@ function PopoverContent({
             {card}
           </>
         )}
-      </FullWindowOverlay>
+      </ModalLayer>
     </PopoverPrimitive.Portal>
   );
 }

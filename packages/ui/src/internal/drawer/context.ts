@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext, use, type RefObject } from "react";
 import type { DrawerProps, DrawerVariant } from "../../components/Drawer";
 
 // From the public props: public declarations must not name a type from `internal/`.
@@ -8,6 +8,8 @@ export interface DrawerContextValue {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   toggle: () => void;
+  /** The `Drawer.Trigger` view, for a screen reader to come back to. Native only. */
+  triggerRef: RefObject<unknown>;
   side: DrawerSide;
   width: number;
   closeOnBackdropPress: boolean;

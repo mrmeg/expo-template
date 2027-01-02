@@ -1349,6 +1349,8 @@ const PACKAGES = {
       { entrypoint: "@mrmeg/expo-ui/lib/scopeContexts", key: "./lib/scopeContexts", blocked: true },
       { entrypoint: "@mrmeg/expo-ui/lib/loadNativeFonts", key: "./lib/loadNativeFonts", blocked: true },
       { entrypoint: "@mrmeg/expo-ui/lib/floatingOverlayRegistry", key: "./lib/floatingOverlayRegistry", blocked: true },
+      { entrypoint: "@mrmeg/expo-ui/lib/modalLayer", key: "./lib/modalLayer", blocked: true },
+      { entrypoint: "@mrmeg/expo-ui/lib/screenReaderFocus", key: "./lib/screenReaderFocus", blocked: true },
       { entrypoint: "@mrmeg/expo-ui/state/lookScope", key: "./state/lookScope", wildcardReplacement: "" },
       // The file an app lists in Jest's `setupFiles`: copied into dist by the build.
       { entrypoint: "@mrmeg/expo-ui/jest-setup", key: "./jest-setup", wildcardReplacement: "" },

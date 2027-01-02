@@ -21,6 +21,14 @@ No app code has to change.
 - **No ring around a whole `Dialog` on web.** When the focused control inside it went away,
   such as at the next step of a form, the browser moved the focus to the dialog and drew its
   own ring around it.
+- **Android: TalkBack no longer reads the page behind an open overlay.** With a `Drawer`,
+  `Dialog`, `AlertDialog`, `Select`, `DropdownMenu` or `Popover` open, a swipe went on to the
+  buttons of the page, and a double tap pressed them. The page is now out of reach until the
+  overlay closes, and so is an overlay that another one covers. Toasts stay in reach. It
+  needs `UIProvider` around the app with its own portal host, which is the default.
+- **iOS and Android: a `Drawer` takes the screen reader's focus when it opens and gives it
+  back to its `Drawer.Trigger` when it closes.** TalkBack said nothing when one opened. A
+  drawer opened by `open` alone has no trigger to go back to, so the system chooses.
 
 ## [0.50.1]
 
