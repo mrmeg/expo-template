@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Platform } from "react-native";
 
 const SKIP_ARIA_HIDDEN_TAGS = new Set(["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT", "LINK", "META"]);
@@ -168,15 +168,20 @@ function isInsideHiddenSubtree(node: Node | null, hiddenElements: Set<Element>):
  *   portaled overlays (such as a `Select` or `Dialog` opened from inside).
  * - Hides everything outside the panel from screen readers with `aria-hidden`
  *   while active, and restores it on close.
- * - Returns focus to the element that had focus before opening, if it is still
- *   connected to the document.
+ * - Returns focus to `returnFocusRef`, or else to the element that had focus
+ *   before opening, if it is still connected to the document.
  *
  * Returns a callback ref to attach to the modal panel element. No-op on native.
  */
-export function useWebModalFocus(active: boolean): (node: unknown) => void {
+export function useWebModalFocus(active: boolean, returnFocusRef?: RefObject<unknown>): (node: unknown) => void {
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const lastFocusedInsideRef = useRef<HTMLElement | null>(null);
+  // Read when the panel closes, which must not wait for the effect below to run again.
+  const returnTarget = useRef(returnFocusRef);
+  useLayoutEffect(() => {
+    returnTarget.current = returnFocusRef;
+  });
 
   const panelRef = useCallback((node: unknown) => {
     setPanel(isHtmlElement(node) ? node : null);
@@ -283,7 +288,8 @@ export function useWebModalFocus(active: boolean): (node: unknown) => void {
       doc.removeEventListener("keydown", onKeyDown);
       doc.removeEventListener("focusin", onFocusIn);
       undoAriaHidden();
-      const restoreTarget = previouslyFocusedRef.current;
+      const wanted = returnTarget.current?.current;
+      const restoreTarget = isHtmlElement(wanted) ? wanted : previouslyFocusedRef.current;
       previouslyFocusedRef.current = null;
       lastFocusedInsideRef.current = null;
       if (restoreTarget && restoreTarget.isConnected) {
@@ -293,4 +299,33 @@ export function useWebModalFocus(active: boolean): (node: unknown) => void {
   }, [active, panel]);
 
   return panelRef;
+}
+
+/**
+ * Web-only, for a dialog whose focus Radix manages. Radix gives the focus back
+ * to the dialog's own `Trigger` and to nothing else, so a dialog the app opens
+ * from a button of its own left it on the page. Returns an `onCloseAutoFocus`
+ * that gives it to `returnFocusRef`, or else to the element that had it when
+ * `open` turned true. Where there is none (Safari does not focus a button that
+ * is clicked), Radix decides.
+ */
+export function useWebReturnFocus(
+  open: boolean,
+  returnFocusRef: RefObject<unknown> | undefined,
+): (event: Event) => void {
+  const opener = useRef<HTMLElement | null>(null);
+  // An insertion effect, because a field in the dialog with `autoFocus` takes
+  // the focus in this same commit, before any layout effect.
+  useInsertionEffect(() => {
+    if (Platform.OS !== "web" || !open || typeof document === "undefined") return;
+    const current = document.activeElement;
+    opener.current = isHtmlElement(current) && current !== document.body ? current : null;
+  }, [open]);
+  return (event) => {
+    const wanted = returnFocusRef?.current;
+    const target = isHtmlElement(wanted) ? wanted : opener.current;
+    if (event.defaultPrevented || !target?.isConnected) return;
+    event.preventDefault();
+    focusElement(target);
+  };
 }

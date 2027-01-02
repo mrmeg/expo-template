@@ -5,10 +5,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.51.0]
 
-No app code has to change.
+No app code has to change. An app whose own component inside a `Dialog.Content` holds a
+list or `ScrollView` should look at that dialog once: give the component a `style` with
+`flexShrink: 1`, or two scrollers are nested.
 
 ### Added
 
+- **`Dialog`, `AlertDialog` and `Drawer` take `returnFocusRef`.** Pass the ref of the button
+  that opens one without a `Trigger`, and the focus (a screen reader's on phones, the
+  keyboard's on web) goes back to it when the overlay closes or is unmounted open. It wins
+  over the trigger.
 - **`InputOTP` takes `fullWidth`, `label`, `testID`, `onSubmitEditing` and `returnKeyType`.**
   With `fullWidth` the cells share the form's width at touch-target height, so an
   eight-digit code fits a 320 pt phone, where the fixed cells ran off it. The text field
@@ -18,6 +24,23 @@ No app code has to change.
 
 ### Fixed
 
+- **A `Dialog` or `AlertDialog` taller than the screen can be used.** It ran off the bottom,
+  buttons included: an alert at a large text size, or a form of six fields on a small phone
+  at the normal one. The title and the buttons now stay and what is between them scrolls (in
+  an alert, its description); when those two leave it no room, the whole card scrolls. This
+  holds with the keyboard open, in landscape and at 200% zoom on web. A dialog that brings
+  its own scroller keeps it, and that scroller is now held to the card's height. A dialog
+  that fits looks as before.
+- **A dialog's buttons that do not fit beside each other go under each other**, at full
+  width, the confirming one first, as a system alert has them. A screen reader meets them in
+  that order. They ran off the card. A footer with a `flexDirection` or `flexWrap` of its own
+  keeps it.
+- **Web: a `Dialog` or `AlertDialog` opened without a `Trigger` gives the keyboard focus back
+  to the element that had it.** It was left on the page's `body`.
+- **At the largest text sizes** a `Drawer.Header` title takes two lines, `Tabs` labels are no
+  longer cut to a letter (they grow to twice their size where the row has room), the joined
+  items of a `ToggleGroup` go on to the next line in place of off the screen, and a toast's
+  action stands under its words.
 - **No ring around a whole `Dialog` on web.** When the focused control inside it went away,
   such as at the next step of a form, the browser moved the focus to the dialog and drew its
   own ring around it.
@@ -30,7 +53,7 @@ No app code has to change.
   `keyboardAvoiding={false}` too.
 - **iOS and Android: a `Drawer` takes the screen reader's focus when it opens and gives it
   back to its `Drawer.Trigger` when it closes.** TalkBack said nothing when one opened. A
-  drawer opened by `open` alone has no trigger to go back to, so the system chooses.
+  drawer opened by `open` alone has no trigger to go back to: give it `returnFocusRef`.
 
 ## [0.50.1]
 

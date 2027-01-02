@@ -8,6 +8,8 @@ import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", { url: "https://kit.test/" });
 const globals = globalThis as unknown as Record<string, unknown>;
+// jsdom has no layout, so no window height either.
+Object.defineProperty(dom.window.document.documentElement, "clientHeight", { value: 600 });
 globals.window = dom.window;
 globals.document = dom.window.document;
 globals.navigator = dom.window.navigator;
@@ -125,6 +127,26 @@ describe("a dialog's layer", () => {
     await show(at(false));
     expect(layer()!.style.pointerEvents || getComputedStyle(layer()!).pointerEvents).toBe("none");
   });
+});
+
+it("a dialog's card has its own height limit: Radix's element around it does not shrink", async () => {
+  await show(
+    <Dialog open>
+      <Dialog.Content testID="card" aria-describedby={undefined} style={{ maxHeight: 200 }}>
+        <Dialog.Title>Rename</Dialog.Title>
+      </Dialog.Content>
+    </Dialog>,
+  );
+  const card = () => document.querySelector<HTMLElement>("[data-testid=card]")!;
+  expect(card().style.maxHeight).toBe("200px");
+  await show(
+    <Dialog open>
+      <Dialog.Content testID="card" aria-describedby={undefined}>
+        <Dialog.Title>Rename</Dialog.Title>
+      </Dialog.Content>
+    </Dialog>,
+  );
+  expect(card().style.maxHeight).toBe("510px");
 });
 
 describe("a dialog's description", () => {
@@ -273,5 +295,73 @@ describe("a dialog open as the screen changes", () => {
     );
     await act(async () => closeFloatingOverlays({ dialogs: true }));
     expect(document.body.textContent).toContain("Session ended");
+  });
+});
+
+describe("the focus after a dialog the app opens without a `Trigger`", () => {
+  const kinds = [["Dialog", Dialog], ["AlertDialog", AlertDialog]] as const;
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  it.each(kinds)("%s: goes back to the button that had it, also past a field with `autoFocus`", async (_name, Kind) => {
+    const at = (open: boolean) => (
+      <>
+        <button id="opener">Rename</button>
+        <Kind open={open}>
+          <Kind.Content aria-describedby={undefined}>
+            <Kind.Title>Rename</Kind.Title>
+            <input id="name" autoFocus />
+          </Kind.Content>
+        </Kind>
+      </>
+    );
+    await show(at(false));
+    document.getElementById("opener")!.focus();
+    await show(at(true));
+    await settle();
+    expect(document.activeElement!.id).toBe("name");
+    await show(at(false));
+    await settle();
+    expect(document.activeElement!.id).toBe("opener");
+  });
+
+  it.each(kinds)("%s: goes to `returnFocusRef`, for a browser that does not focus a clicked button", async (_name, Kind) => {
+    const ref = React.createRef<HTMLButtonElement>();
+    const at = (open: boolean) => (
+      <>
+        <button id="opener" ref={ref}>Rename</button>
+        <Kind open={open} returnFocusRef={ref}>
+          <Kind.Content aria-describedby={undefined}><Kind.Title>Rename</Kind.Title></Kind.Content>
+        </Kind>
+      </>
+    );
+    await show(at(false));
+    await show(at(true));
+    await settle();
+    await show(at(false));
+    await settle();
+    expect(document.activeElement!.id).toBe("opener");
+  });
+
+  it("stays where the app's own `onCloseAutoFocus` puts it", async () => {
+    const onCloseAutoFocus = (event: Event) => {
+      event.preventDefault();
+      document.getElementById("other")!.focus();
+    };
+    const at = (open: boolean) => (
+      <>
+        <button id="opener">Rename</button>
+        <button id="other">Other</button>
+        <Dialog open={open}>
+          <Dialog.Content aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}><Dialog.Title>Rename</Dialog.Title></Dialog.Content>
+        </Dialog>
+      </>
+    );
+    await show(at(false));
+    document.getElementById("opener")!.focus();
+    await show(at(true));
+    await settle();
+    await show(at(false));
+    await settle();
+    expect(document.activeElement!.id).toBe("other");
   });
 });

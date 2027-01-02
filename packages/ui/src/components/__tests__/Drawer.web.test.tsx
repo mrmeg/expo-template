@@ -364,6 +364,22 @@ describe("Drawer web keyboard focus and aria-hidden", () => {
     expect(document.activeElement).toBe(panel);
   });
 
+  it("gives the focus to `returnFocusRef` over the element that had it", async () => {
+    const ref = React.createRef<any>();
+    const at = (open: boolean) => (
+      <View>
+        <Pressable ref={ref} testID="wanted"><Text>Filters</Text></Pressable>
+        <Drawer open={open} returnFocusRef={ref}><Drawer.Content><Text>Panel</Text></Drawer.Content></Drawer>
+        <PortalHost />
+      </View>
+    );
+    await mount(at(false));
+    await mount(at(true));
+    expect(document.activeElement!.textContent).toContain("Panel");
+    await mount(at(false));
+    expect(document.activeElement).toBe(host.querySelector('[data-testid="wanted"]'));
+  });
+
   it("does not throw if the trigger that opened the drawer is unmounted before close", async () => {
     function Harness({ showTrigger, open }: { showTrigger: boolean; open: boolean }) {
       return (

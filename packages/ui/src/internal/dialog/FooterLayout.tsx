@@ -1,0 +1,92 @@
+import * as React from "react";
+import { StyleSheet, useWindowDimensions, View, type ViewProps, type ViewStyle } from "react-native";
+import { ButtonStackContext } from "../../lib/buttonStack";
+import { composeRefs } from "../../lib/composeRefs";
+import { spacing } from "../../constants/spacing";
+import { rowWidths, type MeasuredNode } from "./fit";
+import { flattenChildren, partOf } from "./parts";
+
+/** The words in a button, to measure the row again when they change. */
+function wordsOf(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(wordsOf).join("|");
+  if (!React.isValidElement<{ text?: string; tx?: string; children?: React.ReactNode }>(node)) return "";
+  const { text, tx, children } = node.props;
+  return `${text ?? ""}${tx ?? ""}${typeof children === "function" ? "" : wordsOf(children)}`;
+}
+
+/**
+ * The buttons from the top down, as a system alert stacks them: the one that
+ * confirms, which ends the row, first, and an `AlertDialog.Cancel` last.
+ */
+function stackOrder(children: React.ReactNode[]): React.ReactNode[] {
+  const reversed = [...children].reverse();
+  const rank = (child: React.ReactNode) => {
+    const part = partOf(child);
+    return part === "action" ? 0 : part === "cancel" ? 2 : 1;
+  };
+  return reversed.sort((a, b) => rank(a) - rank(b));
+}
+
+const number = (value: unknown): number => (typeof value === "number" ? value : 0);
+
+function horizontalPadding(style: ViewStyle): number {
+  const both = style.paddingHorizontal ?? style.padding;
+  return number(style.paddingLeft ?? style.paddingStart ?? both) + number(style.paddingRight ?? style.paddingEnd ?? both);
+}
+
+/**
+ * A dialog's buttons: a row at the end of the card, or a column of full-width
+ * buttons when the row is wider than the card. They are moved in the tree and
+ * not only on screen, so a screen reader and Tab meet them in the order drawn.
+ */
+export function FooterLayout({
+  children,
+  style,
+  onLayout,
+  ref: forwardedRef,
+  ...props
+}: ViewProps & { ref?: React.Ref<React.ComponentRef<typeof View>> }) {
+  const row = StyleSheet.flatten([styles.row, style]) as ViewStyle;
+  const buttons = flattenChildren(children);
+  const { fontScale } = useWindowDimensions();
+  const ref = React.useRef<React.ComponentRef<typeof View>>(null);
+  const composedRef = React.useMemo(() => composeRefs(ref, forwardedRef), [forwardedRef]);
+  // What the row needs was measured for these words at this text size.
+  const measuredFor = `${fontScale} ${wordsOf(buttons)}`;
+  const [needed, setNeeded] = React.useState({ width: 0, measuredFor: "" });
+  const [available, setAvailable] = React.useState(0);
+  // An app that lays its footer out in its own way keeps it.
+  const canStack = row.flexDirection === "row" && (row.flexWrap ?? "nowrap") === "nowrap" && buttons.length > 1;
+  const stacked = canStack && needed.measuredFor === measuredFor && needed.width > available + 1;
+
+  const measure = () => {
+    if (!canStack) return;
+    const widths = rowWidths(ref.current as MeasuredNode | null, number(row.columnGap ?? row.gap), horizontalPadding(row));
+    if (!widths) return;
+    setAvailable(widths.available);
+    // In the column each button is as wide as the card, which says nothing about the row.
+    if (!stacked && widths.needed > widths.available + 1) setNeeded({ width: widths.needed, measuredFor });
+  };
+  // Before the frame is drawn, so the row that does not fit is never seen.
+  React.useLayoutEffect(measure);
+
+  return (
+    <View
+      ref={composedRef}
+      {...props}
+      style={stacked ? [row, styles.column] : row}
+      onLayout={(event) => {
+        measure();
+        onLayout?.(event);
+      }}
+    >
+      <ButtonStackContext value={stacked}>{stacked ? stackOrder(buttons) : buttons}</ButtonStackContext>
+    </View>
+  );
+}
+
+const styles = /*#__PURE__*/ StyleSheet.create({
+  row: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm },
+  column: { flexDirection: "column", alignItems: "stretch", justifyContent: "flex-start" },
+});

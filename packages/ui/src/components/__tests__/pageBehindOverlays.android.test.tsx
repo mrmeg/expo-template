@@ -334,3 +334,41 @@ describe.each(["android", "ios"] as const)("%s: a screen reader's focus and a Dr
     expect(focused[1].testID).toBe("open a");
   });
 });
+
+describe.each(["android", "ios"] as const)("%s: an overlay the app opens from a button of its own", (os) => {
+  it.each([
+    ["Dialog", "closes"],
+    ["Dialog", "goes with the screen"],
+    ["AlertDialog", "closes"],
+    ["AlertDialog", "goes with the screen"],
+    ["Drawer", "closes"],
+    ["Drawer", "goes with the screen"],
+  ])("%s: gives the focus to `returnFocusRef` when it %s, once", async (name, how) => {
+    Platform.OS = os;
+    const views: any[] = [null];
+    mockHandleOf = (view) => (view ? views.push(view) - 1 : 0);
+    const focused: string[] = [];
+    jest.spyOn(AccessibilityInfo, "setAccessibilityFocus").mockImplementation((handle) => {
+      if (views[handle]) focused.push(views[handle].props.testID);
+    });
+    const [Root, , Content] = MODAL[name];
+    const ref = React.createRef<any>();
+    const screenWith = (open: boolean, shown = true) => (
+      <Page>
+        <Pressable ref={ref} testID="opener"><Text>Delete</Text></Pressable>
+        {shown && <Root open={open} returnFocusRef={ref}><Content><Text>Inside</Text></Content></Root>}
+      </Page>
+    );
+    const { rerender } = await render(screenWith(false));
+    await settle();
+    expect(focused).not.toContain("opener");
+    await rerender(screenWith(true));
+    await settle();
+    expect(focused).not.toContain("opener");
+
+    await rerender(how === "closes" ? screenWith(false) : screenWith(true, false));
+    await settle();
+    expect(focused.filter((id) => id === "opener")).toHaveLength(1);
+    expect(focused.at(-1)).toBe("opener");
+  });
+});

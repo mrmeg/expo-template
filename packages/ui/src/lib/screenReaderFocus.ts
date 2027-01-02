@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
 import { AccessibilityInfo, findNodeHandle, Platform } from "react-native";
 
-function moveFocus(ref: RefObject<unknown>, afterMs: number): () => void {
+function moveFocus(ref: RefObject<unknown> | undefined, afterMs: number): () => void {
   const timer = setTimeout(() => {
     let handle: number | null | undefined;
     try {
-      handle = findNodeHandle(ref.current as Parameters<typeof findNodeHandle>[0]);
+      handle = findNodeHandle((ref?.current ?? null) as Parameters<typeof findNodeHandle>[0]);
     } catch {
       // An `asChild` trigger can expose an object of its own in place of a view.
     }
@@ -23,7 +23,7 @@ function moveFocus(ref: RefObject<unknown>, afterMs: number): () => void {
 export function useScreenReaderFocus(
   open: boolean,
   content: RefObject<unknown>,
-  trigger: RefObject<unknown>,
+  trigger: RefObject<unknown> | undefined,
   enterMs: number,
 ): void {
   const wasOpen = useRef(false);
@@ -36,4 +36,23 @@ export function useScreenReaderFocus(
     wasOpen.current = open;
     return move(open ? "content" : "trigger");
   }, [open]);
+}
+
+/**
+ * Native: puts the screen reader's focus on `target` once an overlay that was
+ * `shown` is gone, also when the app unmounts it while it is open. Neither
+ * platform says which view had that focus before, so the app has to. Without a
+ * `target` it does nothing.
+ */
+export function useReturnFocus(shown: boolean, target: RefObject<unknown> | undefined): void {
+  const cancel = useRef<(() => void) | undefined>(undefined);
+  const giveBack = useEffectEvent(() => {
+    if (target) cancel.current = moveFocus(target, 50);
+  });
+  useEffect(() => {
+    if (Platform.OS === "web" || !shown) return undefined;
+    // Opened again before the focus went back.
+    cancel.current?.();
+    return () => giveBack();
+  }, [shown]);
 }

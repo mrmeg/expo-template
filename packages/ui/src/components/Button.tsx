@@ -32,6 +32,7 @@ import { busyState, webBusy } from "../lib/busyState";
 import { composeRefs } from "../lib/composeRefs";
 import { getWebHitInsets, verticalSlopFor, WebHitTarget } from "../lib/webHitTarget";
 import { isSizedByParent } from "../lib/parentAlignment";
+import { ButtonStackContext } from "../lib/buttonStack";
 
 /**
  * Button variants
@@ -295,7 +296,7 @@ function ButtonRoot(props: ButtonProps) {
     preset = "default",
     size = "md",
     loading = false,
-    fullWidth = false,
+    fullWidth: fullWidthProp,
     minTouchTarget = false,
     onFocus,
     onBlur,
@@ -330,6 +331,10 @@ function ButtonRoot(props: ButtonProps) {
     () => [styles.text, { fontFamily: labelFontStyle.fontFamily, fontWeight: labelFontStyle.fontWeight } as TextStyle],
     [styles.text, labelFontStyle.fontFamily, labelFontStyle.fontWeight],
   );
+
+  // In a column of a dialog's buttons each one is as wide as the column.
+  const stacked = use(ButtonStackContext);
+  const fullWidth = fullWidthProp ?? stacked;
 
   // Always flatten to handle both array styles (from Slot) and RegisteredStyle
   const flattenedStyle = styleOverride ? StyleSheet.flatten(styleOverride) : undefined;

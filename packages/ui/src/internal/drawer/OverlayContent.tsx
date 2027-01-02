@@ -20,7 +20,7 @@ import { shouldUseNativeDriver } from "../../lib/animations";
 import { useAnimatedValue } from "../../lib/useAnimatedValue";
 import { useWebDocumentScrollLock, webFixedFill } from "../../lib/webDocumentScroll";
 import { ModalLayer } from "../../lib/modalLayer";
-import { useScreenReaderFocus } from "../../lib/screenReaderFocus";
+import { useReturnFocus, useScreenReaderFocus } from "../../lib/screenReaderFocus";
 import { useWebModalFocus } from "../../lib/webModalFocus";
 import { composeRefs } from "../../lib/composeRefs";
 import { WebDocumentScrollOff, useWebDocumentScroll } from "../../state/webDocumentScroll";
@@ -78,10 +78,12 @@ export function DrawerOverlayContent({
   const documentScroll = useWebDocumentScroll();
   useWebDocumentScrollLock(documentScroll && open);
   // Web modal focus trap, background `aria-hidden`, and focus restoration on close.
-  const modalPanelRef = useWebModalFocus(open);
+  const modalPanelRef = useWebModalFocus(open, drawerContext.returnFocusRef);
   const { ref: forwardedRef, ...restProps } = props as DrawerContentProps & { ref?: React.Ref<unknown> };
   const surfaceRef = useRef<unknown>(null);
-  useScreenReaderFocus(open, surfaceRef, drawerContext.triggerRef, motionMs);
+  const { triggerRef, returnFocusRef } = drawerContext;
+  useScreenReaderFocus(open, surfaceRef, returnFocusRef ? undefined : triggerRef, motionMs);
+  useReturnFocus(open, returnFocusRef);
   const panelRef = useMemo(
     () => composeRefs(modalPanelRef, surfaceRef, forwardedRef),
     [modalPanelRef, forwardedRef],

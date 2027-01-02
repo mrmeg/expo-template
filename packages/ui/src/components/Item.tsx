@@ -7,7 +7,6 @@ import {
   Animated,
   StyleProp,
   ViewStyle,
-  useWindowDimensions,
   type PressableProps,
 } from "react-native";
 import { StyledText, CaptionText, EyebrowText, type TextProps } from "./StyledText";
@@ -18,16 +17,10 @@ import { useScalePress } from "../hooks/useScalePress";
 import { useFocusVisible } from "../hooks/useFocusVisible";
 import { spacing } from "../constants/spacing";
 import { interaction } from "../constants/interaction";
+import { useLargeText } from "../lib/largeText";
 
 // Default ItemMedia footprint (see ItemMedia's `size` prop).
 const DEFAULT_MEDIA_SIZE = 40;
-
-/**
- * Above this system font scale a row lets its trailing content drop under the
- * title. 1.35 is iOS's largest standard text size; every accessibility size
- * (and Android's 1.5 and up) is past it. The web reports no font scale.
- */
-const LARGE_TEXT_SCALE = 1.35;
 
 /**
  * True inside a row drawn at an accessibility text size, where the row wraps:
@@ -270,8 +263,8 @@ export function Item({
     scaleTo: 0.98,
   });
   const focus = useFocusVisible();
-  const { fontScale } = useWindowDimensions();
-  const wrap = Platform.OS !== "web" && fontScale > LARGE_TEXT_SCALE;
+  // The trailing content may drop under the title.
+  const wrap = useLargeText();
 
   // A pressable row hands `testID` and `ref` to its Pressable. A static row puts
   // them on its outermost View — the wrapper when the separator shows, else the

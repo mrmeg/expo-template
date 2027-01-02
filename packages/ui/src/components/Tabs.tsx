@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Platform, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
 import * as TabsPrimitive from "@rn-primitives/tabs";
 import { StyledText } from "./StyledText";
 import { TextClassContext, TextColorContext } from "./StyledText.context";
@@ -33,6 +33,9 @@ const SIZE_CONFIGS = {
   sm: { height: 32, paddingHorizontal: spacing.sm, fontSize: 12, iconSize: spacing.iconSm },
   md: { height: 36, paddingHorizontal: spacing.md, fontSize: 13, iconSize: spacing.iconMd },
 };
+
+/** How far a label grows with the system text size, where the row has room. */
+const MAX_LABEL_SCALE = 2;
 
 // ============================================================================
 // Context
@@ -323,9 +326,14 @@ function TabsTrigger({ icon, style, children, value, ...props }: TabsTriggerProp
 function TabsTriggerText({ style, numberOfLines = 1, ...props }: React.ComponentProps<typeof StyledText>) {
   const { size } = useTabsContext();
   const { fontSize } = SIZE_CONFIGS[size];
+  const { fontScale } = useWindowDimensions();
   return (
     <StyledText
       selectable={false}
+      // Tabs share one row, so at the largest text sizes their labels were cut
+      // to a letter. They grow as far as the row has room for, as the system's own do.
+      maxFontSizeMultiplier={MAX_LABEL_SCALE}
+      {...(Platform.OS !== "web" && fontScale > 1 && { adjustsFontSizeToFit: true, minimumFontScale: 1 / MAX_LABEL_SCALE })}
       numberOfLines={numberOfLines}
       style={[{ fontSize, flexShrink: 1 }, style]}
       {...props}

@@ -10,6 +10,8 @@ export interface DrawerContextValue {
   toggle: () => void;
   /** The `Drawer.Trigger` view, for a screen reader to come back to. Native only. */
   triggerRef: RefObject<unknown>;
+  /** The app's own view for the focus to come back to, in place of the trigger. */
+  returnFocusRef: RefObject<unknown> | undefined;
   side: DrawerSide;
   width: number;
   closeOnBackdropPress: boolean;
