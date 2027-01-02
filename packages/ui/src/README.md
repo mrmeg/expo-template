@@ -39,6 +39,8 @@ Code several components share lives in `lib/`, except the video helpers:
 
 | To change | Open |
 | --- | --- |
+| The layer a modal overlay draws in, and what TalkBack may not reach behind it | `lib/modalLayer.tsx`; the page's side is in `UIProvider` |
+| A Drawer's screen-reader focus on open and close | `lib/screenReaderFocus.ts` |
 | How a menu, select or popover fades and scales, and its touch layers | `lib/floatingMotion.ts` |
 | Menu and select rows: fill, padding, disabled look, close on press | `lib/menuItemHighlight.ts` |
 | Dialog and AlertDialog together: surface, layers, title, description | The shared parts at the top of `components/Dialog.tsx` |

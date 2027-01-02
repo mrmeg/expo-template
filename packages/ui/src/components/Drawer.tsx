@@ -1,10 +1,11 @@
-import React, { useReducer } from "react";
+import React, { useMemo, useReducer, useRef } from "react";
 import { View, ViewProps, Pressable, Platform, StyleProp, ViewStyle } from "react-native";
 import { Pressable as SlotPressable } from "@rn-primitives/slot";
 import { useTheme } from "../hooks/useTheme";
 import { useDimensions } from "../hooks/useDimensions";
 import { spacing } from "../constants/spacing";
 import { SansSerifBoldText } from "./StyledText";
+import { composeRefs } from "../lib/composeRefs";
 import { translateText } from "../lib/i18n";
 import { useReportUncontrolled } from "../lib/reportUncontrolled";
 import { type DrawerContextValue, DrawerContext, useDrawerContext } from "../internal/drawer/context";
@@ -230,10 +231,13 @@ function DrawerRoot({
   const { width: screenWidth } = useDimensions();
   const parsedWidth = parseWidth(width, screenWidth);
 
+  const triggerRef = useRef<unknown>(null);
+
   const contextValue: DrawerContextValue = {
     open,
     onOpenChange,
     toggle,
+    triggerRef,
     side,
     width: parsedWidth,
     closeOnBackdropPress,
@@ -258,11 +262,16 @@ function DrawerRoot({
 // ============================================================================
 
 function DrawerTrigger({ asChild, children, style: styleOverride }: DrawerTriggerProps) {
-  const { toggle: handlePress } = useDrawerContext();
+  const { toggle: handlePress, triggerRef } = useDrawerContext();
+  const childRef =
+    asChild && React.isValidElement<{ ref?: React.Ref<unknown> }>(children) ? children.props.ref : undefined;
+  const ref = useMemo(() => composeRefs(childRef, triggerRef), [childRef, triggerRef]);
 
   if (asChild && React.isValidElement(children)) {
     // Clone child and inject onPress directly instead of using SlotPressable
     return React.cloneElement(children as React.ReactElement<any>, {
+      // The web puts the focus back by itself (`useWebModalFocus`).
+      ...(Platform.OS === "web" ? null : { ref }),
       onPress: handlePress,
       accessibilityRole: "button",
       style: [
@@ -275,6 +284,7 @@ function DrawerTrigger({ asChild, children, style: styleOverride }: DrawerTrigge
 
   return (
     <Pressable
+      ref={ref}
       onPress={handlePress}
       accessibilityRole="button"
       style={[

@@ -362,8 +362,9 @@ describe("exit", () => {
     await rerender(tree(kind, false));
 
     // Closed, but still on screen while it animates out (on iOS the Modal stays
-    // presented), and the overlay takes no touches meanwhile.
-    expect(screen.getByText("Leaving")).toBeTruthy();
+    // presented), and the overlay takes no touches meanwhile. Android already
+    // hides it from TalkBack.
+    expect(screen.getByText("Leaving", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryAllByTestId("rn-modal")).toHaveLength(os === "ios" ? 1 : 0);
     const fading = screen.root!.queryAll((node) => typeof node.props.onCSSTransitionEnd === "function");
     expect(fading).toHaveLength(1);
@@ -371,7 +372,7 @@ describe("exit", () => {
 
     await act(() => fading[0].props.onCSSTransitionEnd());
 
-    expect(screen.queryByText("Leaving")).toBeNull();
+    expect(screen.queryByText("Leaving", { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByTestId("rn-modal")).toBeNull();
   });
 });

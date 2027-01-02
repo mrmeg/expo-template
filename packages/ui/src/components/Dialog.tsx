@@ -6,6 +6,7 @@ import { MotionView, type MotionStyle } from "../lib/MotionView";
 import { usePresence } from "../hooks/usePresence";
 import { useReducedMotion } from "../hooks/useReduceMotion";
 import { useFloatingOverlay } from "../lib/floatingOverlayRegistry";
+import { ModalLayer } from "../lib/modalLayer";
 import { durations, easings } from "../constants/motion";
 import { KeyboardAvoidingView } from "./KeyboardAvoidingView";
 import { useWindowInsets } from "../hooks/useWindowInsets";
@@ -37,6 +38,8 @@ interface DialogPresentationProps {
    * closes.
    */
   mounted: boolean;
+  /** Whether the root is open: false while the dialog animates out. */
+  open: boolean;
   /** Custom `@rn-primitives/portal` host name; honored on Android and web only. */
   portalHost?: string;
   /** Close request from the platform (hardware back / TV menu); wired to the root's `onOpenChange`. */
@@ -83,6 +86,7 @@ interface DialogPresentationProps {
 function DialogPresentation({
   Portal,
   mounted,
+  open,
   portalHost,
   onRequestClose,
   children,
@@ -102,7 +106,9 @@ function DialogPresentation({
         {/* The portal host lists its overlays without keys. When one dialog leaves
             while another is open, React would hand the first one's instance to the
             second, with its Back handler, which only closes the first. */}
-        <React.Fragment key={id}>{children}</React.Fragment>
+        <ModalLayer key={id} id={id} open={open} host={portalHost}>
+          {children}
+        </ModalLayer>
       </Portal>
     );
   }
@@ -410,6 +416,7 @@ function DialogContent({
     <DialogPresentation
       Portal={DialogPrimitive.Portal}
       mounted={surface.mounted}
+      open={open}
       portalHost={portalHost}
       onRequestClose={() => onOpenChange(false)}
     >
@@ -551,6 +558,7 @@ function AlertDialogContent({
     <DialogPresentation
       Portal={AlertDialogPrimitive.Portal}
       mounted={surface.mounted}
+      open={open}
       portalHost={portalHost}
       onRequestClose={() => onOpenChange(false)}
     >
