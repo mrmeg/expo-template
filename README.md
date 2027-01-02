@@ -64,6 +64,21 @@ release goes through the same workflow as the others
 ([Publishing packages](#publishing-packages)). `bun run packages:drift-check`
 prints which versions npm has.
 
+### Taking the packages from npm
+
+A copy of the template edits the packages in `packages/`. To install some from npm instead:
+
+1. Delete their folders in `packages/` and give each its npm range in `package.json`. One
+   that npm does not have yet stays.
+2. Turn off the `@mrmeg/source` condition, which points at a `src` that npm does not have:
+   delete the block in `metro.config.js`, the entry under `customConditions` in
+   `tsconfig.json`, and `SOURCE_CONDITION` in the list in `test/resolver.js`.
+3. Build each package that stays, and again after a change to it:
+   `bun run pkg ops build`.
+
+Checks and generators of the packages themselves (`scripts/`, `bun run gen`, parts of
+`bun run verify`) expect the folders, so drop the ones of a package you deleted.
+
 ## Try it
 
 Package manager: **bun** (lockfile `bun.lock`, version pinned in `.bun-version`).

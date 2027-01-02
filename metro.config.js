@@ -70,8 +70,8 @@ const resolvePackageFrom = (packageName, fromPackageName) => {
 // fails here too. Consumers never set the condition and get `dist`.
 // tsconfig.json (`customConditions`) and test/resolver.js enable it as well.
 //
-// A fork that installs the packages from npm instead of editing them can delete
-// this block.
+// A fork that installs the packages from npm has to delete this block: npm has no
+// `src`. README.md, "Taking the packages from npm", has the other places.
 const WORKSPACE_SOURCE_CONDITION = "@mrmeg/source";
 
 config.resolver.unstable_conditionNames = Array.from(
